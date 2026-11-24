@@ -983,8 +983,10 @@ final class PlayToss {
     }
 
     /// The friend a kicker standing at `pos` would pass to (nil = none: the ball goes to the player). Draws `rand()`.
+    /// Round 2: a ground pass travels ball -> the spot at the friend's foot, so the friends must stand at least 1.35 + two body lengths apart; old rows kept the old reach.
+    static var passMin: Float { PlayTuning.scatter ? 2.9 : PlayTuning.passMinDist }
     private func hopChoice(from pos: SIMD2<Float>, kicker kid: Int?, prev: Int?, first: Bool, air: Bool = false, incoming: SIMD2<Float>? = nil) -> PlayJelly? {
-        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= PlayTuning.passMinDist && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) && (!air || !PlayTuning.scatter || playsFacing($0, toward: pos)) && comesFromFront($0.pos - pos, incoming) }
+        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= Self.passMin && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) && (!air || !PlayTuning.scatter || playsFacing($0, toward: pos)) && comesFromFront($0.pos - pos, incoming) }
         // never back to the one who just passed, unless there are only two of them
         let others = line.filter { $0.id != prev }
         let pool = (others.isEmpty && jellies.filter({ !$0.free }).count <= 2) ? line : others
@@ -1049,7 +1051,7 @@ final class PlayToss {
         guard styled, left > 0 else { chainEnd("planned-count-reached-or-not-styled", left: left); setOwn(.none); return nil }
         var o: PlayJelly?
         if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil, let to = ph.to, let q = jelly(to), q.id != j.id, !air || playsFacing(q, toward: j.pos),
-           simd_distance(q.pos, j.pos) >= PlayTuning.passMinDist, simd_distance(q.pos, j.pos) <= PlayTuning.passMaxDist { o = q }
+           simd_distance(q.pos, j.pos) >= Self.passMin, simd_distance(q.pos, j.pos) <= PlayTuning.passMaxDist { o = q }
         else if plannedHop?.to == nil, plannedHop != nil, plannedHop?.kicker == j.id || plannedHop?.kicker == nil { o = nil; chainEnd("no-partner-in-range", left: left); setOwn(.none); return nil }
         else { o = hopChoice(from: j.pos, kicker: j.id, prev: st.prev, first: st.first, air: air) }
         guard let o else { chainEnd("no-partner-in-range", left: left); setOwn(.none); return nil }
