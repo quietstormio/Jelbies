@@ -500,6 +500,7 @@ final class PlayToss {
             ball.rot = simd_normalize(simd_quatf(angle: dt * 6, axis: SIMD3(1, 0, 0)) * ball.rot)
             if k >= 1 { phase = .inHand; finger = nil; if homesDrawnFor != throwSerial { newHomes() } }          // (play-spread-r1: fresh spots for the next throw, if the return flight has not drawn them already)
         case .flying, .loose:
+            velPrev = ball.vel
             live(dt: dt, world: world)
             // play-spread-r1: the ball is on its way back to the player (struck, nobody passing it on): everybody takes a fresh spot NOW, so they are standing still again when the next throw comes
             if PlayTuning.scatter, !keeping, touched, returnAim != nil, passTo == nil, !bout.active {
@@ -647,6 +648,13 @@ final class PlayToss {
     func touchLog(_ kind: String, _ j: PlayJelly) {
         netNoteToucher(j.id)          // (play-net-r1: the last one to touch it is the scorer)
         guard UserDefaults.standard.integer(forKey: "PlayDemo") > 0 else { return }
+        do {          // round 2 (log only): the angle between the toucher's facing and the ball at contact (the ball's place for a foot, the way it came from for a head): 0 = in front, 180 = behind him
+            let off = SIMD2(ball.pos.x, ball.pos.z) - j.pos, inc = -SIMD2(velPrev.x, velPrev.z)
+            let ref: SIMD2<Float> = (kind == "kick" && simd_length(off) > 0.2) ? off : (simd_length(inc) > 0.3 ? inc : off)
+            let f = SIMD2<Float>(sinf(j.brain.yaw), cosf(j.brain.yaw))
+            let a = simd_length(ref) > 1e-3 ? abs(wrapAngle(atan2f(ref.x, ref.y) - atan2f(f.x, f.y))) * 180 / .pi : 0
+            NSLog("[touchang] clock=%.3f kind=%@ id=%d n=%d ang=%.1f", clock, kind, j.id, jellies.filter { !$0.free }.count, a)
+        }
         if kind == "kick" {          // play-spread-r1 (log only): the angle between the kicker's facing and the ball's direction at the strike
             let v = SIMD2(ball.vel.x, ball.vel.z), f = SIMD2<Float>(sinf(j.brain.yaw), cosf(j.brain.yaw))
             let a = simd_length(v) > 1e-3 ? abs(wrapAngle(atan2f(v.x, v.y) - atan2f(f.x, f.y))) * 180 / .pi : -1
@@ -707,7 +715,7 @@ final class PlayToss {
         let target = SIMD3<Float>(tx, TossTuning.handHeight, tz)
         returnAim = nil
         let styled = !PlayTuning.ballReturnOld && PlayTuning.style(ballKind).headShare < 1
-        let anotherHead: PlayJelly? = styled ? nextHop(by: j) : ((passTo == nil && jellies.count > 1 && passes == 0 && rally >= 1 && rand() < Self.passChance) ? jellies.filter({ $0.id != id }).min(by: { simd_distance($0.pos, j.pos) < simd_distance($1.pos, j.pos) }) : nil)
+        let anotherHead: PlayJelly? = styled ? nextHop(by: j, air: true) : ((passTo == nil && jellies.count > 1 && passes == 0 && rally >= 1 && rand() < Self.passChance) ? jellies.filter({ $0.id != id }).min(by: { simd_distance($0.pos, j.pos) < simd_distance($1.pos, j.pos) }) : nil)
         noteRecallStrike()
         var v: SIMD3<Float>
         if let o = anotherHead {
@@ -975,8 +983,8 @@ final class PlayToss {
     }
 
     /// The friend a kicker standing at `pos` would pass to (nil = none: the ball goes to the player). Draws `rand()`.
-    private func hopChoice(from pos: SIMD2<Float>, kicker kid: Int?, prev: Int?, first: Bool) -> PlayJelly? {
-        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= PlayTuning.passMinDist && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) }
+    private func hopChoice(from pos: SIMD2<Float>, kicker kid: Int?, prev: Int?, first: Bool, air: Bool = false) -> PlayJelly? {
+        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= PlayTuning.passMinDist && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) && (!air || !PlayTuning.scatter || playsFacing($0, toward: pos)) }
         // never back to the one who just passed, unless there are only two of them
         let others = line.filter { $0.id != prev }
         let pool = (others.isEmpty && jellies.filter({ !$0.free }).count <= 2) ? line : others
@@ -1006,29 +1014,28 @@ final class PlayToss {
         var to: PlayJelly?
         if styled, st.left > 0 { to = hopChoice(from: pos, kicker: kid, prev: st.prev, first: st.first) }
         var intent = KickIntent(kicker: kid, to: to?.id, target: to?.pos ?? playerKickTarget(), recvTarget: nil)
-        var recvOK = true
-        if let o = to, let kid {          // the friend's own next strike is planned with it, so the kicker faces the SPOT the ball goes to (in front of the friend), not the friend's middle
+        if let o = to, let kid {          // the friend's own next strike is planned with it (round 2: he FACES THE INCOMING BALL, controls it, then turns to this exit): the kicker faces the spot on the line to the friend
             var nextTo: PlayJelly?
             if st.left - 1 > 0 { nextTo = hopChoice(from: o.pos, kicker: o.id, prev: kid, first: false) }
-            var rt = nextTo?.pos ?? playerKickTarget()
-            // the ball must arrive from his front half: his exit line within 80 degrees of the line to the kicker (a first touch from behind looks wrong); the friend first, then the player
-            let toKicker = simd_length(pos - o.pos) > 1e-3 ? simd_normalize(pos - o.pos) : SIMD2<Float>(0, 1)
-            func front(_ t: SIMD2<Float>) -> Bool { let d = t - o.pos; return simd_length(d) > 1e-3 && simd_dot(simd_normalize(d), toKicker) > cosf(80 * .pi / 180) }
-            if !front(rt) { let pt = playerKickTarget(); if front(pt) { rt = pt; nextTo = nil } else { recvOK = false } }
-            if recvOK, simd_distance(o.pos + simd_normalize(rt - o.pos) * Self.contactDist(ball.radius), pos) < 1.8 { rt = playerKickTarget(); nextTo = nil }          // (his next line points back at the kicker: the pass would be too short; he kicks to the player)
-            var dO = rt - o.pos
-            dO = simd_length(dO) > 1e-3 ? simd_normalize(dO) : SIMD2<Float>(0, 1)
-            var sp = o.pos + dO * Self.contactDist(ball.radius)
+            let rt = nextTo?.pos ?? playerKickTarget()
+            let toK = simd_length(pos - o.pos) > 1e-3 ? simd_normalize(pos - o.pos) : SIMD2<Float>(0, 1)
+            var sp = o.pos + toK * Self.contactDist(ball.radius)
             let lim = Self.ballReach(sp.y) - ball.radius - 0.1
             sp.x = min(max(sp.x, -lim), lim)
             intent.target = sp; intent.recvTarget = rt; intent.recvTo = nextTo?.id
-            if !recvOK { intent = KickIntent(kicker: kid, to: nil, target: playerKickTarget(), recvTarget: nil) }          // (no good first touch for him: no pass, the kicker kicks to the player)
         }
         plannedHop = intent
         return intent
     }
 
-    private func nextHop(by j: PlayJelly) -> PlayJelly? {
+    /// A header pass flies through the air: only to a friend whose facing has the passer in his front arc (nobody heads a ball from behind).
+    private func playsFacing(_ o: PlayJelly, toward p: SIMD2<Float>) -> Bool {
+        let d = p - o.pos
+        guard simd_length(d) > 1e-3 else { return true }
+        return simd_dot(simd_normalize(d), SIMD2(sinf(o.brain.yaw), cosf(o.brain.yaw))) > Self.frontArcCos
+    }
+
+    private func nextHop(by j: PlayJelly, air: Bool = false) -> PlayJelly? {
         let st = chainState()
         let left = st.left
         if case .none = ownGame { pendingPasses = 0 }
@@ -1036,10 +1043,10 @@ final class PlayToss {
         if UserDefaults.standard.integer(forKey: "PlayDemo") > 0 { NSLog("[playchain] hop by=%d left=%d", j.id, left) }
         guard styled, left > 0 else { chainEnd("planned-count-reached-or-not-styled", left: left); setOwn(.none); return nil }
         var o: PlayJelly?
-        if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil, let to = ph.to, let q = jelly(to), q.id != j.id,
+        if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil, let to = ph.to, let q = jelly(to), q.id != j.id, !air || playsFacing(q, toward: j.pos),
            simd_distance(q.pos, j.pos) >= PlayTuning.passMinDist, simd_distance(q.pos, j.pos) <= PlayTuning.passMaxDist { o = q }
         else if plannedHop?.to == nil, plannedHop != nil, plannedHop?.kicker == j.id || plannedHop?.kicker == nil { o = nil; chainEnd("no-partner-in-range", left: left); setOwn(.none); return nil }
-        else { o = hopChoice(from: j.pos, kicker: j.id, prev: st.prev, first: st.first) }
+        else { o = hopChoice(from: j.pos, kicker: j.id, prev: st.prev, first: st.first, air: air) }
         guard let o else { chainEnd("no-partner-in-range", left: left); setOwn(.none); return nil }
         setOwn(.passing(left: left - 1, from: j.id, to: o.id))
         return o
@@ -1063,7 +1070,7 @@ final class PlayToss {
         var nxt: KickIntent
         if let st = stored, st.to == o.id, let rt = st.recvTarget { nxt = KickIntent(kicker: o.id, to: st.recvTo, target: rt, recvTarget: nil); plannedHop = nxt }          // (the receiver's strike as it was planned with this pass)
         else { nxt = planKick(from: o.pos, kicker: o.id) }
-        var dirO = nxt.target - o.pos
+        var dirO = ballXZ - o.pos          // (round 2: he faces the incoming ball; the ball comes to rest at his foot on that line, so the pass is collinear with the kicker's facing)
         dirO = simd_length(dirO) > 1e-3 ? simd_normalize(dirO) : SIMD2<Float>(0, 1)
         var spot = o.pos + dirO * cd
         let lim = Self.ballReach(spot.y) - r - 0.1
@@ -1147,6 +1154,10 @@ final class PlayToss {
 
     /// The ball is on the Jelmiko who was to kick it (or on any free one: nobody lets a ball lie): the contact IS the strike: the kick starts from where he stands, the stomp follows as its follow-through.
     private func strikeByContact(_ kj: PlayJelly) {
+        // round 2: nobody kicks with his back to the ball: a ball that touched him outside his front arc is not struck (the nearest free one plays it)
+        let rel = SIMD2(ball.pos.x, ball.pos.z) - kj.pos, dd = simd_length(rel)
+        let fw = SIMD2<Float>(sinf(kj.brain.yaw), cosf(kj.brain.yaw))
+        guard dd > 1e-3, simd_dot(rel / dd, fw) > Self.frontArcCos else { passPlan = nil; if passTo == kj.id { passTo = nil }; NSLog("[playfoot] contact-not-in-front clock=%.3f id=%d", clock, kj.id); return }
         kj.brain.tossFire = { [weak self] b in self?.fired(by: b) }
         if !kj.brain.tossFootApproach {
             let P = playerPoint() - kj.pos
@@ -1172,11 +1183,46 @@ final class PlayToss {
     private func inKickReach(_ j: PlayJelly) -> Bool {
         let rel = SIMD2(ball.pos.x, ball.pos.z) - j.pos, dist = simd_length(rel)
         let fwd = SIMD2<Float>(sinf(j.brain.yaw), cosf(j.brain.yaw))
-        return dist < Self.kickReach + (ball.radius - SoccerTuning.radius) && dist > 1e-3 && simd_dot(rel / dist, fwd) > 0.4 && ball.pos.y < ball.radius + 0.55
+        return dist < Self.kickReach + (ball.radius - SoccerTuning.radius) && dist > 1e-3 && simd_dot(rel / dist, fwd) > Self.frontArcCos && ball.pos.y < ball.radius + 0.55
     }
+    /// No strike unless the ball is in the striker's front arc (60 degrees each side of his facing).
+    static let frontArcCos: Float = 0.5
 
     /// A foot flight: the Jelmiko the ball is coming to goes to a stand behind where it comes down to kick height, turns to where the kick will go and holds it; `footTick` gives the go. NOTHING here decides whether the ball is struck (it is: a body contact, a header, or the loose path): a late or surprise ball falls back to the header path. True = handled this tick.
     @ObservationIgnored private var nostartT: Float = -9
+    // round 2: the receiver controls the pass (faces it), then TURNS with the ball at his foot: the ball is carried in front of him through the turn, so it is never behind or beside him at the strike
+    @ObservationIgnored private var velPrev = SIMD3<Float>.zero
+    @ObservationIgnored private var carryId: Int?
+    @ObservationIgnored private var carryAngle: Float = 0
+    @ObservationIgnored private var carryGo = false
+    private func startCarry(_ j: PlayJelly) {
+        carryId = j.id; carryGo = false
+        let d = SIMD2(ball.pos.x, ball.pos.z) - j.pos
+        carryAngle = simd_length(d) > 1e-3 ? atan2f(d.x, d.y) : j.brain.yaw
+        refreshExitYaw(j)
+        NSLog("[carry] start clock=%.3f id=%d yaw=%.0f exit=%.0f", clock, j.id, j.brain.yaw * 180 / .pi, j.brain.idleState.goalYaw * 180 / .pi)
+    }
+    /// Turn onto the line to where he will send it (the planned friend's middle or the player's catch spot).
+    private func refreshExitYaw(_ j: PlayJelly) {
+        let aim: SIMD2<Float>
+        if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil { aim = ph.target } else { aim = playerKickTarget() }
+        let d = aim - j.pos
+        guard simd_length(d) > 1e-3 else { return }
+        j.brain.idleState.goalYaw = atan2f(d.x, d.y); j.brain.idleState.toss.dir = simd_normalize(d)
+    }
+    private func carryTick(_ j: PlayJelly, dt: Float) {
+        guard carryId == j.id, j.brain.tossFootApproach else { carryId = nil; return }
+        refreshExitYaw(j)
+        // the ball stays at his foot, swinging round in front of him as he turns
+        let target = j.brain.yaw
+        let diff = wrapAngle(target - carryAngle)
+        carryAngle += max(-9 * dt, min(9 * dt, diff))
+        let f = SIMD2<Float>(sinf(carryAngle), cosf(carryAngle))
+        let at = j.pos + f * Self.contactDist(ball.radius)
+        ball.pos = SIMD3(at.x, ball.radius, at.y); ball.vel = .zero
+        let facing = abs(wrapAngle(j.brain.idleState.goalYaw - j.brain.yaw)) < 0.15 && abs(wrapAngle(target - carryAngle)) < 0.2
+        if facing, !carryGo { carryGo = true; j.brain.tossFootGo(); NSLog("[playfoot] go-pass clock=%.3f id=%d (turned with the ball)", clock, j.id) }
+    }
     @ObservationIgnored private var passFromPos = SIMD2<Float>.zero
     @ObservationIgnored private var recvLogged = true
     private func footIntercepts() -> Bool {
@@ -1259,9 +1305,10 @@ final class PlayToss {
                 NSLog("[playfoot] pass-stopped clock=%.3f id=%d d=%.2f", clock, c, d); return
             }
             // he traps it: the wind-up starts when the ball has arrived and (nearly) stopped, so his foot lands 0.35-0.6 s after it
-            if d < 0.3 && sp < 0.15 {
+            if (d < 0.3 && sp < 0.15) || carryId == c {
                 if passStill == nil { passStill = clock }
-                if clock - passStill! >= 0.1 { j.brain.tossFootGo(); NSLog("[playfoot] go-pass clock=%.3f id=%d d=%.2f sp=%.2f still=%.2f", clock, c, d, sp, clock - passStill!) }          // (he looks at it for 0.1 s: his foot lands 0.5 s after it came to rest)
+                if carryId != c, clock - passStill! >= 0.1 { startCarry(j) }
+                if carryId == c { carryTick(j, dt: 1.0 / 60) }          // (he looks at it for 0.1 s: his foot lands 0.5 s after it came to rest)
             } else { passStill = nil }
             return
         }
@@ -1364,11 +1411,13 @@ final class PlayToss {
     /// The bump's foot landed.
     private func fired(by b: BlobBrain, force: Bool = false) {
         guard let j = jellies.first(where: { $0.brain === b }) else { return }
+        if carryId == j.id { carryId = nil }
         let ballXZ = SIMD2(ball.pos.x, ball.pos.z)
         let rel = ballXZ - j.pos, dist = simd_length(rel)
         let fwd = SIMD2<Float>(sinf(b.yaw), cosf(b.yaw))
-        let inReach = dist < Self.kickReach + (ball.radius - SoccerTuning.radius) && dist > 1e-3 && simd_dot(rel / dist, fwd) > 0.4 && ball.pos.y < ball.radius + 0.55
-        guard inReach || force, phase == .loose || phase == .flying else { onEvent?(.whiff(id: j.id)); NSLog("[playfoot] whiff clock=%.3f id=%d dist=%.2f y=%.2f", clock, j.id, dist, ball.pos.y); return }
+        let inReach = dist < Self.kickReach + (ball.radius - SoccerTuning.radius) && dist > 1e-3 && simd_dot(rel / dist, fwd) > Self.frontArcCos && ball.pos.y < ball.radius + 0.55
+        let inArc = dist > 1e-3 && simd_dot(rel / dist, fwd) > Self.frontArcCos
+        guard inReach || (force && inArc), phase == .loose || phase == .flying else { onEvent?(.whiff(id: j.id)); NSLog("[playfoot] whiff clock=%.3f id=%d dist=%.2f y=%.2f", clock, j.id, dist, ball.pos.y); return }
         let hand = handWorld()
         if !PlayTuning.ballReturnOld, PlayTuning.style(ballKind).headShare < 1 {          // (play-ball-s2: soccer / beach kicks; s3: a pass along the floor to a friend, or the lively arc back to the hand)
             if let o = nextHop(by: j) { groundPass(by: j, to: o) } else { liveKick(by: j) }

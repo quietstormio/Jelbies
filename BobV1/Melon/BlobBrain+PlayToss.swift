@@ -233,7 +233,7 @@ extension BlobBrain {
         case 6:          // a planned kick: stands ready on the line facing where it will go (held with turn steps) until the ball is nearly here
             if idleState.yielding || s.abort || t > 3.5 { idleState.toss = s; idleFinish(skinner); return }
             _ = turnSteps(goal: idleState.goalYaw, tol: 0.10)
-            if s.go, !feet.active, abs(wrapAngle(idleState.goalYaw - yaw)) < 0.3 { s.stage = 5; idleState.phaseT = 0 }          // (play-spread-r1: the wind-up starts once he faces where the ball will go)
+            if s.go, !feet.active, abs(wrapAngle(idleState.goalYaw - yaw)) < 0.15 { s.stage = 5; idleState.phaseT = 0 }          // (play-spread-r1: the wind-up starts once he faces where the ball will go)
         case 3:          // a header: stands ready on the player's line (held on it with turn steps) until the ball is nearly here
             if idleState.yielding || s.abort || t > 3.5 { idleState.toss = s; idleFinish(skinner); return }
             _ = turnSteps(goal: idleState.goalYaw, tol: 0.10)
