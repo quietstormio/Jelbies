@@ -20,7 +20,7 @@ nonisolated enum BoutMath {
     /// A spot nobody else stands nearer than this to (bodies keep apart).
     static var keepAway: Float { PlayTuning.scatter ? 2.4 : 2.0 }
     /// A ball never comes down further out sideways than this (a wide landscape floor: a ball against a side wall is not reachable from behind).
-    static let sideLimit: Float = 2.5
+    static var sideLimit: Float { PlayTuning.scatter ? 4.6 : 2.5 }
 
     /// A spot `0.6...1.2` from where the receiver stands (`miss`: 2.2...2.8, out of reach), inside the floor, at least `keepAway` from everybody else.
     static func pickFree(near c: SIMD2<Float>, keepOff: [SIMD2<Float>], miss: Bool, reach: (Float) -> Float, zlo: Float, zhi: Float, rnd: () -> Float) -> SIMD2<Float> {
