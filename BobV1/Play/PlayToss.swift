@@ -370,7 +370,9 @@ final class PlayToss {
         return out
     }
     /// Back in the hand: the next throw finds everybody somewhere else (they walk there by `rehome`).
+    @ObservationIgnored private var homesDrawnFor = -1
     func newHomes() {
+        homesDrawnFor = throwSerial
         let line = jellies.filter { !$0.free }
         guard let sp = drawHomes(for: line) else { return }
         spots = sp
@@ -496,9 +498,14 @@ final class PlayToss {
             let h = handWorld()
             ball.pos = catchFrom + (h - catchFrom) * e + SIMD3(0, 0.25 * sinf(.pi * k), 0)
             ball.rot = simd_normalize(simd_quatf(angle: dt * 6, axis: SIMD3(1, 0, 0)) * ball.rot)
-            if k >= 1 { phase = .inHand; finger = nil; newHomes() }          // (play-spread-r1: fresh spots for the next throw)
+            if k >= 1 { phase = .inHand; finger = nil; if homesDrawnFor != throwSerial { newHomes() } }          // (play-spread-r1: fresh spots for the next throw, if the return flight has not drawn them already)
         case .flying, .loose:
             live(dt: dt, world: world)
+            // play-spread-r1: the ball is on its way back to the player (struck, nobody passing it on): everybody takes a fresh spot NOW, so they are standing still again when the next throw comes
+            if PlayTuning.scatter, !keeping, touched, returnAim != nil, passTo == nil, !bout.active {
+                if homesDrawnFor != throwSerial { homesDrawnFor = throwSerial; newHomes() }
+                rehome()
+            }
         case .off, .toy: break
         }
         // a live ball: they go for it a little faster (PlayTuning.chaseGain; -PlayOld 1 = the old walk)
