@@ -919,7 +919,7 @@ final class PlayToss {
     // MARK: the plan of a kick (play-spread-r1): who the ball goes to is decided BEFORE the kicker turns, so he turns to it
 
     /// Where the next strike of this flight / pass is meant to go: to a friend (`to`) or to the player's catch zone (`target`). `kicker` nil = not known yet (any but `to`).
-    struct KickIntent { var kicker: Int?; var to: Int?; var target: SIMD2<Float> }
+    struct KickIntent { var kicker: Int?; var to: Int?; var target: SIMD2<Float>; var recvTarget: SIMD2<Float>?; var recvTo: Int? = nil }          // (a pass: `target` = the spot the ball is passed to, in front of the friend along HIS next line `recvTarget`)
     @ObservationIgnored var plannedHop: KickIntent?
     /// The passes of the throw being made, rolled BEFORE the aimed ball's kicker is planned (letGo takes it).
     @ObservationIgnored private var preChain: Int?
@@ -974,7 +974,18 @@ final class PlayToss {
         let styled = PlayTuning.style(ballKind).headShare < 1 && !PlayTuning.ballReturnOld
         var to: PlayJelly?
         if styled, st.left > 0 { to = hopChoice(from: pos, kicker: kid, prev: st.prev, first: st.first) }
-        let intent = KickIntent(kicker: kid, to: to?.id, target: to?.pos ?? playerKickTarget())
+        var intent = KickIntent(kicker: kid, to: to?.id, target: to?.pos ?? playerKickTarget(), recvTarget: nil)
+        if let o = to, let kid {          // the friend's own next strike is planned with it, so the kicker faces the SPOT the ball goes to (in front of the friend), not the friend's middle
+            var nextTo: PlayJelly?
+            if st.left - 1 > 0 { nextTo = hopChoice(from: o.pos, kicker: o.id, prev: kid, first: false) }
+            let rt = nextTo?.pos ?? playerKickTarget()
+            var dO = rt - o.pos
+            dO = simd_length(dO) > 1e-3 ? simd_normalize(dO) : SIMD2<Float>(0, 1)
+            var sp = o.pos + dO * Self.contactDist(ball.radius)
+            let lim = Self.ballReach(sp.y) - ball.radius - 0.1
+            sp.x = min(max(sp.x, -lim), lim)
+            intent.target = sp; intent.recvTarget = rt; intent.recvTo = nextTo?.id
+        }
         plannedHop = intent
         return intent
     }
@@ -1009,8 +1020,11 @@ final class PlayToss {
         let r = ball.radius, cd = Self.contactDist(r)
         let ballXZ = SIMD2(ball.pos.x, ball.pos.z)
         // play-spread-r1: the receiver's own next strike is planned NOW (to a friend or to the player) and the ball is passed to the spot on that line in front of him: he stands facing where he will kick it
+        let stored = plannedHop
         plannedHop = nil
-        let nxt = planKick(from: o.pos, kicker: o.id)
+        var nxt: KickIntent
+        if let st = stored, st.to == o.id, let rt = st.recvTarget { nxt = KickIntent(kicker: o.id, to: st.recvTo, target: rt, recvTarget: nil); plannedHop = nxt }          // (the receiver's strike as it was planned with this pass)
+        else { nxt = planKick(from: o.pos, kicker: o.id) }
         var dirO = nxt.target - o.pos
         dirO = simd_length(dirO) > 1e-3 ? simd_normalize(dirO) : SIMD2<Float>(0, 1)
         var spot = o.pos + dirO * cd
