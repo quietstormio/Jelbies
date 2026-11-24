@@ -435,6 +435,7 @@ final class PlayToss {
             ball.pos.y = max(ball.pos.y, ball.radius + 0.2)
             watch(ball.pos)
             rehome()
+            waitLog()
         case .catching:
             catchT += dt
             let k = min(1, catchT / 0.28), e = k * k * (3 - 2 * k)
@@ -569,9 +570,26 @@ final class PlayToss {
     }
 
     /// Capture aid (`-PlayDemo`): one line per strike with the striker's visible facing error toward the player (the hand), its lift and the screen points for cutting pictures.
+    @ObservationIgnored private var waitLogT: Float = 0
+    /// play-spread-r1 (log only): the pairwise distances of the Jelmiko on the line while the ball waits in the hand, twice a second.
+    private func waitLog() {
+        guard UserDefaults.standard.integer(forKey: "PlayDemo") > 0, clock - waitLogT >= 0.5 else { return }
+        waitLogT = clock
+        let line = jellies.filter { !$0.free }.sorted { $0.id < $1.id }
+        guard line.count >= 2 else { return }
+        var ds = [String]()
+        for a in 0..<line.count { for b in (a + 1)..<line.count { ds.append(String(format: "%.2f", simd_distance(line[a].pos, line[b].pos))) } }
+        NSLog("[wait] clock=%.2f n=%d d=%@ pos=%@", clock, line.count, ds.joined(separator: ","), line.map { String(format: "%.2f/%.2f", $0.pos.x, $0.pos.y) }.joined(separator: ","))
+    }
+
     func touchLog(_ kind: String, _ j: PlayJelly) {
         netNoteToucher(j.id)          // (play-net-r1: the last one to touch it is the scorer)
         guard UserDefaults.standard.integer(forKey: "PlayDemo") > 0 else { return }
+        if kind == "kick" {          // play-spread-r1 (log only): the angle between the kicker's facing and the ball's direction at the strike
+            let v = SIMD2(ball.vel.x, ball.vel.z), f = SIMD2<Float>(sinf(j.brain.yaw), cosf(j.brain.yaw))
+            let a = simd_length(v) > 1e-3 ? abs(wrapAngle(atan2f(v.x, v.y) - atan2f(f.x, f.y))) * 180 / .pi : -1
+            NSLog("[kickface] clock=%.3f throw=%d id=%d ang=%.1f pass=%d", clock, throwSerial, j.id, a, passTo != nil ? 1 : 0)
+        }
         let hand = handWorld()
         let toHand = SIMD2(hand.x - j.pos.x, hand.z - j.pos.y)
         let to = playerPoint() - j.pos
