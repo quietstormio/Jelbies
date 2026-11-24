@@ -1202,8 +1202,9 @@ final class PlayToss {
     @ObservationIgnored private var carryId: Int?
     @ObservationIgnored private var carryAngle: Float = 0
     @ObservationIgnored private var carryGo = false
+    @ObservationIgnored private var carryFallback: SIMD2<Float>?
     private func startCarry(_ j: PlayJelly) {
-        carryId = j.id; carryGo = false
+        carryId = j.id; carryGo = false; carryFallback = nil
         let d = SIMD2(ball.pos.x, ball.pos.z) - j.pos
         carryAngle = simd_length(d) > 1e-3 ? atan2f(d.x, d.y) : j.brain.yaw
         refreshExitYaw(j)
@@ -1212,7 +1213,8 @@ final class PlayToss {
     /// Turn onto the line to where he will send it (the planned friend's middle or the player's catch spot).
     private func refreshExitYaw(_ j: PlayJelly) {
         let aim: SIMD2<Float>
-        if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil { aim = ph.target } else { aim = playerKickTarget() }
+        if let ph = plannedHop, ph.kicker == j.id || ph.kicker == nil { aim = ph.target }
+        else { if carryFallback == nil { carryFallback = playerKickTarget() }; aim = carryFallback! }          // (one drawn target per carry: a new random one every tick kept him turning for 5 s after a recall)
         let d = aim - j.pos
         guard simd_length(d) > 1e-3 else { return }
         j.brain.idleState.goalYaw = atan2f(d.x, d.y); j.brain.idleState.toss.dir = simd_normalize(d)
