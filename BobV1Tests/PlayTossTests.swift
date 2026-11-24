@@ -19,7 +19,6 @@ final class PlayTossTests: XCTestCase {
     override func setUp() { Self.reset() }
     override func tearDown() { Self.reset() }
     static func reset() {
-        PlayTuning.scatter = false          // (play-spread-r1: these suites lay out their own stage and throw at the middle; PlayScatterTests turns the scatter on)
         GameCamera.playBlend = 0; RoomLayout.ballSpheres = []
         DecorField.shared.clear()
         GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: Float(portrait.width / portrait.height))
