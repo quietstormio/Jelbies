@@ -35,10 +35,12 @@ nonisolated enum PlayTuning {
     /// A pass goes to a friend at least this far from the passer (bodies and faces never come close at a pass).
     static let passMinDist: Float = 1.7
     /// ... and at most this far (a pass is slow enough to follow with the eye: 0.8 to 1.1 s of travel).
-    static let passMaxDist: Float = 4.0
+    static let passMaxDist: Float = 5.6          // (play-spread-r1: scattered Jelmiko stand further apart; the pass still takes about a second)
 
     /// Dev builds only: `-BallReturnOld 1` = the header's approach (walk, turn onto the player, crouch, jump) is off: the ball returns as it did before play-ball-r2.
     nonisolated(unsafe) static var ballReturnOld: Bool = DevArgs.enabled && (UserDefaults.standard.integer(forKey: "BallReturnOld") != 0 || ProcessInfo.processInfo.environment["BALL_RETURN_OLD"] == "1")
+    /// play-spread-r1: the Jelmiko stand scattered anywhere on the visible floor, fresh spots every throw (PlayScatter.swift). Off = the old row (`-PlayRow 1` in dev builds, and suites that lay out their own stage).
+    nonisolated(unsafe) static var scatter: Bool = !(DevArgs.enabled && UserDefaults.standard.integer(forKey: "PlayRow") != 0)
     /// Dev builds only: `-PlayOld 1` = the play mode as it was (camera, floor, speed).
     nonisolated(unsafe) static var old: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "PlayOld") != 0
     /// Launch value of the camera dial (`-PlayZoom <0...1>`, dev builds); tests set `zoomOverride`.

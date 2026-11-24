@@ -13,6 +13,7 @@ final class PlayNetTests: XCTestCase {
     override func setUp() { reset() }
     override func tearDown() { reset() }
     func reset() {
+        PlayTuning.scatter = false          // (play-spread-r1: see PlayTossTests.reset)
         GameCamera.playBlend = 0; RoomLayout.ballSpheres = []
         DecorField.shared.clear()
         TossTuning.zBack = -2.4; TossTuning.zFront = 9

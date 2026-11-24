@@ -20,6 +20,7 @@ final class BallReturnTests: XCTestCase {
     override func setUp() { super.setUp(); Self.reset() }
     override func tearDown() { Self.reset(); super.tearDown() }
     static func reset() {
+        PlayTuning.scatter = false          // (play-spread-r1: see PlayTossTests.reset)
         PlayTuning.old = false; PlayTuning.zoomOverride = nil; PlayTuning.ballReturnOld = false
         GameCamera.playBlend = 0; RoomLayout.ballSpheres = []
         DecorField.shared.clear()

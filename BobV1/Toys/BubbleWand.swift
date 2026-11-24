@@ -127,6 +127,7 @@ final class BubbleWand: PlayToy {
     @ObservationIgnored private var lastHopStart: Float = -9
     @ObservationIgnored private var leashed: [BlobBrain] = []
     @ObservationIgnored private var superviseAt: Float = 0
+    @ObservationIgnored private var slotRedrawAt: Float = 0          // (play-spread-r1: fresh scattered spots every so often)
     /// Totals (tests, report).
     @ObservationIgnored private(set) var popsByJelly: [Int: Int] = [:]
     @ObservationIgnored private(set) var chases = 0
@@ -717,15 +718,11 @@ final class BubbleWand: PlayToy {
 
     /// His spots: one each, abreast across the area (the middle one of three a step further back so nobody hides anybody), left to right by where they stand now.
     private func assignSlots(_ awake: [BubbleJelly], _ a: (lo: SIMD2<Float>, hi: SIMD2<Float>)) {
-        let hx = a.hi.x, span = a.hi.y - a.lo.y
-        let front = a.lo.y + 0.72 * span, back = a.lo.y + 0.38 * span, mid = a.lo.y + 0.58 * span
-        let spots: [SIMD2<Float>]
-        switch awake.count {
-        case 0: spots = []
-        case 1: spots = [SIMD2(0, mid)]
-        case 2: spots = [SIMD2(-0.5 * hx, mid), SIMD2(0.5 * hx, mid)]
-        default: spots = [SIMD2(-0.72 * hx, front), SIMD2(0, back), SIMD2(0.72 * hx, front)] + (3..<awake.count).map { SIMD2(Float($0 % 2 == 0 ? -1 : 1) * 0.35 * hx, a.lo.y + 0.9 * span) }
-        }
+        let hx = a.hi.x
+        // play-spread-r1 (owner: "stop making them line up ... they can be anywhere"): scattered, not abreast: each gets a free spot of his own in the area, fresh every draw
+        let region = PlayScatter.Region(zLo: a.lo.y, zHi: a.hi.y, xHalf: { _ in hx }, ok: { _ in true })
+        let spots = PlayScatter.draw(count: awake.count, region: region, prev: Array(slots.values), rnd: { Float.random(in: 0..<1) }).sorted { $0.x < $1.x }
+        slotRedrawAt = clock + Float.random(in: 11...17)
         slots = [:]
         for (k, j) in awake.sorted(by: { $0.brain.position.x < $1.brain.position.x }).enumerated() where k < spots.count { slots[j.id] = spots[k] }
     }
@@ -737,7 +734,7 @@ final class BubbleWand: PlayToy {
         guard let a = playArea() else { return }
         let awake = js.filter { !$0.free && !$0.brain.isSleeping && !$0.brain.isNapping && $0.brain.enabled }
         let key = awake.map(\.id).sorted()
-        let gather = key != slotKey || slotSize != viewSize
+        let gather = key != slotKey || slotSize != viewSize || (clock >= slotRedrawAt && slotRedrawAt > 0)
         if gather { slotKey = key; slotSize = viewSize; assignSlots(awake, a) }
         let m = mouth, look = SIMD2(m.x, m.z)
         for j in awake {
