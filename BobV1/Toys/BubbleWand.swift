@@ -615,7 +615,7 @@ final class BubbleWand: PlayToy {
             let rest = fp + SIMD2(b.vel.x, b.vel.z) / BubbleField.claimedDrag          // (where it stops once somebody is after it: he must be able to stand under it, inside the play area)
             guard b.pos.y < BubbleTuning.chaseMaxY, b.pos.y > BubbleTuning.hopMinY - 0.25, b.age > 0.6, inArea(fp), simd_distance(clampToArea(rest), rest) < 0.25 else { continue }
             let d = simd_distance(fp, p)
-            guard d < 4.5, simd_distance(j.brain.fixed(fp), fp) < 0.45 else { continue }
+            guard d < 4.5, simd_distance(j.brain.fixed(fp), fp) < 0.45, !crowded(fp, for: j) else { continue }
             let tArrive = d / BubbleTuning.walkSpeed + 1.0
             guard tArrive <= b.life - b.age + 2.0 else { continue }          // (a claimed bubble waits: up to 3 s more life, 2 of them counted)
             let predY = b.pos.y < 1.0 ? min(1.5, b.pos.y + 0.3 * tArrive) : b.pos.y
@@ -657,7 +657,7 @@ final class BubbleWand: PlayToy {
     /// The bubble a Jelbie goes for: nearest in reach of the room, preferring ones nobody is after (now and then he takes one that is claimed).
     private func classicPick(for j: BubbleJelly) -> Bubble? {
         let p = j.brain.position
-        let ok = field.bubbles.filter { $0.pos.y < BubbleTuning.chaseMaxY && $0.pos.y > BubbleTuning.hopMinY - 0.25 && simd_distance(floorPos($0), p) < 4.5 && $0.age > 0.6 && inArea(floorPos($0)) && simd_distance(j.brain.fixed(floorPos($0)), floorPos($0)) < 0.45 }          // (only bubbles over floor he can stand on)
+        let ok = field.bubbles.filter { $0.pos.y < BubbleTuning.chaseMaxY && $0.pos.y > BubbleTuning.hopMinY - 0.25 && simd_distance(floorPos($0), p) < 4.5 && $0.age > 0.6 && inArea(floorPos($0)) && simd_distance(j.brain.fixed(floorPos($0)), floorPos($0)) < 0.45 && !crowded(floorPos($0), for: j) }          // (only bubbles over floor he can stand on)
         let free = ok.filter { $0.claimedBy < 0 }
         let pool = (!free.isEmpty && Float.random(in: 0..<1) > 0.12) ? free : ok
         return pool.min { simd_distance(floorPos($0), p) < simd_distance(floorPos($1), p) }
@@ -729,7 +729,19 @@ final class BubbleWand: PlayToy {
 
     /// Every step: awake Jelbies get their leash (area, spot, the wand to look at); when the set changes or the view is new they walk in to their spots; every half second a
     /// straggler outside the area (a social, a dash that was already running) is called back. Sleepers are left asleep.
+    @ObservationIgnored private var lastJs: [BubbleJelly] = []
+    /// play-spread-r1 (owner 2026-11-24: "all of them in one knot chasing the same bubbles"): a bubble within `chaseApart` of one another Jelmiko is going for, or of another chaser's body, is left to him; each chases in his own part of the floor.
+    static let chaseApart: Float = 1.4
+    private func crowded(_ fp: SIMD2<Float>, for j: BubbleJelly) -> Bool {
+        for o in lastJs where o.id != j.id {
+            guard let st = states[o.id], st.mode != .idle else { continue }
+            if simd_distance(o.brain.position, fp) < Self.chaseApart { return true }
+            if st.bubble >= 0, let ob = field.bubbles.first(where: { $0.id == st.bubble }), simd_distance(floorPos(ob), fp) < Self.chaseApart { return true }
+        }
+        return false
+    }
     private func leashTick(_ js: [BubbleJelly]) {
+        lastJs = js
         for j in js where (j.brain.isSleeping || j.brain.isNapping) && j.brain.bubbleLeash != nil { j.brain.bubbleLeash = nil; j.brain.trackPoint = nil; j.brain.bubbleHold = false }
         guard let a = playArea() else { return }
         let awake = js.filter { !$0.free && !$0.brain.isSleeping && !$0.brain.isNapping && $0.brain.enabled }
