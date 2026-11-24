@@ -10,14 +10,14 @@ import simd
 
 nonisolated enum PlayScatter {
     /// Every pair at least this far apart; when the floor cannot give it, the best of the draws that gave at least `floorDist`.
-    static let wantDist: Float = 2.4
-    static let floorDist: Float = 1.7
+    static let wantDist: Float = 2.2
+    static let floorDist: Float = 1.8
     /// The depths of two or more Jelmiko differ by at least this much (never a row: all within 0.5 of one depth).
     static let minDepthSpread: Float = 0.9
     /// A fresh spot is at least this far from where he stood last time.
-    static let minMove: Float = 1.0
+    static let minMove: Float = 0.8
     /// ... and at most this far from the nearest of the last spots (a short walk: he stands still before the next throw arrives).
-    static let maxMove: Float = 3.2
+    static let maxMove: Float = 2.4
 
     /// The floor the Jelmiko may stand on: the z range, the most |x| at each depth, and a last test (HUD buttons, furniture, the net's keep-out).
     struct Region {

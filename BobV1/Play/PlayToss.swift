@@ -347,7 +347,7 @@ final class PlayToss {
         guard PlayTuning.scatter, !PlayTuning.old, GameCamera.playFrame, let f = GameCamera.roamFloor else { return nil }
         var lo = max(f.minZ + 0.2, TossTuning.zBack + 1.3)
         if wantsNet || netUp { lo = max(lo, 0.3) }          // (the net's mouth keeps PlayNetTuning.minLineGap off the back of the line)
-        let hi = min(f.maxZ - 0.45, max(catchZ() - 1.4, lo + 1.6))
+        let hi = f.maxZ - 0.45          // (the whole visible, HUD-clear floor: the front too)
         guard hi - lo >= 1.0 else { return nil }
         return PlayScatter.Region(zLo: lo, zHi: hi, xHalf: { max(f.halfWidth(at: $0) - 0.1, 0.4) }, ok: { [self] p in
             guard f.contains(p), f.stopOK(p), !netKeepOut(p) else { return false }
@@ -781,7 +781,31 @@ final class PlayToss {
     @ObservationIgnored private var supportT: [Int: Float] = [:]
     /// The Jelmiko who are not the one going for the ball take a few steps toward where it will be (a step or two, at most `PlayTuning.supportReach` of the way, every
     /// 1.4 s at most), so a live ball moves all three, not one: they are in position for a pass and the next bump. `rehome` sends them back to the line once it is caught.
+    /// play-spread-r1 round 2 (owner: "stop making them line up ... bunched"): the ones not going for the ball do NOT close in on it: a support step stays within `supportOpenRadius` of the body's own scatter spot and never within `supportApart` of another body.
+    static let supportOpenRadius: Float = 1.0, supportApart: Float = 2.2
+    private func supportOpen(except: Set<Int>) {
+        guard let region = scatterRegion() else { return }
+        for j in jellies where !j.free && !except.contains(j.id) {
+            guard !j.brain.tossBusy, Self.canHop(j.brain), j.brain.idleState.kind == nil, clock - (supportT[j.id] ?? -9) > PlayTuning.supportEvery, let h = home[j.id] else { continue }
+            let others = jellies.filter { !$0.free && $0.id != j.id }.map(\.pos)
+            func clearance(_ p: SIMD2<Float>) -> Float { others.map { simd_distance($0, p) }.min() ?? 9 }
+            if simd_distance(j.pos, h) <= Self.supportOpenRadius + 0.2, clearance(j.pos) >= Self.supportApart { continue }          // (he is where he should be)
+            var best: (SIMD2<Float>, Float)?
+            for k in 0..<17 {
+                let a = Float(k) * (2 * .pi / 16), r: Float = k == 16 ? 0 : Self.supportOpenRadius * (k % 2 == 0 ? 1.0 : 0.55)
+                let p = h + SIMD2(cosf(a), sinf(a)) * r
+                guard p.y >= region.zLo, p.y <= region.zHi, abs(p.x) <= region.xHalf(p.y), region.ok(p) else { continue }
+                let c = clearance(p)
+                if best == nil || c > best!.1 { best = (p, c) }
+            }
+            guard let b = best, simd_distance(b.0, j.pos) > 0.4 else { continue }
+            supportT[j.id] = clock
+            j.brain.requestNow(.goTo(netStand(b.0)))
+        }
+    }
+
     private func support(toward xz: SIMD2<Float>, except: Set<Int>) {
+        if PlayTuning.scatter, !PlayTuning.old, scatterRegion() != nil { supportOpen(except: except); return }
         if netKeepOut(xz) { netReject("stand", "support-target-in-keepout", who: nil, at: xz) }
         guard !PlayTuning.old, !netKeepOut(xz) else { return }          // (play-net keep-out: nobody takes steps toward a ball in or at the goal)
         for j in jellies where !j.free && !except.contains(j.id) {
@@ -982,16 +1006,23 @@ final class PlayToss {
         var to: PlayJelly?
         if styled, st.left > 0 { to = hopChoice(from: pos, kicker: kid, prev: st.prev, first: st.first) }
         var intent = KickIntent(kicker: kid, to: to?.id, target: to?.pos ?? playerKickTarget(), recvTarget: nil)
+        var recvOK = true
         if let o = to, let kid {          // the friend's own next strike is planned with it, so the kicker faces the SPOT the ball goes to (in front of the friend), not the friend's middle
             var nextTo: PlayJelly?
             if st.left - 1 > 0 { nextTo = hopChoice(from: o.pos, kicker: o.id, prev: kid, first: false) }
-            let rt = nextTo?.pos ?? playerKickTarget()
+            var rt = nextTo?.pos ?? playerKickTarget()
+            // the ball must arrive from his front half: his exit line within 80 degrees of the line to the kicker (a first touch from behind looks wrong); the friend first, then the player
+            let toKicker = simd_length(pos - o.pos) > 1e-3 ? simd_normalize(pos - o.pos) : SIMD2<Float>(0, 1)
+            func front(_ t: SIMD2<Float>) -> Bool { let d = t - o.pos; return simd_length(d) > 1e-3 && simd_dot(simd_normalize(d), toKicker) > cosf(80 * .pi / 180) }
+            if !front(rt) { let pt = playerKickTarget(); if front(pt) { rt = pt; nextTo = nil } else { recvOK = false } }
+            if recvOK, simd_distance(o.pos + simd_normalize(rt - o.pos) * Self.contactDist(ball.radius), pos) < 1.8 { rt = playerKickTarget(); nextTo = nil }          // (his next line points back at the kicker: the pass would be too short; he kicks to the player)
             var dO = rt - o.pos
             dO = simd_length(dO) > 1e-3 ? simd_normalize(dO) : SIMD2<Float>(0, 1)
             var sp = o.pos + dO * Self.contactDist(ball.radius)
             let lim = Self.ballReach(sp.y) - ball.radius - 0.1
             sp.x = min(max(sp.x, -lim), lim)
             intent.target = sp; intent.recvTarget = rt; intent.recvTo = nextTo?.id
+            if !recvOK { intent = KickIntent(kicker: kid, to: nil, target: playerKickTarget(), recvTarget: nil) }          // (no good first touch for him: no pass, the kicker kicks to the player)
         }
         plannedHop = intent
         return intent
@@ -1051,6 +1082,7 @@ final class PlayToss {
         ball.ignoring = j.id; ball.ignoreT = 0.35
         returnAim = nil
         passTo = o.id; passes += 1; nudges += 1; touched = true; rally += 1
+        passFromPos = j.pos; recvLogged = false
         phase = .loose; looseT = 0
         touchLog("kick", j)
         NSLog("[playpass] clock=%.3f throw=%d kind=foot from=%d to=%d dist=%.2f T=%.2f speed=%.2f", clock, throwSerial, j.id, o.id, D, T, speed)
@@ -1144,6 +1176,9 @@ final class PlayToss {
     }
 
     /// A foot flight: the Jelmiko the ball is coming to goes to a stand behind where it comes down to kick height, turns to where the kick will go and holds it; `footTick` gives the go. NOTHING here decides whether the ball is struck (it is: a body contact, a header, or the loose path): a late or surprise ball falls back to the header path. True = handled this tick.
+    @ObservationIgnored private var nostartT: Float = -9
+    @ObservationIgnored private var passFromPos = SIMD2<Float>.zero
+    @ObservationIgnored private var recvLogged = true
     private func footIntercepts() -> Bool {
         if let c = footChoice, let jc = jelly(c), jc.brain.tossFootApproach { return true }
         guard let k = kickArrival() else { return false }
@@ -1183,6 +1218,7 @@ final class PlayToss {
             NSLog("[playfoot] plan clock=%.3f throw=%d id=%d tk=%.2f need=%.2f walk=%.2f stand=(%.2f,%.2f) spot=(%.2f,%.2f) busy=%d", clock, throwSerial, j.id, k.t, need, b.walk, stand.x, stand.y, spotNow.x, spotNow.y, wasBusy ? 1 : 0)
             return true
         }
+        if clock - nostartT > 0.3 { nostartT = clock; NSLog("[playfoot] nostart clock=%.3f id=%d tk=%.2f walk=%.2f kind=%@ script=%@ feet=%d busy=%d hop=%d", clock, j.id, k.t, b.walk, String(describing: j.brain.idleState.kind), String(String(describing: j.brain.script).prefix(14)), j.brain.feet.active ? 1 : 0, j.brain.tossBusy ? 1 : 0, Self.canHop(j.brain) ? 1 : 0) }
         if b.walk > 0.05, interceptAt[j.id] == nil || clock - interceptAt[j.id]!.t > 0.45 { j.brain.requestNow(.goTo(stand)); interceptAt[j.id] = (stand, clock) }          // (play-spread-r1: also a short walk: a Jelmiko still walking to his new spot is stopped at his stand, then the kick starts)
         return true          // (not yet: he is mid-step; next tick)
     }
@@ -1201,6 +1237,12 @@ final class PlayToss {
         guard j.brain.tossFootApproach else { if !j.brain.tossBusy { footChoice = nil }; return }
         guard let plan = footPlan[c] else { return }
         let ballXZ = SIMD2(ball.pos.x, ball.pos.z)
+        if passTo == c, !recvLogged, simd_distance(ballXZ, j.pos) < 1.4 {          // (log only: the angle between the receiver's facing and the direction the ball comes from, at the touch)
+            recvLogged = true
+            let d = passFromPos - j.pos
+            let a = simd_length(d) > 1e-3 ? abs(wrapAngle(atan2f(d.x, d.y) - j.brain.yaw)) * 180 / .pi : 0
+            NSLog("[recvface] clock=%.3f id=%d ang=%.1f", clock, c, a)
+        }
         let low = ball.pos.y <= ball.radius + Self.kickHeightAbove + 0.02
         if !low, let k = kickArrival() {
             if phase == .flying { steerOntoCrown(j, arriveIn: k.t, to: plan.spot) }
@@ -1232,6 +1274,20 @@ final class PlayToss {
 
     // MARK: loose ball
 
+    @ObservationIgnored private var looseStandBall: SIMD2<Float>?
+    @ObservationIgnored private var looseStandT: Float = 0
+    /// Where the loose ball will lie: its roll runs out in v / decay (a ball still in the air / bouncing travels on through its bounces before the roll starts).
+    private func predictedRest() -> SIMD2<Float> {
+        let r = ball.radius
+        let gq = TossTuning.gravity, e = TossTuning.restitution
+        let vLand = (ball.vel.y * ball.vel.y + 2 * gq * max(ball.pos.y - r, 0)).squareRoot()
+        let airT = ball.pos.y > r + 0.03 || abs(ball.vel.y) > 0.5 ? min((ball.vel.y + vLand) / gq + 2 * vLand * e / (1 - e) / gq, 1.6) : 0
+        var b = SIMD2(ball.pos.x, ball.pos.z) + SIMD2(ball.vel.x, ball.vel.z) * (airT * 0.75 + 0.8 / TossTuning.rollDecayPerS)
+        let lim = Self.ballReach(b.y) - r
+        b = SIMD2(min(max(b.x, -lim), lim), min(max(b.y, TossTuning.zBack + r), catchZ()))
+        return b
+    }
+
     private func loose(dt: Float) {
         let r = ball.radius
         if looseT > Self.rescueAfter { rescue(); return }
@@ -1245,7 +1301,15 @@ final class PlayToss {
         if let b = bumper, let j = jelly(b) {
             if !j.brain.tossBusy {
                 bumper = nil                        // he finished (fired or gave up): the next decision
-            } else { return }
+            } else {
+                // play-spread-r1 round 2: a Jelmiko still WALKING to a stand for where the ball was going to lie (it bounced off the back wall since) is let go and the nearest free one gets a fresh plan
+                if PlayTuning.scatter, j.brain.idleState.toss.walking, !j.brain.idleState.toss.foot, let was = looseStandBall, clock - looseStandT > 0.35 {
+                    looseStandT = clock
+                    if simd_distance(predictedRest(), was) > 1.5 { j.brain.tossWalkRelease(j.sim, j.skinner); NSLog("[loosekick] stale stand released id=%d clock=%.2f", j.id, clock) }
+                }
+                if j.brain.tossBusy { return }
+                bumper = nil
+            }
         }
         // wait for it to settle (or for the wait to run out), unless it will land on a head
         if ball.pos.y > 0.7 + r { return }
@@ -1261,9 +1325,7 @@ final class PlayToss {
         let gq = TossTuning.gravity, e = TossTuning.restitution
         let vLand = (ball.vel.y * ball.vel.y + 2 * gq * max(ball.pos.y - r, 0)).squareRoot()
         let airT = ball.pos.y > r + 0.03 || abs(ball.vel.y) > 0.5 ? min((ball.vel.y + vLand) / gq + 2 * vLand * e / (1 - e) / gq, 1.6) : 0
-        var ballXZ = SIMD2(ball.pos.x, ball.pos.z) + SIMD2(ball.vel.x, ball.vel.z) * (airT * 0.75 + 0.8 / TossTuning.rollDecayPerS)
-        let lim = Self.ballReach(ballXZ.y) - r
-        ballXZ = SIMD2(min(max(ballXZ.x, -lim), lim), min(max(ballXZ.y, TossTuning.zBack + r), catchZ()))
+        let ballXZ = predictedRest()
         let target = SIMD2<Float>(handWorld().x * 0.5, catchZ() + 0.6)
         var dir = target - ballXZ
         let L = simd_length(dir)
@@ -1296,7 +1358,7 @@ final class PlayToss {
         j.brain.tossFire = { [weak self] b in self?.fired(by: b) }
         let lively = !PlayTuning.ballReturnOld && PlayTuning.style(ballKind).headShare < 1          // (soccer and beach kicks: the readable wind-up and lunge; the foot lands only when the ball is in reach)
         j.brain.tossFireReady = lively ? { [weak self] b in self?.fireReady(b) ?? true } : nil
-        if j.brain.tossBumpStart(j.sim, j.skinner, stand: p.stand, dir: p.dir, lean: 1, lunge: lively) { bumper = j.id }          // (mid-step: the next tick)
+        if j.brain.tossBumpStart(j.sim, j.skinner, stand: p.stand, dir: p.dir, lean: 1, lunge: lively) { bumper = j.id; looseStandBall = ballXZ; looseStandT = clock }          // (mid-step: the next tick)
     }
 
     /// The bump's foot landed.

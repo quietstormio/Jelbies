@@ -132,6 +132,12 @@ extension BlobBrain {
         idleState.toss.stage = 1; idleState.phaseT = 0
         idleFootStep(reach: SoccerTuning.stompReach, rate: SoccerTuning.stompRate, peak: SoccerTuning.stompPeak)
     }
+    /// play-spread-r1: a stand still being WALKED to is given up (the ball went elsewhere): stopped at once between steps.
+    func tossWalkRelease(_ sim: SoftBody, _ skinner: Skinner) {
+        guard idleState.kind == .tossBump, idleState.toss.walking, !idleState.toss.header, !idleState.toss.foot, !feet.active else { return }
+        abortAll(sim, skinner)
+        tossFaceYaw = nil
+    }
     /// Has a header approach going (walking, turning, ready or crouching): the controller may re-aim or release it.
     var tossHeaderApproach: Bool { idleState.kind == .tossBump && idleState.toss.header }
 
