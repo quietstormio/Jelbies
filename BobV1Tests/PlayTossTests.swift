@@ -129,6 +129,16 @@ final class PlayTossTests: XCTestCase {
         run(r, p, seconds: 3) { false }          // (he walks to his spot)
     }
 
+    /// A real player's flick: at the Jelmiko's head (the scatter puts him anywhere, not at the middle).
+    func throwAtJelly(_ p: PlayToss, _ r: MotionRig) {
+        let s = p.viewSize
+        guard let head = GameCamera.screenPoint(floor: r.brain.position, y: jelly(r).headTop, size: s) else { throwAtMiddle(p); return }
+        let from = CGPoint(x: s.width * 0.5, y: s.height * 0.83), dx = head.x - from.x, dy = head.y - from.y, L = hypot(dx, dy)
+        guard L > 20 else { throwAtMiddle(p); return }
+        let spd = (L / s.height) / CGFloat(TossAim.reach)
+        p.flick(from: from, velocity: CGVector(dx: dx / L * spd * s.height, dy: dy / L * spd * s.height))
+    }
+
     func throwAtMiddle(_ p: PlayToss, speed: CGFloat = 1.8) {
         let s = p.viewSize
         p.flick(from: CGPoint(x: s.width * 0.5, y: s.height * 0.83), velocity: CGVector(dx: 0, dy: -s.height * speed))
@@ -351,7 +361,7 @@ extension PlayTossTests {
             p.seed(seed &* 0x9E3779B97F4A7C15); beginBall(r, p, .soccerball)
             var events: [PlayEvent] = []
             p.onEvent = { events.append($0) }
-            throwAtMiddle(p)
+            throwAtJelly(p, r)
             guard p.footFlight else { continue }
             planned += 1
             let t = run(r, p, seconds: 12) { p.phase == .catching || p.phase == .inHand }

@@ -734,7 +734,7 @@ final class BubbleWand: PlayToy {
     /// straggler outside the area (a social, a dash that was already running) is called back. Sleepers are left asleep.
     @ObservationIgnored private var lastJs: [BubbleJelly] = []
     /// play-spread-r1 (owner 2026-11-24: "all of them in one knot chasing the same bubbles"): a bubble within `chaseApart` of one another Jelmiko is going for, or of another chaser's body, is left to him; each chases in his own part of the floor.
-    nonisolated(unsafe) static var chaseApart: Float = 1.4
+    nonisolated(unsafe) static var chaseApart: Float = 1.0          // (swept: 1.4 popped 61% of before, 1.0 79% with the three in a knot 19.8% of the time, 0.6 popped 80% but knotted 42%)
     nonisolated(unsafe) static var redrawRange: ClosedRange<Float> = 11...17
     private func crowded(_ fp: SIMD2<Float>, for j: BubbleJelly) -> Bool {
         guard PlayTuning.scatter else { return false }
