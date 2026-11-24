@@ -362,7 +362,8 @@ final class PlayToss {
     func drawHomes(for line: [PlayJelly]) -> [Int: SIMD2<Float>]? {
         guard let r = scatterRegion(), !line.isEmpty else { return nil }
         let prev = line.compactMap { home[$0.id] }
-        let pts = PlayScatter.draw(count: line.count, region: r, prev: prev, rnd: { [self] in scatterRand() }).sorted { $0.x < $1.x }
+        let order = line.sorted { $0.pos.x < $1.pos.x }          // (callers walk the line in this order: spot k is for the k-th from the left, chosen to make the walks short)
+        let pts = PlayScatter.assign(PlayScatter.draw(count: line.count, region: r, prev: prev, rnd: { [self] in scatterRand() }), to: order.map(\.pos))
         var out: [Int: SIMD2<Float>] = [:]
         for (k, p) in pts.enumerated() { out[k] = p }
         NSLog("[scatter] clock=%.2f n=%d spots=%@ minpair=%.2f", clock, pts.count, pts.map { String(format: "%.2f/%.2f", $0.x, $0.y) }.joined(separator: ","), pts.count > 1 ? (0..<pts.count).flatMap { a in ((a + 1)..<pts.count).map { simd_distance(pts[a], pts[$0]) } }.min() ?? 0 : 0)
@@ -1161,7 +1162,7 @@ final class PlayToss {
             NSLog("[playfoot] plan clock=%.3f throw=%d id=%d tk=%.2f need=%.2f walk=%.2f stand=(%.2f,%.2f) spot=(%.2f,%.2f) busy=%d", clock, throwSerial, j.id, k.t, need, b.walk, stand.x, stand.y, spotNow.x, spotNow.y, wasBusy ? 1 : 0)
             return true
         }
-        if b.walk > 0.3, interceptAt[j.id] == nil || clock - interceptAt[j.id]!.t > 0.45 { j.brain.requestNow(.goTo(stand)); interceptAt[j.id] = (stand, clock) }
+        if b.walk > 0.05, interceptAt[j.id] == nil || clock - interceptAt[j.id]!.t > 0.45 { j.brain.requestNow(.goTo(stand)); interceptAt[j.id] = (stand, clock) }          // (play-spread-r1: also a short walk: a Jelmiko still walking to his new spot is stopped at his stand, then the kick starts)
         return true          // (not yet: he is mid-step; next tick)
     }
 

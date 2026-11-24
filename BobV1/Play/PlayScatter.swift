@@ -16,6 +16,8 @@ nonisolated enum PlayScatter {
     static let minDepthSpread: Float = 0.9
     /// A fresh spot is at least this far from where he stood last time.
     static let minMove: Float = 1.0
+    /// ... and at most this far from the nearest of the last spots (a short walk: he stands still before the next throw arrives).
+    static let maxMove: Float = 3.2
 
     /// The floor the Jelmiko may stand on: the z range, the most |x| at each depth, and a last test (HUD buttons, furniture, the net's keep-out).
     struct Region {
@@ -47,6 +49,7 @@ nonisolated enum PlayScatter {
             if n >= 2, spread < minDepthSpread { continue }
             let needMove = attempt < 300
             if needMove, !prev.isEmpty, pts.contains(where: { p in (prev.map { simd_distance($0, p) }.min() ?? 9) < minMove }) { continue }
+            if attempt < 380, !prev.isEmpty, pts.contains(where: { p in (prev.map { simd_distance($0, p) }.min() ?? 0) > maxMove }) { continue }
             if n == 1 || mind >= wantDist { return pts }
             if mind >= floorDist, best == nil || mind > best!.score { best = (mind, pts) }
         }
@@ -55,5 +58,19 @@ nonisolated enum PlayScatter {
         var fallback = [SIMD2<Float>]()
         for k in 0..<n { let f = (Float(k) + 0.5) / Float(n); let z = r.zLo + (k % 2 == 0 ? 0.3 : 0.7) * (r.zHi - r.zLo); fallback.append(SIMD2((f * 2 - 1) * r.xHalf(z) * 0.8, z)) }
         return fallback
+    }
+}
+
+extension PlayScatter {
+    /// The assignment of `pts` to the Jelmiko standing at `from` (same order out as `from`) that makes the walks shortest.
+    static func assign(_ pts: [SIMD2<Float>], to from: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        guard pts.count == from.count, pts.count > 1 else { return pts }
+        var best: (Float, [Int])?
+        func go(_ k: Int, _ used: [Int], _ cost: Float) {
+            if k == from.count { if best == nil || cost < best!.0 { best = (cost, used) }; return }
+            for i in 0..<pts.count where !used.contains(i) { go(k + 1, used + [i], cost + simd_distance(from[k], pts[i])) }
+        }
+        go(0, [], 0)
+        return (best?.1 ?? Array(0..<pts.count)).map { pts[$0] }
     }
 }
