@@ -721,7 +721,10 @@ final class BubbleWand: PlayToy {
         let hx = a.hi.x
         // play-spread-r1 (owner: "stop making them line up ... they can be anywhere"): scattered, not abreast: each gets a free spot of his own in the area, fresh every draw
         let region = PlayScatter.Region(zLo: a.lo.y, zHi: a.hi.y, xHalf: { _ in hx }, ok: { _ in true })
-        let spots = PlayScatter.draw(count: awake.count, region: region, prev: Array(slots.values), rnd: { Float.random(in: 0..<1) }).sorted { $0.x < $1.x }
+        let span = a.hi.y - a.lo.y
+        let front = a.lo.y + 0.72 * span, back = a.lo.y + 0.38 * span, mid = a.lo.y + 0.58 * span
+        let row: [SIMD2<Float>] = awake.count == 0 ? [] : (awake.count == 1 ? [SIMD2(0, mid)] : (awake.count == 2 ? [SIMD2(-0.5 * hx, mid), SIMD2(0.5 * hx, mid)] : [SIMD2(-0.72 * hx, front), SIMD2(0, back), SIMD2(0.72 * hx, front)] + (3..<awake.count).map { SIMD2(Float($0 % 2 == 0 ? -1 : 1) * 0.35 * hx, a.lo.y + 0.9 * span) }))
+        let spots = PlayTuning.scatter ? PlayScatter.draw(count: awake.count, region: region, prev: Array(slots.values), rnd: { Float.random(in: 0..<1) }).sorted { $0.x < $1.x } : row          // (`PlayTuning.scatter` off = the old row: before / after)
         slotRedrawAt = clock + Float.random(in: 11...17)
         slots = [:]
         for (k, j) in awake.sorted(by: { $0.brain.position.x < $1.brain.position.x }).enumerated() where k < spots.count { slots[j.id] = spots[k] }
@@ -733,6 +736,7 @@ final class BubbleWand: PlayToy {
     /// play-spread-r1 (owner 2026-11-24: "all of them in one knot chasing the same bubbles"): a bubble within `chaseApart` of one another Jelmiko is going for, or of another chaser's body, is left to him; each chases in his own part of the floor.
     static let chaseApart: Float = 1.4
     private func crowded(_ fp: SIMD2<Float>, for j: BubbleJelly) -> Bool {
+        guard PlayTuning.scatter else { return false }
         for o in lastJs where o.id != j.id {
             guard let st = states[o.id], st.mode != .idle else { continue }
             if simd_distance(o.brain.position, fp) < Self.chaseApart { return true }
