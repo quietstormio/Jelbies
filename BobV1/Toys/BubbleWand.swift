@@ -725,7 +725,7 @@ final class BubbleWand: PlayToy {
         let front = a.lo.y + 0.72 * span, back = a.lo.y + 0.38 * span, mid = a.lo.y + 0.58 * span
         let row: [SIMD2<Float>] = awake.count == 0 ? [] : (awake.count == 1 ? [SIMD2(0, mid)] : (awake.count == 2 ? [SIMD2(-0.5 * hx, mid), SIMD2(0.5 * hx, mid)] : [SIMD2(-0.72 * hx, front), SIMD2(0, back), SIMD2(0.72 * hx, front)] + (3..<awake.count).map { SIMD2(Float($0 % 2 == 0 ? -1 : 1) * 0.35 * hx, a.lo.y + 0.9 * span) }))
         let spots = PlayTuning.scatter ? PlayScatter.draw(count: awake.count, region: region, prev: Array(slots.values), rnd: { Float.random(in: 0..<1) }).sorted { $0.x < $1.x } : row          // (`PlayTuning.scatter` off = the old row: before / after)
-        slotRedrawAt = clock + Float.random(in: 11...17)
+        slotRedrawAt = clock + Float.random(in: Self.redrawRange)
         slots = [:]
         for (k, j) in awake.sorted(by: { $0.brain.position.x < $1.brain.position.x }).enumerated() where k < spots.count { slots[j.id] = spots[k] }
     }
@@ -734,7 +734,8 @@ final class BubbleWand: PlayToy {
     /// straggler outside the area (a social, a dash that was already running) is called back. Sleepers are left asleep.
     @ObservationIgnored private var lastJs: [BubbleJelly] = []
     /// play-spread-r1 (owner 2026-11-24: "all of them in one knot chasing the same bubbles"): a bubble within `chaseApart` of one another Jelmiko is going for, or of another chaser's body, is left to him; each chases in his own part of the floor.
-    static let chaseApart: Float = 1.4
+    nonisolated(unsafe) static var chaseApart: Float = 1.4
+    nonisolated(unsafe) static var redrawRange: ClosedRange<Float> = 11...17
     private func crowded(_ fp: SIMD2<Float>, for j: BubbleJelly) -> Bool {
         guard PlayTuning.scatter else { return false }
         for o in lastJs where o.id != j.id {

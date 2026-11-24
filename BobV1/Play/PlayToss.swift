@@ -437,7 +437,7 @@ final class PlayToss {
     private func footThrow(from start: SIMD3<Float>, flight T: Float, to b: PlayJelly) -> SIMD3<Float>? {
         let r = ball.radius
         plannedHop = nil
-        let d = planKick(from: b.pos, kicker: b.id).target - b.pos          // (play-spread-r1: he faces where HE will send it: a friend or the player)
+        let d = planKick(from: b.pos, kicker: b.id, incoming: b.pos - SIMD2(start.x, start.z)).target - b.pos          // (play-spread-r1: he faces where HE will send it: a friend or the player)
         guard simd_length(d) > 1e-3 else { return nil }
         var spot = b.pos + simd_normalize(d) * Self.contactDist(r)
         let lim = Self.ballReach(spot.y) - r - 0.1
@@ -983,8 +983,8 @@ final class PlayToss {
     }
 
     /// The friend a kicker standing at `pos` would pass to (nil = none: the ball goes to the player). Draws `rand()`.
-    private func hopChoice(from pos: SIMD2<Float>, kicker kid: Int?, prev: Int?, first: Bool, air: Bool = false) -> PlayJelly? {
-        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= PlayTuning.passMinDist && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) && (!air || !PlayTuning.scatter || playsFacing($0, toward: pos)) }
+    private func hopChoice(from pos: SIMD2<Float>, kicker kid: Int?, prev: Int?, first: Bool, air: Bool = false, incoming: SIMD2<Float>? = nil) -> PlayJelly? {
+        let line = jellies.filter { !$0.free && $0.id != kid && simd_distance($0.pos, pos) >= PlayTuning.passMinDist && simd_distance($0.pos, pos) <= PlayTuning.passMaxDist && (!PlayTuning.scatter || laneClear(from: pos, to: $0.pos, except: Set([kid, $0.id].compactMap { $0 }))) && (!air || !PlayTuning.scatter || playsFacing($0, toward: pos)) && comesFromFront($0.pos - pos, incoming) }
         // never back to the one who just passed, unless there are only two of them
         let others = line.filter { $0.id != prev }
         let pool = (others.isEmpty && jellies.filter({ !$0.free }).count <= 2) ? line : others
@@ -1007,12 +1007,12 @@ final class PlayToss {
 
     /// Decides (and keeps in `plannedHop`) where the strike by a kicker at `pos` goes. Called when the kick is planned, before the turn.
     @discardableResult
-    private func planKick(from pos: SIMD2<Float>, kicker kid: Int?) -> KickIntent {
+    private func planKick(from pos: SIMD2<Float>, kicker kid: Int?, incoming: SIMD2<Float>? = nil) -> KickIntent {
         if let p = plannedHop, p.kicker == kid || p.kicker == nil || kid == nil { var q = p; if q.kicker == nil { q.kicker = kid }; plannedHop = q; return q }
         let st = chainState()
         let styled = PlayTuning.style(ballKind).headShare < 1 && !PlayTuning.ballReturnOld
         var to: PlayJelly?
-        if styled, st.left > 0 { to = hopChoice(from: pos, kicker: kid, prev: st.prev, first: st.first) }
+        if styled, st.left > 0 { to = hopChoice(from: pos, kicker: kid, prev: st.prev, first: st.first, incoming: incoming) }
         var intent = KickIntent(kicker: kid, to: to?.id, target: to?.pos ?? playerKickTarget(), recvTarget: nil)
         if let o = to, let kid {          // the friend's own next strike is planned with it (round 2: he FACES THE INCOMING BALL, controls it, then turns to this exit): the kicker faces the spot on the line to the friend
             var nextTo: PlayJelly?
@@ -1028,6 +1028,11 @@ final class PlayToss {
         return intent
     }
 
+    /// Round 2: the kicker stands behind the ball on the line to the partner, so a ball that is travelling the SAME way as the kick would arrive through his back: the partner must be within 90 degrees of where the ball comes from (nil = a ball at rest: any).
+    private func comesFromFront(_ d: SIMD2<Float>, _ incoming: SIMD2<Float>?) -> Bool {
+        guard PlayTuning.scatter, let inc = incoming, simd_length(inc) > 0.3, simd_length(d) > 1e-3 else { return true }
+        return simd_dot(simd_normalize(d), -simd_normalize(inc)) > 0.1
+    }
     /// A header pass flies through the air: only to a friend whose facing has the passer in his front arc (nobody heads a ball from behind).
     private func playsFacing(_ o: PlayJelly, toward p: SIMD2<Float>) -> Bool {
         let d = p - o.pos
@@ -1229,7 +1234,7 @@ final class PlayToss {
         if let c = footChoice, let jc = jelly(c), jc.brain.tossFootApproach { return true }
         guard let k = kickArrival() else { return false }
         let r = ball.radius, cd = Self.contactDist(r)
-        let intent = planKick(from: k.xz, kicker: nil)          // (play-spread-r1: the kicker turns to where the ball will go: a friend or the player)
+        let intent = planKick(from: k.xz, kicker: nil, incoming: SIMD2(ball.vel.x, ball.vel.z))          // (play-spread-r1: the kicker turns to where the ball will go: a friend or the player)
         let dv = intent.target - k.xz
         let dir = simd_length(dv) > 1e-3 ? simd_normalize(dv) : SIMD2<Float>(0, 1)
         var spot = k.xz
