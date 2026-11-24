@@ -215,7 +215,7 @@ final class PlayFrameTests: XCTestCase {
 
     // MARK: the bubble wand
 
-    struct WandRun { var steps = 0, cutSteps = 0, worstCut: CGFloat = 0, pops = 0, distSum: Float = 0 }
+    struct WandRun { var steps = 0, cutSteps = 0, worstCut: CGFloat = 0, pops = 0, distSum: Float = 0, minPair: Float = 99, closeSteps = 0 }
 
     func wandSession(seed: Int, size: CGSize, seconds: Int = 60, old: Bool) -> WandRun {
         PlayTuning.old = old
@@ -255,11 +255,29 @@ final class PlayFrameTests: XCTestCase {
             if cutNow { run.cutSteps += 1 }
             let q = rs.map(\.brain.position)
             run.distSum += (simd_distance(q[0], q[1]) + simd_distance(q[1], q[2]) + simd_distance(q[0], q[2])) / 3
+            let mp = min(simd_distance(q[0], q[1]), simd_distance(q[1], q[2]), simd_distance(q[0], q[2])); run.minPair = min(run.minPair, mp); if mp < 1.4 { run.closeSteps += 1 }
         }
         run.pops = wand.popsByJelly.values.reduce(0, +)
         wand.deactivate(); p.end(); wand.resetForTests()
         PlayTuning.old = false
         return run
+    }
+
+    /// play-spread-r1 (owner: the three in one knot chasing the same bubbles): scattered spots and chasers kept apart, against the old abreast slots. Prints the table; bars: pops not below 80% of before, the three closer than 1.4 less often than before.
+    func testWandScatterBeforeAfter() {
+        let saved = PlayTuning.scatter; defer { PlayTuning.scatter = saved }
+        var table: [Bool: (pops: Int, mean: Float, minPair: Float, close: Float)] = [:]
+        for on in [false, true] {
+            PlayTuning.scatter = on
+            var pops = 0, mean: Float = 0, mn: Float = 99, close = 0, steps = 0
+            for (_, size) in [("portrait", Self.portrait), ("landscape", Self.landscape)] {
+                for seed in 0..<3 { let r = wandSession(seed: seed, size: size, seconds: 45, old: false); pops += r.pops; mean += r.distSum; mn = min(mn, r.minPair); close += r.closeSteps; steps += r.steps }
+            }
+            table[on] = (pops, mean / Float(max(steps, 1)), mn, Float(close) / Float(max(steps, 1)))
+            print(String(format: "PFWANDSPREAD %@ pops %d mean pair %.2f min pair %.2f share of time any pair < 1.4: %.1f%%", on ? "AFTER" : "BEFORE", pops, table[on]!.mean, mn, 100 * table[on]!.close))
+        }
+        XCTAssertGreaterThanOrEqual(Float(table[true]!.pops), 0.8 * Float(table[false]!.pops), "the wand pops about as many bubbles")
+        XCTAssertLessThanOrEqual(table[true]!.close, table[false]!.close, "the three are in a knot less often")
     }
 
     func testMeasureWand() throws {
