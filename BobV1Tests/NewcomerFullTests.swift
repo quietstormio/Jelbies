@@ -51,7 +51,7 @@ final class NewcomerFullTests: XCTestCase {
         assertFull(j.needs, "Spring adoption")
         // every species id arrives the same (it used to pick one need by id % 3)
         for c in 1...5 {
-            let x = JellyProfile(id: c, name: "N\(c)", persists: false); Self.keep.append(x)
+            let x = JellyProfile(id: c, name: "N\(c)", persists: false, defaults: suite()); Self.keep.append(x)
             for k in NeedKind.allCases { XCTAssertEqual(x.needs.level(k), 1, accuracy: 1e-6, "c\(c) \(k)") }
         }
     }
