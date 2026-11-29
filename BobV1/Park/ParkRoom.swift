@@ -24,6 +24,9 @@ extension GameCamera {
     /// The play zone's depth: the roaming floor is cut here so five Jelbies stay near each other on a tall portrait screen.
     nonisolated(unsafe) static var parkRoamMaxZ: Float?
     static let parkLookZ: Float = 1.0
+    /// park-room-r1: the park's roam floor now reaches z 6.6 (it was 4.5) and the entrance hedge with its two gate piers stands at z 8.0 (it was 5.95), under the bottom HUD. The camera is NOT
+    /// moved: `parkPanZ` is the old front edge the pan still anchors (79% / 68.5% of the screen height), so the lawn, the toys and the back of the floor sit exactly where they were.
+    static let parkFrontZ: Float = 6.6, parkPanZ: Float = 4.5
 
     /// The park's pose: the 3-Jelbie room pose pushed out another ~15% and raised 8 degrees; the portrait widening applies on top as in the room.
     static func configurePark() {
@@ -33,9 +36,9 @@ extension GameCamera {
         let p = t + SIMD3<Float>(0, sinf(e), cosf(e)) * (L * 1.38)
         eye = p; target = t; roomEye = p; roomTarget = t
         roomWideScale = wideScale(2); roomWideLift = wideLift(2)
-        walkMaxZ = 4.5; arenaCenter = SIMD2(0, 0.2); arenaRadius = 6.5
-        roamRect = (SIMD2(-3.5, -3.6), SIMD2(3.5, 4.5)); roamRectWide = (SIMD2(-4.2, -3.6), SIMD2(4.2, 4.5))
-        parkRoamMaxZ = 4.5
+        walkMaxZ = parkFrontZ; arenaCenter = SIMD2(0, 0.2); arenaRadius = 6.5
+        roamRect = (SIMD2(-3.5, -3.6), SIMD2(3.5, parkFrontZ)); roamRectWide = (SIMD2(-4.2, -3.6), SIMD2(4.2, parkFrontZ))
+        parkRoamMaxZ = parkFrontZ
     }
 
     /// Where the roam floor's front edge (x 0, z `parkRoamMaxZ`) sits on the screen, as a fraction of the screen height from the top, in every aspect (2026-11-09: the front third was bare lawn).
@@ -60,7 +63,8 @@ extension GameCamera {
     /// The park pan: eye and target move together along the camera's own up vector (same elevation, same distance, so on-screen widths and the look do not change) by the amount that puts
     /// the front edge at `parkFrontFraction` of the screen height. Computed from the pose in use (`eye`, `target` after the portrait widening), so it is aspect-aware by construction.
     static func parkPan(aspect: Float) -> SIMD3<Float> {
-        guard let zf = parkRoamMaxZ else { return .zero }
+        guard let cap = parkRoamMaxZ else { return .zero }
+        let zf = campCap == nil ? parkPanZ : cap          // (the park anchors its old front edge; the Camp yard's own front edge is its cap)
         let fw = simd_normalize(target - eye), rt = simd_normalize(simd_cross(fw, SIMD3<Float>(0, 1, 0))), up = simd_cross(rt, fw)
         let p = SIMD3<Float>(0, 0, zf) - eye
         let depth = simd_dot(p, fw), yc = simd_dot(p, up)
@@ -139,7 +143,7 @@ enum ParkScenery {
         floweringBush(b, x: -6.0, z: -4.6, scale: 1.2, bloom: white, rng: &r); shadows.append(ParkShadow(x: -6.0, z: -4.6, r: 1.5, h: 1.2))          // (moved off the floor from (-3.7, -4.5) with the flower bed's collider; same rng draws)
         floweringBush(b, x: -5.6, z: 1.6, scale: 1.0, bloom: gold, rng: &r); shadows.append(ParkShadow(x: -5.6, z: 1.6, r: 1.3, h: 1.1))
         floweringBush(b, x: 5.6, z: 3.4, scale: 1.0, bloom: violet, rng: &r); shadows.append(ParkShadow(x: 5.6, z: 3.4, r: 1.3, h: 1.1))
-        floweringBush(b, x: -5.2, z: 6.4, scale: 0.9, bloom: white, rng: &r); shadows.append(ParkShadow(x: -5.2, z: 6.4, r: 1.2, h: 1.0))
+        floweringBush(b, x: -5.2, z: 8.45, scale: 0.9, bloom: white, rng: &r); shadows.append(ParkShadow(x: -5.2, z: 8.45, r: 1.2, h: 1.0))
         flowerPatch(b, x: 7.0, z: 0.4, scale: 0.8, bloom: white, rng: &r)          // (round 8: only along the edges, none by the hopscotch, slide or seesaw)
         flowerPatch(b, x: -7.0, z: 3.6, scale: 0.8, bloom: violet, rng: &r)
 

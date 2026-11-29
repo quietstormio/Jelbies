@@ -2,7 +2,7 @@
 //  CampScenery.swift
 //  The Jelmiko Camp yard's scenery and camera (camp-yard-r1, step Y2; reworked 2026-11-16 on the owner's word "a fenced in yard of just grass, different from the park"). The yard is its OWN tiny scene,
 //  not the park's: a grass ground in its own fresher tone, the sky pane and the soft clouds and far hills (the park's reusable backdrop pieces; no tree, bush, hedge, bench, lamp, path, flower or toy), the fence
-//  ring (Blender posts and rails, an open gate at the front with two taller gate posts) and a small striped tent in the back left. The fence is VISUAL ONLY: the roam floor keeps the bodies inside
+//  ring (Blender posts and rails, an open gate at the front with two taller gate posts) and small striped cabins (4, park-room-r1) behind the back fence. The fence is VISUAL ONLY: the roam floor keeps the bodies inside
 //  (GameCamera.campCap), no collider is added. The park's scenery code is untouched (ParkMeshGoldenTests pins the park's bytes).
 //
 
@@ -12,14 +12,25 @@ import Foundation
 enum CampScenery {
     typealias V2 = SIMD2<Float>
     /// The yard's fence rectangle (game units): sides at x +-4.2, back at z -5.1 (behind the bench, in front of the hedge at -6), front at z 5.9 (where the park's entrance hedge stood).
-    static let halfWidth: Float = 4.2, backZ: Float = -5.1, frontZ: Float = 5.9
-    /// The open gate in the front fence: centred on the old path's x, 1.9 wide (the two gate posts stand at its ends).
-    static let gateX: Float = 0.63, gateHalf: Float = 0.95
-    /// The tent: behind the back fence, in the middle of a bay (door +z, toward the yard).
-    static let tent = SIMD3<Float>(-2.1, 0, -5.85)
+    static let halfWidth: Float = 4.7, backZ: Float = -5.7, frontZ: Float = 6.6
+    /// The open gate in the front fence: 1.9 wide (x 1.1, park-room-r1) (the two gate posts stand at its ends).
+    static let gateX: Float = 1.1, gateHalf: Float = 0.95
+    /// The cabins (park-room-r1: the one striped tent became 4; the same Blender piece): behind the back fence, each in the middle of a bay-ish spot (door +z, toward the yard),
+    /// spaced unevenly, a few degrees turned, two with a recoloured roof stripe (x, z, yaw in degrees, stripe colour or nil = the art's own red).
+    struct Cabin { var x: Float; var z: Float; var yawDeg: Float; var stripe: SIMD3<Float>?; var accent: SIMD3<Float>? }
+    static let cabins: [Cabin] = [
+        Cabin(x: -3.05, z: -6.6, yawDeg: 4, stripe: nil, accent: nil),
+        Cabin(x: -0.85, z: -6.85, yawDeg: -6, stripe: SIMD3(0.13, 0.42, 0.62), accent: SIMD3(0.95, 0.80, 0.30)),
+        Cabin(x: 1.55, z: -6.55, yawDeg: 3, stripe: SIMD3(0.20, 0.52, 0.27), accent: SIMD3(0.91, 0.30, 0.42)),
+        Cabin(x: 3.6, z: -6.75, yawDeg: -4, stripe: SIMD3(0.50, 0.25, 0.60), accent: nil),
+    ]
+    /// The tent's art extent (x +-0.813, z -0.575 ... +0.591): the clearance a fence post keeps from a cabin.
+    static let tent = SIMD3<Float>(cabins[0].x, 0, cabins[0].z)
+    /// Where a leaving Camp creature runs to: the gate, just inside the floor's front edge.
+    static let exitZ: Float = 4.9
     /// The art's own sizes (the Blender export): a rail is 1.25 long, posts are 0.20 wide.
     static let railLength: Float = 1.25, postWidth: Float = 0.20, railOverlap: Float = 0.15
-    /// Posts about every 1.4: the bays per side (back 6, sides 8, front pieces 3 and 2).
+    /// Posts about every 1.4: the bays per side (back 7, sides 9, front pieces 4 and 2; park-room-r1).
     static let maxSpacing: Float = 1.4
 
     struct Layout {
@@ -34,7 +45,7 @@ enum CampScenery {
         let g0 = V2(gateX - gateHalf, frontZ), g1 = V2(gateX + gateHalf, frontZ)
         let a = V2(-halfWidth, backZ), b = V2(halfWidth, backZ), c = V2(halfWidth, frontZ), d = V2(-halfWidth, frontZ)
         func run(_ p: V2, _ q: V2, bays: Int) -> [V2] { (0...bays).map { p + (q - p) * (Float($0) / Float(bays)) } }
-        let chains: [[V2]] = [run(a, b, bays: 6) + run(b, c, bays: 8).dropFirst(), run(c, g1, bays: 2), run(g0, d, bays: 3) + run(d, a, bays: 8).dropFirst()]
+        let chains: [[V2]] = [run(a, b, bays: 7) + run(b, c, bays: 9).dropFirst(), run(c, g1, bays: 2), run(g0, d, bays: 4) + run(d, a, bays: 9).dropFirst()]
         // chain 0 runs a ... c; chain 1 c ... g1; chain 2 g0 ... d ... a (the ring closes at `a`, which is already chain 0's first post)
         var seen: [V2] = []
         for (ci, chain) in chains.enumerated() {
@@ -62,17 +73,25 @@ enum CampScenery {
     static var artLoaded: Bool { Art.post != nil && Art.rail != nil && Art.gate != nil && Art.tent != nil }
 
     /// One Blender piece stamped at `o`, yawed and scaled (`k` across, `ky` up); the baked vertex colours are kept.
-    private static func put(_ b: RoomMeshBuilder, _ art: DecorMeshes.Art, at o: SIMD3<Float>, yaw: Float, k: Float) {
+    private static func put(_ b: RoomMeshBuilder, _ art: DecorMeshes.Art, at o: SIMD3<Float>, yaw: Float, k: Float, stripe: SIMD3<Float>? = nil, accent: SIMD3<Float>? = nil) {
         let c = cosf(yaw), s = sinf(yaw)
         func rot(_ v: SIMD3<Float>) -> SIMD3<Float> { SIMD3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c) }
         for part in art.parts {
             let base = UInt32(b.mesh.vertices.count), mat = part.material.rawValue
             for i in 0..<part.positions.count {
                 let p = part.positions[i], n = part.normals[i]
-                b.mesh.vertices.append(RoomVertex(pos: SIMD4(o + rot(SIMD3(p.x * k, p.y, p.z * k)), mat), normal: SIMD4(rot(n), part.ao[i]), color: SIMD4(part.colors[i], 1)))
+                b.mesh.vertices.append(RoomVertex(pos: SIMD4(o + rot(SIMD3(p.x * k, p.y, p.z * k)), mat), normal: SIMD4(rot(n), part.ao[i]), color: SIMD4(recolour(part.colors[i], stripe: stripe, accent: accent), 1)))
             }
             for i in stride(from: 0, to: part.indices.count, by: 3) { b.triangle(base + part.indices[i], base + part.indices[i + 1], base + part.indices[i + 2]) }
         }
+    }
+
+    /// The tent art's roof stripes: red (0.71, 0.19, 0.06) and pink (0.91, 0.30, 0.42) become `stripe` / `accent` (shaded the same way), the cream stripe and the door stay.
+    private static func recolour(_ c: SIMD3<Float>, stripe: SIMD3<Float>?, accent: SIMD3<Float>?) -> SIMD3<Float> {
+        func near(_ r: Float, _ g: Float, _ b: Float) -> Float { simd_distance(c, SIMD3(r, g, b)) }
+        if let s = stripe, near(0.71, 0.19, 0.06) < 0.08 { return s * (c.x / 0.71) }
+        if let a = accent ?? stripe.map({ $0 * 1.25 }), near(0.91, 0.30, 0.42) < 0.08 { return a * (c.x / 0.91) }
+        return c
     }
 
     /// The yard's grass: fresher and a little warmer than the park's lawn (0.30, 0.50, 0.25 in sRGB): a bright spring green, with a very soft wide patchiness so it is not a flat sheet.
@@ -119,7 +138,7 @@ enum CampScenery {
                 put(b, rail, at: V3(mid.x, 0, mid.y), yaw: atan2f(-dir.y, dir.x), k: railScale(from: r.from, to: r.to))
             }
         }
-        if let t = Art.tent { put(b, t, at: tent, yaw: 0, k: 1) }
+        if let t = Art.tent { for c in cabins { put(b, t, at: V3(c.x, 0, c.z), yaw: c.yawDeg * .pi / 180, k: 1, stripe: c.stripe, accent: c.accent) } }
     }
 }
 
@@ -128,6 +147,9 @@ extension GameCamera {
     nonisolated(unsafe) static var campCap: (halfWidth: Float, minZ: Float)?
     /// The yard's landscape pull-in (the park's is 0.35): a little less, so the fence ring with its posts has a margin on an iPad's 4:3 landscape.
     static let campLandscapePull: Float = 0.22
+    /// park-room-r1: the yard is ~25% bigger (fence x +-4.7, z -5.7 ... 6.6; the roam floor x +-3.25, z -3.9 ... 5.1). On a portrait screen the camera stands this much further back so the whole fence still fits
+    /// (blended out toward landscape, which had room to spare).
+    static let campFrontZ: Float = 5.1, campZoomOut: Float = 0.12
 
     /// The yard's camera: the park's pose as is (portrait widening, landscape pull-in, the pan that puts the floor's front edge at 79% / 68.5% of the screen height), with the roam
     /// rectangles narrowed to the fence: >= 1 m between a body centre and the fence everywhere (1.5 m at the back). The caps make the roam floor itself no wider than the fence.
@@ -142,8 +164,9 @@ extension GameCamera {
 
     static func configureCamp() {
         configurePark()
-        roamRect = (SIMD2(-2.9, -3.5), SIMD2(2.9, 4.5)); roamRectWide = roamRect
-        campCap = (2.9, -3.5)
+        roamRect = (SIMD2(-3.25, -3.9), SIMD2(3.25, campFrontZ)); roamRectWide = roamRect
+        parkRoamMaxZ = campFrontZ; walkMaxZ = campFrontZ
+        campCap = (3.25, -3.9)
     }
 }
 

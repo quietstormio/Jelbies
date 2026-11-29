@@ -16,8 +16,8 @@ final class ParkMeshGoldenTests: XCTestCase {
         return h
     }
     static let pinVertices = 97152, pinIndices = 522321
-    /// park-open-r1: the bench moved behind the back hedge facing away (same vertices, new positions): the new hash; the old one is fdb1acd0's (`-ParkOpen old` / PARKOPEN_OLD=1).
-    static var pinHash: UInt64 { ParkOpen.old ? 6753943185295414633 : 16014867645280178549 }
+    /// park-room-r1: the entrance border moved 2.05 toward the camera (same vertex counts, new positions): the new hash (the previous one was park-open-r1's 16014867645280178549). park-open-r1: the bench moved behind the back hedge facing away (same vertices, new positions): the new hash; the old one is fdb1acd0's (`-ParkOpen old` / PARKOPEN_OLD=1).
+    static var pinHash: UInt64 { ParkOpen.old ? 6753943185295414633 : 4472527368105374596 }
 
     func testParkMeshIsPinned() {
         let m = ParkScenery.build(theme: RoomCatalog.park.theme)

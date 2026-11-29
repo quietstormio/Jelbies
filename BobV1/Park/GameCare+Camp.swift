@@ -347,11 +347,11 @@ extension GameCare {
         case .waving:
             if (l.t > 1.2 && b.scriptIsNone && b.activity != .waving) || l.t > 5 {
                 b.autonomy = false
-                b.request(.goTo(b.fixed(SIMD2(CampScenery.gateX, 4.2))))
+                b.request(.goTo(b.fixed(SIMD2(CampScenery.gateX, CampScenery.exitZ))))
                 l.stage = .walking; l.t = 0
             }
         case .walking:
-            let dist = simd_distance(a.floor, SIMD2(CampScenery.gateX, 4.2))
+            let dist = simd_distance(a.floor, SIMD2(CampScenery.gateX, CampScenery.exitZ))
             if l.d0 == 0 { l.d0 = dist }
             let arrived = dist < 0.9
             // the white starts while the body is still running: a third of the way to the gate, or 1 s into the walk, whichever comes first (it used to wait for the gate)
