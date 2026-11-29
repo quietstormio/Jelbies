@@ -93,8 +93,8 @@ final class DiningGroupFoodTests: XCTestCase {
         r.run(90) { r.t > 2 && !r.care.trayOut }
         XCTAssertFalse(r.care.trayOut)
         XCTAssertEqual(r.level(1, .hunger), before[1], accuracy: 0.02, "the Full Jelly ate nothing")
-        XCTAssertGreaterThan(r.level(0, .hunger), before[0] + 2.5 * MealAppetite.gainPerPiece, "Famished ate the most")
-        XCTAssertEqual(r.level(2, .hunger) - before[2], MealAppetite.gainPerPiece, accuracy: 0.05, "Normal took one piece")
+        XCTAssertGreaterThanOrEqual(r.level(0, .hunger), NeedsTuning.fullFrom, "Famished ate the most (ends Full)")
+        XCTAssertEqual(r.level(2, .hunger) - before[2], min(MealAppetite.gainPerPiece, 1 - before[2]), accuracy: 0.05, "Normal took one piece (the need tops out at 1)")
     }
 
     func testOneJellyKeepsTheOldFoodFlow() {
@@ -107,7 +107,7 @@ final class DiningGroupFoodTests: XCTestCase {
         XCTAssertNotNil(r.care.wanted)
         r.run(60) { r.t > 2 && !r.care.trayOut }
         XCTAssertFalse(r.care.group.isActive)
-        XCTAssertGreaterThan(r.level(0, .hunger), before + 2.5 * MealAppetite.gainPerPiece)
+        XCTAssertGreaterThanOrEqual(r.level(0, .hunger), NeedsTuning.fullFrom)
     }
 
     // MARK: capture

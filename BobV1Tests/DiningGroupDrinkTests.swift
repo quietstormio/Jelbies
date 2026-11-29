@@ -60,7 +60,7 @@ final class DiningGroupDrinkTests: XCTestCase {
         }
         XCTAssertFalse(r.care.trayOut)
         XCTAssertEqual(r.level(1, .thirst), before[1], accuracy: 0.04, "the Quenched Jelly drank nothing")          // (0.04: the sitting is a little longer with the meal variance, and thirst decays with the clock)
-        XCTAssertGreaterThan(r.level(0, .thirst), before[0] + 2.5 * MealAppetite.gainPerPiece, "Parched drank the most")
+        XCTAssertGreaterThanOrEqual(r.level(0, .thirst), NeedsTuning.fullFrom, "Parched drank the most (ends Quenched: 3 bites reach the top)")
         XCTAssertGreaterThan(r.level(2, .thirst), before[2] + 0.5 * MealAppetite.gainPerPiece, "the middle one drank a little")
         XCTAssertLessThan(r.level(2, .thirst) - before[2], r.level(0, .thirst) - before[0] + 0.001)
         XCTAssertEqual(drunkMax.min() ?? 1, 0, accuracy: 0.01, "one share stayed untouched")
@@ -78,7 +78,7 @@ final class DiningGroupDrinkTests: XCTestCase {
         r.run(40) { if r.care.dining.isPresent { straws = max(straws, r.care.dining.n) }; return r.t > 2 && !r.care.trayOut }
         XCTAssertEqual(straws, 1)
         XCTAssertFalse(r.care.group.isActive)
-        XCTAssertGreaterThan(r.level(0, .thirst), before + 2.5 * MealAppetite.gainPerPiece)
+        XCTAssertGreaterThanOrEqual(r.level(0, .thirst), NeedsTuning.fullFrom)
     }
 
     func testSingledOutJellyDrinksAloneEvenWithThree() {
