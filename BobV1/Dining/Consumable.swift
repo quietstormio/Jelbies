@@ -50,8 +50,10 @@ nonisolated enum MealAppetite {
     }
     /// Speed of the bite / gulp beats: 1 = the shared rate, eager = a shorter beat between bites.
     static func pace(_ t: NeedTier) -> Float { t == .famished ? 1.3 : 1 }
-    /// Each piece eaten adds this to the need: a whole serving from Famished (< 0.2) ends at Full (>= 0.85 for sure), Normal + 1 bite lands 0.8...1.
-    static let gainPerPiece: Float = 0.3
+    /// Each piece eaten adds this to the need. 2026-11-29 ("when they eat the meter isn't becoming full"): at 0.3 a Normal start (0.5...0.85) + 1 bite and a
+    /// Hungry start (0.2...0.5) + 2 bites ended anywhere in 0.8...1, so the meter stopped short of full. At 0.5 the bites the tier takes always finish the
+    /// meter: Normal (>= 0.5) + 1 bite >= 1, Hungry (>= 0.2) + 2 bites >= 1.2, Famished + 3 bites >= 1.5 (the need clamps at 1). A bite eaten before a Call still pays its share.
+    static let gainPerPiece: Float = 0.5
     static func refusalText(_ k: NeedKind) -> String { k == .thirst ? "Not thirsty" : "Not hungry" }
 }
 
