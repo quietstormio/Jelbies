@@ -89,18 +89,30 @@ struct LobbyJelbiePicker: View {
     var wonCount: (JellyProfile) -> Int = { _ in 0 }
     /// The Jelly Race lobby: this Jelmiko has won every course; a "Grand Champion" pill sits low on the tile, above the name.
     var grandChampion: (JellyProfile) -> Bool = { _ in false }
+    /// A tap on the crown or the trophy (never also a pick): the screen shows the explainer. Nil = the badges are plain pictures.
+    var onBadge: ((LobbyBadgeTap) -> Void)? = nil
     var pick: (Int) -> Void
     @Environment(\.lobbyTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rowW: CGFloat = 0
     static let slots = 3
     static let radius: CGFloat = 24
+    /// Concentric rule (inner radius = outer radius - inset): the container's border, then an even gap, then the tiles; every tile, its ring and its badges follow from the 24 pt container.
+    static let border: CGFloat = 2
+    static let gap: CGFloat = 4
+    static let tileRadius: CGFloat = radius - border - gap          // 18
+    /// The selected tile's ring sits this far inside the tile (radius 18 - 4 = 14).
+    static let ringInset: CGFloat = 4
+    static let ringRadius: CGFloat = tileRadius - ringInset
+    /// A badge (26 pt disc) sits so that its edge is `tileRadius - 13` from both tile edges: its centre is the tile corner's arc centre.
+    static let badgeSize: CGFloat = 26
+    static let badgeInset: CGFloat = tileRadius - badgeSize / 2          // 5
     /// The row never gets wider than this (iPad).
     static let maxRow: CGFloat = 600
 
     var body: some View {
         let roster: [JellyProfile] = care.jellies.prefix(Self.slots).map { $0 }
-        let segW = max((rowW - 2) / 3, 90)
+        let segW = max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90)
         let longName = sideBySide && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 9
         let portrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
@@ -111,9 +123,8 @@ struct LobbyJelbiePicker: View {
                 Text("Pick \(selectCount)").font(SK.font(12.5, .bold)).foregroundStyle(theme.subheading)
             }
             .padding(.horizontal, 2).frame(height: 34)
-            HStack(spacing: 0) {
+            HStack(spacing: Self.gap) {
                 ForEach(0..<Self.slots, id: \.self) { i in
-                    if i > 0 { Rectangle().fill(SK.ink.opacity(0.16)).frame(width: 1) }
                     Group {
                         if i < roster.count { segment(roster[i], portrait: portrait) }
                         else if i - roster.count < friends.count { friendSegment(friends[i - roster.count], index: i - roster.count, portrait: portrait) }
@@ -123,10 +134,10 @@ struct LobbyJelbiePicker: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padFitHeight(showNote)          // iPad: the hairline Rectangles must not stretch the row to the whole proposed height
-            .background(theme.tile)
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(SK.ink.opacity(0.14), lineWidth: 2))
+            .padding(Self.gap)          // the tiles are cards of their own, an even gap from the border and from each other
+            .padFitHeight(showNote)          // iPad: the tiles must not stretch the row to the whole proposed height
+            .background(shape.fill(theme.tile))
+            .overlay(shape.strokeBorder(SK.ink.opacity(0.14), lineWidth: Self.border))
             .frame(maxWidth: (PadLayout.isPad && showNote) ? .infinity : Self.maxRow)          // iPad: the row fills the column like the stats card
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
             // one fixed slot under the strip, on every lobby: the hint, or the blocker in its place (with the way out beside it). Nothing below it ever moves.
@@ -150,8 +161,8 @@ struct LobbyJelbiePicker: View {
     private func highlight(_ on: Bool) -> some View {
         ZStack {
             if on {
-                theme.accent
-                RoundedRectangle(cornerRadius: Self.radius - 6, style: .continuous).strokeBorder(theme.accentRing, lineWidth: 3).padding(4)
+                RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous).fill(theme.accent)
+                RoundedRectangle(cornerRadius: Self.ringRadius, style: .continuous).strokeBorder(theme.accentRing, lineWidth: 3).padding(Self.ringInset)
             }
         }
     }
@@ -169,7 +180,8 @@ struct LobbyJelbiePicker: View {
         let done = checked.contains(j.id)
         let on = selected.contains(j.id) && !done
         let won = done ? 0 : max(wonCount(j), 0)
-        return Button { if !done { AudioHub.shared.uiTap(); pick(j.id) } } label: {
+        let crown = !done && grandChampion(j)
+        let tile = Button { if !done { AudioHub.shared.uiTap(); pick(j.id) } } label: {
             tileContent(portrait: portrait, spacing: 0) {
                 JelbiePortrait(care: care, who: j.id, size: portrait, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1)
                 Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(sideBySide ? 2 : 1).minimumScaleFactor(sideBySide ? 0.7 : 0.6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: sideBySide).padding(.horizontal, 6)
@@ -177,15 +189,25 @@ struct LobbyJelbiePicker: View {
             .frame(maxWidth: .infinity, minHeight: height(portrait))
             .background(highlight(on))
             .overlay(alignment: .topTrailing) {
-                if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 22, weight: .black)).foregroundStyle(SK.ink, SK.mint).padding(8) }
-                else if won > 0 { WonBadge(count: won).padding(.top, 6).padding(.trailing, 12) }
+                if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 22, weight: .black)).foregroundStyle(SK.ink, SK.mint).padding(Self.tileRadius - 11) }          // (a 22 pt disc: centre on the corner's arc centre)
             }
-            .overlay(alignment: .topLeading) { if !done, grandChampion(j) { GrandChampionBadge().padding(.top, 6).padding(.leading, 12) } }          // the crown, top-left, as the trophy is top-right: nothing over the face
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(done ? "\(j.name), already knows it" : Self.label(j.name, won: won) + (grandChampion(j) ? ", Grand Champion" : "")).accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(tileID(j))
+        // The badges are their own buttons beside the tile (not inside it): a tap on one explains it and never picks the tile. Each has a 44 pt hit area around its 26 pt disc.
+        return tile
+            .overlay(alignment: .topLeading) { if crown { badgeButton(.crown, j, won: won) } }          // the crown, top-left, as the trophy is top-right: nothing over the face
+            .overlay(alignment: .topTrailing) { if won > 0 { badgeButton(.trophy, j, won: won) } }
+    }
+
+    /// The crown / trophy: a 26 pt disc whose centre is the tile corner's arc centre, inside an invisible 44 x 44 hit area.
+    @ViewBuilder private func badgeButton(_ kind: LobbyBadgeKind, _ j: JellyProfile, won: Int) -> some View {
+        let lead = kind == .crown
+        let off = (Coach.minTap - Self.badgeSize) / 2 - Self.badgeInset          // the hit area reaches this far outside the tile
+        LobbyBadgeButton(kind: kind, name: j.name, who: j.id, won: won, size: Self.badgeSize, enabled: onBadge != nil) { onBadge?($0) }
+            .offset(x: lead ? -off : off, y: -off)
     }
 
     /// The tile's spoken name: the Jelmiko's, plus whether they have won the course shown.
@@ -211,7 +233,7 @@ struct LobbyJelbiePicker: View {
 
     private func lockedSegment() -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: Self.radius - 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
                 .strokeBorder(theme.subheading.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             VStack(spacing: 4) {
                 Image(systemName: "lock.fill").font(.system(size: 22, weight: .heavy)).foregroundStyle(theme.subheading)
@@ -219,7 +241,6 @@ struct LobbyJelbiePicker: View {
             }
             .padding(.horizontal, 10)
         }
-        .padding(6)
         .frame(maxWidth: .infinity, minHeight: 100)
         .accessibilityElement(children: .ignore).accessibilityLabel("Locked. \(lockedText)")
         .accessibilityIdentifier("\(id)-locked")
@@ -228,19 +249,17 @@ struct LobbyJelbiePicker: View {
     @ViewBuilder private func emptySegment() -> some View {
         if let emptyLabel {
             ZStack {
-                RoundedRectangle(cornerRadius: Self.radius - 6, style: .continuous).fill(SK.muted.opacity(0.14))
-                RoundedRectangle(cornerRadius: Self.radius - 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous).fill(SK.muted.opacity(0.14))
+                RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
                     .strokeBorder(theme.subheading.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                 Image(systemName: "plus").font(.system(size: 26, weight: .heavy)).foregroundStyle(SK.muted.opacity(0.55))
             }
-            .padding(6)
             .frame(maxWidth: .infinity, minHeight: min(100, height(portraitCap)))
             .accessibilityElement(children: .ignore).accessibilityLabel(emptyLabel)
             .accessibilityIdentifier("\(id)-empty")
         } else {
-            RoundedRectangle(cornerRadius: Self.radius - 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
                 .strokeBorder(theme.subheading.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                .padding(6)
                 .frame(maxWidth: .infinity, minHeight: 100)
                 .accessibilityHidden(true)
         }
@@ -250,10 +269,12 @@ struct LobbyJelbiePicker: View {
 /// A small gold trophy on a cream disc with a thin brown outline ("x N" beside it from two wins): reads on the honey tile and on the white one.
 struct WonBadge: View {
     let count: Int
+    /// The disc's diameter (26 on a runner tile; a little smaller on a course thumbnail, whose corner is tighter).
+    var size: CGFloat = 26
     static let gold = Color(red: 0.93, green: 0.69, blue: 0.10)
     var body: some View {
-        Image(systemName: "trophy.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Self.gold)
-            .frame(width: 26, height: 26)
+        Image(systemName: "trophy.fill").font(.system(size: size / 2, weight: .bold)).foregroundStyle(Self.gold)
+            .frame(width: size, height: size)
             .background(Circle().fill(SK.cream))
             .overlay(Circle().strokeBorder(SK.ink, lineWidth: 1.25))
             .overlay(alignment: .bottomTrailing) {          // "x N": a small brown count bubble on the disc's lower corner, so the badge never gets wider
@@ -269,12 +290,100 @@ struct WonBadge: View {
 
 /// The tile's Grand Champion mark: a gold crown on a cream disc with a thin brown outline, the same size and style as the trophy `WonBadge` (top-left, opposite it).
 struct GrandChampionBadge: View {
+    var size: CGFloat = 26
     var body: some View {
-        Image(systemName: "crown.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(WonBadge.gold)
-            .frame(width: 26, height: 26)
+        Image(systemName: "crown.fill").font(.system(size: size / 2, weight: .bold)).foregroundStyle(WonBadge.gold)
+            .frame(width: size, height: size)
             .background(Circle().fill(SK.cream))
             .overlay(Circle().strokeBorder(SK.ink, lineWidth: 1.25))
-            .accessibilityElement().accessibilityLabel("Grand Champion").accessibilityIdentifier("grand-champion-badge")
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Badge explainers
+
+enum LobbyBadgeKind: Equatable { case crown, trophy }
+
+/// What a tap on a runner tile's badge reports: which badge, whose, the course's win count, and where the badge is (window points) so the card can sit beside it.
+struct LobbyBadgeTap: Equatable {
+    var kind: LobbyBadgeKind
+    var name: String
+    var who: Int
+    var won: Int
+    var frame: CGRect
+}
+
+/// The words of the two explainers (shown on the shared CoachCard).
+nonisolated enum LobbyBadgeText {
+    static func title(_ kind: LobbyBadgeKind) -> String { kind == .crown ? "Grand Champion" : "Course winner" }
+    static func symbol(_ kind: LobbyBadgeKind) -> String { kind == .crown ? "crown.fill" : "trophy.fill" }
+    static func body(_ kind: LobbyBadgeKind, name: String, won: Int, course: String) -> String {
+        switch kind {
+        case .crown: return "\(name) has won every race course!"
+        case .trophy: return won == 1 ? "\(name) has won on \(course) once." : "\(name) has won on \(course) \(won) times."
+        }
+    }
+    static func label(_ kind: LobbyBadgeKind, name: String) -> String { kind == .crown ? "\(name), Grand Champion badge" : "\(name), course winner badge" }
+}
+
+/// A runner tile's badge as a button: the 26 pt disc inside an invisible 44 x 44 hit area. A plain picture when `enabled` is false.
+struct LobbyBadgeButton: View {
+    let kind: LobbyBadgeKind
+    let name: String
+    let who: Int
+    let won: Int
+    var size: CGFloat = 26
+    var enabled = true
+    var tap: (LobbyBadgeTap) -> Void
+    @State private var frame: CGRect = .zero
+    var body: some View {
+        let disc = Group { if kind == .crown { GrandChampionBadge(size: size) } else { WonBadge(count: won, size: size) } }
+        if enabled {
+            Button {
+                AudioHub.shared.uiTap()
+                tap(LobbyBadgeTap(kind: kind, name: name, who: who, won: won, frame: frame))
+            } label: {
+                disc.frame(width: Coach.minTap, height: Coach.minTap).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(LobbyBadgeText.label(kind, name: name)).accessibilityHint("Shows what it means")
+            .accessibilityIdentifier(kind == .crown ? "runner-crown-badge" : "runner-trophy-badge")
+        } else {
+            disc.frame(width: Coach.minTap, height: Coach.minTap).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The explainer: the one CoachCard, set beside the badge that was tapped, with a tap-anywhere catcher behind it. Used as a full-screen overlay by the lobby.
+struct LobbyBadgeExplainer: View {
+    let tap: LobbyBadgeTap
+    let course: String
+    var dismiss: () -> Void
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let origin = geo.frame(in: .global).origin
+            let w = Coach.width(size)
+            let badge = tap.frame.offsetBy(dx: -origin.x, dy: -origin.y)
+            // 24 pt corners need the card to stay 16 pt inside the screen; the pointer's tip is under the badge's centre.
+            let x = min(max(badge.midX - w / 2, Coach.inset), max(size.width - w - Coach.inset, Coach.inset))
+            let below = badge.maxY + 70 < size.height * 0.75
+            let y = below ? badge.maxY + 6 + Coach.spacing : max(badge.minY - 6 - Coach.spacing - 130, 8)
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { dismiss() }
+                    .accessibilityLabel("Close").accessibilityAddTraits(.isButton).accessibilityIdentifier("badge-explainer-dismiss")
+                CoachCard(symbol: LobbyBadgeText.symbol(tap.kind), title: LobbyBadgeText.title(tap.kind),
+                          text: LobbyBadgeText.body(tap.kind, name: tap.name, won: tap.won, course: course),
+                          pointer: (up: below, x: badge.midX - x), width: w, identifier: "badge-explainer")
+                    .offset(x: x, y: y)
+                    .onTapGesture { dismiss() }
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+        .ignoresSafeArea()
+        .accessibilityAction(.escape) { dismiss() }
     }
 }
 
