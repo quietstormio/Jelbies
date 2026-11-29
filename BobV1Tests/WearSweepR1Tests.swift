@@ -25,7 +25,7 @@ final class WearSweepR1Tests: XCTestCase {
     static let bodyNames = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda"]
     nonisolated(unsafe) static var keep: [AnyObject] = []
     nonisolated(unsafe) static var shared: (MelonRenderer, MTLTexture)?
-    let S = 384
+    lazy var S: Int = Int(ProcessInfo.processInfo.environment["WEARSWEEP_SIZE"] ?? "") ?? 384          // (wear-fit-neck-r1: WEARSWEEP_SIZE=1024 for the large views)
 
     override func setUp() { GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 1) }
     override func tearDown() { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0); DayClock.shared.forcedHour = 12 }
@@ -171,7 +171,7 @@ final class WearSweepR1Tests: XCTestCase {
         if masks { let m = st.mask.frame(theme: ren.room!.theme); ren.room!.setMasks(opaque: m.opaque, translucent: m.translucent) }
         else { ren.room!.setMasks(opaque: RoomMesh(), translucent: RoomMesh()) }
         ren.setJersey(st.worn.jersey(0), body: 0)
-        ren.setMouth(0, body: 0)
+        ren.setMouth(Float(env("WEARSWEEP_MOUTHOPEN") ?? "") ?? 0, body: 0)          // (wear-fit-neck-r1: WEARSWEEP_MOUTHOPEN=1 draws the mouth open, to judge the keep-out)
         var fp = FrameParams()
         fp.shape = SIMD4<Float>(Shape.T, Shape.Ro, Shape.skin, Shape.pale)
         fp.exposure = 1; fp.meshAlpha = 0
@@ -193,7 +193,29 @@ final class WearSweepR1Tests: XCTestCase {
         let (ly, dist) = framing(st.outfit)
         let dir = SIMD3<Float>(fwd.x * cosf(yaw) + fwd.z * sinf(yaw), 0, -fwd.x * sinf(yaw) + fwd.z * cosf(yaw))
         let cam = Self.lookCamera(target: SIMD3(c.x, c.y + ly, c.z), dir: dir, dist: dist + extra, lift: 0.1)
-        return draw(st, ren: ren, target: target, cam: cam, w: S, h: S, masks: masks).uiImage()!
+        let img = draw(st, ren: ren, target: target, cam: cam, w: S, h: S, masks: masks).uiImage()!
+        return env("WEARSWEEP_MOUTH") != nil ? mouthOverlay(img, st, cam: cam) : img
+    }
+
+    /// wear-fit-neck-r1: the mouth keep-out ellipse (rest space centre (0, .651), radii (.15, .10)) drawn as a dotted ring on the CURRENT skin (WEARSWEEP_MOUTH=1), so a neck piece's mouth flag can be judged by eye.
+    private func mouthOverlay(_ img: UIImage, _ st: Stage, cam: CameraState) -> UIImage {
+        let sk = skin(st.rig), body = WearBody.shared
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        return UIGraphicsImageRenderer(size: img.size, format: fmt).image { ctx in
+            img.draw(at: .zero)
+            for i in 0..<48 {
+                let a = Float(i) / 48 * 2 * .pi
+                let x0 = 0.15 * cosf(a), y0 = 0.651 + 0.10 * sinf(a)
+                var zb: Float = 0, db = Float.infinity
+                for q in body.pos where q.z > 0.15 { let d = (q.x - x0) * (q.x - x0) + (q.y - y0) * (q.y - y0); if d < db { db = d; zb = q.z } }
+                let rp = SIMD3<Float>(x0, y0, zb)
+                guard let b = body.bind(rp) else { continue }
+                let w = sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }
+                let k = cam.viewProj * SIMD4<Float>(w.x, w.y, w.z, 1)
+                let x = CGFloat((k.x / k.w * 0.5 + 0.5) * Float(img.size.width)), y = CGFloat((1 - (k.y / k.w * 0.5 + 0.5)) * Float(img.size.height))
+                UIColor.red.setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: x - 2, y: y - 2, width: 4, height: 4))
+            }
+        }
     }
 
     // MARK: metrics
@@ -213,6 +235,8 @@ final class WearSweepR1Tests: XCTestCase {
         var soleGap: Float = 0          // shoes: the shell's lowest point minus the bean's lowest point (both feet, the larger |.|)
         var trackOff = SIMD3<Float>.zero // shoes: mean(shell) - mean(bean), the foot that is further off
         var frameFile = ""
+        var worstDbg = "", penPart = ""
+        var ringClear: Float = .infinity          // wristbands: the smallest (distance from the DRAWN arm's axis - the drawn arm's skin radius there) of any band vertex; < 0 = inside the drawn arm
     }
 
     private lazy var patch: [Int] = {
@@ -304,12 +328,26 @@ final class WearSweepR1Tests: XCTestCase {
                     m.seatMin = min(m.seatMin, best)
                     i += stride
                 }
+                if let it = st.worn.item(0, .hands), it.scale == 1, let look = it.look, let pp = WearMeshes.prepare(look, body: WearBody.shared, art: nil), verts.count == 2 * pp.rest.count {
+                    // wear-fit-neck-r1: the same vertices against the arm as the SKIN draws it (ArmRings, what the band is fitted to), not the model capsule above
+                    for (side, a) in arms.enumerated() where a.first >= 0 {
+                        guard let rg = sk.withUnsafeBufferPointer({ ArmRings.fit(skin: $0.baseAddress!, first: a.first, inflate: a.inflate, r1: a.r1, r2: a.r2, length: simd_length(a.a - a.b)) }) else { continue }
+                        for v in verts[(side * pp.rest.count)..<((side + 1) * pp.rest.count)] {
+                            let rel = v - rg.B, ax = simd_dot(rel, rg.U), perp = rel - rg.U * ax
+                            let th = atan2(simd_dot(perp, rg.e2), simd_dot(perp, rg.e1))
+                            m.ringClear = min(m.ringClear, simd_length(perp) - rg.radius(at: ax, theta: th))
+                        }
+                    }
+                }
             } else if geometry {
                 let field = SkinField(skin: sk)
                 var i = 0
                 while i < verts.count {
                     let (d, owner) = field.sdOwner(verts[i])
-                    if -d > m.penAbs { m.penAbs = -d; m.penOwner = owner }
+                    if -d > m.penAbs {
+                        m.penAbs = -d; m.penOwner = owner
+                        if env("WEARSWEEP_WORST") != nil, let l = st.outfit.values.first, let pp = WearMeshes.prepare(l, body: WearBody.shared, art: nil), i < pp.rest.count { m.penPart = "\(pp.partNames[Int(pp.partOfVertex[i])]) vtx#\(i) authored=(\(pp.rest[i].x),\(pp.rest[i].y),\(pp.rest[i].z)) w=\(pp.w[i])" }
+                    }
                     m.seatMin = min(m.seatMin, d)
                     i += stride
                 }
@@ -332,7 +370,18 @@ final class WearSweepR1Tests: XCTestCase {
                 guard best.tri >= 0, best.d < 0.2 else { continue }
                 let t = body.tris[best.tri]
                 let rq = body.pos[Int(t.x)] * best.w.x + body.pos[Int(t.y)] * best.w.y + body.pos[Int(t.z)] * best.w.z
-                if rq.z > 0.15 { m.mouthE = min(m.mouthE, WearTests.ellipse(rq)) }
+                if rq.z > 0.15 {
+                    let e = WearTests.ellipse(rq)
+                    if e < m.mouthE, env("WEARSWEEP_WORST") != nil, let qi = verts.firstIndex(of: q), let c = st.worn.slot(0)?.carry {
+                        // the worst vertex: where the rigid carry says it is in the body frame, where it was authored, and the rest-space skin point it maps to
+                        let R = simd_float3x3(c.rotation), sxz = 1 / c.squash.squareRoot()
+                        let local = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * R.transpose * (q - c.centroid) + c.restCentroid
+                        var auth = SIMD3<Float>.zero, part = "?"
+                        if let l = st.outfit.values.first, let pp = WearMeshes.prepare(l, body: body, art: nil), qi < pp.rest.count { auth = pp.rest[qi]; part = pp.partNames[Int(pp.partOfVertex[qi])] }
+                        m.worstDbg = String(format: "vtx#%d part=%@ authored=(%.3f %.3f %.3f) local=(%.3f %.3f %.3f) skinRest=(%.3f %.3f %.3f)", qi, part, auth.x, auth.y, auth.z, local.x, local.y, local.z, rq.x, rq.y, rq.z)
+                    }
+                    m.mouthE = min(m.mouthE, e)
+                }
             }
             // species extras
             let ff = sk.withUnsafeBufferPointer { p in st.feat.frame { _ in p.baseAddress } }
@@ -374,8 +423,8 @@ final class WearSweepR1Tests: XCTestCase {
     private func fold(_ a: inout Metric, _ b: Metric) {
         if !b.visible { if a.verts == 0 { a.visible = false }; return }
         a.visible = true; a.verts = max(a.verts, b.verts)
-        a.mouthE = min(a.mouthE, b.mouthE)
-        if b.penAbs > a.penAbs { a.penAbs = b.penAbs; a.penOwner = b.penOwner }
+        a.mouthE = min(a.mouthE, b.mouthE); a.ringClear = min(a.ringClear, b.ringClear)
+        if b.penAbs > a.penAbs { a.penAbs = b.penAbs; a.penOwner = b.penOwner; a.penPart = b.penPart }
         a.seatMin = min(a.seatMin, b.seatMin)
         if b.seatMin > a.seatMaxSeen { a.seatMaxSeen = b.seatMin }
         a.extrasMin = min(a.extrasMin, b.extrasMin); a.extrasN = max(a.extrasN, b.extrasN)
@@ -433,6 +482,30 @@ final class WearSweepR1Tests: XCTestCase {
         var ys: [Float] = [], lifts: [Float] = []
         var shot = false
         var sleepTicksAfterNap = 0
+        // wear-fit-neck-r1: WEARSWEEP_WORST=1 saves the frame at the WORST mouth tick and the WORST penetration tick of the whole motion (not only the apex), and prints them with the skin-vs-carry shift at the mouth
+        let wantWorst = env("WEARSWEEP_WORST") != nil
+        var bestMouth = Float.infinity, bestPen: Float = 0, mouthTick = -1, penTick = -1
+        var mouthImgs: [(String, UIImage)] = [], penImgs: [(String, UIImage)] = []
+        func probe(_ t: Int) {
+            WearLevel.record = wantWorst
+            let mm = measure(st)
+            if wantWorst, !WearLevel.recDy.isEmpty, t % 12 == 0 || t == 150 { print("DY \(st.outfit.values.map(\.rawValue)) body=\(Self.bodyNames[st.id]) \(m.rawValue) tick=\(t) minDy=\(WearLevel.recDy.min() ?? 0) maxDy=\(WearLevel.recDy.max() ?? 0)") }
+            if wantWorst && mm.visible {
+                let ex = Float(env("WEARSWEEP_EXTRA") ?? "") ?? 0.7
+                if mm.mouthE < bestMouth - 1e-4 {
+                    bestMouth = mm.mouthE; mouthTick = t
+                    mouthImgs = [("worstmouth_y0", (try? orbitShot(st, yaw: 0, extra: ex, masks: m == .sleep))!), ("worstmouth_y0.65", (try? orbitShot(st, yaw: 0.65, extra: ex, masks: m == .sleep))!)]
+                    let sh = mouthShift(st)
+                    print("WORSTMOUTH \(mm.worstDbg) \(st.outfit.values.map(\.rawValue)) body=\(Self.bodyNames[st.id]) \(m.rawValue) tick=\(t) mouthE=\(mm.mouthE) shiftY=\(sh.0) shiftZ=\(sh.1) squash=\(st.worn.slot(0)?.carry.squash ?? 0)")
+                }
+                if mm.penAbs > bestPen + 1e-4 {
+                    bestPen = mm.penAbs; penTick = t
+                    penImgs = [("worstpen_y0", (try? orbitShot(st, yaw: 0, extra: ex, masks: m == .sleep))!), ("worstpen_y0.65", (try? orbitShot(st, yaw: 0.65, extra: ex, masks: m == .sleep))!)]
+                    print("WORSTPEN \(st.outfit.values.map(\.rawValue)) body=\(Self.bodyNames[st.id]) \(m.rawValue) tick=\(t) pen=\(mm.penAbs) owner=\(mm.penOwner) part=\(mm.penPart) ringClear=\(mm.ringClear)")
+                }
+            }
+            fold(&worst, mm)
+        }
         for t in 0..<maxTicks {
             step(st)
             let y = r.sim.centroid().y
@@ -448,14 +521,16 @@ final class WearSweepR1Tests: XCTestCase {
             case .sit: key = n == 150
             case .sleep: if r.brain.isNapping { sleepTicksAfterNap += 1 }; key = sleepTicksAfterNap == 60
             }
-            if m == .sleep { if (sleepTicksAfterNap > 0 && t % 6 == 0) || key { fold(&worst, measure(st)) } }
-            else if (t % 6 == 0 && n > 8) || key { fold(&worst, measure(st)) }
+            if m == .sleep { if (sleepTicksAfterNap > 0 && t % 6 == 0) || key { probe(t) } }
+            else if (t % 6 == 0 && n > 8) || key { probe(t) }
             if key && !shot {
                 shot = true
                 imgs.append(("3q", try orbitShot(st, yaw: 0.65, extra: 0.7, masks: m == .sleep)))
                 if backYaw { imgs.append(("back", try orbitShot(st, yaw: 2.5, extra: 0.7, masks: m == .sleep))) }
+                // wear-fit-neck-r1: WEARSWEEP_YAWS=0,0.65 adds extra views of the same extreme frame (named y<yaw>), WEARSWEEP_EXTRA = camera distance added (default 0.7)
+                if let ys = env("WEARSWEEP_YAWS") { for y in ys.split(separator: ",").compactMap({ Float($0) }) { imgs.append(("y\(y)", try orbitShot(st, yaw: y, extra: Float(env("WEARSWEEP_EXTRA") ?? "") ?? 0.7, masks: m == .sleep))) } }
                 // a few more frames of the same motion (the apex is the extreme; the window around it is measured too)
-                for _ in 0..<10 { step(st); fold(&worst, measure(st)) }
+                for k in 0..<10 { step(st); probe(t + 1 + k) }
                 break
             }
         }
@@ -463,7 +538,22 @@ final class WearSweepR1Tests: XCTestCase {
             fold(&worst, measure(st))
             imgs.append(("3q_noextreme", try orbitShot(st, yaw: 0.65, extra: 0.7, masks: m == .sleep)))
         }
+        imgs += mouthImgs + penImgs
         return (worst, imgs)
+    }
+
+    /// The skinned mouth centre's shift from where the rigid carry puts the rest mouth centre, in the body frame (y up; z forward): how far the face skin has slid against the rigid fit the levelled loops use.
+    private func mouthShift(_ st: Stage) -> (Float, Float) {
+        let sk = skin(st.rig), body = WearBody.shared
+        var zb: Float = 0, db = Float.infinity
+        for q in body.pos where q.z > 0.15 { let d = q.x * q.x + (q.y - 0.665) * (q.y - 0.665); if d < db { db = d; zb = q.z } }
+        guard let b = body.bind(SIMD3(0, 0.665, zb)), let c = st.worn.slot(0)?.carry else { return (0, 0) }
+        let w = sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }
+        let R = simd_float3x3(c.rotation), sxz = 1 / c.squash.squareRoot()
+        let Minv = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * R.transpose
+        let local = Minv * (w - c.centroid) + c.restCentroid
+        let rest = body.restPoint(b)
+        return (local.y - rest.y, local.z - rest.z)
     }
 
     private func save(_ img: UIImage, _ path: String) throws {
@@ -484,11 +574,14 @@ final class WearSweepR1Tests: XCTestCase {
                 // rest: front, 3/4, side, back (the baseline for every motion)
                 if groups.contains("rest") {
                     let st = makeStage(id, outfit)
+                    if env("WEARSWEEP_WORST") != nil, !look.isShoe, let pp = WearMeshes.prepare(look, body: WearBody.shared, art: nil) { print("PREP \(look.rawValue) \(Self.bodyNames[id]) levelPiece=\(pp.levelPiece) tilted=\(pp.tilted) parts=\(pp.partNames) w=\(Set(pp.w.map { String(format: "%.1f", $0) }).sorted())") }
                     var rest = measure(st)
                     for (pose, yaw) in [("rest_front", Float(0)), ("rest_34", 0.65), ("rest_side", 1.5), ("rest_back", Float.pi)] {
                         let file = "frames/\(look.rawValue)/\(Self.bodyNames[id])_\(pose).png"
                         try save(try orbitShot(st, yaw: yaw), d + "/" + file)
+                        WearLevel.record = env("WEARSWEEP_WORST") != nil
                         var m = measure(st); m.frameFile = file
+                        if env("WEARSWEEP_WORST") != nil, !WearLevel.recDy.isEmpty { print("DY \(look.rawValue) body=\(Self.bodyNames[id]) \(pose) minDy=\(WearLevel.recDy.min() ?? 0) maxDy=\(WearLevel.recDy.max() ?? 0)") }
                         if pose == "rest_front" { rest = m }
                         writeRow(h, item: look.rawValue, slot: look.slot.rawValue, body: Self.bodyNames[id], pose: pose, m)
                     }

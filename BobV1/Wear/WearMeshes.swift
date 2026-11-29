@@ -51,6 +51,9 @@ nonisolated final class WearPrepared: @unchecked Sendable {
     /// them, so the loop does not follow the skin's ripple).
     var nodeVertex: [Int32] = [], nodeCluster: [Int32] = [], nodeBind: [SurfaceBind] = [], nodeY0: [Float] = [], nodeDir: [SIMD2<Float>] = [], nodeNbr: [[Int32]] = [], nodeRho0: [Float] = []
     var lvNode: [Int32] = [], clusterNode: [Int32] = []
+    /// wear-fit-neck-r1: neck pieces follow the skin's VERTICAL slide against the rigid fit (the face / chin compresses in a sit and the crouch of a super-jump, the loops and rigid parts that ride the carry did not):
+    /// per part, a skin bind at the part's centre (nil = the part is carried by the skin already) used to read how far the skin there has dropped.
+    var partFollow: [SurfaceBind?] = [], partFollowAz: [Float] = []
     /// The same for the small rigid parts (pearl, link, knot, dot): per part, centre height / azimuth / excess (valid where `clusterLevel`).
     var clusterLevel: [Bool] = [], clusterY0: [Float] = [], clusterDir: [SIMD2<Float>] = [], clusterExcess: [Float] = []
     var partNames: [String] = [], partOfVertex: [UInt8] = []
@@ -182,6 +185,18 @@ nonisolated enum WearMeshes {
         if let body, !isArm { WearLevel.classify(p, body: body) }
         if let body, !isArm { CrownFit.prepare(p, body: body); if let lift = WearRules.neckLift(l), !p.levelPiece { raise(p, body: body, by: lift) } }
         if let body, !isArm, l.slot == .neck, WearLimbs.enabled, !p.levelPiece { seat(p, body: body) }          // (a levelled loop is not lifted up the wall: it takes its radius from the skin at its own height, WearLevel.finalize)
+        if let body, !isArm, l.slot == .neck, !p.levelPiece {
+            // a neck piece that is not a levelled loop (the medal's disc, a scarf's knot): its carried (w < 1) parts read the skin's drop at their centre (WearLevel.followDrop)
+            p.partFollow = [SurfaceBind?](repeating: nil, count: p.partNames.count); p.partFollowAz = [Float](repeating: 0, count: p.partNames.count)
+            for k in p.partNames.indices {
+                let vs = p.rest.indices.filter { Int(p.partOfVertex[$0]) == k && p.w[$0] < 0.999 }
+                guard !vs.isEmpty else { continue }
+                var c = SIMD3<Float>.zero
+                for v in vs { c += p.rest[v] }
+                c /= Float(vs.count)
+                p.partFollow[k] = body.bind(c); p.partFollowAz[k] = atan2(c.x, c.z - body.axisZ)
+            }
+        }
         markLimbFree(p, body: body, authoredCover: l.slot != .neck, clusters: WearLimbs.enabled && (l.slot == .neck || l.slot == .body))
         p.frontOnly = l == .diamondJ && WearRules.diamondArc < 900
         p.tilted = WearLevel.tilts(l); p.tiltSide = WearLevel.sideY(l); (p.tiltFromP, p.tiltAtP) = (WearLevel.jWindow(l)?.from, WearLevel.jWindow(l)?.at); p.tubeKeep = WearLevel.tilts(l) && (l == .bandanaCoral || l == .bandanaMint || l == .bandanaSun)
