@@ -206,7 +206,8 @@ final class ParkHopscotchKeepOutTests: XCTestCase {
 
     /// Forced games, two seeds: before the fix others walk through / stand on the court during a game, after it nobody does; nobody is left inside, the line always empties.
     func testOthersStayOffTheCourtDuringAGame() {
-        let (b, a) = bothArms("forced", seeds: [1, 2], seconds: 150, forced: true)
+        let envSeeds = ProcessInfo.processInfo.environment["HKO_OTHERS_SEEDS"].map { $0.split(separator: ",").compactMap { UInt64($0) } }          // (exploration hook: TEST_RUNNER_HKO_OTHERS_SEEDS "3,4"; the default stays 1, 2)
+        let (b, a) = bothArms("forced", seeds: envSeeds ?? [1, 2], seconds: 150, forced: true)
         XCTAssertGreaterThan(b.games, 0, "the before arm played games")
         XCTAssertGreaterThan(a.games, 0, "the after arm played games")
         XCTAssertGreaterThan(b.entries + b.startInsideGames, 0, "vacuous: nobody ever walked onto the court in the before arm (the soak does not show the bug)")

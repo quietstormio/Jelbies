@@ -65,6 +65,8 @@ nonisolated enum HopscotchTuning {
     static let noRest: Float = 0.75
     /// ... and one who stands still there this long is walked off.
     static let restMax: Float = 0.3
+    /// park-hopscotch-r2: seconds a non-player may stay in an idle on the court or its margin while a game is on before it is ended (`hopIdleKeepOut`).
+    static let idleMax: Float = 0.6
     /// A walk that stops further from the start than this is still travelling (it does not use up a try).
     static let startBlockedWithin: Float = 2.5
 }
