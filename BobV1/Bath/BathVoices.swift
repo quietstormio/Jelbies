@@ -1,7 +1,7 @@
 //
 //  BathVoices.swift
 //  The Jelmiko's own little voice during the bath (2026-11-17: "more Jelmiko noises during baths, not the scrubbing, the creature noises, different ones").
-//  Only EXISTING clips in the existing voice: the context voices (hum, lala, mmhmm, ooh, giggle, eep, huh, aww, pfft, yay, wheee, hello, tasty), the chirps
+//  Only EXISTING clips in the existing voice: the context voices (hum, lala, mmhmm, ooh, eep, huh, aww, pfft, yay, wheee, hello, tasty), the chirps
 //  (happy / sad), and the babble. No new file. `BathVoicePlan` is pure (own seeded generator, no clock), so a test can run it;
 //  `AudioHub.bathVoice` plays one past the same gates as the other voices, and `BathFlow.voiceTick` feeds it from the tick's dt.
 //
@@ -18,7 +18,7 @@ nonisolated enum BathMoment: String, CaseIterable, Sendable {
         case .getIn: return [.wheee, .hello, .yay]                        // a little excited chirp
         case .grumble: return [.pfft, .huh, .sad]                         // a dirty one's first, grumbly sound
         case .scrubHum: return [.hum, .lala, .mmhmm, .ooh]                // happy hums
-        case .scrubTickle: return [.giggle, .eep, .huh]                   // ticklish squeaks
+        case .scrubTickle: return [.happy, .eep, .huh]                    // ticklish squeaks (the happy chirp where the giggle was)
         case .firstWater: return [.pfft, .eep]                            // the shivery "brr" at the first water
         case .rinseRelax: return [.aww, .hum, .mmhmm, .lala]              // relaxed sighs
         case .shinePurr: return [.hum, .aww, .ooh, .lala]                 // contented purr / hum while rubbed

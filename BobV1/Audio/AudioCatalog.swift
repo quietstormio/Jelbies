@@ -34,8 +34,8 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
     case emoteSpinHug = "emote_spinhug", emoteStarSigh = "emote_starsigh", emoteTilt = "emote_tilt", emoteWelcome = "emote_welcome", emoteCheckIn = "emote_checkin"
     case emoteTwinkle = "emote_twinkle", emoteStrut = "emote_strut", emoteSploot = "emote_sploot"
     case highFiveBoop = "highfive_boop", congaTick = "conga_tick", ringChime = "ring_chime"
-    /// Bubble wand (2026-11-02, ElevenLabs, soft): the stream's bloop, a Jelbie's pop, a happy giggle after it (bubblewand_bloop_N / _pop_N / _chirp_N).
-    case bubbleBloop = "bubblewand_bloop", bubblePop = "bubblewand_pop", bubbleChirp = "bubblewand_chirp"
+    /// Bubble wand (2026-11-02, ElevenLabs, soft): the stream's bloop, a Jelbie's pop (bubblewand_bloop_N / _pop_N). (The bubblewand_chirp clips were removed 2026-11-29 on the owner's word: no giggles.)
+    case bubbleBloop = "bubblewand_bloop", bubblePop = "bubblewand_pop"
     case whistle, tick, goodStep = "good_step", perfectStreak = "perfect_streak", statUp = "stat_up", tired
 
     /// Number of the first take that may play (files name_N; the pool scans N = firstTake, firstTake+1, ... until a gap).
@@ -73,7 +73,6 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .highFiveBoop: return 0.8
         case .bubbleBloop: return 0.3          // (very soft: a stream of them)
         case .bubblePop: return 0.4
-        case .bubbleChirp: return 0.4
         case .congaTick: return 0.45
         case .ringChime: return 0.6
         case .volleyBonk, .volleySpike, .volleyLand: return 0.8
@@ -97,7 +96,6 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .highFiveBoop: return 0.3
         case .bubbleBloop: return 0.5
         case .bubblePop: return 0.12
-        case .bubbleChirp: return 1.5
         case .congaTick: return 0.2
         case .ringChime: return 0.25
         case .cafeDoorBell: return 1.5
@@ -137,7 +135,7 @@ nonisolated struct SoundGate: Sendable {
 nonisolated enum JellyVoice: String, Sendable, CaseIterable {
     case happy, sad, babble
     /// The context voices (2026-11-05): a short call that fits the moment, <type>_jelly{n}.m4a, rendered by the same synth as the chirps.
-    case curious, ooh, hum, giggle, hello, yawn, yay, uhoh
+    case curious, ooh, hum, hello, yawn, yay, uhoh
     /// Round 2, batch B (2026-11-05): wheee, tasty, aww, huh, pfft, lala, eep, mmhmm, nyoo. Only the four base voices have them; Teddy / Pearl / Panda borrow the nearest.
     case wheee, tasty, aww, huh, pfft, lala, eep, mmhmm, nyoo
     var isContext: Bool { switch self { case .happy, .sad, .babble: return false; default: return true } }
@@ -155,8 +153,8 @@ nonisolated enum JellyVoiceSet {
     static let voiceSets = 7
     /// Opal (12) has its own full set, jelly8 (2026-11-18): chirps, babble, the round-1 calls, batch B, snores and sleep coos, but no _v2 / _v3.
     static let opalSet = 8
-    /// The 20 kinds Opal has files for; any kind added later without an Opal file borrows Pearl's (never silence).
-    static let opalKinds: Set<JellyVoice> = [.happy, .sad, .babble, .curious, .ooh, .hum, .giggle, .hello, .yawn, .yay, .uhoh,
+    /// The 19 kinds Opal has files for; any kind added later without an Opal file borrows Pearl's (never silence).
+    static let opalKinds: Set<JellyVoice> = [.happy, .sad, .babble, .curious, .ooh, .hum, .hello, .yawn, .yay, .uhoh,
                                              .wheee, .tasty, .aww, .huh, .pfft, .lala, .eep, .mmhmm, .nyoo]
     /// The characters whose snores / coos / voices are preloaded: the base sets, then Opal's own.
     static var snoreCharacters: [Int] { Array(0..<count) + [JellyRoster.opalID] }
@@ -182,14 +180,14 @@ nonisolated enum JellyVoiceSet {
 }
 
 extension JellyVoiceSet {
-    /// The context voice (and the chance of it) for the start of an idle move: look / peek -> curious, sit / lie / sway -> hum, the playful ones -> giggle, the yawn -> yawn, a stumble / startle -> uh-oh.
+    /// The context voice (and the chance of it) for the start of an idle move: look / peek -> curious, sit / lie / sway -> hum, the playful ones -> the happy chirp (no giggles: removed 2026-11-29), the yawn -> yawn, a stumble / startle -> uh-oh.
     static func contextVoice(forIdle kind: IdleKind, mood: IdleMood = .happy) -> (voice: JellyVoice, chance: Double)? {
         switch kind {
         case .look, .peek, .decorPeek, .window, .stopLook: return (.curious, 0.15)
         case .sit, .decorSit, .lieDown, .sway, .stretch: return (.hum, 0.15)
         case .slump: return (Bool.random() ? .pfft : .nyoo, 0.2)
-        case .zoomies, .run: return (Bool.random() ? .wheee : .giggle, 0.18)
-        case .skipHop, .bounce, .decorHop, .decorSlide, .slide, .joy, .giggle, .jacks, .trot: return (.giggle, 0.15)
+        case .zoomies, .run: return (.wheee, 0.18)
+        case .skipHop, .bounce, .decorHop, .decorSlide, .slide, .joy, .giggle, .jacks, .trot: return (.happy, 0.15)          // (the idle move `.giggle` is body motion and stays; its voice is the happy chirp)
         case .yawn: return (.yawn, 0.4)
         case .stumble: return (.uhoh, 0.4)
         case .startle: return (Bool.random() ? .eep : .huh, 0.4)
@@ -341,7 +339,7 @@ nonisolated struct SleepSoundScheduler: Sendable {
     }
 }
 
-// MARK: - sleep murmurs (2026-11-06): quiet sleep-talk from the EXISTING hum / ooh (and, rarely, giggle) clips, ON TOP of the snores and coos
+// MARK: - sleep murmurs (2026-11-06): quiet sleep-talk from the EXISTING hum / ooh clips, ON TOP of the snores and coos
 
 nonisolated enum SleepMurmurTuning {
     /// Off = exactly the snores + coos of before (a test turns it off for the "before" numbers).
@@ -356,10 +354,8 @@ nonisolated enum SleepMurmurTuning {
     static let gain: Float = 0.3
     /// A murmur never starts within this long BEFORE the same sleeper's next snore / coo (it would be a second voice), nor this long after one.
     static let clearBefore: Double = 3.5, clearAfter: Double = 3.0
-    static let giggleChance: Double = 0.06
-    /// hum / ooh (50 / 50 %), and now and then a tiny giggle. NEVER .hmm or .mmhmm (user 2026-11-06: the hmm clip "sounds like a ghost").
+    /// hum / ooh (50 / 50 %): the 6 % giggle branch was dropped (no giggles, 2026-11-29; hum / ooh already fill it). NEVER .hmm or .mmhmm (user 2026-11-06: the hmm clip "sounds like a ghost").
     static func pick(random: (ClosedRange<Double>) -> Double) -> JellyVoice {
-        if random(0...1) < giggleChance { return .giggle }
         let r = random(0...1)
         return r < 0.5 ? .hum : .ooh
     }

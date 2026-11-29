@@ -254,7 +254,7 @@ extension BlobBrain {
             armDirSa[s] = s == pt ? 0.9 : 0.1
             _ = sd
         }
-        if mwOnce(2) { face(.excited, hold: 1.0); skinner.setEyeOpenness(1); jellyKick = max(jellyKick, 1.4); AudioHub.shared.chirp(jelly: steerID, .giggle, x: px); blushBump(hold: 1.4, peak: 0.4) }
+        if mwOnce(2) { face(.excited, hold: 1.0); skinner.setEyeOpenness(1); jellyKick = max(jellyKick, 1.4); AudioHub.shared.chirp(jelly: steerID, .happy, x: px); blushBump(hold: 1.4, peak: 0.4) }
         if u > 0.45, mwOnce(3) { face(.joyArc, hold: 0.8); jellyKick = max(jellyKick, 1.2) }          // the ta-da
         if t > T.point { idleState.trick.heelUp = .zero; armDirW = 0; armDirOut = 0; moonwalkWalkBack(sim, skinner) }
     }

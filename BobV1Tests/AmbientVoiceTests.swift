@@ -37,7 +37,7 @@ final class AmbientVoiceTests: XCTestCase {
             let isVoice = name.hasPrefix("chirp_") || name.hasPrefix("babble_")
             let isContext = JellyVoice.allCases.contains { $0.isContext && name.hasPrefix("\($0.rawValue)_jelly") }
             if isVoice || isContext { res.voices += 1 }
-            if ["giggle_", "curious_", "ooh_", "hum_", "wheee_"].contains(where: { name.hasPrefix($0) }) { res.newVoices += 1 }
+            if ["curious_", "ooh_", "hum_", "wheee_"].contains(where: { name.hasPrefix($0) }) { res.newVoices += 1 }
             if isVoice || isContext, let r = name.range(of: #"jelly\d+"#, options: .regularExpression) {          // (any voice of one Jelbie: the design floor is the 0.5 s chirp-after-context wait)
                 let who = String(name[r]); if let l = lastAnyByChar[who] { res.minAnyGap = min(res.minAnyGap, simNow - l) }; lastAnyByChar[who] = simNow
             }
@@ -82,8 +82,8 @@ final class AmbientVoiceTests: XCTestCase {
         let before = soak(n: n, chars: chars, ambient: false), after = soak(n: n, chars: chars, ambient: true)
         let perB = Double(before.voices) / Double(n) / before.minutes, perA = Double(after.voices) / Double(n) / after.minutes
         let nB = Double(before.newVoices), nA = Double(after.newVoices)
-        print("AMBIENT \(label): new-sound voices (giggle+curious+ooh+hum) per 9 sim-min x \(n): before \(before.newVoices) after \(after.newVoices) (x\(String(format: "%.2f", nA / max(nB, 1)))); min gap any voice \(after.minAnyGap)")
-        XCTAssertGreaterThanOrEqual(nA, 1.3 * nB, "\(label): giggle+curious+ooh+hum \(nA) vs \(nB)")
+        print("AMBIENT \(label): new-sound voices (curious+ooh+hum+wheee) per 9 sim-min x \(n): before \(before.newVoices) after \(after.newVoices) (x\(String(format: "%.2f", nA / max(nB, 1)))); min gap any voice \(after.minAnyGap)")
+        XCTAssertGreaterThanOrEqual(nA, 1.3 * nB, "\(label): curious+ooh+hum+wheee \(nA) vs \(nB)")
         // (by the existing design a context voice waits 1.0 s after a chirp, but a chirp waits only 0.5 s after a context voice: the floor for ANY pair is 0.5 s; the filler itself speaks only after 20 s of silence)
         XCTAssertGreaterThanOrEqual(after.minAnyGap, 0.5 - 1e-6, "\(label): two voices of one Jelmiko closer than the 0.5 s context hush")
         print("AMBIENT \(label): vocals/Jelmiko/min before \(String(format: "%.2f", perB)) after \(String(format: "%.2f", perA)) (x\(String(format: "%.2f", perA / max(perB, 0.001)))); ambient requests \(after.ambientTags); min chirp gap \(after.minVoiceGap)")
@@ -110,9 +110,9 @@ final class AmbientVoiceTests: XCTestCase {
         let totPrev = Double(prev.voices) / Double(n) / prev.minutes, totNow = Double(now.voices) / Double(n) / now.minutes
         let isV: (String) -> Bool = { n in n.hasPrefix("chirp_") || n.hasPrefix("babble_") || JellyVoice.allCases.contains { v in v.isContext && n.hasPrefix("\(v.rawValue)_jelly") } }
         let sumP = prev.played.filter { !isV($0.key) }.values.reduce(0, +), sumN = now.played.filter { !isV($0.key) }.values.reduce(0, +)
-        print("CTXFLOOR \(label): context voices (giggle+curious+hum+wheee+ooh) per Jelmiko per min: 2230db85 \(String(format: "%.3f", perPrev)) (\(prev.newVoices)) -> now \(String(format: "%.3f", perNow)) (\(now.newVoices)) x\(String(format: "%.2f", perNow / max(perPrev, 0.001)))")
+        print("CTXFLOOR \(label): context voices (curious+hum+wheee+ooh) per Jelmiko per min: 2230db85 \(String(format: "%.3f", perPrev)) (\(prev.newVoices)) -> now \(String(format: "%.3f", perNow)) (\(now.newVoices)) x\(String(format: "%.2f", perNow / max(perPrev, 0.001)))")
         print("CTXFLOOR \(label): all vocals per Jelmiko per min: \(String(format: "%.3f", totPrev)) -> \(String(format: "%.3f", totNow)); non-vocal sounds \(sumP) -> \(sumN); min any-voice gap off \(prev.minAnyGap) on \(now.minAnyGap), min chirp gap \(now.minVoiceGap)")
-        let voices = ["happy", "babble", "giggle", "curious", "hum", "ooh", "yawn", "sad"]
+        let voices = ["happy", "babble", "curious", "hum", "ooh", "yawn", "sad"]
         func cnt(_ r: Result, _ v: String) -> Int { r.played.filter { $0.key.hasPrefix(v == "happy" ? "chirp_" : "\(v)_") }.values.reduce(0, +) }
         func chirpKind(_ r: Result, _ v: String) -> Int { cnt(r, v) }
         print("CTXFLOOR \(label) PLAYED per voice (off -> on, 3 seeds x 3 min, \(n) Jelmiko): " + voices.map { "\($0) \(chirpKind(prev, $0))->\(chirpKind(now, $0))" }.joined(separator: ", "))
@@ -133,8 +133,8 @@ final class AmbientVoiceTests: XCTestCase {
         let hbP = cnt(prev, "happy") + cnt(prev, "babble"), hbN = cnt(now, "happy") + cnt(now, "babble")
         print("CTXFLOOR \(label) happy+babble PLAYED \(hbP)->\(hbN) = \(String(format: "%.3f", Double(hbN) / Double(max(hbP, 1))))")
         XCTAssertGreaterThanOrEqual(Double(hbN), 0.9 * Double(hbP), "\(label): happy+babble PLAYED \(hbN) vs \(hbP) (add, never displace)")
-        let each = ["giggle", "curious", "hum", "ooh"].map { Double(cnt(now, $0)) / Double(n) / (now.minutes / 5) }
-        print("CTXFLOOR \(label) per Jelmiko per 5 min on: giggle/curious/hum/ooh = " + each.map { String(format: "%.2f", $0) }.joined(separator: " / "))
+        let each = ["curious", "hum", "ooh"].map { Double(cnt(now, $0)) / Double(n) / (now.minutes / 5) }
+        print("CTXFLOOR \(label) per Jelmiko per 5 min on: curious/hum/ooh = " + each.map { String(format: "%.2f", $0) }.joined(separator: " / "))
         XCTAssertGreaterThanOrEqual(perNow, 1.3 * perPrev, "\(label): context voices per Jelmiko per minute \(perNow) vs \(perPrev)")
         XCTAssertGreaterThan(totNow, totPrev, "\(label): total vocals still rise")
         XCTAssertGreaterThanOrEqual(Double(sumN), 0.9 * Double(sumP), "\(label): non-vocal sounds \(sumN) vs \(sumP)")
@@ -150,7 +150,7 @@ final class AmbientVoiceTests: XCTestCase {
         let perOff = Double(off.voices) / Double(n) / off.minutes, perOn = Double(on.voices) / Double(n) / on.minutes
         let ratio = perOn / max(perOff, 0.001)
         func cnt(_ r: Result, _ v: String) -> Int { r.played.filter { $0.key.hasPrefix(v == "happy" ? "chirp_" : "\(v)_") }.values.reduce(0, +) }
-        let fams = ["happy", "babble", "giggle", "curious", "hum", "ooh", "yawn", "sad", "wheee", "lala", "pfft", "nyoo", "uhoh", "eep", "huh", "aww"]
+        let fams = ["happy", "babble", "curious", "hum", "ooh", "yawn", "sad", "wheee", "lala", "pfft", "nyoo", "uhoh", "eep", "huh", "aww"]
         print("ROAMBOOST total voices/Jelmiko/min \(String(format: "%.3f", perOff)) -> \(String(format: "%.3f", perOn)) x\(String(format: "%.3f", ratio)) (\(off.voices) -> \(on.voices)); filler requests \(off.ambientTags) -> \(on.ambientTags)")
         print("ROAMBOOST PLAYED per family (off -> on): " + fams.map { "\($0) \(cnt(off, $0))->\(cnt(on, $0))" }.joined(separator: ", "))
         let sumOff = off.played.filter { !($0.key.hasPrefix("chirp_") || $0.key.hasPrefix("babble_")) }.values.reduce(0, +), sumOn = on.played.filter { !($0.key.hasPrefix("chirp_") || $0.key.hasPrefix("babble_")) }.values.reduce(0, +)
@@ -175,7 +175,7 @@ final class AmbientVoiceTests: XCTestCase {
         var rnd = SystemRandomNumberGenerator(); var hush = 0
         for _ in 0..<2000 { if AmbientVoiceTuning.pick(night: 0, grumpy: false, random: { Double.random(in: $0, using: &rnd) }) == .curious { hush += 1 } }
         XCTAssertGreaterThan(hush, 0)
-        for _ in 0..<500 { XCTAssertNotEqual(AmbientVoiceTuning.pick(night: 0, grumpy: true, random: { Double.random(in: $0, using: &rnd) }), .giggle) }
+        for _ in 0..<500 { XCTAssertNotEqual(AmbientVoiceTuning.pick(night: 0, grumpy: true, random: { Double.random(in: $0, using: &rnd) }), .happy) }
     }
 
     func testHomeVocalsRiseDefaultRoster() { report("default3", n: 3, chars: nil) }
