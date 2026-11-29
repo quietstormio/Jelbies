@@ -349,13 +349,16 @@ extension GameCare {
                 b.autonomy = false
                 b.request(.goTo(b.fixed(SIMD2(CampScenery.gateX, CampScenery.exitZ))))
                 l.stage = .walking; l.t = 0
+                if DevArgs.enabled { NSLog("[campbye] walk starts toward the gate (%.2f, %.2f) from (%.2f, %.2f)", CampScenery.gateX, CampScenery.exitZ, a.floor.x, a.floor.y) }
             }
         case .walking:
             let dist = simd_distance(a.floor, SIMD2(CampScenery.gateX, CampScenery.exitZ))
             if l.d0 == 0 { l.d0 = dist }
             let arrived = dist < 0.9
             // the white starts while the body is still running: a third of the way to the gate, or 1 s into the walk, whichever comes first (it used to wait for the gate)
-            if arrived || dist < l.d0 * (2.0 / 3.0) || l.t > Self.goodbyeFadeAfterWalk { l.stage = .done; ui.leaving = l; ui.finishMove(); park.beginRefresh(); return }
+            if arrived || dist < l.d0 * (2.0 / 3.0) || l.t > Self.goodbyeFadeAfterWalk {
+                if DevArgs.enabled { NSLog("[campbye] white fade starts %.2f s into the walk: at (%.2f, %.2f), %.2f from the gate (started %.2f away), arrived %d", l.t, a.floor.x, a.floor.y, dist, l.d0, arrived ? 1 : 0) }
+                l.stage = .done; ui.leaving = l; ui.finishMove(); park.beginRefresh(); return }
         case .done: return
         }
         ui.leaving = l
