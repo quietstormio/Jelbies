@@ -105,7 +105,14 @@ extension BlobBrain {
         hopRestT += dt
         guard hopRestT > HopscotchTuning.restMax else { return }
         hopRestT = 0
-        if let out = hopWalkOut(f, beyond: HopscotchTuning.noRest + 0.1) { requestNow(.goTo(out)) }
+        if let out = hopWalkOut(f, beyond: HopscotchTuning.noRest + 0.1) { hopStepOffRequest(out) }
+    }
+
+    /// park-hopscotch-r2: the step-off walk. `idleGate` runs after the tick's `interruptScript` check and before the pending request is started, so a `requestNow` made there from a standing body
+    /// (script none) started the walk in the same tick and the NEXT tick's interrupt aborted it again: every step-off walk of a standing body lasted one tick, and the body stood on the court until a
+    /// random roam pick (or the 1.8 s retry) moved him, often the long way round. A standing body is given the plain request (no interrupt); one already walking is re-planned as before.
+    func hopStepOffRequest(_ out: SIMD2<Float>) {
+        if scriptIsNone { request(.goTo(out)) } else { requestNow(.goTo(out)) }
     }
 
     /// park-hopscotch-r2: a goal on the court or in its margin (plus the rest band) while a game is on: no social, roam, run or idle pick takes it.

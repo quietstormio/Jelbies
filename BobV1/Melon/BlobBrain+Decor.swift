@@ -76,7 +76,7 @@ extension BlobBrain {
                 insideDecorT = -1.5
                 walkOutFrom = position          // (the ease-out waits for a fresh 3 s once this walk has really moved him)
                 if walkOutSoftens(f), !(f.kind == .hopscotch && f.distance(position) > 0) { decorIgnore = f.uid }          // (r4: a centre outside the slide's box walks out with it solid; park-hopscotch-r1: so does a body in the court's margin)
-                requestNow(.goTo(out))
+                if f.kind == .hopscotch { hopStepOffRequest(out) } else { requestNow(.goTo(out)) }          // (park-hopscotch-r2: see hopStepOffRequest)
             }
             return
         }
