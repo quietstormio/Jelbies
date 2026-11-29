@@ -519,6 +519,36 @@ final class WearSweepR1Tests: XCTestCase {
         try h.close()
     }
 
+
+    // MARK: wear-fit-head-r1 probe (rigid carry vs the drawn skin at the head, per motion)
+    func testHeadFrameProbe() throws {
+        guard env("WEARFIT_PROBE") != nil else { throw XCTSkip("WEARFIT_PROBE not set") }
+        let body = Int(env("WEARFIT_BODY") ?? "0") ?? 0
+        for m in [Motion.sit, .spring] {
+            let st = makeStage(body, [.face: .glassesRound])
+            let r = st.rig
+            start(m, st)
+            let pts: [(String, SIMD3<Float>)] = [("face", SIMD3(0, 0.82, 0.5052)), ("faceL", SIMD3(-0.2, 0.82, 0.47)), ("crown", SIMD3(0, 1.30, 0.05))]
+            for t in 0..<300 {
+                step(st)
+                if t % 25 != 0 { continue }
+                let sk = skin(r)
+                let pose = r.sim.bodyPose(iterations: 3)
+                let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: r.sim.attractor.squash, restCentroid: r.sim.restCentroid)
+                var line = "PROBE \(m) t=\(t) sq=\(c.squash) fwd=\(pose.rotation.act(SIMD3<Float>(0, 0, 1)))"
+                for (n, q) in pts {
+                    guard let b = WearBody.shared.bind(q) else { continue }
+                    let sw = sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }
+                    let cw = c.world(q)
+                    let hc = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                    line += " | \(n) d=\(cw - sw) head d=\(hc.world(q) - sw)"
+                }
+                print(line)
+            }
+            SocialTests.keep.removeAll()
+        }
+    }
+
     // MARK: cross-slot combos
 
     static let combos: [(String, Outfit)] = [

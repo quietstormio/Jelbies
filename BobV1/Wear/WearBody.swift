@@ -181,6 +181,10 @@ nonisolated final class WearBody: @unchecked Sendable {
     let limbBlocks: [(first: Int, around: Int, rings: Int)]
     /// The egg vertices of the head cap (the highest ones): what a hat's crown must always enclose (CrownFit).
     let capIndices: [Int]
+    /// The egg vertices of the whole head (the upper part of the egg, thinned): what HeadFit fits the head frame to (face and crown items ride it).
+    let headIndices: [Int]
+    /// Their mean (rest space).
+    let headCentre: SIMD3<Float>
     /// The vertical axis (x = 0, z = axisZ, rest space) the encircling parts are levelled about (WearLevel): the mean z of the rest egg.
     let axisZ: Float
     private let cell: Float = 0.08
@@ -213,6 +217,9 @@ nonisolated final class WearBody: @unchecked Sendable {
         axisZ = (0..<eggN).reduce(Float(0)) { $0 + p[$1].z } / Float(eggN)
         let eggTop = (0..<min(eggVertexLimit, p.count)).map { p[$0].y }.max() ?? 0
         capIndices = (0..<min(eggVertexLimit, p.count)).filter { p[$0].y > eggTop - 0.16 }
+        let hi = (0..<min(eggVertexLimit, p.count)).filter { p[$0].y > eggTop - 0.75 }
+        headIndices = hi.enumerated().filter { $0.offset % 2 == 0 }.map { $0.element }
+        headCentre = headIndices.isEmpty ? .zero : headIndices.reduce(SIMD3<Float>.zero) { $0 + p[$1] } / Float(headIndices.count)
         var mn = SIMD3<Float>(repeating: .infinity), mx = SIMD3<Float>(repeating: -.infinity)
         for tr in t { for k in 0..<3 { let q = p[Int(tr[k])]; mn = simd_min(mn, q); mx = simd_max(mx, q) } }
         lo = mn - 0.05
