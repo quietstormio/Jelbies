@@ -25,7 +25,7 @@ nonisolated enum AmbientVoiceTuning {
     static let mouthOpen: Float = 0.35, mouthSeconds: Double = 0.25
 }
 
-/// "Play more often" for the context voices (giggle, curious, ooh, hum ...): at home their chance x1.3 (AudioHub.contextVoice). `enabled` is the soak test's before / after switch.
+/// "Play more often" for the context voices (curious, ooh, hum ...): at home their chance x1.3 (AudioHub.contextVoice). `enabled` is the soak test's before / after switch.
 nonisolated enum HomeVoiceTuning {
     nonisolated(unsafe) static var enabled = true
     static let contextChanceMul: Double = 1.3
@@ -51,16 +51,16 @@ nonisolated enum RoamVoiceBoost {
 }
 
 extension AmbientVoiceTuning {
-    /// What the filler says: chirp / babble stay the most common. By day: happy 3, babble 3 (as before: add, never displace), then giggle 1.5, curious 2, hum 1.2, ooh 1. Evening / awake at night (night >= 0.3):
-    /// hum 2, yawn 1.5, happy 1.5, babble 1.5 (soft and sleepy). A grumpy one: sad 3, babble 2, hum 1 (no giggles).
+    /// What the filler says: chirp / babble stay the most common. By day: happy 4.5 (3 + the old giggle 1.5), babble 3 (as before: add, never displace), then curious 2, hum 1.2, ooh 1. Evening / awake at night (night >= 0.3):
+    /// hum 2, yawn 1.5, happy 1.5, babble 1.5 (soft and sleepy). A grumpy one: sad 3, babble 2, hum 1.
     /// (the soak test's "before" switch: false = the 2230db85 day set)
     nonisolated(unsafe) static var newDaySet = true
     static func pick(night: Double, grumpy: Bool, random: (ClosedRange<Double>) -> Double) -> JellyVoice {
         let table: [(JellyVoice, Double)]
         if grumpy { table = [(.sad, 3), (.babble, 2), (.hum, 1)] }
         else if night >= 0.3 { table = [(.hum, 2), (.yawn, 1.5), (.happy, 1.5), (.babble, 1.5)] }
-        else if newDaySet { table = [(.happy, 3), (.babble, 3), (.giggle, 1.5), (.curious, 2.0), (.hum, 1.2), (.ooh, 1)] }          // (2026-11-06: happy / babble keep their weight 3; the new voices sit on top)
-        else { table = [(.happy, 3), (.babble, 3), (.giggle, 1.2), (.curious, 1), (.hum, 1), (.ooh, 0.8)] }
+        else if newDaySet { table = [(.happy, 4.5), (.babble, 3), (.curious, 2.0), (.hum, 1.2), (.ooh, 1)] }          // (2026-11-06: happy / babble keep their weight 3, happy +1.5 from the removed giggle; the new voices sit on top)
+        else { table = [(.happy, 4.2), (.babble, 3), (.curious, 1), (.hum, 1), (.ooh, 0.8)] }
         var x = random(0...table.reduce(0) { $0 + $1.1 })
         for (v, w) in table { if x < w { return v }; x -= w }
         return table[0].0

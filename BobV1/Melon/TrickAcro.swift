@@ -237,7 +237,7 @@ extension BlobBrain {
             case (.backBounce, .prep): face(.excited, hold: 0.6)
             case (.backBounce, .down):
                 if st < AcroProfile.Beat.down.rawValue { jellyKick = max(jellyKick, 2.2); face(.surprised, hold: 0.5); noteFlipBeats(false, true) }
-            case (.backBounce, .air): face(.joyArc, hold: 0.8); AudioHub.shared.chirp(jelly: steerID, .giggle, x: px)
+            case (.backBounce, .air): face(.joyArc, hold: 0.8); AudioHub.shared.chirp(jelly: steerID, .happy, x: px)
             case (.backBounce, .up): face(fail ? .worried : .excited, hold: 0.8); if !fail { AudioHub.shared.chirp(jelly: steerID, .wheee, x: px); noteFlipBeats(true, false) } else { AudioHub.shared.chirp(jelly: steerID, .uhoh, x: px) }
             case (.backBounce, .land): jellyKick = max(jellyKick, fail ? 1.2 : 2.4); face(fail ? .worried : .joyArc, hold: 1.0); noteFlipBeats(false, true)
             case (.headstand, .prep): face(.focused, hold: 0.5)

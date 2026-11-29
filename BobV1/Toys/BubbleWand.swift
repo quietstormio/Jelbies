@@ -2,7 +2,7 @@
 //  BubbleWand.swift
 //  The bubble wand, a play-mode toy (registered through PlayToyRegistry; bought once in the shop). The wand sits at the bottom of the screen. TAP AND HOLD the wand (also the VoiceOver
 //  action; no microphone, user 2026-11-06): bubbles stream out, rise, drift into the room and pop on their own after a few seconds.
-//  The Jelbies play: some WATCH a bubble (turn and look), some CHASE one (walk under it, hop, pop it with the head: a soft pop, a sparkle, a giggle),
+//  The Jelbies play: some WATCH a bubble (turn and look), some CHASE one (walk under it, hop, pop it with the head: a soft pop, a sparkle, a happy chirp),
 //  at most two chase at once so it never looks like a drill; now and then two want the same bubble and one gets there first. A drifting bubble that
 //  touches a body pops too. Three pops in a row (within 8 s) give hearts. Bubbles draw in Toys/BubbleOverlay.swift (a CALayer overlay, no blur/material).
 //  Pure part: BubbleField (the sim). All time is the wand's own clock (steps of the fixed tick), so tests are deterministic.
@@ -793,15 +793,14 @@ final class BubbleWand: PlayToy {
         states[j.id] = st
     }
 
-    /// After the landing: the happy reaction, one voice (the happy chirp or the pop's own giggle), then the hearts of a streak.
+    /// After the landing: the happy reaction, one voice (the happy chirp), then the hearts of a streak.
     private func cheerTick(_ js: [BubbleJelly]) {
         guard !cheers.isEmpty else { return }
         for (id, c) in cheers where clock >= c.at {
             cheers[id] = nil
             guard let j = js.first(where: { $0.id == id }) else { continue }
             let a = AudioHub.shared
-            let r = Float.random(in: 0..<1)
-            if r < 0.6 { a.chirp(jelly: id, .happy, x: j.brain.px) } else { a.play(.bubbleChirp, jelly: id, x: j.brain.px, volume: 1) }
+            a.chirp(jelly: id, .happy, x: j.brain.px)          // (always the happy chirp: the bubble giggle clips were removed 2026-11-29)
             if c.hearts > 0, let care {
                 let now = CACurrentMediaTime()
                 for _ in 0..<c.hearts { if id == 0 { care.touchPlay?.spawnHeart(now: now) } else { care.bubbleHub.spawnHeart(for: id, now: now) } }

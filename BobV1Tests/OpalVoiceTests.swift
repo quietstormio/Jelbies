@@ -15,7 +15,7 @@ final class OpalVoiceTests: XCTestCase {
             XCTAssertTrue(has(name), name)
             if JellyVoiceSet.opalKinds.contains(v) { XCTAssertTrue(name.contains("_jelly8"), name) }
         } }
-        XCTAssertEqual(JellyVoiceSet.opalKinds.count, 20)
+        XCTAssertEqual(JellyVoiceSet.opalKinds.count, 19)
         for r in [0.0, 0.99] {
             let name = JellyVoiceSet.snoreFile(character: opal, roll: r)
             XCTAssertTrue(has(name), name); XCTAssertTrue(name.contains("_jelly8"), name)
@@ -71,12 +71,12 @@ final class OpalVoiceTests: XCTestCase {
         XCTAssertEqual(Array(JellyVoiceSet.snoreCharacters.prefix(JellyVoiceSet.count)), Array(0..<JellyVoiceSet.count))
     }
 
-    func testAll25OpalFilesAreBundled() {
+    func testAll24OpalFilesAreBundled() {
         let names = ["chirp_jelly8_happy", "chirp_jelly8_sad", "babble_jelly8",
-                     "curious_jelly8", "ooh_jelly8", "hum_jelly8", "giggle_jelly8", "hello_jelly8", "yawn_jelly8", "yay_jelly8", "uhoh_jelly8",
+                     "curious_jelly8", "ooh_jelly8", "hum_jelly8", "hello_jelly8", "yawn_jelly8", "yay_jelly8", "uhoh_jelly8",
                      "wheee_jelly8", "tasty_jelly8", "aww_jelly8", "huh_jelly8", "pfft_jelly8", "lala_jelly8", "eep_jelly8", "mmhmm_jelly8", "nyoo_jelly8",
                      "snore_jelly8_1", "snore_jelly8_2", "sleep_coo_jelly8_1", "sleep_coo_jelly8_2", "sleep_coo_jelly8_3"]
-        XCTAssertEqual(names.count, 25)
+        XCTAssertEqual(names.count, 24)
         for n in names { XCTAssertTrue(has(n), n) }
     }
 }

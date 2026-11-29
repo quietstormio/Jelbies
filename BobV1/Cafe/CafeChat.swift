@@ -106,13 +106,13 @@ extension GameCare {
                 b.face(.happy, hold: min(secs, 1.2))
             case .answer(let to, let secs):
                 let giggle = st.rng.chance(0.3)
-                voice(me, giggle ? .giggle : (st.rng.chance(0.5) ? .happy : .babble))
+                voice(me, giggle ? .happy : (st.rng.chance(0.5) ? .happy : .babble))
                 b.face(giggle ? .joyArc : .happy, hold: secs + 0.3)
                 if let s = seat(to) { b.chatPose(lean: 0.06, toward: bearing(me, s), look: bearing(me, s) * 0.15, bob: 0.04, bobHz: 2.8, mouth: giggle ? 0 : 1, hold: secs) }
                 if giggle, Self.cafeSeatCanPlay(b) { b.commandedIdle = .giggle }
                 st.answers += 1
             case .laugh:
-                voice(me, .giggle)
+                voice(me, .happy)
                 b.face(.joyArc, hold: 1.4)
                 b.blushBump(hold: 2, peak: 0.5)
                 if Self.cafeSeatCanPlay(b) { b.commandedIdle = .giggle }

@@ -933,7 +933,7 @@ final class AudioHub {
         }
     }
 
-    /// A sleeper's quiet sleep-talk (hum / hmm / ooh, rarely a giggle): an existing clip in its own voice at low gain, logged `voice:<v>@sleep`.
+    /// A sleeper's quiet sleep-talk (hum / ooh): an existing clip in its own voice at low gain, logged `voice:<v>@sleep`.
     /// It reads the other sleep sounds' times but changes none of them (no shared hush is read or set: only the SAME sleeper's own snore / coo is kept clear, in the scheduler), so the snores and coos keep their rate.
     func sleepMurmur(_ v: JellyVoice, jelly: Int, x: Float = 0) {
         let what = "voice:\(v.rawValue)@sleep"
@@ -1132,25 +1132,26 @@ final class AudioHub {
 
     @ObservationIgnored private var lastSleepAny: Double = -100
     @ObservationIgnored private var lastContextVoice: [Double] = [-100, -100, -100]
-    /// The context voices (curious / ooh / hum / giggle / hello / yawn / yay / uhoh): a short call that fits what the Jelbie is doing, in the home room only. They ADD variety:
+    /// The context voices (curious / ooh / hum / hello / yawn / yay / uhoh): a short call that fits what the Jelbie is doing, in the home room only. They ADD variety:
     /// they wait for the ambient voice's gap (1 s) and their own (2.2 s), and an ambient chirp waits 0.5 s after one, so a Jelbie never plays two voices at once.
     func contextVoice(jelly: Int, _ v: JellyVoice, chance: Double = 1, x: Float = 0) {
         if Self.hushTableSetup { return }
         Self.requestTap?("voice:\(v.rawValue)")
         let what = "voice:\(v.rawValue)"
-        guard v.isContext else { diag(what, jelly, "notContext"); return }
+        guard v.isContext || v == .happy else { diag(what, jelly, "notContext"); return }          // (.happy: the playful idle moves, where the giggle used to be)
         if let w = gateWhy() { diag(what, jelly, w); return }
         guard director.scene == .none, raceScene == .none else { diag(what, jelly, "scene \(director.scene) race \(raceScene)"); return }
         let level = settings.sfxLevel * duck.gain
         let i = min(max(jelly, 0), 2)
         let now = Self.clock()
-        if now - lastVoice[i] < 1.0 { diag(what, jelly, "hush lastVoice"); return }
+        if now - lastVoice[i] < (v == .happy ? 2.2 : 1.0) { diag(what, jelly, "hush lastVoice"); return }          // (a happy chirp keeps the chirp's own 2.2 s gap)
         if now - lastContextVoice[i] < 2.2 { diag(what, jelly, "hush context"); return }
         if now - lastEmoteVoice[i] < Self.emoteVoiceHush { diag(what, jelly, "hush emote"); return }
         let p = atHome && HomeVoiceTuning.enabled ? HomeVoiceTuning.homeChance(chance) : chance          // (at home every context voice's chance x1.3, at least 0.45 when its base is >= 0.1; one central place)
         guard Double.random(in: 0..<1) < p else { diag(what, jelly, "chance"); return }
         diag(what, jelly, nil)
         lastContextVoice[i] = now
+        if v == .happy { lastVoice[i] = now }          // (it is a chirp: the ambient / next chirp waits its 2.2 s)
         CaptionCenter.shared.post(SoundCaptions.voice(v, name: JellyRoster.name(slot: jelly)))
         let c = JellyRoster.speciesOf(slot: jelly), j = min(max(jelly, 0), 2)
         var variant = 1

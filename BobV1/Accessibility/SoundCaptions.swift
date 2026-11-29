@@ -63,7 +63,7 @@ nonisolated enum SoundCaptions {
         case .emoteStrut: return "Proud marching"
         case .emoteSploot: return "Soft flop"
         // quiet or constant: no caption
-        case .bubbleBloop, .bubblePop, .bubbleChirp, .wobble, .footstep, .congaTick, .zoomies, .setdown, .bubblepop, .uitap, .uiconfirm, .select, .pageTurn, .shoeOn, .tick, .goodStep: return nil
+        case .bubbleBloop, .bubblePop, .wobble, .footstep, .congaTick, .zoomies, .setdown, .bubblepop, .uitap, .uiconfirm, .select, .pageTurn, .shoeOn, .tick, .goodStep: return nil
         }
     }
 
@@ -76,7 +76,6 @@ nonisolated enum SoundCaptions {
         case .curious: return "\(name) hums, curious"
         case .ooh: return "\(name) says ooh"
         case .hum: return "\(name) hums happily"
-        case .giggle: return "\(name) giggles"
         case .hello: return "\(name) calls hello"
         case .yawn: return "\(name) yawns"
         case .yay: return "\(name) cheers"
