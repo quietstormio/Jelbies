@@ -26,7 +26,7 @@ final class CampSceneryTests: XCTestCase {
     func testFenceAndTentAreTheTailOfTheCampMesh() {
         let alone = RoomMeshBuilder(); CampScenery.stamp(alone)
         let l = CampScenery.layout()
-        XCTAssertEqual(alone.mesh.vertices.count, l.posts.count * 123 + l.gatePosts.count * 196 + l.rails.count * 172 + 570, "vertex counts of the post, gate post, rail and tent pieces")
+        XCTAssertEqual(alone.mesh.vertices.count, l.posts.count * 123 + l.gatePosts.count * 196 + l.rails.count * 172 + 570 * CampScenery.cabins.count, "vertex counts of the post, gate post, rail and tent pieces")
         let camp = CampScenery.build(theme: RoomCatalog.camp.theme).vertices
         XCTAssertGreaterThan(camp.count, alone.mesh.vertices.count)
         let tail = camp.suffix(alone.mesh.vertices.count)
@@ -37,9 +37,9 @@ final class CampSceneryTests: XCTestCase {
         let camp = CampScenery.build(theme: RoomCatalog.camp.theme), park = ParkScenery.build(theme: RoomCatalog.park.theme)
         XCTAssertLessThan(camp.vertices.count, 20000, "a lawn, the sky pieces, a fence and a tent: far less than the park's \(park.vertices.count)")
         // nothing stands inside the fence: no tree, bush, bench, lamp, flower, rock or path
-        XCTAssertFalse(camp.vertices.contains { $0.pos.y > 0.001 && abs($0.pos.x) < 4.0 && $0.pos.z > -5.0 && $0.pos.z < 5.8 }, "the yard is bare grass")
+        XCTAssertFalse(camp.vertices.contains { $0.pos.y > 0.001 && abs($0.pos.x) < 4.5 && $0.pos.z > -5.5 && $0.pos.z < 6.5 }, "the yard is bare grass")
         // nothing taller than the fence stands anywhere in front of the sky pieces (z <= -8.5) except the tent: no tree crowns, lamp posts or hedges in the backdrop
-        XCTAssertFalse(camp.vertices.contains { v in v.pos.y > 0.95 && v.pos.z > -8.5 && !(v.pos.x > -3.1 && v.pos.x < -1.1 && v.pos.z < -5.2 && v.pos.z > -6.5) }, "no props")
+        XCTAssertFalse(camp.vertices.contains { v in v.pos.y > 0.95 && v.pos.z > -8.5 && !(v.pos.z < -5.2 && v.pos.z > -7.6) }, "no props")
         XCTAssertGreaterThan(park.vertices.count, 90000)
     }
 
@@ -47,11 +47,11 @@ final class CampSceneryTests: XCTestCase {
 
     func testFenceLayout() {
         let l = CampScenery.layout()
-        XCTAssertEqual(l.posts.count, 26); XCTAssertEqual(l.gatePosts.count, 2); XCTAssertEqual(l.rails.count, 27)
-        // the gate: two posts at x 0.63 +- 0.95 on the front line
+        XCTAssertEqual(l.posts.count, 30); XCTAssertEqual(l.gatePosts.count, 2); XCTAssertEqual(l.rails.count, 31)
+        // the gate: two posts at x 1.1 +- 0.95 on the front line
         let gx = l.gatePosts.map(\.x).sorted()
-        XCTAssertEqual(gx[0], 0.63 - 0.95, accuracy: 1e-4); XCTAssertEqual(gx[1], 0.63 + 0.95, accuracy: 1e-4)
-        XCTAssertTrue(l.gatePosts.allSatisfy { abs($0.y - 5.9) < 1e-4 })
+        XCTAssertEqual(gx[0], 1.1 - 0.95, accuracy: 1e-4); XCTAssertEqual(gx[1], 1.1 + 0.95, accuracy: 1e-4)
+        XCTAssertTrue(l.gatePosts.allSatisfy { abs($0.y - 6.6) < 1e-4 })
         // every rail is a bay between two posts no further apart than the rail allows; the only opening is the gate
         let all = l.posts + l.gatePosts
         for r in l.rails {
@@ -65,17 +65,24 @@ final class CampSceneryTests: XCTestCase {
             XCTAssertEqual(n, l.gatePosts.contains { simd_distance($0, p) < 0.01 } ? 1 : 2, "post at \(p)")
         }
         // the gate gap is the one hole: nothing crosses it
-        XCTAssertFalse(l.rails.contains { r in abs(r.from.y - 5.9) < 1e-3 && abs(r.to.y - 5.9) < 1e-3 && (r.from.x + r.to.x) / 2 > -0.32 && (r.from.x + r.to.x) / 2 < 1.58 })
+        XCTAssertFalse(l.rails.contains { r in abs(r.from.y - 6.6) < 1e-3 && abs(r.to.y - 6.6) < 1e-3 && (r.from.x + r.to.x) / 2 > 0.15 && (r.from.x + r.to.x) / 2 < 2.05 })
         // all posts on the rectangle, and clear of the roam rect by 0.9 (a body is never on the fence)
         for p in all {
-            XCTAssertTrue(abs(abs(p.x) - 4.2) < 1e-4 || abs(p.y - (-5.1)) < 1e-4 || abs(p.y - 5.9) < 1e-4, "\(p) is on the ring")
-            let dx = max(0, abs(p.x) - 3.2), dz = max(p.y - 4.5, -3.6 - p.y, 0)
+            XCTAssertTrue(abs(abs(p.x) - 4.7) < 1e-4 || abs(p.y - (-5.7)) < 1e-4 || abs(p.y - 6.6) < 1e-4, "\(p) is on the ring")
+            let dx = max(0, abs(p.x) - 3.25), dz = max(p.y - 5.1, -3.9 - p.y, 0)
             XCTAssertGreaterThanOrEqual(hypotf(dx, dz), 0.9 - 1e-4, "post at \(p) vs the roam rect")
         }
         // the tent stands behind the back fence, clear of every post
-        XCTAssertLessThan(CampScenery.tent.z, CampScenery.backZ)
-        let tz = (CampScenery.tent.z - 0.575, CampScenery.tent.z + 0.591)          // the tent's z extent (the art: -0.575 ... +0.591)
-        XCTAssertTrue(all.allSatisfy { abs($0.x - CampScenery.tent.x) > 0.813 + 0.1 || $0.y - 0.1 > tz.1 || $0.y + 0.1 < tz.0 }, "no post inside the tent")
+        XCTAssertEqual(CampScenery.cabins.count, 4)
+        for (i, c) in CampScenery.cabins.enumerated() {
+            XCTAssertLessThan(c.z, CampScenery.backZ)
+            // the cabin's footprint (art x +-0.813, z -0.575 ... +0.591, turned by its yaw): no post inside it, no other cabin overlapping, none past the side fences
+            let yaw = c.yawDeg * .pi / 180, cs = cosf(yaw), sn = sinf(yaw)
+            func inside(_ x: Float, _ z: Float, margin m: Float) -> Bool { let dx = x - c.x, dz = z - c.z; let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; return abs(lx) < 0.813 + m && lz > -0.575 - m && lz < 0.591 + m }
+            XCTAssertFalse(all.contains { inside($0.x, $0.y, margin: 0.1) }, "no post inside cabin \(i)")
+            XCTAssertLessThan(abs(c.x) + 0.9, CampScenery.halfWidth)
+            for (j, o) in CampScenery.cabins.enumerated() where j > i { XCTAssertGreaterThan(abs(o.x - c.x), 1.9, "cabins \(i) and \(j) apart") }
+        }
     }
 
     // MARK: the camera and the floor
@@ -108,20 +115,20 @@ final class CampSceneryTests: XCTestCase {
             let w = abs(project(SIMD3(0.8, 0.8, 1), cam).x - project(SIMD3(-0.8, 0.8, 1), cam).x)
             let ref: [Float: Float] = [0.46: 402, 0.695: 820, 1.44: 1180, 2.17: 874]
             XCTAssertGreaterThan(w * ref[a]!, 38, "aspect \(a): a body is \(w * ref[a]!) points wide")
-            print("[campcam] aspect \(a): front corners \(project(SIMD3(-4.2, 0, 5.9), cam)) \(project(SIMD3(4.2, 0, 5.9), cam)) back corners \(project(SIMD3(-4.2, 0, -5.1), cam)) \(project(SIMD3(4.2, 0, -5.1), cam)) body width \(w * ref[a]!) pt")
+            print("[campcam] aspect \(a): front corners \(project(SIMD3(-4.7, 0, 6.6), cam)) \(project(SIMD3(4.7, 0, 6.6), cam)) back corners \(project(SIMD3(-4.7, 0, -5.7), cam)) \(project(SIMD3(4.7, 0, -5.7), cam)) body width \(w * ref[a]!) pt")
         }
     }
 
     func testRoamFloorStaysInsideTheFence() {
         RoomLayout.apply(RoomCatalog.camp); GameCamera.configureCamp()
-        XCTAssertEqual(GameCamera.roamRect.max.x, 2.9); XCTAssertEqual(GameCamera.roamRectWide.min.x, -2.9); XCTAssertEqual(GameCamera.parkRoamMaxZ, 4.5)
+        XCTAssertEqual(GameCamera.roamRect.max.x, 3.25); XCTAssertEqual(GameCamera.roamRectWide.min.x, -3.25); XCTAssertEqual(GameCamera.parkRoamMaxZ, 5.1)
         for a in aspects {
             let f = try! XCTUnwrap(GameCamera.refreshRoam(aspect: a))
             XCTAssertGreaterThan(f.zs.count, 4, "aspect \(a)")
-            for (z, h) in zip(f.zs, f.hw) { XCTAssertLessThan(h + 0.8 + 0.3, 4.2 - 0.1, "aspect \(a) row z \(z): half width \(h)") }
-            XCTAssertGreaterThan(f.minZ - 0.8, -5.1 + 0.1, "aspect \(a): back row \(f.minZ)")
-            XCTAssertLessThanOrEqual(f.minZ, -3.0 + 1e-3); XCTAssertGreaterThanOrEqual(f.minZ, -3.5 - 1e-3)
-            XCTAssertLessThan(f.maxZ + 0.8, 5.9 - 0.1, "aspect \(a): front row \(f.maxZ)")
+            for (z, h) in zip(f.zs, f.hw) { XCTAssertLessThan(h + 0.8 + 0.3, 4.7 - 0.1, "aspect \(a) row z \(z): half width \(h)") }
+            XCTAssertGreaterThan(f.minZ - 0.8, -5.7 + 0.1, "aspect \(a): back row \(f.minZ)")
+            XCTAssertLessThanOrEqual(f.minZ, -3.4 + 1e-3); XCTAssertGreaterThanOrEqual(f.minZ, -3.9 - 1e-3)
+            XCTAssertLessThan(f.maxZ + 0.8, 6.6 - 0.1, "aspect \(a): front row \(f.maxZ)")
         }
     }
 

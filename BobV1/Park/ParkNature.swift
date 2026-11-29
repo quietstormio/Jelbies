@@ -216,7 +216,7 @@ extension ParkScenery {
     /// flower drifts, a few rocks and larger shrubs in the two bottom corners. Nothing here is taller than the rule 1.44 x height < distance in front of z 4.5 allows (hedges 0.5 from z 5.7,
     /// piers 0.7 from z 5.7); the bottom centre (the path, where the Go home pill sits) stays open.
     static func entrance(_ b: RoomMeshBuilder, rng r: inout ParkRandom) {
-        let zh: Float = 5.95, px = pathX(zh)
+        let zh: Float = 8.0, px = pathX(zh), dz: Float = zh - 5.95          // (park-room-r1: the whole border moved 2.05 toward the camera with the roam floor's new front edge, z 6.6)
         for (i, x) in ([-1.25, -2.9, -4.55, -6.2, -7.85, -9.5] as [Float]).enumerated() { hedge(b, x: px + x - 0.6 + 0.0 * Float(i), z: zh + (r.unit() - 0.5) * 0.1, scale: 0.85, yaw: (r.unit() - 0.5) * 0.06, low: true, rng: &r) }
         for x in ([2.55, 4.2, 5.85, 7.5, 9.15] as [Float]) { hedge(b, x: px + x - 0.6, z: zh + (r.unit() - 0.5) * 0.1, scale: 0.85, yaw: (r.unit() - 0.5) * 0.06, low: true, rng: &r) }
         // two plain stone gate piers at the opening
@@ -228,15 +228,15 @@ extension ParkScenery {
         // flower drifts (natural garden colours) well in front of the hedge, off the path
         let cream = S.srgb(0.95, 0.92, 0.82), butter = S.srgb(0.93, 0.86, 0.58), lavender = S.srgb(0.74, 0.68, 0.84)
         for (x, z, c) in [(-2.5 as Float, 7.3 as Float, cream), (-4.2, 8.7, lavender), (3.0, 7.9, butter)] {
-            flowerPatch(b, x: x, z: z, scale: 0.8, bloom: c, rng: &r)
+            flowerPatch(b, x: x, z: z + dz, scale: 0.8, bloom: c, rng: &r)
         }
         // rocks
         for (x, z, s) in [(-1.7 as Float, 6.9 as Float, 1.0 as Float), (2.4, 6.7, 0.8), (-3.7, 7.7, 1.2), (4.0, 8.0, 1.0), (-2.7, 9.1, 0.9), (1.9, 8.5, 0.7), (4.6, 7.2, 0.8)] {
             let k = 0.8 + 0.4 * r.unit()
-            S.blob(b, V3(x, 0.06 * s, z), rx: 0.26 * s, ry: 0.14 * s, rz: 0.2 * s, color: S.srgb(0.50, 0.46, 0.41) * k, segments: 8, rings: 4, ao: 0.9)
+            S.blob(b, V3(x, 0.06 * s, z + dz), rx: 0.26 * s, ry: 0.14 * s, rz: 0.2 * s, color: S.srgb(0.50, 0.46, 0.41) * k, segments: 8, rings: 4, ao: 0.9)
         }
         // larger shrubs frame the two bottom corners
-        floweringBush(b, x: -4.2, z: 8.2, scale: 1.1, bloom: S.srgb(0.95, 0.92, 0.82), rng: &r)
-        floweringBush(b, x: 4.5, z: 8.4, scale: 1.1, bloom: S.srgb(0.74, 0.68, 0.84), rng: &r)
+        floweringBush(b, x: -4.2, z: 8.2 + dz, scale: 1.1, bloom: S.srgb(0.95, 0.92, 0.82), rng: &r)
+        floweringBush(b, x: 4.5, z: 8.4 + dz, scale: 1.1, bloom: S.srgb(0.74, 0.68, 0.84), rng: &r)
     }
 }

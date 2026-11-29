@@ -422,6 +422,7 @@ extension BlobBrain {
             if autonomy && !held { idleState.cooldown -= dt; zoomUrge -= dt; idleState.treat -= dt }
             return
         }
+        if hopIdleKeepOut(sim, skinner, dt) { return }          // (park-hopscotch-r2: an idle is no reason to stand on a court with a game on)
         idleState.t += dt
         if idleState.restSlot, autonomy, !held { idleState.cooldown -= dt; zoomUrge -= dt; idleState.treat -= dt }          // (rest-more-r1: the emote clocks keep counting during a slot rest: the time comes out of walking, not out of the emotes)
         // a script that is not ours any more (the care menu started a hop, ...)
@@ -778,7 +779,7 @@ extension BlobBrain {
             let d = simd_length(c2 - here)
             if live, k < RoomTraffic.dashTries, d >= minD, d <= maxD, roomLegConflict(from: here, to: c2, speed: roomNominalWalk * RoomTraffic.dashMul, others: roomOthers, dash: true) > 0 { continue }          // (T6: not a dash that would meet a walker; after `dashTries` tries any free spot is taken as before)
             if crowdRun, k < 80, d >= minD, d <= maxD, !crowdGoalFree(c2) || !crowdLegFree(from: here, to: c2) { continue }          // (move-crowd-r1 spot: a run / dash goal keeps the gap from the others' walks too; after 80 tries the old rules)
-            if d >= minD && d <= maxD && simd_length(c2 - cand) < 0.05 && peerFree(c2) && legClear(here, c2, margin: steerMargin) { return c2 }
+            if d >= minD && d <= maxD && simd_length(c2 - cand) < 0.05 && peerFree(c2) && !hopGoalOnCourt(c2) && legClear(here, c2, margin: steerMargin) { return c2 }          // (park-hopscotch-r2: a run / dash / social-line goal is never on a court with a game on)
         }
         return nil
     }

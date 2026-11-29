@@ -105,7 +105,38 @@ extension BlobBrain {
         hopRestT += dt
         guard hopRestT > HopscotchTuning.restMax else { return }
         hopRestT = 0
-        if let out = hopWalkOut(f, beyond: HopscotchTuning.noRest + 0.1) { requestNow(.goTo(out)) }
+        if let out = hopWalkOut(f, beyond: HopscotchTuning.noRest + 0.1) { hopStepOffRequest(out) }
+    }
+
+    /// park-hopscotch-r2: the step-off walk. `idleGate` runs after the tick's `interruptScript` check and before the pending request is started, so a `requestNow` made there from a standing body
+    /// (script none) started the walk in the same tick and the NEXT tick's interrupt aborted it again: every step-off walk of a standing body lasted one tick, and the body stood on the court until a
+    /// random roam pick (or the 1.8 s retry) moved him, often the long way round. A standing body is given the plain request (no interrupt); one already walking is re-planned as before.
+    func hopStepOffRequest(_ out: SIMD2<Float>) {
+        if scriptIsNone { request(.goTo(out)) } else { requestNow(.goTo(out)) }
+    }
+
+    /// park-hopscotch-r2: a goal on the court or in its margin (plus the rest band) while a game is on: no social, roam, run or idle pick takes it.
+    func hopGoalOnCourt(_ p: SIMD2<Float>) -> Bool { hopCourtWithin(p, footprint * HopscotchTuning.wallReach + HopscotchTuning.noRest) }
+
+    /// park-hopscotch-r2: `decorExitCheck` only runs between behaviours, and a chain of idles (look-around, flop) leaves it no gap: a body who is not in the line and stays in an idle on the court or its
+    /// margin while a game is on is asked to end it after `HopscotchTuning.idleMax` (the idle's own soft yield where it has one, else it stops); `decorExitCheck` then walks him off. A joiner who has noticed the game
+    /// joins at once (his notice is due now) or, once the join comes to nothing, steps off like any other; one queuing at the court keeps his place (the queue's own deadline ends it) but is no longer held in an idle. True = the idle was cut and this tick is over.
+    func hopIdleKeepOut(_ sim: SoftBody, _ skinner: Skinner, _ dt: Float) -> Bool {
+        guard HopscotchTuning.walled, let f = DecorField.shared.foot(ParkToys.hopscotchUID), let kind = idleState.kind, social == nil, !held, !decorLocked, pending == nil, job == nil, !commanded, commandedIdle == nil,          // (an idle the player asked for runs to its end)
+              !idleState.yielding, !Self.decorKinds.contains(kind), kind != .sleep, !HopscotchLine.shared.contains(f.uid, steerID),
+              f.distance(position) < footprint * HopscotchTuning.wallReach else { hopIdleT = 0; return false }
+        if case .walk = script { hopIdleT = 0; return false }          // (a walk is `hopCrossCheck`'s)
+        hopIdleT += dt
+        guard hopIdleT > HopscotchTuning.idleMax else { return false }
+        hopIdleT = 0
+        if toy.noticeUID == f.uid { toy.noticeAt = min(toy.noticeAt, DecorField.shared.toys.clock) }
+        switch kind {
+        case .sit, .slump, .look, .yawn, .stretch, .window, .sway, .stopLook, .lieDown:
+            idleState.yielding = true; idleState.yieldT = 0; feet.reset(); stepLive = false
+            return false
+        default:
+            abortAll(sim, skinner); return true
+        }
     }
 
     /// park-hopscotch-r1: the court's wall (the margin) is within `radius` of the floor point `c` while a game is on.

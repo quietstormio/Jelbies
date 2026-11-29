@@ -116,6 +116,7 @@ enum GameCamera {
             eye = roomTarget + (roomEye - roomTarget) * (1 + (roomWideScale - 1) * pa) + lift
         }
         if parkRoamMaxZ != nil {
+            if campCap != nil, campZoomOut != 0 { eye = target + (eye - target) * (1 + campZoomOut * (1 - poseBlend(aspect))) }          // (the bigger Camp yard in portrait: Park/CampScenery.swift)
             let (pull, lower) = parkLandscapeFrame(aspect: aspect)          // the park on a phone's side: closer and a little lower (Park/ParkRoom.swift); (0, 0) in portrait, so that pose is untouched
             if pull != 0 || lower != 0 { eye = parkLandscapeEye(eye: eye, target: target, pull: pull, lower: lower) }
             let d = parkPan(aspect: aspect) + campCardPan(aspect: aspect); eye += d; target += d
