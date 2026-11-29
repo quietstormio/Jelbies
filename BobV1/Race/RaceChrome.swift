@@ -327,7 +327,7 @@ struct RacePlacingsCard: View {
             }
             VStack(spacing: 8) {
                 if race.ui.pointsEarned > 0 { ResultPointsRow(title: "Jelly Race points  +\(race.ui.pointsEarned)", detail: "\(race.ui.playerName) now has \(race.ui.pointsAfter) to spend", id: "race-points") }
-                if race.awards.newRibbon { ResultRewardRow(symbol: "rosette", text: "New ribbon!", id: "race-new-ribbon", probe: "ribbon") }
+                if race.awards.showsRibbonRow { ResultRewardRow(symbol: "rosette", text: "New ribbon!", id: "race-new-ribbon", probe: "ribbon") }
                 if let t = race.awards.trophies.first {
                     ResultRewardRow(symbol: "trophy.fill", text: race.awards.trophies.count > 1 ? "Trophy! \(t.title) +\(race.awards.trophies.count - 1)" : "Trophy! \(t.title)", id: "race-trophy", probe: "trophy")
                 }

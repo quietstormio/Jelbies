@@ -371,7 +371,7 @@ final class RaceFlow {
             if awards.completesSet { onSetComplete() }
         }
         announceRaceResult()
-        if awards.newRibbon { A11yEvents.say("New ribbon!", .normal) }
+        if awards.showsRibbonRow { A11yEvents.say("New ribbon!", .normal) }
         for t in awards.trophies { A11yEvents.say("Trophy! \(t.title)", .normal) }
         cueSerial += 1
         refreshUI()

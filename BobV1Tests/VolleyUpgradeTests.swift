@@ -76,6 +76,45 @@ final class VolleyUpgradeTests: XCTestCase {
         XCTAssertEqual(b2.points(.volley, character: 1), 0); XCTAssertEqual(g.pointsEarned, 0)
     }
 
+    /// Two on a team: both of the player's own Jelmiko earn the full amount; one alone (or a Park friend teammate) stays as it was.
+    func testBothTeammatesEarnTheSamePoints() {
+        let b = UpgradeBook(persists: false), f = VolleyFlow()
+        f.upgrades = b; f.playerCharacter = 2; f.playerName = "Pickle"; f.partnerCharacter = 4; f.partnerName = "Berry"
+        b.add(1, .volley, character: 4)
+        f.awardPoints(win: true, closeLoss: false)
+        XCTAssertEqual(f.pointsEarned, 3)
+        XCTAssertEqual(b.points(.volley, character: 2), 3); XCTAssertEqual(b.points(.volley, character: 4), 4)
+        XCTAssertEqual(f.pointsTitle, "Jelly Volleyball points  +3 each")
+        XCTAssertEqual(f.pointsDetail, "Pickle and Berry now have 3 and 4 to spend")
+        f.awardPoints(win: true, closeLoss: false)
+        XCTAssertEqual(b.points(.volley, character: 4), 4, "once")
+        // equal totals
+        let b2 = UpgradeBook(persists: false), g = VolleyFlow()
+        g.upgrades = b2; g.playerCharacter = 2; g.playerName = "Pickle"; g.partnerCharacter = 4; g.partnerName = "Berry"
+        g.awardPoints(win: true, closeLoss: false)
+        XCTAssertEqual(g.pointsDetail, "Pickle and Berry each have 3 to spend")
+        // alone / Park friend: as before
+        for (mate, name) in [(nil as Int?, ""), (nil, "Pebble")] {
+            let b3 = UpgradeBook(persists: false), h = VolleyFlow()
+            h.upgrades = b3; h.playerCharacter = 2; h.playerName = "Pickle"; h.partnerCharacter = mate; h.partnerName = name
+            h.awardPoints(win: true, closeLoss: false)
+            XCTAssertEqual(h.pointsTitle, "Jelly Volleyball points  +3")
+            XCTAssertEqual(h.pointsDetail, "Pickle now has 3 to spend")
+            XCTAssertEqual(b3.points(.volley, character: 4), 0)
+        }
+    }
+
+    /// The results card keeps the trophy row and drops the ribbon row beside it; a ribbon alone still shows.
+    func testRibbonRowHiddenWhenATrophyShows() {
+        XCTAssertFalse(TrophyAwards(place: 1, newRibbon: true, trophies: [.volleyFirst(.sandcastle)]).showsRibbonRow)
+        XCTAssertTrue(TrophyAwards(place: 2, newRibbon: true, trophies: []).showsRibbonRow)
+        XCTAssertFalse(TrophyAwards(place: 1, newRibbon: false, trophies: []).showsRibbonRow)
+        // the ribbon is still saved (nothing is deleted): a first volleyball win flags it and grants the trophy
+        let book = TrophyBook(persists: false)
+        let a = book.recordVolleyWin(character: 1, tier: .sandcastle, name: "Pickle", partner: (2, "Berry"))
+        XCTAssertTrue(a.newRibbon); XCTAssertEqual(a.trophies.count, 1); XCTAssertFalse(a.showsRibbonRow)
+    }
+
     func testMatchGainIsGone() {
         let v = VolleyBook(persists: false)
         let before = v.stats(character: 0)

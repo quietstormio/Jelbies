@@ -63,6 +63,8 @@ final class VolleyFlow {
     /// Volleyball Upgrade points this match gave (3 / 2 / 1), and his balance after; 0 until settled.
     var pointsEarned = 0
     var pointsAfter = 0
+    /// The teammate (one of the player's own Jelmiko) earns the same points; nil when the teammate is a Park friend or nobody.
+    var pointsMate: (name: String, after: Int)?
     private var pointsGiven = false
     @ObservationIgnored var upgrades: UpgradeBook?
     private(set) var cueSerial = 0
@@ -108,7 +110,7 @@ final class VolleyFlow {
         guard phase == .off else { return }
         mode = m; playerID = id; playerCharacter = character; playerName = name
         sim = s; ui = VolleyUI()
-        earned = 0; awards = TrophyAwards(); unlockedNow = nil; gain = VolleyStats(speed: 0, power: 0, hops: 0, timing: 0); settled = false; forfeited = false; pointsEarned = 0; pointsAfter = 0; pointsGiven = false; cueSerial = 0; winMusic = false
+        earned = 0; awards = TrophyAwards(); unlockedNow = nil; gain = VolleyStats(speed: 0, power: 0, hops: 0, timing: 0); settled = false; forfeited = false; pointsEarned = 0; pointsAfter = 0; pointsMate = nil; pointsGiven = false; cueSerial = 0; winMusic = false
         phase = .goOut; wipe = 0; holdFrames = 0; started += 1
     }
 
@@ -173,6 +175,13 @@ final class VolleyFlow {
         if u != ui { ui = u }
     }
 
+    /// The points row's two lines (one Jelmiko: as before; two: "+3 each" and both totals).
+    var pointsTitle: String { "Jelly Volleyball points  +\(pointsEarned)" + (pointsMate != nil ? " each" : "") }
+    var pointsDetail: String {
+        guard let m = pointsMate else { return "\(playerName) now has \(pointsAfter) to spend" }
+        return pointsAfter == m.after ? "\(playerName) and \(m.name) each have \(pointsAfter) to spend" : "\(playerName) and \(m.name) now have \(pointsAfter) and \(m.after) to spend"
+    }
+
     /// Upgrade points for the result, once per match (a second call changes nothing).
     func awardPoints(win: Bool?, closeLoss: Bool) {
         guard !pointsGiven, let up = upgrades else { return }
@@ -180,6 +189,11 @@ final class VolleyFlow {
         pointsEarned = UpgradeTuning.volleyPoints(win: win, closeLoss: closeLoss)
         up.add(pointsEarned, .volley, character: playerCharacter)
         pointsAfter = up.points(.volley, character: playerCharacter)
+        // two on a team: the teammate (if one of the player's own) earns the full amount too
+        if let m = partnerCharacter, m != playerCharacter {
+            up.add(pointsEarned, .volley, character: m)
+            pointsMate = (partnerName, up.points(.volley, character: m))
+        }
     }
 
     /// The match is over: Drops, unlocks, ribbons and gains, once.
@@ -198,7 +212,7 @@ final class VolleyFlow {
             if played { awardPoints(win: win, closeLoss: close); onBond?(playerCharacter, win) }          // (the relationship, GameCare+Bond.swift)
             if win, let tb = trophies { awards = tb.recordVolleyWin(character: playerCharacter, tier: t, name: playerName, partner: partnerName.isEmpty ? nil : (partnerCharacter, partnerName)) }          // (two winners: the asked Jelmiko and his teammate)
             A11yEvents.say(win ? "You won \(s.score[0]) to \(s.score[1]). \(earned) JellyCoins" : "They won \(s.score[1]) to \(s.score[0]). \(earned) JellyCoins", .high)
-            if awards.newRibbon { A11yEvents.say("New ribbon!", .normal) }
+            if awards.showsRibbonRow { A11yEvents.say("New ribbon!", .normal) }
             for tr in awards.trophies { A11yEvents.say("New trophy! \(tr.title)", .normal) }
             if !awards.trophies.isEmpty { AudioHub.shared.play(.sparkle, volume: 0.9) }          // (the same sparkle the combo cheer uses; the trophy now stands on the home shelf)
         }
