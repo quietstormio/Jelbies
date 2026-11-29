@@ -182,12 +182,12 @@ final class ResultCardLayoutTests: XCTestCase {
         sweep("volley", cases: volleyCases)
     }
 
-    /// The reading order (VoiceOver follows the layout order of the card's children): the title, the score, the coins, the points, the ribbon, the trophy, then "Back home".
+    /// The reading order (VoiceOver follows the layout order of the card's children): the title, the score, the coins, the points, the trophy (the ribbon row is hidden beside a trophy), then "Back home".
     func testVolleyReadingOrder() {
         let s = Self.screens[0]
         let (infos, _) = host(s, ax: false) { h in AnyView(self.volleyCases[0].1(ResultCardMetrics.maxHeight(screenH: h)).resultCardSlot()) }
         let order = infos.sorted { $0.frame.minY < $1.frame.minY }.map(\.id)
-        XCTAssertEqual(order, ["title", "score", "coins", "points", "pointsDetail", "ribbon", "trophy", "home"])
+        XCTAssertEqual(order, ["title", "score", "coins", "points", "pointsDetail", "trophy", "home"])
     }
 
     // MARK: Jelly Race

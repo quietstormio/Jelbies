@@ -379,8 +379,8 @@ struct VolleyResultsCard: View {
             if volley.assistFactor < 1 { Text("Auto play pays half").playFont(14, .medium).foregroundStyle(CareMenu.brown.opacity(0.85)).resultText("assist") }
         } secondary: {
             VStack(spacing: 8) {
-                if volley.pointsEarned > 0 { ResultPointsRow(title: "Jelly Volleyball points  +\(volley.pointsEarned)", detail: "\(volley.playerName) now has \(volley.pointsAfter) to spend", id: "volley-points") }
-                if volley.awards.newRibbon { ResultRewardRow(symbol: "rosette", text: "New ribbon!", id: "volley-new-ribbon", probe: "ribbon") }
+                if volley.pointsEarned > 0 { ResultPointsRow(title: volley.pointsTitle, detail: volley.pointsDetail, id: "volley-points") }
+                if volley.awards.showsRibbonRow { ResultRewardRow(symbol: "rosette", text: "New ribbon!", id: "volley-new-ribbon", probe: "ribbon") }
                 if let t = volley.awards.trophies.first {
                     ResultRewardRow(symbol: "trophy.fill", text: volley.awards.trophies.count > 1 ? "New trophy! \(t.title) +\(volley.awards.trophies.count - 1)" : "New trophy! \(t.title)", id: "volley-trophy", probe: "trophy")
                 }

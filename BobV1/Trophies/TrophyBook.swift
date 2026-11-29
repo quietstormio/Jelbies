@@ -82,6 +82,8 @@ nonisolated struct TrophyAwards: Equatable, Sendable {
     var newRibbon = false
     var trophies: [Trophy] = []
     var isEmpty: Bool { !newRibbon && trophies.isEmpty }
+    /// The results card shows "New ribbon!" only when no trophy row is shown (the trophy says it; one award line, not two). The ribbon itself is still saved.
+    var showsRibbonRow: Bool { newRibbon && trophies.isEmpty }
     /// This win was the one that completed the set (the Champion trophy was earned by it): the final race, the one that gets the confetti.
     var completesSet: Bool { trophies.contains(.champion) }
 }
