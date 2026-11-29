@@ -549,6 +549,41 @@ final class WearSweepR1Tests: XCTestCase {
         }
     }
 
+
+    /// wear-fit-head-r1: the largest carry-vs-skin miss over a long rest soak (every body), and the miss / blend weight through a super spring and a hop.
+    func testHeadMissProbe() throws {
+        guard env("WEARFIT_PROBE") != nil else { throw XCTSkip("WEARFIT_PROBE not set") }
+        for body in 0..<7 {
+            let st = makeStage(body, [.face: .glassesRound])
+            var mx: Float = 0
+            for _ in 0..<600 {
+                step(st)
+                let sk = skin(st.rig); let pose = st.rig.sim.bodyPose(iterations: 3)
+                let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: st.rig.sim.attractor.squash, restCentroid: st.rig.sim.restCentroid)
+                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                mx = max(mx, HeadFit.lastMiss)
+            }
+            print("MISSPROBE rest body=\(body) maxMiss=\(mx)")
+            SocialTests.keep.removeAll()
+        }
+        for m in [Motion.spring, .hop, .jacks, .walk] {
+            let st = makeStage(0, [.face: .glassesRound])
+            start(m, st)
+            var line = "MISSPROBE \(m):"
+            var mx: Float = 0, mw: Float = 0
+            for t in 0..<420 {
+                step(st)
+                let sk = skin(st.rig); let pose = st.rig.sim.bodyPose(iterations: 3)
+                let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: st.rig.sim.attractor.squash, restCentroid: st.rig.sim.restCentroid)
+                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                mx = max(mx, HeadFit.lastMiss); mw = max(mw, HeadFit.lastWeight)
+                if t % 10 == 0 && t < 200 { line += String(format: " [%d %.3f %.2f]", t, HeadFit.lastMiss, HeadFit.lastWeight) }
+            }
+            print(line + " MAX miss=\(mx) w=\(mw)")
+            SocialTests.keep.removeAll()
+        }
+    }
+
     // MARK: cross-slot combos
 
     static let combos: [(String, Outfit)] = [
@@ -557,7 +592,11 @@ final class WearSweepR1Tests: XCTestCase {
         ("hf_witch_wayfarer", [.head: .witchHat, .face: .wayfarerBlack]), ("hf_propeller_cateye", [.head: .propellerBeanie, .face: .catEyeShades]),
         ("hf_headphones_round", [.head: .headphones, .face: .glassesRound]), ("hf_viking_tortoise", [.head: .vikingHat, .face: .wayfarerTortoise]),
         ("hf_crown_heart", [.head: .crownGold, .face: .heartShades]), ("hf_flowercrown_round", [.head: .flowerCrown, .face: .glassesRound]),
-        ("hf_cap_aviator", [.head: .capTeamSky, .face: .gogglesAviator]), ("hf_chef_star", [.head: .chefHat, .face: .sunglassesStar]),
+        ("hf_cap_aviator", [.head: .capTeamSky, .face: .gogglesAviator]),
+        ("hf_cowboy_aviator", [.head: .cowboyHat, .face: .gogglesAviator]), ("hf_bucket_aviator", [.head: .bucketHat, .face: .gogglesAviator]),
+        ("hf_visor_aviator", [.head: .visorTennis, .face: .gogglesAviator]), ("hf_witch_aviator", [.head: .witchHat, .face: .gogglesAviator]),
+        ("hf_sweat_aviator", [.head: .sweatband, .face: .gogglesAviator]), ("hf_viking_aviator", [.head: .vikingHat, .face: .gogglesAviator]),
+        ("hf_beret_aviator", [.head: .beret, .face: .gogglesAviator]), ("hf_beanie_aviator", [.head: .beanieHoney, .face: .gogglesAviator]), ("hf_chef_star", [.head: .chefHat, .face: .sunglassesStar]),
         ("tn_bib_diamond", [.body: .bibPink, .neck: .diamondJ]), ("tn_cape_diamond", [.body: .capeHero, .neck: .diamondJ]),
         ("tn_backpack_scarf", [.body: .backpackSky, .neck: .scarfCosy]), ("tn_bag_bowtie", [.body: .bagCrossbody, .neck: .bowtieSky]),
         ("tn_sash_bandana", [.body: .sashSky, .neck: .bandanaCoral]), ("tn_patch_silk", [.body: .heroPatch, .neck: .scarfSilk]),

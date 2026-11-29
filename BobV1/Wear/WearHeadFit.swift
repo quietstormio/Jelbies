@@ -14,12 +14,19 @@ nonisolated enum HeadFit {
     /// Master switch (tests compare before / after).
     nonisolated(unsafe) static var enabled = true
     /// Mean distance (m) between where the body carry puts the head and where the skin draws it: below `deadband` the carry is used untouched, at `deadband + ramp` the head frame is.
-    static let deadband: Float = 0.02, ramp: Float = 0.03
+    nonisolated(unsafe) static var deadband: Float = 0.02, ramp: Float = 0.03
+    /// Captures / tests: the largest miss seen (m), and `WEARFIT_BAND="deadband,ramp"` to tune the band without a rebuild.
+    nonisolated(unsafe) static var maxMiss: Float = 0
+    nonisolated(unsafe) static var lastMiss: Float = 0, lastWeight: Float = 0
+    private static let bandEnv: Void = {
+        if let e = ProcessInfo.processInfo.environment["WEARFIT_BAND"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { deadband = v[0]; ramp = v[1] } }
+    }()
     static let minSquash: Float = 0.7, maxSquash: Float = 1.3
 
     /// The carry head and face pieces ride.
     static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }
+        _ = bandEnv
         let idx = body.headIndices
         let n = Float(idx.count)
         // how far the body carry is from the drawn skin over the head
@@ -34,6 +41,7 @@ nonisolated enum HeadFit {
         c1 /= n
         miss /= n
         let w = smooth((miss - deadband) / ramp)
+        lastMiss = miss; lastWeight = w; maxMiss = max(maxMiss, miss)
         if w <= 0 { return c }
         // rest -> skin: rotation by the polar factor of sum (skin - c1)(rest - c0)^T
         let c0 = body.headCentre
@@ -86,7 +94,7 @@ nonisolated enum HeadFit {
     /// Aviator goggles sit across the brow, where a team cap's visor or the pirate hat's brim already is: the lenses were buried under it. Worn with one of those hats the goggles are seated
     /// on top of the hat instead (rest-space offset, head frame): up onto the crown and a little forward. nil = worn as authored.
     nonisolated(unsafe) static var goggleLift: [WearLook: SIMD3<Float>] = {
-        var t: [WearLook: SIMD3<Float>] = [.capTeamPink: SIMD3(0, 0.12, 0.04), .capTeamSky: SIMD3(0, 0.12, 0.04), .pirateHat: SIMD3(0, 0.22, 0.04)]
+        var t: [WearLook: SIMD3<Float>] = [.capTeamPink: SIMD3(0, 0.12, 0.04), .capTeamSky: SIMD3(0, 0.12, 0.04), .pirateHat: SIMD3(0, 0.17, 0.04)]
         if let e = ProcessInfo.processInfo.environment["WEARFIT_GOGGLE_LIFT"] {          // (captures: "dy,dz,dyPirate")
             let v = e.split(separator: ",").compactMap { Float($0) }
             if v.count == 3 { t = [.capTeamPink: SIMD3(0, v[0], v[1]), .capTeamSky: SIMD3(0, v[0], v[1]), .pirateHat: SIMD3(0, v[2], v[1])] }
