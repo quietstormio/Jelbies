@@ -223,7 +223,17 @@ extension View {
 }
 
 /// A carousel card (a court, a course): 150 wide, art 94 tall, name and subtitle; selected = honey with a check, locked = faded art and a lock.
+enum LobbyCardMetrics {
+    /// Concentric: the card is 20, the art sits 8 in (radius 12), and a badge disc in the art's corner has radius 10 and sits 2 in (12 - 10): its centre is the corner's arc centre.
+    static let radius: CGFloat = 20
+    static let pad: CGFloat = 8
+    static let artRadius: CGFloat = radius - pad
+    static let badge: CGFloat = 20
+    static let badgeInset: CGFloat = artRadius - badge / 2
+}
+
 struct LobbyCarouselCard<Art: View>: View {
+    typealias M = LobbyCardMetrics
     let name: String, sub: String
     var selected = false, locked = false
     var artH: CGFloat = 94
@@ -240,13 +250,13 @@ struct LobbyCarouselCard<Art: View>: View {
             ZStack {
                 art.saturation(locked ? 0.15 : 1).opacity(locked ? 0.5 : 1)
                 if selected {          // (the check moves to the top-leading corner when a win badge takes the trailing one)
-                    LobbyIcon(kind: .check, size: 22).frame(width: 22, height: 22).background(Circle().fill(SK.ink)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wins > 0 ? .topLeading : .topTrailing).padding(5)
+                    LobbyIcon(kind: .check, size: M.badge).frame(width: M.badge, height: M.badge).background(Circle().fill(SK.ink)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wins > 0 ? .topLeading : .topTrailing).padding(M.badgeInset)
                 }
-                if wins > 0 { WonBadge(count: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(5) }
+                if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
             .frame(height: (w - 16) * artH / 134)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
                 if wins > 0 { Text("\(sub) \u{00B7} ") + Text(Image(systemName: "trophy.fill")).foregroundColor(WonBadge.gold) + Text(" \(wins)") }
@@ -255,11 +265,11 @@ struct LobbyCarouselCard<Art: View>: View {
             .font(SK.font(12, .bold)).foregroundStyle(SK.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
             Spacer(minLength: 0)
         }
-        .padding(EdgeInsets(top: 8, leading: 8, bottom: 10, trailing: 8))
+        .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
         .frame(width: w, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
+        .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
     }
 }
 

@@ -441,6 +441,8 @@ struct TrackPanel: View {
     @State private var howOpen = false
     @State private var upgradeOpen = false
     @State private var hint = LobbyHint()
+    /// The crown / trophy explainer that is open (a tap on a runner tile's badge).
+    @State private var badge: LobbyBadgeTap?
 
     private var compact: Bool { vsc == .compact }
     private var blocker: String? { care.raceBlocker(jelly: who) }
@@ -457,7 +459,11 @@ struct TrackPanel: View {
                 LobbyBottomBar(playID: "track-race", playTitle: "Go race", playIcon: .flag, blocked: blocker != nil, why: blocker, upgradeID: "track-upgrade",
                                upgradePoints: prof.map { care.upgrades.points(.race, character: $0.character) } ?? 0, upgrade: { setUpgrade(true) }, play: race)
             }
-            .accessibilityHidden(howOpen || upgradeOpen)
+            .accessibilityHidden(howOpen || upgradeOpen || badge != nil)
+            if let b = badge {
+                LobbyBadgeExplainer(tap: b, course: courseTier.title, dismiss: { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { badge = nil } })
+                    .zIndex(2).transition(.opacity)
+            }
             if upgradeOpen, let p = prof {
                 UpgradeSheet(care: care, who: p.id, config: upgradeConfig(p), buy: { buySkill($0, p) }, pick: { pickPower($0, p) },
                              shop: shop.map { go in { setUpgrade(false); go() } }, done: { setUpgrade(false) })
@@ -532,7 +538,8 @@ struct TrackPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             LobbyJelbiePicker(care: care, title: "Runner", selected: [who], selectCount: 1, id: "track-picker",
                               wonCount: { care.race.trophies.shelf(character: $0.character).raceRibbons(care.race.courseTier)[0] },
-                              grandChampion: { care.race.trophies.shelf(character: $0.character).wonEveryCourse }) { who = $0 }
+                              grandChampion: { care.race.trophies.shelf(character: $0.character).wonEveryCourse },
+                              onBadge: { badge = $0 }) { who = $0 }
                 .padding(.bottom, 6)
             LobbyStatsCard(title: "Jelly Race stats", groups: [LobbyStatGroup(id: "track-stats", rows: [
                 LobbyStatRow(label: "Speed", value: prof?.stats.waddle ?? 0, color: SK.pink),
