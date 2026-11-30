@@ -44,6 +44,7 @@ nonisolated struct DanceStepSpec: Sendable {
     var sway: Float = 0.08, bob: Float = 0.03, rock: Float = 0.3
     var twist: Float = 0, pitch: Float = 0
     var lean: Float = 0                                               // lean into the direction of travel (rad)
+    var arms: DanceArms?                                              // ears-dance-r3 (Music Ears): an arm gesture held through the step and eased to (nil = the walk's arm swing; the Show never sets it)
     var settle = false                                                // the dance's last step: the foot lands a normal stance away from the standing foot (the step-touch would end with the shoes together under the belly)
 }
 
@@ -200,6 +201,8 @@ nonisolated struct DanceStepDrive: Sendable {
     var cur = DanceStepSpec()
     var accent = false
     var accentDone = true
+    /// The arm gesture as drawn (Music Ears: eased toward `cur.arms`).
+    var armEl: [Float] = [0, 0], armSa: [Float] = [0, 0], armOut: Float = 0
 }
 
 extension BlobBrain {
@@ -296,7 +299,18 @@ extension BlobBrain {
         let a = amplitude
         gaitPose(sway: d.cur.sway, bob: d.cur.bob, rock: d.cur.rock)
         armWalkWant = 1          // the arm nubs swing against the feet (the walk's counter-swing, driven by the stepping)
-        guard feet.active else { armDirW = max(0, armDirW - runDt / 0.2); return }
+        if let g = d.cur.arms {          // Music Ears: an arm gesture, eased to (from the first one: where the arms are now), held between the steps
+            var dd = d
+            if armDirW < 0.02 { dd.armEl = g.el; dd.armSa = g.sa; dd.armOut = g.out }
+            else if let live = danceDrive { dd.armEl = live.armEl; dd.armSa = live.armSa; dd.armOut = live.armOut }
+            let k = min(1, runDt * 14)
+            for i in 0..<2 { dd.armEl[i] += (g.el[i] - dd.armEl[i]) * k; dd.armSa[i] += (g.sa[i] - dd.armSa[i]) * k }
+            dd.armOut += (g.out - dd.armOut) * k
+            danceDrive?.armEl = dd.armEl; danceDrive?.armSa = dd.armSa; danceDrive?.armOut = dd.armOut
+            armDirEl = dd.armEl; armDirSa = dd.armSa; armDirOut = dd.armOut
+            armDirW = 1
+        }
+        guard feet.active else { if d.cur.arms == nil { armDirW = max(0, armDirW - runDt / 0.2) }; return }
         let side: Float = feet.side == 1 ? 1 : -1
         let env = sinf(.pi * feet.stepU)
         pitch += d.cur.pitch * a * env
@@ -305,7 +319,7 @@ extension BlobBrain {
             armDirW = env
             for s in 0..<2 { armDirEl[s] = 0.5; armDirSa[s] = s == 0 ? 0.9 : -0.9 }
             armDirOut = 0
-        } else if armDirW > 0 { armDirW = max(0, armDirW - runDt / 0.15) }
+        } else if armDirW > 0, d.cur.arms == nil { armDirW = max(0, armDirW - runDt / 0.15) }
         if d.cur.twist != 0 { twist = d.cur.twist * side * env * a }
         if d.accent, !d.accentDone, !feet.swinging {          // the stomp: the plant lands with a jiggle and a little squash
             danceDrive?.accentDone = true
