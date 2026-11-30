@@ -60,4 +60,6 @@ final class TutorialSignals {
     var townOpen = false
     /// Bumped by the tutorial when the Go out screens must close (the walkthrough ends in the room).
     var closeTown = 0
+    /// The welcome-back cover (GameScreen's `welcomeCover`) is up.
+    var welcomeCover = false
 }
