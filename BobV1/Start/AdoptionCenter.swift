@@ -904,7 +904,7 @@ struct AdoptionCenter: View {
     }
 
     /// Why the jars matter: the same facts as the Show's own jar card (ConditionGuide.subtitle).
-    static let jarsWhy = "Jars show what they shine at in the Jelly Show. Food and outfits fill them up."
+    static let jarsWhy = "Jars show what they shine at in the Jelly Show. Food and treats fill them up."
 
     static func jarColor(_ i: Int) -> Color { [SK.pink, SK.honeyDeep, SK.sky, Color(hex: 0xB58BDB), SK.mint][i % 5] }
 
@@ -1385,8 +1385,8 @@ struct AdoptionCenter: View {
         guard let m = stageModel, !m.paused, let b = m.care.brainFor(slot) else { return }
         if !Self.springArmOld, step == .species, waveBusy(m, slot: slot) { if case .blink = move {} else { return } }          // (nothing but a blink cuts into the hello wave)
         var move = move
-        // pick and naming steps: front-facing moves only (a turning idle would show his back or tail); the species page keeps its own emotes
-        if step != .species, case .idle(let k) = move, Self.turningIdles.contains(k) { move = .hop }
+        // every picker stage: front-facing moves only (a turning idle would show his back or tail)
+        if case .idle(let k) = move, Self.turningIdles.contains(k) { move = .hop }
         if calm { switch move { case .idle, .hop: move = .blink; default: break } }
         switch move {
         case .blink: b.blinkRequested = true
@@ -1401,11 +1401,10 @@ struct AdoptionCenter: View {
     }
 
     /// Idles that turn the body away from the camera.
-    private static let turningIdles: Set<IdleKind> = [.tail, .tailThump, .tailHug, .legSpin, .window, .peek, .hmph]
+    private static let turningIdles: Set<IdleKind> = [.tail, .tailThump, .tailHug, .legSpin, .window, .peek, .hmph, .look]
 
-    /// After a move on the pick/naming steps the Jelbie ends facing the camera again.
+    /// After a move on any picker step the Jelbie ends facing the camera again.
     private func refaceSoon(_ m: MelonModel) {
-        guard step != .species else { return }
         Task { @MainActor in
             for ms in [1_500_000_000, 2_500_000_000, 3_000_000_000] as [UInt64] {
                 try? await Task.sleep(nanoseconds: ms)
