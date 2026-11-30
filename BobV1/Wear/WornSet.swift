@@ -85,6 +85,8 @@ final class WornSet {
         var bib: (team: WearTeam, number: Int)?
         var hideAll = false
         var arms: [ArmFrameWorld] = [ArmFrameWorld(), ArmFrameWorld()]
+        /// wear-fit-neck-r1: 0...1, how much the neck pieces follow the skin's drop (WearLevel.followDrop): ramps up while he sits or crouches for a super-jump, back down when he leaves it (no snap).
+        var follow: Float = 0
         /// Worn art id -> the variant art drawn instead (the hat Moss's daisy sits on; GameCare+Features sets it from the feature fit).
         var artOverride: [String: String] = [:]
     }
@@ -155,6 +157,8 @@ final class WornSet {
         let pose = sim.bodyPose(iterations: 3)
         s.carry = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: sim.attractor.squash, restCentroid: sim.restCentroid)
         s.role = role; s.hideAll = hideAll
+        let folded = brain.idleState.kind == .sit || brain.idleState.kind == .superSpring
+        s.follow = min(max(s.follow + (folded ? 6 : -4) * dt, 0), 1)
         stepSwing(&s, dt: dt)
         var burst = false
         var jerseyTeam: WearTeam?
@@ -311,8 +315,14 @@ final class WornSet {
         let lvOn = skin != nil && WearLevel.enabled && p.levelPiece && p.level.count == p.rest.count
         let zc = WearBody.shared.axisZ
         /// The outward direction of a levelled point in the world (the body-frame radial direction through the carry).
-        var nodeRho: [Float] = []
-        if lvOn, let skin { nodeRho = WearLevel.skinRadii(p, skin: skin, zc: zc, carry: c, M: M, Minv: Minv) }
+        var nodeRho: [Float] = [], nodeDrop: [Float] = []
+        if lvOn, let skin { (nodeRho, nodeDrop) = WearLevel.skinRadii(p, skin: skin, zc: zc, carry: c, M: M, Minv: Minv, follow: s.follow) }
+        // wear-fit-neck-r1: a neck piece's carried parts (the medal's disc, a scarf's knot) drop with the skin under them (WearLevel.followDrop)
+        var partDrop: [Float] = []
+        if WearLevel.followY, s.follow > 0, let skin, !p.partFollow.isEmpty {
+            let body = WearBody.shared
+            partDrop = p.partFollow.indices.map { k in p.partFollow[k].map { WearLevel.followDrop((Minv * (WearBody.footPoint($0, skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot($0).y, az: p.partFollowAz[k], squash: c.squash, follow: s.follow) } ?? 0 }
+        }
         func radialW(_ d: SIMD2<Float>) -> SIMD3<Float> { simd_normalize(M * SIMD3(d.x, 0, d.y)) }
         let useLimbs = skin != nil && !(limbs?.isEmpty ?? true) && p.limbFree.count == p.rest.count
         if useLimbs { scratchQ.removeAll(keepingCapacity: true); scratchWall.removeAll(keepingCapacity: true) }
@@ -335,7 +345,7 @@ final class WornSet {
                     if clusterXf[k] == nil {
                         if lvOn, p.clusterLevel[k] {
                             // a small part on a levelled loop: its centre keeps the loop's height, the part rides the BODY frame (a rigid pearl / knot on a level string)
-                            let cw = WearLevel.position(rho: nodeRho[Int(p.clusterNode[k])] + p.clusterExcess[k], y: p.clusterY0[k], dir: p.clusterDir[k], zc: zc, carry: c, M: M)
+                            let cw = WearLevel.position(rho: nodeRho[Int(p.clusterNode[k])] + p.clusterExcess[k], y: p.clusterY0[k] + nodeDrop[Int(p.clusterNode[k])], dir: p.clusterDir[k], zc: zc, carry: c, M: M)
                             clusterXf[k] = (cw, M, radialW(p.clusterDir[k]))
                         } else {
                             let (cw, f1) = WearBody.worldFrame(p.clusterBind[k], skin: skin)
@@ -347,13 +357,16 @@ final class WornSet {
                     if useLimbs, !(lvOn && p.clusterLevel[k]) { wall = x.wall }
                 } else if lvOn, p.level[i] {
                     let yy = p.lvY0[i] + (r.y - p.rest[i].y)                            // (the crown fit's lift moves the whole loop level)
-                    let lq = WearLevel.position(rho: nodeRho[Int(p.lvNode[i])] + p.lvExcess[i], y: yy, dir: p.lvDir[i], zc: zc, carry: c, M: M)
+                    let lq = WearLevel.position(rho: nodeRho[Int(p.lvNode[i])] + p.lvExcess[i], y: yy + nodeDrop[Int(p.lvNode[i])], dir: p.lvDir[i], zc: zc, carry: c, M: M)
                     q += (lq - q) * w                                                    // (no wall: the limb push below does not slide a levelled vertex, it bulges it radially)
                 } else {
                     let (wpos, wn) = WearBody.worldWithNormal(p.bind[i], skin: skin)
+                    if !partDrop.isEmpty, w < 1 { q += M * SIMD3(0, partDrop[k], 0) * (1 - w) }          // (the carried share of a part that is not wholly on the skin)
                     q += (wpos - q) * w
                     if useLimbs, p.limbFree[i] { wall = wn }
                 }
+            } else if !partDrop.isEmpty {
+                q += M * SIMD3(0, partDrop[Int(p.partOfVertex[i])], 0)                         // (a wholly rigid part of a neck piece)
             }
             if p.h[i] > 0 { q += swing * p.h[i] }
             q += faceOffW

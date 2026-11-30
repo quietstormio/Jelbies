@@ -42,6 +42,26 @@ nonisolated enum WearLevel {
     /// environment (WEARBAND_TILT_SIDEY / _BACKY / _FROM / _SIDEAT) for sweeps and before / after captures.
     nonisolated(unsafe) static var tiltSideY: Float = envF("WEARBAND_TILT_SIDEY", 0.685), tiltBackY: Float = envF("WEARBAND_TILT_BACKY", 0.665)
     nonisolated(unsafe) static var tiltFrom: Float = envF("WEARBAND_TILT_FROM", 0.44), tiltSideAt: Float = envF("WEARBAND_TILT_SIDEAT", 1.25)
+    // MARK: wear-fit-neck-r1: follow the skin's vertical slide
+    /// In a sit (and the crouch before a super-jump) the skin under the mouth slides DOWN the body frame by up to 6 cm (the chin tucks, the chest folds) while the rigid fit the levelled loops and rigid parts ride
+    /// (rotation + squash) does not: a bandana / Diamond J / medal disc / scarf knot then touched the open mouth. A neck piece's nodes (and rigid parts) are lowered by the skin's own drop under them,
+    /// beyond a dead band (the rest pose's own settle, a few mm to 1 cm, moves nothing: rest frames are identical) and only downwards (the pieces never rise toward the mouth).
+    /// WEARNECK_FOLLOW=off restores the old behaviour for before / after captures; WEARNECK_DEAD / WEARNECK_GAIN tune it.
+    nonisolated(unsafe) static var followY = ProcessInfo.processInfo.environment["WEARNECK_FOLLOW"] != "off"
+    nonisolated(unsafe) static var followDead: Float = envF("WEARNECK_DEAD", 0.03), followGain: Float = envF("WEARNECK_GAIN", 1)
+    /// Only the front of the loop follows (the mouth is there; the sides ride the arm roots, the back is never seen with a face): full weight within `followFull` rad of the front, none from `followNone`.
+    nonisolated(unsafe) static var followFull: Float = envF("WEARNECK_FULL", 0.8), followNone: Float = envF("WEARNECK_NONE", 1.3)
+    @inline(__always) static func followWindow(az: Float) -> Float { 1 - smooth((abs(az) - followFull) / (followNone - followFull)) }
+    /// The follow only acts on a body that is folded down (a sit, the crouch before a jump: squash well under 1): from `squashFull` (and under) in full, none from `squashNone` (a walk, a run, a lean, a bounce, the rest pose, which is squash 1: exactly zero there),
+    /// so the "loops stay level" rule (testBandsStayLevelAndUnbroken) holds in every ordinary motion. A drop never exceeds `followMax`.
+    nonisolated(unsafe) static var squashFull: Float = envF("WEARNECK_SQFULL", 0.85), squashNone: Float = envF("WEARNECK_SQNONE", 0.95), followMax: Float = envF("WEARNECK_MAX", 0.07)
+    @inline(__always) static func followDrop(_ dy: Float, az: Float, squash: Float, follow: Float) -> Float {
+        let g = (1 - smooth((squash - squashFull) / (squashNone - squashFull))) * follow
+        guard g > 0 else { return 0 }
+        return max(min(dy + followDead, 0) * followGain, -followMax) * followWindow(az: az) * g
+    }
+    /// Tests: the last piece's raw (before the dead band) vertical skin slide, per node.
+    nonisolated(unsafe) static var recDy: [Float] = []
     static func envF(_ k: String, _ d: Float) -> Float { Float(ProcessInfo.processInfo.environment[k] ?? "") ?? d }
     static func useLegacyTilt() { tiltSideY = 0.645; tiltBackY = 0.665; tiltFrom = 0.44; tiltSideAt = 1.48 }   // (tiltFrom is const-equal in all rounds)
     /// The inner edge of a rigid link / gem / pearl is brought to this distance (m) from the skin at rest (the chain hugs the body).
@@ -233,9 +253,18 @@ nonisolated enum WearLevel {
 
     /// The skin's radius (about the body axis, in the body frame) at the node's height, from its current skin point carried along the skin's slope; dilated then averaged over the
     /// node's neighbours, so the loop is a clean curve above the skin's ripple and never dips under it.
-    static func skinRadii(_ p: WearPrepared, skin: UnsafePointer<Float>, zc: Float, carry c: EyeMaskModel.Carry, M: simd_float3x3, Minv: simd_float3x3) -> [Float] {
+    static func skinRadii(_ p: WearPrepared, skin: UnsafePointer<Float>, zc: Float, carry c: EyeMaskModel.Carry, M: simd_float3x3, Minv: simd_float3x3, follow: Float = 1) -> (rho: [Float], drop: [Float]) {
         let n = p.nodeBind.count
         var raw = [Float](repeating: 0, count: n)
+        // (neck pieces) how far the skin under each node has slid down the body frame against the rigid fit: averaged over the neighbours, then dead-banded
+        var drop = [Float](repeating: 0, count: n)
+        if followY, follow > 0, p.look.slot == .neck {
+            let body = WearBody.shared
+            var dy = [Float](repeating: 0, count: n)
+            for j in 0..<n { dy[j] = (Minv * (WearBody.footPoint(p.nodeBind[j], skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot(p.nodeBind[j]).y }
+            if record { recDy = dy }
+            for j in 0..<n { var s: Float = 0; for k in p.nodeNbr[j] { s += dy[Int(k)] }; drop[j] = followDrop(s / Float(max(p.nodeNbr[j].count, 1)), az: atan2(p.nodeDir[j].x, p.nodeDir[j].y), squash: c.squash, follow: follow) }
+        }
         for j in 0..<n {
             let (foot, nW) = WearBody.worldWithNormal(p.nodeBind[j], skin: skin)
             let b = Minv * (foot - c.centroid) + c.restCentroid
@@ -246,7 +275,7 @@ nonisolated enum WearLevel {
             let nd = nb.x * d.x + nb.z * d.y
             let t = min(max((abs(nd) - 0.15) / 0.25, 0), 1)                          // (blended in smoothly: a plane that is nearly vertical is no use)
             if t > 0 {
-                let num = nb.x * b.x + nb.z * (b.z - zc) - nb.y * (p.nodeY0[j] - b.y)
+                let num = nb.x * b.x + nb.z * (b.z - zc) - nb.y * (p.nodeY0[j] + drop[j] - b.y)
                 let plane = max(-0.07, min(0.07, num / (abs(nd) > 1e-3 ? nd : 1e-3) - rho))
                 rho += t * t * (3 - 2 * t) * plane
             }
@@ -261,7 +290,7 @@ nonisolated enum WearLevel {
         if !p.tilted { for j in 0..<n { var m = delta[j]; for k in p.nodeNbr[j] { m = max(m, delta[Int(k)]) }; dil[j] = m } }
         var out = dil
         for j in 0..<n { var s: Float = 0; for k in p.nodeNbr[j] { s += dil[Int(k)] }; out[j] = p.nodeRho0[j] + s / Float(max(p.nodeNbr[j].count, 1)) }
-        return out
+        return (out, drop)
     }
 
     /// The levelled world position: authored height `y`, azimuth `dir`, radius `rho` (the skin's radius there + the stand-off), through the carry.
