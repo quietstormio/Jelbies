@@ -58,4 +58,6 @@ final class TutorialSignals {
     static let shared = TutorialSignals()
     var menuOpen = false
     var townOpen = false
+    /// Bumped by the tutorial when the Go out screens must close (the walkthrough ends in the room).
+    var closeTown = 0
 }

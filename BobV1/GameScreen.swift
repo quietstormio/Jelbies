@@ -218,7 +218,7 @@ struct GameScreen: View {
                             GlassEffectContainer(spacing: 8) {
                                 VStack(spacing: 0) {
                                     VoiceBookButton { bookOpen = true }
-                                    if !focus.isActive { BagButton(store: model.care.store) { bagTab = nil; bagWho = nil; bagOpen = true } }
+                                    if !focus.isActive { BagButton(store: model.care.store) { bagTab = nil; bagWho = nil; bagOpen = true }.tutorialTarget("bag") }
                                     if !focus.isActive {
                                         GoOutButton { withAnimation(.easeInOut(duration: 0.25)) { town = .town } }.tutorialTarget("goout")
                                     }
@@ -450,6 +450,7 @@ struct GameScreen: View {
         .onChange(of: model.care.park.inScene) { _, on in AudioHub.shared.setTownScene(on ? ParkTuning.music : GameScreen.townMusic(town)) }
         .onChange(of: model.care.volley.inScene) { _, on in AudioHub.shared.setTownScene(on ? .volley : GameScreen.townMusic(town)); AudioHub.shared.beachAmbience(on) }
         .onChange(of: model.care.volley.winMusic) { _, _ in AudioHub.shared.setTownScene(currentMusicScene) }
+        .onChange(of: TutorialSignals.shared.closeTown) { _, _ in if town != nil { withAnimation(.easeInOut(duration: 0.25)) { town = nil } } }
         .onChange(of: town) { _, t in
             TutorialSignals.shared.townOpen = t != nil
             #if targetEnvironment(simulator)
@@ -1301,6 +1302,7 @@ struct GameScreen: View {
             let x = min(max(p.x - d / 2, 8), max(size.width - d - 8, 8)), y = min(max(p.y - d / 2, 8), max(size.height - d - 8, 8))          // (kept on screen: he may stand at an edge)
             return CGRect(x: x, y: y, width: d, height: d)
         }
+        Tutorial.shared.onFinale = { [weak care] in care?.fireGrandChampionConfetti() }
         Tutorial.shared.worldProvider = { [weak care] in
             guard let care else { return TutorialWorld() }
             var w = TutorialWorld()

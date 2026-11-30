@@ -38,7 +38,7 @@ enum TutorialPlacement {
     }
 
     /// Where the card stands. `natural` is the card's MEASURED height at `width`; it is never taller than the room (the card scrolls inside then).
-    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false) -> Result {
+    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false) -> Result {
         let landscape = size.width > size.height * 1.2
         let left = safe.left + (railClear ? Coach.railClear : Coach.inset), right = size.width - safe.right - Coach.inset
         let topLim = safe.top + (tight ? 8 : 58), botLim = size.height - max(safe.bottom, 8) - 12
@@ -47,6 +47,13 @@ enum TutorialPlacement {
         func clampX(_ x: CGFloat, _ w: CGFloat) -> CGFloat { min(max(x, left), max(right - w, left)) }
         func hits(_ r: CGRect) -> Bool { avoid.map { r.insetBy(dx: -40, dy: -50).contains($0) } ?? false }
 
+        if stationary {          // owner 11-29: the card never follows the Jelmiko: one spot, centred just under the HUD row, no pointer
+            let lo = landscape ? safe.left + Coach.railClear : left
+            let sw = wide ? min(Coach.wideWidth, right - lo) : min(Coach.width(size), right - lo)
+            let h = min(natural, fullRoom)
+            let x = min(max((size.width - sw) / 2, lo), max(right - sw, lo))
+            return Result(frame: CGRect(x: x, y: topLim + 4, width: sw, height: h), maxHeight: fullRoom, pointer: nil)
+        }
         if let spot, !pinned {
             let hole = spot.hole
             let roomAbove = hole.minY - Coach.cardGap - topLim, roomBelow = botLim - hole.maxY - Coach.cardGap
@@ -168,7 +175,7 @@ struct TutorialOverlay: View {
         let n = nameOf()
         return CoachCard(title: step.head(n), text: step.line(n), rows: step.kind == .intro ? Tutorial.introRows : [], columns: columns,
                          button: step.button, buttonID: "tutorial-button", onButton: { AudioHub.shared.uiTap(); tutorial.buttonTapped() },
-                         dots: tutorial.isHint ? nil : (step.chapter, tutorial.chapterCount), onSkip: { tutorial.skip() },
+                         dots: tutorial.isHint ? nil : (step.chapter, tutorial.chapterCount), onSkip: step.id == "finale" ? nil : { tutorial.skip() },
                          pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring)
     }
 
@@ -178,11 +185,8 @@ struct TutorialOverlay: View {
         let spot = targets.spot(for: step, size: size)
         let wide = step.kind == .intro && landscape
         let cols = step.kind != .intro ? 1 : (dynamicTypeSize.isAccessibilitySize ? 1 : (wide ? 3 : 2))
-        // a card that stands low on a portrait phone keeps clear of the left rail (a rail pill peeking out from under a card reads as a second card)
-        let lowCard = !landscape && !wide && !step.pinned && !step.beside && step.kind != .intro && (spot.map { $0.hole.midY > size.height * 0.68 } ?? (step.place == .low))
-        let baseW = lowCard ? min(Coach.width(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.wideWidth, size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.width(size)
-        let avoid = targets.jelmiko?(size).map { CGPoint(x: $0.midX, y: $0.midY) }
-        let r = TutorialPlacement.place(size: size, safe: safe, spot: wide ? nil : spot, place: step.place, natural: natural, wide: wide, avoid: step.target == "jelmiko" ? nil : avoid, pinned: step.pinned, beside: step.beside, tight: step.kind == .intro, railClear: lowCard)
+        let baseW = landscape ? min(wide ? Coach.wideWidth : Coach.width(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.wideWidth, size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.width(size)
+        let r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural, wide: wide, avoid: nil, stationary: true)
         ZStack(alignment: .topLeading) {
             if step.kind == .arrival {
                 Color.clear.overlay(alignment: .bottom) { CoachSkipChip { tutorial.skip() }.padding(.bottom, max(safe.bottom, 10) + 14) }

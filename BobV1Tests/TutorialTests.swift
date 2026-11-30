@@ -63,19 +63,19 @@ final class TutorialTests: XCTestCase {
     // MARK: content
 
     func testStepOrderIntroThenCuddleCareGoOut() {
-        XCTAssertEqual(Tutorial.homeSteps.map(\.id), ["arrive", "intro", "cuddle.tap", "cuddle.come", "cuddle.rub", "cuddle.release", "care.heart", "care.menu", "out.go", "out.town"])
-        XCTAssertEqual(Tutorial.homeSteps.map(\.chapter), [0, 0, 1, 1, 1, 1, 2, 2, 3, 3])
+        XCTAssertEqual(Tutorial.homeSteps.map(\.id), ["arrive", "intro", "cuddle.tap", "cuddle.come", "cuddle.rub", "cuddle.release", "care.heart", "care.menu", "out.go", "out.town", "bag.show", "finale"])
+        XCTAssertEqual(Tutorial.homeSteps.map(\.chapter), [0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3])
         XCTAssertEqual(Tutorial.chapterCount, 3)
-        XCTAssertEqual(Tutorial.homeSteps.filter { $0.wait == .button }.map(\.id), ["intro", "out.town"], "only caption cards wait for a button; every other step waits for the real action")
+        XCTAssertEqual(Tutorial.homeSteps.filter { $0.wait == .button }.map(\.id), ["intro", "out.town", "bag.show", "finale"], "only caption cards wait for a button; every other step waits for the real action")
     }
 
     func testTheOwnersLinesAreThere() {
         let intro = Tutorial.homeSteps[1]
         XCTAssertEqual(intro.head("Lemon"), "This is your Jelmiko, Lemon.")
         XCTAssertEqual(intro.text, "To take care of them, you can:")
-        XCTAssertEqual(Tutorial.introRows.map(\.text), ["Feed them.", "Give water.", "Cuddle them.", "Play with toys.", "Let them sleep.", "Earn JellyCoins."])
-        let out = Tutorial.homeSteps.last!
-        XCTAssertEqual([out.title, out.text].compactMap { $0 }.joined(separator: " "), "Shop, races, the park and more. Each one shows you how the first time.")
+        XCTAssertEqual(Tutorial.introRows.map(\.text), ["Feed them.", "Give water.", "Cuddle them.", "Play with toys.", "Let them sleep.", "Earn JellyCoins in games."])
+        let out = Tutorial.homeSteps.first { $0.id == "out.town" }!
+        XCTAssertEqual([out.title, out.text].compactMap { $0 }.joined(separator: " "), "Games earn you JellyCoins. Race, dance and play. Spend them in the Shop.")
     }
 
     func testEveryLineIsShortKindAndSaysJelmikoAndJellyCoins() {
@@ -371,6 +371,46 @@ final class TutorialTests: XCTestCase {
                     XCTAssertLessThanOrEqual(r.frame.height, max(natural, 0) + 0.5)
                     if natural > size.height - safe.top - safe.bottom { XCTAssertLessThan(r.frame.height, CGFloat(natural), "\(name): too tall a card scrolls instead of growing off screen") }
                 }
+            }
+        }
+    }
+
+    func testTheWalkthroughEndsInTheRoomWithTheGetStartedCard() {
+        let (t, d) = TutorialDriver.make("finale")
+        let signals = TutorialSignals.shared
+        var confetti = 0; t.onFinale = { confetti += 1 }
+        let closeBefore = signals.closeTown
+        t.jump(toID: "out.town")
+        XCTAssertEqual(confetti, 0)
+        TutorialDriver.advance(t)          // "Got it": the Go out screens are asked to close
+        XCTAssertEqual(signals.closeTown, closeBefore + 1, "the Go out screens close before the last steps")
+        XCTAssertEqual(t.step?.id, "bag.show")
+        XCTAssertEqual(t.step?.target, "bag", "the bag button in the room is highlighted, no screen opens")
+        XCTAssertEqual(t.step?.kind, .spot)
+        TutorialDriver.advance(t)
+        XCTAssertEqual(t.step?.id, "finale")
+        XCTAssertEqual(confetti, 1, "confetti when the last card comes up")
+        XCTAssertEqual(t.step?.button, "Get started")
+        XCTAssertTrue(t.step?.line("Lemon")?.contains("earn JellyCoins") ?? false)
+        XCTAssertTrue(t.active)
+        TutorialDriver.advance(t)
+        XCTAssertFalse(t.active, "the game starts when Get started is tapped")
+        XCTAssertTrue(t.isDone); XCTAssertEqual(d.string(forKey: Tutorial.stateKey), "done")
+        let ids = Tutorial.homeSteps.map(\.id)
+        XCTAssertEqual(ids.last, "finale", "never ends on the Go out / Shop screens")
+        XCTAssertFalse(Tutorial.homeSteps.suffix(2).contains { $0.wait == .townOpen }, "the last steps do not wait for a full screen")
+    }
+
+    func testEveryCardStandsInOneSpotUnderTheHUDWhateverTheJelmikoDoes() {
+        for (name, size, safe) in sizes {
+            for natural in [120.0, 200, 300] {
+                let a = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: CGFloat(natural), wide: false, avoid: CGPoint(x: 100, y: 300), stationary: true)
+                let b = TutorialPlacement.place(size: size, safe: safe, spot: CoachSpot(rect: CGRect(x: 100, y: 500, width: 130, height: 130), shape: .capsule), place: .low, natural: CGFloat(natural), wide: false, avoid: CGPoint(x: 300, y: 600), stationary: true)
+                XCTAssertEqual(a.frame, b.frame, "\(name): the card does not move with the Jelmiko")
+                XCTAssertNil(a.pointer, "\(name): no tail")
+                XCTAssertGreaterThanOrEqual(a.frame.minY, safe.top + 58, "\(name): under the HUD row")
+                XCTAssertLessThanOrEqual(a.frame.maxX, size.width - safe.right + 0.5)
+                XCTAssertGreaterThanOrEqual(a.frame.minX, safe.left)
             }
         }
     }
