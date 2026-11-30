@@ -8,8 +8,9 @@
 //                drives the dance. THE DANCE (ears-sway-r1, ears-dance-r2) is a cycle while the music plays: they sway side to side on the beat WHERE THEY STAND
 //                (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so the pose never pops) with a small bob; after a random 5-8 s every awake
 //                Jelly walks to a row facing the camera (EarsRow: spaced well apart, on free floor; the one Music Ears exception to "no line-ups in Play"), sways
-//                there a bar, then does a SIMPLE stepped routine (EarsRoutine: side step, step forward and back, bounce with the arms up; each 2 bars of 4 beats,
-//                repeated for 8 bars) with real foot steps through the Show's step engine (`danceLaunch`: feet never slide or cross), every plant on the beat of the
+//                there a bar, then does one of SIX NAMED DANCES (ears-dance-r3, Melon/EarsDances.swift: ten step moves in fixed 32-beat sequences; a new music session
+//                draws its dance from a shuffle bag kept in UserDefaults, so it differs from the last session's, and the cycle alternates it with one other dance) with real
+//                foot steps through the Show's step engine (`danceLaunch`: feet never slide or cross), every plant on the beat of the
 //                sway clock; then 8 bars of sway in the row, then the next routine, and so on. With no beat (yet, or lost) the clock keeps going (it coasts) and
 //                there are no steps, only the sway. Sleeping Jellies only stir unless it is very loud. Cooldowns are the detector's. The music-note thought bubble
 //                above each dancer is drawn by Needs/MusicBubbleView.swift (from `Ears.dancingIDs`). When the music stops they go back to normal life.
@@ -67,7 +68,7 @@ nonisolated enum EarsDance {
     /// (two-bar phrases, repeated), the sway in the row between two routines 8 bars; the first routine follows one bar of sway after they have all arrived.
     static let rowWait: ClosedRange<Double> = 5...8
     static let beatsPerBar = 4
-    static let routineBars = 8, swayBars = 8, firstSwayBars = 1
+    static let swayBars = 8, firstSwayBars = 1
     /// A beat shorter than this (fast songs: above ~143 BPM) is stepped on every second beat; the steps are never longer than `maxStep` seconds.
     static let fastBeat: Double = 0.42
     static let maxStep: Float = 0.75
@@ -75,45 +76,6 @@ nonisolated enum EarsDance {
     static let fadeToSteps: Float = 0.35
     /// The stepped routines start at least this many beats ahead (the first step's foot leaves the floor `swingFrac` of a step before its beat).
     static let leadBeats: Double = 2
-}
-
-/// The simple stepped routines (ears-dance-r2). Every one is a two-bar phrase of 8 beats that returns to where it began: all dancers do the same steps on the
-/// same beats, so the gaps between them stay constant. Small and smooth: no spins, no jumps, nothing above the Show's own step height.
-nonisolated enum EarsRoutine: Int, CaseIterable, Sendable {
-    case sideStep         // step-touch: the body shifts onto the standing foot, left and right, a lean into it
-    case forwardBack      // two steps toward the front, two steps back
-    case bounce           // springy steps on the spot, the arms up with the stomp on each bar's downbeat
-
-    var title: String {
-        switch self { case .sideStep: return "side step"; case .forwardBack: return "forward and back"; case .bounce: return "bounce" }
-    }
-
-    /// Step `n` of the routine (`per` steps to the 8-beat phrase): which foot, how the body moves, and whether it is a bar's stomp (arms up).
-    /// `off`: how far the body is from its mark (world x, z), `yaw`: its heading relative to the front.
-    static func spec(_ r: EarsRoutine, n: Int, perPhrase per: Int, st: Float, off: SIMD2<Float>, yaw: Float) -> (spec: DanceStepSpec, accent: Bool) {
-        var p = DanceStepSpec()
-        p.side = n % 2
-        let k = n % max(per, 1)
-        var accent = false
-        switch r {
-        case .sideStep:
-            let sched = ScheduledDanceStep(plant: 0, side: p.side, bar: 0, j: k, n: per, st: st, prompt: false)
-            return (ShowDancePlan.spec(.stepTouch, step: sched, off: off.x, yaw: yaw, lively: false, final: false), false)
-        case .forwardBack:
-            let dir: Float = (k * 4 / max(per, 1)) % 2 == 0 ? 1 : -1          // (the first half of the phrase forward, the second back: net zero)
-            p.rootD = SIMD2(-off.x * 0.5, dir * 0.09); p.inPlace = false
-            p.peak = 0.08; p.sway = 0.07; p.bob = 0.06; p.rock = 0.3
-        case .bounce:
-            accent = k % max(per / 2, 1) == 0          // (beat 1 of each bar)
-            p.rootD = SIMD2(-off.x * 0.5, 0)
-            p.peak = accent ? 0.06 : 0.07; p.sway = 0.05; p.bob = 0.10; p.rock = 0.3
-        }
-        let e = wrapAngle(0 - yaw)
-        p.dyaw = max(-0.5, min(0.5, e * 0.35))          // (square up to the front a little with every step)
-        if abs(p.rootD.x) > 0.004 || abs(p.rootD.y) > 0.004 || abs(p.dyaw) > 0.004 { p.inPlace = false }
-        p.peak *= max(0.6, min(1, st / 0.45))
-        return (p, accent)
-    }
 }
 
 /// Where the Music Ears row stands: abreast on one line facing the camera, spaced well apart (never closer than `minGap`), on free floor (clear of
@@ -217,16 +179,21 @@ final class EarsReactor {
         var stage: Stage = .inPlace
         var rowWait: Double = 6
         var swayUntilU: Double = 0
-        var routine: EarsRoutine = .sideStep
+        /// ears-dance-r3: this session's dance and the one it alternates with (ids of `EarsChoreo.all`), the dance now (or last) danced, and how many routines have run.
+        var session: [Int] = []
+        var dance: EarsChoreo = EarsChoreo.all[0]
         var routines = 0
         var startU: Double = 0, stepU: Double = 1, unit: Double = 1
-        var steps = 0, perPhrase = 8
+        var every = 1
+        var steps = 0
         var endU: Double { startU + Double(steps) * stepU }
         /// The steps of the routine are going on (the lead-in included).
         var stepping: Bool { stage == .routine }
     }
     /// One dancer's stepping state in a routine.
     struct Stepper {
+        var rank = 0, count = 1
+        var goal: Float = 1.0
         var mark: SIMD2<Float>
         var next = 0
         var wasSwinging = false
@@ -253,6 +220,10 @@ final class EarsReactor {
     var rowWaitRange = EarsDance.rowWait
     /// Routines run (set false to keep them out: the plain sway in the row).
     var routinesOn = true
+    /// ears-dance-r3: where the shuffle bag is kept (tests give their own), a session's dances pinned (tests / `-EarsDanceName`), and what the last session picked.
+    var defaults = UserDefaults.standard
+    var pinnedSession: [Int]?
+    private(set) var sessions: [[Int]] = []
     /// How many times the safety net sent a dancer back to his spot (should stay 0).
     private(set) var walkBacks = 0
     private var anims: [Int: (anim: Anim, t: Float)] = [:]
@@ -318,9 +289,11 @@ final class EarsReactor {
             guard !locks.blocksBig else { return }
             if dance == nil {
                 dance = Dance(beat: b, started: now); sway.reset(); onDance(true); note("dance on \(b.map { "\($0.bpm) bpm" } ?? "no beat")")
-                cycle = Cycle(); cycle.rowWait = Double.random(in: rowWaitRange); cycle.routine = EarsRoutine.allCases.randomElement() ?? .sideStep
+                cycle = Cycle(); cycle.rowWait = Double.random(in: rowWaitRange)
+                cycle.session = pickSession(); cycle.dance = EarsChoreo.named(cycle.session[0]); sessions.append(cycle.session)
+                note("session dances \(cycle.session.map { EarsChoreo.named($0).name })")
                 steppers.removeAll(); rows.removeAll()
-                if Self.stepLog { NSLog("[ears] CYCLE start rowWait=%.2f", cycle.rowWait) }
+                if Self.stepLog { NSLog("[ears] CYCLE start rowWait=%.2f", cycle.rowWait); NSLog("[ears] SESSION dance=%@ partner=%@ bag=%@", EarsChoreo.named(cycle.session[0]).name, EarsChoreo.named(cycle.session[1]).name, "\(EarsDanceBag.load(defaults).remaining)") }
             }
             else { dance?.endAt = nil; dance?.beat = b ?? dance?.beat }
             if let b { sway.hear(b, now: now) }
@@ -404,6 +377,7 @@ final class EarsReactor {
     /// `-EarsLog 1`: the roll the render is given each sim step; the largest step between two steps is printed once a second.
     static let stepLog = UserDefaults.standard.bool(forKey: "EarsLog")
     private var gapMin = Float.infinity, gapWalkMin = Float.infinity, gapDanceMin = Float.infinity, gapAt: Double = 0
+    private var plantMove = ""
     private var stepPrev: [Int: Float] = [:]
     private var stepMax: Float = 0, stepAt: Double = 0, rollMaxSeen: Float = 0
     private func logStep(_ id: Int, _ roll: Float, now: Double) {
@@ -517,21 +491,20 @@ final class EarsReactor {
             } else if rows.isEmpty { cycle.stage = .rowSway; cycle.swayUntilU = sway.u + 1e9 }          // (nobody to place)
         case .rowSway:
             guard routinesOn, !ending, sway.locked, !sway.isCoasting, sway.u >= cycle.swayUntilU, rowReady(dancers) else { break }
-            // the next routine, different from the last: the whole phrase on the beats of the clock as it is now
+            // the next dance: this session's, then its partner, then this session's again ...: the whole phrase on the beats of the clock as it is now
             let rate = max(sway.ratePerSecond, 0.1)
             let beatSec = beatU / rate
-            let every = beatSec < EarsDance.fastBeat ? 2.0 : 1.0
-            let stepU = every * beatU
-            cycle.unit = beatU; cycle.stepU = stepU
-            cycle.perPhrase = Int(Double(2 * EarsDance.beatsPerBar) / every)
-            cycle.steps = Int(Double(EarsDance.routineBars * EarsDance.beatsPerBar) / every)
+            let every = beatSec < EarsDance.fastBeat ? 2 : 1
+            let stepU = Double(every) * beatU
+            cycle.unit = beatU; cycle.stepU = stepU; cycle.every = every
+            cycle.dance = EarsChoreo.named(cycle.session.isEmpty ? 0 : cycle.session[cycle.routines % cycle.session.count])
+            cycle.steps = cycle.dance.beats / every
             cycle.startU = ((sway.u / beatU).rounded(.up) + EarsDance.leadBeats) * beatU
-            if cycle.routines > 0 { cycle.routine = EarsRoutine(rawValue: (cycle.routine.rawValue + 1) % EarsRoutine.allCases.count) ?? .sideStep }
             cycle.routines += 1
             cycle.stage = .routine
             steppers.removeAll()
-            note("routine \(cycle.routine.title): \(cycle.steps) steps, one per \(Int(every)) beat(s)")
-            if Self.stepLog { NSLog("[ears] CYCLE routine %@ steps=%d every=%d startU=%.2f beat=%.3f s", cycle.routine.title, cycle.steps, Int(every), cycle.startU, beatSec) }
+            note("dance \(cycle.dance.name): \(cycle.steps) steps, one per \(every) beat(s)")
+            if Self.stepLog { NSLog("[ears] CYCLE routine %@ steps=%d every=%d startU=%.2f beat=%.3f s", cycle.dance.name, cycle.steps, every, cycle.startU, beatSec) }
         case .routine:
             if ending || !sway.locked || sway.isCoasting || sway.u >= cycle.endU {
                 cycle.stage = .rowSway
@@ -550,7 +523,9 @@ final class EarsReactor {
             guard case .none = b.script, b.idleState.kind == nil, b.pending == nil, !b.gait.isBusy else { return }
             b.danceDrive = DanceStepDrive()
             b.startStepping(seconds: 1e9, sim: j.sim)
-            steppers[j.id] = Stepper(mark: b.position)
+            var sp = Stepper(mark: b.position)
+            (sp.rank, sp.count, sp.goal) = rowPlace(of: j)
+            steppers[j.id] = sp
         }
         guard case .stepInPlace = b.script, var sr = steppers[j.id] else { return }
         defer { steppers[j.id] = sr }
@@ -566,8 +541,11 @@ final class EarsReactor {
         if sway.u > plantU + 0.12 * rate { sr.next += 1; return }          // (a late frame: that step's moment has gone by)
         guard sway.u >= plantU - Double(ShowDancePlan.swingFrac * st) * rate else { return }
         let off = b.position - sr.mark
-        let (spec, accent) = EarsRoutine.spec(cycle.routine, n: sr.next, perPhrase: cycle.perPhrase, st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()))
-        if b.danceLaunch(spec, st: st, accent: accent) { sr.next += 1; sr.lastPlant = plantU }
+        let beat = sr.next * cycle.every
+        let (move, k) = cycle.dance.at(beat: beat)
+        let ctx = EarsStepCtx(st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()), n: sr.next, every: cycle.every, rank: sr.rank, count: sr.count, goal: sr.goal)
+        let (spec, accent) = EarsMove.spec(move, k: k, ctx: ctx)
+        if b.danceLaunch(spec, st: st, accent: accent) { sr.next += 1; sr.lastPlant = plantU; plantMove = move.title }
     }
 
     /// The sway he is in eases out over `fadeToSteps` (he walks off to the row / turns): no pop.
@@ -577,6 +555,31 @@ final class EarsReactor {
             let g = st.gain * tailK, amp = brain.amplitude
             brain.ears.write(pitch: 0, roll: sway.roll(maxRoll: EarsDance.sway) * g * amp, squash: 1 - (1 - sway.squash(depth: EarsDance.bob)) * g * amp)
         } else { brain.ears.clear() }
+    }
+
+    /// The dance's session: this session's dance and its partner from the shuffle bag (kept in `defaults`), or the pinned ones.
+    private func pickSession() -> [Int] {
+        if let p = pinnedSession, p.count >= 1 { return p.count >= 2 ? p : [p[0], (p[0] + 1) % EarsChoreo.all.count] }
+        if DevArgs.enabled, let name = UserDefaults.standard.string(forKey: "EarsDanceName"), !name.isEmpty {
+            let i = Int(name) ?? EarsChoreo.all.firstIndex { $0.name.lowercased().hasPrefix(name.lowercased()) } ?? 0
+            let other = UserDefaults.standard.object(forKey: "EarsDancePartner") != nil ? UserDefaults.standard.integer(forKey: "EarsDancePartner") : (i + 1) % EarsChoreo.all.count
+            return [i % EarsChoreo.all.count, other % EarsChoreo.all.count]
+        }
+        var bag = EarsDanceBag.load(defaults)
+        var g = SystemRandomNumberGenerator()
+        let (a, b) = bag.session(using: &g)
+        bag.save(defaults)
+        return [a, b]
+    }
+
+    /// This dancer's place in the row (left to right by the spot), how many dance, and the heading that faces his neighbour (relative to the front).
+    private func rowPlace(of j: Jelly) -> (rank: Int, count: Int, goal: Float) {
+        let spots = rows.compactMap { (id, r) in r.spot.map { (id, $0) } }.sorted { $0.1.x < $1.1.x }
+        guard let me = spots.firstIndex(where: { $0.0 == j.id }) else { return (0, max(spots.count, 1), 1.0) }
+        guard spots.count > 1 else { return (0, 1, 1.0) }
+        let nb = me == spots.count - 1 ? me - 1 : (me % 2 == 0 ? me + 1 : me - 1)          // (0 faces 1, 1 faces 0, 2 faces 1)
+        let d = spots[nb].1 - spots[me].1
+        return (me, spots.count, max(-1.3, min(1.3, wrapAngle(atan2f(d.x, d.y) - j.brain.faceCameraYaw()))))
     }
 
     /// His stepping script ends once the step in the air has landed (the normal end of a step-in-place: feet together, heading where it was).
@@ -597,7 +600,7 @@ final class EarsReactor {
         }
         let bu = sway.u / max(cycle.unit, 0.25)
         let uErr = (bu - bu.rounded()) * (cycle.unit / max(sway.ratePerSecond, 0.1)) * 1000
-        NSLog("[ears] PLANT id=%d side=%d routine=%@ host=%.4f gridErr=%+.0f ms uErr=%+.0f ms", id, side, cycle.routine.title, now, gridErr, uErr)
+        NSLog("[ears] PLANT id=%d side=%d routine=%@ move=%@ host=%.4f gridErr=%+.0f ms uErr=%+.0f ms", id, side, cycle.dance.name.replacingOccurrences(of: " ", with: "_"), plantMove, now, gridErr, uErr)
     }
 
     private func endDance(_ jellies: [Jelly]) {
