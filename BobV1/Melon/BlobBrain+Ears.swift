@@ -220,6 +220,9 @@ final class EarsReactor {
     private(set) var rows: [Int: RowStep] = [:]
     private(set) var cycle = Cycle()
     private var steppers: [Int: Stepper] = [:]
+    /// ears-dance-r5-fix: every brain this dance has marked as dancing (it also set that brain's hop / spin numbers). A Jelmiko who drops out of the tick's list mid-dance
+    /// (removed from the row / roster, gone from the room) is put back to normal here, since `endDance` only walks the list it is given.
+    private var danced: [ObjectIdentifier: BlobBrain] = [:]
     /// The wait before the walk to the row (random in `EarsDance.rowWait`; tests pin it).
     var rowWaitRange = EarsDance.rowWait
     /// Routines run (set false to keep them out: the plain sway in the row).
@@ -310,7 +313,7 @@ final class EarsReactor {
             else { dance?.endAt = nil; dance?.beat = b ?? dance?.beat }
             if let b { sway.hear(b, now: now) }
             for j in awake {
-                j.brain.ears.dancing = true; j.brain.face(.joyArc, hold: 1.6); j.brain.blushBump(hold: 2.4, peak: 0.5)          // the dance: "^^" eyes and a blush
+                j.brain.ears.dancing = true; danced[ObjectIdentifier(j.brain)] = j.brain; j.brain.face(.joyArc, hold: 1.6); j.brain.blushBump(hold: 2.4, peak: 0.5)          // the dance: "^^" eyes and a blush
                 // he sways where he stands: an idle move he is in finishes by itself (as the Show's dancers' do), nothing else starts (`held`)
                 if j.brain.idleState.kind != nil, !j.brain.idleState.yielding { j.brain.idleState.yielding = true; j.brain.idleState.yieldT = 0 }
             }
@@ -353,7 +356,7 @@ final class EarsReactor {
         // the dance ends a little after the music, or at once when something takes the room (meal, bath ...)
         if let d = dance {
             if locks.blocksBig || (d.endAt.map { now >= $0 } ?? false) { endDance(jellies) }
-            else { driveDance(jellies, dt: dt, now: now) }
+            else { driveDance(jellies, dt: dt, now: now); restoreGone(jellies) }
         }
         if let t = whistleComeAt, now >= t {
             whistleComeAt = nil
@@ -687,8 +690,19 @@ final class EarsReactor {
         dance = nil
         rows.removeAll(); steppers.removeAll(); cycle = Cycle()
         for j in jellies { stopSteps(j.brain); j.brain.gait.hopApex = 0.10; j.brain.gait.hopDuration = 0.26; j.brain.spinExact = false; j.brain.spinRate = 5.5; j.brain.ears.dancing = false; if anims[j.id] == nil { j.brain.ears.clear() } }
+        restoreGone(jellies, all: true)
         onDance(false)
         note("dance off")
+    }
+
+    /// The dance's brains that are no longer in `jellies` (`all`: whoever is left of them, the dance is over) get the plain hop, the plain spin and no dancing mark back.
+    private func restoreGone(_ jellies: [Jelly], all: Bool = false) {
+        guard !danced.isEmpty else { return }
+        let live = Set(jellies.map { ObjectIdentifier($0.brain) })
+        for (k, b) in danced where all || !live.contains(k) {
+            if !live.contains(k) { stopSteps(b); b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.spinExact = false; b.spinRate = 5.5; b.ears.dancing = false; b.ears.clear() }
+            danced[k] = nil
+        }
     }
 
     /// Stops everything (Ears switched off, app backgrounded).
