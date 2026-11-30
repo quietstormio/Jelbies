@@ -86,6 +86,15 @@ struct OpeningStoryView: View {
         return nil
         #endif
     }
+    /// Simulator capture flags: `-OpeningRun n` plays the story (no hold) from beat n; `-OpeningSkipAt s` presses Skip s seconds in.
+    private var runFrom: Int {
+        #if targetEnvironment(simulator)
+        let d = UserDefaults.standard
+        return d.object(forKey: "OpeningRun") != nil ? min(max(d.integer(forKey: "OpeningRun"), 1), 7) - 1 : 0
+        #else
+        return 0
+        #endif
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -101,7 +110,7 @@ struct OpeningStoryView: View {
             .frame(width: size.width, height: size.height)
         }
         .ignoresSafeArea()
-        .opacity(st.leaving ? 0 : 1)
+        .opacity(st.leaving && replay ? 0 : 1)          // (a new game's story is faded by the phase change itself, over the picker built beneath it)
         .animation(.easeOut(duration: 0.4), value: st.leaving)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { new in
             let changed = st.viewSize != .zero && st.viewSize != new
@@ -439,7 +448,15 @@ struct OpeningStoryView: View {
         if replay { st.snapshot = Self.saveSnapshot(); AudioHub.shared.earsDancing(true) }
         st.storyStart = Date()
         let size = storySize
-        let first = holdBeat ?? 0
+        let first = holdBeat ?? runFrom
+        FrameLog.startIfWanted()
+        if !replay { PickerWarm.shared.reset() }
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.object(forKey: "OpeningSkipAt") != nil {
+            let s = UserDefaults.standard.double(forKey: "OpeningSkipAt")
+            Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(s * 1e9)); skip() }
+        }
+        #endif
         Task { @MainActor in for _ in 0..<6 { LaunchGate.shared.stageTicked(); try? await Task.sleep(nanoseconds: 800_000_000) } }          // a cold launch straight into the story: let the curtain go
         st.camFrom = first == 0 ? OpeningCam() : target(first - 1, size: size)
         AudioHub.shared.playOpening("opening_underscore", volume: 0.85, music: true, fadeIn: 1.5)
@@ -452,6 +469,7 @@ struct OpeningStoryView: View {
         st.beatTask?.cancel()
         st.token += 1
         let now = Date()
+        FrameLog.mark("beat \(b + 1)")
         let size = storySize
         st.camFrom = initial && b == 0 ? OpeningCam() : camera(at: now)
         st.camTo = target(b, size: size)
@@ -508,15 +526,31 @@ struct OpeningStoryView: View {
 
     private func finish() {
         guard !st.leaving else { return }
+        FrameLog.mark("opening-finish beatEndIn=\(st.beatEnd.timeIntervalSinceNow)")
         st.leaving = true
         st.beatTask?.cancel(); st.stageTask?.cancel(); st.pumpTask?.cancel()
         st.token += 1
-        AudioHub.shared.stopOpening(fade: 1.6)          // >= 1.5 s: the room theme fades in over 3 s underneath (AudioHub.start)
-        let r = replay
-        cameraRig.release()          // before the picker (or the room) engages its own
-        if r { AudioHub.shared.earsDancing(false); Self.restoreSnapshot(st.snapshot); st.snapshot = [:] }          // before the room reads its save again
+        if replay {
+            AudioHub.shared.stopOpening(fade: 1.6)          // >= 1.5 s: the room theme fades in over 3 s underneath (AudioHub.start)
+            cameraRig.release()          // before the room engages its own
+            AudioHub.shared.earsDancing(false); Self.restoreSnapshot(st.snapshot); st.snapshot = [:]          // before the room reads its save again
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                finished()
+            }
+            return
+        }
+        // A new game: the first picker is built under the story (ContentView, PickerWarm). The story holds until its Jelmiko stands (3 s at most) and the story's blue page is
+        // fully in (a Skip before beat 7 glides to it), then the story itself fades away over the finished picker. The camera stays engaged: the picker owns it from here.
+        let now = Date()
+        PickerWarm.shared.requested = true
+        if st.beat < 6 {
+            st.camFrom = camera(at: now); st.camTo = target(6, size: storySize); st.camT0 = now; st.camDur = motion ? 0.9 : 0.01
+            st.beatEnd = now.addingTimeInterval(0.4)          // the caption fades out
+        }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 120_000_000)
+            for _ in 0..<60 where !(PickerWarm.shared.ready && camera(at: Date()).hand > 0.99) { try? await Task.sleep(nanoseconds: 50_000_000) }
+            AudioHub.shared.stopOpening(fade: 1.6)
             finished()
         }
     }
@@ -565,6 +599,7 @@ struct OpeningStoryView: View {
             }
             cue(0.3, t) { sfx("sparkle_1", "A sparkle", 0.6) }
         case 5:
+            if !replay { cue(1.2, t) { PickerWarm.shared.requested = true } }          // the first picker starts building under the story (its 3D stage, ready long before beat 7 ends)
             for i in 0..<3 { cue(3.4 + Double(i) * 0.55, t) { sfx("opening_pop", "A tiny pop", 0.45) } }
         default:
             cue(0.5, t) { sfx("perk_sparkle_1", "A sparkle", 0.55) }

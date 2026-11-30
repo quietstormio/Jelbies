@@ -41,22 +41,39 @@ struct ContentView: View {
         }
     }
 
+    /// The new game's first picker is built UNDER the opening story from late in the story on (PickerWarm), so its 3D stage is standing and its blue page matches the story's
+    /// last beat when the story fades away (one continuous hand-off: nothing builds mid-fade). It is the same view in `.opening` and `.adopt(.first)`.
+    private var firstPickerLive: Bool {
+        flow.phase == .adopt(.first) || (flow.phase == .opening && !flow.replaying && PickerWarm.shared.requested)
+    }
+
+    private func adoption(_ mode: StartFlow.AdoptMode) -> some View {
+        AdoptionCenter(mode: mode, done: { c in
+                if flow.phase == .adopt(.first), FirstDayStyle.current == .room {          // a new game's first Jelmiko: the picker cross-fades into the real room
+                    withAnimation(.easeInOut(duration: 0.8)) { flow.bringHome(species: c.species, name: c.name, variant: c.variant, traits: c.traits) }
+                } else { flow.bringHome(species: c.species, name: c.name, variant: c.variant, traits: c.traits) }
+            }, cancel: { mode == .first ? flow.backToMenu() : flow.cancelAdoption() })
+            .transition(.opacity)
+    }
+
     @ViewBuilder private var phaseView: some View {
-        switch flow.phase {
-        case .menu: MainMenuView(flow: flow)
-        case .wiping: Color(hex: 0x070A2B).ignoresSafeArea()          // the night sky's colour: the opening starts from it (cream flashed for half a second between the menu and the night)
-        case .opening:
-            OpeningStoryView(replay: flow.replaying) { withAnimation(.easeInOut(duration: 1.0)) { flow.finishOpening() } }.transition(.opacity)
-        case .adopt(let mode):
-            AdoptionCenter(mode: mode, done: { c in
-                    if flow.phase == .adopt(.first), FirstDayStyle.current == .room {          // a new game's first Jelmiko: the picker cross-fades into the real room
-                        withAnimation(.easeInOut(duration: 0.8)) { flow.bringHome(species: c.species, name: c.name, variant: c.variant, traits: c.traits) }
-                    } else { flow.bringHome(species: c.species, name: c.name, variant: c.variant, traits: c.traits) }
-                }, cancel: { mode == .first ? flow.backToMenu() : flow.cancelAdoption() })
-                .transition(.opacity)
-        case .firstDay(let c, let n, let replay):
-            FirstDayHomeView(character: c, name: n, replay: replay) { withAnimation(.easeInOut(duration: 0.8)) { flow.finishFirstDay() } }.transition(.opacity)
-        case .game: GameHost(session: flow.session)
+        ZStack {
+            if firstPickerLive {
+                adoption(.first)
+                    .allowsHitTesting(flow.phase != .opening)
+                    .accessibilityHidden(flow.phase == .opening)
+            }
+            switch flow.phase {
+            case .menu: MainMenuView(flow: flow)
+            case .wiping: Color(hex: 0x070A2B).ignoresSafeArea()          // the night sky's colour: the opening starts from it (cream flashed for half a second between the menu and the night)
+            case .opening:
+                OpeningStoryView(replay: flow.replaying) { withAnimation(.easeInOut(duration: 1.0)) { flow.finishOpening() } }.transition(.opacity).zIndex(1)
+            case .adopt(let mode):
+                if mode != .first { adoption(mode) }
+            case .firstDay(let c, let n, let replay):
+                FirstDayHomeView(character: c, name: n, replay: replay) { withAnimation(.easeInOut(duration: 0.8)) { flow.finishFirstDay() } }.transition(.opacity)
+            case .game: GameHost(session: flow.session)
+            }
         }
     }
 

@@ -92,6 +92,7 @@ final class StartFlow {
             else { phase = .game; FirstDayTour.shared.arm(name: JellyRoster.nameOf(JellyRoster.savedIDs().first ?? c), replay: true, reduceMotion: false); if let id = d.string(forKey: "FirstDayStep") { FirstDayTour.shared.jump(to: id) } }
         }
         if d.object(forKey: "OpeningBeat") != nil { phase = .opening }                  // capture aid: the opening story at a given beat
+        if d.object(forKey: "OpeningRun") != nil { phase = .opening }                   // capture aid: the opening story PLAYING (no hold) from beat n (1...7), ending in the first picker like a new game
         #endif
     }
     nonisolated deinit {}

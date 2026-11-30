@@ -203,6 +203,7 @@ struct AdoptionCenter: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.2)) { kbUp = false } }
         .task { await runCover() }
         .onAppear {
+            FrameLog.mark("picker-appear")
             camera.reduceMotion = reduce
             if step == .pick { rowSpots = GameCamera.pickRowSpots(count: JellyRoster.previewSlots); camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
             camEpoch += 1
@@ -1294,6 +1295,7 @@ struct AdoptionCenter: View {
 
     private func stageReady(_ m: MelonModel, gen: Int) {
         guard gen == pageGen else { return }          // a stale stage (an old page or step) must never mark the new one ready
+        FrameLog.mark("picker-stage-ready"); PickerWarm.shared.ready = true
         stageModel = m
         m.care.previewFaceCamera()
         if step == .pick { ready = true; landedRow(m); return }          // (the row stage waited for its close-up camera itself: `ShowcaseStage`)
