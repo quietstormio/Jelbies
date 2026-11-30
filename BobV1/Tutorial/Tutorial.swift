@@ -145,13 +145,20 @@ final class Tutorial {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored var worldProvider: (() -> TutorialWorld)?
     @ObservationIgnored var onChange: (() -> Void)?
+    /// A cover hides the room (cold-launch curtain, welcome-back cover): set by the game screen; read live by the window so it never draws over a cover.
+    @ObservationIgnored var coverUp: () -> Bool = { false }
+    @ObservationIgnored private var wasPaused = false
+    /// The step's action was seen NOT done at some look since it appeared (so the player did it, rather than it being done already when the card came up).
+    @ObservationIgnored private var sawUnsatisfied = false
     /// The last card is up: the room throws its confetti (set by the game screen).
     @ObservationIgnored var onFinale: (() -> Void)?
 
     var step: TutorialStep? { active && steps.indices.contains(index) ? steps[index] : nil }
     /// The step is waiting out of sight: another screen has the game (a race, a show, the Park, Settings) or the Go out screens are up while the step is about the home room.
     var paused: Bool {
-        guard let s = step, s.kind != .arrival else { return false }
+        guard let s = step else { return false }
+        if coverUp() { return true }          // the loading / welcome-back cover (or any other full-screen cover) is up: nothing of the tutorial shows or moves over it
+        guard s.kind != .arrival else { return false }
         if world.busy || world.sheetOpen { return true }
         if world.townOpen, s.wait != .townOpen, s.id != "out.town" { return true }
         return false
@@ -209,7 +216,7 @@ final class Tutorial {
     // MARK: moving
 
     private func go(to i: Int) {
-        index = i; serial += 1; stepStart = now(); missingSince = nil; sawMenuOpen = false; sawMenuClosed = false
+        index = i; serial += 1; stepStart = now(); missingSince = nil; sawMenuOpen = false; sawMenuClosed = false; sawUnsatisfied = false
         if DevArgs.enabled { NSLog("[tut] -> %@", steps.indices.contains(i) ? steps[i].id : "-") }
         if step?.id == "finale" { onFinale?() }          // confetti over the room, then the Get started card
         if step?.id == "out.town", !replay { TipBook.shared.markSeen("town") }          // this card already says what the "Where to?" tip says
@@ -270,16 +277,37 @@ final class Tutorial {
         }
     }
 
+    /// How long a card stays up before it may leave on its own (its action was already done when it appeared): time to read it, scaled by its words, 1.8-4 s.
+    static func readingTime(_ s: TutorialStep, name: String) -> TimeInterval {
+        let words = [s.head(name), s.line(name)].compactMap { $0 }.joined(separator: " ").split(separator: " ").count
+        return min(max(1.2 + 0.25 * Double(words), 1.8), 4)
+    }
+
+    /// After a cover (or another screen) had the game: a step whose screen was torn down goes back to the step that leads to it.
+    private func resumeTarget(_ s: TutorialStep, _ w: TutorialWorld) -> String? {
+        switch s.wait {
+        case .focusClosed, .hearts: return (w.focusActive || w.focusLeaving) ? nil : "cuddle.tap"
+        case .menuClosed: return w.menuOpen ? nil : "care.heart"
+        default: return nil
+        }
+    }
+
     /// Reads the world and moves on when the step's wait is true. One step per call, never before `minDwell`.
     func tick(world w: TutorialWorld) {
         if DevArgs.enabled, w != world { NSLog("[tut] step=%@ menu=%d town=%d focus=%d leaving=%d hearts=%d targets=%@", step?.id ?? "-", w.menuOpen ? 1 : 0, w.townOpen ? 1 : 0, w.focusActive ? 1 : 0, w.focusLeaving ? 1 : 0, w.hearts ? 1 : 0, w.targets.sorted().joined(separator: ",")) }
         world = w
         guard let s = step else { maybeStartHungry(world: w); return }
-        if paused { return }          // another screen has the game: nothing moves, nothing shows
+        if paused { wasPaused = true; return }          // another screen or a cover has the game: nothing moves, nothing shows, nothing times out
         let t = now()
+        if wasPaused {          // back: the card's clock starts again, and a step whose screen is gone goes back to the step that leads to it
+            wasPaused = false; stepStart = t; missingSince = nil
+            if let id = resumeTarget(s, w), let i = steps.firstIndex(where: { $0.id == id }), i != index { go(to: i); return }
+        }
         if DevArgs.enabled, Int(t.timeIntervalSince1970) % 4 == 0, lastBeat != Int(t.timeIntervalSince1970) { lastBeat = Int(t.timeIntervalSince1970); NSLog("[tut] beat step=%@ targets=%d", s.id, w.targets.count) }
         if w.menuOpen { sawMenuOpen = true } else { sawMenuClosed = true }
-        guard t.timeIntervalSince(stepStart) >= Self.minDwell else { return }
+        if !Self.satisfied(s.wait, w) { sawUnsatisfied = true }
+        // a card never flashes past: when the player acts, the next card follows at once (after `minDwell`); when the action was already done as the card came up, it stays its reading time
+        guard t.timeIntervalSince(stepStart) >= (sawUnsatisfied ? Self.minDwell : max(Self.minDwell, Self.readingTime(s, name: name))) else { return }
         if s.wait == .menuClosed, !sawMenuOpen { return }
         // the action is done: the next card comes at once, even when the control it was about has already left the screen (the Let go button goes the moment it is tapped; waiting for it
         // to "come back" held the card for the whole missing-control wait: the 6 s stall after "Let <name> go")

@@ -30,6 +30,12 @@ enum TutorialDriver {
         }
         return w
     }
+    /// The world as it is when the player has not acted yet: the control is there, the action is not.
+    static func idle(for step: TutorialStep) -> TutorialWorld {
+        var w = TutorialWorld(); if let tg = step.target { w.targets.insert(tg) }
+        if step.wait == .focusClosed { w.focusActive = true }
+        return w
+    }
     static func advance(_ t: Tutorial) {
         t.now = { clock }
         guard let s = t.step else { return }
@@ -39,7 +45,9 @@ enum TutorialDriver {
         case .menuClosed:          // "close it" counts only after the player was seen with it open
             clock = clock.addingTimeInterval(1); var open = world(for: s); open.menuOpen = true; t.tick(world: open)
             clock = clock.addingTimeInterval(1); t.tick(world: world(for: s))
-        default: clock = clock.addingTimeInterval(1); t.tick(world: world(for: s))
+        default:
+            clock = clock.addingTimeInterval(0.1); t.tick(world: idle(for: s))          // seen undone first: the player acts, it was not already done
+            clock = clock.addingTimeInterval(1); t.tick(world: world(for: s))
         }
     }
     static func finish(_ t: Tutorial) { var n = 0; while t.active, n < 60 { advance(t); n += 1 } }
@@ -118,15 +126,85 @@ final class TutorialTests: XCTestCase {
         XCTAssertEqual(t.step?.id, "out.go", "already satisfied, but the card shows first")
         TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(Tutorial.minDwell + 0.1); t.now = { TutorialDriver.clock }
         t.tick(world: w)
+        XCTAssertEqual(t.step?.id, "out.go", "already done as the card came up: it stays its reading time, it does not flash past after the dwell")
+        let reading = Tutorial.readingTime(Tutorial.homeSteps.first { $0.id == "out.go" }!, name: "Lemon")
+        XCTAssertGreaterThanOrEqual(reading, 1.8)
+        TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(reading); t.now = { TutorialDriver.clock }
+        t.tick(world: w)
         XCTAssertEqual(t.step?.id, "out.town")
         t.reset()
+    }
+
+    /// Owner 11-30: the heart cards "faded away too quickly". The menu is often already open as the chapter starts: that card stays its reading time (it is read, not skipped)
+    /// and a player who acts still gets the next card at once.
+    func testACardAlreadyDoneWhenItAppearsStaysItsReadingTimeButAnActionIsAnsweredAtOnce() {
+        for id in ["care.heart", "cuddle.tap", "out.go"] {
+            let s = Tutorial.homeSteps.first { $0.id == id }!
+            let reading = Tutorial.readingTime(s, name: "Lemon")
+            XCTAssertGreaterThanOrEqual(reading, 1.8, id); XCTAssertLessThanOrEqual(reading, 4, id)
+            // already done as it appears
+            var (t, _) = TutorialDriver.make("read.\(id)")
+            t.jump(toID: id)
+            let done = TutorialDriver.world(for: s)
+            let base = TutorialDriver.clock
+            for dt in [0.1, 0.5, reading - 0.2] {
+                TutorialDriver.clock = base.addingTimeInterval(dt); t.now = { TutorialDriver.clock }
+                t.tick(world: done); XCTAssertEqual(t.step?.id, id, "\(id): still up \(dt) s in")
+            }
+            t.reset()
+            // done by the player a moment after it appeared: the next card at once
+            (t, _) = TutorialDriver.make("act.\(id)")
+            t.jump(toID: id)
+            TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(0.1); t.now = { TutorialDriver.clock }
+            t.tick(world: TutorialDriver.idle(for: s))
+            TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(Tutorial.minDwell); t.now = { TutorialDriver.clock }
+            t.tick(world: done)
+            XCTAssertNotEqual(t.step?.id, id, "\(id): the player acted; the next card follows at once")
+            t.reset()
+        }
+    }
+
+    /// Owner 11-30: the tutorial card was drawn over the "Loading your Jelly Pet" cover.
+    func testNothingShowsOrMovesWhileACoverIsUpAndTheStepComesBackAfter() {
+        let (t, _) = TutorialDriver.make("cover")
+        var cover = false
+        t.coverUp = { cover }
+        t.jump(toID: "care.menu")
+        XCTAssertNotNil(t.shownStep)
+        cover = true
+        XCTAssertNil(t.shownStep, "the card, the ring and the dim are all hidden under a cover")
+        var open = TutorialWorld(); open.targets = ["care"]; open.menuOpen = true
+        TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); t.now = { TutorialDriver.clock }
+        t.tick(world: open)
+        TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(60); t.now = { TutorialDriver.clock }
+        var closed = open; closed.menuOpen = false
+        t.tick(world: closed)
+        XCTAssertEqual(t.step?.id, "care.menu", "it does not advance or time out while hidden")
+        cover = false
+        XCTAssertNotNil(t.shownStep)
+        TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(0.2); t.now = { TutorialDriver.clock }
+        t.tick(world: closed)          // back, and the care menu was closed while away: the step that leads to it
+        XCTAssertEqual(t.step?.id, "care.heart", "never pointing at nothing: back to the step that opens it")
+        t.reset()
+        // the cuddle close-up gone while away: back to the start of the cuddle
+        let (u, _) = TutorialDriver.make("cover2")
+        var c2 = false; u.coverUp = { c2 }
+        u.jump(toID: "cuddle.release")
+        c2 = true; TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); u.now = { TutorialDriver.clock }
+        u.tick(world: TutorialWorld())
+        c2 = false; TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); u.now = { TutorialDriver.clock }
+        u.tick(world: TutorialWorld())
+        XCTAssertEqual(u.step?.id, "cuddle.tap")
+        u.reset()
     }
 
     func testTheCareStepsFollowTheMenuWhateverItsStateWas() {
         let (t, _) = TutorialDriver.make("heart")
         t.jump(toID: "care.heart")          // selecting a Jelmiko opens the menu: it can already be open when the chapter starts
         func tick(_ open: Bool) { TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); t.now = { TutorialDriver.clock }; var w = TutorialWorld(); w.targets = ["care"]; w.menuOpen = open; t.tick(world: w) }
-        tick(true); XCTAssertEqual(t.step?.id, "care.menu", "already open: on to 'close it'")
+        tick(true); XCTAssertEqual(t.step?.id, "care.heart", "already open as the card came up: it stays its reading time (owner 11-30: it faded away too quickly)")
+        for _ in 0..<4 { tick(true) }
+        XCTAssertEqual(t.step?.id, "care.menu", "then on to 'close it'")
         tick(true); XCTAssertEqual(t.step?.id, "care.menu", "still open: not closed yet")
         tick(false); XCTAssertEqual(t.step?.id, "out.go")
         t.reset()
@@ -247,9 +325,12 @@ final class TutorialTests: XCTestCase {
         t.maybeStartHungry(world: hungryWorld())
         func act(_ w: TutorialWorld) { TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); t.now = { TutorialDriver.clock }; t.tick(world: w) }
         var w = hungryWorld(); w.targets = ["care"]
+        act(w); XCTAssertEqual(t.step?.id, "hungry.heart")          // (seen undone: the player acts)
         w.menuOpen = true
         act(w); XCTAssertEqual(t.step?.id, "hungry.feed")
+        w.targets = ["feed"]; act(w); XCTAssertEqual(t.step?.id, "hungry.feed")
         w.targets = ["feed", "food"]
+        act(w); XCTAssertEqual(t.step?.id, "hungry.food")
         act(w); XCTAssertEqual(t.step?.id, "hungry.food")
         XCTAssertEqual(t.step?.title, "Tap a food.")
         w.trayOut = true
@@ -262,12 +343,14 @@ final class TutorialTests: XCTestCase {
         t.maybeStartHungry(world: hungryWorld())
         func act(_ w: TutorialWorld) { TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(1); t.now = { TutorialDriver.clock }; t.tick(world: w) }
         var w = hungryWorld(); w.targets = ["care"]
+        act(w); XCTAssertEqual(t.step?.id, "hungry.heart")
         w.menuOpen = true
         act(w); XCTAssertEqual(t.step?.id, "hungry.feed")
+        w.targets = ["feed"]; act(w); XCTAssertEqual(t.step?.id, "hungry.feed")
         w.targets = ["feed", "feed-empty"]
         act(w); XCTAssertEqual(t.step?.id, "hungry.nofood")
         XCTAssertEqual(t.step?.target, "goout")
-        w.targets = ["goout"]; w.townOpen = true
+        w.targets = ["goout"]; act(w); XCTAssertEqual(t.step?.id, "hungry.nofood"); w.townOpen = true
         act(w); XCTAssertFalse(t.active)
     }
 
@@ -426,6 +509,7 @@ final class TutorialTests: XCTestCase {
             t.jump(toID: s.id)
             XCTAssertEqual(t.step?.id, s.id)
             if s.wait == .button { TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(Tutorial.minDwell + 0.01); t.now = { TutorialDriver.clock }; t.buttonTapped(); XCTAssertNotEqual(t.step?.id, s.id, "\(s.id): the button moves on at once"); t.reset(); continue }
+            t.tick(world: TutorialDriver.idle(for: s))          // seen undone first (the player acts; it was not done as the card came up)
             // the action is done and the control it was about is already gone (the Let go button leaves the moment it is tapped); the camera may still be easing out
             var w = TutorialDriver.world(for: s)
             if let tg = s.target { w.targets.remove(tg) }

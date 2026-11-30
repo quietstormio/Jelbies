@@ -167,6 +167,7 @@ struct TutorialOverlay: View {
             }
         }
         .ignoresSafeArea()
+        .animation(tutorial.paused ? nil : .easeInOut(duration: 0.3), value: tutorial.shownStep?.id)          // a cover going away: the card fades back in; a cover coming up hides it at once (no ghost of the card left fading over it)
     }
 
     private func nameOf() -> String { tutorial.name }

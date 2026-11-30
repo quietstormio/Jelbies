@@ -471,6 +471,7 @@ struct GameScreen: View {
                 .accessibilityHidden(!welcomeCover)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Welcome back")
         }
+        .onChange(of: welcomeCover) { _, on in TutorialSignals.shared.welcomeCover = on }
         .onChange(of: scenePhase) { _, p in
             switch p {
             case .background:
@@ -1302,6 +1303,7 @@ struct GameScreen: View {
             let x = min(max(p.x - d / 2, 8), max(size.width - d - 8, 8)), y = min(max(p.y - d / 2, 8), max(size.height - d - 8, 8))          // (kept on screen: he may stand at an edge)
             return CGRect(x: x, y: y, width: d, height: d)
         }
+        Tutorial.shared.coverUp = { LaunchGate.shared.visible || TutorialSignals.shared.welcomeCover }
         Tutorial.shared.onFinale = { [weak care] in care?.fireGrandChampionConfetti() }
         Tutorial.shared.worldProvider = { [weak care] in
             guard let care else { return TutorialWorld() }
