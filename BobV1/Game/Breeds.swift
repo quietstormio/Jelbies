@@ -97,7 +97,7 @@ struct BreedSpec: Equatable {
 
 enum NameSuggester {
     static let names: [String] = [
-        "Bobby", "Jelly", "Pudding", "Wobble", "Gumdrop", "Mochi", "Bean", "Squish", "Biscuit", "Noodle",
+        "Bobby", "Jelly", "Pudding", "Jolly", "Gumdrop", "Mochi", "Bean", "Squish", "Biscuit", "Noodle",
         "Pebble", "Sprinkle", "Muffin", "Boba", "Jiggles", "Pip", "Waffles", "Truffle", "Marshmallow", "Dumpling",
         "Button", "Cupcake", "Doodle", "Fizz", "Gizmo", "Honeydew", "Nibbles", "Pickle", "Taffy", "Zippy"
     ]

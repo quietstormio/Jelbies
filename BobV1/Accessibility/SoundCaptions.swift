@@ -47,7 +47,7 @@ nonisolated enum SoundCaptions {
         case .beanbagSit: return "Plop"
         case .unwrap: return "Unwrap"
         case .emoteHic: return "Hic!"
-        case .emoteWoozy: return "Woozy wobble"
+        case .emoteWoozy: return "Woozy jiggle"
         case .emoteBow: return "Little chime"
         case .emotePat: return "Pat pat"
         case .emoteTail: return "Tail swish"

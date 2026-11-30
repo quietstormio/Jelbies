@@ -163,7 +163,7 @@ nonisolated enum DecorKind: String, CaseIterable, Codable, Sendable {
         case .monstera: return "A big leafy plant. Jelmiko boop it and the leaves wiggle."
         case .duck: return "A squeaky rubber duck. Boop it for a squeak."
         case .blocks: return "A stack of blocks. A kick sends them tumbling."
-        case .spintop: return "Boop it and it spins, wobbles and falls over."
+        case .spintop: return "Boop it and it spins, jiggles and falls over."
         case .toycar: return "A remote-control car. Kick it and it speeds along."
         case .yarnball: return "A ball of yarn. It rolls and trails its strand."
         case .drum: return "A drum. Boop it for a thump."

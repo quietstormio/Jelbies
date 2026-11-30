@@ -18,11 +18,11 @@ nonisolated enum SkinAbout {
     static let looks: [Int: (colour: String, character: String)] = [
         0: ("Baby blue, plain and perfectly round.", "Cool, calm and happy to follow you."),
         1: ("Sunny yellow, with a tail and back spikes.", "Bright, sunny and full of cheer."),
-        2: ("Mint green, with two wobbly antennas.", "Calm, cosy and always sleepy."),
+        2: ("Mint green, with two jiggly antennas.", "Calm, cosy and always sleepy."),
         3: ("Soft lavender purple, with small wings.", "Dreamy, with its head in the clouds."),
         4: ("Honey brown, round ears and a cream belly.", "Soft as a pillow, loves a hug."),
         5: ("Soft pearly white, with pearl-cream wings.", "Gentle, shimmery and light."),
-        6: ("White with black ears, patches and feet.", "Silly, happy and full of wobble."),
+        6: ("White with black ears, patches and feet.", "Silly, happy and full of jiggle."),
         7: ("Bright orange with rust-brown stripes.", "Bold and bouncy, and full of energy."),
         8: ("Strawberry pink, with seeds and a leaf top.", "Sweet, cheerful and bouncy."),
         9: ("Aqua with milky white ribbons swirled in.", "Swirly and curious, and one of a kind."),

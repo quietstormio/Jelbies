@@ -10,7 +10,7 @@ Seven characters are in the game, all on Bob's locked base body (two more, Tiger
 |---|---|---|---|
 | **Bob** | Blue | None | Free first Jelmiko, or adopt |
 | **Pip** | Yellow | Pointed tail plus rounded orange spikes down the back | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
-| **Moss** | Green | Two wobbly antennas | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
+| **Moss** | Green | Two jiggly antennas | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
 | **Lavender** | Purple | Wings | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
 | **Teddy** | Light brown, cream belly | Round bear ears + pom tail | Jelly Spring, 2,000 JellyCoins |
 | **Pearl** | White | Wings | Jelly Spring, 2,000 JellyCoins |
@@ -28,7 +28,7 @@ Signature features belong to a colour **species**, not to individual characters.
 |---|---|
 | Purple / lavender (incl. park plum) | Wings (fold under worn items, flap-hops, short flights) |
 | Yellow | Pointed body-mesh tail plus 7 rounded orange spikes down the back onto the tail, none on the head (Pip's approved "pro8"; hidden under enclosing hats). Enum case `JellyFeature.spines`. |
-| Green (incl. park mint, lime) | Two wobbly jelly antennas (body vertices, own soft motion); never tucked: they poke up through every hat (a tall hat such as the top hat or chef hat only raises their roots onto its crown) |
+| Green (incl. park mint, lime) | Two jiggly jelly antennas (body vertices, own soft motion); never tucked: they poke up through every hat (a tall hat such as the top hat or chef hat only raises their roots onto its crown) |
 | Blue and every other colour | None |
 
 ### Teddy (look phase 2026-10-31; now sold in the Jelly Spring, see the table above)
@@ -66,7 +66,7 @@ Code: starters in `JellyRoster.feature`; park visitors, guests and volleyball op
 
 ## Species names and lore (2026-10-26)
 
-World: Jelmiko are baby jellies from Wobble Isle, the little floating island in the sky. Every morning, a few of the dewdrops that gather in the Jelly Spring at the middle of the island wobble awake as Jelmiko. Every Jelmiko needs someone to take care of it; look after them and they grow, learning tricks, making friends and competing around town. Each one takes after the first colour of sky it ever saw.
+World: Jelmiko are baby jellies from Jelly Isle, the little floating island in the sky. Every morning, a few of the dewdrops that gather in the Jelly Spring at the middle of the island jiggle awake as Jelmiko. Every Jelmiko needs someone to take care of it; look after them and they grow, learning tricks, making friends and competing around town. Each one takes after the first colour of sky it ever saw.
 
 Shown in the species picker (`BobV1/Start/AdoptionCenter.swift`, content in `BobV1/Start/SpeciesInfo.swift`), in the order blue, yellow, purple, green. The default name is the character's name (Bob / Pip / Lavender / Moss); the player can change it when adopting. Signature features follow the rule above.
 
@@ -75,26 +75,26 @@ Shown in the species picker (`BobV1/Start/AdoptionCenter.swift`, content in `Bob
 | **Blueberry** | Blue (0, default name Bob) | The unbothered one | Side-eye (no body feature) | Cool | Sushi roll |
 | **Lemon Drop** | Yellow (1, Pip) | The sunny one | Tail wag (pointed tail + orange spikes) | Sporty | Donut |
 | **Taro** | Purple (3, Lavender) | The dreamy one | Little wings | Sparkly | Bedtime cookie |
-| **Matcha** | Green (2, Moss) | The sleepy one | Two wobbly antennas | Sweet | Onigiri |
+| **Matcha** | Green (2, Moss) | The sleepy one | Two jiggly antennas | Sweet | Onigiri |
 
 - **Blueberry:** "Cool as a cucumber. Acts like they don't care, then follows you everywhere." Lore: Woke up in a rain puddle at dusk, under a blue-grey sky. Blueberries take life slow and steady. Nothing rattles them, but they always sit a little closer to their favourite person. Starting jars: Cute 50, Sweet 45, Sparkly 30, Cool 85, Sporty 55.
 - **Lemon Drop:** "Sunshine on legs. First one up, last one to nap, and it wags that spiky tail at everyone." Lore: Woke up inside a sunbeam. The little orange spikes down its back are sun-sparks that cooled off and went soft. Lemon Drops can't sit still: zooming, bouncing and chasing are their love language. Jars: Cute 58, Sweet 60, Sparkly 46, Cool 28, Sporty 85.
 - **Taro:** "Head in the clouds, and nearly the rest of it too. Flaps, floats, dances and nuzzles." Lore: Woke up in the very last drop of twilight, just as the first stars came out. That's why Taros can almost fly: their little wings lift them for a moment or two, and they always land smiling. Jars: Cute 70, Sweet 55, Sparkly 84, Cool 40, Sporty 45.
-- **Matcha:** "Calm and cosy. Loves a long sit, a big stretch and a look out the window. Never far from a nap." Lore: Woke up under a tea bush in the shade. Two little sprouts grew on its head that very morning and have wobbled along ever since. Matchas say the antennas tell them when it's nap time. It is always nap time. Jars: Cute 62, Sweet 82, Sparkly 40, Cool 50, Sporty 30.
+- **Matcha:** "Calm and cosy. Loves a long sit, a big stretch and a look out the window. Never far from a nap." Lore: Woke up under a tea bush in the shade. Two little sprouts grew on its head that very morning and have jiggled along ever since. Matchas say the antennas tell them when it's nap time. It is always nap time. Jars: Cute 62, Sweet 82, Sparkly 40, Cool 50, Sporty 30.
 
-### Wobble Isle story (2026-10-27)
+### Jelly Isle story (2026-10-27)
 
 This reframes why adopting costs money. Gameplay, prices, balances and save logic are unchanged; only the words, the opening's ending, the money's name and icon, and the adoption screen's wording changed.
 
-- **You live on Wobble Isle.** It is a little floating *town* (the "Where to?" island map, with Home in the middle). The player has **just moved in**.
-- **The Jelly Spring is in the middle of town.** Dewdrops gather there every morning, and a few of them wobble awake as Jelmiko (no trigger needed). A **Spring Keeper** (never on screen, only mentioned in text) looks after newly woken Jelmiko until they find a home.
+- **You live on Jelly Isle.** It is a little floating *town* (the "Where to?" island map, with Home in the middle). The player has **just moved in**.
+- **The Jelly Spring is in the middle of town.** Dewdrops gather there every morning, and a few of them jiggle awake as Jelmiko (no trigger needed). A **Spring Keeper** (never on screen, only mentioned in text) looks after newly woken Jelmiko until they find a home.
 - **The first Jelmiko is the Spring's welcome gift** for its newest neighbour. That is why the first pick is free.
 - **Adopting later costs an adoption fee in JellyCoins, like a rescue shelter:** the fee helps the Spring care for the Jelmiko still waiting.
-- **JellyCoins are the money of Wobble Isle** (code name still `DropsWallet`, saved key `BlobDrops.v1`, so balances carry over; "Drops" no longer means money anywhere user-facing, and the dewdrops are only dewdrops). They are earned by winning races, the Jelly Show and volleyball, and by caring for your Jelmiko, and spent at the shops, the café, the spa and the Spring (the adoption fee). The icon is a gold coin with a stamped "JC" (`BobV1/Store/JellyCoinIcon.swift`).
+- **JellyCoins are the money of Jelly Isle** (code name still `DropsWallet`, saved key `BlobDrops.v1`, so balances carry over; "Drops" no longer means money anywhere user-facing, and the dewdrops are only dewdrops). They are earned by winning races, the Jelly Show and volleyball, and by caring for your Jelmiko, and spent at the shops, the café, the spa and the Spring (the adoption fee). The icon is a gold coin with a stamped "JC" (`BobV1/Store/JellyCoinIcon.swift`).
 - **Jelmiko need someone to take care of them,** and they grow by being looked after: learning tricks, making friends and competing around town (Jelly Circuit, Jelly Show, Jelly Volleyball). "Grow" means skills, bond and stats (the trait jars fill up); Jelmiko stay one size.
 
 Where it shows up:
-- The opening story (`BobV1/Start/OpeningStory.swift`, plays on a new game and from Settings > Watch the opening): "High above the clouds... floats a little town called Wobble Isle. You've just moved in! In the middle of town is the Jelly Spring. Every morning, a few of its dewdrops wobble awake... as Jelmiko! Every Jelmiko needs someone to take care of them. Look after them, and they'll grow: learning tricks, making friends, and competing around town in races, shows and volleyball. The Spring has a welcome gift for its newest neighbour. Which one will you take home?" (A race-flag, a star-ribbon and a volleyball badge pop in under the care caption.)
+- The opening story (`BobV1/Start/OpeningStory.swift`, plays on a new game and from Settings > Watch the opening): "High above the clouds... floats a little town called Jelly Isle. You've just moved in! In the middle of town is the Jelly Spring. Every morning, a few of its dewdrops jiggle awake... as Jelmiko! Every Jelmiko needs someone to take care of them. Look after them, and they'll grow: learning tricks, making friends, and competing around town in races, shows and more. The Spring has a welcome gift for its newest neighbour. Which one will you take home?" (A race-flag, a star-ribbon and a volleyball badge pop in under the care caption.)
 - A "First day home" beat after the first Jelmiko is chosen and named (`BobV1/Start/FirstDayHome.swift`): a cozy room with moving boxes, "Welcome home, <name>!" then "Take good care of them, earn JellyCoins around town, and one day you can adopt another friend from the Spring." Settings > Watch the opening shows it too, with the player's first Jelmiko.
 - The adoption screen is now called the **Jelly Spring** (Town tile and the picker's overline "THE JELLY SPRING"). First pick: overline "THE SPRING'S WELCOME GIFT", button "Choose <Species>". Later: "Every adoption helps the Spring care for the Jelmiko still waiting.", button "Adopt for [coin] <price>", disabled states "Already home" / "Need N more JellyCoins". Code names (`AdoptionCenter`, `StartFlow.openAdoption`) are unchanged.
 - Every spend plays a bright register "ka-ching" (`purchase_1/2`, `SFX.purchase`, played from `DropsWallet.spend`) with a light haptic; earning plays the lighter coin clinks (`coin_1...3`).
@@ -111,7 +111,7 @@ Every species has one **signature silhouette feature**, so you can tell it apart
 
 ## The Jelmiko in the game (2026-10-21)
 
-Four characters exist, all on Bob's locked body (`JellyRoster`): **Bob** (baby blue, no feature), **Pip** (yellow, gummy spines), **Moss** (green, two wobbly antennas), **Lavender** (pastel lavender, wings + flap-hop). At most **three** live in the room at once (`JellyRoster.maxCount = 3`). The room is a *roster*: an ordered list of characters saved under `BlobRoster.v1`; everything in the game indexes by slot (0...2) and asks the roster which character sits there. Saved needs / dirt / words / stats / perks stay with the character (Bob on the legacy keys, the others on `.jelly<id>` keys), so a Jelmiko can leave and return without losing anything.
+Four characters exist, all on Bob's locked body (`JellyRoster`): **Bob** (baby blue, no feature), **Pip** (yellow, gummy spines), **Moss** (green, two jiggly antennas), **Lavender** (pastel lavender, wings + flap-hop). At most **three** live in the room at once (`JellyRoster.maxCount = 3`). The room is a *roster*: an ordered list of characters saved under `BlobRoster.v1`; everything in the game indexes by slot (0...2) and asks the roster which character sits there. Saved needs / dirt / words / stats / perks stay with the character (Bob on the legacy keys, the others on `.jelly<id>` keys), so a Jelmiko can leave and return without losing anything.
 
 - A fresh install starts with **Bob, Pip and Moss** (the roster before the characters round), with their features attached.
 - Developer launch argument `-SetRoster pip,moss,lavender` replaces the saved roster with exactly those (in that order), keeping each one's saved data and initialising a newcomer fresh; it persists and is idempotent, so it is safe to leave in or drop. `-BlobCount 1|2|3` still cuts the roster for captures.

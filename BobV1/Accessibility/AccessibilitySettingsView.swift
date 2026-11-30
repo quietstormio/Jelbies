@@ -17,7 +17,7 @@ struct AccessibilitySettingsView: View {
                     toggle("Reduce motion in the game", $settings.reduceMotionInApp, "a11y-reduce-motion")
                     toggle("Longer hints", $settings.longerHints, "a11y-longer-hints")
                 } header: { Text("Seeing") } footer: {
-                    Text("Camera moves become fades. Jelly wobble stays. Hints stay until you use them.")
+                    Text("Camera moves become fades. Jelly jiggle stays. Hints stay until you use them.")
                 }
                 Section {
                     toggle("Sound captions", $settings.captions, "a11y-captions")

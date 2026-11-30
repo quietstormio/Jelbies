@@ -57,9 +57,9 @@ Raise up to three baby jellies. Feed them, play, dress them up, race and perform
 ### Description (limit 4000; this one is about 2,000)
 
 ```
-Meet your Jelmiko: baby jellies from Wobble Isle who need someone to look after them.
+Meet your Jelmiko: baby jellies from Jelly Isle who need someone to look after them.
 
-You start with one Jelmiko, a welcome gift from the Jelly Spring, and you can bring home up to three. Bob is blue, Pip is yellow with gummy spikes, Moss is green with two wobbly antennas, and Lavender is purple with tiny wings. Later you can adopt special Jelmiko in the Jelly Spring: Teddy, Pearl and Panda.
+You start with one Jelmiko, a welcome gift from the Jelly Spring, and you can bring home up to three. Bob is blue, Pip is yellow with gummy spikes, Moss is green with two jiggly antennas, and Lavender is purple with tiny wings. Later you can adopt special Jelmiko in the Jelly Spring: Teddy, Pearl and Panda.
 
 Look after them
 Feed them snacks, fill their drinks, tidy up with a bubbly clean, and give them a gentle squish and a cuddle. Jelmiko yawn, stretch, wander, nap, make friends and notice each other, so it is lovely just to sit and watch them.
@@ -93,7 +93,7 @@ Questions? dione@mgsllc.io
 ```
 
 Fact checks behind the description:
-- Welcome gift, Wobble Isle, Jelly Spring: docs/Species.md lore section and `AdoptionPrice` in Start/StartFlow.swift.
+- Welcome gift, Jelly Isle, Jelly Spring: docs/Species.md lore section and `AdoptionPrice` in Start/StartFlow.swift.
 - Four starters, three specials, max three at home: docs/Species.md (`JellyRoster.maxCount`).
 - Care, toys, wear, decor, Photo mode: RELEASE-1.0.md "Room life", Settings > Photo mode (`actionRow("Photo mode"...)` in Settings/SettingsScreen.swift).
 - Town places: `islandNodes` in Store/AroundTownIsland.swift (Jelly Show, Jelly Race, Shop, Park, Café, Jelly Spa, Home).

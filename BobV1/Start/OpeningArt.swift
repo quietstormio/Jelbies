@@ -1,6 +1,6 @@
 //
 //  OpeningArt.swift
-//  The drawing for the game opening story (OpeningStory.swift): the night sky and stars, the dawn and the sun, parallax cloud layers, Wobble Isle
+//  The drawing for the game opening story (OpeningStory.swift): the night sky and stars, the dawn and the sun, parallax cloud layers, Jelly Isle
 //  (a larger, more detailed take on the Around-town island art, no place labels), the Jelly Spring, the falling dewdrops and the four coloured
 //  orbs. Everything is drawn in "world" units (a 400-wide design space, y down) through one camera (`OpeningCam`) so the 3D Jelbies, which are
 //  separate views, can be placed on the same map (`OpeningProjector`). The island's own space starts at world y 690; the Spring is at its middle.
@@ -257,7 +257,7 @@ enum OArt {
         }
     }
 
-    // MARK: Wobble Isle (drawn in the island's own space, origin at world (0, 690))
+    // MARK: Jelly Isle (drawn in the island's own space, origin at world (0, 690))
 
     static func island(_ ctx: GraphicsContext, _ pr: OpeningProjector, _ f: OpeningDraw) {
         let t = f.t, warm = pr.cam.warm
