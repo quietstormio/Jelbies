@@ -373,10 +373,14 @@ final class DiningFlowTests: XCTestCase {
     func checkSip(_ id: String) {
         let (m, before) = setup()
         m.meal(id)
-        checkCommon(m, id)
+        // soda is bought and gives Zoomies: he runs off the moment the tray poofs, so the "idle again / rest shape" checks do not apply to it (like the sugar-rush foods)
+        let rush = Consumables.with(id: id)?.perk == .zoomies
+        if !rush { checkCommon(m, id) }
         let d = m.dineFrames
         XCTAssertTrue(d.allSatisfy { !$0.holding && !$0.forkHeld && !$0.armPath }, "\(id): hands-free")
-        XCTAssertEqual(m.runs { $0.mouth > 0.05 }, 3, "three gulps")
+        var gulps = 0, open = false
+        for f in d { let o = f.mouth > 0.05; if o && !open { gulps += 1 }; open = o }          // (the gulps of the dine only: not the zoomies after it)
+        XCTAssertEqual(gulps, 3, "three gulps")
         let gulp = d.filter { $0.phase == "chew" }.compactMap { $0.mouthToStraw }
         MotionLog.write("DINEFLOW \(id) mouth-to-straw max \(gulp.max() ?? -1) mean \(gulp.reduce(0, +) / Float(max(gulp.count, 1)))")
         XCTAssertEqual(simd_distance(m.arrivalRoot, m.tray.places[0].stand + SIMD2(0, 1) * GameCare.sipCloser), 0, accuracy: 0.03, "\(id): he stands \(GameCare.sipCloser) u closer to his straw")
@@ -390,7 +394,7 @@ final class DiningFlowTests: XCTestCase {
         XCTAssertEqual(fills.first ?? 0, 1, accuracy: 0.02, "starts full")
         XCTAssertLessThan(fills.last ?? 1, 0.35, "the drink level dropped")
         XCTAssertTrue(zip(fills, fills.dropFirst()).allSatisfy { $0 >= $1 - 1e-5 }, "the level only drops")
-        checkReturnsToRest(m, before: before, id)
+        if !rush { checkReturnsToRest(m, before: before, id) }
     }
     func testWaterSip() { checkSip("water") }
     // store sweep 4: bought drinks are sipped like water (hands-free, straw to the mouth), the level drops with each gulp

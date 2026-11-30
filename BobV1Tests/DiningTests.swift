@@ -10,6 +10,9 @@ enum TestFoods {
 
 @MainActor
 final class DiningTests: XCTestCase {
+    /// The two bottle-shaped drinks (water is free, soda is bought: soda-paid-r1).
+    private var bottles: [Consumable] { [Consumables.water, Consumables.soda] }
+
     let aspects: [Float] = [440.0 / 956.0, 0.5]
 
     override func tearDown() { RoomLayout.dynamicBoxes = [] }
@@ -25,10 +28,10 @@ final class DiningTests: XCTestCase {
         XCTAssertTrue(Consumables.foods.allSatisfy { $0.eatStyle == .finger }, "every food is tossed from the nub: no fork food in the catalogue")
         XCTAssertEqual(Consumables.water.eatStyle, .sip)
         XCTAssertEqual(Consumables.foods.map(\.id), ["berries", "pizza"])
-        XCTAssertEqual(Consumables.drinks.map(\.id), ["water", "soda"], "2+ drinks: the picker appears automatically")
+        XCTAssertEqual(Consumables.drinks.map(\.id), ["water"], "water is the only free drink; soda is bought")
         for c in Consumables.all { XCTAssertFalse(c.benefits.isEmpty, c.id); XCTAssertEqual(Consumables.with(id: c.id)?.id, c.id) }
         for f in Consumables.foods { XCTAssertNotNil(f.serving, f.id); XCTAssertNil(f.container) }
-        for d in Consumables.drinks { XCTAssertNotNil(d.container, d.id); XCTAssertNotNil(d.strawColors, d.id); XCTAssertNil(d.serving) }
+        for d in bottles + Consumables.storeDrinks { XCTAssertNotNil(d.container, d.id); XCTAssertNotNil(d.strawColors, d.id); XCTAssertNil(d.serving) }
     }
 
     func testSharedTimingAndServingScale() {
@@ -276,7 +279,7 @@ final class DiningTests: XCTestCase {
     }
 
     func testDrinkIsBiggerForMoreBlobs() {
-        for d in Consumables.drinks {
+        for d in bottles {
             var tops: [Float] = [], widths: [Float] = []
             for n in 1...3 {
                 let L = DiningLayout.make(n: n)
@@ -290,7 +293,7 @@ final class DiningTests: XCTestCase {
             XCTAssertEqual(widths[1] / widths[0], 1.15, accuracy: 1e-3, d.id); XCTAssertEqual(widths[2] / widths[0], 1.3, accuracy: 1e-3)
         }
         // water: see-through plastic walls over an opaque water column; soda: tinted translucent glass over an opaque fizzy liquid
-        for d in Consumables.drinks {
+        for d in bottles {
             let m = DiningModels.containerModel(d, layout: DiningLayout.make(n: 1))!
             XCTAssertGreaterThan(m.translucent.vertices.count, 50, d.id)
             XCTAssertTrue(m.translucent.vertices.allSatisfy { $0.color.w < 1 }, d.id)
@@ -326,7 +329,7 @@ final class DiningTests: XCTestCase {
     }
 
     func testBottlesAreOpenNeckedWithoutACapAndShowTheLevel() {
-        for d in Consumables.drinks {
+        for d in bottles {
             let L = DiningLayout.make(n: 1)
             let cm = DiningModels.containerModel(d, layout: L)!
             let all = cm.opaque.vertices + cm.translucent.vertices
@@ -352,7 +355,7 @@ final class DiningTests: XCTestCase {
     // MARK: straws: up out of the neck, ONE elbow, a short arm toward the place
 
     func testEveryStrawRisesOutOfTheNeckBendsOnceAndPointsAtItsPlace() {
-        for d in Consumables.drinks { for n in 1...3 {
+        for d in bottles { for n in 1...3 {
             let L = DiningLayout.make(n: n), s = L.scale
             let cm = DiningModels.containerModel(d, layout: L)!, rim = DiningDims.trayTop + cm.openingY * s
             var tips: [SIMD3<Float>] = []
@@ -440,7 +443,7 @@ final class DiningTests: XCTestCase {
 
     func testEachStrawTipIsInFrontOfItsOwnBlobsMouthAndNoOthers() {
         var rows: [String] = []
-        for d in Consumables.drinks { for n in 1...3 {
+        for d in bottles { for n in 1...3 {
             let L = DiningLayout.make(n: n)
             let tips = (0..<n).map { DiningModels.strawPath(layout: L, drink: d, place: $0).last! }
             for i in 0..<n {
@@ -534,7 +537,7 @@ final class DiningTests: XCTestCase {
     }
 
     func testSetStrawTipsAreTheWorldTipsOfEachPlacesStraw() {
-        for n in 1...3 { for drink in Consumables.drinks {
+        for n in 1...3 { for drink in bottles {
             let d = DiningSet(); defer { d.reset() }
             d.spawn(serving: drink, n: n, bobAt: SIMD2(-2, -2.2))
             d.update(dt: 0.4)
