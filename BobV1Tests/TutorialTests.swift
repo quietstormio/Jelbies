@@ -80,7 +80,8 @@ final class TutorialTests: XCTestCase {
 
     func testEveryLineIsShortKindAndSaysJelmikoAndJellyCoins() {
         for l in Tutorial.allLines {
-            XCTAssertLessThanOrEqual(l.split(separator: " ").count, 12, l)
+            let finale = Tutorial.homeSteps.first { $0.id == "finale" }!
+            XCTAssertLessThanOrEqual(l.split(separator: " ").count, l == finale.text ? 22 : 12, l)          // (the owner asked for a warmer, fuller last message)
             for bad in ["Jelmikos", "Jelbie", "Jellycoin", "jelly coin", "Drops", "coins "] { XCTAssertFalse(l.contains(bad), "\(bad) in \(l)") }
         }
         XCTAssertTrue(Tutorial.allLines.contains { $0.contains("JellyCoins") })
@@ -390,11 +391,13 @@ final class TutorialTests: XCTestCase {
         TutorialDriver.advance(t)
         XCTAssertEqual(t.step?.id, "finale")
         XCTAssertEqual(confetti, 1, "confetti when the last card comes up")
-        XCTAssertEqual(t.step?.button, "Get started")
+        XCTAssertEqual(t.step?.button, "Let's go!")
+        XCTAssertEqual(t.step?.head("Lemon"), "Your journey starts now!")
+        XCTAssertTrue(t.step?.line("Lemon")?.hasPrefix("Lemon is so happy you're here.") ?? false, "the finale names the Jelmiko")
         XCTAssertTrue(t.step?.line("Lemon")?.contains("earn JellyCoins") ?? false)
         XCTAssertTrue(t.active)
         TutorialDriver.advance(t)
-        XCTAssertFalse(t.active, "the game starts when Get started is tapped")
+        XCTAssertFalse(t.active, "the game starts when Let's go! is tapped")
         XCTAssertTrue(t.isDone); XCTAssertEqual(d.string(forKey: Tutorial.stateKey), "done")
         let ids = Tutorial.homeSteps.map(\.id)
         XCTAssertEqual(ids.last, "finale", "never ends on the Go out / Shop screens")
@@ -412,6 +415,26 @@ final class TutorialTests: XCTestCase {
                 XCTAssertLessThanOrEqual(a.frame.maxX, size.width - safe.right + 0.5)
                 XCTAssertGreaterThanOrEqual(a.frame.minX, safe.left)
             }
+        }
+    }
+
+    /// Owner 11-29: "it gets stuck for a little after I let them go". Every step's next card comes on the first look after the action (never held by a waiting control, an animation or a fixed delay).
+    func testEachStepsNextCardFollowsItsActionWithinHalfASecond() {
+        XCTAssertLessThanOrEqual(Tutorial.minDwell + Tutorial.tickInterval, 0.5)
+        for s in Tutorial.homeSteps where s.kind != .arrival {
+            let (t, _) = TutorialDriver.make("follow.\(s.id)")
+            t.jump(toID: s.id)
+            XCTAssertEqual(t.step?.id, s.id)
+            if s.wait == .button { TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(Tutorial.minDwell + 0.01); t.now = { TutorialDriver.clock }; t.buttonTapped(); XCTAssertNotEqual(t.step?.id, s.id, "\(s.id): the button moves on at once"); t.reset(); continue }
+            // the action is done and the control it was about is already gone (the Let go button leaves the moment it is tapped); the camera may still be easing out
+            var w = TutorialDriver.world(for: s)
+            if let tg = s.target { w.targets.remove(tg) }
+            if s.wait == .focusClosed { w.focusActive = true; w.focusLeaving = true }
+            if s.wait == .menuClosed { var o = w; o.menuOpen = true; TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(0.1); t.now = { TutorialDriver.clock }; t.tick(world: o) }
+            TutorialDriver.clock = TutorialDriver.clock.addingTimeInterval(Tutorial.minDwell + 0.01); t.now = { TutorialDriver.clock }
+            t.tick(world: w)
+            XCTAssertNotEqual(t.step?.id, s.id, "\(s.id): the next card follows the action on the first look, not after a wait")
+            t.reset()
         }
     }
 
