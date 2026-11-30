@@ -72,7 +72,7 @@ extension DecorKind {
         case .bubblemachine: return "Boop it and the fan whirrs, blowing a stream of bubbles."
         case .rockinghorse: return "Boop it and it rocks back and forth."
         case .jackinbox: return "Boop it, the crank turns and a clown springs out."
-        case .plushbear: return "A big squishy bear. A boop sets it wobbling."
+        case .plushbear: return "A big squishy bear. A boop sets it jiggling."
         case .toypiano: return "Boop the keys and they ripple up the scale."
         case .pinwheel: return "Boop it and the pinwheel spins and spins."
         default: return batch4Use

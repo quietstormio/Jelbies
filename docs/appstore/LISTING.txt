@@ -29,16 +29,16 @@ Wording is deliberately not aimed at children (not in the Kids Category). Verify
 ======================================================================
 3. PROMOTIONAL TEXT  (limit 170; can be changed any time without a new build)
 ======================================================================
-Raise up to three baby jellies on Wobble Isle. Feed them, play, dress them up, race, dance and go to the beach. Works offline: no accounts, no ads.
+Raise up to three baby jellies on Jelly Isle. Feed them, play, dress them up, race, dance and go to the beach. Works offline: no accounts, no ads.
 [147 characters]
 
 ======================================================================
 4. DESCRIPTION  (limit 4000)
 ======================================================================
 ----- start of text (copy everything between the lines) -----
-Meet your Jelmiko: baby jellies from Wobble Isle who need someone to look after them.
+Meet your Jelmiko: baby jellies from Jelly Isle who need someone to look after them.
 
-You have just moved to Wobble Isle, a little floating town in the sky. In the middle of town is the Jelly Spring, where a few dewdrops wobble awake as Jelmiko every morning. The Spring has a welcome gift for its newest neighbour: your first Jelmiko, free. Choose Bob (blue), Pip (yellow, with a pointed tail and orange spikes), Moss (green, with two wobbly antennas) or Lavender (purple, with little wings). Later, with JellyCoins you have earned, you can adopt more friends from the Spring, including Teddy, Pearl and Panda. Up to three Jelmiko can live at home with you.
+You have just moved to Jelly Isle, a little floating town in the sky. In the middle of town is the Jelly Spring, where a few dewdrops jiggle awake as Jelmiko every morning. The Spring has a welcome gift for its newest neighbour: your first Jelmiko, free. Choose Bob (blue), Pip (yellow, with a pointed tail and orange spikes), Moss (green, with two jiggly antennas) or Lavender (purple, with little wings). Later, with JellyCoins you have earned, you can adopt more friends from the Spring, including Teddy, Pearl and Panda. Up to three Jelmiko can live at home with you.
 
 LOOK AFTER THEM
 Feed them snacks, fill their drinks, give them a bubbly clean until they sparkle, and enjoy a gentle squish and a cuddle. Jelmiko yawn, stretch, wander, nap, make friends and notice each other, so it is lovely just to sit and watch them. Each one has its own personality and its own little voice.
@@ -71,7 +71,7 @@ Questions? dione@mgsllc.io
 [2367 characters]
 
 Fact sources for the description (all on phone-jelly-final):
-- Wobble Isle story, welcome gift, Jelly Spring: docs/Species.md (Wobble Isle story section), BobV1/Start/OpeningStory.swift.
+- Jelly Isle story, welcome gift, Jelly Spring: docs/Species.md (Jelly Isle story section), BobV1/Start/OpeningStory.swift.
 - Four starters and what makes each look: docs/Species.md table (Pip tail + orange spikes, Moss antennas, Lavender wings). Teddy, Pearl, Panda sold in the Jelly Spring.
 - Up to three at home: JellyRoster.maxCount / GameStore.maxBlobs = 3.
 - Town places: BobV1/Store/TownUI.swift 'places' (Shop, Jelly Race, Jelly Show, Café, Park, Jelly Spa, Friends, Jelly Volleyball, Jelly Spring).

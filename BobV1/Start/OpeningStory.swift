@@ -2,7 +2,7 @@
 //  OpeningStory.swift
 //  The game opening: a ~30 s animated story that plays on a NEW game (title screen -> this -> the species picker) and from Settings > "Watch the
 //  opening" (which replays it and returns to the room; no picker, no save changes). Seven beats on one camera (OpeningArt.swift):
-//    1 night sky, drifting down through clouds   2 the clouds part on Wobble Isle, dawn   3 push in to the Jelly Spring, dewdrops fall
+//    1 night sky, drifting down through clouds   2 the clouds part on Jelly Isle, dawn   3 push in to the Jelly Spring, dewdrops fall
 //    (the four coloured drops shimmer at the end of beat 3)   4 each drop pops into its real 3D Jelbie (ShowcaseStage cutout)
 //    6 they turn to the player, blink and hop   7 "Which one will you take home?" and a cross-fade into the picker's blue page.
 //  A tap anywhere moves on; "Skip" (top right) always leaves. Reduce Motion: no camera travel, no drifting, plain fades. VoiceOver reads each
@@ -16,11 +16,11 @@ enum OpeningScript {
     /// Each caption is split into word groups that fade in one after the other. Joined with spaces they are the exact story text.
     static let captions: [[String]] = [
         ["High above", "the clouds…"],
-        ["…floats a little town", "called Wobble Isle.", "You've just moved in!"],
-        ["In the middle of town", "is the Jelly Spring.", "Every morning, a few", "of its dewdrops wobble awake…"],
+        ["…floats a little town", "called Jelly Isle.", "You've just moved in!"],
+        ["In the middle of town", "is the Jelly Spring.", "Every morning, a few", "of its dewdrops jiggle awake…"],
         ["…as Jelmiko!"],
         ["Every Jelmiko needs", "someone to take care", "of them."],
-        ["Look after them,", "and they'll grow:", "learning tricks,", "making friends,", "and competing around town", "in races, shows and volleyball."],
+        ["Look after them,", "and they'll grow:", "learning tricks,", "making friends,", "and competing around town", "in races, shows and more."],
         ["The Spring has a welcome gift", "for its newest neighbour.", "Which one will you take home?"],
     ]
     /// Seconds each beat lasts on its own.

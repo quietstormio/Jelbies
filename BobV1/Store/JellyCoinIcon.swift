@@ -1,6 +1,6 @@
 //
 //  JellyCoinIcon.swift
-//  The money icon (JellyCoins, the currency of Wobble Isle; code name DropsWallet): a soft, round gold coin with a thick darker rim, a glossy
+//  The money icon (JellyCoins, the currency of Jelly Isle; code name DropsWallet): a soft, round gold coin with a thick darker rim, a glossy
 //  highlight and a stamped "JC" monogram. Legible from ~14 pt up; below ~22 pt the bevel and the dotted ring are left out and only the JC stays.
 //
 

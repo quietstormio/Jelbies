@@ -27,7 +27,7 @@ Prepared 2026-11-15. Sizes are from my memory of Apple's specification page: ver
 2. Screen: feeding. Creatures: one Jelmiko with a snack tossed toward its mouth. Moment: the snack mid-air or just caught. Caption: "Snack time together" (3).
 3. Screen: the bubbly clean. Creatures: Moss (green, antennas) covered in soap bubbles with sparkles. Moment: bubbles on, a sparkle burst. Caption: "Bubbles and sparkles" (3).
 4. Screen: dress up (a hat and glasses on a Jelmiko). Creatures: Lavender with wings visible plus a hat, or Pip with a hat. Moment: the Jelmiko wearing the look, not the shop list. Caption: "Dress them up" (3).
-5. Screen: the town map "Where to?" with the places. Moment: the map as it first opens. Caption: "Explore Wobble Isle" (3).
+5. Screen: the town map "Where to?" with the places. Moment: the map as it first opens. Caption: "Explore Jelly Isle" (3).
 6. Screen: Jelly Race in progress: a curved course with the player's Jelmiko and the other racers mid-run. Moment: a hurdle jump if possible. Caption: "Race for JellyCoins" (3).
 7. Screen: Jelly Volleyball on the beach. Creatures: two on each side, ball in the air. Moment: a belly-flop spike or a head bonk. Caption: "Bump, dig, spike" (3).
 8. Screen: the Jelly Spring (adoption) with the choice of friends on the stage. Creatures: the species shown on the stage. Moment: one Jelmiko hopped forward. Caption: "Adopt new friends" (3).

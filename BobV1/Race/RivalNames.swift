@@ -9,7 +9,7 @@ import Foundation
 
 nonisolated enum RivalNames {
     /// Competition names: disjoint from ParkWords.names, ParkNames.spare and ParkWords.extraNames (ParkVarietyTests checks it).
-    static let all = ["Dumpling", "Pudding", "Fizz", "Gumdrop", "Squish", "Boba", "Jiggles", "Wobbles", "Zuzu", "Kipper", "Lollipop", "Bubba", "Gadget",
+    static let all = ["Dumpling", "Pudding", "Fizz", "Gumdrop", "Squish", "Boba", "Jiggles", "Bouncy", "Zuzu", "Kipper", "Lollipop", "Bubba", "Gadget",
                       "Pippin", "Rascal", "Tumble", "Nugget", "Quincy", "Rocket", "Scout", "Tater", "Waddles", "Zephyr", "Biscotti", "Churro", "Cookie",
                       "Crumpet", "Dizzy", "Flapjack", "Fuzzy", "Giggles", "Hopper", "Mitten", "Nibbles", "Puddles", "Pogo", "Quackers", "Ravioli",
                       "Scooter", "Sundae", "Taco", "Whoopie", "Yoyo", "Zigzag", "Bonbon", "Cobbler", "Bloop", "Sherbet", "Jolly", "Squeak", "Marbles",

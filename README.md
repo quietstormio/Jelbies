@@ -1,6 +1,6 @@
 # Jelmiko
 
-Jelmiko is a calm virtual pet game for iPhone and iPad. You look after up to three soft, wobbly jelly creatures (each one is a Jelmiko): feed them, bathe them, cuddle them, teach them tricks, dress them up, and take them out to the park, the café and three kinds of competition. Much of the game is simply watching them: they wander the room, nap, play with toys and with each other, and make friends.
+Jelmiko is a calm virtual pet game for iPhone and iPad. You look after up to three soft, jiggly jelly creatures (each one is a Jelmiko): feed them, bathe them, cuddle them, teach them tricks, dress them up, and take them out to the park, the café and three kinds of competition. Much of the game is simply watching them: they wander the room, nap, play with toys and with each other, and make friends.
 
 The game is fully offline. There are no accounts, no ads, no purchases with real money and no tracking.
 
@@ -35,7 +35,7 @@ The game is fully offline. There are no accounts, no ads, no purchases with real
   - **Blueberry**: plain and perfectly round
   - **Lemon Drop**: soft spikes and a tail
   - **Taro**: little wings
-  - **Matcha**: two wobbly antennas
+  - **Matcha**: two jiggly antennas
 - **More kinds to adopt later**, 25 in all in this build: bears with round ears (Teddy, Panda), a white-winged Pearl, gradients (Opal, Sunset, Cotton Candy, Ocean, Lagoon, Lemon-Lime), cow prints (Moo, Cocoa, Blush), Marble, Midnight, and metals and jewels (Gold, Silver, Bronze, Ruby, Emerald, Sapphire, Amethyst).
 - **Adoption at the Jelly Spring:** read about a kind and spin its 3D model, then pick one of three, each with its own personality, favourite snack and, for the starters, a slightly different shade. Now and then a starter turns up in a rare jewel colour.
 - **Eight personalities:** Bouncy, Cuddly, Curious, Sleepy, Giggly, Brave, Gentle and Cheeky. Personality shapes what a Jelmiko likes to eat and how it behaves.

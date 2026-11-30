@@ -1,7 +1,7 @@
 //
 //  FirstDayHome.swift
 //  "First day home": the short beat after a new player has chosen and named their first Jelbie (and after Settings > Watch the opening). A cozy,
-//  illustrated room in the opening's art style (moving boxes, one open with a blanket peeking out, a window onto Wobble Isle's dawn sky) where the
+//  illustrated room in the opening's art style (moving boxes, one open with a blanket peeking out, a window onto Jelly Isle's dawn sky) where the
 //  chosen Jelbie (the real 3D one, ShowcaseStage cutout, with its species features) bounces in and does a happy hop. Captions: "Welcome home,
 //  <name>!" then how Drops work. ~6 s after the Jelbie is ready; a tap moves on, Skip leaves, then a cross-fade into the room.
 //  KEPT BEHIND `FirstDayStyle.card` (FirstDayTour.swift): a new game's first day now plays in the real room (`FirstDayStyle.room`, the default); one line switches back.

@@ -84,7 +84,7 @@ struct SpeciesInfo {
                     emotes: [.idle(.flapHop), .face(.hopeful), .idle(.flapHop), .blink, .idle(.sway)]),
         SpeciesInfo(character: 2, name: "Matcha", epithet: "The sleepy one",
                     signature: "Antennas", signatureIcon: "camera.macro",
-                    lore: "Woke up under a tea bush in the shade. Two little sprouts grew on its head that very morning and have wobbled along ever since. Matchas say the antennas tell them when it's nap time. It is always nap time.",
+                    lore: "Woke up under a tea bush in the shade. Two little sprouts grew on its head that very morning and have jiggled along ever since. Matchas say the antennas tell them when it's nap time. It is always nap time.",
                     bestAt: "Sweet", bestAtKey: .sweet, loves: "Onigiri", traits: [62, 82, 40, 50, 30],
                     moves: [SpeciesMoveInfo(title: "Big stretch", subtitle: "Signature move", icon: "figure.arms.open", move: .idle(.stretch)),
                             SpeciesMoveInfo(title: "Sleepy sway", subtitle: "When it's nap time", icon: "moon.zzz.fill", move: .idle(.sway))],
@@ -104,7 +104,7 @@ struct SpeciesInfo {
                             SpeciesMoveInfo(title: "Happy hop", subtitle: "When you come home", icon: "arrow.up", move: .hop)],
                     emotes: [.idle(.flapHop), .face(.hopeful), .idle(.sway), .blink, .idle(.flapHop)]),
         SpeciesInfo(character: JellyRoster.pandaID, name: "Panda", epithet: "The silly one",
-                    signature: "Silly wobble", signatureIcon: "face.smiling.fill",
+                    signature: "Silly jiggle", signatureIcon: "face.smiling.fill",
                     lore: "Woke up in a bamboo grove, and has been snacking and giggling ever since. Pandas always find a sunny spot for a nap.",
                     bestAt: "Sweet", bestAtKey: .sweet, loves: "Donut", traits: [70, 80, 35, 40, 55],
                     moves: [SpeciesMoveInfo(title: "Stretch", subtitle: "Signature move", icon: "figure.arms.open", move: .idle(.stretch)),
@@ -121,7 +121,7 @@ struct SpeciesInfo {
         // The seven new Spring looks (2026-11-21): cows Moo / Cocoa / Blush (listed in `special` only while `cowsInStore`) and the gradients Sunset / Cotton Candy / Ocean / Lagoon.
         // Specials like Opal: never a starter, a classic colour only, a voice set borrowed from Panda's (every id >= 7), Opal's price.
         SpeciesInfo(character: JellyRoster.mooID, name: "Moo", epithet: "The patchy one",
-                    signature: "Patchy wobble", signatureIcon: "pawprint.fill",
+                    signature: "Patchy jiggle", signatureIcon: "pawprint.fill",
                     lore: "Woke up in a meadow at milking time, with every patch landing somewhere new. No two Moos are spotted the same.",
                     bestAt: "Sweet", bestAtKey: .sweet, loves: "Donut", traits: [74, 82, 38, 36, 50],
                     moves: [SpeciesMoveInfo(title: "Sway", subtitle: "Signature move", icon: "pawprint.fill", move: .idle(.sway)),
