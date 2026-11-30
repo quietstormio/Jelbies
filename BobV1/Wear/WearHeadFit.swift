@@ -18,20 +18,30 @@ nonisolated enum HeadFit {
     /// The head frame only takes over where the body is really squashed (a sit, a crouch): it is off above `squashOn` (the carry's squash) and fully on `squashRamp` below it, so the walk, the stand and every
     /// pose that keeps the body near its rest height ride the body carry exactly as before.
     nonisolated(unsafe) static var squashOn: Float = 0.99, squashRamp: Float = 0.05
+    /// wear-fit-walk-r1: a walk stride moves the head against the rigid carry (the carry's vertical stretch up to ~1.22, and ticks at squash exactly 1 where the crown is still 3-5 cm off the skin): a bow stood 13 cm over the head,
+    /// ears and a top hat 3 cm. Pieces in `stretchFollow` ride the head frame whenever the carry misses the skin by more than `stretchDeadband` (WEARFIT_STRETCH="deadband,ramp" tunes it).
+    /// The head's MEAN miss stays small while the crown is what is off (3-14 cm), so the stretch side has its own, much smaller dead band (above the rest / idle miss: 7.7 - 10 mm on every body in a 600-tick soak, MISSPROBE).
+    nonisolated(unsafe) static var stretchDeadband: Float = 0.014, stretchRamp2: Float = 0.012
     /// Captures / tests: the largest miss seen (m), and `WEARFIT_BAND="deadband,ramp"` to tune the band without a rebuild.
     nonisolated(unsafe) static var maxMiss: Float = 0
     nonisolated(unsafe) static var lastMiss: Float = 0, lastWeight: Float = 0, lastGate: Float = 0, lowestSquash: Float = 9
     private static let bandEnv: Void = {
         if let e = ProcessInfo.processInfo.environment["WEARFIT_BAND"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { deadband = v[0]; ramp = v[1] } }
+        if let e = ProcessInfo.processInfo.environment["WEARFIT_STRETCH"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { stretchDeadband = v[0]; stretchRamp2 = v[1] } }
         if let e = ProcessInfo.processInfo.environment["WEARFIT_SQUASH"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { squashOn = v[0]; squashRamp = v[1] } }
     }()
     static let minSquash: Float = 0.7, maxSquash: Float = 1.3
 
     /// The carry head and face pieces ride.
-    static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody) -> EyeMaskModel.Carry {
+    /// wear-fit-walk-r1: the pieces that ride the head frame on the STRETCH side too (a walk stride). Perching pieces and the headbands / goggles worn on top of the head, which the rigid carry floated or sank in a stride;
+    /// the hats the crown fit already seats (cowboy hat, caps, ...) and the face pieces on the eyes (monocle, glasses) keep the body carry exactly as on base.
+    nonisolated(unsafe) static var stretchFollow: Set<WearLook> = [.hairBow, .catEars, .frogEars, .tophat, .headphones, .gogglesAviator, .visorTennis, .sweatband]
+
+    static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }
         _ = bandEnv
-        let gate = smooth((squashOn - c.squash) / squashRamp)
+        let gateLow = smooth((squashOn - c.squash) / squashRamp)
+        let gate = stretch ? 1 : gateLow
         lastGate = gate; lowestSquash = min(lowestSquash, c.squash)
         if gate <= 0 { lastMiss = 0; lastWeight = 0; return c }
         let idx = body.headIndices
@@ -47,7 +57,8 @@ nonisolated enum HeadFit {
         }
         c1 /= n
         miss /= n
-        let w = smooth((miss - deadband) / ramp) * gate
+        // (the stretch side is driven by the miss alone: the carry's squash sits at exactly 1 for ticks in mid-stride while the crown is still 3-5 cm off the skin, so no squash threshold can gate it)
+        let w = max(smooth((miss - deadband) / ramp) * gateLow, stretch ? smooth((miss - stretchDeadband) / stretchRamp2) : 0)
         lastMiss = miss; lastWeight = w; maxMiss = max(maxMiss, miss)
         if w <= 0 { return c }
         // rest -> skin: rotation by the polar factor of sum (skin - c1)(rest - c0)^T
@@ -95,6 +106,17 @@ nonisolated enum HeadFit {
         }
         return r
     }
+
+    // MARK: seat offsets of head pieces authored too high
+
+    /// wear-fit-walk-r1: a head piece whose authored seat stands off the crown at rest (visible air under it from every side). Rest-space offset, carried with the head frame like `faceOverHat`
+    /// (so walk, hop and sit keep the same seat). The hair bow stood 4.7 cm over the crown (now ~0.7 cm); this lowers it onto the head.
+    nonisolated(unsafe) static var seatDrop: [WearLook: SIMD3<Float>] = {
+        var t: [WearLook: SIMD3<Float>] = [.hairBow: SIMD3(0, -0.04, 0)]
+        if let e = ProcessInfo.processInfo.environment["WEARFIT_BOW_DROP"], let v = Float(e) { t[.hairBow] = SIMD3(0, v, 0) }
+        return t
+    }()
+    static func seatOffset(_ look: WearLook) -> SIMD3<Float> { enabled ? (seatDrop[look] ?? .zero) : .zero }
 
     // MARK: face pieces worn over a brim
 
