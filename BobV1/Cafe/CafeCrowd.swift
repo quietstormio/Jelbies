@@ -32,8 +32,8 @@ nonisolated enum CafeTables {
     }
     /// The customers' tables (the ENDS table: two places facing each other, a single customer takes one).
     static func customerTables(landscape: Bool) -> [SIMD2<Float>] {
-        landscape ? [SIMD2(2.8, -2.6), SIMD2(1.0, 1.4), SIMD2(-0.4, -2.9)]
-                  : [SIMD2(2.7, -3.3), SIMD2(-1.6, -3.3)]
+        landscape ? [SIMD2(2.8, -2.6), SIMD2(-0.4, -2.9), SIMD2(1.4, 3.4)]
+                  : [SIMD2(2.7, -3.3), SIMD2(-1.2, 4.0), SIMD2(1.2, 5.4)]          // (cafe-lively-r1: the back-right table, then the front floor below the rug (staggered so each table's guests can walk out past the other). Landscape: no table at the front left, the message pill and Go home sit over it)
     }
     /// How many customers a customer table can take with this player table: 2 when BOTH ends can be reached from its entrance without ever coming within `gap` of the player's bodies
     /// (the first of a pair walks to the far end), 1 when only the near end can (a single customer sits there), 0 when neither. `stands` are the table's two stands, far end first.
@@ -71,12 +71,17 @@ nonisolated struct CafeCrowdGroup: Equatable {
     var phase: Phase
     /// Seconds of staying left (counts down once seated).
     var stay: Float
+    /// cafe-lively-r1: which pool bodies make up the group (one visit = these bodies, one table; see `CafeCrowd.pickBodies`).
+    var bodies: [Int] = []
 }
 
 nonisolated struct CafeCrowd {
     enum Event: Equatable { case enter(group: CafeCrowdGroup), leave(group: Int) }
-    static let interval: ClosedRange<Float> = 20...45, firstInterval: ClosedRange<Float> = 15...30, stay: ClosedRange<Float> = 40...90
-    static let maxGroups = 2, poolBodies = 4, pairShare: Float = 0.65
+    /// cafe-lively-r1: livelier. Groups walk in every 14...40 s (one time in five a quick follower after 8...12 s), at most three groups and five guests at a time (the pool is six bodies,
+    /// so a guest who has left is not picked again before every other body has had a visit).
+    static let interval: ClosedRange<Float> = 14...40, rushInterval: ClosedRange<Float> = 8...12, rushShare: Float = 0.2
+    static let firstInterval: ClosedRange<Float> = 8...20, stay: ClosedRange<Float> = 40...90
+    static let maxGroups = 3, poolBodies = 6, maxGuests = 5, pairShare: Float = 0.65
 
     var rng: CafeChatRNG
     var slots: Int
@@ -88,6 +93,8 @@ nonisolated struct CafeCrowd {
     private(set) var cool: Float = 0
     static let coolAfterLeave: Float = 4
     private var serial = 0
+    /// Per pool body: the serial of the visit it last had (0 = none yet). The least recently used bodies are picked first.
+    private(set) var lastUsed: [Int: Int] = [:]
     var entered = 0, left = 0
 
     init(slots: Int, capacity: [Int]? = nil, bodies: Int = CafeCrowd.poolBodies, seed: UInt64) {
@@ -102,10 +109,11 @@ nonisolated struct CafeCrowd {
 
     /// 1 or 2 groups already seated when the player arrives (fewer when there are not that many tables / bodies); the stays are partly gone already.
     mutating func seatInitial() -> [CafeCrowdGroup] {
-        let want = min(rng.chance(0.5) ? 1 : 2, slots)
+        let want = min(rng.chance(0.45) ? 1 : (rng.chance(0.85) ? 2 : 3), slots)
         var made: [CafeCrowdGroup] = []
         for _ in 0..<want {
-            guard let slot = freeSlots.first, let g = makeGroup(slot: slot, phase: .seated) else { break }
+            let free = freeSlots
+            guard !free.isEmpty, let g = makeGroup(slot: free[min(free.count - 1, Int(rng.next() * Float(free.count)))], phase: .seated) else { break }          // (any free table, not always the first)
             var h = g; h.stay = rng.range(Self.stay.lowerBound * 0.4, Self.stay.upperBound * 0.8)          // (they have been here a while)
             groups.append(h); made.append(h)
         }
@@ -113,10 +121,19 @@ nonisolated struct CafeCrowd {
     }
     private mutating func makeGroup(slot: Int, phase: CafeCrowdGroup.Phase) -> CafeCrowdGroup? {
         let size = rng.chance(Self.pairShare) ? 2 : 1
-        let fit = min(size, bodies - usedBodies, capacity.indices.contains(slot) ? capacity[slot] : 2)
+        let fit = min(size, min(bodies, Self.maxGuests) - usedBodies, capacity.indices.contains(slot) ? capacity[slot] : 2)
         guard fit >= 1 else { return nil }
         serial += 1
-        return CafeCrowdGroup(id: serial, size: fit, slot: slot, phase: phase, stay: rng.range(Self.stay.lowerBound, Self.stay.upperBound))
+        let pick = pickBodies(fit)
+        guard pick.count == fit else { serial -= 1; return nil }
+        for b in pick { lastUsed[b] = serial }
+        return CafeCrowdGroup(id: serial, size: fit, slot: slot, phase: phase, stay: rng.range(Self.stay.lowerBound, Self.stay.upperBound), bodies: pick)
+    }
+    /// The bodies for a new group: free ones, never-used first, then the longest ago. A body that has had its visit is not seated again before every other body has had one.
+    func pickBodies(_ n: Int) -> [Int] {
+        let busy = Set(groups.flatMap(\.bodies))
+        let free = (0..<bodies).filter { !busy.contains($0) }.sorted { (lastUsed[$0] ?? 0, $0) < (lastUsed[$1] ?? 0, $1) }
+        return Array(free.prefix(n))
     }
 
     /// The runtime reports: the whole group is seated (its stay starts) / the whole group is out of the door (its table and bodies are free again).
@@ -138,7 +155,7 @@ nonisolated struct CafeCrowd {
             let slot = freeSlots[min(freeSlots.count - 1, Int(rng.next() * Float(freeSlots.count)))]
             guard let g = makeGroup(slot: slot, phase: .arriving) else { return out }
             groups.append(g); entered += 1
-            nextArrival = rng.range(Self.interval.lowerBound, Self.interval.upperBound)
+            nextArrival = rng.chance(Self.rushShare) ? rng.range(Self.rushInterval.lowerBound, Self.rushInterval.upperBound) : rng.range(Self.interval.lowerBound, Self.interval.upperBound)
             out.append(.enter(group: g))
         }
         return out

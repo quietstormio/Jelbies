@@ -19,6 +19,9 @@ final class CafeCustomerTable {
     var door: SIMD2<Float> = .zero
     /// 2 = a pair may sit (both ends reachable at the keep-apart gap), 1 = one customer at the near end, 0 = unused this visit.
     var capacity = 2
+    /// cafe-lively-r1: the table is set up when its group is due and cleared when the group has left (the DiningSet is absent in between).
+    var out: Bool { table.phase != .absent && table.phase != .poofing }
+    var setUps = 0, clears = 0
     init(slot: Int, centre: SIMD2<Float>, table: DiningSet) { self.slot = slot; self.centre = centre; self.table = table }
     nonisolated deinit {}
 }
@@ -48,6 +51,14 @@ final class CafeMember {
     var warm = false, idleT: Float = 0
     var lastPos: SIMD2<Float> = .zero
     var held = false
+    /// cafe-lively-r1: the seated life (a sip now and then, a look round, a glance at the player's table): when the next one starts, whether a sip runs, and his own random stream.
+    var lifeT: Float = 0, sipping = false, sipDone = false, sipT: Float = 0, sipStartedAt: Float = 0
+    var life = CafeChatRNG()
+    var sips = 0, glances = 0, looks = 0, sipGulps = 0, sipSkips = 0
+    var mouthMin: Float = .infinity
+    var sipEndedAt: Float = -99
+    /// body-to-cup gap (world units, negative = the body is inside the cup): worst while seated at rest, worst during the current sip.
+    var gapRest: Float = .infinity, gapSip: Float = .infinity
     init(actor: JellyActor, visitor: ParkVisitor, index: Int) { self.actor = actor; self.visitor = visitor; self.index = index }
     nonisolated deinit {}
 }
@@ -149,15 +160,17 @@ extension GameCare {
         (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw) = saved
         var ends = [1, 2].map { i -> (stand: SIMD2<Float>, yaw: Float) in
             let p = table.layout.places[i]
-            return (t + p.rel + SIMD2(0, GameCare.eatCloser), p.yaw)
+            return (t + p.rel + SIMD2(sinf(p.yaw), cosf(p.yaw)) * GameCare.sipCloser, p.yaw)          // (cafe-lively-r1: a guest stands where a sip is taken from, so a sip is a lean in place, never a step)
         }
         let player = Array(book.stands.values)
         let fits = ends.allSatisfy { e in
             player.allSatisfy { simd_distance($0, e.stand) >= Self.pairMargin } && simd_distance(e.stand, book.origin) >= 2.2
-                && abs(e.stand.x) <= 4.0 && e.stand.y > -3.6 && e.stand.y < 2.2
+                && abs(e.stand.x) <= 4.0 && e.stand.y > -3.6 && e.stand.y < 6.0
+                && { let q = GameCamera.constrain(SIMD3(e.stand.x, 0, e.stand.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale); let sh = simd_distance(SIMD2(q.x, q.z), e.stand); return sh < 0.2 }()          // (cafe-lively-r1: a seat the room's own floor rules would push him off cannot take a sip: the mouth would miss the straw)
                 && !RoomCatalog.cafe.allBoxes.contains { b in abs(e.stand.x - b.centre.x) < b.halfExtents.x + 0.3 && abs(e.stand.y - b.centre.z) < b.halfExtents.z + 0.3 }
         }
         guard fits else { table.reset(); Self.crowdLog("table slot \(slot) at \(t) does not fit"); return nil }
+        table.puffs.reset()
         let door = CafeTables.door(landscape: landscape, table: t)
         ends.sort { simd_distance($0.stand, door) > simd_distance($1.stand, door) }          // (the first in takes the FAR end: the second never walks past the first)
         let ct = CafeCustomerTable(slot: slot, centre: t, table: table)
@@ -165,8 +178,35 @@ extension GameCare {
         ct.door = door
         ct.capacity = CafeTables.capacity(table: t, stands: ct.stands, door: door, bodies: player, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
         guard ct.capacity >= 1 else { table.reset(); Self.crowdLog("table slot \(slot) at \(t) has no clear way in (capacity 0)"); return nil }
+        table.reset()          // (cafe-lively-r1: the table is set up when its group is due: `crowdSetUpTable`)
         book.extraTables.append(table); book.extraFrames.append(nil)
         return ct
+    }
+
+    /// Sets a customer's table out: `quiet` = already there (full size, no puff, no sound); else it grows in over about one second, without a puff or a sound (the door bell is the cue).
+    func crowdSetUpTable(_ ct: CafeCustomerTable, quiet: Bool) {
+        guard ct.table.phase == .absent else { return }
+        let t = ct.table
+        let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
+        DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
+        AudioHub.hushTableSetup = true
+        t.timeScale = quiet ? 1 : 0.25
+        t.spawn(serving: CafePlate.emptyTable, n: 3, bobAt: SIMD2(99, 99), forcedOrigin: ct.centre)
+        if quiet { t.update(dt: 3) }
+        t.puffs.reset()
+        AudioHub.hushTableSetup = false
+        (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw) = saved
+        ct.setUps += 1
+    }
+    /// The table is cleared (cup and all) once its group is out of the door: it shrinks away over about 0.8 s.
+    func crowdClearTable(_ ct: CafeCustomerTable) {
+        guard ct.table.phase == .present || ct.table.phase == .popping else { return }
+        ct.table.timeScale = 0.5
+        AudioHub.hushTableSetup = true
+        ct.table.despawn()
+        ct.table.puffs.reset()
+        AudioHub.hushTableSetup = false
+        ct.clears += 1
     }
 
     private func crowdDiscs(for group: CafeLiveGroup?, excluding me: CafeMember?, landscape: Bool) -> [CafeRoute.Disc] {
@@ -216,6 +256,14 @@ extension GameCare {
             for (i, c) in CafeTables.customerTables(landscape: landscape).enumerated() {
                 if let t = cafeMakeCustomerTable(slot: i, at: c, landscape: landscape) { cs.tables.append(t) }
             }
+            // cafe-lively-r1: a table's seats must stay reachable when every OTHER table's seats are taken: capacities again with those bodies in the way; a table with none is dropped
+            let playerBodies = Array(book.stands.values)
+            for t in cs.tables {
+                let others = cs.tables.filter { $0 !== t }.flatMap(\.stands)
+                t.capacity = CafeTables.capacity(table: t.centre, stands: t.stands, door: t.door, bodies: playerBodies + others, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
+                if t.capacity == 0 { Self.crowdLog("table at \(t.centre) dropped: its seats are walled in when the other tables are taken") }
+            }
+            cs.tables.removeAll { $0.capacity == 0 }
             // the crowd indexes the tables that fit
             var crowd = CafeCrowd(slots: cs.tables.count, capacity: cs.tables.map(\.capacity), bodies: cs.pool.count, seed: cs.seed)
             for g in crowd.seatInitial() { cafeCrowdStart(g, seated: true, landscape: landscape) }
@@ -251,17 +299,20 @@ extension GameCare {
         let cs = cafeBook.crowd
         guard cs.tables.indices.contains(cg.slot) else { return }
         let table = cs.tables[cg.slot]
-        let free = cs.pool.filter { m in !cs.live.values.contains { $0.members.contains { $0 === m } } }
-        guard free.count >= cg.size else { return }
+        let chosen = cg.bodies.filter { cs.pool.indices.contains($0) }.map { cs.pool[$0] }
+        guard chosen.count == cg.size, chosen.allSatisfy({ m in !cs.live.values.contains { $0.members.contains { $0 === m } } }) else { Self.crowdLog("group \(cg.id): bodies \(cg.bodies) not free"); return }
         let g = CafeLiveGroup(id: cg.id, table: table, phase: seated ? .seated : .arriving)
-        for k in 0..<cg.size { let m = free[k]; m.index = cg.size == 1 ? 1 : k;          // (one customer sits at the NEAR end)
-             m.state = seated ? .seated : .waiting; m.replan = false; m.replans = 0; m.waitT = 0; m.guards = 0; m.reqWp = nil; g.members.append(m) }
+        for (k, m) in chosen.enumerated() { m.index = cg.size == 1 ? 1 : k;          // (one customer sits at the NEAR end)
+             m.state = seated ? .seated : .waiting; m.replan = false; m.replans = 0; m.waitT = 0; m.guards = 0; m.reqWp = nil
+             m.life = CafeChatRNG(seed: UInt64(cg.id) &* 7919 &+ UInt64(m.actor.id) &* 104729 &+ 11); m.lifeT = m.life.range(2, 6); m.sipping = false; m.sipDone = false; m.gapRest = .infinity; m.sipEndedAt = -99; m.sips = 0; m.glances = 0; m.looks = 0; m.sipSkips = 0
+             g.members.append(m) }
         cs.live[cg.id] = g
+        crowdSetUpTable(table, quiet: seated)
         cs.tablesUsed.append(table.slot)
         if seated {
             for m in g.members {
                 let b = m.actor.brain!
-                rehome(m.actor, at: table.stands[m.index])
+                rehome(m.actor, at: b.fixed(table.stands[m.index]))          // (where the room's own floor rules put his stand: the sip request then finds him on it)
                 b.startTurn(to: table.yaws[m.index], sim: m.actor.sim)
                 b.reserved = true; b.mealFaceYaw = table.yaws[m.index]
             }
@@ -275,17 +326,20 @@ extension GameCare {
         g.phase = .leaving
         let door = Self.crowdEntry(for: g.table.door)
         g.members.sort { simd_distance(g.table.stands[$0.index], door) < simd_distance(g.table.stands[$1.index], door) }          // (the one nearer the door first)
-        for m in g.members { m.state = .waiting; m.path = []; m.held = false; m.replan = false; m.replans = 0; m.guards = 0; m.reqWp = nil }
+        for m in g.members { m.state = .waiting; m.path = []; m.held = false; m.replan = false; m.replans = 0; m.guards = 0; m.reqWp = nil
+            if m.sipping { m.sipping = false; m.actor.brain?.onFinished = nil; m.actor.brain?.chatPoseClear() } }
+        crowdSetCups(g, quiet: true)          // (the straws rest while he walks out; the cup goes with the table)
         g.belled = false
         Self.crowdLog(String(format: "t=%.1f LEAVE group %d", cafeBook.crowd.clock, id))
     }
 
-    private func crowdSetCups(_ g: CafeLiveGroup, quiet: Bool) {
+    func crowdSetCups(_ g: CafeLiveGroup, quiet: Bool) {
         let drinks: [CafeTreatID] = [.cocoa, .latte, .juice]
-        var picks: [Int: CafeTreatID] = [:]
-        for m in g.members where m.state == .seated { picks[g.table.placeOf[m.index]] = drinks[(m.index + m.actor.id) % drinks.count] }
+        var picks: [Int: CafeTreatID] = [:], active = Set<Int>()
+        for m in g.members where m.state == .seated || (g.phase == .leaving && m.state != .out) { let pl = g.table.placeOf[m.index]; picks[pl] = drinks[(m.index + m.actor.id) % drinks.count]; if m.sipping { active.insert(pl) } }
         AudioHub.hushTableSetup = quiet
-        g.table.table.restock(serving: picks.isEmpty ? CafePlate.emptyTable : Self.guestCups(picks))
+        g.table.table.restock(serving: picks.isEmpty ? CafePlate.emptyTable : Self.guestSips(picks, active: active))
+        g.table.table.puffs.reset()
         AudioHub.hushTableSetup = false
     }
 
@@ -332,7 +386,7 @@ extension GameCare {
             switch m.state {
             case .out: continue
             case .seated:
-                if g.phase != .leaving { b.reserved = true; b.mealFaceYaw = g.table.yaws[m.index] }
+                if g.phase != .leaving { b.reserved = true; b.mealFaceYaw = g.table.yaws[m.index]; crowdSeatedLife(g, m, dt: dt) }
                 continue
             case .waiting:
                 // the follower of a pair starts about a second after the one ahead, once that one is 1.2 u on (never shoulder to shoulder); the first starts at once
@@ -481,7 +535,7 @@ extension GameCare {
                     // leaving: the last leg is the entrance, off screen: he walks all the way out, never vanishes at his seat
                     let atDoor = g.phase == .leaving && lastLeg && (d < 0.6 || (stoppedShort && d < 2.0))
                     if atDoor { m.path.removeAll(); crowdArrived(g, m, landscape: landscape); continue }
-                    if d < 0.45 || (stoppedShort && (!lastLeg || d < 0.9)) {
+                    if d < (lastLeg && g.phase == .arriving ? 0.15 : 0.45) || (stoppedShort && (!lastLeg || d < 0.9)) {          // (cafe-lively-r1: a customer walks right up to his seat: 0.45 off it he could stand half in his cup)
                         m.path.removeFirst(); m.reqWp = nil
                         if let n = m.path.first { m.reqWp = n; m.reqT = 0; b.requestNow(.goTo(n)) } else { crowdArrived(g, m, landscape: landscape) }
                     } else if m.reqWp != wp { m.reqWp = wp; m.reqT = 0; b.requestNow(.goTo(wp)) }
@@ -498,15 +552,15 @@ extension GameCare {
         }
         if g.phase == .leaving, g.members.allSatisfy({ $0.state == .out }) {
             cs.live[g.id] = nil; cs.crowd?.gone(g.id); cs.left += 1
-            crowdSetCups(g, quiet: true)
-            Self.crowdLog(String(format: "t=%.1f GONE group %d", cs.clock, g.id))
+            crowdClearTable(g.table)
+            Self.crowdLog(String(format: "t=%.1f GONE group %d bodies %@ table slot %d cleared (out=%d) restCupGap=%.3f", cs.clock, g.id, "\(g.members.map { $0.actor.id })", g.table.slot, g.table.out ? 1 : 0, g.members.map(\.gapRest).min() ?? 0))
             return
         }
         // a seated pair talks in place
-        if g.phase == .seated, g.members.count == 2, g.members.allSatisfy({ $0.state == .seated }) {
+        if g.phase == .seated, g.members.count == 2, g.members.allSatisfy({ $0.state == .seated }), !g.members.contains(where: { $0.sipping }) {          // (the talk waits while one takes a sip)
             let seats = g.members.map { m in CafeChatSeat(id: m.actor.id, brain: m.actor.brain!, sim: m.actor.sim, skinner: m.actor.skinner, stand: g.table.stands[m.index], yaw: g.table.yaws[m.index]) }
             let voices = Dictionary(uniqueKeysWithValues: g.members.map { ($0.actor.id, Self.regularVoiceCharacter($0.visitor)) })
-            tickCafeChat(seats, state: g.chat, dt: dt) { s, v in AudioHub.shared.chirp(character: voices[s.id] ?? 0, v, quiet: true) }
+            tickCafeChat(seats, state: g.chat, dt: dt, leanScale: 0) { s, v in AudioHub.shared.chirp(character: voices[s.id] ?? 0, v, quiet: true) }
         }
     }
 

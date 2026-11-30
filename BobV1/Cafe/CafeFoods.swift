@@ -157,6 +157,11 @@ nonisolated enum CafeFoodModels {
     /// Where place `i`'s cup stands (tray-local xz): on the table in front of him, toward the table's middle (an end place: just inside its near edge; the middle place: a little in front of him).
     static func cupCentre(_ L: TrayLayout, place i: Int) -> SIMD2<Float> {
         let p = L.places[i], f = SIMD2(sinf(p.yaw), cosf(p.yaw))
+        // cafe-lively-r1: at the customers' narrow tables (end places under 1.0 from the middle) the cup stood 0.48 in front of the guest, under his mouth and inside his body: it stands on the table's middle line
+        // instead (0.91 in front of him), the second guest's cup 0.26 further along the table so the two never touch
+        if abs(p.rel.x) < 1.0, abs(f.x) >= 0.5 {
+            return SIMD2(0, p.rel.y + f.y * abs(p.rel.x) / abs(f.x) + (p.rel.x > 0 ? 0.26 : 0))
+        }
         let d: Float = abs(f.x) < 0.5 ? 0.75 : max(abs(p.rel.x) - 0.40, 0.3) / abs(f.x)
         return p.rel + f * d
     }
