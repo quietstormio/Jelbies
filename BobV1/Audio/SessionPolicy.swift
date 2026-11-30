@@ -34,7 +34,7 @@ nonisolated enum SessionPolicy {
 /// scene, slewed so the change is a fade, never a step; because it only reads the scene it cannot stay muted after Go home / a trip exit / a cold launch.
 nonisolated enum HomeAmbience {
     static let fadeSeconds: Float = 1.2
-    static func target(scene: MusicScene) -> Float { scene == .cafe ? 0 : 1 }
+    static func target(scene: MusicScene) -> Float { scene == .cafe || scene == .picker || scene == .pickerOff ? 0 : 1 }
     static func slew(_ level: Float, scene: MusicScene, dt: Double) -> Float {
         let t = target(scene: scene), step = Float(dt) / fadeSeconds
         return level < t ? min(t, level + step) : max(t, level - step)

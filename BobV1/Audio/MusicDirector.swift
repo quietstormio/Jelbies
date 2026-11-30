@@ -127,6 +127,8 @@ nonisolated struct MusicDirector {
     /// The track playing for `scene` (park / cafe pick one of two at random on entering).
     private(set) var sceneTrack: SceneTrack?
     static let sceneFade = 1.2
+    /// The species picker's loop: in over 1.5 s (under the opening's underscore going out), out over 1 s.
+    static let pickerFadeIn = 1.5, pickerFadeOut = 1.0
     private(set) var cooldownLeft = 0.0
     private var calm = 0.0
     private var release = 9.0
@@ -298,10 +300,10 @@ nonisolated struct MusicDirector {
             sceneBag = []; sceneElapsed = 0
             if scene.isPlaylist { sceneTrack = nil; _ = nextSceneTrack() }
             else { sceneTrack = cands.isEmpty ? nil : cands[min(Int(rand() * Double(cands.count)), cands.count - 1)] }
-            if let t = sceneTrack { ev.append(.sceneOn(t, fade: old == .none ? Self.sceneFade : (scene.isDanceSong ? 0.06 : 0.8))) }          // (a dance song comes in at once: its prompts are on its beats) }
-            else if scene == .results { ev.append(.sceneOff(fade: 0.5)) }
+            if let t = sceneTrack { ev.append(.sceneOn(t, fade: scene == .picker ? Self.pickerFadeIn : old == .none ? Self.sceneFade : (scene.isDanceSong ? 0.06 : 0.8))) }          // (a dance song comes in at once: its prompts are on its beats) }
+            else if scene.isSilentScreen { ev.append(.sceneOff(fade: old == .picker ? Self.pickerFadeOut : 0.5)) }
             else {                                  // back in the room
-                ev.append(.sceneOff(fade: Self.sceneFade))
+                ev.append(.sceneOff(fade: old == .picker ? Self.pickerFadeOut : Self.sceneFade))          // (the picker's loop leaves in 1 s; the room theme comes in under it with its own fade)
                 started = true; dwell = 0
                 mode = Self.mode(for: input)
                 if mode == .evening { eveningIntro = true }

@@ -68,6 +68,7 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    @State private var musicTask: Task<Void, Never>?
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
@@ -207,8 +208,14 @@ struct AdoptionCenter: View {
             if step == .pick { rowSpots = GameCamera.pickRowSpots(count: JellyRoster.previewSlots); camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
             camEpoch += 1
             if !reduce { withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true } }
+            musicTask = Task { @MainActor in          // the picker's own calm loop (AudioHub.pickerMusic: fades in over 1.5 s, under the opening's underscore going out); a beat after the first frames so the hub's start never hitches them
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                AudioHub.shared.pickerMusic(true)
+            }
         }
         .onDisappear {
+            musicTask?.cancel(); AudioHub.shared.pickerMusic(false)          // (a no-op when the room has already taken the music over)
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
         }

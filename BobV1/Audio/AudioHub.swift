@@ -579,6 +579,23 @@ final class AudioHub {
         input.scene = raceScene != .none ? raceScene : townScene
     }
 
+    /// The species picker (Start/AdoptionCenter.swift): its calm loop on the same scene path the Profile uses (director -> SceneMusicEngine, so the Sound settings, mute and
+    /// level apply). `on`: starts the hub if the opening came first (it has not run yet on a new game) and fades picker_1 in. Off: only while the picker's scene is still the
+    /// current one (the room's own `setTownScene` may already have taken over, and must not be undone): the loop fades out and nothing else plays until the room sets its scene.
+    func pickerMusic(_ on: Bool) {
+        if on {
+            guard !muted else { return }
+            if !started { homeAmbience = 0 }          // (no room bed under the picker, not even for the first second)
+            start()
+            JLog.audio("picker music on (hub started=\(started))")
+            setTownScene(.picker)
+        } else {
+            guard started, townScene == .picker else { return }
+            JLog.audio("picker music off")
+            setTownScene(.pickerOff)
+        }
+    }
+
     /// Song time (seconds, as heard) of a scene track, nil while it is not playing (muted, still decoding): the Jelly Show's dance clock
     /// (contest_stage_2 on stage, studio_practice_1 in the Studio drill).
     func songTime(of t: SceneTrack) -> Double? {
@@ -673,11 +690,13 @@ final class AudioHub {
         let level = music ? musicLevelNow : settings.sfxLevel          // opening music is silent while someone else's audio plays, like the room's music
         guard level > 0.01 else { return }
         let target = min(1, volume * level * (music ? 1 : AudioMix.sfxMaster * 1.2))
+        if music { JLog.audio("opening music play \(name) target=\(String(format: "%.2f", target)) fadeIn=\(String(format: "%.2f", fadeIn))") }
         openingPlayers.play(url: u, name: name, target: target, fadeIn: fadeIn, music: music)
     }
 
     /// Fades the opening's sounds out (a skip, or the end).
     func stopOpening(fade: TimeInterval = 0.5) {
+        JLog.audio("opening stop fade=\(String(format: "%.2f", fade))")
         openingPlayers.stop(fade: fade)
     }
 
@@ -1312,7 +1331,7 @@ final class AudioHub {
         if !micSession, musicLevelNow > 0.01 {
             let wantsRoom = director.scene == .none && director.current != nil && director.gapLeft == nil
             let roomHeard = deckPlaying
-            let wantsScene = director.sceneTrack != nil && director.scene != .none && director.scene != .results
+            let wantsScene = director.sceneTrack != nil && director.scene != .none && !director.scene.isSilentScreen
             let sceneHeard = director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false
             if watchdog.update(dt: dt, shouldPlay: wantsRoom || wantsScene, isPlaying: wantsRoom ? roomHeard : sceneHeard) {
                 slog("watchdog: \(wantsRoom ? "room music" : "scene \(director.sceneTrack?.rawValue ?? "?")") not playing for \(MusicWatchdog.grace) s, restarting")
@@ -1356,7 +1375,7 @@ final class AudioHub {
         if guardCooldown > 0 { guardCooldown -= elapsed; return }
         if let i = interruptedSince, CACurrentMediaTime() - i > 25 { interruptedSince = nil }          // (an interruption whose end never came: judge again)
         guard !muted, started, active, !micSession, interruptedSince == nil, sessionRetry == nil, !pendingResume, settings.musicOn,
-              let t = director.sceneTrack, director.scene != .none, director.scene != .results, !_sceneEngineDisabled else { guardBad = 0; guardCategoryBad = 0; return }
+              let t = director.sceneTrack, director.scene != .none, !director.scene.isSilentScreen, !_sceneEngineDisabled else { guardBad = 0; guardCategoryBad = 0; return }
         refreshOtherAudio()          // (a stale "someone else is playing" is what silences the game's music for good)
         if musicLevelNow <= 0.01 { guardBad = 0; return }
         let m = musicLevelNow * duck.gain * AudioMix.music * danceGain * stormDuck * resumeFade

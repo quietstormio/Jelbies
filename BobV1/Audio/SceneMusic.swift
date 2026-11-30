@@ -20,6 +20,8 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
     case studioPractice = "studio_practice_1", contestStage = "contest_stage_2"
     /// The Profile screen's own calm loop (2026-11-22; about 88 BPM, 60 s): the whole file loops like the park / café tracks. The Studio keeps studio_practice_1 (the dance drill's beat grid is tied to it).
     case profile1 = "profile_1"
+    /// The species picker's calm loop (2026-11-30; 84 BPM, 20 bars = 57.14 s): the head is crossfaded with the material after the 20th bar, so the whole file loops with no seam.
+    case picker1 = "picker_1"
     case park1 = "park_1", park2 = "park_2", cafe1 = "cafe_1", cafe2 = "cafe_2", volley1 = "volley_1", volley2 = "volley_2"      // 2026-10-24; loops = the whole file (past a 2000-frame lead-in), seam crossfaded
 
     /// The café playlist's other tracks (2026-11-03): the whole file loops like the others.
@@ -43,7 +45,7 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
         case .town: return 655_869
         case .studioPractice: return 1_235_736
         case .contestStage: return 1_511_597
-        case .park1, .park2, .park3, .park4, .park5, .park6, .cafe1, .cafe2, .cafe3, .cafe4, .cafe5, .cafe6, .cafe7, .cafe8, .volley1, .volley2, .profile1: return 2_000
+        case .park1, .park2, .park3, .park4, .park5, .park6, .cafe1, .cafe2, .cafe3, .cafe4, .cafe5, .cafe6, .cafe7, .cafe8, .volley1, .volley2, .profile1, .picker1: return 2_000
         }
     }
     var loopEndFrame: Int {
@@ -66,6 +68,7 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
         case .volley1: return 3_308_105
         case .volley2: return 3_307_833
         case .profile1: return 2_647_058          // = the decoded length of profile_1.m4a (AVAudioFile.length), like the park / café tracks
+        case .picker1: return 2_520_006          // = the decoded length of picker_1.m4a (AVAudioFile.length)
         case .dance1, .dance2, .dance3, .dance4: return 0          // (plays once: the whole file, see SceneRender.render)
         }
     }
@@ -93,6 +96,9 @@ nonisolated enum MusicScene: Equatable, Sendable {
     case studio, show
     /// The Profile screen (BobV1/Show/ProfileScreen.swift): its own slower loop, profile_1.
     case profile
+    /// The species picker / Adoption Center (Start/AdoptionCenter.swift): its own calm loop, picker_1; the home room's ambience bed is out while it plays.
+    /// `pickerOff` = the picker was left toward a screen that has no music of its own (the main menu): silent until the room sets its scene again.
+    case picker, pickerOff
     /// The Jelly Show's dance round plays dance song `i` (0...3) once; the stage loop is out while it plays.
     case danceSong(Int)
 
@@ -104,16 +110,19 @@ nonisolated enum MusicScene: Equatable, Sendable {
         case .town: return .town
         case .studio: return .studioPractice
         case .profile: return .profile1
+        case .picker: return .picker1
         case .show: return .contestStage
         case .danceSong(let i): return SceneTrack.danceSongs[min(max(i, 0), SceneTrack.danceSongs.count - 1)]
         case .park: return .park1
         case .cafe: return .cafe1
         case .volley: return .volley1
-        case .none, .results: return nil
+        case .none, .results, .pickerOff: return nil
         }
     }
     /// A playlist scene advances at the end of each track (shuffled, no repeat until the list is through) and has a Skip; the others loop one track.
     var isPlaylist: Bool { self == .cafe || self == .park }
+    /// A screen whose music is out and no room music takes over (the results jingle, the picker left for the menu).
+    var isSilentScreen: Bool { self == .results || self == .pickerOff }
     var isDanceSong: Bool { if case .danceSong = self { return true }; return false }
     /// The candidates for a visit (the director picks one at random); one entry for the other scenes.
     var tracks: [SceneTrack] {
