@@ -21,91 +21,89 @@ nonisolated struct EarsStepCtx: Sendable {
     var n = 0, every = 1
 }
 
+/// ears-dance-r5: the owner (and the reviewer) could not see r4's 7-9 % foot lifts at phone size. The dances are now built from WHOLE-BODY motion:
+///   ground  steps that move the body 0.34 u (a quarter of the body's height) sideways / to the front on every beat, with a lean and a bob (the Show's step engine,
+///           the body travel through the step's root offset)
+///   air     real hops (the Hop trick's machinery, `gait.hop`) 0.24 u high (the Super spring's apex): one a beat, landing ON the beat, a squash on the landing
+///   turn    a full spin on the spot (`BlobBrain.startSpin`, rate set so a turn takes exactly 3 beats), facing front again at the end
 nonisolated enum EarsMove: Int, CaseIterable, Sendable {
-    case sideStep         // r2's step-touch: the body shifts onto the standing foot, left and right, a lean into it
-    case stepTouch        // step out, close, step back, close (big, to each side in turn)
-    case forwardBack      // four steps toward the front, four back
-    case march            // high-knee march on the spot, a bar's stomp with the arms up
-    case stepKick         // a big kick, a step, the other foot kicks, a step
-    case grapevine        // a travelling side step along the line and back
-    case bounce           // r2's springy steps, the arms up with the stomp on each bar's downbeat
-    case hop              // hops: every beat a stomp (arms up, a jiggle on the landing)
-    case twistStep        // big steps with the belly twisting toward the stepping foot
+    case sideRock         // rock from one side to the other every beat: 0.34 u a step, a lean into each
+    case grapevine        // travel to one side and back through the middle to the other side (a four-beat swing), 0.34 u a beat
+    case hop              // eight hops, the arms up in the air
+    case jacks            // hops with the arms up on one and down on the next (jumping jacks)
+    case spin             // two full turns, three beats each, a beat's rest after each
 
+    enum Family { case ground, air, turn }
+    var family: Family {
+        switch self { case .sideRock, .grapevine: return .ground; case .hop, .jacks: return .air; case .spin: return .turn }
+    }
     var title: String {
         switch self {
-        case .sideStep: return "side-step"; case .stepTouch: return "step-touch"; case .forwardBack: return "forward-back"; case .march: return "march"
-        case .stepKick: return "step-kick"; case .grapevine: return "grapevine"; case .bounce: return "bounce"; case .hop: return "hop"; case .twistStep: return "twist-step"
+        case .sideRock: return "side-rock"; case .grapevine: return "grapevine"
+        case .hop: return "hop"; case .jacks: return "jacks"; case .spin: return "spin"
         }
     }
     /// Every move is one 8-count phrase.
     var beats: Int { 8 }
 
-    /// Step `ctx.n` of a move that is at beat `k` (0 ..< 8): the foot, how the body travels and moves, and whether it is a stomp (arms up, a jiggle on the landing).
+    /// The sideways / front-back swing of the ground moves: the body moves this far from one beat to the next.
+    /// (The soft body follows its commanded root with about 60 % of the swing, so the commanded swing is 0.58 u for the 0.34 u the eye sees: measured by EarsAmpProbeTests.)
+    static let shift: Float = 0.58
+    static let seen: Float = 0.34
+
+    /// Step `ctx.n` of a ground move that is at beat `k` (0 ..< 8): the foot and how the body moves; the second value is a stomp (arms up, a jiggle on the landing).
+    /// The body travels by `rootD` (a target from the mark minus where it is now, so it never drifts); the feet follow the Show's step engine.
     static func spec(_ m: EarsMove, k: Int, ctx c: EarsStepCtx) -> (spec: DanceStepSpec, accent: Bool) {
         var p = DanceStepSpec()
         p.side = c.n % 2
-        let ev = Float(c.every)
+        let evs: Float = c.every >= 2 ? 1.5 : 1          // (a fast song steps every second beat: bigger steps, so it is never lazy)
         var accent = false
-        let toMark = SIMD2<Float>(-c.off.x * 0.5, -c.off.y * 0.5)
+        let half = shift / 2
+        // (the phrase's last step brings the body back to its mark)
+        let s: Float = k + c.every >= 8 ? 0 : (k / c.every) % 2 == 0 ? 1 : -1
         switch m {
-        case .sideStep:
-            let sched = ScheduledDanceStep(plant: 0, side: p.side, bar: 0, j: k, n: 8, st: c.st, prompt: false)
-            var sp = ShowDancePlan.spec(.stepTouch, step: sched, off: c.off.x, yaw: c.yaw, lively: false, final: false)
-            // r2's step-touch, a little wider (and 1.5 x for the half-time steps of a fast song)
-            sp.rootD.x = (sp.rootD.x + c.off.x) * 1.45 * (c.every >= 2 ? 1.4 : 1) - c.off.x
-            sp.peak = max(sp.peak, 0.10)
-            return (sp, false)
-        case .stepTouch:
-            // beats 0-3 to one side, 4-7 to the other: out (a big step), close (the foot comes in), back to the middle, close
-            let side: Float = k < 4 ? 1 : -1
-            let path: [Float] = [1, 1, 0, 0]
-            let tgt = side * 0.20 * path[k % 4]
-            p.rootD = SIMD2(tgt - c.off.x, -c.off.y * 0.5); p.inPlace = false
-            let step = k % 2 == 0
-            p.peak = step ? 0.12 : 0.07; p.sway = 0.14; p.bob = 0.08; p.rock = 0.3; p.lean = step ? 0.12 : 0.04
-        case .forwardBack:
-            let dir: Float = k < 4 ? 1 : -1                                 // (net zero)
-            p.rootD = SIMD2(-c.off.x * 0.5, dir * 0.10 * ev); p.inPlace = false
-            p.peak = 0.10; p.sway = 0.08; p.bob = 0.08; p.rock = 0.4
-        case .march:
+        case .sideRock:
+            // swing about the mark: +-0.17 u (0.34 u from one beat to the next; 0.68 u a step on a fast song)
+            p.rootD = SIMD2(s * half * evs - c.off.x, -c.off.y * 0.5); p.inPlace = false
+            p.peak = 0.12; p.sway = 0.16; p.bob = 0.14; p.rock = 0.3; p.lean = 0.16
             accent = k % 4 == 0
-            p.rootD = toMark
-            p.peak = 0.12; p.sway = 0.07; p.bob = 0.12; p.rock = 0.3; p.pitch = -0.08
-        case .stepKick:
-            // kick (right), step (left), kick (left), step (right): the kick swings the foot wide and high
-            let kick = k % 2 == 0
-            p.side = (k / 2) % 2 == 0 ? (kick ? 0 : 1) : (kick ? 1 : 0)
-            if c.every >= 2 { p.side = c.n % 2 }
-            accent = kick && c.every < 2
-            p.rootD = toMark
-            if kick { p.peak = 0.13; p.out = 2.4; p.sway = 0.18; p.bob = 0.09; p.rock = 0.2; p.pitch = -0.05 }
-            else { p.peak = 0.07; p.sway = 0.08; p.bob = 0.08; p.rock = 0.3 }
-            if c.every >= 2 { p.peak = 0.13; p.out = 2.2; p.sway = 0.16 }
         case .grapevine:
-            // along the line over four beats (a step a beat), back over the next four: the position after the step is a triangle wave (0.4 at the far end, back on the mark)
-            let x = Float(k + c.every) / 8
-            let tgt: Float = 0.40 * (x < 0.5 ? 2 * x : 2 * (1 - x))
+            // out to one side and back through the middle to the other side and back (a swing of four beats, travelling): the position after the step
+            let path: [Float] = [1, 0, -1, 0]
+            let tgt = path[(k / c.every) % 4] * shift
             p.rootD = SIMD2(tgt - c.off.x, -c.off.y * 0.5); p.inPlace = false
-            p.peak = 0.11; p.sway = 0.13; p.bob = 0.07; p.rock = 0.3; p.lean = k < 4 ? 0.10 : -0.10
-        case .bounce:
-            accent = k % 4 == 0                                             // (beat 1 of each bar)
-            p.rootD = toMark
-            p.peak = accent ? 0.07 : 0.09; p.sway = 0.06; p.bob = 0.14; p.rock = 0.3
-        case .hop:
-            accent = true
-            p.rootD = toMark
-            p.peak = 0.09; p.sway = 0.05; p.bob = 0.16; p.rock = 0.4
-        case .twistStep:
-            p.rootD = toMark
-            p.peak = 0.11; p.sway = 0.14; p.bob = 0.08; p.rock = 0.2; p.twist = 0.22
+            p.peak = 0.12; p.sway = 0.14; p.bob = 0.12; p.rock = 0.3; p.lean = 0.12
+        case .hop, .jacks, .spin:
+            break          // (not steps)
         }
         let e = wrapAngle(0 - c.yaw)
         p.dyaw = max(-0.5, min(0.5, e * 0.35))          // (square up to the front a little with every step)
-        if abs(p.rootD.x) > 0.004 || abs(p.rootD.y) > 0.004 || abs(p.dyaw) > 0.004 { p.inPlace = false }
-        // a quick step (a half beat) lifts less; a half-time step (a fast song) lifts a little more
-        p.peak *= max(0.75, min(1, c.st / 0.45)) * (c.every >= 2 ? 1.15 : 1)
+        p.inPlace = false
+        p.peak *= max(0.75, min(1, c.st / 0.45))
         return (p, accent)
+    }
+}
+
+/// The air moves' numbers (the hop machinery: crouch, air, land) and the beats a phrase may hop on.
+nonisolated enum EarsAir {
+    /// The apex (u) of a dance hop (a bit above the Super spring's 0.24, below the Corkscrew's 0.32) and of the ta-da hop that ends the dance.
+    static let apex: Float = 0.30, taDaApex: Float = 0.36
+    /// The air time (s) of a hop on a beat period `period`: most of the beat, never more than 0.45 s.
+    static func air(period: Double) -> Float { Float(min(period * 0.66, 0.45)) }
+    /// Seconds from `gait.hop` to the landing of a chained hop (its crouch is 0.4 of the plain 0.13 s).
+    static func lead(period: Double, crouch: Float = 0.052) -> Double { Double(crouch + air(period: period)) }
+    /// Seconds the landing keeps the gait busy (`GaitDriver` .land ends at 0.55 s).
+    static let landBusy: Double = 0.55
+    /// How many beats (1...3) a spin turn takes: its second turn starts at the phrase's 5th beat and must be over `nextLead` seconds before the next phrase's first beat (a step needs the body
+    /// free that long before its beat, a hop `lead`).
+    static func turnBeats(beatSec: Double, nextLead: Double) -> Int {
+        max(1, min(3, Int(((4 * beatSec - nextLead - 0.05) / beatSec).rounded(.down))))
+    }
+    /// The last beat (of a phrase's 8) an air phrase may still hop on when the phrase after it is not an air phrase: the landing must be over (the gait idle, the script ended)
+    /// before the next phrase's first step / spin starts. `beatSec`: seconds per beat; `lead`: seconds before the next phrase's first beat that its first launch needs the body free.
+    static func lastHop(beatSec: Double, nextLead: Double) -> Int {
+        let k = Int(((8 * beatSec - nextLead - landBusy - 0.05) / beatSec).rounded(.down))
+        return min(7, max(0, k))
     }
 }
 
@@ -124,17 +122,17 @@ nonisolated struct EarsChoreo: Sendable, Equatable {
             if b < start + m.beats { return (m, b - start) }
             start += m.beats
         }
-        let m = moves.last ?? .sideStep
+        let m = moves.last ?? .sideRock
         return (m, min(b - (beats - m.beats), m.beats - 1))
     }
 
     static let all: [EarsChoreo] = [
-        EarsChoreo(id: 0, name: "Side Slide",   moves: [.sideStep, .grapevine, .stepTouch, .bounce]),
-        EarsChoreo(id: 1, name: "Kick Line",    moves: [.march, .stepKick, .forwardBack, .hop]),
-        EarsChoreo(id: 2, name: "Party Hop",    moves: [.hop, .stepTouch, .stepKick, .bounce]),
-        EarsChoreo(id: 3, name: "Parade",       moves: [.march, .forwardBack, .grapevine, .bounce]),
-        EarsChoreo(id: 4, name: "Twist n Shout", moves: [.twistStep, .sideStep, .stepKick, .hop]),
-        EarsChoreo(id: 5, name: "Shuffle Slide", moves: [.stepTouch, .twistStep, .grapevine, .march]),
+        EarsChoreo(id: 0, name: "Rock Hop",     moves: [.sideRock, .hop, .grapevine, .jacks]),
+        EarsChoreo(id: 1, name: "Spin Cycle",   moves: [.hop, .spin, .sideRock, .jacks]),
+        EarsChoreo(id: 2, name: "Party Slide",  moves: [.grapevine, .jacks, .spin, .hop]),
+        EarsChoreo(id: 3, name: "Jumpin Jacks", moves: [.jacks, .hop, .spin, .grapevine]),
+        EarsChoreo(id: 4, name: "Boogie",       moves: [.sideRock, .spin, .hop, .grapevine]),
+        EarsChoreo(id: 5, name: "Hop n Rock",   moves: [.hop, .jacks, .sideRock, .grapevine]),
     ]
     static func named(_ i: Int) -> EarsChoreo { all[min(max(i, 0), all.count - 1)] }
 }
