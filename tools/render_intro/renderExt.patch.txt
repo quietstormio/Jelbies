@@ -1,0 +1,3 @@
+Insert before `window.clipInfo=()=>` in a COPY of the artifact HTML (never the original):
+window.renderExt=(t)=>{ if(!READY)return false; FIRSTPASS=true; const tr=t; CUR_TR=tr; const tl=tr<TH?tr:(tr<TH+HOLD?TH:tr-HOLD); TI=tr; AMP=1; HE=tr<TH+HOLD?(tr>=TH?tr-TH:-1):-1; WOB_K=AMP; scene(tl); return true; };
+render_intro.mjs uses renderAt for the first 338 frames and renderExt after.
