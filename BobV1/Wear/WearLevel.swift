@@ -249,48 +249,74 @@ nonisolated enum WearLevel {
             p.nodeNbr[j] = out.prefix(64).map { $0.1 }
             if !p.nodeNbr[j].contains(Int32(j)) { p.nodeNbr[j].append(Int32(j)) }
         }
+        p.nodeNbrOff = [Int32](repeating: 0, count: pos.count + 1); p.nodeNbrIdx = []
+        for j in 0..<pos.count { p.nodeNbrIdx.append(contentsOf: p.nodeNbr[j]); p.nodeNbrOff[j + 1] = Int32(p.nodeNbrIdx.count) }
     }
 
     /// The skin's radius (about the body axis, in the body frame) at the node's height, from its current skin point carried along the skin's slope; dilated then averaged over the
     /// node's neighbours, so the loop is a clean curve above the skin's ripple and never dips under it.
-    static func skinRadii(_ p: WearPrepared, skin: UnsafePointer<Float>, zc: Float, carry c: EyeMaskModel.Carry, M: simd_float3x3, Minv: simd_float3x3, follow: Float = 1) -> (rho: [Float], drop: [Float]) {
+    /// perf-wear-r1: the same arithmetic, in the same order, as before, but into the reusable buffers of `S` (`S.rho`, `S.drop`, valid for the first `p.nodeBind.count` entries) with the neighbours read
+    /// from the flat CSR (`nodeNbrOff` / `nodeNbrIdx`): no allocation per piece per frame.
+    static func skinRadii(into S: WearScratch, _ p: WearPrepared, skin: UnsafePointer<Float>, zc: Float, carry c: EyeMaskModel.Carry, M: simd_float3x3, Minv: simd_float3x3, follow: Float = 1) {
         let n = p.nodeBind.count
-        var raw = [Float](repeating: 0, count: n)
-        // (neck pieces) how far the skin under each node has slid down the body frame against the rigid fit: averaged over the neighbours, then dead-banded
-        var drop = [Float](repeating: 0, count: n)
-        if followY, follow > 0, p.look.slot == .neck {
-            let body = WearBody.shared
-            var dy = [Float](repeating: 0, count: n)
-            for j in 0..<n { dy[j] = (Minv * (WearBody.footPoint(p.nodeBind[j], skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot(p.nodeBind[j]).y }
-            if record { recDy = dy }
-            for j in 0..<n { var s: Float = 0; for k in p.nodeNbr[j] { s += dy[Int(k)] }; drop[j] = followDrop(s / Float(max(p.nodeNbr[j].count, 1)), az: atan2(p.nodeDir[j].x, p.nodeDir[j].y), squash: c.squash, follow: follow) }
-        }
-        for j in 0..<n {
-            let (foot, nW) = WearBody.worldWithNormal(p.nodeBind[j], skin: skin)
-            let b = Minv * (foot - c.centroid) + c.restCentroid
-            var rho = simd_length(SIMD2(b.x, b.z - zc))
-            // the radius at the node's own height and azimuth: where the skin's tangent plane at the foot meets the horizontal line there (carries the foot back
-            // along a ripple, up or down the wall AND sideways round it)
-            let nb = M.transpose * nW, d = p.nodeDir[j]
-            let nd = nb.x * d.x + nb.z * d.y
-            let t = min(max((abs(nd) - 0.15) / 0.25, 0), 1)                          // (blended in smoothly: a plane that is nearly vertical is no use)
-            if t > 0 {
-                let num = nb.x * b.x + nb.z * (b.z - zc) - nb.y * (p.nodeY0[j] + drop[j] - b.y)
-                let plane = max(-0.07, min(0.07, num / (abs(nd) > 1e-3 ? nd : 1e-3) - rho))
-                rho += t * t * (3 - 2 * t) * plane
+        S.reserve(n)
+        let raw = S.raw, drop = S.drop, dil = S.dil, out = S.rho
+        let nodeBind = p.nodeBind, nodeDir = p.nodeDir, nodeY0 = p.nodeY0, nodeRho0 = p.nodeRho0
+        let tilted = p.tilted
+        p.nodeNbrOff.withUnsafeBufferPointer { off in p.nodeNbrIdx.withUnsafeBufferPointer { idx in
+            // (neck pieces) how far the skin under each node has slid down the body frame against the rigid fit: averaged over the neighbours, then dead-banded
+            for j in 0..<n { drop[j] = 0 }
+            if followY, follow > 0, p.look.slot == .neck {
+                let body = WearBody.shared
+                let dy = S.dy
+                for j in 0..<n { dy[j] = (Minv * (WearBody.footPoint(nodeBind[j], skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot(nodeBind[j]).y }
+                if record { recDy = Array(UnsafeBufferPointer(start: dy, count: n)) }
+                for j in 0..<n {
+                    var s: Float = 0
+                    let lo = Int(off[j]), hi = Int(off[j + 1])
+                    for q in lo..<hi { s += dy[Int(idx[q])] }
+                    drop[j] = followDrop(s / Float(max(hi - lo, 1)), az: atan2(nodeDir[j].x, nodeDir[j].y), squash: c.squash, follow: follow)
+                }
             }
-            raw[j] = max(p.nodeRho0[j] - 0.06, min(p.nodeRho0[j] + 0.06, rho))          // (a ring never strays more than 6 cm from the rest skin radius: a hem on the steep underside cannot sink)
-        }
-        // what is smoothed is the CHANGE of the skin's radius from its rest value (so the rest shape is exact and a steep wall - the head - is not flared): dilated (never under any
-        // neighbour's skin) then averaged over the neighbours
-        var delta = raw
-        for j in 0..<n { delta[j] = raw[j] - p.nodeRho0[j] }
-        var dil = delta
-        // (a necklace HUGS the skin: it is only averaged, not dilated to the highest skin bump within reach - the dilation would hold it up to 2 cm off the chest while the belly squashes)
-        if !p.tilted { for j in 0..<n { var m = delta[j]; for k in p.nodeNbr[j] { m = max(m, delta[Int(k)]) }; dil[j] = m } }
-        var out = dil
-        for j in 0..<n { var s: Float = 0; for k in p.nodeNbr[j] { s += dil[Int(k)] }; out[j] = p.nodeRho0[j] + s / Float(max(p.nodeNbr[j].count, 1)) }
-        return (out, drop)
+            for j in 0..<n {
+                let (foot, nW) = WearBody.worldWithNormal(nodeBind[j], skin: skin)
+                let b = Minv * (foot - c.centroid) + c.restCentroid
+                var rho = simd_length(SIMD2(b.x, b.z - zc))
+                // the radius at the node's own height and azimuth: where the skin's tangent plane at the foot meets the horizontal line there (carries the foot back
+                // along a ripple, up or down the wall AND sideways round it)
+                let nb = M.transpose * nW, d = nodeDir[j]
+                let nd = nb.x * d.x + nb.z * d.y
+                let t = min(max((abs(nd) - 0.15) / 0.25, 0), 1)                          // (blended in smoothly: a plane that is nearly vertical is no use)
+                if t > 0 {
+                    let num = nb.x * b.x + nb.z * (b.z - zc) - nb.y * (nodeY0[j] + drop[j] - b.y)
+                    let plane = max(-0.07, min(0.07, num / (abs(nd) > 1e-3 ? nd : 1e-3) - rho))
+                    rho += t * t * (3 - 2 * t) * plane
+                }
+                raw[j] = max(nodeRho0[j] - 0.06, min(nodeRho0[j] + 0.06, rho))          // (a ring never strays more than 6 cm from the rest skin radius: a hem on the steep underside cannot sink)
+            }
+            // what is smoothed is the CHANGE of the skin's radius from its rest value (so the rest shape is exact and a steep wall - the head - is not flared): dilated (never under any
+            // neighbour's skin) then averaged over the neighbours
+            for j in 0..<n { raw[j] = raw[j] - nodeRho0[j] }          // (now `delta`)
+            // (a necklace HUGS the skin: it is only averaged, not dilated to the highest skin bump within reach - the dilation would hold it up to 2 cm off the chest while the belly squashes)
+            let src: UnsafeMutablePointer<Float>
+            if !tilted {
+                for j in 0..<n { var m = raw[j]; for q in Int(off[j])..<Int(off[j + 1]) { m = max(m, raw[Int(idx[q])]) }; dil[j] = m }
+                src = dil
+            } else { src = raw }
+            for j in 0..<n {
+                var s: Float = 0
+                let lo = Int(off[j]), hi = Int(off[j + 1])
+                for q in lo..<hi { s += src[Int(idx[q])] }
+                out[j] = nodeRho0[j] + s / Float(max(hi - lo, 1))
+            }
+        } }
+    }
+
+    /// The same, as arrays (tests / probes). Allocates; `WornSet.emit` uses the buffered form.
+    static func skinRadii(_ p: WearPrepared, skin: UnsafePointer<Float>, zc: Float, carry c: EyeMaskModel.Carry, M: simd_float3x3, Minv: simd_float3x3, follow: Float = 1) -> (rho: [Float], drop: [Float]) {
+        let S = WearScratch.shared, n = p.nodeBind.count
+        skinRadii(into: S, p, skin: skin, zc: zc, carry: c, M: M, Minv: Minv, follow: follow)
+        return (Array(UnsafeBufferPointer(start: S.rho, count: n)), Array(UnsafeBufferPointer(start: S.drop, count: n)))
     }
 
     /// The levelled world position: authored height `y`, azimuth `dir`, radius `rho` (the skin's radius there + the stand-off), through the carry.
@@ -304,4 +330,37 @@ nonisolated enum WearLevel {
 
     /// C1-smooth window: 1 at 0, 0 at and beyond `w`.
     @inline(__always) static func bump(_ d: Float, _ w: Float) -> Float { let u = min(abs(d) / w, 1); let v = 1 - u * u; return v * v }
+}
+
+/// perf-wear-r1: reusable per-frame buffers for the wear emitter (main thread only, like `WornSet.scratchQ`): grown, never shrunk, so a frame allocates nothing for them once warm.
+nonisolated final class WearScratch {
+    nonisolated(unsafe) static let shared = WearScratch()
+    private(set) var cap = 0
+    /// Per node: `raw` (then the change from rest), the dilated `dil`, the result `rho`, the neck follow `drop` and its raw slide `dy`.
+    private(set) var raw = UnsafeMutablePointer<Float>.allocate(capacity: 1), dil = UnsafeMutablePointer<Float>.allocate(capacity: 1), rho = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    private(set) var drop = UnsafeMutablePointer<Float>.allocate(capacity: 1), dy = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    /// Per part of a neck piece: how far the skin under it has dropped (valid when `partDropOn`).
+    private(set) var partDrop = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    private(set) var partCap = 0
+    typealias Xf = (c: SIMD3<Float>, R: simd_float3x3, wall: SIMD3<Float>)
+    /// Per cluster: the rigid frame a small part rides, nil until computed this piece.
+    private(set) var xf = UnsafeMutablePointer<Xf?>.allocate(capacity: 1)
+    private(set) var xfCap = 0
+    init() { cap = 1; partCap = 1; xfCap = 1 }
+    func reserve(_ n: Int) {
+        guard n > cap else { return }
+        raw.deallocate(); dil.deallocate(); rho.deallocate(); drop.deallocate(); dy.deallocate()
+        cap = max(n, cap * 2)
+        raw = .allocate(capacity: cap); dil = .allocate(capacity: cap); rho = .allocate(capacity: cap); drop = .allocate(capacity: cap); dy = .allocate(capacity: cap)
+    }
+    func reservePart(_ n: Int) {
+        guard n > partCap else { return }
+        partDrop.deallocate(); partCap = max(n, partCap * 2); partDrop = .allocate(capacity: partCap)
+    }
+    /// `count` clusters, all nil.
+    func resetXf(_ count: Int) -> UnsafeMutablePointer<Xf?> {
+        if count > xfCap { xf.deallocate(); xfCap = max(count, xfCap * 2); xf = .allocate(capacity: xfCap) }
+        xf.initialize(repeating: nil, count: count)
+        return xf
+    }
 }
