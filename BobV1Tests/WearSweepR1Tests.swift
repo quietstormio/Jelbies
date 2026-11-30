@@ -576,10 +576,10 @@ final class WearSweepR1Tests: XCTestCase {
                 let sk = skin(st.rig); let pose = st.rig.sim.bodyPose(iterations: 3)
                 let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: st.rig.sim.attractor.squash, restCentroid: st.rig.sim.restCentroid)
                 _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
-                mx = max(mx, HeadFit.lastMiss); mw = max(mw, HeadFit.lastWeight)
+                mx = max(mx, HeadFit.lastMiss); mw = max(mw, HeadFit.lastWeight); if t == 0 { HeadFit.lowestSquash = 9 }
                 if t % 10 == 0 && t < 200 { line += String(format: " [%d %.3f %.2f]", t, HeadFit.lastMiss, HeadFit.lastWeight) }
             }
-            print(line + " MAX miss=\(mx) w=\(mw)")
+            print(line + " MAX miss=\(mx) w=\(mw) minSquash=\(HeadFit.lowestSquash)")
             SocialTests.keep.removeAll()
         }
     }

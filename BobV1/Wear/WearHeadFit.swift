@@ -15,11 +15,15 @@ nonisolated enum HeadFit {
     nonisolated(unsafe) static var enabled = true
     /// Mean distance (m) between where the body carry puts the head and where the skin draws it: below `deadband` the carry is used untouched, at `deadband + ramp` the head frame is.
     nonisolated(unsafe) static var deadband: Float = 0.02, ramp: Float = 0.03
+    /// The head frame only takes over where the body is really squashed (a sit, a crouch): it is off above `squashOn` (the carry's squash) and fully on `squashRamp` below it, so the walk, the stand and every
+    /// pose that keeps the body near its rest height ride the body carry exactly as before.
+    nonisolated(unsafe) static var squashOn: Float = 0.99, squashRamp: Float = 0.05
     /// Captures / tests: the largest miss seen (m), and `WEARFIT_BAND="deadband,ramp"` to tune the band without a rebuild.
     nonisolated(unsafe) static var maxMiss: Float = 0
-    nonisolated(unsafe) static var lastMiss: Float = 0, lastWeight: Float = 0
+    nonisolated(unsafe) static var lastMiss: Float = 0, lastWeight: Float = 0, lastGate: Float = 0, lowestSquash: Float = 9
     private static let bandEnv: Void = {
         if let e = ProcessInfo.processInfo.environment["WEARFIT_BAND"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { deadband = v[0]; ramp = v[1] } }
+        if let e = ProcessInfo.processInfo.environment["WEARFIT_SQUASH"] { let v = e.split(separator: ",").compactMap { Float($0) }; if v.count == 2 { squashOn = v[0]; squashRamp = v[1] } }
     }()
     static let minSquash: Float = 0.7, maxSquash: Float = 1.3
 
@@ -27,6 +31,9 @@ nonisolated enum HeadFit {
     static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }
         _ = bandEnv
+        let gate = smooth((squashOn - c.squash) / squashRamp)
+        lastGate = gate; lowestSquash = min(lowestSquash, c.squash)
+        if gate <= 0 { lastMiss = 0; lastWeight = 0; return c }
         let idx = body.headIndices
         let n = Float(idx.count)
         // how far the body carry is from the drawn skin over the head
@@ -40,7 +47,7 @@ nonisolated enum HeadFit {
         }
         c1 /= n
         miss /= n
-        let w = smooth((miss - deadband) / ramp)
+        let w = smooth((miss - deadband) / ramp) * gate
         lastMiss = miss; lastWeight = w; maxMiss = max(maxMiss, miss)
         if w <= 0 { return c }
         // rest -> skin: rotation by the polar factor of sum (skin - c1)(rest - c0)^T
