@@ -154,19 +154,22 @@ nonisolated enum Consumables {
         container: { n, pal, fill in DiningModels.waterBottle(n: n, palette: pal, fill: fill) },
         strawColors: (srgb(0.98, 0.70, 0.78), srgb(1.0, 1.0, 1.0)))
 
+    /// Soda is bought in the Shop (Drinks tab, 8 coins; Zoomies) and sipped from the bag like the other bought drinks; only water is free (soda-paid-r1).
+    /// `benefits` is never read (the perk and the condition code only look at `stored` drinks, and water has no perk).
     static let soda = Consumable(
         id: "soda", name: "Soda", kind: .drink, eatStyle: .sip, symbol: "bubbles.and.sparkles.fill",
         palette: ConsumablePalette(primary: srgb(0.96, 0.60, 0.74), secondary: srgb(1.0, 0.84, 0.90), accent: srgb(0.86, 0.42, 0.62),
                                    detail: srgb(1.0, 0.97, 0.94)),
         benefits: [.thirst: 0.25, .happy: 0.3, .energy: 0.2],
         container: { n, pal, fill in DiningModels.sodaBottle(n: n, palette: pal, fill: fill) },
-        strawColors: (srgb(0.62, 0.84, 0.96), srgb(1.0, 1.0, 1.0)))
+        strawColors: (srgb(0.62, 0.84, 0.96), srgb(1.0, 1.0, 1.0)),
+        stored: true, perk: .zoomies, storeID: "soda")
 
     /// Menu order.
-    static let all: [Consumable] = [berries, pizza, water, soda] + storeFoods + storeDrinks
+    static let all: [Consumable] = [berries, pizza, water] + storeFoods + storeDrinks
     /// The two everyday foods with their own serving builders (berries, pizza). Like every food they are bought and fed from the bag.
     static var foods: [Consumable] { [berries, pizza] }
-    /// The FREE drinks (water, soda). The store's drinks (`storeDrinks`) are offered from the bag: `GameCare.drinkChoices`.
+    /// The FREE drinks: water only. The store's drinks (`storeDrinks`) are offered from the bag: `GameCare.drinkChoices`.
     static var drinks: [Consumable] { all.filter { $0.kind == .drink && !$0.stored } }
     /// A retired id (an old bowl / cup food in a stale save, tray or dev argument) finds its hand-held replacement (RetiredFoods).
     static func with(id: String) -> Consumable? {

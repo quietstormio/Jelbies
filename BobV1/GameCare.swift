@@ -395,9 +395,9 @@ final class GameCare {
     // Target Jelly: every care action takes `jelly:` (default 0 = Bob). Phase A drives Jelly 0 only; phase B routes the id to that Jelly's brain / needs / tray place.
     func feed(jelly: Int? = nil) { feed(selectedFoodID, jelly: jelly) }
     func water(jelly: Int? = nil) { drink(drinkIsAvailable(selectedDrinkID) ? selectedDrinkID : Consumables.water.id, jelly: jelly) }
-    /// Water and soda are free; a bought drink needs one in the bag.
+    /// Water is free; a bought drink (soda too) needs one in the bag.
     func drinkIsAvailable(_ id: String) -> Bool { Consumables.with(id: id).map { $0.kind == .drink && (!$0.stored || store.count(food: $0.id) > 0) } ?? false }
-    /// What the care menu's drink picker offers: water, soda and every drink the player owns.
+    /// What the care menu's drink picker offers: water and every bought drink (soda too) the player owns.
     var drinkChoices: [Consumable] { Consumables.drinks + Consumables.storeDrinks.filter { drinkIsAvailable($0.id) } }
     /// Picker entry points: pop the tray in with the chosen consumable (ignored while a tray is out).
     /// `jelly: nil` = nobody singled out: with several Jellies a GROUP serving (like `drink`).

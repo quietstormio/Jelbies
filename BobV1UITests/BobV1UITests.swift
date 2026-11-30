@@ -234,7 +234,7 @@ final class BobV1UITests: XCTestCase {
     @MainActor
     func testCareMenuFeedWaterCall() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-StoreSeed", "1"]          // a bag with foods: the Feed row lists only what is owned
+        app.launchArguments += ["-StoreSeed", "2"]          // a bag with foods and bought drinks: the Feed / Drink rows list only what is owned (soda is bought: none here)
         app.launch()
         let menu = app.buttons["care-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 20))
@@ -254,12 +254,13 @@ final class BobV1UITests: XCTestCase {
             b.tap()
             waitFor("exists == false", b, 10, "menu collapses after choosing")
         }
-        /// With 2+ drinks, Water unfolds a drink picker (water, soda); choosing one starts it and collapses the menu.
+        /// With 2+ drinks (water and the bought ones), Water unfolds a drink picker; choosing one starts it and collapses the menu. Soda is bought: not listed until owned.
         func chooseWater() {
             water.tap()
-            let waterPick = app.buttons["care-drink-water"], sodaPick = app.buttons["care-drink-soda"]
+            let waterPick = app.buttons["care-drink-water"], bobaPick = app.buttons["care-drink-boba"]
             XCTAssertTrue(waterPick.waitForExistence(timeout: 10), "Water unfolds the drink picker once there are 2+ drinks")
-            XCTAssertTrue(sodaPick.exists)
+            XCTAssertTrue(bobaPick.exists)
+            XCTAssertFalse(app.buttons["care-drink-soda"].exists, "soda is bought: not offered until the player owns one")
             choose(waterPick)
             waitFor("exists == false", water, 10, "menu collapses after choosing a drink")
         }

@@ -87,6 +87,6 @@ extension Consumables {
     static let cocoa = drink("cocoa", "Hot cocoa", symbol: "mug.fill", pal((0.42, 0.22, 0.14), (0.52, 0.30, 0.20), (0.99, 0.80, 0.86), (1.0, 0.97, 0.96)),
                              straw: (srgb(0.98, 0.70, 0.78), srgb(1, 1, 1)), perk: .bedtime, cond: [.cute: 0.10, .sweet: 0.06])
 
-    /// The bought drinks (kept in the bag, offered in the care menu's drink picker next to water and soda).
-    static let storeDrinks: [Consumable] = [boba, smoothie, lemonade, cocoa]
+    /// The bought drinks (kept in the bag, offered in the care menu's drink picker next to water).
+    static let storeDrinks: [Consumable] = [soda, boba, smoothie, lemonade, cocoa]
 }

@@ -21,6 +21,7 @@ extension StoreCatalog {
         StoreItem(id: "cakeslice", name: "Strawberry cake", kind: .treat, price: 14, perk: .cozy, description: "Sweet and soft. Stays happy longer for 4 hours.", symbol: "birthday.cake.fill", food: "cakeslice"),
         StoreItem(id: "cupcake", name: "Frosted cupcake", kind: .treat, price: 12, perk: .bouncy, description: "Sprinkles! More bouncing for an hour.", symbol: "birthday.cake.fill", food: "cupcake"),
         // drinks (sipped through a straw: thirst, like water, plus a perk)
+        StoreItem(id: "soda", name: "Soda", kind: .drink, price: 8, perk: .zoomies, description: "Fizzy pop. A burst of zoomies!", symbol: "bubbles.and.sparkles.fill", food: "soda"),
         StoreItem(id: "boba", name: "Boba milk tea", kind: .drink, price: 14, perk: .social, description: "Chewy pearls and a big sip. Plays with the others more for an hour.", symbol: "cup.and.saucer.fill", food: "boba"),
         StoreItem(id: "smoothie", name: "Berry smoothie", kind: .drink, price: 12, perk: .fullBelly, description: "Thick and fruity. Hunger falls slower for 4 hours.", symbol: "cup.and.saucer.fill", food: "smoothie"),
         StoreItem(id: "lemonade", name: "Pink lemonade", kind: .drink, price: 11, perk: .bouncy, description: "Fizzy-fresh and zingy. More bouncing for an hour.", symbol: "cup.and.saucer.fill", food: "lemonade"),

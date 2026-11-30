@@ -1192,7 +1192,7 @@ struct GameScreen: View {
             case "feed": care.feed()
             case "water": care.water()
             case "feed:pizza": care.feed("pizza")
-            case "drink:soda": care.drink("soda")
+            case "drink:soda": if care.store.count("soda") == 0 { care.store.grant("soda") }; care.drink("soda")          // soda is bought now: a capture grants one first
             case "feed:berries": care.feed("berries")
             case _ where FoodCaptureArgs.feedID(a) != nil: care.feed(FoodCaptureArgs.feedID(a) ?? "")          // -GameAction feed:<food id> (capture aid; the bag needs one for a store food: -FoodSeed 1)
             case "drink:water": care.drink("water")
@@ -1555,7 +1555,7 @@ struct CareMenu: View {
 
     /// The rows' natural size (they scroll when the screen is too short).
     @State private var careNatural: CGSize?
-    /// Which picker is unfolded under its row: Feed (every food in the bag, one scrolling row) and Drink (water, soda, bought drinks, one scrolling row).
+    /// Which picker is unfolded under its row: Feed (every food in the bag, one scrolling row) and Drink (water, bought drinks (soda too), one scrolling row).
     @State private var picker: ConsumableKind?
     /// The width the unfolded picker row wants (it scrolls sideways when the screen is narrower).
     @State private var pickerWidth: CGFloat = 0
@@ -1640,12 +1640,12 @@ struct CareMenu: View {
         let id: String
         let name: String
         let art: AnyView
-        let count: Int?          // nil = unlimited (water, soda)
+        let count: Int?          // nil = unlimited (water)
         let ident: String
         let run: () -> Void
         var out: Bool { count == 0 }
     }
-    /// Feed: every food in the bag in shop order (foods, then treats), owned foods only. Drink: water, soda, then the bought drinks.
+    /// Feed: every food in the bag in shop order (foods, then treats), owned foods only. Drink: water, then the bought drinks (soda too).
     private func pickEntries(_ kind: ConsumableKind) -> [PickEntry] {
         let jelly = care.singledOutForFood
         let artSize: CGFloat = HUDLayout.isPad ? 72 : 50          // iPad: bigger picture cards
