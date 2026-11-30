@@ -17,9 +17,9 @@ nonisolated struct DanceArms: Sendable, Equatable {
     var el: [Float], sa: [Float], out: Float
     /// Both arms up (the idle cheer's shape).
     static let up = DanceArms(el: [0.95, 0.95], sa: [0.10, 0.10], out: 0.07)
-    /// A clap overhead (seen from the front the arms are up and together) and the clap opened out to the sides: the arms swing between the two on the beat.
-    static let clap = DanceArms(el: [1.1, 1.1], sa: [0.10, 0.10], out: -0.02)
-    static let clapOpen = DanceArms(el: [0.40, 0.40], sa: [0.10, 0.10], out: 0.10)
+    /// The clap: the arms pump from out at the sides (up, as the cheer's) to down at the belly on the beat (from the front a clap overhead is lost, the stubs are short).
+    static let clap = DanceArms(el: [0.95, 0.95], sa: [0.10, 0.10], out: 0.07)
+    static let clapOpen = DanceArms(el: [-0.05, -0.05], sa: [0.10, 0.10], out: 0.0)
     /// One arm up and out (a point at the ceiling), the other down; `side` 0 / 1 is the arm that points.
     static func point(_ side: Int) -> DanceArms {
         var a = DanceArms(el: [-0.05, -0.05], sa: [0.10, 0.10], out: 0.07)
