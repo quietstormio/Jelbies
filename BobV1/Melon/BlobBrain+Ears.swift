@@ -236,6 +236,8 @@ final class EarsReactor {
     private(set) var skips: [(Int, Int)] = []
     /// Events (a foot's plant, a hop's landing, a spin's start) each dancer has had in the routine now / last: tests compare them with what the dance has.
     private(set) var events: [Int: Int] = [:]
+    /// The one shared landing sound of an air move: when it last played, and when a very loud bang was last heard (no sound for 3 s after it).
+    private var hopSoundAt: Double = -10, loudAt: Double = -10
     private var anims: [Int: (anim: Anim, t: Float)] = [:]
     private var hurrying: Set<Int> = []
     private var whistleComeAt: Double?
@@ -334,6 +336,7 @@ final class EarsReactor {
         case .heard(.catMeow), .heard(.babyCry):
             for j in react { start(.curious, j) }
         case .bang(let level):
+            if level >= EarsTuning.veryLoud { loudAt = now }
             for j in react { start(.startle(level: level), j) }
             for j in asleep {
                 if level >= SleepTuning.earsWakeLevel { j.brain.sleepWake(groggy: true, fast: true, slow: true); start(.startle(level: level), j); note("bang woke \(j.id)") }
@@ -541,7 +544,14 @@ final class EarsReactor {
         defer { steppers[j.id] = sr }
         // a landing (logged against the beat grid)
         let ph = b.gait.phase
-        if sr.lastPhase != .land, ph == .land, case .hopPlay = b.script { plantLog(id: j.id, side: -1, now: now) }
+        if sr.lastPhase != .land, ph == .land, case .hopPlay = b.script {
+            plantLog(id: j.id, side: -1, now: now)
+            // ONE soft landing sound for the whole row on each beat (the first dancer down plays it), a little louder for the ta-da; none while the music is very loud
+            if now - hopSoundAt > 0.15, now - loudAt > 3 {
+                hopSoundAt = now
+                AudioHub.shared.play(.jump, jelly: b.steerID, x: b.px, volume: sr.next >= cycle.steps ? 0.4 : 0.25)
+            }
+        }
         sr.lastPhase = ph
         // a foot's plant (also the last step's, after the next beat's move has stopped the stepping)
         if sr.wasSwinging, !b.feet.swinging { plantLog(id: j.id, side: b.feet.side, now: now) }
@@ -773,7 +783,6 @@ extension BlobBrain {
     /// crouch) so a hop started in the landing of the last one goes on at once. Always on the spot (take-off and landing at the body's centre). The shared hop numbers are set here and
     /// put back by the reactor (`resetAir`).
     func earsHop(_ sim: SoftBody, apex: Float, air: Float) {
-        AudioHub.shared.play(.jump, jelly: steerID, x: px, volume: 0.4)
         sim.targets = []; beanHold = 0; feetInit = false; feet.reset(); stepLive = false
         gait.wander = false
         gait.facingYaw = yaw
