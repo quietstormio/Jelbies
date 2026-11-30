@@ -633,7 +633,7 @@ final class WearSweepR1Tests: XCTestCase {
                     guard let b = WearBody.shared.bind(q) else { continue }
                     let sw = sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }
                     let cw = c.world(q)
-                    let hc = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                    let hc = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared, stretch: true) }
                     line += " | \(n) d=\(cw - sw) head d=\(hc.world(q) - sw)"
                 }
                 print(line)
@@ -642,6 +642,51 @@ final class WearSweepR1Tests: XCTestCase {
         }
     }
 
+
+    /// wear-fit-walk-r1: per-tick walk probe. WEARWALK_DIR, WEARWALK_ITEMS=a,b, WEARWALK_BODIES=0,2, WEARWALK_MOTIONS=walk,hop. Prints seat_min / pen / the head-top carry-vs-skin offset each tick, saves rest + worst-seat + key frames.
+    func testWalkProbe() throws {
+        guard let d = env("WEARWALK_DIR") else { throw XCTSkip("WEARWALK_DIR not set") }
+        let looks = (env("WEARWALK_ITEMS") ?? "hairBow").split(separator: ",").compactMap { WearLook(rawValue: String($0)) }
+        let bs = env("WEARWALK_BODIES")?.split(separator: ",").compactMap { Int($0) } ?? [0]
+        let motions = (env("WEARWALK_MOTIONS") ?? "walk").split(separator: ",").compactMap { Motion(rawValue: String($0)) }
+        let ex = Float(env("WEARSWEEP_EXTRA") ?? "") ?? 0
+        for id in bs { for look in looks {
+            let tag = "\(look.rawValue)_\(Self.bodyNames[id])"
+            let st0 = makeStage(id, [look.slot: look])
+            let m0 = measure(st0)
+            print("WP \(tag) rest seatMin=\(m0.seatMin) pen=\(m0.penAbs) owner=\(m0.penOwner)")
+            for (n, y) in [("front", Float(0)), ("34", 0.65)] { try save(try orbitShot(st0, yaw: y, extra: ex), "\(d)/\(tag)_rest_\(n).png") }
+            SocialTests.keep.removeAll()
+            for mo in motions {
+                let st = makeStage(id, [look.slot: look]); let r = st.rig
+                start(mo, st)
+                var worst: Float = -1, worstT = -1, lifts: [Float] = [], bestKey = false, worstPen: Float = 0
+                for t in 0..<(mo == .walk ? 260 : 420) {
+                    step(st)
+                    lifts.append(max(r.footBottom(0), r.footBottom(1)) - r.sim.floorY)
+                    guard t > 8, t % (Int(env("WEARWALK_STEP") ?? "") ?? 1) == 0 else { continue }
+                    let mm = measure(st)
+                    let sk = skin(r); let pose = r.sim.bodyPose(iterations: 3)
+                    let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: r.sim.attractor.squash, restCentroid: r.sim.restCentroid)
+                    var dv = SIMD3<Float>.zero
+                    if let b = WearBody.shared.bind(SIMD3(0, 1.30, 0.05)) { let sw = sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }; dv = c.world(SIMD3(0, 1.30, 0.05)) - sw }
+                    let hc = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared, stretch: true) }
+                    _ = hc
+                    print("WP \(tag) \(mo.rawValue) t=\(t) seatMin=\(mm.seatMin) pen=\(mm.penAbs)(\(mm.penOwner)) squash=\(c.squash) crownCarryMinusSkin=\(dv) miss=\(HeadFit.lastMiss) w=\(HeadFit.lastWeight) gate=\(HeadFit.lastGate)")
+                    if mm.seatMin > worst { worst = mm.seatMin; worstT = t
+                        try save(try orbitShot(st, yaw: 0, extra: ex), "\(d)/\(tag)_\(mo.rawValue)_worst_front.png")
+                        try save(try orbitShot(st, yaw: 0.65, extra: ex), "\(d)/\(tag)_\(mo.rawValue)_worst_34.png") }
+                    if mm.penAbs > worstPen + 1e-4 { worstPen = mm.penAbs
+                        try save(try orbitShot(st, yaw: 0, extra: ex), "\(d)/\(tag)_\(mo.rawValue)_worstpen_front.png")
+                        try save(try orbitShot(st, yaw: 0.65, extra: ex), "\(d)/\(tag)_\(mo.rawValue)_worstpen_34.png")
+                        print("WP \(tag) \(mo.rawValue) WORSTPEN t=\(t) pen=\(mm.penAbs) owner=\(mm.penOwner)") }
+                    _ = bestKey; bestKey = true
+                }
+                print("WP \(tag) \(mo.rawValue) WORST seatMin=\(worst) at t=\(worstT)")
+                SocialTests.keep.removeAll()
+            }
+        } }
+    }
 
     /// wear-fit-head-r1: the largest carry-vs-skin miss over a long rest soak (every body), and the miss / blend weight through a super spring and a hop.
     func testHeadMissProbe() throws {
@@ -653,7 +698,7 @@ final class WearSweepR1Tests: XCTestCase {
                 step(st)
                 let sk = skin(st.rig); let pose = st.rig.sim.bodyPose(iterations: 3)
                 let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: st.rig.sim.attractor.squash, restCentroid: st.rig.sim.restCentroid)
-                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared, stretch: true) }
                 mx = max(mx, HeadFit.lastMiss)
             }
             print("MISSPROBE rest body=\(body) maxMiss=\(mx)")
@@ -668,7 +713,7 @@ final class WearSweepR1Tests: XCTestCase {
                 step(st)
                 let sk = skin(st.rig); let pose = st.rig.sim.bodyPose(iterations: 3)
                 let c = EyeMaskModel.Carry(centroid: pose.centroid, rotation: pose.rotation, squash: st.rig.sim.attractor.squash, restCentroid: st.rig.sim.restCentroid)
-                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared) }
+                _ = sk.withUnsafeBufferPointer { HeadFit.carry(c, skin: $0.baseAddress!, body: WearBody.shared, stretch: true) }
                 mx = max(mx, HeadFit.lastMiss); mw = max(mw, HeadFit.lastWeight); if t == 0 { HeadFit.lowestSquash = 9 }
                 if t % 10 == 0 && t < 200 { line += String(format: " [%d %.3f %.2f]", t, HeadFit.lastMiss, HeadFit.lastWeight) }
             }

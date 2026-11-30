@@ -211,7 +211,7 @@ final class WearBandTests: XCTestCase {
                         let verts = f.opaque.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
                         guard verts.count >= p.rest.count, let c0 = s.slot(0)?.carry else { continue }
                         // a head piece (the sweatband) rides the head frame fitted to the skin (HeadFit), so its loop stays level in THAT frame, not the whole-body carry's (wear-fit-head-r1)
-                        let c = l.slot == .head ? sk.withUnsafeBufferPointer { HeadFit.carry(c0, skin: $0.baseAddress!, body: WearBody.shared) } : c0
+                        let c = l.slot == .head ? sk.withUnsafeBufferPointer { HeadFit.carry(c0, skin: $0.baseAddress!, body: WearBody.shared, stretch: HeadFit.stretchFollow.contains(l)) } : c0
                         let sxz = 1 / c.squash.squareRoot()
                         let Minv = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * simd_float3x3(c.rotation).transpose
                         var w = res[l] ?? Worst()

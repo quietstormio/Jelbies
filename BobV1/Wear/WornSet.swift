@@ -295,7 +295,7 @@ final class WornSet {
     /// One rest-anchored piece (rigid + surface-bound + swinging parts) at `scale` about its pivot.
     static func emit(_ p: WearPrepared, into m: inout RoomMesh, slot s: Slot, skin: UnsafePointer<Float>?, limbs: WearLimbs? = nil, scale: Float, time: Float) {
         // face and head pieces ride the HEAD frame fitted to the drawn skin (WearHeadFit), every other slot the body carry
-        let c = (p.look.slot == .head || p.look.slot == .face) ? HeadFit.carry(s.carry, skin: skin, body: WearBody.shared) : s.carry
+        let c = (p.look.slot == .head || p.look.slot == .face) ? HeadFit.carry(s.carry, skin: skin, body: WearBody.shared, stretch: HeadFit.stretchFollow.contains(p.look)) : s.carry
         if WearLevel.record { WearLevel.recBulge = [Float](repeating: 0, count: p.rest.count); WearLevel.recRaw = WearLevel.recBulge }
         let R = simd_float3x3(c.rotation)
         let sxz = 1 / c.squash.squareRoot()
@@ -309,7 +309,7 @@ final class WornSet {
         let swing = s.swing
         var lift: Float = 0, widen: Float = 1, seat: Float = 0
         if p.crownEnclosing, let skin { (lift, widen, seat) = CrownFit.fit(p, carry: c, skin: skin, body: WearBody.shared) }
-        let faceOff = p.look.slot == .face ? HeadFit.faceOverHat(p.look, hat: s.items[.head]?.look, hatScale: s.items[.head]?.scale ?? 0) : SIMD3<Float>.zero
+        let faceOff = p.look.slot == .face ? HeadFit.faceOverHat(p.look, hat: s.items[.head]?.look, hatScale: s.items[.head]?.scale ?? 0) : HeadFit.seatOffset(p.look)
         let faceOffW = M * faceOff                                                     // (the bound strap is carried the same way: the whole piece moves up onto the hat)
         let mats = p.mat
         let lvOn = skin != nil && WearLevel.enabled && p.levelPiece && p.level.count == p.rest.count
