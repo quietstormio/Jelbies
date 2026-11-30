@@ -15,6 +15,7 @@ struct TutorialWorld: Equatable {
     var menuOpen = false          // the care menu (heart) is open
     var townOpen = false          // the Go out screens
     var focusActive = false       // the cuddle close-up
+    var focusLeaving = false      // "Let them go" was pressed: the camera is still easing out (the step is already done: the next card must not wait for the glide)
     var hearts = false            // hearts are floating (a rub works)
     var hungry = false            // the Jelmiko wants food (the food bubble is due)
     var trayOut = false           // a meal is on
@@ -88,7 +89,7 @@ final class Tutorial {
         TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got it", place: .top, wait: .button),
         // the Go out screens close here: the walkthrough ends in the room
         TutorialStep(id: "bag.show", chapter: 3, kind: .spot, title: "This is your Bag.", text: "Your food, clothes and toys are inside.", button: "Next", target: "bag", wait: .button, missing: .advance),
-        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "You're all set!", text: "Play games to earn JellyCoins, then spend them in the Shop.", button: "Get started", place: .top, wait: .button),
+        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Your journey starts now!", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's go!", place: .top, wait: .button),
     ]
 
     /// The first-hungry reminder: heart, Feed, then the food (or, with an empty bag, the way to the Shop).
@@ -137,7 +138,9 @@ final class Tutorial {
     @ObservationIgnored private var sawMenuClosed = false
     @ObservationIgnored private var lastBeat = 0
     /// Seconds a step stays before the next one may take over (a card never flashes past), and how long a missing control is waited for.
-    static let minDwell: TimeInterval = 0.7
+    static let minDwell: TimeInterval = 0.4
+    /// How often the walkthrough looks at the world (the next card follows an action within this plus nothing else, once `minDwell` has passed).
+    static let tickInterval: TimeInterval = 0.1
     static let missingWait: TimeInterval = 6
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored var worldProvider: (() -> TutorialWorld)?
@@ -259,7 +262,7 @@ final class Tutorial {
         case .menuClosed: return !world.menuOpen
         case .townOpen: return world.townOpen
         case .focusOpen: return world.focusActive
-        case .focusClosed: return !world.focusActive
+        case .focusClosed: return !world.focusActive || world.focusLeaving
         case .hearts: return world.hearts
         case .trayOut: return world.trayOut
         case .target(let t): return world.targets.contains(t)
@@ -269,7 +272,7 @@ final class Tutorial {
 
     /// Reads the world and moves on when the step's wait is true. One step per call, never before `minDwell`.
     func tick(world w: TutorialWorld) {
-        if DevArgs.enabled, w != world { NSLog("[tut] step=%@ menu=%d town=%d focus=%d hearts=%d targets=%@", step?.id ?? "-", w.menuOpen ? 1 : 0, w.townOpen ? 1 : 0, w.focusActive ? 1 : 0, w.hearts ? 1 : 0, w.targets.sorted().joined(separator: ",")) }
+        if DevArgs.enabled, w != world { NSLog("[tut] step=%@ menu=%d town=%d focus=%d leaving=%d hearts=%d targets=%@", step?.id ?? "-", w.menuOpen ? 1 : 0, w.townOpen ? 1 : 0, w.focusActive ? 1 : 0, w.focusLeaving ? 1 : 0, w.hearts ? 1 : 0, w.targets.sorted().joined(separator: ",")) }
         world = w
         guard let s = step else { maybeStartHungry(world: w); return }
         if paused { return }          // another screen has the game: nothing moves, nothing shows
@@ -278,6 +281,16 @@ final class Tutorial {
         if w.menuOpen { sawMenuOpen = true } else { sawMenuClosed = true }
         guard t.timeIntervalSince(stepStart) >= Self.minDwell else { return }
         if s.wait == .menuClosed, !sawMenuOpen { return }
+        // the action is done: the next card comes at once, even when the control it was about has already left the screen (the Let go button goes the moment it is tapped; waiting for it
+        // to "come back" held the card for the whole missing-control wait: the 6 s stall after "Let <name> go")
+        if Self.satisfied(s.wait, w) {
+            missingSince = nil
+            if s.id == "hungry.feed" {          // the bag decides what comes next
+                steps.append(w.targets.contains("food") ? Self.hungryFood : Self.hungryNoFood)
+            }
+            advance()
+            return
+        }
         // a control the step points at that is not on screen: wait a little, then move on (or go back to the step that shows it)
         if let target = s.target, s.kind == .spot, target != "jelmiko", !w.targets.contains(target) {
             if missingSince == nil { missingSince = t }
@@ -290,12 +303,6 @@ final class Tutorial {
             return
         }
         missingSince = nil
-        if Self.satisfied(s.wait, w) {
-            if s.id == "hungry.feed" {          // the bag decides what comes next
-                steps.append(w.targets.contains("food") ? Self.hungryFood : Self.hungryNoFood)
-            }
-            advance()
-        }
     }
 
     // MARK: the first-hungry reminder
@@ -316,7 +323,7 @@ final class Tutorial {
         loop?.cancel()
         loop = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 200_000_000)
+                try? await Task.sleep(nanoseconds: UInt64(Self.tickInterval * 1_000_000_000))
                 guard let self, self.active else { return }
                 if let w = self.worldProvider?() { self.tick(world: w) }
             }

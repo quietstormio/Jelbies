@@ -1308,6 +1308,7 @@ struct GameScreen: View {
             var w = TutorialWorld()
             w.townOpen = TutorialSignals.shared.townOpen
             w.focusActive = care.focus.isActive
+            w.focusLeaving = care.focus.phase == .leaving
             w.hearts = !(care.touchPlay?.hearts.isEmpty ?? true)
             w.hungry = care.needs.wantedNeed == .hunger
             w.trayOut = care.trayOut
