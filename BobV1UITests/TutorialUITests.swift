@@ -150,7 +150,7 @@ final class TutorialUITests: XCTestCase {
         waitText("Tap Go out.")
         shot("09_goout")
         tapEl("go-out")
-        waitText("Shop, races, the park and more.", timeout: 20)
+        waitText("Games earn you JellyCoins.", timeout: 20)
         XCTAssertTrue(el("town-screen").exists)
         shot("10_town_card")
         tapEl("tutorial-button")

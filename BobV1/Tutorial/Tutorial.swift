@@ -85,7 +85,10 @@ final class Tutorial {
         TutorialStep(id: "care.menu", chapter: 2, kind: .spot, title: "Care, dress-up and more are in here.", text: "Tap the heart to close.", target: "care", pinned: true, wait: .menuClosed),
         // 3 Go out
         TutorialStep(id: "out.go", chapter: 3, kind: .spot, title: "Tap Go out.", text: "Visit the town.", target: "goout", beside: true, wait: .townOpen),
-        TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Shop, races, the park and more.", text: "Each one shows you how the first time.", button: "Got it", place: .top, wait: .button),
+        TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got it", place: .top, wait: .button),
+        // the Go out screens close here: the walkthrough ends in the room
+        TutorialStep(id: "bag.show", chapter: 3, kind: .spot, title: "This is your Bag.", text: "Your food, clothes and toys are inside.", button: "Next", target: "bag", wait: .button, missing: .advance),
+        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "You're all set!", text: "Play games to earn JellyCoins, then spend them in the Shop.", button: "Get started", place: .top, wait: .button),
     ]
 
     /// The first-hungry reminder: heart, Feed, then the food (or, with an empty bag, the way to the Shop).
@@ -107,7 +110,7 @@ final class Tutorial {
         CoachRow(symbol: "heart.fill", color: 0xA8405F, text: "Cuddle them."),
         CoachRow(symbol: "soccerball", color: 0x5DBB6A, text: "Play with toys."),
         CoachRow(symbol: "moon.zzz.fill", color: 0x8E7CE0, text: "Let them sleep."),
-        CoachRow(symbol: "coin", color: 0xE8B83A, text: "Earn JellyCoins."),
+        CoachRow(symbol: "coin", color: 0xE8B83A, text: "Earn JellyCoins in games."),
     ]
 
     // MARK: state
@@ -139,6 +142,8 @@ final class Tutorial {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored var worldProvider: (() -> TutorialWorld)?
     @ObservationIgnored var onChange: (() -> Void)?
+    /// The last card is up: the room throws its confetti (set by the game screen).
+    @ObservationIgnored var onFinale: (() -> Void)?
 
     var step: TutorialStep? { active && steps.indices.contains(index) ? steps[index] : nil }
     /// The step is waiting out of sight: another screen has the game (a race, a show, the Park, Settings) or the Go out screens are up while the step is about the home room.
@@ -203,11 +208,13 @@ final class Tutorial {
     private func go(to i: Int) {
         index = i; serial += 1; stepStart = now(); missingSince = nil; sawMenuOpen = false; sawMenuClosed = false
         if DevArgs.enabled { NSLog("[tut] -> %@", steps.indices.contains(i) ? steps[i].id : "-") }
+        if step?.id == "finale" { onFinale?() }          // confetti over the room, then the Get started card
         if step?.id == "out.town", !replay { TipBook.shared.markSeen("town") }          // this card already says what the "Where to?" tip says
         if let s = step, !replay, !isHint, s.chapter > furthestChapter { defaults.set(s.chapter, forKey: Self.chapterKey) }
     }
 
     private func advance() {
+        if step?.id == "out.town" { TutorialSignals.shared.closeTown += 1 }          // the walkthrough never ends on the Go out screens: back to the room
         if index + 1 < steps.count { go(to: index + 1) } else { finish(completed: true) }
     }
 

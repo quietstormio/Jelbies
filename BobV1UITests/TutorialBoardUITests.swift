@@ -49,6 +49,14 @@ final class TutorialBoardUITests: XCTestCase {
         XCTAssertTrue(el("trick-tutorial").exists, "Pick a move never showed"); shot("\(n)_pickamove")
     }
 
+    /// Capture aid (11-29 pinned walkthrough): the step in TUT_STEP, pictured in TUT_CONFIG's orientation.
+    func testPinnedWalkthroughStep() {
+        let step = ProcessInfo.processInfo.environment["TUT_STEP"] ?? "intro"
+        let n = launch(["-NewGame", "bob", "-MainMenu", "0", "-ClockHour", "12", "-TutorialAuto", "1", "-TutorialStep", step, "-BlobNoWander", "1"])
+        XCTAssertTrue(el("tutorial-card").waitForExistence(timeout: 90)); sleep(4)
+        shot("\(n)_pinned_\(step)")
+    }
+
     func testMessageBarLine() {
         let n = launch(["-NewGame", "bob", "-MainMenu", "0", "-ClockHour", "12", "-TutorialAuto", "1", "-TutorialStep", "cuddle.tap", "-BlobNoWander", "1"])
         XCTAssertTrue(el("tutorial-skip").waitForExistence(timeout: 90)); sleep(3)
