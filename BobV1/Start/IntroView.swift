@@ -1,6 +1,6 @@
 //
 //  IntroView.swift
-//  The launch intro: the full-screen Jelbies logo animation (paper background, its own sting) plays all the way through with no tap needed, holds its last frame
+//  The launch intro: the full-screen Jelmiko logo animation (paper background, the artifact's own audio) plays all the way through with no tap needed, holds its last frame
 //  (paused), then cross-fades to the menu over IntroClip.fadeSeconds and is torn down (IntroFlow.swift has the states). A tap jumps to the held last frame, never a replay.
 //  Reduce Motion shows the last frame, then the same fade. Rotating during playback swaps in the other variant at the same timestamp.
 //  Shown before the main menu on the very first launch only (the seen flag is set when it fades; an existing save counts as seen). Every later cold launch shows LogoMoment instead.
@@ -13,7 +13,7 @@ import AVFoundation
 import QuartzCore
 
 enum IntroClip {
-    /// The full-screen logo animation (stars, the word puffing up, the jelly on the "i", the stomp, the letters pop, the jelly falls away; the old intro sting),
+    /// The full-screen logo animation: stars, the word "Jelmiko" puffing up, the jelly landing on the "i", the stomp, the letters pop, the jelly drops away and the stars settle. It is the artifact's LOOP mode, one cycle, 5.625 s at 60 fps (the artifact's DUR 5.5 s plus its 0.125 s hold; 338 frames), Blue theme, paper #F0EFF0, with the artifact's own loop audio muxed in at no offset (AAC; the stomp hit is at about 3.9 s and the big pop at about 4.5 s, both on the picture). The clip's last frame is mid-settle (a small jelly low on the paper among the stars), not blank paper. Re-render with `node tools/render_intro/render_intro.mjs <W> <H> <out.mp4> <artifact index.html> mp4` (puppeteer-core + Chrome, viewports 402x874 / 874x402 at DPR 3), then mux the artifact's `loop:` audio (the data:audio/wav in the HTML) with ffmpeg (-c:a aac, no offset). Two renders: 1206x2622 for portrait, 2622x1206 for landscape (chosen when the intro opens).
     /// 5.0 s at 60 fps (the artifact's Play once mode, Blue theme: stars, the word "Jelmiko" puffing up, the jelly on the "i", the stomp, the letters pop; it rests on the finished logo on paper #F0EFF0; the clip's own sound is muxed in with no offset). Rendered from the artifact's HTML at DPR 3 (402x874 and 874x402 viewports) with node + puppeteer-core + ffmpeg. Two renders: 1206x2622 for portrait, 2622x1206 for landscape (chosen when the intro opens).
     static func resource(landscape: Bool) -> String { landscape ? "jelbies_logo_intro_landscape" : "jelbies_logo_intro_portrait" }
     static let fileExtension = "mp4"
