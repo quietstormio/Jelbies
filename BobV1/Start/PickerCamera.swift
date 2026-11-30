@@ -10,13 +10,14 @@ import Foundation
 @MainActor
 final class PickerCamera {
     static let yawLimit: Float = .infinity,  pitchRange: ClosedRange<Float> = -0.06...0.26, zoomRange: ClosedRange<Float> = 1.1...2.6, startZoom: Float = 1.6
-    /// The resting 3/4 view per character: Pip's tail and spikes sit behind the body and only clear its silhouette past ~70 degrees, so his view is turned
-    /// further (a simulator capture flag, -PickerYaw, can try others).
+    /// Every picker stage rests facing the camera, turned only about 5 degrees (one angle for every species and step); the player can drag to turn it
+    /// (a simulator capture flag, -PickerYaw, can try others).
+    static let restYaw: Float = 0.087
     static func startYaw(_ character: Int) -> Float {
         #if targetEnvironment(simulator)
         if UserDefaults.standard.object(forKey: "PickerYaw") != nil { return UserDefaults.standard.float(forKey: "PickerYaw") }
         #endif
-        switch character { case 1: return 1.2; case 3: return 0.7; default: return 0.5 }
+        return restYaw
     }
     /// The pick page's row of three: a little wider than the single view so the outer bodies keep a margin, and a small fixed yaw (a big one would stack the row in depth
     /// and overlap wings and tails). Orbit and pinch are off there. Simulator flags `-PickerRowZoom` / `-PickerRowYaw` try other values.
@@ -25,7 +26,7 @@ final class PickerCamera {
         #if targetEnvironment(simulator)
         if UserDefaults.standard.object(forKey: "PickerRowYaw") != nil { return UserDefaults.standard.float(forKey: "PickerRowYaw") }
         #endif
-        return species == 1 ? 0.20 : 0.10
+        return restYaw
     }
     static var rowZoomNow: Float {
         #if targetEnvironment(simulator)
@@ -36,7 +37,7 @@ final class PickerCamera {
     /// The row page: the group close-up at its fixed view.
     func setRow(species: Int) { coasting?.cancel(); vYaw = 0; PhotoCam.reset(); PhotoCam.zoom = Self.rowZoomNow; PhotoCam.yaw = Self.rowYaw(species); PhotoCam.active = true }
     /// The naming step: the chosen Jelbie in a friendly front three-quarter view whatever the species (Pip's page view is turned further to show his tail).
-    static let nameYaw: Float = 0.45
+    static let nameYaw: Float = restYaw
     func setNaming() { coasting?.cancel(); vYaw = 0; yaw0 = Self.nameYaw; PhotoCam.reset(); PhotoCam.zoom = Self.startZoom; PhotoCam.yaw = yaw0; PhotoCam.active = true }
     private var yaw0: Float = 0.5
     /// Page changed: the new species' resting view (zoom and tilt reset).

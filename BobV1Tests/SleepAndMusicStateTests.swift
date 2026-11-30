@@ -4,6 +4,7 @@
 //
 
 import XCTest
+import AVFoundation
 @testable import BobV1
 
 final class SleepAndMusicStateTests: XCTestCase {
@@ -28,6 +29,36 @@ final class SleepAndMusicStateTests: XCTestCase {
         XCTAssertEqual(MusicScene.profile.track, .profile1)
         XCTAssertEqual(MusicScene.studio.track, .studioPractice)          // the Studio keeps its track (the dance drill's beat grid)
         XCTAssertEqual(SceneTrack.profile1.rawValue, "profile_1")
+    }
+
+    /// The species picker's loop (2026-11-30): its own scene on the Profile's path, in over 1.5 s, out over 1 s, no room music until the room sets its scene.
+    func testPickerSceneFadesInOutAndLeavesTheRoomToTheRoom() throws {
+        XCTAssertEqual(MusicScene.picker.track, .picker1)
+        XCTAssertEqual(SceneTrack.picker1.rawValue, "picker_1")
+        XCTAssertNil(MusicScene.pickerOff.track)
+        XCTAssertTrue(MusicScene.pickerOff.isSilentScreen)
+        XCTAssertEqual(HomeAmbience.target(scene: .picker), 0)          // no room bed under it
+        var d = MusicDirector(length: { _ in 60 }, rand: { 0 })
+        for _ in 0..<20 { _ = d.update(dt: 0.25, input: MusicInput(phase: .day)) }          // the room's music is playing
+        let into = d.update(dt: 0.03, input: MusicInput(phase: .day, scene: .picker))
+        XCTAssertTrue(into.contains(.sceneOn(.picker1, fade: MusicDirector.pickerFadeIn)), "\(into)")
+        XCTAssertTrue(into.contains(.fadeOutMain(fade: MusicDirector.sceneFade)), "the room theme leaves while it comes in")
+        XCTAssertEqual(MusicDirector.pickerFadeIn, 1.5); XCTAssertEqual(MusicDirector.pickerFadeOut, 1.0)
+        XCTAssertTrue(d.update(dt: 0.03, input: MusicInput(phase: .day, scene: .picker)).isEmpty, "nothing more while it plays")
+        var toMenu = d
+        XCTAssertEqual(toMenu.update(dt: 0.03, input: MusicInput(phase: .day, scene: .pickerOff)), [.sceneOff(fade: MusicDirector.pickerFadeOut)], "left for the menu: out in 1 s, no room music")
+        let home = d.update(dt: 0.03, input: MusicInput(phase: .day, scene: .none))
+        XCTAssertTrue(home.contains(.sceneOff(fade: MusicDirector.pickerFadeOut)), "\(home)")
+        XCTAssertTrue(home.contains { if case .playTrack = $0 { return true }; return false }, "the room theme takes over")
+    }
+
+    /// picker_1.m4a loops whole (past the 2000-frame lead-in); the loop end is the file's decoded length, like the park / café / profile tracks.
+    func testPickerLoopEndIsTheDecodedLengthOfTheFile() throws {
+        let url = try XCTUnwrap(Bundle(for: AudioHub.self).url(forResource: "picker_1", withExtension: "m4a") ?? Bundle.main.url(forResource: "picker_1", withExtension: "m4a"))
+        let f = try AVAudioFile(forReading: url)
+        XCTAssertEqual(f.processingFormat.sampleRate, 44_100)
+        XCTAssertEqual(SceneTrack.picker1.loopEndFrame, Int(f.length))
+        XCTAssertEqual(SceneTrack.picker1.loopStartFrame, 2_000)
     }
 
     func testWatchdogRestartsSilentMusicThenRetriesSlowly() {

@@ -1,14 +1,14 @@
 //
 //  AdoptionCenter.swift
 //  The species picker: a full-screen, swipeable page per species (Blueberry, Lemon Drop, Taro, Matcha) with the real 3D Jelbie on a round
-//  pedestal, a card with About / Traits / Moves, and the big button. Used for the first Jelbie of a new game (free) and for adopting more later
+//  pedestal, a card with About / Moves, and the big button. Used for the first Jelbie of a new game (free) and for adopting more later
 //  (Drops via AdoptionPrice; any species, duplicates included, until the room holds 3). Then the naming step and the welcome home.
 //  The layout follows the design boards (440 x 956 pt): everything is placed in that space and scaled to the screen. Landscape: the stage on the
 //  left, the header + card + button on the right (the same blocks, scaled).
 //  Content: SpeciesInfo.swift. Backdrop / pedestal: PickerBackdrop.swift. Camera orbit: PickerCamera.swift.
 //  Species page -> "Pick your <species>" -> PICK page (three Jelbies of the species side by side, each with its own personality, stats, favourite snack and a slight colour
 //  shade: JellyTraits.swift) -> naming -> bring home. The same flow serves the free first gift and the Jelly Spring.
-//  Simulator-only capture flags: -PickerPage 0...7 (picker order; 4...7 = Teddy, Pearl, Panda, Opal with -PickerMode more), -PickerTab 0...2, -PickerMode more,
+//  Simulator-only capture flags: -PickerPage 0...7 (picker order; 4...7 = Teddy, Pearl, Panda, Opal with -PickerMode more), -PickerTab 0...1, -PickerMode more,
 //  -PickerStep species|pick|name, -PickerCandidate 0...2, -PickerEmote <n> (the species' n-th emote, every 4 s, instead of the random loop; species/naming steps).
 //
 
@@ -16,8 +16,8 @@ import SwiftUI
 import UIKit
 
 enum PickerTab: Int, CaseIterable {
-    case about, traits, moves
-    var title: String { ["About", "Traits", "Moves"][rawValue] }
+    case about, moves
+    var title: String { ["About", "Moves"][rawValue] }
 }
 
 /// What the player chose: StartFlow.bringHome gives him his instance id.
@@ -68,6 +68,7 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    @State private var musicTask: Task<Void, Never>?
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
@@ -118,7 +119,7 @@ struct AdoptionCenter: View {
         #if targetEnvironment(simulator)
         let d = UserDefaults.standard
         if d.object(forKey: "PickerPage") != nil { start = min(max(d.integer(forKey: "PickerPage"), 0), SpeciesInfo.pages(includingSpecial: mode == .more).count - 1) }
-        if d.object(forKey: "PickerTab") != nil { t = PickerTab(rawValue: min(max(d.integer(forKey: "PickerTab"), 0), 2)) ?? .about }
+        if d.object(forKey: "PickerTab") != nil { t = PickerTab(rawValue: min(max(d.integer(forKey: "PickerTab"), 0), 1)) ?? .about }
         #endif
         var step0 = Step.species
         var pick0: Int?
@@ -208,8 +209,14 @@ struct AdoptionCenter: View {
             if step == .pick { rowSpots = GameCamera.pickRowSpots(count: JellyRoster.previewSlots); camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
             camEpoch += 1
             if !reduce { withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true } }
+            musicTask = Task { @MainActor in          // the picker's own calm loop (AudioHub.pickerMusic: fades in over 1.5 s, under the opening's underscore going out); a beat after the first frames so the hub's start never hitches them
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                AudioHub.shared.pickerMusic(true)
+            }
         }
         .onDisappear {
+            musicTask?.cancel(); AudioHub.shared.pickerMusic(false)          // (a no-op when the room has already taken the music over)
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
         }
@@ -285,8 +292,8 @@ struct AdoptionCenter: View {
         let showStage = !compact || su >= 0.25
         let stageS: CGFloat = compact ? su : 1
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
-        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : 252          // the naming card is snug: prompt, field, idea chips
-        let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : naming && !padNaming ? 849 - Self.nameCardH : 597          // (phone: its bottom stays where the tall card's was, right over the button)
+        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252          // the naming card is snug: prompt, field, idea chips
+        let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
         return ZStack(alignment: .topLeading) {
@@ -303,13 +310,15 @@ struct AdoptionCenter: View {
     }
 
     /// The naming card's design height (prompt, field, the "Ideas:" row) and its keyboard-up compact height.
+    /// The pick page's card: the species card plus two lines under the jars saying why they matter.
+    private static let pickCardH: CGFloat = 292
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
 
     private func landscapeLayout(_ size: CGSize) -> some View {
         let half = size.width / 2
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : 500), cap)
+        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? 500 + Self.pickCardH - 252 : 500), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
         let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
@@ -334,8 +343,8 @@ struct AdoptionCenter: View {
                     .scaleEffect(uc, anchor: .top)
                     .frame(width: 440 * uc, height: compactH * uc, alignment: .top)
                 } else {
-                    let headH: CGFloat = mode == .more ? 172 : 150, cardH: CGFloat = naming ? Self.nameCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
-                    let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : 500          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
+                    let headH: CGFloat = mode == .more ? 172 : 150, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
+                    let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : step == .pick ? 500 + Self.pickCardH - 252 : 500          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
                     VStack(spacing: gap) {
                         headerBlock.frame(width: 440, height: headH, alignment: .top)
                         sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
@@ -435,7 +444,6 @@ struct AdoptionCenter: View {
                 flowTabs
                 switch tab {
                 case .about: flowAbout
-                case .traits: flowTraits
                 case .moves: flowMoves
                 }
             }
@@ -481,25 +489,6 @@ struct AdoptionCenter: View {
         .padding(13).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
-    }
-
-    private var flowTraits: some View {
-        let j = jarValues
-        let best = j.values.enumerated().max { $0.element < $1.element }?.offset ?? 0
-        return VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 2) {
-                ForEach(0..<5, id: \.self) { i in
-                    VStack(spacing: 6) {
-                        PickerJar(color: Self.jarColor(i), value: j.values[i], animate: !reduce)
-                        Text(SpeciesInfo.jarNames[i]).font(SK.font(13.5, .bold)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.6)
-                            .multilineTextAlignment(.center).accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            Text("Strongest in \(SpeciesInfo.jarNames[best]). Jars fill up as you play together.")
-                .font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-        }
     }
 
     private var flowMoves: some View {
@@ -860,7 +849,6 @@ struct AdoptionCenter: View {
                 Group {
                     switch tab {
                     case .about: aboutTab
-                    case .traits: traitsTab
                     case .moves: movesTab(u)
                     }
                 }
@@ -923,24 +911,10 @@ struct AdoptionCenter: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Why the jars matter: the same facts as the Show's own jar card (ConditionGuide.subtitle).
+    static let jarsWhy = "Jars show what they shine at in the Jelly Show. Food and treats fill them up."
+
     static func jarColor(_ i: Int) -> Color { [SK.pink, SK.honeyDeep, SK.sky, Color(hex: 0xB58BDB), SK.mint][i % 5] }
-
-    /// The five jars: always the species' starting profile (duplicates are allowed, so "the one at home" is no longer a single Jelbie).
-    private var jarValues: (values: [Int], real: Bool) { (info.traits, false) }
-
-    private var traitsTab: some View {
-        let j = jarValues
-        let best = j.values.enumerated().max { $0.element < $1.element }?.offset ?? 0
-        return ZStack(alignment: .topLeading) {
-            ForEach(0..<5, id: \.self) { i in
-                PickerJar(color: Self.jarColor(i), value: j.values[i], animate: !reduce).offset(x: 52 + CGFloat(i) * 76 - 23, y: 78)
-                Text(SpeciesInfo.jarNames[i]).font(SK.font(13.5, .bold)).foregroundStyle(SK.ink).frame(width: 76).offset(x: 52 + CGFloat(i) * 76 - 38, y: 176)
-                    .accessibilityHidden(true)
-            }
-            Text("Strongest in \(SpeciesInfo.jarNames[best]). Jars fill up as you play together.")
-                .font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center).frame(width: 380).offset(x: 14, y: 203)
-        }
-    }
 
     private func movesTab(_ u: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
@@ -1026,13 +1000,15 @@ struct AdoptionCenter: View {
                         Text(SpeciesInfo.jarNames[i]).font(SK.font(13.5, .bold)).foregroundStyle(SK.ink).frame(width: 76).offset(x: 52 + CGFloat(i) * 76 - 38, y: 228)
                             .accessibilityHidden(true)
                     }
+                    Text(Self.jarsWhy).font(SK.font(13, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true).frame(width: 372).offset(x: 18, y: 254)
                 }
-                .frame(width: 408, height: 252, alignment: .topLeading)
+                .frame(width: 408, height: Self.pickCardH, alignment: .topLeading)
                 .id("pick-\(picked ?? -1)").transition(.opacity)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). Strongest in \(strongestJar(t)).")
             } else {
-                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: 252)
+                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: Self.pickCardH)
             }
         }
         .animation(.easeOut(duration: 0.18), value: picked)
@@ -1062,7 +1038,7 @@ struct AdoptionCenter: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-                Text("Strongest in \(strongestJar(t)).").font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).frame(maxWidth: .infinity)
+                Text(Self.jarsWhy).font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             }
         }
     }
@@ -1403,7 +1379,7 @@ struct AdoptionCenter: View {
         let c = candidates[i]
         withAnimation(reduce ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { picked = i }
         let t = c.traits
-        AccessibilityNotification.Announcement("\(t.personality.title). \(t.personality.blurb) Favourite snack \(snackInfo(t.snack).name). Strongest in \(strongestJar(t)).").post()
+        AccessibilityNotification.Announcement("\(t.personality.title). \(t.personality.blurb) Favourite snack \(snackInfo(t.snack).name). Strongest in \(strongestJar(t)). \(Self.jarsWhy)").post()
         guard let m = stageModel, !m.paused else { return }
         let slot = PickerRow.slot(ofCandidate: i)
         if reduce { m.care.brainFor(slot)?.blinkRequested = true }
@@ -1428,8 +1404,8 @@ struct AdoptionCenter: View {
         guard let m = stageModel, !m.paused, let b = m.care.brainFor(slot) else { return }
         if !Self.springArmOld, step == .species, waveBusy(m, slot: slot) { if case .blink = move {} else { return } }          // (nothing but a blink cuts into the hello wave)
         var move = move
-        // pick and naming steps: front-facing moves only (a turning idle would show his back or tail); the species page keeps its own emotes
-        if step != .species, case .idle(let k) = move, Self.turningIdles.contains(k) { move = .hop }
+        // every picker stage: front-facing moves only (a turning idle would show his back or tail)
+        if case .idle(let k) = move, Self.turningIdles.contains(k) { move = .hop }
         if calm { switch move { case .idle, .hop: move = .blink; default: break } }
         switch move {
         case .blink: b.blinkRequested = true
@@ -1444,11 +1420,10 @@ struct AdoptionCenter: View {
     }
 
     /// Idles that turn the body away from the camera.
-    private static let turningIdles: Set<IdleKind> = [.tail, .tailThump, .tailHug, .legSpin, .window, .peek, .hmph]
+    private static let turningIdles: Set<IdleKind> = [.tail, .tailThump, .tailHug, .legSpin, .window, .peek, .hmph, .look]
 
-    /// After a move on the pick/naming steps the Jelbie ends facing the camera again.
+    /// After a move on any picker step the Jelbie ends facing the camera again.
     private func refaceSoon(_ m: MelonModel) {
-        guard step != .species else { return }
         Task { @MainActor in
             for ms in [1_500_000_000, 2_500_000_000, 3_000_000_000] as [UInt64] {
                 try? await Task.sleep(nanoseconds: ms)
