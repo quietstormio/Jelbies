@@ -8,7 +8,7 @@
 //                drives the dance. THE DANCE (ears-sway-r1, ears-dance-r2) is a cycle while the music plays: they sway side to side on the beat WHERE THEY STAND
 //                (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so the pose never pops) with a small bob; after a random 5-8 s every awake
 //                Jelly walks to a row facing the camera (EarsRow: spaced well apart, on free floor; the one Music Ears exception to "no line-ups in Play"), sways
-//                there a bar, then does one of SIX NAMED DANCES (ears-dance-r3, Melon/EarsDances.swift: ten step moves in fixed 32-beat sequences; a new music session
+//                there a bar, then does one of SIX NAMED DANCES (ears-dance-r3, Melon/EarsDances.swift: nine leg-step moves in fixed 32-beat sequences of four 8-count phrases; a new music session
 //                draws its dance from a shuffle bag kept in UserDefaults, so it differs from the last session's, and the cycle alternates it with one other dance) with real
 //                foot steps through the Show's step engine (`danceLaunch`: feet never slide or cross), every plant on the beat of the
 //                sway clock; then 8 bars of sway in the row, then the next routine, and so on. With no beat (yet, or lost) the clock keeps going (it coasts) and
@@ -192,8 +192,6 @@ final class EarsReactor {
     }
     /// One dancer's stepping state in a routine.
     struct Stepper {
-        var rank = 0, count = 1
-        var goal: Float = 1.0
         var mark: SIMD2<Float>
         var next = 0
         var wasSwinging = false
@@ -404,6 +402,7 @@ final class EarsReactor {
             let brain = j.brain
             if brain.isNapping || brain.reserved || anims[j.id] != nil { continue }
             // stay for the song: no wander legs or idle specials start while dancing
+            if Int(now * 1.5) != Int((now - Double(dt)) * 1.5) { brain.face(.joyArc, hold: 1.2) }          // (ears-dance-r4: a happy face the whole dance, never an idle grump mid-step)
             brain.restTimer = max(brain.restTimer, 1.5)
             brain.idleState.cooldown = max(brain.idleState.cooldown, 1.5)
             var st = rows[j.id] ?? { var r = RowStep(); r.phase = .swaying; return r }()
@@ -523,9 +522,7 @@ final class EarsReactor {
             guard case .none = b.script, b.idleState.kind == nil, b.pending == nil, !b.gait.isBusy else { return }
             b.danceDrive = DanceStepDrive()
             b.startStepping(seconds: 1e9, sim: j.sim)
-            var sp = Stepper(mark: b.position)
-            (sp.rank, sp.count, sp.goal) = rowPlace(of: j)
-            steppers[j.id] = sp
+            steppers[j.id] = Stepper(mark: b.position)
         }
         guard case .stepInPlace = b.script, var sr = steppers[j.id] else { return }
         defer { steppers[j.id] = sr }
@@ -543,8 +540,9 @@ final class EarsReactor {
         let off = b.position - sr.mark
         let beat = sr.next * cycle.every
         let (move, k) = cycle.dance.at(beat: beat)
-        let ctx = EarsStepCtx(st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()), n: sr.next, every: cycle.every, rank: sr.rank, count: sr.count, goal: sr.goal)
-        let (spec, accent) = EarsMove.spec(move, k: k, ctx: ctx)
+        let ctx = EarsStepCtx(st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()), n: sr.next, every: cycle.every)
+        var (spec, accent) = EarsMove.spec(move, k: k, ctx: ctx)
+        if sr.next == cycle.steps - 1 { accent = true; spec.peak = max(spec.peak, 0.12) }          // (ta-da: the dance ends on a stomp with the arms up and a high hop)
         if b.danceLaunch(spec, st: st, accent: accent) { sr.next += 1; sr.lastPlant = plantU; plantMove = move.title }
     }
 
@@ -570,16 +568,6 @@ final class EarsReactor {
         let (a, b) = bag.session(using: &g)
         bag.save(defaults)
         return [a, b]
-    }
-
-    /// This dancer's place in the row (left to right by the spot), how many dance, and the heading that faces his neighbour (relative to the front).
-    private func rowPlace(of j: Jelly) -> (rank: Int, count: Int, goal: Float) {
-        let spots = rows.compactMap { (id, r) in r.spot.map { (id, $0) } }.sorted { $0.1.x < $1.1.x }
-        guard let me = spots.firstIndex(where: { $0.0 == j.id }) else { return (0, max(spots.count, 1), 1.0) }
-        guard spots.count > 1 else { return (0, 1, 1.0) }
-        let nb = me == spots.count - 1 ? me - 1 : (me % 2 == 0 ? me + 1 : me - 1)          // (0 faces 1, 1 faces 0, 2 faces 1)
-        let d = spots[nb].1 - spots[me].1
-        return (me, spots.count, max(-1.3, min(1.3, wrapAngle(atan2f(d.x, d.y) - j.brain.faceCameraYaw()))))
     }
 
     /// His stepping script ends once the step in the air has landed (the normal end of a step-in-place: feet together, heading where it was).

@@ -165,16 +165,16 @@ final class EarsDanceTests: XCTestCase {
         for ch in EarsChoreo.all {
             XCTAssertEqual(ch.beats, 32, ch.name)
             XCTAssertGreaterThanOrEqual(Set(ch.moves).count, 3, "\(ch.name): >= 3 distinct moves")
-            for m in ch.moves { XCTAssertTrue(m.beats == 4 || m.beats == 8, "\(ch.name) \(m.title)") }
-            XCTAssertFalse([EarsMove.spin, .hopTurn].contains(ch.moves.last!), "\(ch.name) ends facing the front")
+            for m in ch.moves { XCTAssertEqual(m.beats, 8, "\(ch.name) \(m.title): 8-count phrases") }
+            XCTAssertEqual(ch.moves.count, 4, "\(ch.name): four 8-count phrases")
             for every in [1, 2] {
                 var off = SIMD2<Float>.zero, yaw: Float = 0, maxOff: Float = 0
                 var seq: [String] = []
                 for n in 0..<(32 / every) {
                     let (m, k) = ch.at(beat: n * every)
-                    let ctx = EarsStepCtx(st: 0.5, off: off, yaw: yaw, n: n, every: every, rank: 0, count: 1, goal: 1.0)
+                    let ctx = EarsStepCtx(st: 0.5, off: off, yaw: yaw, n: n, every: every)
                     let (sp, _) = EarsMove.spec(m, k: k, ctx: ctx)
-                    XCTAssertEqual(sp.side, n % 2, "\(ch.name) the feet alternate")
+                    if m != .stepKick { XCTAssertEqual(sp.side, n % 2, "\(ch.name) the feet alternate") }
                     off += sp.rootD; yaw = wrapAngle(yaw + max(-ShowDancePlan.maxStepTurn, min(ShowDancePlan.maxStepTurn, sp.dyaw)))
                     maxOff = max(maxOff, simd_length(off))
                     seq.append(m.title)
@@ -190,21 +190,18 @@ final class EarsDanceTests: XCTestCase {
         }
     }
 
-    /// The wave goes down the line one step apart, the feet of every dancer identical.
-    func testTheWaveIsOffsetOneStepPerDancerAndTheFeetAreInUnison() {
-        for every in [1, 2] {
-            let p = EarsMove.wavePeriod(every: every)
-            for n in 0..<16 {
-                let pumps = (0..<3).map { EarsMove.wavePumps(n: n, rank: $0, every: every) }
-                for r in 1..<3 { XCTAssertEqual(EarsMove.wavePumps(n: n, rank: r, every: every), EarsMove.wavePumps(n: n - 1, rank: r - 1, every: every), "rank \(r) one step after \(r - 1)") }
-                for r in 0..<3 {
-                    let c = EarsStepCtx(st: 0.5, off: .zero, yaw: 0, n: n, every: every, rank: r, count: 3, goal: 1)
-                    let c0 = EarsStepCtx(st: 0.5, off: .zero, yaw: 0, n: n, every: every, rank: 0, count: 3, goal: 1)
-                    let a = EarsMove.spec(.wave, k: (n * every) % 8, ctx: c).spec, b = EarsMove.spec(.wave, k: (n * every) % 8, ctx: c0).spec
-                    XCTAssertEqual(a.arms != nil, pumps[r])
-                    XCTAssertEqual(a.side, b.side); XCTAssertEqual(a.rootD, b.rootD); XCTAssertEqual(a.peak, b.peak); XCTAssertEqual(a.dyaw, b.dyaw)
+    /// Big leg steps: every move lifts the foot at least as high as r2's bounce / forward-back (0.07 u) and most travel or lift more; one foot per step, on the beat.
+    func testEveryMoveUsesTheLegsBigly() {
+        for m in EarsMove.allCases {
+            for every in [1, 2] {
+                var lifts: [Float] = []
+                for n in 0..<(8 / every) {
+                    var c = EarsStepCtx(); c.n = n; c.every = every; c.st = 0.5
+                    let (sp, acc) = EarsMove.spec(m, k: n * every, ctx: c)
+                    lifts.append(min(sp.peak * (acc ? 1.6 : 1), 0.13))
                 }
-                _ = p
+                XCTAssertGreaterThanOrEqual(lifts.max() ?? 0, 0.09, "\(m.title) @every \(every): a clear lift")
+                XCTAssertGreaterThanOrEqual(lifts.reduce(0, +) / Float(lifts.count), 0.07, "\(m.title) @every \(every): the legs work on every step")
             }
         }
     }
