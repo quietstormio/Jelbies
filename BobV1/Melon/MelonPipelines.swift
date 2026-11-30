@@ -62,10 +62,63 @@ nonisolated enum MelonPipelines {
         return s
     }
 
+    // MARK: pipelines the shipped game builds on first use (jersey, JellyLook, jelly bath, see-through depth): shared per device, built by `warm` ahead of play
+    nonisolated(unsafe) private static var shared: [String: MTLRenderPipelineState] = [:]
+    private static let sharedLock = NSLock()
+    nonisolated(unsafe) static var lateKeys: [String] = []          // keys built after warm-up finished (tests, dev log)
+    nonisolated(unsafe) private static var warmFinished = false
+    nonisolated(unsafe) private static var warmingNow = false
+
+    /// Test aid: forget the shared pipelines (warm-up state stays), so a test can list what a tour would compile without the warm set.
+    static func forgetSharedForTests() { sharedLock.lock(); shared = [:]; sharedLock.unlock() }
+
+    /// The pipeline for `key` on `device`: the warmed one, else built by `build` (the same work as before, on the caller's thread; the lock is held only for the dictionary, never while compiling,
+    /// so the main thread never waits on a background compile). A build after warm-up is logged in dev / simulator runs (the scene tour that proves the warm set is complete).
+    static func shared(device: MTLDevice, key: String, _ build: () -> MTLRenderPipelineState?) -> MTLRenderPipelineState? {
+        let k = "\(ObjectIdentifier(device).hashValue)/\(key)"
+        sharedLock.lock(); let hit = shared[k]; let late = warmFinished && !warmingNow; sharedLock.unlock()
+        if let hit { return hit }
+        if late {
+            sharedLock.lock(); lateKeys.append(key); sharedLock.unlock()
+            if DevArgs.enabled { NSLog("[pipeline-late] compiled after warm-up: %@", key) }
+        }
+        guard let p = build() else { return nil }
+        sharedLock.lock(); if let other = shared[k] { sharedLock.unlock(); return other }; shared[k] = p; sharedLock.unlock()
+        return p
+    }
+
+    /// Builds the shipped game's lazily-requested pipelines (what `MelonRenderer` would otherwise compile mid-play). Only the keys the shipped defaults can request:
+    /// the three body-block combinations the matte look takes (none / belly / belly+Teddy), the see-through (yellow) variant, the jersey pair, the jelly bath body and the see-through depth pre-pass.
+    private static func warmShared(device: MTLDevice, library: MTLLibrary, meshVD: MTLVertexDescriptor) {
+        let o = GfxFlags.gfxOpt
+        let level = JellyLook.level
+        if level > 0 && (o.fastMatteTier > 0 || o.fibreMode > 0) {
+            for (bl, td) in [(false, false), (true, false), (true, true)] {
+                let key = o.fastMatteTier + (bl ? 10 : 0) + (td ? 20 : 0) + 1000 * o.fibreMode          // (matteProbe 0, opaque: the renderer's pJellyLook key)
+                _ = shared(device: device, key: "look/\(key)") { JellyLook.makeWithFallback(device: device, library: library, vd: meshVD, tier: o.fastMatteTier, belly: bl, teddy: td, probe: 0, fibre: o.fibreMode, blended: false) }
+            }
+        }
+        if level > 0 && JellyLook.kind(flesh: SIMD4(PaletteKey.yellow.palette.flesh, 1), bellyMode: 0, speciesID: 1) == 2 {          // the see-through body (yellow, mode 0: neither block)
+            let key = o.fastMatteTier + 1000 * o.fibreMode + 5000
+            _ = shared(device: device, key: "look/\(key)") { JellyLook.makeWithFallback(device: device, library: library, vd: meshVD, tier: o.fastMatteTier, belly: false, teddy: false, probe: 0, fibre: o.fibreMode, blended: true) }
+            _ = shared(device: device, key: "jellyDepth") { JellyLook.makeDepthOnly(device: device, library: library, vd: meshVD) }
+        }
+        _ = shared(device: device, key: "jersey") { MelonRenderer.makeJerseyPipeline(device: device, library: library, vd: meshVD, jelly: false) }
+        if level > 0 {
+            _ = shared(device: device, key: "jerseyJelly") { MelonRenderer.makeJerseyPipeline(device: device, library: library, vd: meshVD, jelly: true) }
+            if !o.bathVariants { _ = shared(device: device, key: "bath/115") { MelonRenderer.makeBathVariant(device: device, library: library, vd: meshVD, mask: 15, jelly: true) } }
+        }
+    }
+
     /// Compiles the pipelines the game screen uses (the on-screen format is bgra8Unorm). Call off the main thread.
     static func warm(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
         guard let device, let lib = library(device) else { return }
+        sharedLock.lock(); warmingNow = true; sharedLock.unlock()
         LaunchTiming.span("warm: pipelines") { _ = set(device: device, library: lib, colorPixelFormat: .bgra8Unorm) }
+        if let pl = set(device: device, library: lib, colorPixelFormat: .bgra8Unorm) {
+            LaunchTiming.span("warm: look pipelines") { warmShared(device: device, library: lib, meshVD: pl.meshVD) }
+        }
+        sharedLock.lock(); warmFinished = true; warmingNow = false; sharedLock.unlock()
     }
 
     private static func build(device: MTLDevice, library: MTLLibrary, colorPixelFormat: MTLPixelFormat) -> Pipes? {
