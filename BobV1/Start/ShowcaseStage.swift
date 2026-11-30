@@ -22,6 +22,8 @@ struct ShowcaseStage: View {
     var silent = false
     /// The Jelly Spring's stages: the hello wave keeps both feet planted (`BlobBrain.plantedWave`); every other showcase keeps the wave's foot lift.
     var plantedWave = false
+    /// The picker stands hidden under the opening story: the hello wave is held back (BlobBrain.holdWave) until AdoptionCenter plays it at the reveal.
+    var holdGreeting = false
     @State private var model: MelonModel?
     @State private var readyTask: Task<Void, Never>?
     @State private var readyFired = false
@@ -71,6 +73,7 @@ struct ShowcaseStage: View {
             let deadline = Date().addingTimeInterval(group ? Self.readyDeadlineGroup : Self.readyDeadline)
             while !Task.isCancelled, Date() < deadline, !all.allSatisfy({ m.care.brainFor($0) != nil }) { try? await Task.sleep(nanoseconds: 50_000_000) }          // the first fixed step has run (for everybody)
             guard !Task.isCancelled else { return }
+            if holdGreeting, !group { m.care.brainFor(0)?.holdWave = true }
             if group { m.care.comeHere(jellies: all); if m.care.focus.phase != .approaching && m.care.focus.phase != .focused { try? await Task.sleep(nanoseconds: 200_000_000); m.care.comeHere(jellies: all) } }          // (one retry if the first was refused) born on the row's slots: they register as arrived within ~0.3 s and the close-up snaps (`focus.arrive(snap:)`)
             else { m.care.comeHere(jelly: 0) }          // already standing on the spot: it registers as arrived within ~0.3 s and the camera is simply in close-up (`BlobFocus.arrive(snap:)`)
             while !Task.isCancelled, Date() < deadline, !(group ? m.care.focusGroup.arrived.count == roster.count : m.care.focusGroup.arrived.contains(0)) { try? await Task.sleep(nanoseconds: 50_000_000) }
