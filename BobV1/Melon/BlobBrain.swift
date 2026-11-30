@@ -1824,6 +1824,17 @@ final class BlobBrain {
         }
     }
 
+    /// The picker built under the opening story keeps its hello wave back until the picker is seen (ShowcaseStage `holdGreeting`, AdoptionCenter): the wave that would have played is remembered.
+    var holdWave = false, wavePending = false
+    func playHeldWave() {
+        holdWave = false
+        guard wavePending else { return }
+        wavePending = false
+        guard case .none = script, idleState.kind == nil else { return }
+        scriptT = 0; armSide = rand() < 0.5 ? -1 : 1
+        script = .wave(t: 0, side: armSide, then: .none)
+    }
+
     func step(after: After, _ sim: SoftBody, giveUp: Bool = false) {
         scriptT = 0
         if giveUp { job = nil; script = .none; restTimer = 1; return }
@@ -1833,6 +1844,7 @@ final class BlobBrain {
             if isCome { script = .turn(to: faceCameraYaw(), then: .wave) }
             else { script = .turn(to: faceCameraYaw(), then: .none) }
         case .wave:
+            if holdWave { wavePending = true; finishScript(sim, after: true); return }          // (the picker under the opening story: the hello waits for the reveal, `playHeldWave`)
             armSide = rand() < 0.5 ? -1 : 1
             if UserDefaults.standard.object(forKey: "BlobWaveSide") != nil { armSide = UserDefaults.standard.integer(forKey: "BlobWaveSide") == 0 ? -1 : 1 }   // capture aid: -BlobWaveSide 0 = left (-1), 1 = right (+1)
             script = .wave(t: 0, side: armSide, then: .none)

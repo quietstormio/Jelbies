@@ -731,7 +731,7 @@ struct AdoptionCenter: View {
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: showPlaceholder)
-            ShowcaseStage(roster: stageRoster, focusFirst: true, fullScreen: false, cutout: true, onReady: { [gen = pageGen] m in stageReady(m, gen: gen) }, silent: row, plantedWave: Self.springPlantedWave)
+            ShowcaseStage(roster: stageRoster, focusFirst: true, fullScreen: false, cutout: true, onReady: { [gen = pageGen] m in stageReady(m, gen: gen) }, silent: row, plantedWave: Self.springPlantedWave, holdGreeting: PickerWarm.shared.holding)
                 .id(stageID).frame(width: 420, height: 420)
                 .offset(x: 10, y: 46)
                 .opacity(ready ? slideO : 0).offset(x: slideX)
@@ -1311,6 +1311,16 @@ struct AdoptionCenter: View {
     }
 
     private func landed(_ m: MelonModel) {
+        guard PickerWarm.shared.holding else { m.care.brainFor(0)?.playHeldWave(); landedNow(m); return }
+        Task { @MainActor in          // built under the opening story: the hello, the hop and the emotes wait until the picker is seen
+            await PickerWarm.shared.waitRevealed()
+            guard stageModel === m, !m.paused else { return }
+            m.care.brainFor(0)?.playHeldWave()
+            landedNow(m)
+        }
+    }
+
+    private func landedNow(_ m: MelonModel) {
         Task { @MainActor in           // landing: a happy hop (or the flutter hop for wings)
             try? await Task.sleep(nanoseconds: 450_000_000)
             await waitForWave(m)          // (the hello wave finishes first: a hop in the middle of it froze the raised arm on the jumping body)

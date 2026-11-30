@@ -13,5 +13,14 @@ import Observation
     var requested = false
     /// The picker's Jelmiko is standing (AdoptionCenter.stageReady).
     var ready = false
-    func reset() { requested = false; ready = false }
+    /// Set when the story's fade over the picker starts: the picker is seen from here on (its Jelmiko's hello and hop wait for it, `waitRevealed`).
+    var revealedAt: Date?
+    /// True while the picker stands hidden under the story: a stage built now holds its greeting.
+    var holding: Bool { requested && revealedAt == nil }
+    func reset() { requested = false; ready = false; revealedAt = nil }
+    /// Returns once the picker has been on screen for half of the story's 1 s fade (at once when no story holds it).
+    func waitRevealed() async {
+        for _ in 0..<1200 where requested && revealedAt == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+        if let t = revealedAt { let left = t.addingTimeInterval(0.5).timeIntervalSinceNow; if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) } }
+    }
 }

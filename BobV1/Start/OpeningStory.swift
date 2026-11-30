@@ -551,6 +551,7 @@ struct OpeningStoryView: View {
         Task { @MainActor in
             for _ in 0..<60 where !(PickerWarm.shared.ready && camera(at: Date()).hand > 0.99) { try? await Task.sleep(nanoseconds: 50_000_000) }
             AudioHub.shared.stopOpening(fade: 1.6)
+            PickerWarm.shared.revealedAt = Date()          // the fade over the picker starts: its Jelmiko may greet at half of it
             finished()
         }
     }
