@@ -47,7 +47,7 @@ final class CafeChatState {
 extension GameCare {
     /// The table talk, once per fixed step. `voice` plays the seat's own voice (players: `AudioHub.chirp(jelly:)`, regulars: `chirp(character:)`).
     /// Pauses: the next line starts 1...2 s after the previous answer began, so a table of two or three keeps taking turns without ever talking over each other.
-    func tickCafeChat(_ seats: [CafeChatSeat], state st: CafeChatState, dt: Float, voice: (CafeChatSeat, JellyVoice) -> Void) {
+    func tickCafeChat(_ seats: [CafeChatSeat], state st: CafeChatState, dt: Float, leanScale: Float = 1, voice: (CafeChatSeat, JellyVoice) -> Void) {          // (`leanScale`: the customers' tables talk without leaning toward each other, their cups stand on the middle line; the player's table keeps 1)
         guard !seats.isEmpty else { return }
         st.clock += dt
         let now = st.clock
@@ -96,19 +96,19 @@ extension GameCare {
                 b.face(.excited, hold: secs)
                 if st.rng.chance(0.3) { b.blushBump(hold: 1.5, peak: 0.4) }
                 let arm: Float = st.rng.chance(0.35) ? 1 : 0
-                if let l = seat(to), l.id != me.id { b.chatPose(lean: 0.07, toward: bearing(me, l), bob: arm > 0 ? 0.02 : 0.045, bobHz: 2.6, arm: arm, mouth: 1, hold: secs) }
+                if let l = seat(to), l.id != me.id { b.chatPose(lean: 0.07 * leanScale, toward: bearing(me, l), bob: arm > 0 ? 0.02 : 0.045, bobHz: 2.6, arm: arm, mouth: 1, hold: secs) }
                 else { b.chatPose(lean: 0, bob: 0.04, bobHz: 2.4, arm: arm, mouth: 1, hold: secs) }
                 st.lines += 1
             case .listen(let to, let secs):
                 guard let s = seat(to) else { continue }
                 let br = bearing(me, s)
-                b.chatPose(lean: 0.03, toward: br, look: br * 0.15, bob: st.rng.chance(0.6) ? 0.035 : 0, bobHz: 1.6, hold: secs)
+                b.chatPose(lean: 0.03 * leanScale, toward: br, look: br * 0.15, bob: st.rng.chance(0.6) ? 0.035 : 0, bobHz: 1.6, hold: secs)
                 b.face(.happy, hold: min(secs, 1.2))
             case .answer(let to, let secs):
                 let giggle = st.rng.chance(0.3)
                 voice(me, giggle ? .happy : (st.rng.chance(0.5) ? .happy : .babble))
                 b.face(giggle ? .joyArc : .happy, hold: secs + 0.3)
-                if let s = seat(to) { b.chatPose(lean: 0.06, toward: bearing(me, s), look: bearing(me, s) * 0.15, bob: 0.04, bobHz: 2.8, mouth: giggle ? 0 : 1, hold: secs) }
+                if let s = seat(to) { b.chatPose(lean: 0.06 * leanScale, toward: bearing(me, s), look: bearing(me, s) * 0.15, bob: 0.04, bobHz: 2.8, mouth: giggle ? 0 : 1, hold: secs) }
                 if giggle, Self.cafeSeatCanPlay(b) { b.commandedIdle = .giggle }
                 st.answers += 1
             case .laugh:

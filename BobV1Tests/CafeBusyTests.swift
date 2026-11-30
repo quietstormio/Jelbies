@@ -50,11 +50,12 @@ final class CafeBusyTests: XCTestCase {
     func testScheduleRulesOverManySeeds() {
         for seed in 1...40 as ClosedRange<UInt64> {
             let r = run(seed: seed, seconds: 600)
-            XCTAssertGreaterThanOrEqual(r.initial, 1, "seed \(seed): 1-2 tables already seated")
-            XCTAssertLessThanOrEqual(r.initial, 2)
-            XCTAssertLessThanOrEqual(r.maxGroups, CafeCrowd.maxGroups, "seed \(seed): at most two groups")
+            XCTAssertGreaterThanOrEqual(r.initial, 1, "seed \(seed): 1-3 tables already seated")          // (cafe-lively-r1: was 1-2)
+            XCTAssertLessThanOrEqual(r.initial, 3)
+            XCTAssertLessThanOrEqual(r.maxGroups, CafeCrowd.maxGroups, "seed \(seed): at most three groups")          // (was two)
+            XCTAssertLessThanOrEqual(r.maxBodies, CafeCrowd.maxGuests, "seed \(seed): at most five guests")
             XCTAssertLessThanOrEqual(r.maxBodies, CafeCrowd.poolBodies, "seed \(seed): never more bodies than the pool")
-            XCTAssertGreaterThanOrEqual(r.minGapBetweenEnters, 20, "seed \(seed): entrances at least 20 s apart")
+            XCTAssertGreaterThanOrEqual(r.minGapBetweenEnters, CafeCrowd.rushInterval.lowerBound - 0.05, "seed \(seed): entrances at least 8 s apart (was 20)")
             XCTAssertGreaterThan(r.enters.count, 3, "seed \(seed): a busy café")
             for g in r.enters.map(\.g) { XCTAssertTrue((1...2).contains(g.size)); XCTAssertTrue((40...90).contains(g.stay)) }
         }
@@ -65,13 +66,13 @@ final class CafeBusyTests: XCTestCase {
         for seed in 1...30 as ClosedRange<UInt64> {
             let r = run(seed: seed, seconds: 900)
             gaps += zip(r.enters.dropFirst(), r.enters).map { $0.0 - $1.0 }
-            XCTAssertGreaterThanOrEqual(r.enters.first!.t + 0.02, 15, "seed \(seed): the first entrance comes 15 s in at the soonest (later when a seated group is leaving: one walks at a time)")
+            XCTAssertGreaterThanOrEqual(r.enters.first!.t + 0.02, 8, "seed \(seed): the first entrance comes 8 s in at the soonest (was 15) (later when a seated group is leaving: one walks at a time)")
             XCTAssertLessThanOrEqual(r.enters.first!.t, 90, "seed \(seed)")
             for l in r.leaves { let e = r.enters.first { $0.g.id == l.id }; if let e { XCTAssertGreaterThanOrEqual(l.t - e.t, 40 + 6 - 0.1, "stays at least 40 s once seated") } }
         }
-        XCTAssertGreaterThanOrEqual(gaps.min()!, 20 - 0.05)
+        XCTAssertGreaterThanOrEqual(gaps.min()!, 8 - 0.05)          // (was 20: one entrance in five now follows quickly)
         XCTAssertLessThanOrEqual(gaps.max()!, 45 + 60, "(a due entrance waits while somebody is walking or the café is full: never forever)")
-        XCTAssertGreaterThan(gaps.reduce(0, +) / Float(gaps.count), 25)
+        XCTAssertGreaterThan(gaps.reduce(0, +) / Float(gaps.count), 18)          // (was 25)
     }
 
     func testTheEntranceIsOffTheCameraFrameInBothAspects() {
