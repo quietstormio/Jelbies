@@ -890,7 +890,8 @@ struct GameScreen: View {
             case "double": Ears.shared.inject(.doubleClap); Ears.shared.showHearing(.clap, seconds: 30)
             case "dance":
                 let base = CACurrentMediaTime()
-                Ears.shared.inject(.musicStarted(EarBeat(bpm: 110, anchor: base, strength: 3))); Ears.shared.showHearing(.music, seconds: 120)
+                let demoBpm: Float = d.double(forKey: "EarsBpm") > 0 ? Float(d.double(forKey: "EarsBpm")) : 110          // (`-EarsBpm 150`: the injected beat's tempo, a capture aid for the fast-song steps)
+                Ears.shared.inject(.musicStarted(EarBeat(bpm: demoBpm, anchor: base, strength: 3))); Ears.shared.showHearing(.music, seconds: 120)
                 // -EarsJitter 1: a fresh estimate every 0.5 s like the tracker sends, with a wrong half-beat one now and then (the sway must not pop); -EarsStopAfter s: the music ends
                 let jitter = d.bool(forKey: "EarsJitter"), stopAfter = d.double(forKey: "EarsStopAfter")
                 if jitter || stopAfter > 0 {
@@ -899,7 +900,7 @@ struct GameScreen: View {
                         while true {
                             try? await Task.sleep(nanoseconds: 500_000_000); k += 1
                             if stopAfter > 0, Double(k) * 0.5 >= stopAfter { Ears.shared.inject(.musicStopped); break }
-                            if jitter { Ears.shared.inject(.musicBeat(EarBeat(bpm: 110, anchor: base + (k % 7 == 0 ? 60.0 / 110 / 2 : 0), strength: 3))) }
+                            if jitter { Ears.shared.inject(.musicBeat(EarBeat(bpm: demoBpm, anchor: base + (k % 7 == 0 ? 60.0 / Double(demoBpm) / 2 : 0), strength: 3))) }
                             if k > 2000 { break }
                         }
                     }

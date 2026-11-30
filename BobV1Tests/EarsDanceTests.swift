@@ -89,9 +89,14 @@ final class EarsDanceTests: XCTestCase {
         var prevSwing: [(Bool, Int)] = room.rigs.map { _ in (false, 0) }
         var prevStage = EarsReactor.Cycle.Stage.inPlace
         var maxOff: Float = 0
+        var prevPhase = [GaitDriver.Phase](repeating: .idle, count: count), prevSpin = [Bool](repeating: false, count: count)
+        var landedAt = [Double](repeating: -1, count: count), prevDriveOn = [Bool](repeating: false, count: count)
+        var footGap: Float = 0, firstRoutineEvents = 0, firstRoutineLastHop = [6, 6], firstRoutineEvery = 1
         feed(room, bpm: bpm, anchor: anchor, seconds: 100) {
             let c = room.reactor.cycle
             if c.stage == .routine, prevStage != .routine { danced.append(c.dance.id) }
+            if c.stage == .routine { firstRoutineLastHop = c.lastHop; firstRoutineEvery = c.every }
+            if prevStage == .routine, c.stage != .routine, c.routines == 1 { firstRoutineEvents = room.reactor.events[0] ?? 0 }
             prevStage = c.stage
             let ps = room.rigs.map { GameCare.floorPos($0.brain, $0.sim) }
             if room.reactor.rows.values.allSatisfy({ $0.spot != nil }), c.stage != .inPlace, c.stage != .toRow {
@@ -100,17 +105,28 @@ final class EarsDanceTests: XCTestCase {
             for (i, r) in room.rigs.enumerated() {
                 let b = r.brain
                 heldAlways = heldAlways && b.held
+                var event = false
+                if c.stage == .routine {
+                    // (an air move: a landing; a turn: its start; both on the beat. A foot step's plant is counted below)
+                    if prevPhase[i] != .land, b.gait.phase == .land, case .hopPlay = b.script { event = true; landedAt[i] = room.now }
+                    let spinning: Bool = { if case .spin = b.script { return true } else { return false } }()
+                    if spinning, !prevSpin[i] { event = true }
+                    prevSpin[i] = spinning
+                    if landedAt[i] > 0, room.now >= landedAt[i] + 0.06, room.now < landedAt[i] + 0.08 { r.render(); footGap = max(footGap, r.renderedFootGap(0), r.renderedFootGap(1)); landedAt[i] = -1 }
+                }
+                prevPhase[i] = b.gait.phase
+                if event { perDancer[i].append(room.now); if i == 0 { plants.append(room.now) } }
                 if c.stage == .routine, b.danceDrive != nil, b.feetInit {
                     // feet: never crossed (seen from the body), a planted foot never moves
                     let d = rotXZ(b.feet.pos[1] - b.feet.pos[0], -b.yaw).x
                     minFeet = min(minFeet, d)
-                    for f in 0..<2 where !(prevSwing[i].0 && prevSwing[i].1 == f) && !(b.feet.swinging && b.feet.side == f) {
+                    for f in 0..<2 where prevDriveOn[i] && !(prevSwing[i].0 && prevSwing[i].1 == f) && !(b.feet.swinging && b.feet.side == f) {          // (not the first tick after the stepping restarts after a hop: the feet are set under the body then)
                         slide = max(slide, simd_distance(b.feet.pos[f], prevPos[i][f]))
                     }
                     if prevSwing[i].0, !b.feet.swinging { perDancer[i].append(room.now); if i == 0 { plants.append(room.now) } }
                     maxOff = max(maxOff, simd_distance(ps[i], room.reactor.rows[i]?.spot ?? ps[i]))
                 }
-                prevPos[i] = b.feet.pos; prevSwing[i] = (b.feet.swinging, b.feet.side)
+                prevPos[i] = b.feet.pos; prevSwing[i] = (b.feet.swinging, b.feet.side); prevDriveOn[i] = b.danceDrive != nil && b.feetInit
             }
         }
         XCTAssertGreaterThanOrEqual(danced.count, 2, "\(tag): two dances in 100 s: \(room.reactor.log)", file: file, line: line)
@@ -123,9 +139,29 @@ final class EarsDanceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(minBody, 1.2, "\(tag) bodies stay apart", file: file, line: line)
         XCTAssertGreaterThan(minFeet, 0.15, "\(tag) the feet never cross", file: file, line: line)
         XCTAssertLessThan(slide, 0.002, "\(tag) a planted foot never slides", file: file, line: line)
-        XCTAssertLessThan(maxOff, 0.5, "\(tag) nobody walks out of the row", file: file, line: line)
+        XCTAssertLessThan(maxOff, 0.85, "\(tag) nobody walks out of the row", file: file, line: line)
+        XCTAssertTrue(room.reactor.skips.isEmpty, "\(tag) no beat was too late for: \(room.reactor.skips)", file: file, line: line)
+        XCTAssertLessThan(footGap, 0.03, "\(tag) the soles are on the floor at the landing", file: file, line: line)
+        // no beat skipped: the first dance's events (foot plants, landings, spin starts) are exactly the ones its phrases have
+        if danced.count >= 1 {
+            let ch = EarsChoreo.named(danced[0])
+            var expect = 0
+            for (pi, m) in ch.moves.enumerated() {
+                switch m.family {
+                case .ground: expect += 8 / firstRoutineEvery
+                case .turn: expect += 2
+                case .air:
+                    let nextFam: EarsMove.Family = pi + 1 < ch.moves.count ? ch.moves[pi + 1].family : .air
+                    let maxK = nextFam == .air ? 7 : firstRoutineLastHop[nextFam == .ground ? 0 : 1]
+                    expect += maxK / firstRoutineEvery + 1
+                }
+            }
+            // (every beat of the dance has its event; the stepping's own restart may add one: never fewer)
+            XCTAssertGreaterThanOrEqual(firstRoutineEvents, expect, "\(tag) no beat of the first dance skipped (events \(firstRoutineEvents) of \(expect))", file: file, line: line)
+            XCTAssertLessThanOrEqual(firstRoutineEvents, expect + 2, "\(tag) no extra events (\(firstRoutineEvents) of \(expect))", file: file, line: line)
+        }
         // the plants land on the beat grid (the clock's lock follows the grid: within 60 ms; one plant is a foot)
-        XCTAssertGreaterThan(plants.count, 40, "\(tag) steps were taken", file: file, line: line)
+        XCTAssertGreaterThan(plants.count, 30, "\(tag) steps were taken", file: file, line: line)
         var late = 0, errs: [Double] = []
         for t in plants {
             let k = ((t - anchor) / period).rounded()
@@ -165,24 +201,24 @@ final class EarsDanceTests: XCTestCase {
         for ch in EarsChoreo.all {
             XCTAssertEqual(ch.beats, 32, ch.name)
             XCTAssertGreaterThanOrEqual(Set(ch.moves).count, 3, "\(ch.name): >= 3 distinct moves")
-            for m in ch.moves { XCTAssertTrue(m.beats == 4 || m.beats == 8, "\(ch.name) \(m.title)") }
-            XCTAssertFalse([EarsMove.spin, .hopTurn].contains(ch.moves.last!), "\(ch.name) ends facing the front")
+            for m in ch.moves { XCTAssertEqual(m.beats, 8, "\(ch.name) \(m.title): 8-count phrases") }
+            XCTAssertEqual(ch.moves.count, 4, "\(ch.name): four 8-count phrases")
             for every in [1, 2] {
                 var off = SIMD2<Float>.zero, yaw: Float = 0, maxOff: Float = 0
                 var seq: [String] = []
                 for n in 0..<(32 / every) {
                     let (m, k) = ch.at(beat: n * every)
-                    let ctx = EarsStepCtx(st: 0.5, off: off, yaw: yaw, n: n, every: every, rank: 0, count: 1, goal: 1.0)
+                    seq.append(m.title)
+                    guard m.family == .ground else { off = .zero; yaw = 0; continue }          // (air and turn moves are on the spot: they bring the body back to its mark)
+                    let ctx = EarsStepCtx(st: 0.5, off: off, yaw: yaw, n: n, every: every)
                     let (sp, _) = EarsMove.spec(m, k: k, ctx: ctx)
                     XCTAssertEqual(sp.side, n % 2, "\(ch.name) the feet alternate")
+                    if k >= every, k + every < 8 { XCTAssertGreaterThanOrEqual(simd_length(sp.rootD), EarsMove.shift - 0.01, "\(ch.name) \(m.title) beat \(k): the body is commanded 0.58 u a step (0.34 u seen)") }
                     off += sp.rootD; yaw = wrapAngle(yaw + max(-ShowDancePlan.maxStepTurn, min(ShowDancePlan.maxStepTurn, sp.dyaw)))
                     maxOff = max(maxOff, simd_length(off))
-                    seq.append(m.title)
                 }
-                XCTAssertLessThan(maxOff, 0.45, "\(ch.name) @every \(every): travel stays small")
-                XCTAssertLessThan(simd_length(off), 0.12, "\(ch.name) @every \(every): back on the mark")
+                XCTAssertLessThan(maxOff, 0.62, "\(ch.name) @every \(every): the swing stays in the row's slack")
                 XCTAssertLessThan(abs(yaw), 0.3, "\(ch.name) @every \(every): facing the front")
-                // fixed: the same call twice gives the same sequence
                 var again: [String] = []
                 for n in 0..<(32 / every) { again.append(ch.at(beat: n * every).move.title) }
                 XCTAssertEqual(seq, again)
@@ -190,23 +226,22 @@ final class EarsDanceTests: XCTestCase {
         }
     }
 
-    /// The wave goes down the line one step apart, the feet of every dancer identical.
-    func testTheWaveIsOffsetOneStepPerDancerAndTheFeetAreInUnison() {
-        for every in [1, 2] {
-            let p = EarsMove.wavePeriod(every: every)
-            for n in 0..<16 {
-                let pumps = (0..<3).map { EarsMove.wavePumps(n: n, rank: $0, every: every) }
-                for r in 1..<3 { XCTAssertEqual(EarsMove.wavePumps(n: n, rank: r, every: every), EarsMove.wavePumps(n: n - 1, rank: r - 1, every: every), "rank \(r) one step after \(r - 1)") }
-                for r in 0..<3 {
-                    let c = EarsStepCtx(st: 0.5, off: .zero, yaw: 0, n: n, every: every, rank: r, count: 3, goal: 1)
-                    let c0 = EarsStepCtx(st: 0.5, off: .zero, yaw: 0, n: n, every: every, rank: 0, count: 3, goal: 1)
-                    let a = EarsMove.spec(.wave, k: (n * every) % 8, ctx: c).spec, b = EarsMove.spec(.wave, k: (n * every) % 8, ctx: c0).spec
-                    XCTAssertEqual(a.arms != nil, pumps[r])
-                    XCTAssertEqual(a.side, b.side); XCTAssertEqual(a.rootD, b.rootD); XCTAssertEqual(a.peak, b.peak); XCTAssertEqual(a.dyaw, b.dyaw)
-                }
-                _ = p
+    /// The air hop: 0.30 u, a hop's air time within the beat, a short crouch before it; and the rests that keep the landing clear of the next phrase.
+    func testTheHopFitsTheBeat() {
+        for bpm: Double in [75, 100, 120, 140] {
+            let beat = 60 / bpm
+            for every in 1...2 where !(every == 1 && beat < 0.42) {
+                let period = beat * Double(every)
+                let lead = EarsAir.lead(period: period)
+                XCTAssertLessThan(lead + 0.09, period + 0.0001, "bpm \(bpm): the hop leaves room for the previous step to end")
+                XCTAssertGreaterThanOrEqual(EarsAir.air(period: period), 0.28)
+                let st = min(period / 1.08, 0.75)
+                let lh = EarsAir.lastHop(beatSec: beat, nextLead: 0.8 * st)
+                XCTAssertGreaterThanOrEqual(lh, 3, "bpm \(bpm) every \(every): most of the phrase hops")
+                XCTAssertLessThanOrEqual(Double(lh) * beat + EarsAir.landBusy + 0.05, 8 * beat - 0.8 * st + 0.0001, "the landing is over before the next phrase's first step")
             }
         }
+        XCTAssertGreaterThanOrEqual(EarsAir.apex, 0.30)
     }
 
     // MARK: sessions

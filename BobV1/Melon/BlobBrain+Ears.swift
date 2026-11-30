@@ -8,7 +8,7 @@
 //                drives the dance. THE DANCE (ears-sway-r1, ears-dance-r2) is a cycle while the music plays: they sway side to side on the beat WHERE THEY STAND
 //                (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so the pose never pops) with a small bob; after a random 5-8 s every awake
 //                Jelly walks to a row facing the camera (EarsRow: spaced well apart, on free floor; the one Music Ears exception to "no line-ups in Play"), sways
-//                there a bar, then does one of SIX NAMED DANCES (ears-dance-r3, Melon/EarsDances.swift: ten step moves in fixed 32-beat sequences; a new music session
+//                there a bar, then does one of SIX NAMED DANCES (ears-dance-r3, Melon/EarsDances.swift: nine leg-step moves in fixed 32-beat sequences of four 8-count phrases; a new music session
 //                draws its dance from a shuffle bag kept in UserDefaults, so it differs from the last session's, and the cycle alternates it with one other dance) with real
 //                foot steps through the Show's step engine (`danceLaunch`: feet never slide or cross), every plant on the beat of the
 //                sway clock; then 8 bars of sway in the row, then the next routine, and so on. With no beat (yet, or lost) the clock keeps going (it coasts) and
@@ -96,7 +96,7 @@ enum EarsRow {
     static func spots(count n: Int, free: (SIMD2<Float>) -> Bool, halfWidth: (Float) -> Float) -> [SIMD2<Float>] {
         guard n > 0 else { return [] }
         func fit(_ sp: Float, _ z: Float) -> [SIMD2<Float>]? {
-            let hw = halfWidth(z) - 0.7
+            let hw = halfWidth(z) - 0.85
             for cx in slides {
                 let xs = (0..<n).map { cx + (Float($0) - Float(n - 1) / 2) * sp }
                 guard xs.allSatisfy({ abs($0) <= hw }) else { continue }
@@ -186,18 +186,22 @@ final class EarsReactor {
         var startU: Double = 0, stepU: Double = 1, unit: Double = 1
         var every = 1
         var steps = 0
+        /// The last beat an air phrase may hop on when the phrase after it is a ground phrase [0] / a turn phrase [1] (see `EarsAir.lastHop`).
+        var lastHop: [Int] = [6, 6]
         var endU: Double { startU + Double(steps) * stepU }
         /// The steps of the routine are going on (the lead-in included).
         var stepping: Bool { stage == .routine }
     }
     /// One dancer's stepping state in a routine.
     struct Stepper {
-        var rank = 0, count = 1
-        var goal: Float = 1.0
         var mark: SIMD2<Float>
         var next = 0
         var wasSwinging = false
         var lastPlant: Double = 0
+        /// ears-dance-r5: the arms' pose in an air / turn move (nil = the steps' own), eased here; the gait phase last tick (a landing is logged); the spin in flight.
+        var armUp: Bool?
+        var armEl: [Float] = [0.95, 0.95]
+        var lastPhase = GaitDriver.Phase.idle
     }
 
     var locks = Locks()
@@ -223,9 +227,17 @@ final class EarsReactor {
     /// ears-dance-r3: where the shuffle bag is kept (tests give their own), a session's dances pinned (tests / `-EarsDanceName`), and what the last session picked.
     var defaults = UserDefaults.standard
     var pinnedSession: [Int]?
+    /// Tests / the probe: dance this one instead of the session's.
+    var overrideDance: EarsChoreo?
     private(set) var sessions: [[Int]] = []
     /// How many times the safety net sent a dancer back to his spot (should stay 0).
     private(set) var walkBacks = 0
+    /// Beats a dancer was too late for (id, step index): tests assert none.
+    private(set) var skips: [(Int, Int)] = []
+    /// Events (a foot's plant, a hop's landing, a spin's start) each dancer has had in the routine now / last: tests compare them with what the dance has.
+    private(set) var events: [Int: Int] = [:]
+    /// The one shared landing sound of an air move: when it last played, and when a very loud bang was last heard (no sound for 3 s after it).
+    private var hopSoundAt: Double = -10, loudAt: Double = -10
     private var anims: [Int: (anim: Anim, t: Float)] = [:]
     private var hurrying: Set<Int> = []
     private var whistleComeAt: Double?
@@ -324,6 +336,7 @@ final class EarsReactor {
         case .heard(.catMeow), .heard(.babyCry):
             for j in react { start(.curious, j) }
         case .bang(let level):
+            if level >= EarsTuning.veryLoud { loudAt = now }
             for j in react { start(.startle(level: level), j) }
             for j in asleep {
                 if level >= SleepTuning.earsWakeLevel { j.brain.sleepWake(groggy: true, fast: true, slow: true); start(.startle(level: level), j); note("bang woke \(j.id)") }
@@ -404,6 +417,7 @@ final class EarsReactor {
             let brain = j.brain
             if brain.isNapping || brain.reserved || anims[j.id] != nil { continue }
             // stay for the song: no wander legs or idle specials start while dancing
+            if Int(now * 1.5) != Int((now - Double(dt)) * 1.5) { brain.face(.joyArc, hold: 1.2) }          // (ears-dance-r4: a happy face the whole dance, never an idle grump mid-step)
             brain.restTimer = max(brain.restTimer, 1.5)
             brain.idleState.cooldown = max(brain.idleState.cooldown, 1.5)
             var st = rows[j.id] ?? { var r = RowStep(); r.phase = .swaying; return r }()
@@ -439,9 +453,11 @@ final class EarsReactor {
                     // the routine: the sway fades out under the first steps, the feet do the dance (the Show's step engine; the walk is not touched)
                     st.gain = max(0, st.gain - dt / EarsDance.fadeToSteps)
                     brain.ears.write(pitch: 0, roll: sway.roll(maxRoll: EarsDance.sway) * st.gain * g0 * amp, squash: 1 - (1 - sway.squash(depth: EarsDance.bob)) * st.gain * g0 * amp)
-                    driveSteps(j, now: now)
+                    driveRoutine(j, now: now, dt: dt)
                 } else {
-                    if brain.danceDrive != nil { stopSteps(brain); steppers[j.id] = nil }
+                    if brain.danceDrive != nil { stopSteps(brain) }
+                    if steppers[j.id] != nil { steppers[j.id] = nil; brain.armDirW = 0 }
+                    if !brain.gait.isBusy { resetAir(brain) }
                     if free {
                         st.gain = min(1, st.gain + dt / EarsDance.grow)
                         let g = st.gain * g0
@@ -497,12 +513,14 @@ final class EarsReactor {
             let every = beatSec < EarsDance.fastBeat ? 2 : 1
             let stepU = Double(every) * beatU
             cycle.unit = beatU; cycle.stepU = stepU; cycle.every = every
-            cycle.dance = EarsChoreo.named(cycle.session.isEmpty ? 0 : cycle.session[cycle.routines % cycle.session.count])
+            cycle.dance = overrideDance ?? EarsChoreo.named(cycle.session.isEmpty ? 0 : cycle.session[cycle.routines % cycle.session.count])
             cycle.steps = cycle.dance.beats / every
+            let stG = min(beatSec * Double(every) / Double(ShowDancePlan.rateFactor), Double(EarsDance.maxStep))
+            cycle.lastHop = [EarsAir.lastHop(beatSec: beatSec, nextLead: Double(ShowDancePlan.swingFrac) * stG), EarsAir.lastHop(beatSec: beatSec, nextLead: 0)]
             cycle.startU = ((sway.u / beatU).rounded(.up) + EarsDance.leadBeats) * beatU
             cycle.routines += 1
             cycle.stage = .routine
-            steppers.removeAll()
+            steppers.removeAll(); events.removeAll()
             note("dance \(cycle.dance.name): \(cycle.steps) steps, one per \(every) beat(s)")
             if Self.stepLog { NSLog("[ears] CYCLE routine %@ steps=%d every=%d startU=%.2f beat=%.3f s", cycle.dance.name, cycle.steps, every, cycle.startU, beatSec) }
         case .routine:
@@ -515,37 +533,108 @@ final class EarsReactor {
         }
     }
 
-    /// The dancer's steps of the routine: each foot leaves the floor `swingFrac` of a step before its beat on the sway clock and plants ON it (the Show's step engine,
-    /// `danceLaunch`: the feet never slide or cross). A step that came too late is skipped, never played late.
-    private func driveSteps(_ j: Jelly, now: Double) {
+    /// The dancer's routine, one beat (one step) at a time on the sway clock, by the family of the move that beat is in:
+    ///   ground  the feet: each foot leaves the floor `swingFrac` of a step before its beat and plants ON it (the Show's step engine, `danceLaunch`; the body travels 0.34 u a step)
+    ///   air     a hop (`earsHop`) that LANDS on the beat: launched `crouch + air time` before it; the last beats of a phrase that is followed by a ground / turn phrase rest so the landing is over
+    ///   turn    a spin that begins on the beat and ends exactly three beats later, facing front
+    /// A beat that came too late is skipped, never played late.
+    private func driveRoutine(_ j: Jelly, now: Double, dt: Float) {
         let b = j.brain
-        if b.danceDrive == nil {
-            guard case .none = b.script, b.idleState.kind == nil, b.pending == nil, !b.gait.isBusy else { return }
-            b.danceDrive = DanceStepDrive()
-            b.startStepping(seconds: 1e9, sim: j.sim)
-            var sp = Stepper(mark: b.position)
-            (sp.rank, sp.count, sp.goal) = rowPlace(of: j)
-            steppers[j.id] = sp
-        }
-        guard case .stepInPlace = b.script, var sr = steppers[j.id] else { return }
+        var sr = steppers[j.id] ?? Stepper(mark: b.position)
         defer { steppers[j.id] = sr }
-        // a plant that just happened (logged against the beat grid the tracker last sent, and the clock's)
-        if sr.wasSwinging, !b.feet.swinging {
-            plantLog(id: j.id, side: b.feet.side, now: now)
+        // a landing (logged against the beat grid)
+        let ph = b.gait.phase
+        if sr.lastPhase != .land, ph == .land, case .hopPlay = b.script {
+            plantLog(id: j.id, side: -1, now: now)
+            // ONE soft landing sound for the whole row on each beat (the first dancer down plays it), a little louder for the ta-da; none while the music is very loud
+            if now - hopSoundAt > 0.15, now - loudAt > 3 {
+                hopSoundAt = now
+                AudioHub.shared.play(.jump, jelly: b.steerID, x: b.px, volume: sr.next >= cycle.steps ? 0.4 : 0.25)
+            }
         }
+        sr.lastPhase = ph
+        // a foot's plant (also the last step's, after the next beat's move has stopped the stepping)
+        if sr.wasSwinging, !b.feet.swinging { plantLog(id: j.id, side: b.feet.side, now: now) }
         sr.wasSwinging = b.feet.swinging
+        if sr.armUp != nil { easeArms(b, &sr, dt: dt) }
+        if !(b.spinExact && { if case .spin = b.script { return true } else { return false } }()), b.spinExact { b.spinExact = false; b.spinRate = 5.5 }
         guard sr.next < cycle.steps else { return }
         let rate = max(sway.ratePerSecond, 0.1)
-        let st = Float(min(cycle.stepU / rate / Double(ShowDancePlan.rateFactor), Double(EarsDance.maxStep)))
+        let beatSec = cycle.unit / rate, period = beatSec * Double(cycle.every)
         let plantU = cycle.startU + Double(sr.next) * cycle.stepU
-        if sway.u > plantU + 0.12 * rate { sr.next += 1; return }          // (a late frame: that step's moment has gone by)
-        guard sway.u >= plantU - Double(ShowDancePlan.swingFrac * st) * rate else { return }
-        let off = b.position - sr.mark
+        if sway.u > plantU + 0.12 * rate { skips.append((j.id, sr.next)); if Self.stepLog { NSLog("[ears] SKIP id=%d beat=%d", j.id, sr.next) }; sr.next += 1; return }          // (a late frame: that beat's moment has gone by)
         let beat = sr.next * cycle.every
         let (move, k) = cycle.dance.at(beat: beat)
-        let ctx = EarsStepCtx(st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()), n: sr.next, every: cycle.every, rank: sr.rank, count: sr.count, goal: sr.goal)
-        let (spec, accent) = EarsMove.spec(move, k: k, ctx: ctx)
-        if b.danceLaunch(spec, st: st, accent: accent) { sr.next += 1; sr.lastPlant = plantU; plantMove = move.title }
+        let phrase = beat / 8
+        let last = sr.next == cycle.steps - 1
+        switch move.family {
+        case .ground:
+            if sr.armUp != nil { sr.armUp = nil }
+            if b.danceDrive == nil {
+                guard case .none = b.script, b.idleState.kind == nil, b.pending == nil, !b.gait.isBusy else { return }
+                resetAir(b)
+                b.danceDrive = DanceStepDrive()
+                b.startStepping(seconds: 1e9, sim: j.sim)
+            }
+            guard case .stepInPlace = b.script else { return }
+            let st = Float(min(cycle.stepU / rate / Double(ShowDancePlan.rateFactor), Double(EarsDance.maxStep)))
+            guard sway.u >= plantU - Double(ShowDancePlan.swingFrac * st) * rate else { return }
+            let off = b.position - sr.mark
+            let ctx = EarsStepCtx(st: st, off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()), n: sr.next, every: cycle.every)
+            var (spec, accent) = EarsMove.spec(move, k: k, ctx: ctx)
+            if last { accent = true; spec.peak = max(spec.peak, 0.12) }          // (ta-da: the dance ends on a stomp with the arms up)
+            if b.danceLaunch(spec, st: st, accent: accent) { sr.next += 1; sr.lastPlant = plantU; plantMove = move.title }
+        case .air:
+            if b.danceDrive != nil { stopSteps(b) }
+            sr.armUp = sr.armUp ?? true
+            let nextFam: EarsMove.Family = phrase + 1 < cycle.dance.moves.count ? cycle.dance.moves[phrase + 1].family : .air
+            let allowed = nextFam == .air || k <= cycle.lastHop[nextFam == .ground ? 0 : 1]
+            if !allowed { if sway.u >= plantU { sr.next += 1 }; return }          // (the phrase's last beats rest: the landing finishes before the next phrase begins)
+            let air = EarsAir.air(period: period)
+            let lead = Double(b.gait.crouchTime * 0.4 + air)
+            guard sway.u >= plantU - lead * rate else { return }
+            var canHop = false
+            switch b.script {
+            case .none: canHop = !b.gait.isBusy && !b.feet.active
+            case .hopPlay: canHop = b.gait.phase == .land
+            default: canHop = false
+            }
+            guard canHop else { return }
+            let up = move == .hop || k % 2 == 0
+            sr.armUp = up
+            b.earsHop(j.sim, apex: last ? EarsAir.taDaApex : EarsAir.apex, air: air)
+            plantMove = move.title
+            sr.next += 1
+        case .turn:
+            if b.danceDrive != nil { stopSteps(b) }
+            sr.armUp = true
+            guard k == 0 || k == 4 else { if sway.u >= plantU { sr.next += 1 }; return }          // (inside a turn, and the rest after it)
+            guard sway.u >= plantU else { return }
+            guard case .none = b.script, !b.gait.isBusy, !b.feet.active else { return }
+            let nextFam: EarsMove.Family? = phrase + 1 < cycle.dance.moves.count ? cycle.dance.moves[phrase + 1].family : nil
+            let stN = min(period / Double(ShowDancePlan.rateFactor), Double(EarsDance.maxStep))
+            let nextLead: Double = nextFam == .ground ? Double(ShowDancePlan.swingFrac) * stN : nextFam == .air ? EarsAir.lead(period: period) : 0
+            let turn = EarsAir.turnBeats(beatSec: beatSec, nextLead: nextLead)
+            b.spinRate = Float(2 * Double.pi / (Double(turn) * beatSec)); b.spinExact = true
+            b.startSpin(sim: j.sim)
+            plantMove = move.title; plantLog(id: j.id, side: -2, now: now)
+            sr.next += 1
+        }
+    }
+
+    /// The arms of an air / turn move: up (the cheer's) or down, eased (the brain's arm override is only eased in weight).
+    private func easeArms(_ b: BlobBrain, _ sr: inout Stepper, dt: Float) {
+        let want: Float = sr.armUp == true ? 0.95 : -0.05
+        let k = min(1, dt * 14)
+        for i in 0..<2 { sr.armEl[i] += (want - sr.armEl[i]) * k }
+        b.armWalkWant = 1
+        b.armDirW = 1; b.armDirEl = sr.armEl; b.armDirSa = [0.10, 0.10]; b.armDirOut = sr.armUp == true ? 0.07 : 0.0
+    }
+
+    /// The shared hop numbers back to the plain hop's (a dance hop sets them; the next startle hop / Hop trick must not inherit them), and the spin's.
+    private func resetAir(_ b: BlobBrain) {
+        if b.gait.hopApex != 0.10 || b.gait.hopDuration != 0.26 { b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26 }
+        if b.spinExact { if case .spin = b.script {} else { b.spinExact = false; b.spinRate = 5.5 } }
     }
 
     /// The sway he is in eases out over `fadeToSteps` (he walks off to the row / turns): no pop.
@@ -572,16 +661,6 @@ final class EarsReactor {
         return [a, b]
     }
 
-    /// This dancer's place in the row (left to right by the spot), how many dance, and the heading that faces his neighbour (relative to the front).
-    private func rowPlace(of j: Jelly) -> (rank: Int, count: Int, goal: Float) {
-        let spots = rows.compactMap { (id, r) in r.spot.map { (id, $0) } }.sorted { $0.1.x < $1.1.x }
-        guard let me = spots.firstIndex(where: { $0.0 == j.id }) else { return (0, max(spots.count, 1), 1.0) }
-        guard spots.count > 1 else { return (0, 1, 1.0) }
-        let nb = me == spots.count - 1 ? me - 1 : (me % 2 == 0 ? me + 1 : me - 1)          // (0 faces 1, 1 faces 0, 2 faces 1)
-        let d = spots[nb].1 - spots[me].1
-        return (me, spots.count, max(-1.3, min(1.3, wrapAngle(atan2f(d.x, d.y) - j.brain.faceCameraYaw()))))
-    }
-
     /// His stepping script ends once the step in the air has landed (the normal end of a step-in-place: feet together, heading where it was).
     private func stopSteps(_ b: BlobBrain) {
         guard b.danceDrive != nil else { return }
@@ -592,6 +671,7 @@ final class EarsReactor {
     /// `-EarsLog 1`: each plant of a routine step. `gridErr`: milliseconds from the nearest beat of the grid the tracker sent (anchor + k * period); `uErr`: from the
     /// nearest beat of the sway clock (integers of `u` / unit); `rate`: the clock's side changes a second.
     private func plantLog(id: Int, side: Int, now: Double) {
+        events[id, default: 0] += 1
         guard Self.stepLog else { return }
         var gridErr = Double.nan
         if let bt = dance?.beat {
@@ -606,7 +686,7 @@ final class EarsReactor {
     private func endDance(_ jellies: [Jelly]) {
         dance = nil
         rows.removeAll(); steppers.removeAll(); cycle = Cycle()
-        for j in jellies { stopSteps(j.brain); j.brain.ears.dancing = false; if anims[j.id] == nil { j.brain.ears.clear() } }
+        for j in jellies { stopSteps(j.brain); j.brain.gait.hopApex = 0.10; j.brain.gait.hopDuration = 0.26; j.brain.spinExact = false; j.brain.spinRate = 5.5; j.brain.ears.dancing = false; if anims[j.id] == nil { j.brain.ears.clear() } }
         onDance(false)
         note("dance off")
     }
@@ -696,4 +776,22 @@ final class EarsReactor {
         comeHere(j.id)
     }
     private func note(_ s: String) { log.append(s); if log.count > 60 { log.removeFirst() } }
+}
+
+extension BlobBrain {
+    /// ears-dance-r5: one dance hop in place (the Hop trick's machinery, `gait.hop`): `apex` u high, `air` seconds in the air, the landing a squash and a settle. It is chained (a short
+    /// crouch) so a hop started in the landing of the last one goes on at once. Always on the spot (take-off and landing at the body's centre). The shared hop numbers are set here and
+    /// put back by the reactor (`resetAir`).
+    func earsHop(_ sim: SoftBody, apex: Float, air: Float) {
+        sim.targets = []; beanHold = 0; feetInit = false; feet.reset(); stepLive = false
+        gait.wander = false
+        gait.facingYaw = yaw
+        let pose = sim.bodyPose(iterations: 6)
+        let here = SIMD2(pose.centroid.x, pose.centroid.z)
+        gait.home = here
+        poseW = 0; poseOn = false
+        gait.hopApex = apex; gait.hopDuration = air
+        gait.hop(sim, to: here, reduceMotion: amplitude < 0.7, chained: true)
+        script = .hopPlay; activity = .playing
+    }
 }
