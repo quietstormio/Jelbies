@@ -234,7 +234,7 @@ final class BobV1UITests: XCTestCase {
     @MainActor
     func testCareMenuFeedWaterCall() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-StoreSeed", "2"]          // a bag with foods and bought drinks: the Feed / Drink rows list only what is owned (soda is bought: none here)
+        app.launchArguments += ["-StoreSeed", "2", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES"]          // a bag with foods and bought drinks: the Feed / Drink rows list only what is owned (soda is bought: none here)
         app.launch()
         let menu = app.buttons["care-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 20))
