@@ -377,8 +377,6 @@ struct ProfileScreen: View {
             ConditionScreen(care: care, who: $who, back: { stylesOpen = false }, show: { stylesOpen = false; show() }, bath: { stylesOpen = false; bath?() }, feed: feed, drink: drink, sheetMode: true)
                 .presentationDetents([.large]).presentationBackground(ShowUI.sand)
         }
-        .onAppear { StoryAppState.profileAppeared() }          // the model may be asked only a second after a Profile is on screen with its pre-written notes
-        .onDisappear { StoryAppState.profileGone() }
         .task(id: who) {          // the housemate notes: asked for fresh text now and then while the Profile is open (StoryBook's schedule decides)
             var first = true          // (only the first ask after opening may rotate an old note; while the Profile stays open a note changes for a changed fact only)
             while !Task.isCancelled {
@@ -502,7 +500,7 @@ struct ProfileScreen: View {
                     let h = sf.housemates[i]
                     let slot = care.jellies.first { $0.character == h.id }?.id
                     let n = StoryBook.shared.noteLine(sf, with: h)
-                    StoryFriendRow(names: h.name, note: n?.text ?? "Still finding out", byModel: n?.byModel ?? false) {
+                    StoryFriendRow(names: h.name, note: n?.text ?? "Still finding out") {
                         HStack(spacing: -10) {
                             JelbiePortrait(care: care, who: who, size: 40, head: true, frameless: true).clipShape(Circle())
                             if let slot { JelbiePortrait(care: care, who: slot, size: 40, head: true, frameless: true).clipShape(Circle()) }

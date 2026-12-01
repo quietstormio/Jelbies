@@ -41,7 +41,7 @@ final class StoryBookTests: XCTestCase {
     func testFirstViewWritesAtOnceAndIsNeverEmpty() {
         let b = book(suite(), day: Box(100))
         let n = b.noteLine(facts(), with: facts().housemates[0])
-        XCTAssertNotNil(n); XCTAssertFalse(n!.text.isEmpty); XCTAssertFalse(n!.byModel)
+        XCTAssertNotNil(n); XCTAssertFalse(n!.text.isEmpty)
         XCTAssertEqual(b.noteLine(facts(), with: facts().housemates[0])?.text, n?.text)          // the saved one is shown again, not rewritten
     }
 
@@ -91,7 +91,7 @@ final class StoryBookTests: XCTestCase {
         final class Counter: @unchecked Sendable { var about = 0 }
         struct Counting: StoryWriter {
             let c: Counter
-            var name: String { "model" }
+            var name: String { "fake" }
             func about(facts: StoryFacts) async -> StoryAnswer? { c.about += 1; return StoryAnswer("{A} is a {PERS} type.", keys: ["personality"]) }
             func friendship(facts: StoryFacts, with: StoryFacts.Housemate) async -> StoryAnswer? { StoryAnswer("{A} and {B} are close friends.", keys: ["together"]) }
         }
@@ -107,55 +107,42 @@ final class StoryBookTests: XCTestCase {
     // MARK: the chain
 
     func testTheChainTakesTheFirstAcceptableAnswerAndEveryAnswerIsGuarded() async {
-        let good = Fake(name: "model", aboutText: "{A} spends a lot of time {SPOT}.", noteText: "{A} and {B} are close friends.", keys: ["favouriteSpot"])
+        let good = Fake(name: "fake", aboutText: "{A} spends a lot of time {SPOT}.", noteText: "{A} and {B} are close friends.", keys: ["favouriteSpot"])
         let tmpl = TemplateWriter(memory: StoryMemory())
         var r = await StoryChain([good, tmpl]).about(facts())
         XCTAssertEqual(r?.writer, "template")          // {SPOT} was not offered for these facts: the guard refused the model's text, the template answered
-        XCTAssertEqual(r?.attempts.map(\.writer), ["model", "template"])
+        XCTAssertEqual(r?.attempts.map(\.writer), ["fake", "template"])
         XCTAssertEqual(r?.attempts.first?.verdict, "reject(unknown-placeholder:SPOT)")
         var f = facts(); f.favouriteSpot = "window"
         r = await StoryChain([good, tmpl]).about(f)
-        XCTAssertEqual(r?.writer, "model")
+        XCTAssertEqual(r?.writer, "fake")
         XCTAssertEqual(r?.final, "Berry spends a lot of time by the window.")
         XCTAssertEqual(r?.keys, ["favouriteSpot"])
         // a model that answers nothing, or something bad, falls through
         for bad in [nil, "I like Berry a lot.", "Berry is sick today.", "Berry is VERY happy.", "Berry likes cookies best", "Berry is kissed.", "Berry and the AI model are friends.",
                     "{A} trots over the moment {FOOD} appears.", "{A} likes her {FOOD}.", "{A} likes {FOOD}. {A} likes {SPOT}."] as [String?] {
-            r = await StoryChain([Fake(name: "model", aboutText: bad), tmpl]).about(facts())
+            r = await StoryChain([Fake(name: "fake", aboutText: bad), tmpl]).about(facts())
             XCTAssertEqual(r?.writer, "template", "\(bad ?? "nil")")
         }
         // a line that states no fact, or names one the sheet does not back, is refused
-        r = await StoryChain([Fake(name: "model", aboutText: "{A} is a Jelmiko.", keys: []), tmpl]).about(facts())
+        r = await StoryChain([Fake(name: "fake", aboutText: "{A} is a Jelmiko.", keys: []), tmpl]).about(facts())
         XCTAssertEqual(r?.writer, "template"); XCTAssertEqual(r?.attempts.first?.verdict, "reject(no-fact-named)")
-        r = await StoryChain([Fake(name: "model", aboutText: "{A} has won a volleyball match.", keys: ["volleyWin"]), tmpl]).about(facts())
+        r = await StoryChain([Fake(name: "fake", aboutText: "{A} has won a volleyball match.", keys: ["volleyWin"]), tmpl]).about(facts())
         XCTAssertEqual(r?.attempts.first?.verdict, "reject(unknown-fact:volleyWin)")
         // the note too
         let h = facts().housemates[0]
-        let n = await StoryChain([Fake(name: "model", aboutText: nil, noteText: "{A} kissed {B}."), tmpl]).friendship(facts(), with: h)
+        let n = await StoryChain([Fake(name: "fake", aboutText: nil, noteText: "{A} kissed {B}."), tmpl]).friendship(facts(), with: h)
         XCTAssertEqual(n?.writer, "template")
         // nobody answers acceptably: nil (the caller keeps what it has)
-        let none = await StoryChain([Fake(name: "model", aboutText: "no"), Fake(name: "other", aboutText: nil)]).about(facts())
+        let none = await StoryChain([Fake(name: "fake", aboutText: "no"), Fake(name: "other", aboutText: nil)]).about(facts())
         XCTAssertNil(none)
-    }
-
-    func testAChainWithAModelStoresWhoWroteIt() async {
-        let day = Box(100)
-        let b = book(suite(), day: day)
-        b.chain = StoryChain([Fake(name: "model", aboutText: nil, noteText: "{A} and {B} are close friends.", keys: ["personality"]), TemplateWriter(memory: b.memory)])
-        _ = b.noteLine(facts(), with: facts().housemates[0])                        // the first view is pre-written
-        XCTAssertEqual(b.saved.notes["1>2"]!.writer, "template")
-        day.v = 101
-        let done = await b.refresh(facts())             // the next day the model's turn comes (a pre-written one waits for it)
-        XCTAssertTrue(done.contains("note:1>2"))
-        XCTAssertTrue(b.noteLine(facts(), with: facts().housemates[0])!.byModel)
-        XCTAssertEqual(b.noteLine(facts(), with: facts().housemates[0])!.text, "Berry and Latte are close friends.")
     }
 
     // MARK: a line that is on screen does not change by itself
 
-    /// A model writer that says it is usable but gives no answer (what the simulator, or a model that refused, looks like): the pre-written line must stay put.
+    /// A writer that gives no answer: the pre-written line must stay put.
     struct Silent: StoryWriter {
-        var name: String { "model" }
+        var name: String { "fake" }
         func about(facts: StoryFacts) async -> StoryAnswer? { nil }
         func friendship(facts: StoryFacts, with: StoryFacts.Housemate) async -> StoryAnswer? { nil }
     }
@@ -170,19 +157,6 @@ final class StoryBookTests: XCTestCase {
             _ = await b.refresh(f, rotate: i == 0)                // the Profile's loop: only the first ask may rotate
             XCTAssertEqual(b.noteLine(f, with: f.housemates[0])!.text, note, "open \(i)")
         }
-    }
-
-    func testAModelNoteReplacesAPreWrittenOneOnceAndThenStaysPut() async {
-        let day = Box(600)
-        let b = book(StoryBookTests.suiteFor(self), day: day)
-        b.chain = StoryChain([Fake(name: "model", aboutText: nil, noteText: "{A} and {B} are close friends.", keys: ["personality"]), TemplateWriter(memory: b.memory)])
-        let f = facts(), h = f.housemates[0]
-        let pre = b.noteLine(f, with: h)!
-        XCTAssertFalse(pre.byModel)                              // the pre-written note is what shows first: the model never delays or blocks it
-        _ = await b.refresh(f, rotate: false)
-        let after = b.noteLine(f, with: h)!
-        XCTAssertTrue(after.byModel); XCTAssertEqual(after.text, "Berry and Latte are close friends.")
-        for _ in 0..<20 { _ = await b.refresh(f, rotate: false); XCTAssertEqual(b.noteLine(f, with: h)!.text, after.text) }
     }
 
     static func suiteFor(_ t: XCTestCase) -> UserDefaults { let n = "story.book.\(UUID().uuidString)"; let d = UserDefaults(suiteName: n)!; d.removePersistentDomain(forName: n); return d }
@@ -251,7 +225,7 @@ final class StoryBookTests: XCTestCase {
             let b = book(suite(), day: Box(100))
             let f = pair(m)
             let n = b.noteLine(f, with: f.housemates[0])
-            XCTAssertNotNil(n, "\(m)"); XCTAssertFalse(n!.byModel)
+            XCTAssertNotNil(n, "\(m)")
             XCTAssertNotEqual(n!.text, "Still finding out")
         }
         let b = book(suite(), day: Box(100)); let f = pair(mate())          // just met: the row's own placeholder

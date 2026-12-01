@@ -12,11 +12,12 @@ nonisolated struct StoryEntry: Codable, Equatable, Sendable {
     var template: String
     var fingerprint: String
     var day: Int
-    /// Who wrote it ("template" / "model").
+    /// Who wrote it. Always "template" now; an old save may say "model" (such a line is never shown again: it is replaced by a hand-written one).
     var writer: String = "template"
     /// The fact keys the text states (nil in an older save: such a line is checked by shape only).
     var keys: [String]? = nil
-    var byModel: Bool { writer == "model" }
+    /// A line an earlier build's on-device model wrote: kept decodable, never shown.
+    var isLegacyModelText: Bool { writer == "model" }
 }
 
 nonisolated struct StorySaved: Codable, Equatable, Sendable {
@@ -31,9 +32,9 @@ nonisolated struct StorySaved: Codable, Equatable, Sendable {
     var rewrites: [String: [Int]]? = nil
     /// News events (StoryEvent.id) -> the day each was first used in a line: a news item is used for one day only.
     var news: [String: Int]? = nil
-    /// News events the model has already been asked about once.
+    /// Unused since the model writer was removed (kept so old saves still decode).
     var newsTried: [String]? = nil
-    /// "<key>" -> "<day>|<fingerprint of the pre-written text>": the model was asked once to replace that pre-written text today.
+    /// Unused since the model writer was removed (kept so old saves still decode).
     var modelTried: [String: String]? = nil
 }
 
@@ -43,18 +44,6 @@ nonisolated enum StoryFingerprint {
     static func text(_ template: String) -> String { hex(["t", template]) }
     static func note(_ f: StoryFacts, _ h: StoryFacts.Housemate) -> String {
         hex(["n", String(h.id), StoryTemplates.tier(h).rawValue, h.topEmote ?? "-", h.relationshipLevel ?? "-", h.mostPlayedWith ? "mp" : "-", h.sharedGroup ? "grp" : "-", h.sharedSpot ?? "-", h.napBuddies ? "nap" : "-", h.sharedSeconds >= 1800 ? "old" : "young"])
-    }
-}
-
-/// What a writer thread may read of the main-actor world (set by the book before it asks the chain).
-nonisolated final class StoryGateBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _busy = false, _lowPower = false
-    var busy: Bool { get { lock.lock(); defer { lock.unlock() }; return _busy } set { lock.lock(); _busy = newValue; lock.unlock() } }
-    var lowPower: Bool { get { lock.lock(); defer { lock.unlock() }; return _lowPower } set { lock.lock(); _lowPower = newValue; lock.unlock() } }
-    func input() -> StoryModelGate.Input {
-        StoryModelGate.Input(modelAvailable: false, localeSupported: false, english: StoryModelGate.appIsEnglish, foreground: StoryAppState.foreground, busy: busy,
-                             lowPower: lowPower || ProcessInfo.processInfo.isLowPowerModeEnabled, thermalOK: StoryModelGate.thermalOK(ProcessInfo.processInfo.thermalState), switchedOn: StorySettings.rawOn() || StoryAppState.devDump, crashDisabled: StoryModelSentinel.disabledStep() != nil, profileReady: StoryAppState.profileReady())
     }
 }
 
@@ -85,24 +74,19 @@ final class StoryBook {
     var force = false
     var chain: StoryChain { didSet { chain.hidden = hidden } }
     let hidden: StoryHiddenSet
-    let gateBox = StoryGateBox()
     /// "Write another" is limited to this many a day, per blurb or note.
     static let rewritesPerDay = 3
-    /// Files the model's feedback for a text the player hid (set to the model client's `fileFeedback`).
-    var feedback: (String) -> Void = { _ in }
     private var inFlight: Set<String> = []
 
     init(defaults: UserDefaults = .standard, chain: StoryChain? = nil) {
-        if defaults === UserDefaults.standard { StoryModelSentinel.launchCheckOnce() }
         self.defaults = defaults
         var s = Self.load(defaults)
         if s.salt == 0 { s.salt = UInt64.random(in: 1...UInt64.max); defaults.set(try? JSONEncoder().encode(s), forKey: Self.defaultsKey) }
         saved = s
         memory = StoryMemory(salt: s.salt, used: s.used, counter: s.counter)
         hidden = StoryHiddenSet(s.hidden ?? [])
-        self.chain = chain ?? StoryChain(Self.defaultWriters(memory: memory, box: gateBox))
+        self.chain = chain ?? StoryChain([TemplateWriter(memory: memory)])
         self.chain.hidden = hidden
-        feedback = Self.defaultFeedback
         force = DevArgs.enabled && UserDefaults.standard.integer(forKey: "StoryForce") != 0
     }
 
@@ -116,24 +100,6 @@ final class StoryBook {
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 
-    /// The writers in order: the on-device model first where the framework and the system have it, then the pre-written bank.
-    static func defaultWriters(memory: StoryMemory, box: StoryGateBox) -> [StoryWriter] {
-        var w: [StoryWriter] = []
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) { w.append(ModelWriter(client: AppleModelClient.shared, gate: { box.input() })) }
-        #endif
-        w.append(TemplateWriter(memory: memory))
-        return w
-    }
-    static let defaultFeedback: (String) -> Void = { t in
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            if let data = AppleModelClient.shared.fileFeedback(forTemplate: t), DevArgs.enabled,
-               let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("story_feedback_\(Int(Date().timeIntervalSince1970)).json") { try? data.write(to: url) }
-        }
-        #endif
-    }
-
     // MARK: news
 
     /// True while a news item may still be used: never used, or first used today.
@@ -141,7 +107,7 @@ final class StoryBook {
 
     // MARK: showing (synchronous, never empty)
 
-    struct Line: Equatable { var text: String; var byModel: Bool }
+    struct Line: Equatable { var text: String }
 
     /// The opening words of the notes ABOVE this one on the same Profile: two notes on one page never start with the same word (the row order decides, so the first row never moves for the second).
     private func earlierOpenings(_ f: StoryFacts, before h: StoryFacts.Housemate) -> Set<String> {
@@ -158,16 +124,16 @@ final class StoryBook {
         let key = "\(f.id)>\(h.id)"
         let values = StoryFill.values(f, with: h), offered = Set(values.keys)
         let avoid = earlierOpenings(f, before: h)
-        if let e = saved.notes[key], !hidden.contains(StoryFingerprint.text(e.template)) {
+        if let e = saved.notes[key], !e.isLegacyModelText, !hidden.contains(StoryFingerprint.text(e.template)) {
             let fin = StoryFill.apply(e.template, values)
             if !avoid.contains(StoryTemplates.firstWord(fin)),
-               StoryGuard.check(template: e.template, final: fin, kind: .friendship, offered: offered, values: values, keys: e.keys, available: e.keys == nil ? nil : StoryFill.facts(f, with: h)).passed { return Line(text: fin, byModel: e.byModel) }
+               StoryGuard.check(template: e.template, final: fin, kind: .friendship, offered: offered, values: values, keys: e.keys, available: e.keys == nil ? nil : StoryFill.facts(f, with: h)).passed { return Line(text: fin) }
         }
         let pre = TemplateWriter(memory: memory)
         guard let t = pre.writeNote(f, h, avoid: avoid) ?? pre.writeNote(f, h) else { return nil }
         saved.notes[key] = StoryEntry(template: t.template, fingerprint: StoryFingerprint.note(f, h), day: today(), writer: "template", keys: t.keys)
         persist()
-        return Line(text: StoryFill.apply(t.template, values), byModel: false)
+        return Line(text: StoryFill.apply(t.template, values))
     }
 
     // MARK: the schedule
@@ -179,35 +145,18 @@ final class StoryBook {
         return rotate && today - e.day >= noteMinAgeDays
     }
 
-    /// A model writer that can really answer right now (framework, system, language, the player's switch). The simulator and unsupported phones are false.
-    var hasModel: Bool { chain.writers.contains { $0.name != "template" && $0.isUsable } }
     var mayWriteNow: Bool { !busy() && !lowPower() }
-    func syncGate() { gateBox.busy = busy(); gateBox.lowPower = lowPower() }
 
     /// Asks the chain for new housemate notes where the schedule says so. Never blocks the main thread (the chain runs off it) and never touches what is on screen until it has an answer.
-    /// While a Profile is open (`rotate: false`) a note changes only when its facts changed; the model's turn replaces a PRE-WRITTEN note only with a model line that passed
-    /// the guard, once per text per day. A model that gives no answer changes nothing.
+    /// While a Profile is open (`rotate: false`) a note changes only when its facts changed. Every line is hand-written (the pre-written bank).
     @discardableResult
     func refresh(_ f: StoryFacts, rotate: Bool = true) async -> [String] {
         guard force || mayWriteNow else { return [] }
-        syncGate()
         var done: [String] = []
         let day = today()
         let chain = self.chain
-        let modelOnly = StoryChain(chain.writers.filter { $0.name != "template" && $0.isUsable }); var mo = modelOnly; mo.hidden = hidden
         for h in f.housemates {
             let nk = "\(f.id)>\(h.id)", nfp = StoryFingerprint.note(f, h)
-            if hasModel, let e = saved.notes[nk], !e.byModel, !inFlight.contains("n" + nk) {
-                let tag = "\(day)|\(StoryFingerprint.text(e.template))"
-                if (saved.modelTried ?? [:])[nk] != tag {
-                    var t = saved.modelTried ?? [:]; t[nk] = tag; saved.modelTried = t
-                    inFlight.insert("n" + nk); defer { inFlight.remove("n" + nk) }
-                    let m = mo
-                    let r = await Task.detached(priority: .utility) { await m.friendship(f, with: h) }.value
-                    if let r, saved.notes[nk]?.template == e.template { saved.notes[nk] = StoryEntry(template: r.template, fingerprint: nfp, day: day, writer: r.writer, keys: r.keys); done.append("note:\(nk)") }
-                    persist()
-                }
-            }
             guard force || (Self.noteDue(saved.notes[nk], fingerprint: nfp, today: day, rotate: rotate) && !inFlight.contains("n" + nk)) else { continue }
             inFlight.insert("n" + nk); defer { inFlight.remove("n" + nk) }
             let r = await Task.detached(priority: .utility) { await chain.friendship(f, with: h) }.value
@@ -229,7 +178,6 @@ final class StoryBook {
     /// "Write another": asks the chain again (at most 3 a day per text; the once-a-day schedule does not apply). The old text is never the answer.
     func writeAnother(_ f: StoryFacts, with h: StoryFacts.Housemate) async -> Another {
         guard rewritesLeft(f, h) > 0 else { return .limit }
-        syncGate()
         let day = today(), k = rewriteKey(f, h)
         let oldKey = saved.notes["\(f.id)>\(h.id)"]
         var rw = saved.rewrites ?? [:]
@@ -242,7 +190,7 @@ final class StoryBook {
             if r.template == oldKey?.template { continue }
             saved.notes["\(f.id)>\(h.id)"] = StoryEntry(template: r.template, fingerprint: StoryFingerprint.note(f, h), day: day, writer: r.writer, keys: r.keys)
             persist()
-            return .written(Line(text: r.final, byModel: r.writer == "model"))
+            return .written(Line(text: r.final))
         }
         persist()
         return .nothing
@@ -254,14 +202,13 @@ final class StoryBook {
         let old = saved.notes["\(f.id)>\(h.id)"]
         if let old {
             hidden.insert(StoryFingerprint.text(old.template))
-            if old.byModel { feedback(old.template) }
         }
         let pre = TemplateWriter(memory: memory)
         var line: Line?
         for _ in 0..<6 {
             guard let ans = pre.writeNote(f, h), !hidden.contains(StoryFingerprint.text(ans.template)), ans.template != old?.template else { continue }
             let t = ans.template
-            saved.notes["\(f.id)>\(h.id)"] = StoryEntry(template: t, fingerprint: StoryFingerprint.note(f, h), day: today(), writer: "template", keys: ans.keys); line = Line(text: StoryFill.apply(t, StoryFill.values(f, with: h)), byModel: false)
+            saved.notes["\(f.id)>\(h.id)"] = StoryEntry(template: t, fingerprint: StoryFingerprint.note(f, h), day: today(), writer: "template", keys: ans.keys); line = Line(text: StoryFill.apply(t, StoryFill.values(f, with: h)))
             break
         }
         persist()

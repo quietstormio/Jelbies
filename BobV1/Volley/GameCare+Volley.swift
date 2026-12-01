@@ -101,6 +101,17 @@ extension GameCare {
     /// Who plays beside a lone Jelbie: his closest real Park friend; nil when he has none (then Volleyball is locked).
     func volleyParkFriend() -> ParkVisitor? { closestParkFriends(1).first }
 
+    /// The stock pool with each visitor's CURRENT name from the Park book (matched by id), so a visitor is called the same on the Friends page and in the match.
+    /// The stock name stays only when the book has no entry for that id. A twin merged into another record is left out (its name is the other visitor's now).
+    static func volleyOpponentPool(stock: [ParkVisitor], book: [ParkVisitor]) -> [ParkVisitor] {
+        let byID = Dictionary(book.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return stock.compactMap { v in
+            guard let b = byID[v.id] else { return v }
+            if b.mergedInto != nil { return nil }
+            var x = v; x.name = b.name; return x
+        }
+    }
+
     static let volleyNeedsPartner = "Jelly Volleyball needs a partner. Go to the Park and make a friend!"
     /// A match needs two on the team: another Jelbie, or a Park friend. nil = fine (or not a lone Jelbie).
     func volleyPartnerBlocker(jelly id: Int) -> String? {
@@ -236,7 +247,7 @@ extension GameCare {
             if case .match = volley.mode {
                 var rng = ParkRandom(w.pendingSeed &+ 77)
                 let friend = volleyParkFriend()
-                var pool = ParkPool.all(reserved: ParkBook.reservedNames()).filter { $0.id != friend?.id && $0.species == nil }
+                var pool = Self.volleyOpponentPool(stock: ParkPool.all(reserved: ParkBook.reservedNames()), book: parkBook.visitors).filter { $0.id != friend?.id && $0.species == nil }
                 for i in stride(from: pool.count - 1, to: 0, by: -1) { pool.swapAt(i, Int(rng.next() % UInt64(i + 1))) }
                 let specs = (w.partnerID == nil ? friend.map { [$0] } ?? [] : []) + Array(pool.prefix(2))
                 let vis = parkBook.spawn?(specs, specs.indices.map { SIMD2<Float>(40 + Float($0) * 3, 0) }) ?? []
