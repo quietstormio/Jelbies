@@ -88,10 +88,10 @@ final class EarsDanceTwoTests: XCTestCase {
     func testTheSwitchEverySixteenBeatsAndTheAlternation() {
         // 16 steps a block on a normal song, 8 on a fast one (16 beats either way)
         XCTAssertEqual(EarsDanceTwo.blockSteps(every: 1), 16); XCTAssertEqual(EarsDanceTwo.blockSteps(every: 2), 8)
-        for first in 0..<2 {
+        for first in 0..<3 {          // (ears-dance3-r1: three dances go round)
             for k in 100..<164 {
                 let d = EarsDanceTwo.dance(k: k, origin: 100, first: first, blockSteps: 16)
-                XCTAssertEqual(d, (first + (k - 100) / 16) % 2, "k=\(k)")
+                XCTAssertEqual(d, (first + (k - 100) / 16) % 3, "k=\(k)")
             }
             XCTAssertEqual(EarsDanceTwo.dance(k: 97, origin: 100, first: first, blockSteps: 16), first, "before the origin: the first dance")
         }
@@ -104,13 +104,13 @@ final class EarsDanceTwoTests: XCTestCase {
         let rig = MotionRig(game: true); Self.keep.append(rig)
         let jl = [EarsReactor.Jelly(id: 0, brain: rig.brain, sim: rig.sim)]
         var now = 0.0
-        for _ in 0..<4 {
+        for _ in 0..<6 {
             r.handle(.musicStarted(nil), jellies: jl, now: now); firsts.append(r.firstDance)
             r.handle(.musicStopped, jellies: jl, now: now)
             for _ in 0..<Int((EarsDance.tail + 2) * 60) { rig.tick(); now += 1.0 / 60; r.tick(jellies: jl, dt: 1.0 / 60, now: now) }
             XCTAssertFalse(r.isDancing)
         }
-        XCTAssertEqual(firsts, [0, 1, 0, 1], "two-step first, then the new dance, alternating")
+        XCTAssertEqual(firsts, [0, 1, 2, 0, 1, 2], "two-step first, then dance 2, then dance 3, round again")
         XCTAssertEqual(ud.integer(forKey: EarsReactor.firstKey), 0)
     }
 

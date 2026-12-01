@@ -1774,7 +1774,7 @@ final class BlobBrain {
             feetDrive = false; feetInit = false; feet.reset(); stepLive = false
             let rate: Float = spinRate
             // (ears-dance-r5: `spinExact` turns exactly one full turn in 2 pi / rate and ends at once, so the Music Ears spin lands on its beat and faces front; off = the play spin as it was)
-            if !spinExact || t < 2 * .pi / rate { yaw = wrapAngle(yaw + rate * dt) }
+            if !spinExact || t < 2 * .pi / rate { yaw = wrapAngle(yaw + (spinExact ? min(rate * dt, max(0, 2 * .pi - rate * t)) : rate * dt)) }          // (ears-dance3-r1: the exact spin's last step is clamped, so it turns exactly 2 pi, not up to one tick more)
             let u = min(1, t / (2 * .pi / rate))
             squash = 1 - 0.05 * sinf(.pi * u) ; lift = 0
             script = .spin(t: t + dt)
