@@ -22,7 +22,7 @@ nonisolated extension ParkTuning {
 
 nonisolated extension ParkWords {
     /// Names of the extra visitors (disjoint from `names`, `ParkNames.spare` and the competition list `RivalNames.all`).
-    static let extraNames = ["Acorn", "Bubbles", "Buttons", "Cashew", "Cinder", "Clementine", "Coco", "Dewdrop", "Doodle", "Ember", "Fable", "Freckles",
+    static let extraNames = ["Acorn", "Bubbles", "Pinwheel", "Cashew", "Cinder", "Clementine", "Coco", "Dewdrop", "Doodle", "Ember", "Fable", "Freckles",
                              "Ginger", "Gizmo", "Hazel", "Ivy", "Jellybug", "Kiwi", "Lemon", "Mango", "Marshmallow", "Muffin", "Nacho", "Oatmeal",
                              "Pancake", "Pretzel", "Pumpkin", "Raisin", "Sesame", "Sprinkles", "Truffle", "Twinkle"]
 }
@@ -57,7 +57,7 @@ nonisolated extension ParkPool {
     static func speciesVisitors() -> [ParkVisitor] {
         var r = ParkRandom(0x5BEC_1E5)
         let plan: [(species: Int, name: String, colour: ParkColour)] = [
-            (JellyRoster.teddyID, "Toffee", .cocoa), (JellyRoster.pearlID, "Opal", .cream), (JellyRoster.pandaID, "Tofu", .grey),
+            (JellyRoster.teddyID, "Toffee", .cocoa), (JellyRoster.pearlID, "Lumi", .cream), (JellyRoster.pandaID, "Tofu", .grey),
             (JellyRoster.teddyID, "Nutmeg", .peach), (JellyRoster.pearlID, "Velvet", .cream), (JellyRoster.pandaID, "Peanut", .grey)]
         return plan.enumerated().map { k, p in
             let style = ParkStyle.allCases[Int(r.next() % UInt64(ParkStyle.allCases.count))]
@@ -72,6 +72,7 @@ nonisolated extension ParkPool {
     /// (a player Jelbie's name, a personality word, a colour) and against each other.
     static func all(reserved: Set<String> = []) -> [ParkVisitor] {
         var out = generate(reserved: reserved) + extras() + speciesVisitors()
+        spreadBlurbs(&out)
         ParkNames.reconcile(&out, reserved: reserved.union(ParkNames.reserved(rosterNames: [])))
         return out
     }

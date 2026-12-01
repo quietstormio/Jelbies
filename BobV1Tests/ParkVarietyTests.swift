@@ -37,7 +37,8 @@ final class ParkVarietyTests: XCTestCase {
         // the extras follow the signature rule
         for v in book.visitors { XCTAssertEqual(v.signature, v.species.map { JellyRoster.feature($0) } ?? v.colour.speciesFeature); XCTAssertTrue(JellyVariantBook.parkEligible(v.colour)) }
         // a new player gets the same pool
-        XCTAssertEqual(ParkBook(defaults: freshDefaults()).visitors.map(\.name), book.visitors.map(\.name))
+        let fresh = ParkBook(defaults: freshDefaults()).visitors          // (park-handwritten-r1: a new player's names come from the name bag; the looks are the same)
+        XCTAssertEqual(fresh.map(\.colour), book.visitors.map(\.colour)); XCTAssertEqual(fresh.map(\.wear), book.visitors.map(\.wear)); XCTAssertEqual(fresh.map(\.style), book.visitors.map(\.style))
     }
 
     func testAllFortyEightNamesAreUniqueAndNotCompetitionNames() {

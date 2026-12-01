@@ -2,7 +2,7 @@
 //  ParkModels.swift
 //  The Park's data: the visitor Jelbies (the same body in new colour x signature x worn-item combinations, generated on the device from a fixed seed), their
 //  personalities, the friendship ladder (Stranger, Pal, Friend, Best friend) and the tunables. Pure values; nothing here touches the network or the sim.
-//  Names, one-line personalities and greetings come from the hand-written lists below; the on-device model (ParkText.swift) may rewrite them, never required.
+//  Names, one-line personalities and greetings come from the hand-written lists below; no model writes any of it (park-handwritten-r1).
 //
 
 import Foundation
@@ -124,13 +124,13 @@ nonisolated struct ParkVisitor: Codable, Identifiable, Equatable, Sendable {
     var blurb: String
     /// Unused since park-no-greeting-r1 (always ""; kept so old saves still decode).
     var greeting: String
-    /// The line they say when the friendship reaches Pal / Friend / Best friend, by level raw value ("1", "2", "3"). Cached once.
+    /// Unused since park-handwritten-r1 (the lines come from the no-repeat bags; always empty, kept so old saves decode).
     var levelLines: [String: String] = [:]
     /// Friendship points (0...100) with each of the player's characters, by character id ("0"...).
     var friendship: [String: Float] = [:]
     /// Seconds since 1970 of the last visit (0 = never seen).
     var lastSeen: Double = 0
-    /// The on-device model has written the text (name stays as shown once the visitor has been introduced).
+    /// Unused since park-handwritten-r1 (no model writes Park text; always false, kept so old saves decode).
     var written = false
     var introduced = false
     /// A true twin (same name AND colour) folded into another record by the 2026-11-05 migration (ParkNames.reconcile): the id of the survivor. nil = a live visitor.
@@ -195,32 +195,39 @@ nonisolated enum ParkTuning {
 
 /// The hand-written text: names, personalities, greetings, level-up lines. Everything works with these alone.
 nonisolated enum ParkWords {
-    static let names = ["Poppy", "Biscuit", "Tango", "Mochi", "Pickle", "Juniper", "Waffles", "Clover", "Nimbus", "Pebble", "Sprout", "Marlo",
+    static let names = ["Poppy", "Biscuit", "Tango", "Mochi", "Pickle", "Juniper", "Waffles", "Peppy", "Nimbus", "Pebble", "Sprout", "Marlo",
                         "Tilly", "Bean", "Dot", "Fig", "Olive", "Rumble", "Pudge", "Zinnia", "Taffy", "Bumble", "Noodle", "Sunny"]
 
-    static func blurb(_ s: ParkStyle, _ r: inout ParkRandom) -> String {
-        let l: [String]
-        switch s {
-        case .energetic: l = ["Never stops bouncing.", "Races everyone to the slide.", "Always the first to zoom."]
-        case .calm: l = ["Loves a quiet sit in the sun.", "Takes everything nice and slow.", "Hums softly to the flowers."]
-        case .playful: l = ["Giggles at everything.", "Always up for a silly game.", "Dances when nobody is looking."]
-        case .balanced: l = ["Friendly with everyone.", "Happy to play or to rest.", "Likes a bit of everything."]
-        }
-        return r.pick(l)
+    /// The one-line personalities of a style (ParkWordLists.swift).
+    static func blurbs(_ s: ParkStyle) -> [String] {
+        switch s { case .energetic: return energeticBlurbs; case .calm: return calmBlurbs; case .playful: return playfulBlurbs; case .balanced: return balancedBlurbs }
     }
+    /// Every personality line that is hand-written (the style lists). Anything else in a saved visitor is replaced on load.
+    static var allBlurbs: Set<String> { Set(ParkStyle.allCases.flatMap { blurbs($0) }) }
+    static func blurb(_ s: ParkStyle, _ r: inout ParkRandom) -> String { r.pick(blurbs(s)) }
     /// (park-no-greeting-r1) Visitors no longer carry a greeting line: nothing is written. The one random draw it used to take stays, so every later pick of a visitor's colour / style / name is unchanged.
     static func greeting(_ name: String, _ s: ParkStyle, _ r: inout ParkRandom) -> String {
         _ = r.pick(["", "", ""])
         return ""
     }
-    static func levelLine(_ name: String, _ level: ParkFriendLevel) -> String {
-        switch level {
-        case .stranger: return "Hello!"
-        case .pal: return "We are pals now!"
-        case .friend: return "You are my friend!"
-        case .best: return "Best friends forever!"
-        }
+    /// The level-up lines of a level (100+ each for Pal, Friend and Best friend; a Stranger only ever says hello).
+    static func levelLines(_ level: ParkFriendLevel) -> [String] {
+        switch level { case .stranger: return ["Hello!"]; case .pal: return palLines; case .friend: return friendLines; case .best: return bestLines }
     }
+    /// The first line of a level (a fixed fallback; the Park draws the lines to show from the persisted no-repeat bags, see ParkBook.levelUpLine).
+    static func levelLine(_ name: String, _ level: ParkFriendLevel) -> String { levelLines(level)[0] }
+
+    /// Names a visitor may never take: the species and look names the game uses (a species' own name, a rare jewel tone, a lineup look) and the default pet name.
+    static let lookNames = ["Blue", "Lemon Drop", "Matcha", "Taro", "Teddy", "Pearl", "Panda", "Opal", "Moomoo", "Sugar Cloud", "Goldie", "Stargazer", "Cocoa", "Rosie", "Sunset", "Ocean",
+                            "Lagoon", "Marble", "Silver", "Ruby", "Fizzy Pop", "Clover", "Sapphire", "Daydream", "Penny", "Deep Sea", "Honey", "Jade", "Violet", "Bob",
+                            "Amber", "Emerald", "Amethyst", "Gold", "Midnight", "Bronze", "Blush", "Moo", "Cotton Candy", "Lemon-Lime"]
+    /// Every hand-written visitor name: the stock pool, the spare list, the extras and the 400+ in ParkWordLists, without the look names, no duplicates (compared lower case).
+    static let allNames: [String] = {
+        func letters(_ n: String) -> String { String(n.lowercased().filter { $0.isLetter }) }          // ("Jelly Bean" and "Jellybean" are one name)
+        var seen = Set(lookNames.map(letters)), out: [String] = []
+        for n in names + ParkNames.spare + extraNames + moreNames where seen.insert(letters(n)).inserted { out.append(n) }
+        return out
+    }()
 }
 
 /// A tiny seeded generator (splitmix64) so the pool is the same on every launch.

@@ -18,12 +18,13 @@ nonisolated enum ParkNames {
         var s = Set(rosterNames.map(key).filter { !$0.isEmpty })
         for st in ParkStyle.allCases { s.insert(key(st.word)) }
         for c in ParkColour.allCases { s.insert(key(c.title)) }
+        for n in ParkWords.lookNames { s.insert(key(n)) }          // the species / look names and the default pet name
         return s
     }
 
     /// More hand-written names, used when the model's name or a twin's name has to be replaced.
     static let spare = ["Maple", "Rafi", "Gus", "Hazel", "Ziggy", "Willow", "Cosmo", "Peanut", "Lulu", "Basil", "Fern", "Toffee", "Ripley", "Mabel", "Pixel",
-                        "Skipper", "Moxie", "Beep", "Cricket", "Jellybean", "Nutmeg", "Opal", "Quill", "Rosie", "Sparky", "Tofu", "Umi", "Velvet", "Wiggle", "Yarrow"]
+                        "Skipper", "Moxie", "Beep", "Cricket", "Jellybean", "Nutmeg", "Lumi", "Quill", "Posy", "Sparky", "Tofu", "Umi", "Velvet", "Wiggle", "Yarrow"]
 
     /// A name not in `taken` (and not reserved): the hand-written lists first, then numbered.
     static func fresh(avoiding taken: Set<String>, seed: Int = 0) -> String {
@@ -32,6 +33,7 @@ nonisolated enum ParkNames {
             let n = all[(i + seed) % all.count]
             if !taken.contains(key(n)) { return n }
         }
+        for n in ParkWords.allNames where !taken.contains(key(n)) { return n }
         var k = 2
         while taken.contains(key("Friend \(k)")) { k += 1 }
         return "Friend \(k)"

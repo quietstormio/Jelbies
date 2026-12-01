@@ -379,7 +379,7 @@ extension GameCare {
     func parkLevelUp(visitor vid: Int, slot: Int, level: ParkFriendLevel, visitorBody: JellyActor) {
         let book = parkBook
         guard let v = book.visitor(vid), let prof = jelly(slot) else { return }
-        let line = book.line(vid, level)
+        let line = book.levelUpLine(vid, level)
         let kind = level == .best ? "best friends" : level == .friend ? "friends" : "pals"
         park.say("\(prof.name) and \(v.name) are now \(kind)! \"\(line)\"")
         AudioHub.shared.chirp(jelly: slot, .happy, src: "park")
@@ -500,8 +500,6 @@ extension GameCare {
             book.actors = book.spawn?(cast, Array(spots.dropFirst(comers.count))) ?? []
             if book.actors.count != cast.count { book.cast = Array(book.cast.prefix(book.actors.count)) }
             book.markSeen(book.cast, at: Date().timeIntervalSince1970)
-            book.warmLines(book.cast)
-            book.warmUp(only: book.cast)          // the model writes only who actually came (the pool is 48)
             parkPlanGift()
             for (k, slot) in comers.enumerated() where roster.indices.contains(slot) {
                 let a = roster[slot]
