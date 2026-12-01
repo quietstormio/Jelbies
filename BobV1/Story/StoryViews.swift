@@ -20,23 +20,14 @@ nonisolated enum StoryLayout {
     static let headsWidth: CGFloat = 72
 }
 
-/// The mark in front of / beside a text: ONLY text written by the on-device model carries the Apple Intelligence sparkle (with its label). Pre-written text carries nothing: the same
-/// fixed slot is kept empty, so the box is exactly the same size either way.
+/// The empty slot beside a text (every text is hand-written, so nothing is marked): kept so the row's box stays the same size.
 struct StoryMark: View {
-    var byModel: Bool
-    var body: some View {
-        Group {
-            if byModel { Image(systemName: "sparkle").font(.system(size: 13, weight: .black)).foregroundStyle(ShowUI.goldDeep).accessibilityLabel("Written on this iPhone") }
-            else { Color.clear.accessibilityHidden(true) }
-        }
-        .frame(width: 14, height: 18)
-    }
+    var body: some View { Color.clear.accessibilityHidden(true).frame(width: 14, height: 18) }
 }
 
 struct StoryFriendRow<Heads: View>: View {
     var names: String
     var note: String
-    var byModel = false
     @ViewBuilder var heads: () -> Heads
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -45,14 +36,14 @@ struct StoryFriendRow<Heads: View>: View {
                 HStack(spacing: 4) {
                     Text(names.isEmpty ? " " : names).font(SK.font(14, .black)).foregroundStyle(SK.ink).lineLimit(1, reservesSpace: true)
                     Spacer(minLength: 0)
-                    StoryMark(byModel: byModel)
+                    StoryMark()
                 }
                 Text(note.isEmpty ? " " : note).font(SK.font(StoryLayout.noteSize, .semibold)).foregroundStyle(SK.muted).lineLimit(2, reservesSpace: true)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(names). \(note)" + (byModel ? ". Written on this iPhone" : ""))
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(names). \(note)")
     }
 }
 

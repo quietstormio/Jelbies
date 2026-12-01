@@ -137,7 +137,7 @@ final class ProfileStableTests: XCTestCase {
         let notes = [""] + StoryTemplates.noteBank.map { StoryFill.apply($0.text, ["A": "Marshmallow", "B": "Fluffernutter", "EMOTE": "bouncing up and down together"]) }
         for w in phones {
             var h: [String: CGFloat] = [:]
-            for n in notes { h[n] = height(StoryFriendRow(names: "Marshmallow and Fluffernutter", note: n, byModel: n.count % 2 == 0) { Circle().frame(width: 40, height: 40) }, width: inner(w)) }
+            for n in notes { h[n] = height(StoryFriendRow(names: "Marshmallow and Fluffernutter", note: n) { Circle().frame(width: 40, height: 40) }, width: inner(w)) }
             h["placeholder"] = height(StoryFriendPlaceholder(), width: inner(w))
             assertSame("friend row @\(w)", h)
         }

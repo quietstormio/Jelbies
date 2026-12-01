@@ -16,7 +16,6 @@ struct BobV1App: App {
         #if !DEBUG
         if DevArgs.enabled { NSLog("[jelbies] DEV ARGS ENABLED in a non-Debug build: never ship this to the App Store") }
         #endif
-        StoryModelSentinel.launchCheckOnce(); StoryAppState.install()          // before anything in Story runs: a marker left by a death inside the model turns the model off (Story/StoryModelGate.swift)
         LaunchTiming.mark("app init"); StartFlow.applyLaunchArguments(); PerfMeter.configure(); PhotoAlbum.register(); FootLog.configure(); MoveLog.configure()
         #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
         GlitchProbe.configure()          // glitch-hunt-r1: -GlitchProbe 1 (Melon/GlitchProbe.swift)

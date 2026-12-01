@@ -1,6 +1,6 @@
 //
 //  StoryDevTests.swift
-//  The evaluation set and the dump run end to end with the pre-written writer (what `-StoryDump` does, without the app): every sheet gets a line, nothing typed reaches a prompt.
+//  The evaluation set and the dump run end to end with the pre-written writer (what `-StoryDump` does, without the app): every sheet gets a line, every line is hand-written.
 //
 
 import XCTest
@@ -12,8 +12,7 @@ final class StoryDevTests: XCTestCase {
         let sheets = StoryDev.evaluationSheets()
         XCTAssertGreaterThanOrEqual(sheets.count, 24)
         let memory = StoryMemory(salt: 1)
-        let out = await StoryDev.evaluation(n: 1, sheets: sheets, writers: [TemplateWriter(memory: memory)], modelLine: "test", hasModel: false)
-        XCTAssertTrue(out.contains("prompt leaks of a player-typed name: 0"), "a typed name reached a prompt")
+        let out = await StoryDev.evaluation(n: 1, sheets: sheets, writers: [TemplateWriter(memory: memory)])
         XCTAssertFalse(out.contains("LEAK"))
         XCTAssertFalse(out.contains("NONE") && out.components(separatedBy: "NONE").count > sheets.count, "most sheets must get a line")
         try? out.write(toFile: "/private/tmp/claude-501/-Users-dmarshall94-Desktop-BobV1/e0755ccf-aeea-4c40-b871-1f1d2b621362/scratchpad/story/test_eval.txt", atomically: true, encoding: .utf8)

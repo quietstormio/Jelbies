@@ -1,7 +1,7 @@
 //
 //  StoryWriters.swift
 //  The writer protocol, the pre-written writer and the chain: `[StoryWriter]`, the first acceptable answer wins, EVERY answer goes through `StoryGuard` with the real names put in.
-//  A writer returns text WITH placeholders ({A}, {B}, {FOOD} ...) and never sees a player-typed word. Phase 2 puts the on-device model writer in front of `TemplateWriter`.
+//  A writer returns text WITH placeholders ({A}, {B}, {FOOD} ...) and never sees a player-typed word. Every line is hand-written: `TemplateWriter` is the only writer the game uses (no AI-written text is ever shown).
 //
 
 import Foundation
@@ -14,17 +14,13 @@ nonisolated struct StoryAnswer: Sendable, Equatable {
 }
 
 nonisolated protocol StoryWriter: Sendable {
-    /// Short name for the log and the dump ("template", "model").
+    /// Short name for the log and the dump ("template").
     var name: String { get }
     /// The About line (one sentence) with placeholders and the fact keys it uses; nil = no answer (the next writer is asked).
-    /// False when this writer cannot answer right now (a model that is unavailable, off or in the wrong language). The pre-written writer is always usable.
-    var isUsable: Bool { get }
     func about(facts: StoryFacts) async -> StoryAnswer?
     /// The note about how `facts` gets on with housemate `with`, with placeholders; nil = no answer.
     func friendship(facts: StoryFacts, with: StoryFacts.Housemate) async -> StoryAnswer?
 }
-
-extension StoryWriter { var isUsable: Bool { true } }
 
 /// What a writer answered and what the guard said (every attempt is kept for the dump and the log).
 nonisolated struct StoryAttempt: Sendable, Equatable {
