@@ -23,9 +23,10 @@ nonisolated extension ParkPool {
         while taken.contains(ParkNames.key("Friend \(k)")) { k += 1 }
         return "Friend \(k)"
     }
-    static func nextBlurb(_ style: ParkStyle, defaults: UserDefaults, using rng: inout some RandomNumberGenerator) -> String {
+    static func nextBlurb(_ style: ParkStyle, avoiding used: Set<String> = [], defaults: UserDefaults, using rng: inout some RandomNumberGenerator) -> String {
         let l = ParkWords.blurbs(style)
-        return l[ParkBags.draw(blurbPool(style), count: l.count, defaults: defaults, using: &rng) ?? 0]
+        let i = ParkBags.draw(blurbPool(style), count: l.count, defaults: defaults, using: &rng, avoiding: { used.contains(l[$0]) })
+        return l[i ?? ParkBags.draw(blurbPool(style), count: l.count, defaults: defaults, using: &rng) ?? 0]
     }
     /// The next level-up line of `level` (Pal / Friend / Best friend) from its persisted bag.
     static func nextLevelLine(_ level: ParkFriendLevel, defaults: UserDefaults, using rng: inout some RandomNumberGenerator) -> String {
@@ -40,12 +41,17 @@ nonisolated extension ParkPool {
         var taken = reserved
         for v in vs where v.mergedInto == nil { taken.insert(ParkNames.key(v.name)) }
         let blurbs = ParkWords.allBlurbs
+        var usedBlurbs: [ParkStyle: Set<String>] = [:]          // personalities already worn, per style: a saved duplicate (old saves had 12 lines for 54 visitors) is re-picked while the list has a free one
         for i in vs.indices {
             if !ParkWords.knownNameKeys.contains(ParkNames.key(vs[i].name)) {
                 let n = nextName(taken: taken, defaults: defaults, using: &rng)
                 taken.insert(ParkNames.key(n)); vs[i].name = n; changed = true
             }
-            if vs[i].mergedInto == nil, !blurbs.contains(vs[i].blurb) { vs[i].blurb = nextBlurb(vs[i].style, defaults: defaults, using: &rng); changed = true }
+            if vs[i].mergedInto == nil {
+                let used = usedBlurbs[vs[i].style] ?? [], room = used.count < ParkWords.blurbs(vs[i].style).count
+                if !blurbs.contains(vs[i].blurb) || (used.contains(vs[i].blurb) && room) { vs[i].blurb = nextBlurb(vs[i].style, avoiding: used, defaults: defaults, using: &rng); changed = true }
+                usedBlurbs[vs[i].style, default: []].insert(vs[i].blurb)
+            }
             if !vs[i].levelLines.isEmpty { vs[i].levelLines = [:]; changed = true }          // only the model ever filled these
             if vs[i].written { vs[i].written = false; changed = true }
         }

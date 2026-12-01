@@ -46,8 +46,9 @@ final class ParkHandWrittenTests: XCTestCase {
         let names = ParkWords.allNames
         XCTAssertGreaterThanOrEqual(names.count, 300)
         XCTAssertGreaterThanOrEqual(ParkWords.moreNames.count, 300)
-        XCTAssertEqual(Set(names.map { $0.lowercased() }).count, names.count, "no duplicates")
-        XCTAssertEqual(Set(ParkWords.moreNames.map { $0.lowercased() }).count, ParkWords.moreNames.count)
+        func letters(_ n: String) -> String { String(n.lowercased().filter { $0.isLetter }) }
+        XCTAssertEqual(Set(names.map(letters)).count, names.count, "no duplicates (spacing ignored)")
+        XCTAssertEqual(Set(ParkWords.moreNames.map(letters)).count, ParkWords.moreNames.count)
         var clash = Set(userClash.map(ParkNames.key))
         for n in ParkWords.lookNames { clash.insert(ParkNames.key(n)) }
         for c in ParkColour.allCases { clash.insert(ParkNames.key(c.title)) }
@@ -194,6 +195,21 @@ final class ParkHandWrittenTests: XCTestCase {
         XCTAssertEqual(again.visitors, book.visitors)
         // a live book never writes model text back
         XCTAssertTrue(book.visitors.allSatisfy { $0.levelLines.isEmpty })
+    }
+
+    func testAnOldSaveWithTwelveSharedPersonalitiesGetsVariedOnes() throws {
+        var saved = ParkPool.all(reserved: ParkBook.reservedNames())
+        let old = ["energetic": "Never stops bouncing.", "calm": "Takes everything nice and slow.", "playful": "Giggles at everything.", "balanced": "Friendly with everyone."]
+        for i in saved.indices { saved[i].blurb = old[saved[i].style.rawValue]! }
+        let d = freshDefaults()
+        d.set(try JSONEncoder().encode(saved), forKey: ParkBook.key)
+        let book = ParkBook(defaults: d)
+        for s in ParkStyle.allCases {
+            let l = book.visitors.filter { $0.style == s && $0.mergedInto == nil }.map(\.blurb)
+            XCTAssertTrue(l.allSatisfy { ParkWords.allBlurbs.contains($0) })
+            XCTAssertEqual(Set(l).count, min(l.count, ParkWords.blurbs(s).count), s.word)
+        }
+        XCTAssertEqual(ParkBook(defaults: d).visitors, book.visitors, "saved: a second load changes nothing")
     }
 
     func testReplacementNamesNeverCollideWithEachOtherOrTheBook() throws {

@@ -202,8 +202,8 @@ nonisolated enum ParkWords {
     static func blurbs(_ s: ParkStyle) -> [String] {
         switch s { case .energetic: return energeticBlurbs; case .calm: return calmBlurbs; case .playful: return playfulBlurbs; case .balanced: return balancedBlurbs }
     }
-    /// Every personality line that is hand-written (the lists and the three originals per style saved by earlier builds). Anything else in a saved visitor is replaced on load.
-    static var allBlurbs: Set<String> { Set(ParkStyle.allCases.flatMap { blurbs($0) } + legacyBlurbs) }
+    /// Every personality line that is hand-written (the style lists). Anything else in a saved visitor is replaced on load.
+    static var allBlurbs: Set<String> { Set(ParkStyle.allCases.flatMap { blurbs($0) }) }
     static func blurb(_ s: ParkStyle, _ r: inout ParkRandom) -> String { r.pick(blurbs(s)) }
     /// (park-no-greeting-r1) Visitors no longer carry a greeting line: nothing is written. The one random draw it used to take stays, so every later pick of a visitor's colour / style / name is unchanged.
     static func greeting(_ name: String, _ s: ParkStyle, _ r: inout ParkRandom) -> String {
@@ -223,8 +223,9 @@ nonisolated enum ParkWords {
                             "Amber", "Emerald", "Amethyst", "Gold", "Midnight", "Bronze", "Blush", "Moo", "Cotton Candy", "Lemon-Lime"]
     /// Every hand-written visitor name: the stock pool, the spare list, the extras and the 400+ in ParkWordLists, without the look names, no duplicates (compared lower case).
     static let allNames: [String] = {
-        var seen = Set(lookNames.map { $0.lowercased() }), out: [String] = []
-        for n in names + ParkNames.spare + extraNames + moreNames where seen.insert(n.lowercased()).inserted { out.append(n) }
+        func letters(_ n: String) -> String { String(n.lowercased().filter { $0.isLetter }) }          // ("Jelly Bean" and "Jellybean" are one name)
+        var seen = Set(lookNames.map(letters)), out: [String] = []
+        for n in names + ParkNames.spare + extraNames + moreNames where seen.insert(letters(n)).inserted { out.append(n) }
         return out
     }()
 }
