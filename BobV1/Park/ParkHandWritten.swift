@@ -58,6 +58,22 @@ nonisolated extension ParkPool {
         return changed
     }
 
+    /// A fresh install: after the pool is built exactly as before (same RNG draws, so colours, wear and styles are untouched), every visitor is renamed from the persisted
+    /// name bag. Names are unique across the pool and never a name in `reserved` (the player's own Jelmiko, the species / look names, the style words and colours).
+    /// The stock name stays only as a fallback when the bag gives nothing. Looks and ids are never touched.
+    static func renameFromBag(_ vs: inout [ParkVisitor], reserved: Set<String>, defaults: UserDefaults, using rng: inout some RandomNumberGenerator) {
+        var taken = reserved
+        let all = ParkWords.allNames
+        for i in vs.indices {
+            if let k = ParkBags.draw("names", count: all.count, defaults: defaults, using: &rng, avoiding: { taken.contains(ParkNames.key(all[$0])) }) {
+                vs[i].name = all[k]
+            } else if taken.contains(ParkNames.key(vs[i].name)) {
+                vs[i].name = ParkNames.fresh(avoiding: taken, seed: vs[i].id)
+            }
+            taken.insert(ParkNames.key(vs[i].name))
+        }
+    }
+
     /// A fresh pool never repeats a personality line while the style's list has one left (the order stays fixed, so the pool is the same on every device).
     static func spreadBlurbs(_ vs: inout [ParkVisitor]) {
         var used: [ParkStyle: Set<String>] = [:]

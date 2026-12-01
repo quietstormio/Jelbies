@@ -60,7 +60,14 @@ final class ParkBook {
         else {
             // A save that decoded but does not fit the pool (empty, or longer than the pool) is also kept before the fresh pool overwrites it.
             if let raw = defaults.data(forKey: Self.key) { SaveRecovery.quarantine(raw, key: Self.key, defaults: defaults) }
-            visitors = full
+            // A fresh install: the pool is built as ever (looks untouched), then every visitor is named from the persisted no-repeat name bag and the result is saved at once,
+            // so the names are the same on the next launch. (The stock names are only the fallback when the bag gives nothing.)
+            var vs = full
+            var rng = SystemRandomNumberGenerator()
+            ParkPool.renameFromBag(&vs, reserved: reserved, defaults: defaults, using: &rng)
+            ParkNames.reconcile(&vs, reserved: reserved)
+            if let d = try? JSONEncoder().encode(vs) { defaults.set(d, forKey: Self.key) }
+            visitors = vs
         }
     }
 
