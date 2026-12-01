@@ -25,7 +25,7 @@ final class OpalSpringTests: XCTestCase {
     }
     private func suite() -> UserDefaults { let s = "OpalSpringTests.\(UUID().uuidString)"; suites.append(s); return UserDefaults(suiteName: s)! }
 
-    /// Moo, Cocoa, Blush (cows; listed only while `SpeciesInfo.cowsInStore`) and Sunset, Cotton Candy, Ocean, Lagoon.
+    /// Moo, Cocoa, Blush (cows) and Sunset, Cotton Candy, Ocean, Lagoon.
     static let springSeven = [13, 14, 15, 16, 19, 20, 22]
 
     // MARK: the Spring
@@ -44,7 +44,7 @@ final class OpalSpringTests: XCTestCase {
             XCTAssertFalse(JellyVariants.takesVariant(id))
             XCTAssertNotNil(NameIdeas.pool[id])
             XCTAssertTrue(ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
-            let listed = gradients.contains(id) || SpeciesInfo.cowsInStore
+            let listed = SpeciesInfo.launchSpecials.contains(id)
             XCTAssertEqual(SpeciesInfo.special.contains(id), listed, "\(id)")
             XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), listed, "\(id)")
             XCTAssertEqual(SpeciesInfo.of(id).isSpecial, listed, "\(id)")
@@ -58,7 +58,7 @@ final class OpalSpringTests: XCTestCase {
 
     func testOpalIsOnTheSpringListWithTheSpecialsPriceAndRules() {
         XCTAssertEqual(opal, 12)
-        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 12] + (SpeciesInfo.cowsInStore ? [13, 14, 15] : []) + [16, 19, 20, 22] + (SpeciesInfo.lineupRestInStore ? SpeciesInfo.lineupRestIDs : []))
+        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 12, 13, 19, 10, 18], "the 1.0 launch list, in page order")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page after Panda")
         XCTAssertTrue(SpeciesInfo.of(opal).isSpecial)
         XCTAssertEqual(SpeciesInfo.of(opal).name, "Opal")
@@ -82,9 +82,43 @@ final class OpalSpringTests: XCTestCase {
         XCTAssertFalse(JellyVariants.takesVariant(opal))
     }
 
+    /// economy-r1: the Jelly Spring offers EXACTLY the launch set; the other 13 looks are held back for later updates; Tiger and Berry never.
+    func testTheStoreOffersExactlyTheLaunchSet() {
+        XCTAssertEqual(SpeciesInfo.launchSpecials, [4, 5, 6, 12, 13, 19, 10, 18])
+        XCTAssertEqual(Set(SpeciesInfo.special), SpeciesInfo.launchSpecials)
+        XCTAssertEqual(Set(SpeciesInfo.pages(includingSpecial: true)), Set(SpeciesInfo.order).union(SpeciesInfo.launchSpecials))
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 8, "no duplicates")
+        let held = [14, 15, 16, 20, 22, 9, 11, 17, 21, 23, 24, 25, 26]
+        for id in held {
+            XCTAssertFalse(SpeciesInfo.special.contains(id), "\(id) held back")
+            XCTAssertFalse(SpeciesInfo.pages(includingSpecial: true).contains(id), "\(id) held back")
+            XCTAssertFalse(SpeciesInfo.of(id).isSpecial, "\(id)")
+            XCTAssertTrue(ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
+        }
+        XCTAssertEqual(held.count + SpeciesInfo.launchSpecials.count + 2, 23, "every look 4...26 is launch, held back, or Tiger / Berry")
+        XCTAssertFalse(SpeciesInfo.special.contains(7)); XCTAssertFalse(SpeciesInfo.special.contains(8))
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: false), [0, 1, 3, 2])
+    }
+
+    /// economy-r1: a save that ALREADY owns a held-back look keeps it: it loads, shows its own info, sits at home and in Camp.
+    func testASaveThatOwnsAHeldBackLookKeepsIt() {
+        let d = suite()
+        JellyRoster.save([0, 14, 15], to: d)
+        XCTAssertEqual(JellyRoster.savedIDs(d), [0, 14, 15])
+        XCTAssertEqual(JellyRoster.launchIDs(d), [0, 14, 15], "loads at home")
+        d.set([16, 9], forKey: JellyCamp.key)
+        XCTAssertEqual(JellyCamp.saved(d), [16, 9], "and in Camp")
+        for id in [14, 15, 16, 9] {
+            XCTAssertEqual(SpeciesInfo.of(id).character, id)
+            XCTAssertEqual(SpeciesInfo.of(id).name, JellyRoster.baseNames[id])
+            XCTAssertEqual(JellyRoster.species(id), id)
+            XCTAssertNotNil(JellyRoster.palette(id))
+        }
+    }
+
     func testOtherLineupIdsAreStillOfferedNowhere() {
         let pool = ParkPool.all()
-        for id in 7...26 where id != opal && !Self.springSeven.contains(id) {
+        for id in 7...26 where !SpeciesInfo.launchSpecials.contains(id) && !Self.springSeven.contains(id) {
             XCTAssertFalse(SpeciesInfo.order.contains(id), "\(id)")
             XCTAssertFalse(SpeciesInfo.special.contains(id), "\(id)")
             XCTAssertFalse(SpeciesInfo.pages(includingSpecial: true).contains(id), "\(id)")

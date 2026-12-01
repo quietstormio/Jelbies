@@ -38,15 +38,15 @@ struct SpeciesInfo {
 
     /// Picker order (blue, yellow, purple, green), as character ids.
     static let order = [0, 1, 3, 2]
-    /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift): Teddy, Pearl, Panda, Opal (AdoptionPrice.special).
-    /// 2026-11-21 (spring-seven-r1): + the seven new looks: Moo, Cocoa, Blush (the cows; only while `cowsInStore`) and the gradients Sunset, Cotton Candy, Ocean, Lagoon.
-    static let special = [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.opalID] + (cowsInStore ? cowIDs : []) + gradientIDs + (lineupRestInStore ? lineupRestIDs : [])
-    /// THE ONE SWITCH for the three cows: false until cow-looks-r1 (body modes 91 / 93 / 95) is merged; then true and Moo, Cocoa, Blush appear in the Jelly Spring.
-    static let cowsInStore = true
+    /// THE ONE LAUNCH LIST (economy-r1, 1.0 "only a few special looks at first"): the species ids the Jelly Spring sells. Add an id here to release a held-back look in an update.
+    /// 1.0: Teddy 4, Pearl 5, Panda 6, Opal 12, Moo 13, Gold 10, Midnight 18, Cotton Candy 19. Held back: Marble 9, Silver 11, Cocoa 14, Blush 15, Sunset 16, Ruby 17, Ocean 20, Lemon-Lime 21,
+    /// Lagoon 22, Emerald 23, Sapphire 24, Amethyst 25, Bronze 26. (Tiger 7 and Berry 8 are never for sale.) A save that already owns a held-back look keeps it: only the SALE list is cut.
+    static let launchSpecials: Set<Int> = [4, 5, 6, 12, 13, 10, 18, 19]
+    /// Every look that could be sold, in page order; `special` is this list cut to `launchSpecials`.
+    static let allSpecialCandidates = [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs
+    /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
+    static let special = allSpecialCandidates.filter { launchSpecials.contains($0) }
     static let cowIDs = [JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID]
-    /// THE ONE SWITCH for the rest of the Lineup (spring-lineup-r1): Marble, Gold, Silver, Ruby, Midnight, Lemon-Lime, Emerald, Sapphire, Amethyst, Bronze sold like Opal.
-    /// true while the owner reviews the boards; Main flips it to false (and they vanish from the Spring and every generator) if not approved.
-    static let lineupRestInStore = true
     static let lineupRestIDs = [JellyRoster.marbleID, JellyRoster.goldID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.midnightID,
                                 JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID]
     static let gradientIDs = [JellyRoster.sunsetID, JellyRoster.cottonCandyID, JellyRoster.oceanID, JellyRoster.lagoonID]
@@ -118,7 +118,7 @@ struct SpeciesInfo {
                     moves: [SpeciesMoveInfo(title: "Twirl", subtitle: "Signature move", icon: "rainbow", move: .idle(.tail)),
                             SpeciesMoveInfo(title: "Happy hop", subtitle: "When you come home", icon: "arrow.up", move: .hop)],
                     emotes: [.idle(.tail), .face(.excited), .blink, .idle(.sway), .hop]),
-        // The seven new Spring looks (2026-11-21): cows Moo / Cocoa / Blush (listed in `special` only while `cowsInStore`) and the gradients Sunset / Cotton Candy / Ocean / Lagoon.
+        // The seven new Spring looks (2026-11-21): cows Moo / Cocoa / Blush (sold only if listed in `launchSpecials`) and the gradients Sunset / Cotton Candy / Ocean / Lagoon.
         // Specials like Opal: never a starter, a classic colour only, a voice set borrowed from Panda's (every id >= 7), Opal's price.
         SpeciesInfo(character: JellyRoster.mooID, name: "Moo", epithet: "The patchy one",
                     signature: "Patchy jiggle", signatureIcon: "pawprint.fill",
@@ -169,7 +169,7 @@ struct SpeciesInfo {
                     moves: [SpeciesMoveInfo(title: "Twirl", subtitle: "Signature move", icon: "drop.fill", move: .idle(.tail)),
                             SpeciesMoveInfo(title: "Happy hop", subtitle: "When you come home", icon: "arrow.up", move: .hop)],
                     emotes: [.idle(.tail), .face(.hopeful), .blink, .idle(.sway), .hop]),
-        // spring-lineup-r1 (2026-11-21): the rest of the Lineup, sold like Opal (listed in `special` only while `lineupRestInStore`). Never starters, classic colour only, borrowed voice.
+        // spring-lineup-r1 (2026-11-21): the rest of the Lineup, sold like Opal (sold only if listed in `launchSpecials`). Never starters, classic colour only, borrowed voice.
         SpeciesInfo(character: JellyRoster.marbleID, name: "Marble", epithet: "The swirly one",
                     signature: "Ribbon swirl", signatureIcon: "scribble.variable",
                     lore: "Woke up inside a glass marble, watching the ribbons drift. Marbles still look a little dizzy and very pleased.",

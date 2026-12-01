@@ -24,7 +24,7 @@ nonisolated enum TrickCatalog {
         var stars: Int { ShowTrickInfo.difficulty(trick) }
     }
 
-    /// Suggested price by stars (a race pays 75 to 250): 1 star 40, 2 stars 70, 3 stars 110.
+    /// Suggested price by stars (a race pays 80 to 265): 1 star 40, 2 stars 70, 3 stars 110.
     static func price(stars: Int) -> Int { switch stars { case ...1: return 40; case 2: return 70; default: return 110 } }
 
     /// Known by every Jelbie from the start; never sold. (`come` is innate too; `run` is a walk, not a stage trick.)

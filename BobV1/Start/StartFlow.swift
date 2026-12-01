@@ -254,7 +254,7 @@ final class StartFlow {
         return true
     }
 
-    /// The first Jelbie is home and the roster saved: the pending `-NewGame first` balance becomes the wallet (DropsWallet.key) and the pending key goes. The store's one-time 40-Drop
+    /// The first Jelbie is home and the roster saved: the pending `-NewGame first` balance becomes the wallet (DropsWallet.key) and the pending key goes. The store's one-time
     /// starter is marked given as well, so the room opens with EXACTLY that balance (GameScreen runs `grantStarterIfNeeded` on entering the room). Does nothing unless `first` and pending.
     /// Returns the applied balance (nil = nothing applied).
     @discardableResult
@@ -493,7 +493,7 @@ struct GameHost: View {
     var body: some View { GameScreen().id(session) }
 }
 
-/// Adoption prices (Drops). Rationale: a race pays 250-1500 for a win, so the second Jelbie (500) is about two Puddle wins and the third (800) a few more, well above the dearest trick page
+/// Adoption prices (Drops). Rationale: a race pays 265-790 for a win, so the second Jelbie (500) is about two Puddle wins and the third (800) a few more, well above the dearest trick page
 /// (55) and decor piece (90), so the room fills over weeks. A rare Jelly Spring colour (an exclusive mutation) costs +300 on top, so the most anyone pays is 1,100. The first Jelbie of a new game is free.
 enum AdoptionPrice {
     static let special = 2000

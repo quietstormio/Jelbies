@@ -29,7 +29,7 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(w.count, 0)
         XCTAssertTrue(b.grantStarterIfNeeded())
         XCTAssertEqual(w.count, StoreTuning.starterDrops)
-        XCTAssertEqual(StoreTuning.starterDrops, 40)
+        XCTAssertEqual(StoreTuning.starterDrops, 350)
         XCTAssertFalse(b.grantStarterIfNeeded(), "never twice")
         XCTAssertTrue(w.spend(w.count))
         XCTAssertFalse(b.grantStarterIfNeeded(), "not even at zero")
@@ -42,7 +42,7 @@ final class StoreTests: XCTestCase {
         b.grantStarterIfNeeded()
         let (b2, w2) = book(w.count, persists: true, defaults: d)
         XCTAssertFalse(b2.grantStarterIfNeeded(), "the flag is saved")
-        XCTAssertEqual(w2.count, 40)
+        XCTAssertEqual(w2.count, StoreTuning.starterDrops)
     }
 
     func testBuySpendsDropsAndFillsTheBag() {
@@ -159,7 +159,7 @@ final class StoreTests: XCTestCase {
 
     func testRaceIsAnIncomeAndTheStoreIsASink() {
         let (b, w) = book(0)
-        XCTAssertEqual(RaceTuning.drops(place: 1), 250)
+        XCTAssertEqual(RaceTuning.drops(place: 1), 265)
         w.add(RaceTuning.drops(place: 1) + RaceTuning.drops(place: 2), silent: true)
         XCTAssertEqual(b.buy("cookie"), .bought, "about two races buy a treat")
     }

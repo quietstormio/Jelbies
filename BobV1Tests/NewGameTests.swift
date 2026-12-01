@@ -67,7 +67,7 @@ final class NewGameTests: XCTestCase {
         XCTAssertTrue(StartFlow.hasSave(d))
         XCTAssertTrue(d.bool(forKey: IntroGate.seenKey))
         let store = try? JSONDecoder().decode(StoreBook.Saved.self, from: d.data(forKey: StoreBook.key) ?? Data())
-        XCTAssertEqual(store?.starterGiven, true, "no 40-Drop starter on top of the 10,000")
+        XCTAssertEqual(store?.starterGiven, true, "no starter on top of the 10,000")
         // the same value again: nothing is wiped or rewritten (play changes the balance and the roster)
         d.set(9_500, forKey: DropsWallet.key)
         XCTAssertFalse(StartFlow.applyNewGame(text: "lavender,pearl,teddy", coins: 10_000, defaults: d, wipe: { wipes += 1 }))
@@ -145,7 +145,7 @@ final class NewGameFirstTests: XCTestCase {
         XCTAssertEqual(d.integer(forKey: DropsWallet.key), 10_000)
         XCTAssertNil(d.object(forKey: StartFlow.firstCoinsKey))
         let store = try? JSONDecoder().decode(StoreBook.Saved.self, from: d.data(forKey: StoreBook.key) ?? Data())
-        XCTAssertEqual(store?.starterGiven, true, "no 40-Drop starter on top of the pending balance")
+        XCTAssertEqual(store?.starterGiven, true, "no starter on top of the pending balance")
     }
 
     func testStarterDoesNotAddOnTopOfPendingBalance() {
