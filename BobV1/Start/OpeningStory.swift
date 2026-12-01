@@ -27,7 +27,7 @@ enum OpeningScript {
     static let durations: [Double] = [5.2, 6.6, 8.2, 4.6, 4.8, 7.4, 6.0]
     /// The Jelbies, in the picker's order (blue, yellow, purple, green): character ids.
     static let characters = [0, 1, 3, 2]
-    static let names = ["Blueberry", "Lemon Drop", "Taro", "Matcha"]
+    static let names = ["Blue", "Lemon Drop", "Taro", "Matcha"]
     /// Earliest local time (s into beat 4) each drop may pop: 0.7 s apart. A drop pops only when its Jelbie is ready too, and never before the one before it (`pump`).
     static let popTimes: [Double] = [0.4, 1.1, 1.8, 2.5]
     /// Beat 4 waits this long for the Jelbies at most (a stage that never comes cannot hang the story; its drop then pops the moment its Jelbie is ready, in order).

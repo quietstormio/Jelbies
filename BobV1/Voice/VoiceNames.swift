@@ -49,7 +49,9 @@ nonisolated enum JellyNameRoster {
     static let all: [JellyName] = JellyRoster.baseNames.enumerated().map { i, raw in
         let base = VoiceMatcher.normalise(raw).replacingOccurrences(of: " ", with: "")
         if let c = curated[i], c.base == base { return c }
-        return JellyName(id: i, base: base, nearMisses: generatedNearMisses(base))
+        // the pre-rename name ("moo", "cotton candy") is still a spoken name: one token as a variant, the joined two-word form as a near miss (names-r1)
+        let old = JellyRoster.legacyBaseNames[i].map { VoiceMatcher.normalise($0).replacingOccurrences(of: " ", with: "") }
+        return JellyName(id: i, base: base, extraVariants: old.map { [$0] } ?? [], nearMisses: generatedNearMisses(base) + (old.map { [$0] } ?? []))
     }
     static func name(_ id: Int) -> JellyName? { all.first { $0.id == id } }
     /// The species that exist today (Bob ... Panda, ids below this) are ALWAYS callable by name, at home or not: a name said for one who is not at home gets the confused

@@ -11,7 +11,7 @@ import simd
 
 @MainActor
 final class LineupLooksSpeciesTests: XCTestCase {
-    static let names = ["Marble", "Gold", "Silver", "Opal", "Moo", "Cocoa", "Blush", "Sunset", "Ruby", "Midnight", "Cotton Candy", "Ocean", "Lemon-Lime", "Lagoon", "Emerald", "Sapphire", "Amethyst", "Bronze"]
+    static let names = ["Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon", "Clover", "Sapphire", "Daydream", "Penny"]
     static let ids = Array(9...26)
     static let gradients: [Int: Float] = [16: 81, 19: 82, 20: 83, 21: 84, 22: 85, 13: 91, 14: 93, 15: 95, 10: 101, 11: 102, 26: 103, 17: 104, 23: 105, 24: 106, 25: 107, 9: 121, 18: 131]          // (13 / 14 / 15 = the cow family, CowLook.swift)
 

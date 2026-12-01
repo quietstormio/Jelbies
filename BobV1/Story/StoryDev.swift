@@ -148,7 +148,7 @@ enum StoryDev {
         }
         // every kind family (the Spring's species list)
         for (i, info) in SpeciesInfo.all.prefix(14).enumerated() {
-            out.append(("kind: \(info.name)", sheet(20 + i, ["Pip", "Bob", "Zinnia", "Teddy", "Pearl", "Panda", "Opal", "Moo", "Cocoa", "Blush", "Sunset", "Cotton", "Ocean", "Lagoon"][i], kind: info.character, pers: JellyPersonality.allCases[i % 8].rawValue, food: ["donut", "taco", "dumplings", "popsicle", "cakeslice", "fries"][i % 6]) { f in
+            out.append(("kind: \(info.name)", sheet(20 + i, ["Pip", "Bob", "Zinnia", "Teddy", "Pearl", "Panda", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Sugar", "Ocean", "Lagoon"][i], kind: info.character, pers: JellyPersonality.allCases[i % 8].rawValue, food: ["donut", "taco", "dumplings", "popsicle", "cakeslice", "fries"][i % 6]) { f in
                 f.favouriteActivity = ["bounce", "sway", "zoomies", "decorKick", "skipHop"][i % 5]; f.favouriteSpot = ["window", "rug", "couch", "front"][i % 4]
                 if i % 3 == 0 { f.trophies.raceWins = 2; f.trophies.bestRaceTier = "Puddle" }
                 f.housemates = [mate(90, "Friend", secs: 900, emote: ["chase", "dance", "highFive"][i % 3])] }))
