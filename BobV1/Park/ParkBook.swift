@@ -1,6 +1,6 @@
 //
 //  ParkBook.swift
-//  What the Park keeps: the visitors (the pool, their friendship with each of the player's Jelbies, their text), saved as JSON in UserDefaults on the device,
+//  What the Park keeps: the visitors (the pool, their friendship with each of the player's Jelbies, their hand-written text), saved as JSON in UserDefaults on the device,
 //  and the daily ledger that caps the love a visit can give and allows one gift a day. While a visit is on it also holds the cast (bodies, who came along).
 //
 
@@ -27,7 +27,6 @@ final class ParkBook {
     @ObservationIgnored var clear: (() -> Void)?
     @ObservationIgnored var soloWired = false
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var writing = false
     @ObservationIgnored private var dirty = false
 
     nonisolated deinit {}
@@ -48,7 +47,13 @@ final class ParkBook {
             // Names (2026-11-05): twins merged, the other doubles and the Jelbie / personality-word names renamed (idempotent), saved right away.
             // Safety (2026-11-07): saved model text from earlier builds is checked again; failures fall back to the hand-written words and the save is rewritten.
             let cleaned = ParkPool.sanitizeSaved(&vs, stock: full)
-            if ParkNames.reconcile(&vs, reserved: reserved) || cleaned || grew {
+            // No AI text (park-handwritten-r1): a name, personality or level line a model wrote is replaced by a hand-written pick; friendships and levels stay.
+            // (the twins are merged first, by their saved names; then what is left that is not hand-written is replaced, and the names are reconciled once more)
+            var rng = SystemRandomNumberGenerator()
+            let reconciled = ParkNames.reconcile(&vs, reserved: reserved)
+            let handWritten = ParkPool.replaceModelText(&vs, reserved: reserved, defaults: defaults, using: &rng)
+            let again = handWritten && ParkNames.reconcile(&vs, reserved: reserved)
+            if reconciled || again || cleaned || handWritten || grew {
                 if let d = try? JSONEncoder().encode(vs) { defaults.set(d, forKey: Self.key) }
             }
             visitors = vs }
@@ -119,15 +124,12 @@ final class ParkBook {
         for id in ids.compactMap({ live($0) }) { visitors[id].lastSeen = now; visitors[id].introduced = true }
         touch(); save()
     }
-    /// The line for a level: the cached one, else the hand-written one.
-    func line(_ id: Int, _ level: ParkFriendLevel) -> String {
-        guard let v = visitor(id) else { return "" }
-        return v.levelLines[String(level.rawValue)] ?? ParkWords.levelLine(v.name, level)
-    }
-    func setLine(_ id: Int, _ level: ParkFriendLevel, _ text: String) {
-        guard visitors.indices.contains(id) else { return }
-        visitors[id].levelLines[String(level.rawValue)] = text
-        touch(); save()
+    /// The line a visitor says when a friendship reaches `level`: the next hand-written one from that level's persisted no-repeat bag (ParkBag), so no line comes round
+    /// again before the whole list (100+ per level) has been used. Call once per level-up.
+    func levelUpLine(_ id: Int, _ level: ParkFriendLevel) -> String {
+        guard visitor(id) != nil else { return "" }
+        var rng = SystemRandomNumberGenerator()
+        return ParkPool.nextLevelLine(level, defaults: defaults, using: &rng)
     }
 
     // MARK: who comes
@@ -135,67 +137,6 @@ final class ParkBook {
     func chooseCast(count: Int, characters: [Int], now: Double, household: Set<Int> = [], unlocked: Set<Int> = []) -> [ParkVisitor] {
         var rng = SystemRandomNumberGenerator()
         return ParkPool.pickCast(from: visitors.filter { $0.mergedInto == nil }, count: count, characters: characters, now: now, household: household, unlocked: unlocked, using: &rng)
-    }
-
-    // MARK: the on-device writer (optional)
-
-    /// Asks the on-device model, one visitor at a time in the background, to write the text of the visitors in `only` (the ones picked for this visit) that are not
-    /// written yet. Gated on purpose (2026-11-07): with a pool of 48, writing every unwritten visitor would be dozens of model calls; now only who actually visits.
-    /// Does nothing without the model.
-    func warmUp(only ids: [Int]) {
-        let want = Set(ids)
-        guard !writing, ParkText.available, visitors.contains(where: { !$0.written && want.contains($0.id) }) else { return }
-        writing = true
-        Task { [weak self] in
-            guard let self else { return }
-            defer { self.writing = false }
-            for id in self.visitors.indices where !self.visitors[id].written && want.contains(id) {
-                let v = self.visitors[id]
-                let t = await ParkText.write(colour: v.colour.title.lowercased(), style: v.style.word.lowercased(), signature: Self.words(v.signature))
-                guard self.visitors.indices.contains(id) else { continue }
-                if let t {
-                    // a name never changes once the player has met them, and it is never one already used, a Jelbie's or a personality word
-                    if !self.visitors[id].introduced {
-                        var taken = Self.reservedNames()
-                        for (j, o) in self.visitors.enumerated() where j != id && o.mergedInto == nil { taken.insert(ParkNames.key(o.name)) }
-                        if ParkNames.isFree(t.name, taken: taken) { self.visitors[id].name = t.name }
-                    }
-                    self.visitors[id].blurb = t.blurb
-                }
-                self.visitors[id].written = true          // (once: a failed ask is not repeated this session either)
-                self.touch(); self.save()
-            }
-        }
-    }
-    /// Writes (one at a time, in the background) the level-up lines of these visitors that are not cached yet, so the lines are ready when a friendship grows.
-    func warmLines(_ ids: [Int]) {
-        guard !writingLines, ParkText.available else { return }
-        writingLines = true
-        Task { [weak self] in
-            guard let self else { return }
-            defer { self.writingLines = false }
-            for id in ids {
-                for level in [ParkFriendLevel.pal, .friend, .best] {
-                    guard let v = self.visitor(id), v.levelLines[String(level.rawValue)] == nil else { continue }
-                    if let text = await ParkText.levelLine(name: v.name, style: v.style.word.lowercased(), level: level) { self.setLine(id, level, text) }
-                }
-            }
-        }
-    }
-    @ObservationIgnored private var writingLines = false
-
-    private static func words(_ f: JellyFeature) -> String {
-        switch f { case .none: return ""; case .spines: return "spikes on its back"; case .daisy: return "two jiggly antennas"; case .wings: return "little wings"; case .ears: return "round bear ears and a puffy tail" }
-    }
-
-    /// A level-up line from the model, kept for next time (the hand-written one shows now).
-    func writeLevelLine(_ id: Int, _ level: ParkFriendLevel, onReady: @escaping (String) -> Void) {
-        guard let v = visitor(id), v.levelLines[String(level.rawValue)] == nil, ParkText.available else { return }
-        Task { [weak self] in
-            guard let self, let text = await ParkText.levelLine(name: v.name, style: v.style.word.lowercased(), level: level) else { return }
-            self.setLine(id, level, text)
-            onReady(text)
-        }
     }
 
     // MARK: the daily ledger (love given, the gift)
