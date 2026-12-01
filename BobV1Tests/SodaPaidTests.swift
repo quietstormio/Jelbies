@@ -44,6 +44,18 @@ final class SodaPaidTests: XCTestCase {
         XCTAssertTrue(care.drinkIsAvailable("soda"))
     }
 
+    /// drink-water-r1: the Drink picker always offers Water, first, free and perk-less, with zero sodas owned; owned sodas follow it.
+    func testDrinkOptionsAlwaysIncludeWaterFirst() {
+        let care = GameCare()
+        XCTAssertEqual(care.store.count("soda"), 0)
+        XCTAssertEqual(care.drinkChoices.first?.id, "water", "Water is listed first with no soda owned")
+        XCTAssertFalse(care.drinkChoices.isEmpty)
+        care.store.grant("soda", 2)
+        XCTAssertEqual(care.drinkChoices.first?.id, "water", "Water stays first when sodas are owned")
+        XCTAssertTrue(care.drinkChoices.map(\.id).contains("soda"))
+        XCTAssertNil(Consumables.water.perk, "Water gives no power-up")
+    }
+
     func testOldSaveWithSodaPreferredFallsBackToWater() {
         let care = GameCare()
         care.store.grant("soda", 1); care.drink("soda")          // soda is the remembered choice ...
