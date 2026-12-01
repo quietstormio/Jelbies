@@ -1870,8 +1870,7 @@ struct CareMenu: View {
         case .picker(let k):
             if k == .food { withAnimation(Self.spring) { picker = picker == .food ? nil : .food; competeRow = false }; return }
             if k == .toy { withAnimation(Self.spring) { picker = picker == .toy ? nil : .toy; competeRow = false }; return }
-            if care.drinkChoices.count >= 2 { withAnimation(Self.spring) { picker = picker == .drink ? nil : .drink; competeRow = false }; return }
-            care.drink(care.drinkChoices.first?.id ?? "water", jelly: care.singledOutJelly)         // one drink: starts directly (nobody singled out = the group serving)
+            withAnimation(Self.spring) { picker = picker == .drink ? nil : .drink; competeRow = false }; return          // the picker always opens (Water is always its first card, even with no soda owned)
         case .competeChips: withAnimation(Self.spring) { competeRow.toggle(); trickRow = false; picker = nil }; return
         case .trickChips: withAnimation(Self.spring) { trickRow.toggle(); competeRow = false; picker = nil }; return
         case .bag(let tab, let who): openBag(tab, who)
