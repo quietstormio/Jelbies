@@ -11,7 +11,7 @@ import simd
 final class CowLookTests: XCTestCase {
     func testModesAndIdentity() {
         XCTAssertEqual([JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID], [13, 14, 15])
-        for (id, mode, name) in [(13, Float(91), "Moo"), (14, 93, "Cocoa"), (15, 95, "Blush")] {
+        for (id, mode, name) in [(13, Float(91), "Moomoo"), (14, 93, "Cocoa"), (15, 95, "Rosie")] {
             let p = JellyRoster.palette(id)!
             XCTAssertEqual(BlueBelly.mode(for: p), mode)
             XCTAssertEqual(JellyRoster.nameOf(id), name)

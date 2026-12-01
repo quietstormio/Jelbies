@@ -10,7 +10,7 @@ import simd
 @MainActor
 final class FinishLookTests: XCTestCase {
     func testModesAndIdentity() {
-        let expect: [(Int, Float, String)] = [(10, 101, "Gold"), (11, 102, "Silver"), (26, 103, "Bronze"), (17, 104, "Ruby"), (23, 105, "Emerald"), (24, 106, "Sapphire"), (25, 107, "Amethyst")]
+        let expect: [(Int, Float, String)] = [(10, 101, "Goldie"), (11, 102, "Silver"), (26, 103, "Penny"), (17, 104, "Ruby"), (23, 105, "Clover"), (24, 106, "Sapphire"), (25, 107, "Daydream")]
         XCTAssertEqual(FinishLook.ids, expect.map { $0.0 })
         for (id, mode, name) in expect {
             let p = JellyRoster.palette(id)!

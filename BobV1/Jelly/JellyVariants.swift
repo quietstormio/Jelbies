@@ -44,6 +44,8 @@ nonisolated struct JellyVariant: Codable, Equatable, Sendable {
     }
     /// Whether this colour is one of the Park-excluded exclusives.
     var isExclusive: Bool { JellyVariantBook.isExclusiveTitle(title) }
+    /// The name the player sees: the saved `title` ("Sapphire") stays the key (saves, spike tint, SkinAbout), only the text differs.
+    var displayTitle: String { JellyVariantBook.displayTitle(title) }
 }
 
 nonisolated enum JellyVariantBook {
@@ -57,6 +59,8 @@ nonisolated enum JellyVariantBook {
     ]
     /// The five off-palette exclusives of the first release line. No longer offered, but a Jelbie that already wears one (saved by value) keeps its colour and still counts as exclusive.
     static let legacyExclusiveTitles: [String] = ["Sunbeam gold", "Midnight", "Moonstone", "Rose quartz", "Aurora"]
+    /// Shown names of the rare jewel tones (names-r1): the saved titles are unchanged.
+    static func displayTitle(_ title: String) -> String { ["Sapphire": "Deep Sea", "Amber": "Honey", "Emerald": "Jade", "Amethyst": "Violet"][title] ?? title }
     static func isExclusiveTitle(_ t: String) -> Bool { exclusives.contains { $0.title == t } || legacyExclusiveTitles.contains(t) }
 
     /// The spike colour (linear) for a Pip wearing this variant: only the Amber rare, whose body is the same orange as the spike art (a deep, brown russet so they read in daylight as well as at night);

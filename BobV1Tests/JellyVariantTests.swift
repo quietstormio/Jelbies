@@ -74,6 +74,29 @@ struct JellyVariantTests {
 
     // MARK: one rare jewel tone per species
 
+    /// names-r1: the rare colours are SHOWN as Deep Sea / Honey / Jade / Violet while the saved titles stay (old saves load the same).
+    @Test func rareColoursShowNewNamesKeepSavedTitles() {
+        #expect(JellyVariantBook.exclusives.map(\.displayTitle) == ["Deep Sea", "Honey", "Jade", "Violet"])
+        #expect(JellyVariantBook.exclusives.map(\.title) == ["Sapphire", "Amber", "Emerald", "Amethyst"])
+        #expect(JellyVariantBook.displayTitle("Soft") == "Soft")
+    }
+
+    /// names-r1: the species are shown under the new names; the old names still work by voice / launch argument.
+    @Test func speciesShowNewNamesAndOldOnesStillResolve() {
+        let shown = Dictionary(uniqueKeysWithValues: SpeciesInfo.all.map { ($0.character, $0.name) })
+        #expect(shown[0] == "Blue" && shown[JellyRoster.goldID] == "Goldie" && shown[JellyRoster.mooID] == "Moomoo" && shown[JellyRoster.blushID] == "Rosie")
+        #expect(shown[JellyRoster.cottonCandyID] == "Sugar Cloud" && shown[JellyRoster.midnightID] == "Stargazer" && shown[JellyRoster.lemonLimeID] == "Fizzy Pop")
+        #expect(shown[JellyRoster.emeraldID] == "Clover" && shown[JellyRoster.sapphireID] == "Sapphire" && shown[JellyRoster.amethystID] == "Daydream" && shown[JellyRoster.bronzeID] == "Penny")
+        #expect(JellyRoster.characterID(named: "Cotton Candy") == JellyRoster.cottonCandyID)
+        #expect(JellyRoster.characterID(named: "sugar cloud") == JellyRoster.cottonCandyID)
+        #expect(JellyRoster.characterID(named: "Midnight") == JellyRoster.midnightID)
+        for (id, n) in JellyRoster.legacyBaseNames {
+            let said = VoiceMatcher.normalise(n).replacingOccurrences(of: " ", with: "")
+            let e = JellyNameRoster.name(id)!
+            #expect(e.base == said || e.variants.contains(said) || e.nearMisses.contains(said), "old name \(n) still callable")
+        }
+    }
+
     @Test func everySpeciesOnlyGetsItsOwnRare() {
         #expect(JellyVariantBook.exclusives.map(\.title) == ["Sapphire", "Amber", "Emerald", "Amethyst"])
         var seen = [Int: Int]()

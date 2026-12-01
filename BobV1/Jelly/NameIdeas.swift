@@ -7,7 +7,7 @@
 import Foundation
 
 nonisolated enum NameIdeas {
-    /// By species id (JellyRoster: 0 Blueberry, 1 Lemon Drop, 2 Matcha, 3 Taro, 4 Teddy, 5 Pearl, 6 Panda, 12 Opal, 13-16 / 19 / 20 / 22 the cows and gradients). Every name is 12 letters or fewer (the name field's limit).
+    /// By species id (JellyRoster: 0 Blue, 1 Lemon Drop, 2 Matcha, 3 Taro, 4 Teddy, 5 Pearl, 6 Panda, 12 Opal, 13-16 / 19 / 20 / 22 the cows and gradients). Every name is 12 letters or fewer (the name field's limit).
     static let pool: [Int: [String]] = [
         0: ["Bob", "Bloop", "Drizzle", "Pebble", "Misty", "Dewdrop", "Skye", "Bubbles", "Marlin", "Indigo", "Puddle", "Waves"],
         1: ["Pip", "Sunny", "Butter", "Nugget", "Honey", "Daisy", "Sunbeam", "Biscuit", "Goldie", "Zest", "Muffin", "Peaches"],
@@ -16,23 +16,23 @@ nonisolated enum NameIdeas {
         4: ["Teddy", "Cocoa", "Biscuit", "Honey", "Cookie", "Peanut", "Mocha", "Toffee", "Maple", "Cinnamon", "Waffle", "Cuddles"],
         5: ["Pearl", "Shimmer", "Opal", "Glimmer", "Sparkle", "Moonbeam", "Shelly", "Marble", "Coral", "Glow", "Tinsel", "Bubbly"],
         6: ["Panda", "Bamboo", "Domino", "Oreo", "Patches", "Pogo", "Bao", "Button", "Inky", "Tofu", "Dotty", "Zigzag"],
-        13: ["Moo", "Daisy", "Patches", "Buttercup", "Clover", "Bessie", "Dot", "Spot", "Milkshake", "Molly", "Domino", "Cloudy"],
+        13: ["Moomoo", "Moo", "Daisy", "Patches", "Buttercup", "Clover", "Bessie", "Dot", "Spot", "Milkshake", "Molly", "Domino"],
         14: ["Cocoa", "Mocha", "Fudge", "Brownie", "Toffee", "Truffle", "Hazel", "Latte", "Cacao", "Biscotti", "Nutmeg", "Cinnamon"],
-        15: ["Blush", "Rosie", "Petal", "Peony", "Berry", "Strawberry", "Posy", "Rosebud", "Taffy", "Cherry", "Pinky", "Dolly"],
+        15: ["Rosie", "Blush", "Petal", "Peony", "Berry", "Strawberry", "Posy", "Rosebud", "Taffy", "Cherry", "Pinky"],
         16: ["Sunset", "Ember", "Blaze", "Amber", "Dusk", "Marigold", "Flare", "Saffron", "Tangerine", "Glow", "Embers", "Apricot"],
-        19: ["Cotton Candy", "Floss", "Sugar", "Candy", "Puff", "Fairy", "Sprinkle", "Taffy", "Spun", "Fluffy", "Bonbon", "Meringue"],
+        19: ["Sugar Cloud", "Floss", "Sugar", "Candy", "Puff", "Fairy", "Sprinkle", "Taffy", "Spun", "Fluffy", "Bonbon", "Meringue"],
         20: ["Ocean", "Tide", "Wave", "Marina", "Coral", "Splash", "Reef", "Brine", "Neptune", "Kelp", "Drift", "Pearly"],
         22: ["Lagoon", "Mermaid", "Lily", "Shimmer", "Ripple", "Cove", "Tropic", "Atoll", "Siren", "Surf", "Misty", "Opaline"],
         9: ["Marble", "Swirl", "Ribbon", "Milky", "Ripple", "Mist", "Pebble", "Glassy", "Twirl", "Wisp", "Cloud", "Aqua"],
-        10: ["Gold", "Goldie", "Nugget", "Midas", "Gleam", "Treasure", "Honey", "Sunny", "Aurum", "Glint", "Ducat", "Shine"],
+        10: ["Goldie", "Gold", "Nugget", "Midas", "Gleam", "Treasure", "Honey", "Sunny", "Aurum", "Glint", "Ducat", "Shine"],
         11: ["Silver", "Chrome", "Mirror", "Spoon", "Quick", "Frost", "Tinsel", "Sterling", "Ripple", "Moon", "Glint", "Nickel"],
         17: ["Ruby", "Cherry", "Garnet", "Rosie", "Ember", "Scarlet", "Poppy", "Crimson", "Jewel", "Berry", "Blaze", "Rouge"],
-        18: ["Midnight", "Luna", "Raven", "Onyx", "Shadow", "Twilight", "Orion", "Nox", "Cosmo", "Inky", "Dusk", "Comet"],
-        21: ["Lemon-Lime", "Zest", "Citrus", "Fizz", "Limey", "Soda", "Zing", "Sprite", "Tangy", "Kiwi", "Lemony", "Spritz"],
-        23: ["Emerald", "Fern", "Jade", "Clover", "Ivy", "Moss", "Willow", "Basil", "Verde", "Sage", "Olive", "Glade"],
+        18: ["Stargazer", "Midnight", "Luna", "Raven", "Onyx", "Shadow", "Twilight", "Orion", "Nox", "Cosmo", "Inky", "Dusk"],
+        21: ["Fizzy Pop", "Zest", "Citrus", "Fizz", "Limey", "Soda", "Zing", "Sprite", "Tangy", "Kiwi", "Lemony", "Spritz"],
+        23: ["Clover", "Fern", "Jade", "Emerald", "Ivy", "Moss", "Willow", "Basil", "Verde", "Sage", "Olive", "Glade"],
         24: ["Sapphire", "Azure", "Indigo", "Cobalt", "Navy", "Royal", "Sky", "Marine", "Denim", "Blue", "Cosmo", "Lapis"],
-        25: ["Amethyst", "Violet", "Lilac", "Orchid", "Plum", "Iris", "Mystic", "Lavender", "Grape", "Wisteria", "Dream", "Crystal"],
-        26: ["Bronze", "Copper", "Penny", "Rusty", "Amber", "Chestnut", "Bell", "Medal", "Ginger", "Autumn", "Brass", "Toffee"],
+        25: ["Daydream", "Violet", "Lilac", "Orchid", "Plum", "Iris", "Mystic", "Lavender", "Grape", "Wisteria", "Dream", "Crystal"],
+        26: ["Penny", "Copper", "Bronze", "Rusty", "Amber", "Chestnut", "Bell", "Medal", "Ginger", "Autumn", "Brass", "Toffee"],
         12: ["Opal", "Prism", "Rainbow", "Iris", "Fizz", "Pastel", "Bubbles", "Candy", "Sorbet", "Gleam", "Swirl", "Confetti"],
     ]
 

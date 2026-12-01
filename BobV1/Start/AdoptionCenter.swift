@@ -1,6 +1,6 @@
 //
 //  AdoptionCenter.swift
-//  The species picker: a full-screen, swipeable page per species (Blueberry, Lemon Drop, Taro, Matcha) with the real 3D Jelbie on a round
+//  The species picker: a full-screen, swipeable page per species (Blue, Lemon Drop, Taro, Matcha) with the real 3D Jelbie on a round
 //  pedestal, a card with About / Moves, and the big button. Used for the first Jelbie of a new game (free) and for adopting more later
 //  (Drops via AdoptionPrice; any species, duplicates included, until the room holds 3). Then the naming step and the welcome home.
 //  The layout follows the design boards (440 x 956 pt): everything is placed in that space and scaled to the screen. Landscape: the stage on the
@@ -956,7 +956,7 @@ struct AdoptionCenter: View {
         guard let v = c.variant else { return ("Shade", "Classic", look.dot) }
         let s = v.swatch
         let dot = Color(red: Double(s.x), green: Double(s.y), blue: Double(s.z))
-        return (v.title == "Soft" || v.title == "Deep" ? "Shade" : "Rare colour", v.title, dot)
+        return (v.title == "Soft" || v.title == "Deep" ? "Shade" : "Rare colour", v.displayTitle, dot)
     }
     private func strongestJar(_ t: JellyTraits) -> String { SpeciesInfo.jarNames[t.jars.enumerated().max { $0.element < $1.element }?.offset ?? 0] }
 

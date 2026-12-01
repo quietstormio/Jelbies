@@ -73,8 +73,10 @@ nonisolated enum JellyRoster {
     static let characterCount = 4
     /// The species' own names (what the Adoption Center offers as the default).
     static let baseNames = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda", "Tiger", "Berry",
-                                    "Marble", "Gold", "Silver", "Opal", "Moo", "Cocoa", "Blush", "Sunset", "Ruby", "Midnight", "Cotton Candy", "Ocean", "Lemon-Lime", "Lagoon",
-                                    "Emerald", "Sapphire", "Amethyst", "Bronze"]
+                                    "Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon",
+                                    "Clover", "Sapphire", "Daydream", "Penny"]
+    /// The names the lineup species wore before the 11-30 rename: still accepted when said aloud or typed as a launch argument (display text only; nothing saved changed).
+    static let legacyBaseNames: [Int: String] = [10: "Gold", 13: "Moo", 15: "Blush", 18: "Midnight", 19: "Cotton Candy", 21: "Lemon-Lime", 23: "Emerald", 25: "Amethyst", 26: "Bronze"]
     /// Teddy (character 4): a special species bought in the Jelly Spring with JellyCoins (AdoptionPrice.special); NOT in the intro, the free first gift or the
     /// starter roster, and never padded into a short roster or any default. Existing saves that hold him keep him; `-ForceSpecies teddy` / `-SetRoster teddy` still work.
     static let teddyID = 4
@@ -247,7 +249,7 @@ nonisolated enum JellyRoster {
     /// Character name or id, case-insensitive ("pip", "Lavender", "2"); nil when unknown.
     static func characterID(named raw: String) -> Int? {
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let i = baseNames.firstIndex(where: { $0.lowercased() == t }) ?? names.firstIndex(where: { $0.lowercased() == t }) { return i }
+        if let i = baseNames.firstIndex(where: { $0.lowercased() == t }) ?? legacyBaseNames.first(where: { $0.value.lowercased() == t })?.key ?? names.firstIndex(where: { $0.lowercased() == t }) { return i }
         if let n = Int(t), (0..<knownCount).contains(n) { return n }
         return nil
     }
