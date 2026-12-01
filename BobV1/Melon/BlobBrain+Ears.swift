@@ -95,6 +95,42 @@ nonisolated enum EarsTwoStep {
     }
 }
 
+/// ears-dance2-r1: the SECOND dance, an eight-count phrase from the same machinery and the same small steps as the two-step (a foot a beat, `EarsDance.shift` at most each way, no hop, no spin):
+/// 0 step right, 1 together, 2 step left, 3 together (the two-step), 4 a small step forward, 5 a small step back, 6 and 7 a little bounce in place (two tiny steps, a deeper bob).
+/// Every count aims at a mark in the body's frame (`off` = how far he is from his own mark now), so the phrase ends where it began and nothing drifts.
+nonisolated enum EarsDanceTwo {
+    static let counts = 8
+    /// The forward step (u, body frame; + = toward the camera): smaller than the side shift.
+    static let forward: Float = 0.04
+    static func count(_ k: Int, origin: Int) -> Int { (((k - origin) % counts) + counts) % counts }
+    static func spec(count c: Int, off: SIMD2<Float>, yaw: Float, shift: Float = EarsDance.shift) -> (spec: DanceStepSpec, apart: Bool) {
+        var s = DanceStepSpec()
+        var tx: Float = 0, ty: Float = 0, apart = false
+        s.peak = 0.09; s.sway = 0.12; s.bob = 0.08; s.rock = 0.3
+        switch c {
+        case 0: s.side = 1; tx = shift; apart = true; s.lean = 0.12
+        case 1: s.side = 0; tx = shift
+        case 2: s.side = 0; tx = -shift; apart = true; s.lean = 0.12
+        case 3: s.side = 1; tx = -shift
+        case 4: s.side = 0; ty = forward; apart = true; s.out = 0.6; s.lean = 0.08
+        case 5: s.side = 1; s.out = 0.6
+        case 6: s.side = 1; s.peak = 0.06; s.sway = 0.05; s.bob = 0.12; s.rock = 0.15
+        default: s.side = 0; s.peak = 0.06; s.sway = 0.05; s.bob = 0.12; s.rock = 0.15
+        }
+        s.rootD = SIMD2(tx - off.x, ty - off.y); s.inPlace = false
+        s.dyaw = max(-0.5, min(0.5, wrapAngle(0 - yaw) * 0.35))
+        return (s, apart)
+    }
+    /// Which dance (0 = the two-step, 1 = this one) step `k` is: the session's first dance for the first `blockSteps` steps from `origin` (and before it), then they alternate.
+    static func dance(k: Int, origin: Int, first: Int, blockSteps: Int) -> Int {
+        let rel = k - origin
+        let block = rel < 0 ? 0 : rel / blockSteps
+        return (first + block) % 2
+    }
+    /// A switch every 16 beats: in steps (a fast song steps every second beat).
+    static func blockSteps(every: Int) -> Int { max(8, 16 / max(every, 1)) }
+}
+
 /// Dispatches ear events to the room. Plain class, ticked from the stage (main thread); tests tick it with MotionRigs.
 final class EarsReactor {
     /// What stops a reaction. `blocksAll`: nothing happens. `focus` (the close-up): only the small reactions, no come and no dance.
@@ -142,6 +178,15 @@ final class EarsReactor {
     /// The sway clock all dancers share.
     private(set) var sway = EarsSway()
     private(set) var steppers: [Int: Stepper] = [:]
+    /// ears-dance2-r1: the saved alternation (nil = in memory only: tests). Each music session starts with the other dance than the last one (the two-step first).
+    var store: UserDefaults?
+    static let firstKey = "earsFirstDance"
+    private var memoryFirst = 0
+    /// This session's first dance (0 = the two-step, 1 = the eight-count) and the step (k, a multiple of 4) the first full block starts at.
+    private(set) var firstDance = 0
+    private var originK: Int?
+    /// The dance each step was launched as, newest last (tests).
+    private(set) var launched: [(id: Int, k: Int, dance: Int)] = []
     /// Dancers whose dance ended hard (a meal, a bath, the close-up, a reset) with their feet out to the side: the step in the air lands and the feet close up (the same `closeStance`) after the dance.
     private var closing: [Int: (jelly: Jelly, sr: Stepper)] = [:]
     /// ears-dance-r5-fix: every brain this dance has marked as dancing. A Jelmiko who drops out of the tick's list mid-dance
@@ -218,7 +263,9 @@ final class EarsReactor {
             guard !locks.blocksBig else { return }
             if dance == nil {
                 dance = Dance(beat: b, started: now); sway.reset(); onDance(true); note("dance on \(b.map { "\($0.bpm) bpm" } ?? "no beat")")
-                steppers.removeAll(); skips.removeAll(); events.removeAll(); closing.removeAll()
+                steppers.removeAll(); skips.removeAll(); events.removeAll(); closing.removeAll(); launched.removeAll(); originK = nil
+                if let st = store { firstDance = st.integer(forKey: Self.firstKey) % 2; st.set(1 - firstDance, forKey: Self.firstKey) }
+                else { firstDance = memoryFirst; memoryFirst = 1 - memoryFirst }
                 if Self.stepLog { NSLog("[ears] DANCE start (two-step)") }
             }
             else { dance?.endAt = nil; dance?.beat = b ?? dance?.beat }
@@ -370,8 +417,15 @@ final class EarsReactor {
         sr.k = k
         guard sway.u >= Double(k) * stepU - Double(ShowDancePlan.swingFrac * st) * rate else { return }
         let off = rotXZ(b.position - sr.mark, -b.yaw)          // (the body's own frame: + x is the screen's right while he faces the camera)
-        let (spec, apart) = EarsTwoStep.spec(phase: EarsTwoStep.phase(k), off: off, yaw: wrapAngle(b.yaw - b.faceCameraYaw()))
-        if b.danceLaunch(spec, st: st, accent: false) { sr.k = k + 1; sr.apart = apart; sr.lastSide = spec.side }
+        if originK == nil { originK = ((k + 3) / 4) * 4 }          // (every dancer shares the origin: the first full block starts on a multiple of four steps)
+        let origin = originK ?? 0, yaw = wrapAngle(b.yaw - b.faceCameraYaw())
+        let which = EarsDanceTwo.dance(k: k, origin: origin, first: firstDance, blockSteps: EarsDanceTwo.blockSteps(every: every))
+        let (spec, apart) = which == 0 ? EarsTwoStep.spec(phase: EarsTwoStep.phase(k), off: off, yaw: yaw)
+                                       : EarsDanceTwo.spec(count: EarsDanceTwo.count(k, origin: origin), off: off, yaw: yaw)
+        if b.danceLaunch(spec, st: st, accent: false) {
+            sr.k = k + 1; sr.apart = apart; sr.lastSide = spec.side
+            launched.append((j.id, k, which)); if launched.count > 400 { launched.removeFirst(100) }
+        }
     }
 
     /// The steps are over (the music stopped, the beat went, a lock): the step in the air lands, a foot left out to the side is brought in beside the other (the stance's own width), then the stepping

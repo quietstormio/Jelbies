@@ -304,6 +304,7 @@ final class Ears {
         let env = ProcessInfo.processInfo.environment
         self.inert = inert ?? (env["XCTestConfigurationFilePath"] != nil || defaults.string(forKey: "EarsDemo") != nil)
         reactor.onDance = { [weak self] on in self?.danceHook(on) }
+        if env["XCTestConfigurationFilePath"] == nil { reactor.store = defaults }          // (the dance alternation is kept between sessions; tests keep it in memory)
         if self.inert, defaults.string(forKey: "EarsDemo") != nil { applyDemo(defaults.string(forKey: "EarsDemo") ?? "") }
         if !self.inert { observeSession() }
     }
