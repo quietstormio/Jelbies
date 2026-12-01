@@ -1,9 +1,9 @@
 //
 //  EarsDanceThreeTests.swift
-//  The third Music Ears dance (ears-dance3-r1): an eight-count phrase, counts 0-5 the two-step (right out, close, left out, close, right out, close) with big arm movement on every
-//  count, counts 6-7 ONE spin in place (one full turn, feet together, ending square at its starting stance). Checks like EarsDanceTwoTests': plants on the beat and in unison at
-//  100 / 120 / 150 BPM with 1-3 dancers, legs attached over the phrases and the switches, no drift after 64 beats, the three-way rotation, hard stops at every count (mid-spin too);
-//  plus the spin's heading and the arms (stubby, rooted, moving).
+//  The third Music Ears dance (ears-dance3-r1, turns ears-turn3-r1): an eight-count phrase, counts 0-4 the two-step (right out, close, left out, close, in to the mark) with big arm movement
+//  on every count, counts 5, 6 and 7 three separate 120 degree turns in place (the brain's eased exact pivot), one per step, the third ending square to the camera. Checks like EarsDanceTwoTests': plants on the beat and in unison at
+//  100 / 120 / 150 BPM with 1-3 dancers, legs attached over the phrases and the switches, no drift after 64 beats, the three-way rotation, hard stops at every count (mid-pivot too);
+//  plus each pivot's heading and the arms (stubby, rooted, moving).
 //
 
 import XCTest
@@ -65,51 +65,64 @@ final class EarsDanceThreeTests: XCTestCase {
     }
     private func spinning(_ b: BlobBrain) -> Bool { if case .spin = b.script { return true } else { return false } }
 
-    /// What one dancer's spins did: the turn (sum of the heading steps), the heading error at the end against where it began and against the camera, the feet's separation in the spin, its length.
-    private struct SpinWatch {
-        var inSpin = false, startYaw: Float = 0, lastYaw: Float = 0, turned: Float = 0, startT = 0.0
-        var turns: [Float] = [], endErr: [Float] = [], endCam: [Float] = [], secs: [Double] = [], sep: Float = 0
-        mutating func add(_ r: MotionRig, now: Double) {
+    /// What one dancer's turns did: each spin (script `.spin`) is one entry: the heading change over it, the heading against the camera at its end, its start time and length, and the step (k) it was launched as.
+    private struct TurnWatch {
+        var inSpin = false, startYaw: Float = 0, startT = 0.0, lastYaw: Float = 0, turned: Float = 0, seenLaunch = -1, k = -1, sep: Float = 0
+        var turns: [(k: Int, d: Float, cam: Float, t0: Double, secs: Double)] = []
+        mutating func add(_ r: MotionRig, id: Int, reactor: EarsReactor, now: Double) {
             let b = r.brain
             let s: Bool = { if case .spin = b.script { return true } else { return false } }()
             if s {
-                if !inSpin { inSpin = true; startYaw = b.yaw; lastYaw = b.yaw; turned = 0; startT = now }
+                if !inSpin { inSpin = true; startYaw = b.yaw; lastYaw = b.yaw; turned = 0; startT = now; k = reactor.launched.last(where: { $0.id == id })?.k ?? -1 }
                 turned += wrapAngle(b.yaw - lastYaw); lastYaw = b.yaw
                 if b.geom.valid, b.feetInit { sep = max(sep, abs(rotXZ(b.feet.pos[1] - b.feet.pos[0], -b.yaw).x)) }
             } else if inSpin {
                 inSpin = false
-                turns.append(turned); endErr.append(wrapAngle(b.yaw - startYaw)); endCam.append(wrapAngle(b.yaw - b.faceCameraYaw())); secs.append(now - startT)
+                turns.append((k, turned, wrapAngle(b.yaw - b.faceCameraYaw()), startT, now - startT))
             }
+        }
+        /// The runs of turns on consecutive steps.
+        var runs: [[(k: Int, d: Float, cam: Float, t0: Double, secs: Double)]] {
+            var out: [[(k: Int, d: Float, cam: Float, t0: Double, secs: Double)]] = []
+            for t in turns {
+                if var l = out.last, l.last!.k == t.k - 1 { l.append(t); out[out.count - 1] = l } else { out.append([t]) }
+            }
+            return out
         }
     }
 
     // MARK: the pure plan
 
-    func testThePhraseIsTwoStepWithArmsAndASpin() {
+    func testThePhraseIsTwoStepWithArmsAndThreeTurns() {
         var side: [Int] = [], tx: [Float] = [], apart: [Bool] = []
         let s = EarsDance.shift
-        for c in 0..<6 {
-            guard let (sp, a) = EarsDanceThree.spec(count: c, off: .zero, yaw: 0) else { XCTFail("count \(c) is a step"); return }
+        for c in 0..<5 {
+            let (sp, a) = EarsDanceThree.spec(count: c, off: .zero, yaw: 0)!
             side.append(sp.side); tx.append(sp.rootD.x); apart.append(a)
             XCTAssertLessThanOrEqual(abs(sp.rootD.x), s + 1e-6, "no step wider than the two-step's"); XCTAssertEqual(sp.rootD.y, 0, accuracy: 1e-6)
             XCTAssertLessThanOrEqual(sp.peak, 0.09 + 1e-6, "no hop: the foot lift is the two-step's")
             if c < 4 { let t = EarsTwoStep.spec(phase: c, off: .zero, yaw: 0); XCTAssertEqual(sp.side, t.spec.side); XCTAssertEqual(sp.rootD, t.spec.rootD); XCTAssertEqual(sp.peak, t.spec.peak) }
         }
-        XCTAssertNil(EarsDanceThree.spec(count: 6, off: .zero, yaw: 0)); XCTAssertNil(EarsDanceThree.spec(count: 7, off: .zero, yaw: 0), "counts 6-7 are the spin: no foot step")
-        XCTAssertEqual(side, [1, 0, 0, 1, 1, 0])
-        XCTAssertEqual(tx, [s, s, -s, -s, s, 0], "right out, close, left out, close, right out, close in to the mark")
-        XCTAssertEqual(apart, [true, false, true, false, true, false])
-        // the body is back on its mark at the end of count 5 whatever it was before, so the spin turns where the phrase began
+        XCTAssertEqual(side, [1, 0, 0, 1, 1])
+        XCTAssertEqual(tx, [s, s, -s, -s, 0], "right out, close, left out, close, the right foot in to the mark")
+        XCTAssertEqual(apart, [true, false, true, false, false])
+        for c in 5..<8 { XCTAssertNil(EarsDanceThree.spec(count: c, off: .zero, yaw: 0), "count \(c) is a turn: no foot step") }
+        // the three turns: 120 degrees each; the third ends square to the camera whatever came before
+        var yaw: Float = 0
+        for c in 5..<8 { yaw = wrapAngle(yaw + EarsDanceThree.turnAngle(count: c, yaw: yaw)); XCTAssertEqual(EarsDanceThree.turnAngle(count: c, yaw: 0), 2 * .pi / 3, accuracy: 0.001) }
+        XCTAssertEqual(yaw, 0, accuracy: 0.001, "three 120 degree turns face the camera again")
+        let lateYaws: [Float] = [0.05, 4.1 - 2 * Float.pi, 2.2]
+        for y in lateYaws { let t = EarsDanceThree.turnAngle(count: 7, yaw: y); XCTAssertEqual(wrapAngle(y + t), 0, accuracy: 0.001, "yaw \(y)"); XCTAssertGreaterThan(t, 0.9) }
         var off = SIMD2<Float>(0.03, -0.02)
-        for c in 0..<6 { let (sp, _) = EarsDanceThree.spec(count: c, off: off, yaw: 0)!; off += sp.rootD }
-        XCTAssertEqual(off.x, 0, accuracy: 1e-5)
+        for c in 0..<5 { let (sp, _) = EarsDanceThree.spec(count: c, off: off, yaw: 0)!; off += sp.rootD }
+        XCTAssertEqual(off.x, 0, accuracy: 1e-5, "the body is on its mark when the first turn begins")
         XCTAssertEqual(EarsDanceThree.count(-1, origin: 0), 7); XCTAssertEqual(EarsDanceThree.count(11, origin: 4), 7)
-        // arms: the arm of the side the body steps toward is up and the other one low; a close brings both in front; the spin has both up
+        // arms: the arm of the side the body steps toward is up and the other one low; a close brings both in front; a pivot has both up
         let r = EarsDanceThree.arms(count: 0), l = EarsDanceThree.arms(count: 2), c1 = EarsDanceThree.arms(count: 1), sp = EarsDanceThree.arms(count: 6)
         XCTAssertGreaterThan(r.el[1] - r.el[0], 0.5); XCTAssertGreaterThan(l.el[0] - l.el[1], 0.5)
-        XCTAssertEqual(EarsDanceThree.arms(count: 4).el, r.el); XCTAssertEqual(EarsDanceThree.arms(count: 3).el, c1.el); XCTAssertEqual(EarsDanceThree.arms(count: 5).sa, c1.sa)
+        XCTAssertEqual(EarsDanceThree.arms(count: 4).el, r.el); XCTAssertEqual(EarsDanceThree.arms(count: 3).el, c1.el)
         XCTAssertEqual(c1.el[0], c1.el[1]); XCTAssertEqual(c1.sa[0], c1.sa[1]); XCTAssertGreaterThan(c1.sa[0], 0.9)
-        XCTAssertEqual(sp.el[0], sp.el[1]); XCTAssertGreaterThanOrEqual(sp.el[0], 0.95)
+        XCTAssertEqual(sp.el[0], sp.el[1]); XCTAssertGreaterThanOrEqual(sp.el[0], 0.95); XCTAssertEqual(EarsDanceThree.arms(count: 5).el, sp.el); XCTAssertEqual(EarsDanceThree.arms(count: 7).el, sp.el)
         for a in [r, l, c1, sp] { for i in 0..<2 { XCTAssertLessThanOrEqual(a.el[i], 1.15 + 1e-6, "arms up beside the head, never over the face"); XCTAssertLessThanOrEqual(a.sa[i], 1.25) } }
     }
 
@@ -142,20 +155,20 @@ final class EarsDanceThreeTests: XCTestCase {
 
     // MARK: in the room
 
-    /// Plants ON the beat and in unison, in place, over 70 beats from dance 3 (then dances 1, 2 and 3 again); the spin's heading and length; no net drift.
-    func testPlantsOnTheBeatInUnisonTheSpinIsSquareAndNoDriftAfterSixtyFourBeats() {
+    /// Plants ON the beat and in unison, in place, over 70 beats from dance 3 (then dances 1, 2 and 3 again); each pivot is 120 degrees on its own step, the third ends square to the camera, no net drift.
+    func testPlantsOnTheBeatInUnisonTheTurnsAreSquareAndNoDriftAfterSixtyFourBeats() {
         for (bpm, count) in [(Float(100), 3), (Float(120), 2), (Float(150), 1), (Float(120), 3)] {
             let room = room(count, first: 2)
             let start = room.rigs.map { GameCare.floorPos($0.brain, $0.sim) }
             let anchor = room.now + 0.2
             room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: anchor, strength: 3)))
             var plants = [[Double]](repeating: [], count: count), prev = [Bool](repeating: false, count: count)
-            var spins = [SpinWatch](repeating: SpinWatch(), count: count)
+            var turns = [TurnWatch](repeating: TurnWatch(), count: count)
             var drift: Float = 0
             let beat = 60.0 / Double(bpm)
             feed(room, bpm: bpm, anchor: anchor, seconds: beat * 70) {
                 self.watchPlants(room, into: &plants, prev: &prev)
-                for (i, r) in room.rigs.enumerated() { drift = max(drift, simd_distance(GameCare.floorPos(r.brain, r.sim), start[i])); spins[i].add(r, now: room.now) }
+                for (i, r) in room.rigs.enumerated() { drift = max(drift, simd_distance(GameCare.floorPos(r.brain, r.sim), start[i])); turns[i].add(r, id: i, reactor: room.reactor, now: room.now) }
             }
             let tag = "[\(bpm) BPM x\(count)]"
             let period = beat * (beat < EarsDance.fastBeat ? 2 : 1)
@@ -183,15 +196,22 @@ final class EarsDanceThreeTests: XCTestCase {
             for c in changes { XCTAssertEqual((c - changes[0]) % EarsDanceThree.counts, 0, "\(tag) every switch is a whole eight-count phrase from the first full one: \(c)"); XCTAssertEqual(c % 4, 0, "\(tag) and on a two-step boundary: \(c)") }
             XCTAssertEqual(Array(order.prefix(2)), [0, 2], "the two-step lead-in, then dance 3 from the first full phrase")
             for (a, b) in zip(order.dropFirst(), order.dropFirst(2)) { XCTAssertEqual(b, (a + 1) % 3, "\(tag) rotation order \(order)") }
-            // the spin: one full turn, square at the end, at the stance it began, feet together, never cut short
-            for (i, sw) in spins.enumerated() {
-                XCTAssertGreaterThanOrEqual(sw.turns.count, beat < EarsDance.fastBeat ? 1 : 2, "\(tag) dancer \(i) spun \(sw.turns.count) times")
-                for t in sw.turns { XCTAssertEqual(abs(t), 2 * Float.pi, accuracy: 0.03, "\(tag) dancer \(i): one full turn (\(t) rad)") }
-                for e in sw.endErr { XCTAssertLessThan(abs(e) * 180 / .pi, 3, "\(tag) dancer \(i): ends at its starting heading (\(e * 180 / .pi) deg)") }
-                for e in sw.endCam { XCTAssertLessThan(abs(e) * 180 / .pi, 3, "\(tag) dancer \(i): ends square to the camera (\(e * 180 / .pi) deg)") }
-                for s in sw.secs { XCTAssertLessThan(s, period * 2.4, "\(tag) the spin is over before count 0 (\(s) s)"); XCTAssertGreaterThan(s, 0.3) }
-                if let g = room.rigs[i].brain.geom.valid ? room.rigs[i].brain.geom : nil { XCTAssertLessThanOrEqual(sw.sep, abs(g.off[1].x - g.off[0].x) + 0.06, "\(tag) feet together in the spin") }
-                let line = String(format: "EARSDANCETHREE spin %@ dancer %d: %d spins, turn %.4f rad, end heading error %.2f deg (vs camera %.2f deg), %.2f s (beat %.3f s), feet apart max %.3f", tag, i, sw.turns.count, sw.turns.first ?? 0, (sw.endErr.map { abs($0) }.max() ?? 0) * 180 / .pi, (sw.endCam.map { abs($0) }.max() ?? 0) * 180 / .pi, sw.secs.first ?? 0, beat, sw.sep)
+            // the turns: every run of turns is three consecutive steps of 120 degrees each (each on its own beat, each over before the next begins), square to the camera after the third
+            for (i, tw) in turns.enumerated() {
+                var runs = tw.runs
+                if let l = runs.last, l.count < 3, room.reactor.launched.last(where: { $0.id == i })?.k ?? 0 <= l.last!.k + 1 { runs.removeLast() }          // (the music's 70 beats ended part-way round the last phrase: the face-front after the dance is checked below)
+                XCTAssertGreaterThanOrEqual(runs.count, beat < EarsDance.fastBeat ? 1 : 2, "\(tag) dancer \(i) turned in \(runs.count) phrases")
+                for run in runs {
+                    XCTAssertEqual(run.count, 3, "\(tag) dancer \(i): three turns in a row (\(run.map { $0.k }))")
+                    for t in run {
+                        XCTAssertEqual(t.d * 180 / .pi, 120, accuracy: 3, "\(tag) dancer \(i) step \(t.k): a 120 degree turn (\(t.d * 180 / .pi))")
+                        XCTAssertLessThan(t.secs, period, "\(tag) a turn fits inside its own step (\(t.secs) s)"); XCTAssertGreaterThan(t.secs, 0.15)
+                    }
+                    if let l = run.last { XCTAssertLessThan(abs(l.cam) * 180 / .pi, 1, "\(tag) dancer \(i): facing the camera after the third (\(l.cam * 180 / .pi) deg)") }
+                    for (a, b) in zip(run, run.dropFirst()) { XCTAssertEqual(b.t0 - a.t0, period, accuracy: period * 0.25, "\(tag) each turn is on its own beat"); XCTAssertLessThan(a.t0 + a.secs, b.t0 - 0.02, "\(tag) a short settle between turns") }
+                }
+                if let g = room.rigs[i].brain.geom.valid ? room.rigs[i].brain.geom : nil { XCTAssertLessThanOrEqual(tw.sep, abs(g.off[1].x - g.off[0].x) + 0.06, "\(tag) feet together in the turn") }
+                let line = String(format: "EARSDANCETHREE turns %@ dancer %d: %d phrases, first turns %@ deg (%@ s), end heading vs camera at most %.2f deg", tag, i, runs.count, runs.first.map { $0.map { String(format: "%.1f", $0.d * 180 / .pi) }.joined(separator: "/") } ?? "-", runs.first.map { $0.map { String(format: "%.2f", $0.secs) }.joined(separator: "/") } ?? "-", (runs.compactMap { $0.last }.map { abs($0.cam) }.max() ?? 0) * 180 / .pi)
                 MotionLog.write(line); print(line)
             }
             room.handle(.musicStopped)
@@ -199,6 +219,7 @@ final class EarsDanceThreeTests: XCTestCase {
             for r in room.rigs {
                 XCTAssertTrue(r.brain.ears.isNeutral); XCTAssertNil(r.brain.danceDrive); XCTAssertFalse(r.brain.feet.swinging)
                 XCTAssertEqual(r.brain.spinRate, 5.5); XCTAssertFalse(r.brain.spinExact); XCTAssertEqual(r.brain.armDirW, 0); XCTAssertFalse(spinning(r.brain))
+                XCTAssertLessThan(abs(wrapAngle(r.brain.yaw - r.brain.faceCameraYaw())) * 180 / .pi, 2, "the dance ends facing the camera")
             }
             for (i, r) in room.rigs.enumerated() { XCTAssertLessThan(simd_distance(GameCare.floorPos(r.brain, r.sim), start[i]), 0.2, "\(tag) dancer \(i) ends near where he began") }
         }
@@ -243,7 +264,7 @@ final class EarsDanceThreeTests: XCTestCase {
             let line = String(format: "EARSDANCETHREE legs+arms (first=%d): %d bean + %d embedded frames, side shift %.3f u (%.0f%% of H), forward shift %.3f u, lean roll max %.3f, foot radius %.3f, planted foot at most %.1f cm from its place; arms: %d frames, exposed max %.4f (cap %.4f), body-led max %.4f (nub %.4f), root depth min %.3f u, arm elevation (tip - root) %.3f...%.3f / %.3f...%.3f, tip height %.3f...%.3f",
                               first, legs.frames, legs.coreFrames, swing, 100 * swing / h, fwd, roll, legs.radius, legs.drag * 100, armFrames, arms.capMax, ArmCap.maximum, arms.ledMax, ArmCap.restNub, arms.minDepth, elLo[0], elHi[0], elLo[1], elHi[1], tipLo, tipHi)
             MotionLog.write(line); print(line)
-            legs.check("ears dance three (phrases + spin + switches + end), first=\(first)")
+            legs.check("ears dance three (phrases + pivots + switches + end), first=\(first)")
             XCTAssertLessThan(swing / h, 0.45); XCTAssertLessThan(fwd / h, 0.45)
             XCTAssertGreaterThan(arms.frames, 100)
             XCTAssertLessThanOrEqual(arms.capMax, ArmCap.maximum * 1.02, "the arms stay stubby (no stretch)")
@@ -260,8 +281,8 @@ final class EarsDanceThreeTests: XCTestCase {
         }
     }
 
-    /// A hard stop at every count of the phrase (counts 6 and 7: in the spin; the turn is let finish) leaves the feet under him, the defaults back and the arms down.
-    func testAHardStopAtAnyCountIncludingMidSpinRestoresEverything() {
+    /// A hard stop at every count of the phrase (counts 5-7: between the turns; he is turned the rest of the way round to face the camera) leaves the feet under him, the defaults back and the arms down.
+    func testAHardStopAtAnyCountIncludingMidTurnRestoresEverything() {
         for stop in 0..<8 {
             let room = room(1, first: 2)
             let r = room.rigs[0], b = r.brain
@@ -270,26 +291,21 @@ final class EarsDanceThreeTests: XCTestCase {
             // run until the dancer is at the count asked for in a dance-3 phrase
             var base: Int?
             var reached = false
-            var spinT: Float = 0
             for _ in 0..<(60 * 40) {
                 feed(room, bpm: 110, anchor: a, seconds: 1.0 / 60)
                 if let l = room.reactor.launched.last(where: { $0.dance == 2 }) {
                     if base == nil { base = room.reactor.launched.first(where: { $0.dance == 2 })?.k }
                     let c = (l.k - (base ?? l.k)) % 8
-                    if stop < 6 { if c == stop, l.k - (base ?? 0) >= 8, b.feet.swinging { reached = true } }
-                    else if spinning(b), l.k - (base ?? 0) >= 8 {
-                        spinT += 1 / 60
-                        if (stop == 6 && spinT > 0.05) || (stop == 7 && spinT > 0.4) { reached = true }
-                    }
+                    if l.k - (base ?? 0) >= 8, stop < 5 ? (c == stop && b.feet.swinging) : (c == stop && self.spinning(b)) { reached = true }
                 }
                 if reached { break }
             }
             XCTAssertTrue(reached, "count \(stop) was reached")
-            if stop >= 6 { XCTAssertTrue(spinning(b), "count \(stop): mid-spin when stopped"); XCTAssertTrue(b.spinExact) }
             room.reactor.locks.meal = true
             room.run(2.5)
             XCTAssertFalse(room.reactor.isDancing)
             XCTAssertFalse(spinning(b), "count \(stop): the turn finished")
+            XCTAssertLessThan(abs(wrapAngle(b.yaw - b.faceCameraYaw())) * 180 / .pi, 3, "count \(stop): facing the camera after the stop")
             XCTAssertEqual(b.spinRate, 5.5, "count \(stop)"); XCTAssertFalse(b.spinExact); XCTAssertEqual(b.gait.hopApex, 0.10); XCTAssertEqual(b.gait.hopDuration, 0.26)
             XCTAssertFalse(b.ears.dancing); XCTAssertTrue(b.ears.isNeutral); XCTAssertNil(b.danceDrive); XCTAssertEqual(b.armDirW, 0, "count \(stop): the arms are released")
             var legs = Legs()

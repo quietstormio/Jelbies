@@ -133,34 +133,45 @@ nonisolated enum EarsDanceTwo {
     static func blockSteps(every: Int) -> Int { max(8, 16 / max(every, 1)) }
 }
 
-/// ears-dance3-r1: the THIRD dance, an eight-count phrase: counts 0-5 are the two-step (right out, close, left out, close, right out, close: the same small steps, `EarsDance.shift`,
-/// the same foot lift) with big arm movement on every count; counts 6-7 are ONE spin in place (the brain's exact spin: one full turn, feet together under him, ending square to the camera
-/// at his starting stance). No hop, no step wider than the two-step's. The last close (count 5) brings the body back to its mark, so the spin turns where the phrase began.
+/// ears-dance3-r1: the THIRD dance, an eight-count phrase: counts 0-4 are the two-step (right out, close, left out, close, then the right foot steps in to the mark; the same small steps, `EarsDance.shift`,
+/// the same foot lift) with big arm movement on every count; counts 5, 6 and 7 are three separate 120 degree turns in place, one on each of three consecutive steps (ears-turn3-r1): each is the brain's
+/// exact eased pivot (feet together under him, starting as that count's foot would lift and done as it plants, a short settle before the next), and the third leaves him facing the camera again.
+/// No hop, no step wider than the two-step's. Count 4 brings the body to its mark, so the turns happen where the phrase began.
 nonisolated enum EarsDanceThree {
     static let counts = 8
+    /// The first count that is a turn; every count from here on is one 120 degree pivot.
+    static let firstTurn = 5
+    static let turn: Float = 2 * .pi / 3
     static func count(_ k: Int, origin: Int) -> Int { (((k - origin) % counts) + counts) % counts }
-    /// Counts 0-5 as a foot step (the two-step's own spec; count 5 closes in to the mark instead of staying out). Counts 6-7 are the spin: no foot step.
+    /// Counts 0-4 as a foot step (the two-step's own spec; count 4 closes in to the mark with the feet together). Counts 5-7 are the turns: no foot step.
     static func spec(count c: Int, off: SIMD2<Float>, yaw: Float, shift: Float = EarsDance.shift) -> (spec: DanceStepSpec, apart: Bool)? {
-        guard c < 6 else { return nil }
+        guard c < firstTurn else { return nil }
         var (s, apart) = EarsTwoStep.spec(phase: c % 4, off: off, yaw: yaw, shift: shift)
-        if c == 5 { s.rootD.x = 0 - off.x }
+        if c == 4 { s.rootD.x = 0 - off.x; s.lean = 0; apart = false }
         return (s, apart)
     }
+    /// The turn of count `c` (radians, positive = the spin's way round) for a heading `yaw` against the camera: 120 degrees, the last one whatever is left to face the camera (so nothing ever accumulates).
+    static func turnAngle(count c: Int, yaw: Float) -> Float {
+        guard c == counts - 1 else { return turn }
+        var r = (-yaw).truncatingRemainder(dividingBy: 2 * .pi)
+        if r < 0 { r += 2 * .pi }
+        return r < 1 ? turn : r          // (square already: a turn was missed in a late frame; still a clear pivot, the next phrase squares it up)
+    }
     /// The arms of a count (elevation / sweep per arm, index 0 = the arm drawn on the screen's left, 1 = the right; and the outward nudge): on a step out the arm on the side the body
-    /// steps toward is thrown up and the other one drops; on a close both come together in front (a clap); the spin has both up.
+    /// steps toward is thrown up and the other one drops; on a close both come together in front (a clap); on a turn both are up.
     typealias Arms = (el: [Float], sa: [Float], out: Float)
     static let up: Float = 1.15, low: Float = -0.15
     static func arms(count c: Int) -> Arms {
         switch c {
         case 0, 4: return ([low, up], [0.10, 0.10], 0.08)          // right out: the right arm up, the left one down
         case 2: return ([up, low], [0.10, 0.10], 0.08)             // left out
-        case 1, 3, 5: return ([0.30, 0.30], [1.15, 1.15], 0.03)    // together: a clap in front
-        default: return ([1.0, 1.0], [0.10, 0.10], 0.07)             // the spin
+        case 1, 3: return ([0.30, 0.30], [1.15, 1.15], 0.03)       // together: a clap in front
+        default: return ([1.0, 1.0], [0.10, 0.10], 0.07)           // the turns
         }
     }
-    /// The spin begins when count 6's foot would have lifted and is over `margin` s before count 0's foot lifts (the stepping must be set up again): seconds it may take from `now` (clock units).
-    static let spinMargin = 0.10, spinShortest = 0.35, spinFastest: Float = 14
-    static func spinSeconds(nowU: Double, endU: Double, rate: Double) -> Double { (endU - nowU) / rate - spinMargin }
+    /// A turn begins when its count's foot would have lifted and is over `margin` s before the next count's foot lifts, and only `fill` of that long (the rest is the settle): seconds it may take from `now` (clock units).
+    static let spinMargin = 0.06, spinShortest = 0.25, spinFastest: Float = 14, fill = 0.85
+    static func spinSeconds(nowU: Double, endU: Double, rate: Double) -> Double { ((endU - nowU) / rate - spinMargin) * fill }
 }
 
 /// Dispatches ear events to the room. Plain class, ticked from the stage (main thread); tests tick it with MotionRigs.
@@ -233,6 +244,8 @@ final class EarsReactor {
     /// ears-dance3-r1: brains whose spin is the dance's (their `spinExact` / `spinRate` go back once the turn is over, even after the dance has ended), and brains whose arms the dance is driving.
     private var spinWatch: [ObjectIdentifier: BlobBrain] = [:]
     private var armsOwned: [ObjectIdentifier: BlobBrain] = [:]
+    /// ears-turn3-r1: brains that turned in dance 3: once the dance is over (a hard stop part-way round) they are turned the rest of the way to face the camera.
+    private var faceWatch: [ObjectIdentifier: Jelly] = [:]
     /// Beats a dancer was too late for (id, step index): tests assert none.
     private(set) var skips: [(Int, Int)] = []
     /// Plants (a foot coming down on a step) each dancer has had since the dance began: tests compare them with the beats.
@@ -367,7 +380,21 @@ final class EarsReactor {
         }
         for (k, b) in spinWatch {          // (a dance spin is let finish its turn, whatever ended the dance; then the plain spin's numbers are back)
             if case .spin = b.script { continue }
-            b.spinExact = false; b.spinRate = 5.5; spinWatch[k] = nil
+            b.spinExact = false; b.spinTurn = 0; b.spinRate = 5.5; spinWatch[k] = nil
+        }
+        if dance == nil {
+            for (k, j) in faceWatch {
+                let b = j.brain
+                if case .spin = b.script { continue }
+                if b.danceDrive != nil || b.feet.active { continue }          // (the feet are closing up first)
+                faceWatch[k] = nil
+                switch b.script { case .none, .stepInPlace: break; default: continue }
+                var r = wrapAngle(b.faceCameraYaw() - b.yaw); if r < 0 { r += 2 * .pi }
+                guard r > 0.1, r < 2 * .pi - 0.1 else { continue }
+                b.spinTurn = r; b.spinRate = max(5, r / 0.6); b.spinExact = true
+                b.startSpin(sim: j.sim)
+                spinWatch[k] = b
+            }
         }
         if let t = whistleComeAt, now >= t {
             whistleComeAt = nil
@@ -478,19 +505,19 @@ final class EarsReactor {
         default:
             c3 = EarsDanceThree.count(k, origin: origin)
             guard let t = EarsDanceThree.spec(count: c3, off: off, yaw: yaw) else {
-                // counts 6-7: ONE spin, started where count 6's foot would have lifted, turning exactly once and over just before count 0's foot lifts
-                if c3 == 7 { sr.k = k + 1; return }          // (a dancer who is late for 6 rests through 7)
+                // counts 5-7: one 120 degree turn each, started where that count's foot would have lifted and over just before the next count's foot lifts
                 guard !b.feet.active, !b.gait.isBusy else { return }
                 let swingU = Double(ShowDancePlan.swingFrac * st) * rate
-                let secs = EarsDanceThree.spinSeconds(nowU: sway.u, endU: Double(k + 2) * stepU - swingU, rate: rate)
-                guard secs >= EarsDanceThree.spinShortest else { sr.k = k + 2; return }
+                let secs = EarsDanceThree.spinSeconds(nowU: sway.u, endU: Double(k + 1) * stepU - swingU, rate: rate)
+                guard secs >= EarsDanceThree.spinShortest else { sr.k = k + 1; return }
+                let turn = EarsDanceThree.turnAngle(count: c3, yaw: yaw)
                 b.danceDrive = nil
-                b.spinRate = min(EarsDanceThree.spinFastest, Float(2 * Double.pi / secs)); b.spinExact = true
+                b.spinTurn = turn; b.spinRate = min(EarsDanceThree.spinFastest, Float(Double(turn) / secs)); b.spinExact = true
                 b.startSpin(sim: j.sim)
-                spinWatch[ObjectIdentifier(b)] = b
-                setArms(b, &sr, EarsDanceThree.arms(count: 6))
-                sr.spinning = true; sr.resume = k + 2; sr.k = nil; sr.apart = false
-                launched.append((j.id, k, which)); launched.append((j.id, k + 1, which)); if launched.count > 400 { launched.removeFirst(100) }
+                spinWatch[ObjectIdentifier(b)] = b; faceWatch[ObjectIdentifier(b)] = j
+                setArms(b, &sr, EarsDanceThree.arms(count: c3))
+                sr.spinning = true; sr.resume = k + 1; sr.k = nil; sr.apart = false
+                launched.append((j.id, k, which)); if launched.count > 400 { launched.removeFirst(100) }
                 note("dance 3 turn \(j.id)")
                 return
             }
@@ -541,7 +568,7 @@ final class EarsReactor {
     /// The shared hop numbers back to the plain hop's and the spin's (the dance sets none now; kept so a brain that ever carried them is cleaned: EarsDanceLeakTests).
     private func resetAir(_ b: BlobBrain) {
         if b.gait.hopApex != 0.10 || b.gait.hopDuration != 0.26 { b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26 }
-        if b.spinExact { if case .spin = b.script {} else { b.spinExact = false; b.spinRate = 5.5 } }
+        if b.spinExact { if case .spin = b.script {} else { b.spinExact = false; b.spinTurn = 0; b.spinRate = 5.5 } }
     }
 
     /// His stepping script ends once the step in the air has landed (the normal end of a step-in-place: feet together, heading where it was).
@@ -575,7 +602,7 @@ final class EarsReactor {
             if b.danceDrive != nil, b.ears.dancing, let sr = steppers[j.id], sr.apart || b.feet.active { closing[j.id] = (j, { var c = sr; c.blocked = 0; return c }()) } else { stopSteps(b) }
             b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.ears.dancing = false
             // (a dance spin that is under way finishes its turn first, `spinWatch` puts the numbers back after it)
-            if spinWatch[ObjectIdentifier(b)] != nil, case .spin = b.script {} else { b.spinExact = false; b.spinRate = 5.5; spinWatch[ObjectIdentifier(b)] = nil }
+            if spinWatch[ObjectIdentifier(b)] != nil, case .spin = b.script {} else { b.spinExact = false; b.spinTurn = 0; b.spinRate = 5.5; spinWatch[ObjectIdentifier(b)] = nil }
             if var sr = steppers[j.id] { releaseArms(b, &sr) }
             if anims[j.id] == nil { b.ears.clear() }
         }
@@ -591,7 +618,7 @@ final class EarsReactor {
         let live = Set(jellies.map { ObjectIdentifier($0.brain) })
         for (k, b) in danced where all || !live.contains(k) {
             if !live.contains(k) {
-                stopSteps(b); b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.spinExact = false; b.spinRate = 5.5; b.ears.dancing = false; b.ears.clear()
+                stopSteps(b); b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.spinExact = false; b.spinTurn = 0; b.spinRate = 5.5; b.ears.dancing = false; b.ears.clear()
                 spinWatch[k] = nil
                 if armsOwned[k] != nil, b.danceDrive == nil { b.armDirW = 0; b.armDirOut = 0; b.armWalkWant = 0 }
                 armsOwned[k] = nil
