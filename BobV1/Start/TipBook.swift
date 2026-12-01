@@ -30,7 +30,10 @@ struct TipContext: Equatable {
     var focus = false           // the close-up
     var nightSkip = false
     var arranging = false       // decor arrange mode
+    var walkthrough = false     // the home walkthrough (Tutorial) is up: only the cuddle card checks it (its old pill was skipped then too)
     var settings = false        // Settings, Photo mode, a "?" sheet, any system sheet we know of
+    /// The cuddle card is the one card that belongs to the close-up (and waits for a Bond hug to end); every other card is held there.
+    func blocked(for id: String) -> Bool { id == "cuddle" ? (!focus || FocusHint.suppressed || walkthrough || tour || introHold || race || show || volley || raceWait || meal || cutscene || nightSkip || arranging || settings) : blocked }
     var blocked: Bool { tour || introHold || race || show || volley || raceWait || meal || cutscene || focus || nightSkip || arranging || settings }
 }
 
@@ -46,7 +49,7 @@ final class TipBook {
     static let gap: TimeInterval = 1.5
 
     nonisolated static func key(_ id: String) -> String { "Jelbies.tip.\(id).v1" }
-    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup"]
+    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
@@ -66,6 +69,7 @@ final class TipBook {
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Tap as the ring closes to hit the ball. Tap ? to learn more."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows each one."),
+        TipCard(id: "cuddle", symbol: "heart.fill", title: "Cuddles", body: "Rub to pet. Double tap and hold to lift. Flick to throw."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
 
@@ -73,6 +77,25 @@ final class TipBook {
 
     /// On screen now (its flag is already written).
     private(set) var current: String?
+    /// The loading / welcome-back cover (or the launch curtain) is up: set by the game screen, read live. While it is, `current` stays as it is (nothing is dismissed, no flag changes) but `shown` is nil,
+    /// so the window draws nothing and answers no touch; when the cover lifts the same card is drawn again in the same state.
+    @ObservationIgnored var coverUp: () -> Bool = { false }
+    /// What the window draws and answers for: the current card, never while a cover is up.
+    var shown: String? { coverUp() || settling ? nil : current }
+    private var settling: Bool { _ = settleTick; return now() < settleUntil }
+    /// True for `coverFade` seconds after a cover lifts: the covers fade out (0.25 s welcome-back, 0.45 s launch curtain) and a card must not come back over the fading picture.
+    private(set) var settleTick = 0
+    @ObservationIgnored private var settleUntil = Date.distantPast
+    nonisolated static let coverFade: TimeInterval = 0.6
+    @ObservationIgnored private var lastCover = false
+    private func trackCover() {
+        let up = coverUp()
+        if lastCover, !up {
+            settleUntil = now().addingTimeInterval(Self.coverFade)
+            Task { @MainActor [weak self] in try? await Task.sleep(nanoseconds: UInt64((Self.coverFade + 0.05) * 1_000_000_000)); self?.settleTick += 1 }          // (draws the card again once the fade is over)
+        }
+        lastCover = up
+    }
     /// Waiting, first come first served.
     private(set) var queue: [String] = []
     /// The screens that are open right now.
@@ -145,12 +168,26 @@ final class TipBook {
     func screenOpened(_ id: String) { open.insert(id) }
     func screenClosed(_ id: String) {
         open.remove(id)
-        if current == id { hide() }
+        if current == id { drop() }
     }
-
+    /// The card that was up when a cover went up (backgrounded / loading screen). Its flag is taken back AT ONCE (the app may be killed while away, and then the card is still unanswered); once the cover
+    /// is down and the card's place is still the one up, the flag is written again and it shows as it was; if the place is not up it stays unwritten and shows on the next visit.
+    @ObservationIgnored private var suspended: String?
+    /// Called the moment a cover goes up (GameScreen) and by every tick.
+    func noteCover() {
+        trackCover()
+        guard coverUp(), let c = current, suspended == nil else { return }
+        suspended = c; defaults.removeObject(forKey: Self.key(c))
+    }
+    private func drop() {
+        suspended = nil          // (a suspended card's flag is already gone: it stays gone, the card is simply unanswered)
+        hide()
+    }
     /// Got it, a tap outside, the screen going: the card goes; the next waits `gap`.
     func dismiss() {
         guard current != nil else { return }
+        suspended = nil          // answered
+        if let c = current { defaults.set(true, forKey: Self.key(c)) }
         consumeFrame = passThrough ? gotItFrame : cardFrame          // the tap that closed the card ends on the card: a touch that lands there a moment later is eaten by the window, never the control underneath
         consumeUntil = now().addingTimeInterval(Self.consumeGrace)
         hide()
@@ -161,6 +198,7 @@ final class TipBook {
     @ObservationIgnored var consumeUntil: Date = .distantPast
     /// True when a touch at `p` (window points) must be swallowed by the tip window: on the card, or on the spot a card was just dismissed from.
     func swallows(_ p: CGPoint) -> Bool {
+        if coverUp() || settling { return false }          // under a cover the card is not drawn: it takes no touch
         if current != nil { return (passThrough ? gotItFrame : cardFrame).insetBy(dx: -4, dy: -4).contains(p) }
         return now() < consumeUntil && consumeFrame.insetBy(dx: -4, dy: -4).contains(p)
     }
@@ -168,22 +206,25 @@ final class TipBook {
 
     /// The pump: shows the first queued card whose screen is open (flag written now), or hides the one up when the game becomes busy.
     func tick() {
+        trackCover()
         let ctx = context()
         if let c = current {
-            if ctx.blocked || !holds.isEmpty || !open.contains(c) || landscapePhone() { hide() }          // (turned to landscape on an iPhone: gone, as if tapped outside; its flag was written on appear)
+            if coverUp() { noteCover(); return }          // under a cover: nothing changes (it comes back as it was, or is dropped below once the cover lifts and its place is not the one up)
+            if ctx.blocked(for: c) || !holds.isEmpty || !open.contains(c) || landscapePhone() { drop() }
+            else if suspended == c { defaults.set(true, forKey: Self.key(c)); suspended = nil }          // the cover lifted and the card's place is still up: it is back, answered-state as before          // (turned to landscape on an iPhone: gone, as if tapped outside; its flag was written on appear)
             return
         }
         if DevArgs.enabled, !queue.isEmpty { let line = "queue=\(queue) open=\(open.sorted()) ctx=\(ctx) holds=\(holds.sorted())"; if line != lastLog { lastLog = line; NSLog("[tips] %@", line) } }
-        guard !queue.isEmpty, !ctx.blocked, holds.isEmpty, !landscapePhone(), now().timeIntervalSince(quietUntil) >= 0 else { return }          // landscape iPhone: the queue holds, no flag is written
+        guard !queue.isEmpty, !coverUp(), holds.isEmpty, !landscapePhone(), now().timeIntervalSince(quietUntil) >= 0 else { return }          // landscape iPhone: the queue holds, no flag is written
         if let last = lastEnd, now().timeIntervalSince(last) < Self.gap, !(queue.first == forced && forced != nil) { return }
         if GameMessageCenter.shared.current != nil { return }          // one place: a tip card waits for the message on the bar (the bar waits for a tip too)
-        guard let i = queue.firstIndex(where: { open.contains($0) }) else { return }
+        guard let i = queue.firstIndex(where: { open.contains($0) && !ctx.blocked(for: $0) }) else { return }
         let id = queue.remove(at: i)
         defaults.set(true, forKey: Self.key(id))          // written when the card APPEARS
         current = id
     }
 
-    /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag and the close-up hint stay.
+    /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays; the cuddle card is one of the cards and comes back.
     func resetFlags() {
         for k in Self.allKeys { defaults.removeObject(forKey: k) }
         queue.removeAll(); current = nil; cardFrame = .zero; lastEnd = nil
@@ -207,7 +248,7 @@ extension TipContext {
         TipContext(tour: FirstDayTour.shared.holdsGame, introHold: GameCare.introHold, race: c.race.active, show: c.show.active, volley: c.volley.active,
                    raceWait: c.raceWait != nil, meal: c.trayOut,
                    cutscene: (c.park.active && c.park.phase != .playing) || c.cafe.active || c.groom.active || c.guestBook.phase != .away || PhotoMode.shared.active,
-                   focus: c.focus.isActive, nightSkip: c.nightSkip.active, arranging: c.arranging, settings: false)
+                   focus: c.focus.isActive, nightSkip: c.nightSkip.active, arranging: c.arranging, walkthrough: Tutorial.shared.holdsGame, settings: false)
     }
 }
 

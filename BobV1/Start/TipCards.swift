@@ -22,8 +22,8 @@ struct TipPlace: Equatable {
         case "park": return TipPlace(kind: .top, offset: 114)
         case "camp": return TipPlace(kind: .top, offset: 116)
         case "clean": return TipPlace(kind: .top, offset: 62)
-        case "feed", "tricks", "dress", "play", "powerup": return TipPlace(kind: .top, offset: 62, faces: true)
-        case "spring": return TipPlace(kind: .bottom, offset: 99)
+        case "feed", "tricks", "dress", "play", "powerup", "cuddle": return TipPlace(kind: .top, offset: 62, faces: true)
+                case "spring": return TipPlace(kind: .bottom, offset: 99)
         case "race", "volley": return TipPlace(kind: .bottom, offset: 110)
         case "show": return TipPlace(kind: .bottom, offset: 108)
         case "trophies": return TipPlace(kind: .bottom, offset: 238, pointerX: 70)
@@ -93,7 +93,7 @@ final class TipWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let b = TipBook.shared
         guard b.swallows(point) else { return nil }          // only the card answers; everything else falls through to the game
-        if b.current == nil { return self }          // just dismissed: the spot eats the touch, nothing under it receives it
+        if b.shown == nil { return self }          // just dismissed: the spot eats the touch, nothing under it receives it
         return super.hitTest(point, with: event) ?? self
     }
 }
@@ -109,7 +109,7 @@ struct TipOverlay: View {
             let safe = TipWindowHost.safeInsets
             ZStack(alignment: .topLeading) {
                 Color.clear
-                if let id = book.current, let card = TipBook.card(id) {
+                if let id = book.shown, let card = TipBook.card(id) {
                     placed(card, size: geo.size, safe: safe)
                         .transition(motion ? .opacity.combined(with: .offset(y: 8)) : .opacity)
                 }
@@ -198,7 +198,7 @@ enum TipWindowHost {
 
 final class TipTapRecognizerTarget: NSObject, UIGestureRecognizerDelegate {
     @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
-        guard g.state == .ended, TipBook.shared.current != nil else { return }
+        guard g.state == .ended, TipBook.shared.shown != nil else { return }
         let p = g.location(in: nil)
         let b = TipBook.shared
         if (b.passThrough ? b.gotItFrame : b.cardFrame).insetBy(dx: -2, dy: -2).contains(p) { return }

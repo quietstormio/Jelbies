@@ -51,8 +51,7 @@ extension GameCare {
         guard let b = brainFor(id), bondRun == nil else { return }
         if b.isSleeping { b.commandBestHug(inPlace: false); return }
         if focus.phase == .focused, focusGroup.includes(id) {
-            if GameMessageCenter.shared.current?.identifier == "focus-hint" { GameMessageCenter.shared.dismiss(identifier: "focus-hint"); bondHintRestore = true; bondHugSeen = false }          // (the cuddle hint is off for the length of the hug and comes back after it)
-            b.commandBestHug(inPlace: true); return
+                        b.commandBestHug(inPlace: true); return
         }
         if focus.phase == .roaming, !bath.active, !tripActive {
             FocusHint.suppressed = true          // (the close-up's first-visits hint stays off for a Bond that brings him to the front)
@@ -130,7 +129,6 @@ extension GameCare {
             if hugging { bondHugSeen = true }
             else if bondHugSeen || !focus.isActive {
                 bondHintRestore = false; bondHugSeen = false
-                if focus.phase == .focused { GameMessageCenter.shared.post(FocusHint.hintText, priority: .chatty, identifier: "focus-hint", sticky: GameMessageCenter.hintsSticky) }
             }
         }
         revealCheck(dt: dt)

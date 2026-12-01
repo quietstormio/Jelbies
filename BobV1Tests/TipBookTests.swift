@@ -51,6 +51,81 @@ final class TipBookTests: XCTestCase {
         XCTAssertNil(w.hitTest(outside, with: nil))
     }
 
+    func testNoCardShowsUnderTheCoverAndTheSameCardComesBackWhenItLifts() {
+        let (b, d, done) = make(); defer { done() }
+        var cover = false
+        b.coverUp = { cover }
+        b.screenOpened("powerup"); b.request("powerup"); b.tick()
+        b.cardFrame = CGRect(x: 20, y: 100, width: 340, height: 143)
+        XCTAssertEqual(b.shown, "powerup")
+        cover = true          // the app went to the background: the welcome-back cover is up
+        XCTAssertNil(b.shown, "nothing is drawn over the cover")
+        XCTAssertFalse(b.swallows(CGPoint(x: 100, y: 150)), "and nothing takes a touch")
+        b.tick(); t0 += 5; b.tick()
+        XCTAssertEqual(b.current, "powerup", "backgrounding does not dismiss the card")
+        XCTAssertFalse(d.bool(forKey: TipBook.key("powerup")), "unanswered while away: if the app is killed meanwhile it is not lost")
+        let fresh = TipBook(defaults: d); fresh.screenOpened("powerup"); fresh.request("powerup")
+        XCTAssertEqual(fresh.queue, ["powerup"], "a relaunch can show it again")
+        cover = false; b.tick()
+        XCTAssertTrue(d.bool(forKey: TipBook.key("powerup")), "back, answered-state as before")
+        XCTAssertNil(b.shown, "not over the fading cover")
+        t0 += TipBook.coverFade + 0.1
+        XCTAssertEqual(b.shown, "powerup", "when the cover has lifted and faded the same card is back")
+        XCTAssertTrue(b.swallows(CGPoint(x: 100, y: 150)))
+    }
+
+    func testACardCoveredThenLeftBehindIsUnansweredNextVisit() {
+        let (b, d, done) = make(); defer { done() }
+        var cover = false
+        b.coverUp = { cover }
+        b.screenOpened("park"); b.request("park"); b.tick()
+        cover = true; b.tick()          // backgrounded in the Park
+        b.screenClosed("park")          // the game reopens somewhere else
+        cover = false; b.tick()
+        XCTAssertNil(b.current, "never in the wrong place")
+        XCTAssertFalse(d.bool(forKey: TipBook.key("park")), "not answered: the next visit shows it")
+        b.screenOpened("park"); b.request("park"); t0 += 10; b.tick()
+        XCTAssertEqual(b.current, "park")
+        b.dismiss(); b.screenClosed("park")
+        XCTAssertTrue(d.bool(forKey: TipBook.key("park")), "a Got it stays answered")
+    }
+
+    func testACardThatCameBackFromTheCoverKeepsItsFlagWhenItsScreenLaterCloses() {
+        let (b, d, done) = make(); defer { done() }
+        var cover = false
+        b.coverUp = { cover }
+        b.screenOpened("park"); b.request("park"); b.tick()
+        cover = true; b.noteCover(); cover = false; b.tick()
+        XCTAssertEqual(b.current, "park")
+        b.screenClosed("park")
+        XCTAssertTrue(d.bool(forKey: TipBook.key("park")), "shown again after the cover, then walked away from: answered as ever")
+    }
+
+    func testTheCuddleCardIsTheOneCardOfTheCloseUp() {
+        let (b, d, done) = make(); defer { done() }
+        var ctx = TipContext(); ctx.focus = true
+        b.context = { ctx }
+        b.screenOpened("cuddle"); b.screenOpened("feed")
+        b.request("feed"); b.request("cuddle"); b.tick()
+        XCTAssertEqual(b.current, "cuddle", "the close-up holds every other card but this one")
+        XCTAssertTrue(d.bool(forKey: TipBook.key("cuddle")))
+        b.dismiss(); t0 += 10
+        ctx.focus = false; b.request("cuddle"); b.tick()
+        XCTAssertEqual(b.current, "feed", "never again after Got it; outside the close-up it is held")
+        XCTAssertTrue(TipBook.ids.contains("cuddle"), "Show tips again resets it with the rest")
+    }
+
+    func testNoCardIsOfferedWhileACoverIsUp() {
+        let (b, d, done) = make(); defer { done() }
+        var cover = true
+        b.coverUp = { cover }
+        b.screenOpened("feed"); b.request("feed"); b.tick()
+        XCTAssertNil(b.current); XCTAssertEqual(b.queue, ["feed"])
+        XCTAssertFalse(d.bool(forKey: TipBook.key("feed")), "no flag is written under a cover")
+        cover = false; b.tick()
+        XCTAssertEqual(b.current, "feed")
+    }
+
     func testAFreshBookKeepsTheFlagAcrossRelaunch() {
         let (b, d, done) = make(); defer { done() }
         b.screenOpened("shop"); b.request("shop"); b.tick()

@@ -471,7 +471,15 @@ struct GameScreen: View {
                 .accessibilityHidden(!welcomeCover)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Welcome back")
         }
-        .onChange(of: welcomeCover) { _, on in TutorialSignals.shared.welcomeCover = on }
+        .onChange(of: welcomeCover) { _, on in
+            if on { TutorialSignals.shared.welcomeCover = true; TipBook.shared.noteCover() }          // a tip card up under the cover is taken back at once (its flag too: nothing is lost if the app is killed away)
+            else {          // the cover fades out over 0.25 s: cards and tutorial steps come back only once it is gone
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(320))
+                    if !welcomeCover { TutorialSignals.shared.welcomeCover = false }
+                }
+            }
+        }
         .onChange(of: scenePhase) { _, p in
             switch p {
             case .background:
@@ -1305,6 +1313,7 @@ struct GameScreen: View {
             return CGRect(x: x, y: y, width: d, height: d)
         }
         Tutorial.shared.coverUp = { LaunchGate.shared.visible || TutorialSignals.shared.welcomeCover }
+        TipBook.shared.coverUp = { LaunchGate.shared.visible || TutorialSignals.shared.welcomeCover }          // a tip card hides under the same covers (it is in its own window, above the game)
         Tutorial.shared.onFinale = { [weak care] in care?.fireGrandChampionConfetti() }
         Tutorial.shared.worldProvider = { [weak care] in
             guard let care else { return TutorialWorld() }
@@ -2057,39 +2066,14 @@ struct CancelPill: View {
     }
 }
 
-/// The first-time hint in focus mode: "Rub to pet. Double tap and hold to lift. Flick to throw.". Shown for the first few visits only, fades after 4 s.
+/// The first-time cuddle tip: a regular tip card ("cuddle", Start/TipBook.swift), asked for when the close-up opens; shown once, gone for good after Got it. (It used to be a pill on the message bar.)
 struct FocusHint: View {
-    static let key = "FocusHintSeen"
-    @State private var shown = UserDefaults.standard.integer(forKey: FocusHint.key) < 3 || UIAccessibility.isVoiceOverRunning
-    @State private var visible = true
-    /// True once the player has touched the Jelbie or used the mic (polled while the hint is sticky).
-    var interacted: () -> Bool = { false }
     /// The VoiceOver wording names the pet / pat / toss rotor actions; flip to true when they exist (Accessibility part B).
     static var petActionsInRotor = false
-    /// With VoiceOver on, or "Longer hints" set, the hint stays until the first interaction instead of fading at 3.5 s.
-    private var sticky: Bool { A11ySettings.shared.longerHints || UIAccessibility.isVoiceOverRunning }
-    static var hintText: String {
-        UIAccessibility.isVoiceOverRunning && Self.petActionsInRotor ? "Use the Actions rotor on a Jelmiko to pet, pat or toss" : "Rub to pet. Double tap and hold to lift. Flick to throw."
-    }
-    private var text: String { Self.hintText }
-    /// True while a Bond is coming to the front in the close-up (GameCare+BestHug.swift): the hint is not posted (and does not count as a visit).
+    /// True while a Bond is coming to the front in the close-up (GameCare+BestHug.swift): the card waits.
     nonisolated(unsafe) static var suppressed = false
-
-    /// The hint is a line on the one message bar (UI/GameMessageCenter.swift): posted once when the close-up opens, for the first few visits.
-    var body: some View {
-        Color.clear.frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
-            .onAppear {
-                guard shown, !Self.suppressed, !Tutorial.shared.holdsGame else { return }          // (the tutorial card says it already)
-                GameMessageCenter.shared.post(text, priority: .chatty, identifier: "focus-hint", sticky: GameMessageCenter.hintsSticky,
-                                              onShown: { UserDefaults.standard.set(UserDefaults.standard.integer(forKey: FocusHint.key) + 1, forKey: FocusHint.key) })          // (a visit counts once the line was on the bar)
-            }
-            .task {          // sticky (VoiceOver / "Longer hints"): it stays until the first touch or mic use, then goes
-                guard shown, GameMessageCenter.hintsSticky else { return }
-                var waited = 0.0
-                while !Task.isCancelled, waited < 60, !interacted() { try? await Task.sleep(nanoseconds: 250_000_000); waited += 0.25 }
-                GameMessageCenter.shared.dismiss(identifier: "focus-hint")
-            }
-    }
+    var interacted: () -> Bool = { false }
+    var body: some View { TipAnchor("cuddle", delay: 0.8) }
 }
 
 /// An icon button inside a shared glass capsule (no disc of its own): 44 pt wide x 44 pt tall hit target.
