@@ -138,7 +138,7 @@ final class EarsHoldTests: XCTestCase {
         XCTAssertEqual(r.ears.dancingIDs, [])
     }
 
-    // MARK: the choreography
+    // MARK: the dance
 
     func testWithNoBeatYetTheySwayGentlyAndTheBeatThenSteersTheSameSway() {
         let room = EarsReactorTests.Room(count: 1); EarsReactorTests.keep.append(room)
@@ -151,8 +151,10 @@ final class EarsHoldTests: XCTestCase {
         XCTAssertFalse(room.reactor.log.contains { $0.hasPrefix("hop") || $0.hasPrefix("spin") }, "\(room.reactor.log)")
         // the beat comes: the same clock is steered (no jump), the sway grows into the beat
         room.handle(.musicBeat(EarBeat(bpm: 100, anchor: room.now + 0.2, strength: 3)))
-        room.run(8) { let e = room.rigs[0].brain.ears; rollMax = max(rollMax, abs(e.roll)); step = max(step, abs(e.roll - prev)); prev = e.roll }
-        XCTAssertGreaterThan(rollMax, 0.11, "the full sway once the beat is known")
+        var plants = 0, wasSwinging = false
+        room.run(8) { let e = room.rigs[0].brain.ears; rollMax = max(rollMax, abs(e.roll)); step = max(step, abs(e.roll - prev)); prev = e.roll
+            let sw = room.rigs[0].brain.feet.swinging; if wasSwinging, !sw { plants += 1 }; wasSwinging = sw }
+        XCTAssertGreaterThan(plants, 6, "the two-step once the beat is known (ears-twostep-r1: the sway gives way to the steps)")
         XCTAssertLessThan(step, 0.016, "no pop when the beat is found")
         room.handle(.musicBeatLost)
         room.run(0.2)
