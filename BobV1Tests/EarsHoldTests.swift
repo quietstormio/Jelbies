@@ -140,12 +140,11 @@ final class EarsHoldTests: XCTestCase {
 
     // MARK: the dance
 
-    func testWithNoBeatYetTheySwayGentlyAndTheBeatThenSteersTheSameSway() {
+    func testWithNoBeatYetTheyStepOnTheIdleTempoAndTheBeatThenRetimesTheSteps() {
         let room = EarsReactorTests.Room(count: 1); EarsReactorTests.keep.append(room)
         room.handle(.musicStarted(nil))
         var rollMax: Float = 0, sqMin: Float = 1, step: Float = 0, prev: Float = 0
         room.run(10) { let e = room.rigs[0].brain.ears; rollMax = max(rollMax, abs(e.roll)); sqMin = min(sqMin, e.squash); step = max(step, abs(e.roll - prev)); prev = e.roll }
-        XCTAssertGreaterThan(rollMax, 0.05, "it sways with no beat")
         XCTAssertLessThan(rollMax, 0.1, "gently")
         XCTAssertGreaterThan(sqMin, 0.93)
         XCTAssertFalse(room.reactor.log.contains { $0.hasPrefix("hop") || $0.hasPrefix("spin") }, "\(room.reactor.log)")

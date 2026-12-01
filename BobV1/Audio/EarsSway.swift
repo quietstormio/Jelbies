@@ -92,7 +92,7 @@ nonisolated struct EarsSway {
 
     private var firstLock = false
     /// The clock's phase has caught up with the heard grid (the first lock slews it, a re-anchor nudges it): steps are timed on it only once it has, so the first steps are not rushed.
-    var settled: Bool { abs(thetaTarget - theta) < 0.08 }
+    var settled: Bool { abs(thetaTarget - theta) < 0.03 }
 
     /// The beat was lost: the clock coasts at its last tempo (nothing changes here).
     mutating func lost() {}

@@ -8,8 +8,8 @@
 //                step left, together (four beats, every Jelly on the same beat, in unison): small steps with a real foot lift through the Show's step engine
 //                (`danceLaunch`: feet never slide or cross) and a body shift small enough that the legs stay attached. No walk to a row, no routines, no hops
 //                or spins. The beat is the sway clock (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so nothing pops) and the steps
-//                are timed on it. With no beat yet (or none for more than `coastLimit` s) there are no steps, only a gentle sway where they stand; the steps
-//                come back as soon as the beat does. When the music stops they finish the step, close their feet and go back to normal life. Sleeping
+//                are timed on it, so they go on at the clock's own tempo through a lost beat (the clock coasts) until the music stops; before the first beat is heard the clock
+//                runs at its slow idle tempo. When the music stops they finish the step, close their feet and go back to normal life. Sleeping
 //                Jellies only stir unless it is very loud. Cooldowns are the detector's. The music-note thought bubble above each dancer is drawn by
 //                Needs/MusicBubbleView.swift (from `Ears.dancingIDs`).
 //  Body, face and the walk are untouched: the pose channel is applied in `drivePose` next to the touch channel (`BlobBrain.ears`).
@@ -66,14 +66,14 @@ nonisolated enum EarsDance {
     /// The sway fades out over this long as the steps begin (the step pose takes over).
     static let fadeToSteps: Float = 0.35
     /// The first step starts at least this many beats ahead (its foot leaves the floor `swingFrac` of a step before its beat).
-    static let leadBeats: Double = 2
-    /// The steps go on this long (seconds) after the last tempo estimate, on the clock's own tempo; after that, only the sway until the beat is back.
-    static let coastLimit: Double = 12
+    static let leadBeats: Double = 1
+    /// A dancer whose stepping is closing up after a hard stop gives up (the step script ends where it is) after this long.
+    static let closeGiveUp: Float = 3
     /// A dancer who is held up (a leg, an idle move, a pending request) this long is freed so the steps can start: `ears.dancing` means a foot plants within a couple of beats.
     static let blockedGiveUp: Float = 2.5
     /// The side shift of the body (u, commanded, in the body's frame: + = screen right) on the step out. The soft body follows part of it; the EarsTwoStepTests
     /// measure what the eye sees and that the feet stay attached.
-    static let shift: Float = 0.06
+    static let shift: Float = 0.05
 }
 
 /// The two-step: four steps, one a beat (every second beat on a fast song). The body goes to one side on the step out, stays there for the foot that closes up
@@ -218,7 +218,7 @@ final class EarsReactor {
             guard !locks.blocksBig else { return }
             if dance == nil {
                 dance = Dance(beat: b, started: now); sway.reset(); onDance(true); note("dance on \(b.map { "\($0.bpm) bpm" } ?? "no beat")")
-                steppers.removeAll(); skips.removeAll(); events.removeAll()
+                steppers.removeAll(); skips.removeAll(); events.removeAll(); closing.removeAll()
                 if Self.stepLog { NSLog("[ears] DANCE start (two-step)") }
             }
             else { dance?.endAt = nil; dance?.beat = b ?? dance?.beat }
@@ -271,7 +271,10 @@ final class EarsReactor {
         }
         for (id, c) in closing {
             var sr = c.sr
-            if c.jelly.brain.danceDrive != nil { closeStance(c.jelly, &sr) }
+            sr.blocked += dt
+            let here = jellies.contains { $0.brain === c.jelly.brain }
+            if here, sr.blocked < EarsDance.closeGiveUp, c.jelly.brain.danceDrive != nil { closeStance(c.jelly, &sr) }
+            else if c.jelly.brain.danceDrive != nil { stopSteps(c.jelly.brain) }          // (he left the room, or the feet would not close: the stepping script ends where it is)
             if c.jelly.brain.danceDrive == nil { closing[id] = nil } else { closing[id] = (c.jelly, sr) }
         }
         if let t = whistleComeAt, now >= t {
@@ -299,14 +302,14 @@ final class EarsReactor {
         if now - stepAt >= 1 { stepAt = now; NSLog("[ears] roll step max %.4f rad/step, |roll| max %.3f", stepMax, rollMaxSeen); stepMax = 0 }
     }
 
-    /// Every dancer, every tick: the two-step on the beat while the beat is known (locked, heard within `coastLimit` s) and the music has not stopped; otherwise the step in
-    /// the air lands, the feet close up, and he sways gently where he stands (the sway fades out when the music stops).
+    /// Every dancer, every tick: the two-step on the sway clock while the music plays (on the beat once one is locked; before that, or after it is lost, on the clock's own tempo); when the
+    /// music has stopped the step in the air lands, the feet close up, and he sways gently where he stands as the tail fades out.
     private func driveDance(_ jellies: [Jelly], dt: Float, now: Double) {
         guard let d = dance else { return }
         sway.tick(dt: Double(dt))
         // the last `fade` seconds of the tail ease the sway out
         let tailK = Float(d.endAt.map { min(1, max(0, ($0 - now) / EarsDance.fade)) } ?? 1)
-        let beatOK = d.endAt == nil && sway.locked && sway.sinceHeard < EarsDance.coastLimit
+        let beatOK = d.endAt == nil
         for j in jellies where j.brain.ears.dancing {
             let brain = j.brain
             if brain.isNapping || brain.reserved || anims[j.id] != nil { continue }
@@ -346,7 +349,9 @@ final class EarsReactor {
         let st = Float(min(stepU / rate / Double(ShowDancePlan.rateFactor), Double(EarsDance.maxStep)))
         func blocked() {
             sr.blocked += dt
-            if sr.blocked >= EarsDance.blockedGiveUp {          // held up (an idle move, a walk, a request): let go of it, the steps must start
+            // held up by a plain walk / turn / look or a waiting request (nothing else: not a sleeper, not a ride, not a held or touched body): let go of it, the steps must start
+            let walkish: Bool = { switch b.script { case .walk, .turn, .look: return true; default: return false } }()
+            if sr.blocked >= EarsDance.blockedGiveUp, walkish || b.pending != nil, b.idleState.kind == nil, !b.heldBase, !b.isSleeping, b.social == nil {
                 sr.blocked = 0; freed += 1; note("dancer \(j.id) freed for the steps")
                 b.pending = nil; b.interruptScript = true
             }
@@ -419,7 +424,7 @@ final class EarsReactor {
         for j in jellies {
             let b = j.brain
             // feet out to the side (or a step in the air): finish it and close up after the dance (`closing`, ticked below); otherwise the stepping script just ends
-            if b.danceDrive != nil, b.ears.dancing, let sr = steppers[j.id], sr.apart || b.feet.active { closing[j.id] = (j, sr) } else { stopSteps(b) }
+            if b.danceDrive != nil, b.ears.dancing, let sr = steppers[j.id], sr.apart || b.feet.active { closing[j.id] = (j, { var c = sr; c.blocked = 0; return c }()) } else { stopSteps(b) }
             b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.spinExact = false; b.spinRate = 5.5; b.ears.dancing = false
             if anims[j.id] == nil { b.ears.clear() }
         }

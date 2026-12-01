@@ -37,7 +37,11 @@ final class EarsTwoStepTests: XCTestCase {
     @MainActor private struct Legs {
         var w = FeetAttachTests.FootFrame(soleRise: -.infinity, centreHeight: -.infinity, radius: 0, overlap: -.infinity), frames = 0
         var wc = FeetAttachTests.FootFrame(soleRise: -.infinity, centreHeight: -.infinity, radius: 0, overlap: -.infinity), coreFrames = 0
+        /// The planted foot's distance (u; 1 u = 1 m, the game's own scale) from its spot under the body: a foot left behind while the body moves on.
+        var drag: Float = 0
         mutating func add(_ r: MotionRig) {
+            let b = r.brain
+            if b.geom.valid, b.feetInit { for s in 0..<2 where !(b.feet.swinging && b.feet.side == s) { drag = max(drag, simd_distance(b.feet.pos[s], b.position + rotXZ(b.geom.off[s], b.yaw))) } }
             let f = FeetAttachTests.drawnFootFrame(r)
             if r.skinner.beansActive && r.skinner.beanBlend > 0.05 { FeetAttachTests.accumulate(&w, f); frames += 1 }
             else { FeetAttachTests.accumulate(&wc, f); coreFrames += 1 }
@@ -46,8 +50,10 @@ final class EarsTwoStepTests: XCTestCase {
             FeetAttachTests.check(name, w, frames: frames)
             FeetAttachTests.check(name + " (embedded foot)", wc, frames: coreFrames, core: true)
             XCTAssertGreaterThan(frames + coreFrames, 20, "\(name): a foot was measured")
+            XCTAssertLessThanOrEqual(drag, Legs.maxDrag, "\(name): a planted foot is left \(drag * 100) cm from its place under the body")
         }
         var radius: Float { max(w.radius, wc.radius) }
+        static let maxDrag: Float = 0.12          // 12 cm
         var stretch: Float { wc.stretch }
     }
 
@@ -90,6 +96,7 @@ final class EarsTwoStepTests: XCTestCase {
             }
             XCTAssertLessThan(drift, 0.5, "\(tag) nobody walks anywhere: they dance where they stand")
             XCTAssertTrue(room.reactor.skips.isEmpty, "\(tag) no beat was too late for: \(room.reactor.skips)")
+            XCTAssertEqual(room.reactor.freed, 0, "\(tag) nobody had to be freed: \(room.reactor.log)")
             XCTAssertFalse(room.reactor.log.contains { $0.hasPrefix("hop") || $0.hasPrefix("spin") || $0.contains("row") }, "no hops, spins or rows: \(room.reactor.log)")
             for r in room.rigs { XCTAssertTrue(r.brain.ears.dancing) }
             // the music's end: the dance tails off, the feet close, the pose is neutral
@@ -123,12 +130,12 @@ final class EarsTwoStepTests: XCTestCase {
             let g = firstPlant(room, from: t0, seconds: 6)
             XCTAssertNotNil(g, "beat at once: a foot plants"); if let g { XCTAssertLessThan(g, 2.0 * period + 1.2, "beat at once: first plant after \(g) s") }
         }
-        // b) no beat yet (musicStarted(nil)): sway only, then the first beat starts the steps within two beats
+        // b) no beat yet (musicStarted(nil)): the clock's slow idle tempo, so he still steps (a bubble never shows on a dancer standing still); the first beat then retimes the steps
         do {
             let room = Room(count: 1); Self.keep.append(room); wide(room)
             room.handle(.musicStarted(nil))
-            room.run(3)
-            XCTAssertNil(firstPlant(room, from: room.now, seconds: 1), "no beat: no steps, only the sway")
+            let g0 = firstPlant(room, from: room.now, seconds: 6)
+            XCTAssertNotNil(g0, "no beat yet: a foot plants on the idle tempo"); if let g0 { XCTAssertLessThan(g0, 4.0, "no beat: first plant after \(g0) s") }
             XCTAssertTrue(room.rigs[0].brain.ears.dancing)
             let a = room.now + 0.1
             room.handle(.musicBeat(EarBeat(bpm: bpm, anchor: a, strength: 3)))
@@ -169,27 +176,29 @@ final class EarsTwoStepTests: XCTestCase {
         }
     }
 
-    /// A beat lost mid-dance: the steps go on at the clock's tempo for `coastLimit` s, then only the sway; the first beat after brings the steps back.
-    func testALostBeatKeepsSteppingThenSwaysThenStepsAgain() {
+    /// A beat lost mid-dance, or the tracker sending no more estimates after the first (the state the owner's phone showed: bubbles up, standing on the rug): the steps go on at the clock's
+    /// tempo for as long as the music plays, and a new beat re-times them.
+    func testNoMoreBeatEstimatesStillStepsForFortySeconds() {
         let bpm: Float = 120
-        let room = Room(count: 1); Self.keep.append(room); wide(room)
-        let a = room.now + 0.1
-        room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: a, strength: 3)))
-        feed(room, bpm: bpm, anchor: a, seconds: 4)
-        room.handle(.musicBeatLost)
-        var plants = 0, prev = false
-        func count() { let sw = room.rigs[0].brain.feet.swinging; if prev, !sw { plants += 1 }; prev = sw }
-        room.run(6, each: count)
-        XCTAssertGreaterThan(plants, 8, "6 s with no beat: still stepping on the clock's tempo (\(plants) plants)")
-        room.run(Double(EarsDance.coastLimit) + 3, each: { })
-        plants = 0
-        room.run(3, each: count)
-        XCTAssertLessThanOrEqual(plants, 1, "long after the beat: only the sway (a step already in the air may still land)")
-        XCTAssertTrue(room.rigs[0].brain.ears.dancing, "still dancing (swaying)")
-        room.handle(.musicBeat(EarBeat(bpm: bpm, anchor: room.now + 0.05, strength: 3)))
-        plants = 0
-        room.run(5, each: count)
-        XCTAssertGreaterThan(plants, 4, "the beat is back: the steps are back")
+        for lost in [false, true] {
+            let room = Room(count: 2); Self.keep.append(room); wide(room)
+            let a = room.now + 0.1
+            room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: a, strength: 3)))
+            room.run(4)
+            if lost { room.handle(.musicBeatLost) }
+            var plants = 0, prev = false
+            func count() { let sw = room.rigs[0].brain.feet.swinging; if prev, !sw { plants += 1 }; prev = sw }
+            room.run(10, each: { })
+            plants = 0
+            room.run(30, each: count)
+            XCTAssertGreaterThan(plants, 40, "lost=\(lost): 30 s on from the last estimate he is still stepping (\(plants) plants of ~60)")
+            XCTAssertTrue(room.rigs[0].brain.ears.dancing)
+            room.handle(.musicBeat(EarBeat(bpm: bpm, anchor: room.now + 0.05, strength: 3)))
+            plants = 0
+            room.run(5, each: count)
+            XCTAssertGreaterThan(plants, 4, "the beat is back: the steps go on")
+            XCTAssertEqual(room.reactor.freed, 0)
+        }
     }
 
     // MARK: the legs
@@ -218,8 +227,8 @@ final class EarsTwoStepTests: XCTestCase {
         room.run(EarsDance.tail + 1.0, each: watch)
         let h = Float(BobForm.top)
         let swing = (xs.max() ?? 0) - (xs.min() ?? 0)
-        let line = String(format: "EARSTWOSTEP legs: %d bean + %d embedded frames, body shift %.3f u (%.0f%% of H=%.2f) peak to peak, lean roll max %.3f, sole rise %.3f / %.3f, foot radius %.3f, stretch %.2f, bean overlap %.3f, embedded overlap %.3f",
-                          legs.frames, legs.coreFrames, swing, 100 * swing / h, h, roll, legs.w.soleRise, legs.wc.soleRise, legs.radius, legs.stretch, legs.w.overlap, legs.wc.overlap)
+        let line = String(format: "EARSTWOSTEP legs: %d bean + %d embedded frames, body shift %.3f u (%.0f%% of H=%.2f) peak to peak, lean roll max %.3f, sole rise %.3f / %.3f, foot radius %.3f, stretch %.2f, bean overlap %.3f, embedded overlap %.3f, planted foot at most %.1f cm from its place",
+                          legs.frames, legs.coreFrames, swing, 100 * swing / h, h, roll, legs.w.soleRise, legs.wc.soleRise, legs.radius, legs.stretch, legs.w.overlap, legs.wc.overlap, legs.drag * 100)
         MotionLog.write(line); print(line)
         legs.check("ears two-step (full dance + end)")
         XCTAssertGreaterThan(swing / h, 0.10, "the body visibly shifts sideways each step: \(swing / h) of its height")

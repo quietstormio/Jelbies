@@ -227,14 +227,14 @@ final class EarsReactorTests: XCTestCase {
 
     // MARK: the dance
 
-    /// With no beat yet the dancers only sway where they stand (gently, one smooth move, the bob lowest at the extremes) and the music's end clears the pose.
-    func testNoBeatSwaysWhereTheyStandAndTheMusicEndsClearsThePose() {
+    /// With no beat yet the dancers step on the clock's slow idle tempo where they stand (no walk, no hop) and the music's end clears the pose.
+    func testNoBeatStepsOnTheIdleTempoWhereTheyStandAndTheMusicEndsClearsThePose() {
         let room = Room(count: 2); Self.keep.append(room)
         room.handle(.musicStarted(nil))
         XCTAssertTrue(room.reactor.isDancing)
         XCTAssertEqual(room.dances, [true])
         let start = room.rigs.map { GameCare.floorPos($0.brain, $0.sim) }
-        var rollMax: Float = 0, rollStep: Float = 0, sqStep: Float = 0, drift: Float = 0
+        var rollMax: Float = 0, rollStep: Float = 0, sqStep: Float = 0, drift: Float = 0, plants = 0, wasSwinging = false
         var prev: [(r: Float, s: Float)] = room.rigs.map { _ in (0, 1) }
         room.run(8) {
             for (i, r) in room.rigs.enumerated() {
@@ -244,8 +244,9 @@ final class EarsReactorTests: XCTestCase {
                 prev[i] = (e.roll, e.squash)
                 drift = max(drift, simd_distance(GameCare.floorPos(r.brain, r.sim), start[i]))
             }
+            let sw = room.rigs[0].brain.feet.swinging; if wasSwinging, !sw { plants += 1 }; wasSwinging = sw
         }
-        XCTAssertGreaterThan(rollMax, 0.06, "a gentle sway with no beat")
+        XCTAssertGreaterThan(plants, 2, "with no beat they step on the clock's idle tempo (\(plants) plants)")
         XCTAssertLessThan(rollStep, 0.016, "roll step per frame"); XCTAssertLessThan(sqStep, 0.01, "squash step per frame")
         XCTAssertLessThan(drift, 0.3, "they dance where they stand: no walk to a row")
         XCTAssertFalse(room.reactor.log.contains { $0.hasPrefix("hop") || $0.hasPrefix("spin") }, "no hops or twirls: \(room.reactor.log)")
