@@ -78,17 +78,17 @@ nonisolated enum RaceTuning {
     static let tripFreeSteps = 2
 
     // MARK: payout
-    /// Drops by place (1-based) on the Puddle. Races pay the most: 1st 250, 2nd 140, 3rd 75 (care pays 1 at a time).
+    /// Drops by place (1-based) on the Puddle. Races pay the most: 1st 265, 2nd 145, 3rd 80 (care pays 1 at a time).
     static func drops(place: Int) -> Int { drops(place: place, tier: .puddle) }
-    /// Drops by place and course: Puddle 250 / 140 / 75, Ripple 350 / 190 / 100, Splash 500 / 275 / 150, Wave 600 / 330 / 180, Tsunami 750 / 420 / 225 (top tier = 3x the Puddle, like the Jelly Show's Ocean).
+    /// Drops by place and course: Puddle 265 / 145 / 80, Ripple 370 / 200 / 105, Splash 525 / 290 / 160, Wave 630 / 345 / 190, Tsunami 790 / 440 / 235.
     static func drops(place: Int, tier: CourseTier) -> Int {
         let table: [Int]
         switch tier {
-        case .puddle: table = [250, 140, 75]
-        case .ripple: table = [350, 190, 100]
-        case .splash: table = [500, 275, 150]
-        case .wave: table = [600, 330, 180]
-        case .tsunami: table = [750, 420, 225]
+        case .puddle: table = [265, 145, 80]
+        case .ripple: table = [370, 200, 105]
+        case .splash: table = [525, 290, 160]
+        case .wave: table = [630, 345, 190]
+        case .tsunami: table = [790, 440, 235]
         }
         return table[min(max(place, 1), 3) - 1]
     }

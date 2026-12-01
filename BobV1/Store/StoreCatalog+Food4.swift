@@ -3,7 +3,7 @@
 //  2026-11-16: the three bowl / cup foods (Ramen bowl, Mac & cheese, Fruit cup): the Ramen bowl and Fruit cup became hand-held ones (Cinnamon roll, Fruit skewer; same perk and price) and Mac & cheese was dropped (its owners get the existing Donut;
 //  StoreBook+RetiredFoods.swift moves saves over).
 //  Store sweep 4 (2026-10-27): eight new foods and treats and the new Drinks tab (boba milk tea, berry smoothie, pink lemonade, hot cocoa).
-//  Prices follow the JellyCoins economy (a race pays 250 / 140 / 75): foods 13-18, treats 11-14, drinks 11-14. Every perk is an existing PerkKind.
+//  Prices follow the JellyCoins economy (a race pays 265 / 145 / 80): foods 13-18, treats 11-14, drinks 11-14. Every perk is an existing PerkKind.
 //  The Consumable each one feeds is in Dining/StoreFoods+Food4.swift and Dining/StoreDrinks.swift.
 //
 

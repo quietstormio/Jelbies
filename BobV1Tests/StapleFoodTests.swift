@@ -41,7 +41,7 @@ final class StapleFoodTests: XCTestCase {
         for it in StoreCatalog.items where it.food != nil && it.kind != .drink { XCTAssertEqual(b.count(it.id), 0, it.id) }
         b.grantStarterIfNeeded()
         XCTAssertEqual(b.count("berries"), 0); XCTAssertEqual(b.count("pizza"), 0)
-        XCTAssertEqual(w.count, StoreTuning.starterDrops, "the 40-Drop starter is unchanged")
+        XCTAssertEqual(w.count, StoreTuning.starterDrops, "the starter is unchanged")
     }
 
     func testAnOlderSaveWithTheLegacyKeyStillLoadsAndGetsNoFood() {
