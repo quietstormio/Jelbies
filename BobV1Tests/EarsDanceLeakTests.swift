@@ -1,6 +1,7 @@
 //
 //  EarsDanceLeakTests.swift
-//  ears-dance-r5 sets the dancer's shared hop numbers (gait hop apex / air time) and the spin's (`spinRate`, `spinExact`) while a dance runs. Every way a dance can end or be
+//  ears-dance-r5 set the dancer's shared hop numbers (gait hop apex / air time) and the spin's (`spinRate`, `spinExact`) while a dance ran. The two-step (ears-twostep-r1) sets none,
+//  but the reactor still puts them back for any brain that carries them, so this test poisons them mid-step (as r5's hops and spins did). Every way a dance can end or be
 //  interrupted must put the defaults back, and a plain Hop / play spin / super spring afterwards must be the one a Jelmiko who never danced does (same apex, same timing).
 //  Every interruption goes through the call the game makes: the music's end (`.musicStopped`), the locks a close-up / meal / bath / voice / race set (`tick`), the reactor's
 //  `reset` (Ears switched off, app backgrounded, a voice command), and a Jelmiko dropping out of the reactor's list (removed from the row / roster).
@@ -86,12 +87,9 @@ final class EarsDanceLeakTests: XCTestCase {
     private enum Moment { case midHop, midSpin }
     private let bpm: Float = 100
 
-    /// Two dancers (Spin Cycle: hops first, then a spin phrase) run until a dancer is in `moment`. Returns the room and the dancer's index.
+    /// Two dancers run the two-step until one is mid-step; the dance numbers of r5's hop (or spin) are then put on every dancer, as r5's moves did. Returns the room and the dancer's index.
     private func danceUntil(_ moment: Moment, _ file: StaticString = #filePath, _ line: UInt = #line) -> (Room, Int, Double)? {
         let room = Room(count: 2); Self.keep.append(room)
-        room.reactor.defaults = freshDefaults()
-        room.reactor.pinnedSession = [1, 2]
-        room.reactor.rowWaitRange = 1...1
         let anchor = room.now + 0.2
         room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: anchor, strength: 3)))
         for n in 0..<(60 * 150) {
@@ -99,10 +97,12 @@ final class EarsDanceLeakTests: XCTestCase {
             if n % 30 == 29 { room.handle(.musicBeat(EarBeat(bpm: bpm, anchor: anchor, strength: 3))) }
             for (i, r) in room.rigs.enumerated() {
                 let b = r.brain
-                switch moment {
-                case .midHop: if hopping(b), b.gait.phase == .air, b.gait.hopApex != 0.10 { return (room, i, anchor) }
-                case .midSpin: if spinning(b), b.spinExact, b.spinRate != 5.5 { return (room, i, anchor) }
+                guard b.danceDrive != nil, b.feet.swinging else { continue }
+                for q in room.rigs {          // (what r5's dance did to the brain it danced)
+                    q.brain.gait.hopApex = 0.30; q.brain.gait.hopDuration = 0.40
+                    if moment == .midSpin { q.brain.spinRate = 3.1; q.brain.spinExact = true }
                 }
+                return (room, i, anchor)
             }
         }
         XCTFail("no dancer reached \(moment)", file: file, line: line)
@@ -179,7 +179,7 @@ final class EarsDanceLeakTests: XCTestCase {
             guard let (room, i, _) = danceUntil(moment) else { return }
             let tag = "[\(moment) / \(it.name)]"
             XCTAssertTrue(room.reactor.isDancing, "\(tag): dancing before")
-            XCTAssertTrue(room.rigs[i].brain.gait.hopApex != 0.10 || room.rigs[i].brain.spinRate != 5.5, "\(tag): the dance changed the numbers (the test is real)")
+            XCTAssertTrue(room.rigs[i].brain.gait.hopApex != 0.10 || room.rigs[i].brain.spinRate != 5.5, "\(tag): the numbers are changed (the test is real)")
             let stay = it.apply(room, i)
             XCTAssertFalse(room.reactor.isDancing, "\(tag): the dance is over")
             for k in stay { assertDefaults(room.rigs[k].brain, "\(tag) rig \(k)") }
