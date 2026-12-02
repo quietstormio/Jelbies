@@ -53,6 +53,9 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .cheeky: return [-4, -10, 8, 10, 4]
         }
     }
+    /// The Jelly Show style this personality is strongest in: the largest `tilt` entry (the first one on a tie), named through SpeciesInfo.jarNames.
+    var showStyleIndex: Int { tilt.indices.max(by: { tilt[$0] < tilt[$1] || (tilt[$0] == tilt[$1] && $0 > $1) }) ?? 0 }
+    var showStyle: String { SpeciesInfo.jarNames[showStyleIndex] }
     /// Three store-food ids this personality likes.
     var snacks: [String] {
         switch self {

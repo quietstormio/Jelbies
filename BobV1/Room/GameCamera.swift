@@ -323,7 +323,7 @@ enum GameCamera {
         return focusRowSpots(count: n, anchor: FreeFloor.nearest(to: callSpot, all: offs), spacing: spacing)
     }
     /// The pick page's row (the Adoption Center only): wider apart than the game's "everyone" row (a body is 2R = 1.4 wide) so the three never overlap, wings and tails included.
-    static let pickRowSpacing: Float = 1.65
+    static let pickRowSpacing: Float = 1.5
     static func pickRowSpots(count n: Int) -> [SIMD2<Float>] { previewRowSpots(count: n, spacing: pickRowSpacing) }
 
     /// Where one body of a group close-up appears on the stage view (all 0...1 of the view, y down): feet, middle, top, and the body's width.
