@@ -58,7 +58,7 @@ final class OpalSpringTests: XCTestCase {
 
     func testOpalIsOnTheSpringListWithTheSpecialsPriceAndRules() {
         XCTAssertEqual(opal, 12)
-        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 12, 13, 19, 10, 18], "the 1.0 launch list, in page order")
+        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 12, 13, 14, 15, 16, 19, 20, 22, 9, 10, 11, 17, 18, 21, 23, 24, 25, 26], "the 12-01 list (every look), in page order")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page after Panda")
         XCTAssertTrue(SpeciesInfo.of(opal).isSpecial)
         XCTAssertEqual(SpeciesInfo.of(opal).name, "Opal")
@@ -84,11 +84,12 @@ final class OpalSpringTests: XCTestCase {
 
     /// economy-r1: the Jelly Spring offers EXACTLY the launch set; the other 13 looks are held back for later updates; Tiger and Berry never.
     func testTheStoreOffersExactlyTheLaunchSet() {
-        XCTAssertEqual(SpeciesInfo.launchSpecials, [4, 5, 6, 12, 13, 19, 10, 18])
+        XCTAssertEqual(SpeciesInfo.storeSpecials, [4, 5, 6, 12, 13, 19, 10, 18], "the eight with a StoreKit product")
+        XCTAssertEqual(SpeciesInfo.launchSpecials, Set(9...26).union([4, 5, 6]).subtracting([7, 8]), "12-01 build: every look is on sale (21); one line in SpeciesInfo cuts it back to the eight")
         XCTAssertEqual(Set(SpeciesInfo.special), SpeciesInfo.launchSpecials)
         XCTAssertEqual(Set(SpeciesInfo.pages(includingSpecial: true)), Set(SpeciesInfo.order).union(SpeciesInfo.launchSpecials))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 8, "no duplicates")
-        let held = [14, 15, 16, 20, 22, 9, 11, 17, 21, 23, 24, 25, 26]
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 21, "no duplicates")
+        let held: [Int] = []          // (12-01 build: nothing is held back)
         for id in held {
             XCTAssertFalse(SpeciesInfo.special.contains(id), "\(id) held back")
             XCTAssertFalse(SpeciesInfo.pages(includingSpecial: true).contains(id), "\(id) held back")

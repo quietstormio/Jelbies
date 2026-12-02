@@ -99,6 +99,7 @@ final class StartFlow {
 
     /// Runs before anything reads a save: `-ResetForAdoption 1` (simulator builds only).
     static func applyLaunchArguments() {
+        OneShotFreshStart.applyIfNeeded()          // TEMPORARY (the owner's phone, 12-01): one fresh start with 12,000 coins; remove before submission (Dev/OneShotFreshStart.swift)
         JellyCamp.resumeRelease()          // a "Say goodbye" a kill interrupted is finished before anything reads the save
         applyClearCamp()                   // `-ClearCamp <token>` (dev arguments only, once per token)
         #if DEBUG || targetEnvironment(simulator)
@@ -408,7 +409,7 @@ final class StartFlow {
 
     func bringHome(species s: Int, name: String, variant: JellyVariant? = nil, traits: JellyTraits? = nil, defaults d: UserDefaults = .standard) {
         let first = phase == .adopt(.first)
-        let pendingCoins = DevArgs.enabled ? d.object(forKey: Self.firstCoinsKey) as? Int : nil          // `-NewGame first`: read before the wipe below
+        let pendingCoins = d.object(forKey: Self.firstCoinsKey) as? Int          // `-NewGame first`: read before the wipe below
         if first { oldSaveSnapshot = nil; if Self.hasSave(d) { Self.wipeAll() } }          // the new game really starts here: the previous save (if any) is replaced now, not when "Start over" was tapped
         JellyRoster.setRosterSuspended = true          // a developer `-SetRoster` must never put the old list back over the roster that now holds him
         guard let placed = Self.placeNew(species: s, name: name, variant: variant, traits: traits, first: first, d) else { enterGame(); return }          // home and Camp are full (the picker does not let it get here)
@@ -422,7 +423,7 @@ final class StartFlow {
             enterGame()          // back to the room as adoption always does (the home list is unchanged; nobody arrives)
             return
         }
-        if DevArgs.enabled { Self.applyPendingFirstCoins(pendingCoins ?? DevArgs.phoneNewGameCoins, first: first, defaults: d) }          // the room's wallet is created after this (it reads the key in init), so it shows the balance at once
+        Self.applyPendingFirstCoins(pendingCoins ?? (DevArgs.enabled ? DevArgs.phoneNewGameCoins : nil), first: first, defaults: d)          // the room's wallet is created after this (it reads the key in init), so it shows the balance at once
         // the first day at home in the REAL room (FirstDayTour.swift); .card = the old illustrated screen
         let room = first && FirstDayStyle.current == .room && FirstDayTour.shared.arm(name: name, replay: false, reduceMotion: A11ySettings.shared.reduceMotion || UIAccessibility.isReduceMotionEnabled)
         GameCare.newcomerPending = true; GameCare.newcomerWithOthers = JellyRoster.savedIDs(d).count > 1 || FirstDayTour.shared.armed          // (others at home, or the tour's run-in: the curtain is held until he is off-screen)
@@ -502,7 +503,14 @@ enum AdoptionPrice {
     /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer.
     static let midSpecialSpecies: Set<Int> = [JellyRoster.mooID, JellyRoster.cottonCandyID]
     static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID]
-    static func special(for species: Int) -> Int { rareSpecialSpecies.contains(species) ? rareSpecial : midSpecialSpecies.contains(species) ? midSpecial : special }
+    /// The 13 later looks (coins only, no StoreKit product yet): 4,000 = Marble, Silver, Ruby, Sapphire; 3,000 = Cocoa, Rosie (Blush), Sunset, Ocean, Lagoon, Fizzy Pop, Clover, Daydream, Penny.
+    static let laterTopSpecies: Set<Int> = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
+    static let laterMidSpecies: Set<Int> = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID,
+                                            JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
+    static func special(for species: Int) -> Int {
+        if rareSpecialSpecies.contains(species) || laterTopSpecies.contains(species) { return rareSpecial }
+        return midSpecialSpecies.contains(species) || laterMidSpecies.contains(species) ? midSpecial : special
+    }
     /// The four originals (Bob, Pip, Moss, Lavender): a flat 600 JellyCoins every time (owner 2026-12-01), whichever slot (2nd, 3rd, or Camp); a rare colour adds 300. The first one is free.
     static let original = 600, rareSurcharge = 300
     /// Jelly Spring specials: 2,000, 3,000 or 4,000 JellyCoins by tier (`special(for:)`), whichever slot they fill: a long saving goal, so they feel earned. A special never carries a rare colour or the rare surcharge.

@@ -17,7 +17,7 @@ import UIKit
 
 enum PickerTab: Int, CaseIterable {
     case about, moves
-    var title: String { ["About", "Moves"][rawValue] }
+    var title: String { ["About", "Tricks"][rawValue] }
 }
 
 /// What the player chose: StartFlow.bringHome gives him his instance id.
@@ -68,6 +68,8 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
+    @State private var selectedMove = 0
     @State private var musicTask: Task<Void, Never>?
     @State private var name = ""
     @State private var celebrating = false
@@ -199,7 +201,6 @@ struct AdoptionCenter: View {
     private static let springRowExtra: CGFloat = 36
     @ViewBuilder private var springRow: some View {
         HStack(spacing: 8) {
-            if AdoptionPrice.rareSpecialSpecies.contains(info.character) { SpringTag(kind: .rareFind) }
             if owns { SpringTag(kind: .yours) }
             if step == .species, store.moneyAvailable {
                 if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
@@ -288,6 +289,10 @@ struct AdoptionCenter: View {
             case "bring": if naming { bringHome() }
             case "pick": if step == .species { toPick() }
             case "bundle": bundleSheet = true
+            case "about": tab = .about
+            case "tricks": tab = .moves
+            case "move0", "move1", "move2":
+                if let k = (n.userInfo?["what"] as? String).flatMap({ Int($0.dropFirst(4)) }), tab == .moves, info.moves.indices.contains(k) { playTapped(k, info.moves[k]) }
             default: break
             }
         }
@@ -574,23 +579,26 @@ struct AdoptionCenter: View {
     private var flowMoves: some View {
         VStack(spacing: 8) {
             ForEach(Array(info.moves.enumerated()), id: \.element.id) { k, m in
-                HStack(spacing: 10) {
-                    Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink)
-                        .frame(width: 38, height: 38).background(Circle().fill(k == 0 ? Color.white : SK.ink.opacity(0.07)))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
-                        Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
-                    }
-                    Spacer(minLength: 4)
-                    Button { AudioHub.shared.uiTap(); perform(m.move) } label: {
+                let on = k == selectedMove
+                Button { playTapped(k, m) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink)
+                            .frame(width: 38, height: 38).background(Circle().fill(on ? Color.white : SK.ink.opacity(0.07)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
+                            Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
+                        }
+                        Spacer(minLength: 4)
                         Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
                             .frame(width: 36, height: 36).background(Circle().fill(SK.ink))
-                            .frame(width: 44, height: 44).contentShape(Circle())
+                            .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Play \(m.title)")
+                    .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(on ? look.rowHi : Color.clear))
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(k == 0 ? look.rowHi : Color.clear))
+                .buttonStyle(.plain).accessibilityLabel("Play \(m.title)").accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("picker-move-\(k)")
             }
         }
     }
@@ -679,27 +687,32 @@ struct AdoptionCenter: View {
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
                 Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).position(x: 220, y: 61)
-                Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).frame(height: 24).position(x: 220, y: 104)
+                HStack(spacing: 8) {
+                    Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
+                    if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
+                }
+                .frame(width: 420, height: 28).position(x: 220, y: 104)
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
-            if mode == .more {
-                roomLine.frame(width: 380).position(x: 220, y: 160)
-            }
-            HStack(spacing: 4) {
-                ForEach(0..<order.count, id: \.self) { i in
-                    let s = SpeciesInfo.of(order[i])
-                    let on = i == page
-                    ZStack {
-                        Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
-                        if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
-                        Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.dotRows(order.count).enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 4) {
+                        ForEach(row, id: \.self) { i in
+                            let s = SpeciesInfo.of(order[i])
+                            let on = i == page
+                            ZStack {
+                                Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
+                                if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
+                                Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
+                            }
+                            .frame(width: 26, height: 26).contentShape(Circle())
+                            .onTapGesture { jump(to: i) }
+                        }
                     }
-                    .frame(width: 26, height: 26).contentShape(Circle())
-                    .onTapGesture { jump(to: i) }
                 }
             }
-            .position(x: 221, y: 134)
+            .position(x: 221, y: Self.dotRows(order.count).count > 1 ? 144 : 134)          // (two rows: centred on the same spot, one row's height lower)
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
         }
@@ -713,6 +726,15 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
     }
+
+    /// The page dots in rows: one row while it fits (13 across at 30 pt in the 440 canvas), otherwise two balanced rows (25 pages: 13 + 12).
+    static func dotRows(_ n: Int, perRow: Int = 13) -> [[Int]] {
+        guard n > perRow else { return [Array(0..<n)] }
+        let first = (n + 1) / 2
+        return [Array(0..<first), Array(first..<n)]
+    }
+    /// The "Rare find" tag shows for the top tier (4,000 coins), beside the subtitle.
+    private var rareTagOn: Bool { mode == .more && info.isSpecial && AdoptionPrice.special(for: info.character) == AdoptionPrice.rareSpecial }
 
     /// The still home-room status line (Jelly Spring only): how many Jelbies are home and how many more fit.
     private var roomText: String {
@@ -967,9 +989,9 @@ struct AdoptionCenter: View {
                 aboutText(14, spacing: 2)
             }
             .frame(width: 345, height: 64, alignment: .topLeading).offset(x: 22, y: 76)
-            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt).offset(x: 14, y: 156)
-            tile("Signature", dot: nil, value: info.signature).offset(x: 145, y: 156)
-            tile("Loves", dot: nil, value: info.loves).offset(x: 277, y: 156)
+            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt).offset(x: 14, y: 150)
+            tile("Signature", dot: nil, value: info.signature).offset(x: 145, y: 150)
+            tile("Loves", dot: nil, value: info.loves).offset(x: 277, y: 150)
         }
     }
 
@@ -978,16 +1000,19 @@ struct AdoptionCenter: View {
             .frame(width: 345, alignment: .topLeading)
     }
 
+    /// One fact tile: the label on one shared baseline (top-aligned), the value at one size that wraps to two lines instead of shrinking; the three tiles are the same height.
     private func tile(_ title: String, dot: Color?, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title).font(SK.font(12.5, .bold)).foregroundStyle(Color(hex: 0x8D7C6E))
-            HStack(spacing: 6) {
-                if let dot { Circle().fill(dot).frame(width: 13, height: 13) }
-                Text(value).font(SK.font(19, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(SK.font(12.5, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(1)
+            HStack(alignment: .top, spacing: 6) {
+                if let dot { Circle().fill(dot).frame(width: 13, height: 13).padding(.top, 4) }          // (centred on the first line of the value)
+                Text(value).font(SK.font(17, .black)).foregroundStyle(SK.ink).lineSpacing(2).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
             }
+            Spacer(minLength: 0)
         }
-        .padding(.leading, 13).padding(.bottom, 14)
-        .frame(width: 117, height: 84, alignment: .leading).offset(y: 0)
+        .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 10)
+        .frame(width: 117, height: 90, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
     }
@@ -1000,27 +1025,44 @@ struct AdoptionCenter: View {
     private func movesTab(_ u: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(info.moves.enumerated()), id: \.element.id) { k, m in
-                let cy: CGFloat = [103, 160, 212][k], h: CGFloat = k == 0 ? 56 : 52
-                ZStack(alignment: .topLeading) {
-                    if k == 0 { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(look.rowHi).frame(width: 380, height: h) }
-                    Circle().fill(k == 0 ? Color.white : SK.ink.opacity(0.07)).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
-                    Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
-                        Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
-                    }
-                    .offset(x: 61, y: (h - 40) / 2)
-                    Button { AudioHub.shared.uiTap(); perform(m.move) } label: {
+                let cy: CGFloat = [103, 160, 212][k], h: CGFloat = k == 0 ? 56 : 52, on = k == selectedMove
+                Button { playTapped(k, m) } label: {
+                    ZStack(alignment: .topLeading) {
+                        if on { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(look.rowHi).frame(width: 380, height: h) }
+                        Circle().fill(on ? Color.white : SK.ink.opacity(0.07)).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
+                        Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
+                            Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
+                        }
+                        .offset(x: 61, y: (h - 40) / 2)
                         Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
                             .frame(width: 36, height: 36).background(Circle().fill(SK.ink))
-                            .frame(width: hitMin(u), height: hitMin(u)).contentShape(Circle()).padding(-(hitMin(u) - 36) / 2)
+                            .offset(x: 330, y: (h - 36) / 2)
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Play \(m.title)").offset(x: 330, y: (h - 36) / 2)
+                    .frame(width: 380, height: h, alignment: .topLeading)
+                    .contentShape(Rectangle())          // the whole row is the button, not just the play disc
                 }
-                .frame(width: 380, height: h, alignment: .topLeading)
+                .buttonStyle(.plain).accessibilityLabel("Play \(m.title)").accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("picker-move-\(k)")
                 .offset(x: 14, y: cy - h / 2)
             }
         }
+    }
+
+    /// A tap on a trick row: the highlight moves to it and the Jelmiko on the pedestal does it at once (a second tap replays it).
+    private func playTapped(_ k: Int, _ m: SpeciesMoveInfo) {
+        AudioHub.shared.uiTap()
+        selectedMove = k
+        playMove(m.move)
+    }
+
+    /// Runs `move` on the pedestal Jelmiko now: cuts in on the hello wave, an idle or a hop (never dropped); ends back on the mark facing the camera.
+    private func playMove(_ move: StageMove) {
+        guard let m = stageModel, !m.paused, let b = m.care.brainFor(0) else { return }
+        guard let r = PreviewMove.route(move, feature: b.feature, wingsFolded: b.wingsFolded) else { return }
+        b.previewMoveReq = r
+        refaceSoon(m)
     }
 
     // MARK: the pick page's card (design box 408 x 252)
@@ -1225,7 +1267,7 @@ struct AdoptionCenter: View {
 
     @ViewBuilder private var ctaLabel: some View {
         switch step {
-        case .species: Text("Pick your \(info.name)")
+        case .species: speciesLabel
         case .naming: Text(namingText)
         case .pick:
             switch pickState {
@@ -1235,6 +1277,35 @@ struct AdoptionCenter: View {
             default: Text(SpringStates.pickText(pickState))
             }
         }
+    }
+    /// The species page's button: "Pick <name> · coin price" with one small line under it when it matters (need more / Goes to Camp / Home and Camp are full / or $2.99).
+    private var speciesButton: SpringStates.SpeciesButton {
+        var money: String?
+        switch moneyState { case .buy(let p), .pending(let p): money = p; default: break }
+        let coins = mode == .first ? 0 : AdoptionPrice.next(home: home.count, camp: camp.count, rare: false, special: info.isSpecial, species: info.character)
+        return SpringStates.speciesButton(first: mode == .first, owned: owns, coins: coins, wallet: wallet.count, home: home.count, camp: camp.count, money: money)
+    }
+    @ViewBuilder private var speciesLabel: some View {
+        let b = speciesButton
+        VStack(spacing: 1) {
+            HStack(spacing: 8) {
+                Text(b.price == nil ? "Pick your \(info.name)" : "Pick \(info.name)")
+                switch b.price {
+                case .free: Text("\u{00B7} Free")
+                case .yours: Text("\u{00B7} Yours \u{00B7} Free")
+                case .coins(let p): Text("\u{00B7}"); JellyCoinIcon(size: 26); Text(p.coinText).opacity(b.dim ? 0.55 : 1)
+                case nil: EmptyView()
+                }
+            }
+            if let n = b.note { Text(n).font(SK.font(12.5, .bold)).opacity(0.8) }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(speciesButtonA11y(b))
+    }
+    private func speciesButtonA11y(_ b: SpringStates.SpeciesButton) -> String {
+        var t = "Pick \(info.name)"
+        switch b.price { case .free: t += ", free"; case .yours: t += ", yours, free"; case .coins(let p): t += ", \(p.coinText) JellyCoins"; case nil: break }
+        if let n = b.note { t += ". \(n)" }
+        return t
     }
     /// The pick page's button state (SpringStates has the table).
     private var pickState: SpringStates.Pick {
@@ -1288,7 +1359,7 @@ struct AdoptionCenter: View {
             try? await Task.sleep(nanoseconds: 170_000_000)
             ready = false; stageModel = nil; pageGen += 1
             Self.setSinglePreview(species: order[next], variant: nil)
-            page = next
+            page = next; selectedMove = 0
             camera.setSpecies(order[next])
             slideX = reduce ? 0 : CGFloat(dir) * 160
             withAnimation(reduce ? .easeOut(duration: 0.25) : .spring(response: 0.42, dampingFraction: 0.8)) { slideX = 0; slideO = 1 }
@@ -1495,7 +1566,9 @@ struct AdoptionCenter: View {
         switch move {
         case .blink: b.blinkRequested = true
         case .face(let f): b.face(f, hold: 1.6)
-        case .hop: m.care.previewHop(slot); refaceSoon(m)
+        case .hop:
+            if b.idleState.kind != nil { return }          // (a move the player tapped is never cut short by an automatic hop)
+            m.care.previewHop(slot); refaceSoon(m)
         case .idle(let k):
             guard b.commandedIdle == nil, b.idleState.kind == nil, case .none = b.script else { return }
             if k == .flapHop, b.feature != .wings || b.wingsFolded { m.care.previewHop(slot); return }
@@ -1510,9 +1583,12 @@ struct AdoptionCenter: View {
     /// After a move on any picker step the Jelbie ends facing the camera again.
     private func refaceSoon(_ m: MelonModel) {
         Task { @MainActor in
-            for ms in [1_500_000_000, 2_500_000_000, 3_000_000_000] as [UInt64] {
-                try? await Task.sleep(nanoseconds: ms)
+            // polls until the move is over (a long idle must not be cut short), then steps round to face the camera; a later tap starts its own poll
+            for _ in 0..<40 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
                 guard stageModel === m, !m.paused else { return }
+                if let b = m.care.brainFor(0), b.idleState.kind != nil || { if case .none = b.script { return false }; return true }() { continue }
+                m.care.brainFor(0)?.previewSettle()          // a move that travelled walks back to the mark first
                 m.care.previewFaceCamera()
             }
         }
