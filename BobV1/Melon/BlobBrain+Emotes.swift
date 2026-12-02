@@ -271,7 +271,7 @@ extension BlobBrain {
         switch kind {
         case .tail:
             tailPlay.lift = 9 * env          // the wag itself is in tailPlayTick (wagDeg x env)
-            if idleState.kind == .tailWag { roll += 0.03 * env * sinf(2 * .pi * 4.6 * t) * a; squash *= 1 - 0.015 * env * a }          // (the little happy hip shake of the plain tail wag)
+            if idleState.kind == .tailWag { twist = -0.7 * smooth01(t / 0.45) * (1 - smooth01((t - (total - 0.6)) / 0.5)) * a; roll += 0.03 * env * sinf(2 * .pi * 4.6 * t) * a; squash *= 1 - 0.015 * env * a }          // (the plain tail wag: his body turns a little from the hips, feet and heading unchanged, so the tail shows from the front, plus a happy hip shake)
         case .wings:
             // a quick flutter that swells three times
             let swell = 0.45 + 0.55 * powf(sinf(.pi * 1.25 * t), 2)
