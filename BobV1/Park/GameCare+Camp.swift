@@ -104,7 +104,7 @@ extension GameCare {
     }
 
     /// The Camp bodies the stage wears / shoes / fits (none outside the yard).
-    func campBodies(_ parkActors: [JellyActor]) -> [JellyActor] { park.place == .camp && park.inScene ? parkActors : [] }
+    func campBodies(_ parkActors: [JellyActor]) -> [JellyActor] { (park.place == .camp && park.inScene) || (show.active && !showBook.rivalOutfits.isEmpty) ? parkActors : [] }          // (the Show's borrowed rival bodies are carried and shod like the Camp's)
 
     /// A tap on a Camp body selects its creature (its chip lights, the card opens) and it smiles; a tap on the grass lets go of the selection.
     func campTapped(_ bodyID: Int?) {
