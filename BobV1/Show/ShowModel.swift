@@ -35,14 +35,14 @@ nonisolated enum ShowRank: String, CaseIterable, Codable, Sendable {
     var kindTiming: Bool { self == .puddle || self == .pond }
     var timing: ShowTiming { kindTiming ? .kind : .standard }
 
-    /// Drops by place (1-based). The 1.0 economy table: Puddle 525 / 295 / 160 / 65, Pond 840 / 460 / 250 / 105, Lagoon 1105 / 605 / 330 / 140, Ocean 1180 / 660 / 355 / 140.
+    /// Drops by place (1-based). The 1.0 economy table: Puddle 605 / 340 / 185 / 75, Pond 965 / 530 / 290 / 120, Lagoon 1270 / 695 / 380 / 160, Ocean 1355 / 760 / 410 / 160.
     func drops(place: Int) -> Int {
         let table: [Int]
         switch self {
-        case .puddle: table = [525, 295, 160, 65]
-        case .pond: table = [840, 460, 250, 105]
-        case .lagoon: table = [1105, 605, 330, 140]
-        case .ocean: table = [1180, 660, 355, 140]
+        case .puddle: table = [605, 340, 185, 75]
+        case .pond: table = [965, 530, 290, 120]
+        case .lagoon: table = [1270, 695, 380, 160]
+        case .ocean: table = [1355, 760, 410, 160]
         }
         return table[min(max(place, 1), 4) - 1]
     }

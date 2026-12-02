@@ -49,6 +49,7 @@ final class GameCare {
     @ObservationIgnored var bestHugDevFlags = 0
     @ObservationIgnored var bondHintRestore = false          // the cuddle hint comes back after an in-place Bond
     @ObservationIgnored var bondHugSeen = false
+    @ObservationIgnored var rareNoticeClock: Float = 0          // the Spring's rare-colour notice check timer (GameCare+RareNotice.swift)
     @ObservationIgnored var revealClock: Float = 0          // the best-friends hug reveal's check timer (GameCare+BestHug.swift)
     /// The "Go home?" card of a competition is up (Race/ForfeitHome.swift); the race / show / match waits behind it.
     var forfeitAsk = false
@@ -994,6 +995,7 @@ final class GameCare {
         }
         tickFavouriteHearts(dt: dt)
         tickBestHug(dt: dt)          // (the hug's hearts / buzz and the best-friends reveal: GameCare+BestHug.swift)
+        tickRareNotice(dt: dt)          // ("a rare colour is at the Jelly Spring": GameCare+RareNotice.swift)
         if greetHearts > 0 { greetT -= dt; if greetT <= 0 { greetT = 0.45; greetHearts -= 1; touchPlay?.spawnHeart(now: CACurrentMediaTime()) } }
 
         // finished jobs

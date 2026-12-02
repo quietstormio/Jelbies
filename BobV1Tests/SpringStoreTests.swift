@@ -1,0 +1,178 @@
+//
+//  SpringStoreTests.swift
+//  Real-money purchases at the Jelly Spring, against StoreKit's test environment (SKTestSession + Store/JellySpring.storekit): buy, own, adopt free, restore after a wiped save,
+//  the bundle, no double charge, cancel / pending, and the pure states for "products unavailable" and "home and Camp full".
+//
+
+import XCTest
+import StoreKit
+import StoreKitTest
+@testable import BobV1
+
+@MainActor
+final class SpringStoreTests: XCTestCase {
+    private var session: SKTestSession!
+    private var suites: [String] = []
+
+    private static var configURL: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1/Store/JellySpring.storekit")
+    }
+    override func setUp() async throws {
+        session = try SKTestSession(contentsOf: Self.configURL)
+        session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true; session.askToBuyEnabled = false
+    }
+    override func tearDown() async throws {
+        session.clearTransactions(); session = nil
+        for s in suites { UserDefaults().removePersistentDomain(forName: s) }
+    }
+    private func freshStore() -> SpringStore {
+        let name = "springstore-\(UUID().uuidString)"; suites.append(name)
+        return SpringStore(defaults: UserDefaults(suiteName: name)!)
+    }
+
+    // MARK: ids
+
+    func testSlugTableCoversExactlyTheLaunchSpecials() {
+        XCTAssertEqual(Set(SpringProducts.slugs.keys), SpeciesInfo.launchSpecials)
+        XCTAssertEqual(SpringProducts.allIDs.count, 9)
+        XCTAssertEqual(Set(SpringProducts.allIDs).count, 9)
+        XCTAssertEqual(SpringProducts.productID(for: JellyRoster.teddyID), "io.mgsllc.BobV1.special.teddy")
+        XCTAssertEqual(SpringProducts.productID(for: JellyRoster.cottonCandyID), "io.mgsllc.BobV1.special.cotton-candy")
+        XCTAssertNil(SpringProducts.productID(for: 0))
+    }
+
+    func testAllNineProductsLoadWithTheStoreKitPrices() async {
+        let store = freshStore()
+        await store.loadProducts()
+        XCTAssertEqual(store.availability, .available)
+        XCTAssertEqual(store.products.count, 9)
+        XCTAssertEqual(store.price(for: JellyRoster.teddyID)?.contains("0.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.mooID)?.contains("1.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.opalID)?.contains("2.99"), true)
+        XCTAssertEqual(store.bundlePrice?.contains("9.99"), true)
+    }
+
+    // MARK: buy, own, adopt free
+
+    func testBuyThenOwnedThenAdoptForZeroCoins() async throws {
+        let store = freshStore(); await store.loadProducts()
+        XCTAssertEqual(SpringStates.adoptPrice(coins: AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), owned: store.owns(JellyRoster.teddyID)), 2000)
+        let out = await store.buy(species: JellyRoster.teddyID)
+        XCTAssertEqual(out, .success)
+        XCTAssertTrue(store.owns(JellyRoster.teddyID)); XCTAssertFalse(store.owns(JellyRoster.pearlID))
+        for (home, camp) in [(1, 0), (2, 0), (3, 0)] {
+            let coins = AdoptionPrice.next(home: home, camp: camp, special: true, species: JellyRoster.teddyID)
+            XCTAssertEqual(SpringStates.adoptPrice(coins: coins, owned: store.owns(JellyRoster.teddyID)), 0, "free at home \(home), camp \(camp)")
+        }
+        XCTAssertNil(SpringStates.adoptPrice(coins: AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: true, species: 4), owned: true), "no room: still nothing")
+        // the real adoption path: pay(0) spends nothing and the creature is placed
+        let name = "springstore-adopt-\(UUID().uuidString)"; suites.append(name)
+        let d = UserDefaults(suiteName: name)!
+        JellyRoster.save([0], to: d)
+        let wallet = DropsWallet()
+        let before = wallet.count
+        XCTAssertTrue(AdoptionCenter.pay(0, wallet: wallet, defaults: d)); XCTAssertEqual(wallet.count, before)
+        XCTAssertNotNil(StartFlow.placeNew(species: JellyRoster.teddyID, name: "Teddy", variant: nil, traits: nil, first: false, d))
+    }
+
+    func testRestoreAfterAWipedSave() async throws {
+        let first = freshStore(); await first.loadProducts()
+        _ = await first.buy(species: JellyRoster.pandaID)
+        XCTAssertTrue(first.owns(JellyRoster.pandaID))
+        let wiped = freshStore()          // a new empty save: no cache at all
+        XCTAssertTrue(wiped.owned.isEmpty)
+        await wiped.refreshEntitlements()
+        XCTAssertEqual(wiped.owned, [JellyRoster.pandaID], "StoreKit is the truth")
+        let again = freshStore()
+        let ok = await again.restore()
+        XCTAssertTrue(ok); XCTAssertTrue(again.owns(JellyRoster.pandaID))
+    }
+
+    func testBundleUnlocksAllEight() async {
+        let store = freshStore(); await store.loadProducts()
+        let out = await store.buyBundle()
+        XCTAssertEqual(out, .success)
+        XCTAssertEqual(store.owned, SpeciesInfo.launchSpecials)
+        XCTAssertTrue(store.ownsAll); XCTAssertEqual(store.ownedCount, 8)
+        let wiped = freshStore(); await wiped.refreshEntitlements()
+        XCTAssertEqual(wiped.owned, SpeciesInfo.launchSpecials)
+    }
+
+    func testNoDoubleCharge() async throws {
+        let store = freshStore(); await store.loadProducts()
+        _ = await store.buy(species: JellyRoster.teddyID)
+        let second = await store.buy(species: JellyRoster.teddyID)
+        XCTAssertEqual(second, .alreadyOwned)
+        _ = await store.buyBundle()          // the bundle is its own product (StoreKit does not discount): the Spring says what it includes
+        let bundleAgain = await store.buyBundle()
+        XCTAssertEqual(bundleAgain, .alreadyOwned)
+        let teddyAfterBundle = await store.buy(species: JellyRoster.teddyID)
+        XCTAssertEqual(teddyAfterBundle, .alreadyOwned)
+        let ids = session.allTransactions().map(\.productIdentifier)
+        XCTAssertEqual(ids.filter { $0 == "io.mgsllc.BobV1.special.teddy" }.count, 1)
+        XCTAssertEqual(ids.filter { $0 == SpringProducts.bundleID }.count, 1)
+    }
+
+    func testCancelAndPendingLeaveNothingChanged() async {
+        let store = freshStore(); await store.loadProducts()
+        store.purchaser = { _ in .userCancelled }
+        let c = await store.buy(species: JellyRoster.opalID)
+        XCTAssertEqual(c, .cancelled); XCTAssertTrue(store.owned.isEmpty); XCTAssertTrue(store.pendingIDs.isEmpty)
+        store.purchaser = { _ in .pending }
+        let p = await store.buy(species: JellyRoster.opalID)
+        XCTAssertEqual(p, .pending); XCTAssertTrue(store.owned.isEmpty)
+        XCTAssertTrue(store.isPending(JellyRoster.opalID))
+        let pill = SpringStates.money(owned: false, price: store.price(for: JellyRoster.opalID), pending: store.isPending(JellyRoster.opalID), home: 1, camp: 0)
+        XCTAssertEqual(pill, .pending(store.price(for: JellyRoster.opalID)!)); XCTAssertFalse(SpringStates.moneyEnabled(pill))
+        struct Boom: Error {}
+        store.pendingIDs.removeAll()
+        store.purchaser = { _ in throw Boom() }
+        let f = await store.buy(species: JellyRoster.opalID)
+        XCTAssertEqual(f, .failed); XCTAssertTrue(store.owned.isEmpty); XCTAssertNotNil(store.notice)
+    }
+
+    func testAskToBuyIsPendingThenApproved() async throws {
+        session.askToBuyEnabled = true
+        let store = freshStore(); await store.loadProducts(); store.start()
+        defer { store.stop() }
+        let out = await store.buy(species: JellyRoster.goldID)
+        XCTAssertEqual(out, .pending); XCTAssertTrue(store.owned.isEmpty)
+        let t = try XCTUnwrap(session.allTransactions().first)
+        try session.approveAskToBuyTransaction(identifier: t.identifier)
+        for _ in 0..<50 where !store.owns(JellyRoster.goldID) { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertTrue(store.owns(JellyRoster.goldID)); XCTAssertFalse(store.isPending(JellyRoster.goldID))
+    }
+
+    func testRefundTakesTheUnlockAway() async throws {
+        let store = freshStore(); await store.loadProducts()
+        _ = await store.buy(species: JellyRoster.mooID)
+        let t = try XCTUnwrap(session.allTransactions().first)
+        try session.refundTransaction(identifier: UInt(t.identifier))
+        for _ in 0..<30 {
+            await store.refreshEntitlements()
+            if !store.owns(JellyRoster.mooID) { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertFalse(store.owns(JellyRoster.mooID))
+    }
+
+    // MARK: pure states
+
+    func testProductsUnavailableIsCoinsOnly() {
+        let store = freshStore()          // never loaded: .loading
+        XCTAssertFalse(store.moneyAvailable)
+        XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertNil(store.bundlePrice)
+        XCTAssertEqual(SpringStates.money(owned: false, price: nil, pending: false, home: 1, camp: 0), .hidden)
+        XCTAssertEqual(SpringStates.bundle(price: nil, ownedCount: 0, total: 8, pending: false, home: 1, camp: 0), .hidden)
+        XCTAssertEqual(SpringStates.money(owned: true, price: nil, pending: false, home: 1, camp: 0), .yours, "owned stays Yours with no network")
+    }
+
+    func testHomeAndCampFullDisablesMoney() {
+        let m = SpringStates.money(owned: false, price: "$1.99", pending: false, home: 3, camp: JellyCamp.cap)
+        XCTAssertEqual(m, .full("$1.99")); XCTAssertFalse(SpringStates.moneyEnabled(m))
+        XCTAssertEqual(SpringStates.bundle(price: "$9.99", ownedCount: 0, total: 8, pending: false, home: 3, camp: JellyCamp.cap), .full(price: "$9.99"))
+        XCTAssertTrue(SpringStates.moneyEnabled(SpringStates.money(owned: false, price: "$1.99", pending: false, home: 3, camp: 0)), "Camp has room")
+        XCTAssertEqual(SpringStates.bundle(price: "$9.99", ownedCount: 8, total: 8, pending: false, home: 1, camp: 0), .hidden, "all owned: no bundle row")
+        XCTAssertEqual(SpringStates.bundleNote(total: 8, alreadyOwned: 2), "Includes the 2 you already own")
+    }
+}

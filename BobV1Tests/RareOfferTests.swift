@@ -1,0 +1,89 @@
+//
+//  RareOfferTests.swift
+//  A rare Jelly Spring colour lasts a full 24 hours from the first sighting (across midnight), and the room says so once, only when it can be paid for and placed.
+//
+
+import XCTest
+@testable import BobV1
+
+@MainActor
+final class RareOfferTests: XCTestCase {
+    private var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+    private var d: UserDefaults!
+    private var suite = ""
+
+    override func setUp() { suite = "rare-\(UUID().uuidString)"; d = UserDefaults(suiteName: suite)! }
+    override func tearDown() { UserDefaults().removePersistentDomain(forName: suite) }
+
+    /// 22:00 UTC on the first seeded-rare day for `species` whose next two days are not rare.
+    private func rareEvening(species: Int = 0) throws -> Date {
+        var day = cal.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 22))!
+        for _ in 0..<4000 {
+            let k = JellyVariantBook.dayKey(day, calendar: cal)
+            if JellyVariantBook.offer(species: species, dayKey: k) != nil, JellyVariantBook.offer(species: species, dayKey: k + 1) == nil, JellyVariantBook.offer(species: species, dayKey: k + 2) == nil { return day }
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        throw XCTSkip("no rare day found")
+    }
+
+    func testOfferLastsAFullDayAcrossMidnightAndIsGoneAfter() throws {
+        let seen = try rareEvening()          // 22:00, two hours before midnight
+        XCTAssertNotNil(RareOffers.offer(species: 0, now: seen, calendar: cal, d), "first sighting starts the window")
+        let nextDay23h = seen.addingTimeInterval(23 * 3600)          // 21:00 the next day: the seed for that day is NOT rare, the window still is
+        XCTAssertNil(JellyVariantBook.offer(species: 0, dayKey: JellyVariantBook.dayKey(nextDay23h, calendar: cal)))
+        XCTAssertNotNil(RareOffers.offer(species: 0, now: nextDay23h, calendar: cal, d), "still on offer 23 h later, across midnight")
+        XCTAssertEqual(RareOffers.timeLeft(species: 0, now: nextDay23h, d) ?? 0, 3600, accuracy: 1)
+        XCTAssertNil(RareOffers.offer(species: 0, now: seen.addingTimeInterval(24 * 3600 + 1), calendar: cal, d), "gone after 24 h")
+        XCTAssertNil(RareOffers.offer(species: 0, now: seen.addingTimeInterval(30 * 3600), calendar: cal, d))
+    }
+
+    func testAWindowIsNeverRestartedForTheSameSeed() throws {
+        let seen = try rareEvening()
+        _ = RareOffers.offer(species: 0, now: seen, calendar: cal, d)
+        // 24 h + 1 s later it is the next day, which is not seeded: nothing. And a clock set back into the first day does not start a second window.
+        XCTAssertNil(RareOffers.offer(species: 0, now: seen.addingTimeInterval(25 * 3600), calendar: cal, d))
+        let start = RareOffers.records(d)["0"]?.start
+        XCTAssertNotNil(start)
+        _ = RareOffers.offer(species: 0, now: seen.addingTimeInterval(26 * 3600), calendar: cal, d)
+        XCTAssertEqual(RareOffers.records(d)["0"]?.start, start, "the first window is still the only one recorded")
+    }
+
+    func testEndsText() {
+        XCTAssertEqual(RareOffers.endsText(5 * 3600), "ends in 5 h")
+        XCTAssertEqual(RareOffers.endsText(40 * 60), "ends in 40 min")
+    }
+
+    // MARK: the notice
+
+    private func roster(_ home: [Int]) { JellyRoster.save(home, to: d) }
+    private var rarePrice: Int { AdoptionPrice.next(home: 1, camp: 0, rare: true)! }
+
+    func testNoNoticeBelowThePriceThenOnceWhenCoinsCross() throws {
+        let now = try rareEvening(); roster([0])
+        var said: [String] = []
+        func check(_ coins: Int, cover: Bool = false, tip: Bool = false, busy: Bool = false, at t: Date? = nil) -> Bool {
+            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: t ?? now, calendar: cal, defaults: d, post: { said.append($0) })
+        }
+        XCTAssertEqual(rarePrice, AdoptionPrice.original + AdoptionPrice.rareSurcharge)
+        XCTAssertFalse(check(rarePrice - 1)); XCTAssertTrue(said.isEmpty, "coins below the price: no notice")
+        XCTAssertTrue(check(rarePrice, at: now.addingTimeInterval(3600)), "coins crossed the price during the offer")
+        XCTAssertEqual(said.count, 1); XCTAssertTrue(said[0].hasPrefix("A rare Deep Sea Blue is at the Jelly Spring"), said[0])
+        XCTAssertFalse(check(rarePrice * 3, at: now.addingTimeInterval(7200)), "no repeat for the same offer")
+        XCTAssertEqual(said.count, 1)
+    }
+
+    func testNoNoticeWhenFullOrCoveredOrBusy() throws {
+        let now = try rareEvening(); roster([0])
+        var said = 0
+        func check(coins: Int = 10_000, cover: Bool = false, tip: Bool = false, busy: Bool = false) -> Bool {
+            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: now, calendar: cal, defaults: d, post: { _ in said += 1 })
+        }
+        XCTAssertFalse(check(cover: true), "never over the loading cover")
+        XCTAssertFalse(check(tip: true), "never over a tutorial card")
+        XCTAssertFalse(check(busy: true), "never stacked on another message")
+        XCTAssertEqual(said, 0)
+        XCTAssertNil(RareOffers.noticeCandidate(coins: 10_000, home: 3, camp: JellyCamp.cap, now: now, calendar: cal, d), "home and Camp full")
+        XCTAssertEqual(RareOffers.noticeCandidate(coins: 10_000, home: 3, camp: 0, now: now, calendar: cal, d), 0, "Camp has room")
+        XCTAssertTrue(check()); XCTAssertEqual(said, 1, "and when nothing blocks it, it says it")
+    }
+}

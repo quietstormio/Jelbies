@@ -49,7 +49,7 @@ final class OpalSpringTests: XCTestCase {
             XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), listed, "\(id)")
             XCTAssertEqual(SpeciesInfo.of(id).isSpecial, listed, "\(id)")
             if listed {
-                XCTAssertEqual(AdoptionPrice.next(home: 1, special: true), 2000)
+                XCTAssertEqual(AdoptionPrice.next(home: 1, special: true, species: id), AdoptionPrice.special(for: id))
                 let c = AdoptionCenter.makeCandidates(mode: .more, species: id, dayKey: 800_001, home: [0])
                 XCTAssertTrue(c.allSatisfy { $0.variant == nil })
             }
@@ -67,13 +67,13 @@ final class OpalSpringTests: XCTestCase {
         XCTAssertFalse(SpeciesInfo.pages(includingSpecial: false).contains(opal))
         XCTAssertFalse(JellyRoster.defaultIDs.contains(opal))
         XCTAssertEqual(JellyRoster.characterCount, 4)
-        // the same price and rules as Teddy / Pearl / Panda: 2,000 whichever slot, at Camp too, nothing when both are full, never a rare colour
-        XCTAssertEqual(AdoptionPrice.special, 2000)
+        // the same rules as Teddy / Pearl / Panda (its price is the top tier, 4,000): the same whichever slot, at Camp too, nothing when both are full, never a rare colour
+        XCTAssertEqual(AdoptionPrice.special(for: opal), 4000)
         let sp = SpeciesInfo.of(opal).isSpecial
-        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp), 2000)
-        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp), 2000)
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp), 2000)
-        XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: sp))
+        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp, species: opal), 4000)
+        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp, species: opal), 4000)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp, species: opal), 4000)
+        XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: sp, species: opal))
         for d in 800_000..<800_100 {
             let c = AdoptionCenter.makeCandidates(mode: .more, species: opal, dayKey: d, home: [0])
             XCTAssertEqual(c.count, 3)

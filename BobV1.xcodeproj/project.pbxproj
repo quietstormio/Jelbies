@@ -55,9 +55,22 @@
 		CD9FC804307D6A00002EDC4A /* JelbiesWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JelbiesWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		CD9FC9A1307D6A00002EDC4A /* Exceptions for "BobV1" folder in "BobV1" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Store/JellySpring.storekit,
+			);
+			target = CD9FC707307D6915002EDC4A /* BobV1 */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		CD9FC70A307D6915002EDC4A /* BobV1 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CD9FC9A1307D6A00002EDC4A /* Exceptions for "BobV1" folder in "BobV1" target */,
+			);
 			path = BobV1;
 			sourceTree = "<group>";
 		};

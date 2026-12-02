@@ -134,15 +134,15 @@ final class CampFlowTests: XCTestCase {
         seed(d, home: [0, 1, 2], camp: [4])
         let wallet = DropsWallet(persists: false); wallet.add(10_000, silent: true)
         let price = AdoptionPrice.next(home: 3, camp: 1)
-        XCTAssertEqual(price, 800)
+        XCTAssertEqual(price, 600)
         XCTAssertTrue(SpringStates.townEnabled(home: 3, camp: 1), "the Town card is open")
         XCTAssertTrue(AdoptionCenter.pay(price!, wallet: wallet, defaults: d))
-        XCTAssertEqual(wallet.count, 10_000 - 800, "coins spent once")
+        XCTAssertEqual(wallet.count, 10_000 - 600, "coins spent once")
         let flow = StartFlow(); flow.phase = .adopt(.more)
         flow.bringHome(species: 0, name: "Spring Bob", traits: traits(0), defaults: d)
         XCTAssertEqual(JellyRoster.savedIDs(d), [0, 1, 2], "home untouched")
         XCTAssertEqual(JellyCamp.saved(d), [4, 100], "at Camp with a fresh id (Bob is at home, so 100)")
-        XCTAssertEqual(wallet.count, 9_200, "bringHome takes no coins")
+        XCTAssertEqual(wallet.count, 9_400, "bringHome takes no coins")
         XCTAssertEqual(flow.campNote, "Spring Bob is at Jelmiko Camp"); XCTAssertEqual(flow.campArrival, 100)
         XCTAssertFalse(GameCare.newcomerPending)
     }
@@ -160,7 +160,7 @@ final class CampFlowTests: XCTestCase {
         let d = suite(); seed(d, home: [0, 1], camp: [])
         let wallet = DropsWallet(persists: false); wallet.add(1000, silent: true)
         XCTAssertTrue(AdoptionCenter.pay(AdoptionPrice.next(home: 2, camp: 0)!, wallet: wallet, defaults: d))
-        XCTAssertEqual(wallet.count, 200)
+        XCTAssertEqual(wallet.count, 400)
         XCTAssertEqual(StartFlow.placeNew(species: 2, name: "Moss", variant: nil, traits: nil, first: false, d)?.destination, .home)
     }
 

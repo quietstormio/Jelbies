@@ -1,0 +1,152 @@
+{
+  "identifier": "BA5B1505",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "37B16B1A-D02D-46C7-82FD-4DF8448B4A27",
+      "localizations": [
+        {
+          "description": "Adopt Teddy from the Jelly Spring, free, for good.",
+          "displayName": "Teddy",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.teddy",
+      "referenceName": "Teddy",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "7A4A7CC2-B9E9-436B-B611-2115FF4A1D8E",
+      "localizations": [
+        {
+          "description": "Adopt Pearl from the Jelly Spring, free, for good.",
+          "displayName": "Pearl",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.pearl",
+      "referenceName": "Pearl",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "4684420E-70BB-44BC-9275-D8FCC925EAD5",
+      "localizations": [
+        {
+          "description": "Adopt Panda from the Jelly Spring, free, for good.",
+          "displayName": "Panda",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.panda",
+      "referenceName": "Panda",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "481A5800-4DA6-49DB-934B-18608126DBE0",
+      "localizations": [
+        {
+          "description": "Adopt Opal from the Jelly Spring, free, for good.",
+          "displayName": "Opal",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.opal",
+      "referenceName": "Opal",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "8C400EAA-8EC5-416D-A7A0-CBD7BCAC3E51",
+      "localizations": [
+        {
+          "description": "Adopt Moomoo from the Jelly Spring, free, for good.",
+          "displayName": "Moomoo",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.moo",
+      "referenceName": "Moomoo",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "1C6F5F14-8E3E-412D-BA8D-33CC074698EF",
+      "localizations": [
+        {
+          "description": "Adopt Goldie from the Jelly Spring, free, for good.",
+          "displayName": "Goldie",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.gold",
+      "referenceName": "Goldie",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "7275E72F-04AD-448E-8B61-F96B07ECF141",
+      "localizations": [
+        {
+          "description": "Adopt Stargazer from the Jelly Spring, free, for good.",
+          "displayName": "Stargazer",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.midnight",
+      "referenceName": "Stargazer",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "3C60E280-4DD9-4671-95EB-0CEC752BFCF5",
+      "localizations": [
+        {
+          "description": "Adopt Sugar Cloud from the Jelly Spring, free, for good.",
+          "displayName": "Sugar Cloud",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.cotton-candy",
+      "referenceName": "Sugar Cloud",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "9568D2B7-4DD3-4CEB-9541-B48D73842ED9",
+      "localizations": [
+        {
+          "description": "Every special Jelmiko at the Jelly Spring, for good.",
+          "displayName": "All 8 Specials",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.bundle",
+      "referenceName": "All 8 Specials",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

@@ -111,7 +111,9 @@ nonisolated enum JellyVariantBook {
 
     /// Three slots for the pick page, left to right: the classic colour, a slight tone of it (Soft or Deep) and a third slot that is the rare mutation only on a rare day
     /// (`offer`); otherwise the three are classic / Soft / Deep, all the species' own colour, so no two slots match. Species 0...3 only; anything else is [nil, nil, nil].
-    static func shades(species: Int, dayKey: Int, owned: Int) -> [JellyVariant?] {
+    static func shades(species: Int, dayKey: Int, owned: Int) -> [JellyVariant?] { shades(species: species, dayKey: dayKey, owned: owned, rare: offer(species: species, dayKey: dayKey)) }
+    /// The same with the rare slot decided by the caller (`RareOffers`: a rare colour stays on offer for a full 24 hours from the first sighting, across midnight).
+    static func shades(species: Int, dayKey: Int, owned: Int, rare: JellyVariant?) -> [JellyVariant?] {
         guard (0...3).contains(species) else { return [nil, nil, nil] }
         var r = ParkRandom(VariantTuning.seed ^ 0x5AD3 &+ UInt64(bitPattern: Int64(dayKey)) &* 0x9E37_79B9 &+ UInt64(species) &* 0x1F3D &+ UInt64(max(owned, 0)) &* 0x7B1)
         _ = r.next()
@@ -121,7 +123,7 @@ nonisolated enum JellyVariantBook {
             return JellyVariant(title: soft ? "Soft" : "Deep", flesh: tone(p.flesh, t), deep: tone(p.fleshDeep, t), rare: false)
         }
         let first = r.next() % 2 == 0
-        if let d = offer(species: species, dayKey: dayKey) { return [nil, shade(first), d] }
+        if let d = rare { return [nil, shade(first), d] }
         return [nil, shade(true), shade(false)]
     }
 }

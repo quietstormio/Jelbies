@@ -9,14 +9,14 @@ Seven characters are in the game, all on Bob's locked base body (two more, Tiger
 | Character | Colour | Signature | How you get it |
 |---|---|---|---|
 | **Bob** | Blue | None | Free first Jelmiko, or adopt |
-| **Pip** | Yellow | Pointed tail plus rounded orange spikes down the back | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
-| **Moss** | Green | Two jiggly antennas | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
-| **Lavender** | Purple | Wings | Free first Jelmiko, or adopt (500 / 800 JellyCoins) |
+| **Pip** | Yellow | Pointed tail plus rounded orange spikes down the back | Free first Jelmiko, or adopt (600 JellyCoins) |
+| **Moss** | Green | Two jiggly antennas | Free first Jelmiko, or adopt (600 JellyCoins) |
+| **Lavender** | Purple | Wings | Free first Jelmiko, or adopt (600 JellyCoins) |
 | **Teddy** | Light brown, cream belly | Round bear ears + pom tail | Jelly Spring, 2,000 JellyCoins |
 | **Pearl** | White | Wings | Jelly Spring, 2,000 JellyCoins |
 | **Panda** | Black and white | Black ears, eye patches, limbs, saddle and pom tail | Jelly Spring, 2,000 JellyCoins |
 
-- Prices live in `AdoptionPrice` (`Start/StartFlow.swift`): second adoption 500, third 800, +300 for a rare daily colour (never on a special); specials (`AdoptionPrice.special`) cost 2,000 whichever slot they fill.
+- Prices live in `AdoptionPrice` (`Start/StartFlow.swift`): every adoption after the free first costs a flat 600 (`AdoptionPrice.original`), +300 for a rare daily colour (never on a special); specials (`AdoptionPrice.special`) cost 2,000 / 3,000 / 4,000 by tier (3,000 Moomoo, Sugar Cloud; 4,000 Opal, Goldie, Stargazer; `AdoptionPrice.special(for:)`) whichever slot they fill.
 - Teddy, Pearl and Panda are "adopt more only": the first Jelmiko is always one of the four starters (the free welcome gift), and a special is offered only once one Jelmiko is already home and the room is not full.
 - The older sections below were written while Teddy, Panda and Pearl were look-only; where they say "not yet offered" or "unlock TBD", this section is current.
 
@@ -37,7 +37,7 @@ Character 4, light brown with a lighter cream belly, signature = two round bear 
 
 ### Panda (look phase 2026-11-03; now sold in the Jelly Spring, see the table above)
 
-Character 6 (`JellyRoster.pandaID`), a soft warm-white body with black markings. Signature = black round bear ears + black eye patches + black arms and feet + a black shoulder saddle (over the shoulders and across the back into the arms; the chest and tummy stay white) + a black puffy pom tail. Same in-body ears and pom as Teddy (`JellyFeature.ears`, `Melon/TeddyBean.swift`; the ear shape is unchanged). Like Teddy and Pearl it is NOT in the intro, the Jelly Spring picker, the starter roster, park visitors or any generator (no park colour matches its palette); it only spawns through `-NewGame bob,panda`, `-SetRoster panda` or `-ForceSpecies panda`. Unlock: Jelly Spring, 2,000 JellyCoins. The markings are shader masks on the body plus a second charcoal draw of the ears / pom / walking limb pieces (`Melon/PandaMarks.h`, body modes 51 / 52, in the matte, bath and jersey shaders; look in `Features/PandaLook.swift`). Voice: shares Lavender's (see SOUND_STYLE.md); the widget / Siri intents show it as Lavender, like Teddy and Pearl (`WidgetBridge.colorName` clamps to 4 colours).
+Character 6 (`JellyRoster.pandaID`), a soft warm-white body with black markings. Signature = black round bear ears + black eye patches + black arms and feet + a black shoulder saddle (over the shoulders and across the back into the arms; the chest and tummy stay white) + a black puffy pom tail. Same in-body ears and pom as Teddy (`JellyFeature.ears`, `Melon/TeddyBean.swift`; the ear shape is unchanged). Like Teddy and Pearl it is NOT in the intro, the Jelly Spring picker, the starter roster, park visitors or any generator (no park colour matches its palette); it only spawns through `-NewGame bob,panda`, `-SetRoster panda` or `-ForceSpecies panda`. Unlock: Jelly Spring, 2,000 JellyCoins (Pearl 4,000). The markings are shader masks on the body plus a second charcoal draw of the ears / pom / walking limb pieces (`Melon/PandaMarks.h`, body modes 51 / 52, in the matte, bath and jersey shaders; look in `Features/PandaLook.swift`). Voice: shares Lavender's (see SOUND_STYLE.md); the widget / Siri intents show it as Lavender, like Teddy and Pearl (`WidgetBridge.colorName` clamps to 4 colours).
 
 ### Tiger and Berry (look phase 2026-11-16; NOT offered anywhere yet)
 
@@ -123,7 +123,7 @@ How the roster is meant to fill once there is a start-of-game flow. Nothing of t
 - **Max 3 at a time.** The room, the dining places, the race lanes and the widget are all sized for three.
 - **New players start with only Bob (blue).** Pip, Moss and Lavender are met in the game (rivals on the Jelly Circuit, entrants in the Jelly Show) before they can be adopted.
 - **Earn Drops in competitions to adopt Pip, Moss and Lavender.** Drops are earn-only (no purchase). Adoption is bought like a trick page, from the store or an "Adopt" card on the roster.
-- **Prices: 500 / 800 JellyCoins** for the second and third adoption (+300 for a rare Jelly Spring colour, so at most 1,100; the first Jelmiko is free). Rationale: a race pays 250–1500 for first place and the show pays the same, so 500 is about two Puddle wins, well above the dearest trick page (55) and the biggest decor piece (90), so a new Jelmiko feels like the biggest thing you can earn without becoming a grind. Escalating prices let the roster fill over weeks rather than one evening and keep the third adoption as a long-term goal. The order is the player's choice; Lavender need not be last.
+- **Prices: 600 JellyCoins** flat for every adoption after the first (+300 for a rare Jelly Spring colour, so at most 900; the first Jelmiko is free). Rationale: a race pays 250–1500 for first place and the show pays the same, so 500 is about two Puddle wins, well above the dearest trick page (55) and the biggest decor piece (90), so a new Jelmiko feels like the biggest thing you can earn without becoming a grind. Escalating prices let the roster fill over weeks rather than one evening and keep the third adoption as a long-term goal. The order is the player's choice; Lavender need not be last.
 - When the third Jelmiko is adopted the room is full; swapping or re-homing is out of scope for now (one roster, no outings).
 
 ## Shipping in v1

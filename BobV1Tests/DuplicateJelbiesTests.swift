@@ -265,8 +265,8 @@ final class DuplicateJelbiesTests: XCTestCase {
         XCTAssertEqual(roster, [0, 100, 1])
         XCTAssertEqual(roster.map(JellyRoster.species), [0, 0, 1])
         XCTAssertNil(AdoptionPrice.next(home: roster.count), "the 4th is refused")
-        XCTAssertEqual(AdoptionPrice.next(home: 2), 800)
-        XCTAssertEqual(AdoptionPrice.next(home: 1), 500)
+        XCTAssertEqual(AdoptionPrice.next(home: 2), 600)
+        XCTAssertEqual(AdoptionPrice.next(home: 1), 600)
         // the Spring's offer (own colour, or the rare mutation) is one of the pick page's three shades for every species, the ones at home included; the free first gift is classic for all three
         let day = JellyVariantBook.dayKey()
         for s in 0...3 {

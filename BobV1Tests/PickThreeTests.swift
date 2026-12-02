@@ -77,8 +77,8 @@ final class PickThreeTests: XCTestCase {
     }
 
     func testOnlyTheRareCandidateCostsMore() {
-        XCTAssertEqual(AdoptionPrice.next(home: 1, rare: true), AdoptionPrice.second + AdoptionPrice.rareSurcharge)
-        XCTAssertEqual(AdoptionPrice.next(home: 1, rare: false), AdoptionPrice.second)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, rare: true), AdoptionPrice.original + AdoptionPrice.rareSurcharge)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, rare: false), AdoptionPrice.original)
         XCTAssertEqual(AdoptionPrice.next(home: 1, special: true), AdoptionPrice.special)
         for d in 800_000..<800_400 {
             let c = AdoptionCenter.makeCandidates(mode: .more, species: 0, dayKey: d, home: [1])

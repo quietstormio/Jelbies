@@ -65,7 +65,7 @@ final class PuddleGoldenTests: XCTestCase {
                 XCTAssertEqual(sim.course.tier, .puddle)
             }
         }
-        XCTAssertEqual(RaceTuning.drops(place: 1), 265); XCTAssertEqual(RaceTuning.drops(place: 2), 145); XCTAssertEqual(RaceTuning.drops(place: 3), 80)
+        XCTAssertEqual(RaceTuning.drops(place: 1), 305); XCTAssertEqual(RaceTuning.drops(place: 2), 165); XCTAssertEqual(RaceTuning.drops(place: 3), 90)
         XCTAssertEqual(RaceCourse.puddle.timeout, RaceTuning.timeout)
         XCTAssertEqual(RaceCourse.puddle.stragglerGrace, 2 * RaceTuning.finishGrace, "the Puddle's straggler window is the pre-course 10 s")
         for t in [CourseTier.ripple, .splash, .wave] { XCTAssertGreaterThan(RaceCourse.course(t).stragglerGrace, 2 * RaceTuning.finishGrace, "\(t): a longer course waits longer for a slow starter") }
@@ -337,11 +337,11 @@ final class CourseModelTests: XCTestCase {
 @MainActor
 final class CourseProgressionTests: XCTestCase {
     func testPrizesRisePerTier() {
-        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .puddle) }, [265, 145, 80])
-        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .ripple) }, [370, 200, 105])
-        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .splash) }, [525, 290, 160])
-        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .wave) }, [630, 345, 190])
-        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .tsunami) }, [790, 440, 235])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .puddle) }, [305, 165, 90])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .ripple) }, [425, 230, 120])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .splash) }, [605, 335, 185])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .wave) }, [725, 395, 220])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .tsunami) }, [910, 505, 270])
         for p in 1...3 { for t in CourseTier.allCases.dropFirst() { XCTAssertGreaterThan(RaceTuning.drops(place: p, tier: t), RaceTuning.drops(place: p, tier: t.below!)) } }
         XCTAssertEqual(RaceTuning.drops(place: 7, tier: .wave), 190)
         XCTAssertEqual(CourseTier.allCases.map(\.className), ["Starter", "Rookie", "Pro", "Champion", "Legend"])
@@ -407,11 +407,11 @@ final class CourseProgressionTests: XCTestCase {
         f.courseTier = .wave
         run(f)
         XCTAssertEqual(f.progress.record(.puddle).wins, 1, "Wave was locked: the race ran on the Puddle")
-        XCTAssertEqual(w.count, 265, "paid the Puddle's prize")
+        XCTAssertEqual(w.count, 305, "paid the Puddle's prize")
         XCTAssertEqual(f.unlockedNow, .ripple, "and opened the Ripple")
         f.courseTier = .ripple
         run(f)
-        XCTAssertEqual(f.progress.record(.ripple).wins, 1); XCTAssertEqual(w.count, 265 + 370, "the Ripple pays 370 for a win")
+        XCTAssertEqual(f.progress.record(.ripple).wins, 1); XCTAssertEqual(w.count, 305 + 425, "the Ripple pays 425 for a win")
         XCTAssertEqual(f.unlockedNow, .splash)
         run(f, course: .splash)
         XCTAssertEqual(w.count, 250 + 350 + 500); XCTAssertEqual(f.unlockedNow, .wave)
