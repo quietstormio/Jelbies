@@ -31,7 +31,7 @@ struct SignatureDrive: Equatable {
 enum SignatureKind: Int { case bob, tail, wings, daisy, ears }
 
 extension BlobBrain {
-    static let emoteKinds: Set<IdleKind> = [.hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish]
+    static let emoteKinds: Set<IdleKind> = [.hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag]
 
     /// Which flourish this Jelbie has: his feature if it is out, else the plain proud jiggle.
     var signatureKind: SignatureKind {
@@ -55,6 +55,7 @@ extension BlobBrain {
         idleState.steps = 0; idleState.hop = 0; idleState.jackA = 0
         sig = SignatureDrive()
         if kind == .signatureFlourish { idleState.reps = signatureKind.rawValue; sig.active = true }
+        if kind == .tailWag { guard hasTailToPlay else { return false }; idleState.reps = SignatureKind.tail.rawValue; sig.active = true }          // (Pip's plain tail wag: no turn goal below, so he stays facing as he is)
         idleState.goalYaw = emoteTurnGoal(kind) ?? yaw
         idleState.phase = emoteTurnGoal(kind) == nil ? 1 : 0          // (0 = turning first)
         if idleState.phase == 1 { emoteLaunch(kind) }
@@ -78,7 +79,7 @@ extension BlobBrain {
 
     private func emoteLaunch(_ kind: IdleKind) {
         idleState.phaseT = 0
-        if kind == .signatureFlourish { idleState.t = 0 }
+        if kind == .signatureFlourish || kind == .tailWag { idleState.t = 0 }
     }
 
     /// After the spin antic: sometimes the chase ends woozy. True = the wobble took over (the caller must not finish).
@@ -270,6 +271,7 @@ extension BlobBrain {
         switch kind {
         case .tail:
             tailPlay.lift = 9 * env          // the wag itself is in tailPlayTick (wagDeg x env)
+            if idleState.kind == .tailWag { twist = -0.7 * smooth01(t / 0.45) * (1 - smooth01((t - (total - 0.6)) / 0.5)) * a; roll += 0.03 * env * sinf(2 * .pi * 4.6 * t) * a; squash *= 1 - 0.015 * env * a }          // (the plain tail wag: his body turns a little from the hips, feet and heading unchanged, so the tail shows from the front, plus a happy hip shake)
         case .wings:
             // a quick flutter that swells three times
             let swell = 0.45 + 0.55 * powf(sinf(.pi * 1.25 * t), 2)

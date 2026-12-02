@@ -83,6 +83,7 @@ enum IdleKind: String, CaseIterable, Sendable {
     case dizzyWobble   // a woozy circular sway with dazed eyes, then a shake-off wiggle (also follows the spin antic now and then)
     case politeBow     // a sweet bow: forward ~0.35 rad, a slight head dip, a hold, then up
     case bellyDrum     // pats the belly with both stubby arms alternately, the body jiggling with each pat
+    case tailWag             // Pip's "Tail wag": stays put, faces the way he faces, wags the tail quickly for ~2.5 s with a happy face, then rests (no turn, no spin)
     case signatureFlourish   // the species' own: Pip wags the tail, wings flutter, Moss spins the daisy, Teddy wiggles ears + pom, Bob a proud jiggle
     // Play mode (2026-11-02, g-playtoss): BlobBrain+PlayToss.swift
     case tossHeader    // a hop on the spot, the ball meets the crown at the top
@@ -304,7 +305,7 @@ extension BlobBrain {
     var idleActivity: Activity {
         switch idleState.kind {
         case .run, .stumble, .zoomies, .decorKick, .soccerKick, .tossBump: return .walking
-        case .shake, .jacks, .slide, .scoot, .bounce, .tail, .flop, .skipHop, .hopscotch, .legSpin, .joy, .giggle, .startle, .flapHop, .tailThump, .hiccup, .dizzyWobble, .bellyDrum, .signatureFlourish, .tossHeader, .sing, .hula, .superSpring, .corkscrew, .oneLegSpin, .moonwalk, .backBounce, .headstand: return .playing
+        case .shake, .jacks, .slide, .scoot, .bounce, .tail, .flop, .skipHop, .hopscotch, .legSpin, .joy, .giggle, .startle, .flapHop, .tailThump, .hiccup, .dizzyWobble, .bellyDrum, .signatureFlourish, .tailWag, .tossHeader, .sing, .hula, .superSpring, .corkscrew, .oneLegSpin, .moonwalk, .backBounce, .headstand: return .playing
         case .trot: return .walking
         default: return .lookingAround
         }
@@ -726,7 +727,7 @@ extension BlobBrain {
         case .sigh, .hmph:
             idleBegin(kind)
             script = .idle; activity = .lookingAround
-        case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish:
+        case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag:
             return emoteBegin(kind, sim)
         case .tossHeader: return tossHeaderStart(sim)
         case .tossBump: return tossBumpStart(sim, stand: here, dir: SIMD2(0, 1))
@@ -809,7 +810,7 @@ extension BlobBrain {
         case .hmph: runHmph(sim, skinner, dt)
         case .tailThump: runTailThump(sim, skinner, dt)
         case .tailHug: runTailHug(sim, skinner, dt)
-        case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish: runEmote(sim, skinner, dt)
+        case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag: runEmote(sim, skinner, dt)
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn: runEmote2(sim, skinner, dt)
         case .sing: runSing(sim, skinner, dt)
         case .hula: runHula(sim, skinner, dt)

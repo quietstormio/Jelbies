@@ -23,6 +23,14 @@ final class SpringArmUITests: XCTestCase {
         if skip.waitForExistence(timeout: 2) { skip.tap() }
         let next = app.buttons["Next Jelmiko"], prev = app.buttons["Previous Jelmiko"]
         XCTAssertTrue(next.waitForExistence(timeout: 60))
+        if mode == "tailwag" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
+            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let tab = app.buttons["Tricks"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
+            let row = app.buttons["Play Tail wag"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
+            sleep(2)
+            for _ in 0..<3 { row.tap(); sleep(5) }
+            app.terminate(); return
+        }
         var marks = ""
         func mark(_ s: String) { marks += String(format: "%.3f %@\n", Date().timeIntervalSince1970, s); try? marks.write(toFile: "\(out)/marks.txt", atomically: true, encoding: .utf8) }
         func shot(_ n: String) { try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) }
