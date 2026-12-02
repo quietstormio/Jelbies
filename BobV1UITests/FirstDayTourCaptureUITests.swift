@@ -31,7 +31,7 @@ final class FirstDayTourCaptureUITests: XCTestCase {
         shot(app, "00_picker", dir)
         app.buttons["adopt-meet"].tap()
         sleep(3)
-        let pick = app.buttons["This one!"]
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 10))
         pick.tap()
         let bring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bring'")).firstMatch

@@ -368,11 +368,13 @@ struct AdoptionCenter: View {
         let stageS: CGFloat = compact ? su : 1
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
         let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252          // the naming card is snug: prompt, field, idea chips
-        let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
-        let ctaY: CGFloat = compact ? cardY + cardH + 6 : padNaming ? cardY + cardH + 16 : 862
+        let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
+        let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
         return ZStack(alignment: .topLeading) {
-            stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
+            stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
             topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
@@ -387,6 +389,8 @@ struct AdoptionCenter: View {
     /// The naming card's design height (prompt, field, the "Ideas:" row) and its keyboard-up compact height.
     /// The pick page's card: the species card plus two lines under the jars saying why they matter.
     private static let pickCardH: CGFloat = 168          // (title, line, one row of two tiles; the jars stay on Profile > Condition)
+    /// Where the pedestal under the three ends inside the stage block (design units); the pick card sits 20 below it.
+    private static let pickStageBottom: CGFloat = 378
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
 
     private func landscapeLayout(_ size: CGSize) -> some View {
@@ -394,7 +398,7 @@ struct AdoptionCenter: View {
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX), cap)
+        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? (mode == .more ? 172 : 150) + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
         let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
@@ -420,7 +424,7 @@ struct AdoptionCenter: View {
                     .frame(width: 440 * uc, height: compactH * uc, alignment: .top)
                 } else {
                     let headH: CGFloat = mode == .more ? 172 : 150, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
-                    let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
+                    let colH: CGFloat = naming || step == .pick ? headH + cardH + ctaH + gap * 2 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
                     VStack(spacing: gap) {
                         headerBlock.frame(width: 440, height: headH, alignment: .top)
                         sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
@@ -848,7 +852,6 @@ struct AdoptionCenter: View {
                 bundleChip.frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
             } else if row {
                 rowBands(proj, u: u, chips: chips)
-                hintPill.offset(x: 220 - 105, y: 571 - 130 - 15)
             }
         }
         .frame(width: 440, height: 470, alignment: .topLeading)
@@ -886,7 +889,7 @@ struct AdoptionCenter: View {
                 let x1: CGFloat = i == 2 ? 430 : (xs[i] + xs[i + 1]) / 2
                 let y0 = dy(p.top.y - 0.03)
                 let chipTop = dy(p.foot.y) + 14
-                let chipH = min(hitMin(u), max(26, 420 - chipTop))          // (the hint pill starts at 426: the chips never reach it)
+                let chipH = min(hitMin(u), max(26, 420 - chipTop))
                 let gap = min(i > 0 ? xs[i] - xs[i - 1] : .infinity, i < 2 ? xs[i + 1] - xs[i] : .infinity)
                 let chipW = min(90, gap * 0.9)
                 let sel = picked == i
@@ -918,13 +921,6 @@ struct AdoptionCenter: View {
                 .accessibilityIdentifier("adopt-cand-\(i)")
             }
         }
-    }
-
-    private var hintPill: some View {
-        Text("Tap one to meet them").font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).frame(width: 210, height: 30)
-            .background(Capsule().fill(Color.white.opacity(0.58)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5))
-            .accessibilityHidden(true)
     }
 
     private var orbit: some Gesture {
@@ -1271,8 +1267,8 @@ struct AdoptionCenter: View {
             switch pickState {
             case .price(let p):
                 if owns { HStack(spacing: 8) { Image(systemName: "checkmark.seal.fill"); Text("Yours \u{00B7} Adopt free") } }
-                else { HStack(spacing: 8) { Text("This one!"); JellyCoinIcon(size: 28); Text(p.coinText) } }
-            default: Text(SpringStates.pickText(pickState))
+                else { HStack(spacing: 8) { Text(SpringStates.pickText(.free, title: pickedTitle)); JellyCoinIcon(size: 28); Text(p.coinText) } }
+            default: Text(SpringStates.pickText(pickState, title: pickedTitle))
             }
         }
     }
@@ -1305,6 +1301,8 @@ struct AdoptionCenter: View {
         if let n = b.note { t += ". \(n)" }
         return t
     }
+    /// The picked Jelmiko's personality title ("Cuddly"), for the button.
+    private var pickedTitle: String? { pickedCand?.traits.personality.title }
     /// The pick page's button state (SpringStates has the table).
     private var pickState: SpringStates.Pick {
         SpringStates.pick(first: mode == .first, hasPick: pickedCand != nil, home: home.count, camp: camp.count, wallet: wallet.count, price: price)

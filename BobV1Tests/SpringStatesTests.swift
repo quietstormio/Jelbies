@@ -22,7 +22,7 @@ final class SpringStatesTests: XCTestCase {
         XCTAssertTrue(SpringStates.townEnabled(home: 2, camp: 0)); XCTAssertEqual(SpringStates.townSub(home: 2, camp: 0), "2/3 at home")
         XCTAssertFalse(SpringStates.goesToCamp(home: 2, camp: 0))
         XCTAssertEqual(pick(first: true, home: 0, camp: 0, wallet: 0), .free)
-        XCTAssertEqual(SpringStates.pickText(.free), "This one!")
+        XCTAssertEqual(SpringStates.pickText(.free, title: "Cuddly"), "Choose Cuddly")
     }
     func testHomeFullCampHasRoomSendsTheNewOneToCamp() {
         for camp in [0, 3, JellyCamp.cap - 1] {

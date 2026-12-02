@@ -93,7 +93,7 @@ final class TutorialUITests: XCTestCase {
         let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick your'")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 60)); sleep(2); centre(pick).tap(); note("picked")
         sleep(2)
-        let this = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'This one!'")).firstMatch
+        let this = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch
         XCTAssertTrue(this.waitForExistence(timeout: 20)); centre(this).tap()
         let bring = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bring'")).firstMatch
         XCTAssertTrue(bring.waitForExistence(timeout: 20)); sleep(2); centre(bring).tap(); note("brought home"); roomT0 = Date()
