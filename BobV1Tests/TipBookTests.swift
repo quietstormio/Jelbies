@@ -19,6 +19,32 @@ final class TipBookTests: XCTestCase {
         return (b, d, { d.removePersistentDomain(forName: n) })
     }
 
+    func testStylesCardShowsOnceOnTheProfileAfterTheTrophiesCardAndOpeningTheSheetRetiresIt() {
+        let (b, d, done) = make(); defer { done() }
+        b.landscapePhone = { false }
+        b.screenOpened("trophies"); b.screenOpened("styles")
+        b.request("trophies"); b.request("styles"); b.tick()
+        XCTAssertEqual(b.current, "trophies", "asked for first: one card at a time")
+        b.dismiss(); t0 += 2; b.tick()
+        XCTAssertEqual(b.current, "styles")
+        XCTAssertEqual(TipBook.card("styles")?.title, "Jelly Show styles")
+        b.dismiss(); t0 += 2; b.request("styles"); b.tick()
+        XCTAssertNil(b.current, "never again after Got it")
+        b.resetFlags(); b.request("styles"); b.tick()
+        XCTAssertEqual(b.current, "styles", "Show tips again brings it back")
+        b.dismiss(); b.resetFlags(); b.markSeen("styles"); b.request("styles")
+        XCTAssertTrue(b.queue.isEmpty, "opening the styles sheet by itself retires the card")
+    }
+
+    func testStylesCardStandsOnTheStylesRowWithItsPointerOnTheRow() {
+        let card = TipBook.card("styles")!
+        TipWindowHost.stylesFrame = CGRect(x: 16, y: 700, width: 361, height: 44)
+        let (place, pointer) = TipOverlay.standing(card, place: TipPlace.of("styles"), size: CGSize(width: 393, height: 852), w: 340, landscape: false)
+        XCTAssertEqual(place.offset, 852 - 700 + 14, "the card's bottom is 14 pt above the row")
+        XCTAssertEqual(pointer ?? 0, 196.5 - 26.5, accuracy: 0.01, "the pointer is under the row's middle")
+        TipWindowHost.stylesFrame = .zero
+    }
+
     func testRequestTwiceIsOneCardAndTheFlagIsWrittenWhenItAppears() {
         let (b, d, done) = make(); defer { done() }
         b.screenOpened("feed")
