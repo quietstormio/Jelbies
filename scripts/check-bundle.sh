@@ -10,7 +10,7 @@ app="${1:?usage: check-bundle.sh path/to/BobV1.app}"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 [ -d "$app" ] || { echo "FAIL: $app is not a directory"; exit 1; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-git -C "$root" ls-files BobV1 | grep -vE '\.(swift|metal|h)$' | grep -v '\.xcassets/' | sed 's|.*/||' | LC_ALL=C sort -u >"$tmp/expected"
+git -C "$root" ls-files BobV1 | grep -vE '\.(swift|metal|h|storekit)$' | grep -v '\.xcassets/' | sed 's|.*/||' | LC_ALL=C sort -u >"$tmp/expected"
 (cd "$app" && find . -maxdepth 1 -type f | sed 's|^\./||') | LC_ALL=C sort -u >"$tmp/have"
 LC_ALL=C comm -23 "$tmp/expected" "$tmp/have" >"$tmp/missing"
 problems=()
