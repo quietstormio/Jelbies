@@ -16,14 +16,14 @@ nonisolated enum SpringProducts {
     static let slugs: [Int: String] = [4: "teddy", 5: "pearl", 6: "panda", 12: "opal", 13: "moo", 10: "gold", 18: "midnight", 19: "cotton-candy"]
 
     /// The launch specials in the Spring's page order.
-    static var species: [Int] { SpeciesInfo.special }
+    static var species: [Int] { SpeciesInfo.special.filter { slugs[$0] != nil } }          // (the looks that are coins only have no product)
     static func productID(for species: Int) -> String? { slugs[species].map { prefix + $0 } }
     static var allIDs: [String] { species.compactMap(productID(for:)) + [bundleID] }
     static func species(forProductID id: String) -> Int? { slugs.first { prefix + $0.value == id }?.key }
 
     /// The species an entitled product id set unlocks: each species' own product, or every launch special when the bundle is in.
     static func ownedSpecies(entitled ids: Set<String>) -> Set<Int> {
-        if ids.contains(bundleID) { return Set(SpeciesInfo.special) }
+        if ids.contains(bundleID) { return Set(species) }
         return Set(ids.compactMap(species(forProductID:)))
     }
     /// Stored form (UserDefaults cache): sorted product ids.

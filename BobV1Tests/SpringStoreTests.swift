@@ -33,7 +33,8 @@ final class SpringStoreTests: XCTestCase {
     // MARK: ids
 
     func testSlugTableCoversExactlyTheLaunchSpecials() {
-        XCTAssertEqual(Set(SpringProducts.slugs.keys), SpeciesInfo.launchSpecials)
+        XCTAssertEqual(Set(SpringProducts.slugs.keys), SpeciesInfo.storeSpecials)
+        XCTAssertTrue(SpeciesInfo.storeSpecials.isSubset(of: SpeciesInfo.launchSpecials))
         XCTAssertEqual(SpringProducts.allIDs.count, 9)
         XCTAssertEqual(Set(SpringProducts.allIDs).count, 9)
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.teddyID), "io.mgsllc.BobV1.special.teddy")
@@ -92,10 +93,10 @@ final class SpringStoreTests: XCTestCase {
         let store = freshStore(); await store.loadProducts()
         let out = await store.buyBundle()
         XCTAssertEqual(out, .success)
-        XCTAssertEqual(store.owned, SpeciesInfo.launchSpecials)
+        XCTAssertEqual(store.owned, SpeciesInfo.storeSpecials)
         XCTAssertTrue(store.ownsAll); XCTAssertEqual(store.ownedCount, 8)
         let wiped = freshStore(); await wiped.refreshEntitlements()
-        XCTAssertEqual(wiped.owned, SpeciesInfo.launchSpecials)
+        XCTAssertEqual(wiped.owned, SpeciesInfo.storeSpecials)
     }
 
     func testNoDoubleCharge() async throws {

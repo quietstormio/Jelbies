@@ -282,6 +282,10 @@ final class BlobBrain {
     var commanded = false
     /// Voice v1: a trick to start on the next tick (the brain owns the skinner, so GameCare only queues it; see `startCommanded`).
     var commandedIdle: IdleKind?
+    /// The Jelly Spring's Tricks tab: a tapped move that runs at once, cutting in on whatever he is doing (BlobBrain+PreviewMove.swift).
+    var previewMoveReq: PreviewMove?
+    /// Where he stood when the first tapped move began: a move that travels (the flutter hop, the bounce) is walked back here when it ends.
+    var previewMark: SIMD2<Float>?
     /// The best-friends hug's request / walk / hearts (BlobBrain+BestHug.swift).
     var bestHug = BestHugState()
     /// The dizzy spin trick: the commanded spin (`.tail`) ends in the dizzy wobble every time (BlobBrain+Antics.swift `tailNext`), instead of the usual 35 %.
@@ -803,6 +807,7 @@ final class BlobBrain {
         if interruptScript { interruptScript = false; if case .none = script {} else { abortScript(sim, skinner) } }
         if let r = tossStandReq { tossStandReq = nil; if idleState.kind == nil { if case .none = script {} else { abortScript(sim, skinner) }; tossBumpStart(sim, skinner, stand: r.stand, dir: r.dir, header: true) } }          // (beach-aim-r1: BlobBrain+PlayToss.swift)
         if blinkRequested { blinkRequested = false; skinner.blinkNow() }
+        if let r = previewMoveReq { previewMoveReq = nil; runPreviewMove(r, sim, skinner) }
         if let k = commandedIdle { commandedIdle = nil; startCommanded(k, sim, skinner) }
         if commandedFlip { commandedFlip = false; startCommandedFlip(sim, skinner) }
         if let d = commandedDecor { commandedDecor = nil; startCommandedDecor(d.kind, only: d.only, sim, skinner) }

@@ -17,12 +17,22 @@ final class AdoptionPriceTiersTests: XCTestCase {
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap))
     }
 
+    func testTheThirteenLaterLooksHaveCoinPrices() {
+        let top = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
+        let mid = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID, JellyRoster.lemonLimeID,
+                   JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
+        for s in top { XCTAssertEqual(AdoptionPrice.special(for: s), 4000, "\(s)") }
+        for s in mid { XCTAssertEqual(AdoptionPrice.special(for: s), 3000, "\(s)") }
+        XCTAssertEqual(Set(top + mid), SpeciesInfo.launchSpecials.subtracting(SpeciesInfo.storeSpecials))
+        for s in top + mid { XCTAssertNil(SpringProducts.productID(for: s), "no StoreKit product for \(s)") }
+    }
+
     func testEachSpecialTier() {
         let tiers: [(coins: Int, species: [Int])] = [
             (2000, [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.pearlID]),
             (3000, [JellyRoster.mooID, JellyRoster.cottonCandyID]),
             (4000, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID])]
-        XCTAssertEqual(Set(tiers.flatMap(\.species)), SpeciesInfo.launchSpecials, "the three tiers cover exactly the eight launch specials")
+        XCTAssertEqual(Set(tiers.flatMap(\.species)), SpeciesInfo.storeSpecials, "the three tiers cover exactly the eight specials with a StoreKit product")
         for t in tiers {
             for s in t.species {
                 XCTAssertEqual(AdoptionPrice.special(for: s), t.coins)

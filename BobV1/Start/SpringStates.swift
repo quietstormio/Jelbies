@@ -53,6 +53,27 @@ nonisolated enum SpringStates {
         }
     }
 
+    /// The species page's button: the price in the button before any tap, and the one line that matters (nothing at all when there is room at home and nothing is missing).
+    struct SpeciesButton: Equatable {
+        enum Price: Equatable { case free, yours, coins(Int) }
+        var price: Price?          // nil: nowhere to put it
+        var note: String?
+        var dim: Bool              // the price is out of reach
+    }
+    /// `coins` = `AdoptionPrice.next` for this page (nil = home and Camp are full); `money` = the App Store price text when it is loaded and not yet owned.
+    static func speciesButton(first: Bool, owned: Bool, coins: Int?, wallet: Int, home: Int, camp: Int, money: String?) -> SpeciesButton {
+        if first { return SpeciesButton(price: .free, note: nil, dim: false) }
+        if bothFull(home: home, camp: camp) || coins == nil { return SpeciesButton(price: nil, note: "Home and Camp are full", dim: false) }
+        let toCamp = goesToCamp(home: home, camp: camp) ? "Goes to Camp" : nil
+        if owned { return SpeciesButton(price: .yours, note: toCamp, dim: false) }
+        let c = coins ?? 0
+        var notes: [String] = []
+        if c > wallet { notes.append("Need \((c - wallet).formatted(.number.grouping(.automatic))) more") }
+        if let toCamp { notes.append(toCamp) }
+        if let money { notes.append("or \(money)") }
+        return SpeciesButton(price: .coins(c), note: notes.isEmpty ? nil : notes.joined(separator: " \u{00B7} "), dim: c > wallet)
+    }
+
     /// What adopting costs in coins: a special the player owns (bought with money) is free whenever there is room (`coins` is nil when nowhere to put it); the coin prices themselves never change.
     static func adoptPrice(coins: Int?, owned: Bool) -> Int? { owned ? coins.map { _ in 0 } : coins }
 
