@@ -123,50 +123,57 @@ nonisolated enum EarsDanceTwo {
     }
     /// How many dances rotate (ears-dance3-r1): 0 the two-step, 1 this one, 2 `EarsDanceThree`.
     static let dances = 3
-    /// Which dance (0 = the two-step, 1 = this one, 2 = the arms-and-spin dance) step `k` is: the session's first dance for the first `blockSteps` steps from `origin` (and before it), then they go round 0, 1, 2, 0 ...
-    static func dance(k: Int, origin: Int, first: Int, blockSteps: Int) -> Int {
-        let rel = k - origin
-        let block = rel < 0 ? 0 : rel / blockSteps
-        return (first + block) % dances
+    /// Which dance (0 = the two-step, 1 = this one, 2 = the turning dance) step `k` is, and how many steps into it: the session's first dance for its first run of steps from `origin` (and before it), then they go round 0, 1, 2, 0 ...
+    /// The two-steps run `blockSteps` steps; dance 3 runs its whole cycle (`EarsDanceThree.cycle` steps, ears-turn3-r2) and never hands over while it is facing away.
+    static func slot(k: Int, origin: Int, first: Int, blockSteps: Int) -> (dance: Int, offset: Int) {
+        var rel = k - origin
+        if rel < 0 { return (first, 0) }
+        let len = [blockSteps, blockSteps, EarsDanceThree.cycle]
+        rel %= len.reduce(0, +)
+        var d = first
+        while rel >= len[d] { rel -= len[d]; d = (d + 1) % dances }
+        return (d, rel)
     }
+    static func dance(k: Int, origin: Int, first: Int, blockSteps: Int) -> Int { slot(k: k, origin: origin, first: first, blockSteps: blockSteps).dance }
     /// A switch every 16 beats: in steps (a fast song steps every second beat).
     static func blockSteps(every: Int) -> Int { max(8, 16 / max(every, 1)) }
 }
 
-/// ears-dance3-r1: the THIRD dance, an eight-count phrase: counts 0-4 are the two-step (right out, close, left out, close, then the right foot steps in to the mark; the same small steps, `EarsDance.shift`,
-/// the same foot lift) with big arm movement on every count; counts 5, 6 and 7 are three separate 120 degree turns in place, one on each of three consecutive steps (ears-turn3-r1): each is the brain's
-/// exact eased pivot (feet together under him, starting as that count's foot would lift and done as it plants, a short settle before the next), and the third leaves him facing the camera again.
-/// No hop, no step wider than the two-step's. Count 4 brings the body to its mark, so the turns happen where the phrase began.
+/// ears-dance3-r1 / ears-turn3-r2: the THIRD dance, a 32-count cycle of four eight-count segments. Segments 0-2 are little two-steps (counts 0-6 of the segment: right out, close, left out, close, right out, close, then
+/// in to the mark) in the body's own frame at a smaller shift, then count 7 is one 120 degree turn in place (the brain's eased exact pivot, feet together, on the "together" beat). After the third turn he faces the
+/// camera again; segment 3 is the full two-step facing front with the big arm moves and claps. No hop, no step wider than the two-step's. The rotation holds the whole cycle (`EarsDanceTwo.slot`).
 nonisolated enum EarsDanceThree {
-    static let counts = 8
-    /// The first count that is a turn; every count from here on is one 120 degree pivot.
-    static let firstTurn = 5
+    static let segments = 4, perSegment = 8
+    static let cycle = segments * perSegment
     static let turn: Float = 2 * .pi / 3
-    static func count(_ k: Int, origin: Int) -> Int { (((k - origin) % counts) + counts) % counts }
-    /// Counts 0-4 as a foot step (the two-step's own spec; count 4 closes in to the mark with the feet together). Counts 5-7 are the turns: no foot step.
+    /// The two-step's shift is scaled by this while he faces away (the steps are in his own frame, so the feet stay square under him).
+    static let turnedShift: Float = 0.6
+    static func segment(_ c: Int) -> Int { c / perSegment }
+    static func isTurn(_ c: Int) -> Bool { segment(c) < 3 && c % perSegment == perSegment - 1 }
+    /// The heading (against the camera) the segment is danced at.
+    static func heading(segment s: Int) -> Float { wrapAngle(Float(s) * turn) }
+    /// Counts of the cycle as a foot step; nil on the three turn counts. `yaw` = heading against the camera, `off` = the body's offset from its mark in its own frame.
     static func spec(count c: Int, off: SIMD2<Float>, yaw: Float, shift: Float = EarsDance.shift) -> (spec: DanceStepSpec, apart: Bool)? {
-        guard c < firstTurn else { return nil }
-        var (s, apart) = EarsTwoStep.spec(phase: c % 4, off: off, yaw: yaw, shift: shift)
-        if c == 4 { s.rootD.x = 0 - off.x; s.lean = 0; apart = false }
+        if isTurn(c) { return nil }
+        let seg = segment(c), r = c % perSegment
+        if seg == 3 { return EarsTwoStep.spec(phase: r % 4, off: off, yaw: yaw, shift: shift) }
+        var (s, apart) = EarsTwoStep.spec(phase: r % 4, off: off, yaw: yaw, shift: shift * turnedShift)
+        if r == 6 { s.rootD = SIMD2(-off.x, -off.y); s.lean = 0; apart = false }          // (in to the mark, feet together, for the turn)
+        s.dyaw = max(-0.5, min(0.5, wrapAngle(heading(segment: seg) - yaw) * 0.35))          // (hold the segment's heading)
         return (s, apart)
     }
-    /// The turn of count `c` (radians, positive = the spin's way round) for a heading `yaw` against the camera: 120 degrees, the last one whatever is left to face the camera (so nothing ever accumulates).
-    static func turnAngle(count c: Int, yaw: Float) -> Float {
-        guard c == counts - 1 else { return turn }
-        var r = (-yaw).truncatingRemainder(dividingBy: 2 * .pi)
-        if r < 0 { r += 2 * .pi }
-        return r < 1 ? turn : r          // (square already: a turn was missed in a late frame; still a clear pivot, the next phrase squares it up)
-    }
+    /// The turn of count `c` (radians, positive = the spin's way round) from a heading `yaw` against the camera: 120 degrees plus whatever the heading is off its segment's, so the third ends exactly square to the camera.
+    static func turnAngle(count c: Int, yaw: Float) -> Float { turn + wrapAngle(heading(segment: segment(c)) - yaw) }
     /// The arms of a count (elevation / sweep per arm, index 0 = the arm drawn on the screen's left, 1 = the right; and the outward nudge): on a step out the arm on the side the body
     /// steps toward is thrown up and the other one drops; on a close both come together in front (a clap); on a turn both are up.
     typealias Arms = (el: [Float], sa: [Float], out: Float)
     static let up: Float = 1.15, low: Float = -0.15
     static func arms(count c: Int) -> Arms {
-        switch c {
-        case 0, 4: return ([low, up], [0.10, 0.10], 0.08)          // right out: the right arm up, the left one down
-        case 2: return ([up, low], [0.10, 0.10], 0.08)             // left out
-        case 1, 3: return ([0.30, 0.30], [1.15, 1.15], 0.03)       // together: a clap in front
-        default: return ([1.0, 1.0], [0.10, 0.10], 0.07)           // the turns
+        if isTurn(c) { return ([1.0, 1.0], [0.10, 0.10], 0.07) }
+        switch (c % perSegment) % 4 {
+        case 0: return ([low, up], [0.10, 0.10], 0.08)          // right out: the right arm up, the left one down
+        case 2: return ([up, low], [0.10, 0.10], 0.08)          // left out
+        default: return ([0.30, 0.30], [1.15, 1.15], 0.03)      // together: a clap in front
         }
     }
     /// A turn begins when its count's foot would have lifted and is over `margin` s before the next count's foot lifts, and only `fill` of that long (the rest is the settle): seconds it may take from `now` (clock units).
@@ -388,12 +395,7 @@ final class EarsReactor {
                 if case .spin = b.script { continue }
                 if b.danceDrive != nil || b.feet.active { continue }          // (the feet are closing up first)
                 faceWatch[k] = nil
-                switch b.script { case .none, .stepInPlace: break; default: continue }
-                var r = wrapAngle(b.faceCameraYaw() - b.yaw); if r < 0 { r += 2 * .pi }
-                guard r > 0.1, r < 2 * .pi - 0.1 else { continue }
-                b.spinTurn = r; b.spinRate = max(5, r / 0.6); b.spinExact = true
-                b.startSpin(sim: j.sim)
-                spinWatch[k] = b
+                _ = turnToFront(j)
             }
         }
         if let t = whistleComeAt, now >= t {
@@ -495,7 +497,8 @@ final class EarsReactor {
         let off = rotXZ(b.position - sr.mark, -b.yaw)          // (the body's own frame: + x is the screen's right while he faces the camera)
         if originK == nil { originK = ((k + 3) / 4) * 4 }          // (every dancer shares the origin: the first full block starts on a multiple of four steps)
         let origin = originK ?? 0, yaw = wrapAngle(b.yaw - b.faceCameraYaw())
-        var which = EarsDanceTwo.dance(k: k, origin: origin, first: firstDance, blockSteps: EarsDanceTwo.blockSteps(every: every))
+        let slot = EarsDanceTwo.slot(k: k, origin: origin, first: firstDance, blockSteps: EarsDanceTwo.blockSteps(every: every))
+        var which = slot.dance
         if which == 2, k < origin { which = 0 }          // (dance 3 as the session's first: the two-step until the first full phrase begins, so a spin never starts out of the blue)
         var c3 = 0
         let spec: DanceStepSpec, apart: Bool
@@ -503,7 +506,7 @@ final class EarsReactor {
         case 0: let t = EarsTwoStep.spec(phase: EarsTwoStep.phase(k), off: off, yaw: yaw); spec = t.spec; apart = t.apart
         case 1: let t = EarsDanceTwo.spec(count: EarsDanceTwo.count(k, origin: origin), off: off, yaw: yaw); spec = t.spec; apart = t.apart
         default:
-            c3 = EarsDanceThree.count(k, origin: origin)
+            c3 = slot.offset
             guard let t = EarsDanceThree.spec(count: c3, off: off, yaw: yaw) else {
                 // counts 5-7: one 120 degree turn each, started where that count's foot would have lifted and over just before the next count's foot lifts
                 guard !b.feet.active, !b.gait.isBusy else { return }
@@ -549,6 +552,22 @@ final class EarsReactor {
         if b.danceDrive == nil { b.armDirW = 0; b.armDirOut = 0; b.armWalkWant = 0 }
     }
 
+    /// ears-turn3-r2: a dancer who is left facing away (a hard stop or the music's end between the dance 3 turns) is turned the rest of the way round to the camera by the dance's own eased pivot (feet together under him),
+    /// never by the brain's stepped turn (its planted foot drags). Only with his feet down and no other script. True if the turn was started.
+    @discardableResult
+    private func turnToFront(_ j: Jelly) -> Bool {
+        let b = j.brain
+        if b.feet.active { return false }
+        switch b.script { case .none, .stepInPlace: break; default: return false }
+        var r = wrapAngle(b.faceCameraYaw() - b.yaw); if r < 0 { r += 2 * .pi }
+        guard r > 0.1, r < 2 * .pi - 0.1 else { return false }
+        b.danceDrive = nil
+        b.spinTurn = r; b.spinRate = max(5, r / 0.6); b.spinExact = true
+        b.startSpin(sim: j.sim)
+        spinWatch[ObjectIdentifier(b)] = b
+        return true
+    }
+
     /// The steps are over (the music stopped, the beat went, a lock): the step in the air lands, a foot left out to the side is brought in beside the other (the stance's own width), then the stepping
     /// script ends. He is standing on two feet under his belly when this is done.
     private func closeStance(_ j: Jelly, _ sr: inout Stepper) {
@@ -562,6 +581,7 @@ final class EarsReactor {
             return
         }
         sr.apart = false; sr.k = nil
+        if faceWatch[ObjectIdentifier(b)] != nil, turnToFront(j) { faceWatch[ObjectIdentifier(b)] = nil; return }
         stopSteps(b)
     }
 
@@ -599,7 +619,9 @@ final class EarsReactor {
         for j in jellies {
             let b = j.brain
             // feet out to the side (or a step in the air): finish it and close up after the dance (`closing`, ticked below); otherwise the stepping script just ends
-            if b.danceDrive != nil, b.ears.dancing, let sr = steppers[j.id], sr.apart || b.feet.active { closing[j.id] = (j, { var c = sr; c.blocked = 0; return c }()) } else { stopSteps(b) }
+            // (ears-turn3-r2: facing away: the stepping script is held until the feet are down, then the turn to the front is the dance's own pivot, not the brain's stepped turn)
+            let facingAway = faceWatch[ObjectIdentifier(b)] != nil && abs(wrapAngle(b.faceCameraYaw() - b.yaw)) > 0.1
+            if b.danceDrive != nil, b.ears.dancing, let sr = steppers[j.id], sr.apart || b.feet.active || facingAway { closing[j.id] = (j, { var c = sr; c.blocked = 0; return c }()) } else { stopSteps(b) }
             b.gait.hopApex = 0.10; b.gait.hopDuration = 0.26; b.ears.dancing = false
             // (a dance spin that is under way finishes its turn first, `spinWatch` puts the numbers back after it)
             if spinWatch[ObjectIdentifier(b)] != nil, case .spin = b.script {} else { b.spinExact = false; b.spinTurn = 0; b.spinRate = 5.5; spinWatch[ObjectIdentifier(b)] = nil }

@@ -89,9 +89,12 @@ final class EarsDanceTwoTests: XCTestCase {
         // 16 steps a block on a normal song, 8 on a fast one (16 beats either way)
         XCTAssertEqual(EarsDanceTwo.blockSteps(every: 1), 16); XCTAssertEqual(EarsDanceTwo.blockSteps(every: 2), 8)
         for first in 0..<3 {          // (ears-dance3-r1: three dances go round)
-            for k in 100..<164 {
-                let d = EarsDanceTwo.dance(k: k, origin: 100, first: first, blockSteps: 16)
-                XCTAssertEqual(d, (first + (k - 100) / 16) % 3, "k=\(k)")
+            // (ears-turn3-r2: the two-steps run 16 steps, dance 3 its whole 32-step cycle; the rotation never hands over mid-cycle)
+            var expect: [Int] = [], d = first
+            while expect.count < 200 { expect += [Int](repeating: d, count: d == 2 ? EarsDanceThree.cycle : 16); d = (d + 1) % 3 }
+            for k in 100..<300 {
+                XCTAssertEqual(EarsDanceTwo.dance(k: k, origin: 100, first: first, blockSteps: 16), expect[k - 100], "k=\(k)")
+                if expect[k - 100] == 2 { XCTAssertEqual(EarsDanceTwo.slot(k: k, origin: 100, first: first, blockSteps: 16).offset, expect[0...(k - 100)].reversed().prefix { $0 == 2 }.count - 1, "k=\(k)") }
             }
             XCTAssertEqual(EarsDanceTwo.dance(k: 97, origin: 100, first: first, blockSteps: 16), first, "before the origin: the first dance")
         }
@@ -126,7 +129,7 @@ final class EarsDanceTwoTests: XCTestCase {
             var plants = [[Double]](repeating: [], count: count), prev = [Bool](repeating: false, count: count)
             var drift: Float = 0
             let beat = 60.0 / Double(bpm)
-            feed(room, bpm: bpm, anchor: anchor, seconds: beat * 70) {
+            feed(room, bpm: bpm, anchor: anchor, seconds: beat * (beat < EarsDance.fastBeat ? 130 : 70)) {          // (a fast song steps every second beat, and dance 3 holds its 32-step cycle: more beats)
                 self.watchPlants(room, into: &plants, prev: &prev)
                 for (i, r) in room.rigs.enumerated() { drift = max(drift, simd_distance(GameCare.floorPos(r.brain, r.sim), start[i])) }
             }
@@ -155,7 +158,7 @@ final class EarsDanceTwoTests: XCTestCase {
             for i in 1..<seq.count where seq[i].value != seq[i - 1].value { changes.append(seq[i].key) }
             XCTAssertGreaterThanOrEqual(changes.count, 2, "\(tag) it switched: \(changes)")
             let block = EarsDanceTwo.blockSteps(every: beat < EarsDance.fastBeat ? 2 : 1)
-            for (a, b) in zip(changes, changes.dropFirst()) { XCTAssertEqual(b - a, block, "\(tag) a switch every 16 beats (\(block) steps): \(changes)") }
+            for (a, b) in zip(changes, changes.dropFirst()) { XCTAssertTrue(b - a == block || b - a == EarsDanceThree.cycle, "\(tag) a switch every 16 beats (\(block) steps), dance 3 holds its \(EarsDanceThree.cycle)-step cycle: \(changes)") }
             for c in changes { XCTAssertEqual(c % 4, 0, "\(tag) switch on a phrase boundary: \(c)") }
             room.handle(.musicStopped)
             room.run(EarsDance.tail + 1.2)
