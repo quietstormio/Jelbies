@@ -17,16 +17,15 @@ enum ConditionGuide {
     /// The Glow 0...5 as a word: 0 none, 1 to 3 a little, 4 to 5 full.
     static func glowWord(of5 n: Int) -> String { n <= 0 ? "none" : n <= 3 ? "a little" : "full" }
     static func glowWord(_ glow: Float) -> String { glowWord(of5: ShowUI.glowOf5(glow)) }
-    /// The small tag over a jar for today's theme: the main style "Today", the second one "Helps today".
-    static func todayTag(_ t: WearTag, theme: ShowTheme?) -> String? {
-        guard let theme else { return nil }
-        return t == theme.main ? "Today" : t == theme.friend ? "Helps today" : nil
-    }
+    /// True for the two jars of today's theme (the main style and its friend): they are tinted gold, the rest dimmed.
+    static func isTodays(_ t: WearTag, theme: ShowTheme?) -> Bool { theme.map { t == $0.main || t == $0.friend } ?? false }
+    /// "Today's show: Bunny Picnic — Cute and Sweet count most"
+    static func todayLine(_ theme: ShowTheme) -> String { "Today's show: \(theme.title) — \(theme.main.title) and \(theme.friend.title) count most" }
     /// "Sweet foods and drinks fill this jar."
     static func styleLine(_ key: ConditionKey) -> String { "\(key.title) foods and drinks fill this jar." }
     static func rivalsLine(_ rank: ShowRank) -> String { "Fill past the gold line to keep up with the \(rank.title) rivals." }
-    static func jarLabel(_ tag: WearTag, number: Int, today: String?, grew: Bool) -> String {
-        "\(tag.title) \(number)\(today.map { ", \($0)" } ?? "")\(grew ? ", just grew" : ""), double tap for foods that fill it"
+    static func jarLabel(_ tag: WearTag, number: Int, today: Bool, grew: Bool) -> String {
+        "\(tag.title) \(number)\(today ? ", counts most today" : "")\(grew ? ", just grew" : ""), double tap for foods that fill it"
     }
 
     // MARK: foods that fill a jar

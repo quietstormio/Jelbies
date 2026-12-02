@@ -1124,8 +1124,8 @@ struct ConditionScreen: View {
                 ForEach(Array(WearTag.jarOrder.enumerated()), id: \.offset) { i, t in
                     let v = levels[i]
                     let gain = meal?.gains[t.condition.rawValue] ?? 0
-                    let today = ConditionGuide.todayTag(t, theme: theme)
-                    let quiet = theme != nil && today == nil
+                    let today = ConditionGuide.isTodays(t, theme: theme)
+                    let quiet = theme != nil && !today
                     Button { AudioHub.shared.uiTap(); jarOpen = t } label: {
                         JellyJar(tag: t, level: grown ? v : max(0, v - gain), previous: max(0, v - gain), grew: gain > 0.004 && grown, target: target?.level, targetTag: i == last ? target?.rank.title : nil, dim: quiet ? 0.6 : 1, number: ShowUI.pts(v))
                     }
@@ -1139,14 +1139,11 @@ struct ConditionScreen: View {
             .frame(height: compact ? 125 : 320)
             HStack(alignment: .top, spacing: 8) {
                 ForEach(WearTag.jarOrder, id: \.rawValue) { t in
-                    let today = ConditionGuide.todayTag(t, theme: theme)
+                    let today = ConditionGuide.isTodays(t, theme: theme)
                     VStack(spacing: 3) {
                         Text(t.title).font(SK.font(13, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7).frame(maxWidth: .infinity, minHeight: 28).background(Capsule().fill(ShowUI.tag(t)))
-                        Text(today ?? " ").font(SK.font(11, .black)).foregroundStyle(ShowUI.brownGold).jLine(1, scale: 0.6)
-                            .padding(.horizontal, today == nil ? 0 : 6).padding(.vertical, 1).background(Capsule().fill(today == nil ? Color.clear : ShowUI.gold))
-                            .accessibilityHidden(true)
                     }
-                    .opacity(theme != nil && today == nil ? 0.6 : 1)
+                    .opacity(theme != nil && !today ? 0.6 : 1)
                 }
             }
             if !compact || sheetMode { glowBlock(p) }
@@ -1164,25 +1161,22 @@ struct ConditionScreen: View {
         let theme: ShowTheme? = ShowSchedule.theme(dayKey: GameCare.showDay)
         let last = WearTag.jarOrder.count - 1
         return VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                Text("\(care.rosterName(who))'s jelly jars").font(SK.font(17, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
-                Spacer(minLength: 0)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(care.rosterName(who))'s jelly jars").font(SK.font(17, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
+                    if let theme { Text(ConditionGuide.todayLine(theme)).font(SK.font(12, .bold)).foregroundStyle(SK.muted).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if let meal { fedChip(meal) }
             }
+            .padding(.bottom, 4)
             HStack(alignment: .top, spacing: 6) {
                 ForEach(Array(WearTag.jarOrder.enumerated()), id: \.offset) { i, t in
                     let v = levels[i]
                     let gain = meal?.gains[t.condition.rawValue] ?? 0
-                    let today = ConditionGuide.todayTag(t, theme: theme)
-                    let quiet = theme != nil && today == nil
+                    let today = ConditionGuide.isTodays(t, theme: theme)
+                    let quiet = theme != nil && !today
                     VStack(spacing: 8) {
-                        ZStack {
-                            Text("W\nW").font(SK.font(11, .black)).hidden()          // (two lines of room in every column, so the jars line up whichever tag wraps)
-                            Text(today ?? " ").font(SK.font(11, .black)).foregroundStyle(ShowUI.brownGold).jLine(2, scale: 0.7).multilineTextAlignment(.center)
-                        }
-                            .frame(maxWidth: .infinity).padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(today == nil ? Color.clear : ShowUI.gold))
-                            .accessibilityHidden(true)
                         Button { AudioHub.shared.uiTap(); jarOpen = t } label: {
                             JellyJar(tag: t, level: grown ? v : max(0, v - gain), previous: max(0, v - gain), grew: gain > 0.004 && grown, target: target?.level, targetTag: i == last ? target?.rank.title : nil, dim: 1, number: ShowUI.pts(v), plate: false)
                                 .frame(height: compact ? 96 : dts >= .xxLarge ? 160 : 210)
@@ -1200,7 +1194,7 @@ struct ConditionScreen: View {
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 3).padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(today == nil ? Color.clear : ShowUI.gold.opacity(0.16)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(today == nil ? Color.clear : ShowUI.gold.opacity(0.7), lineWidth: 2)))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(!today ? Color.clear : ShowUI.gold.opacity(0.16)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(!today ? Color.clear : ShowUI.gold.opacity(0.7), lineWidth: 2)))
                     .opacity(quiet ? 0.7 : 1)
                 }
             }
