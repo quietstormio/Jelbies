@@ -709,6 +709,8 @@ final class BlobBrain {
     /// The spin's turn rate (rad/s) and whether it stops exactly at one full turn: 5.5 / false = the play spin; Music Ears sets both for a spin of a whole number of beats.
     var spinRate: Float = 5.5
     var spinExact = false
+    /// ears-turn3-r1: with `spinExact`, a turn of this many radians (0 = the one full turn) eased in and out (a clear pivot on the beat, a settle at the end).
+    var spinTurn: Float = 0
 
     // MARK: requests
 
@@ -1774,11 +1776,15 @@ final class BlobBrain {
             feetDrive = false; feetInit = false; feet.reset(); stepLive = false
             let rate: Float = spinRate
             // (ears-dance-r5: `spinExact` turns exactly one full turn in 2 pi / rate and ends at once, so the Music Ears spin lands on its beat and faces front; off = the play spin as it was)
-            if !spinExact || t < 2 * .pi / rate { yaw = wrapAngle(yaw + (spinExact ? min(rate * dt, max(0, 2 * .pi - rate * t)) : rate * dt)) }          // (ears-dance3-r1: the exact spin's last step is clamped, so it turns exactly 2 pi, not up to one tick more)
-            let u = min(1, t / (2 * .pi / rate))
+            let total: Float = spinExact && spinTurn > 0 ? spinTurn : 2 * .pi, dur = total / rate
+            if spinExact && spinTurn > 0 {          // (ears-turn3-r1: a pivot of `spinTurn` radians, eased in and out, exactly that far)
+                func ease(_ x: Float) -> Float { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }
+                yaw = wrapAngle(yaw + total * (ease((t + dt) / dur) - ease(t / dur)))
+            } else if !spinExact || t < dur { yaw = wrapAngle(yaw + (spinExact ? min(rate * dt, max(0, 2 * .pi - rate * t)) : rate * dt)) }          // (ears-dance3-r1: the exact spin's last step is clamped, so it turns exactly 2 pi, not up to one tick more)
+            let u = min(1, t / dur)
             squash = 1 - 0.05 * sinf(.pi * u) ; lift = 0
             script = .spin(t: t + dt)
-            if t > 2 * .pi / rate + (spinExact ? 0 : 0.1) { finishScript(sim, after: false) }
+            if t > dur + (spinExact ? 0 : 0.1) { finishScript(sim, after: false) }
 
         case .wave(let t, let side, let then):
             poseOn = true
