@@ -210,6 +210,58 @@ final class ShowStressTests: XCTestCase {
         }
     }
 
+    // MARK: 1b. the tuning targets (fast subset; also the pinned assertions)
+
+    struct Target { var name: String; var c: Cell; var lo: Double; var hi: Double }
+    static func tc(_ r: ShowRank, _ o: Outfit, bath: Bool = true, jar: Float = 0.25, dance: Float = 0.7, first: Bool = false) -> Cell {
+        Cell(rank: r, outfit: o, bath: bath, jar: jar, dance: dance, first: first)
+    }
+    static let targets: [Target] = [
+        Target(name: "Puddle undressed", c: tc(.puddle, .none), lo: 0.15, hi: 0.30),
+        Target(name: "Puddle undressed FIRST", c: tc(.puddle, .none, first: true), lo: 0, hi: 0.45),
+        Target(name: "Puddle 1 hat", c: tc(.puddle, .oneItem), lo: 0.45, hi: 0.65),
+        Target(name: "Puddle full theme", c: tc(.puddle, .fullMain), lo: 0.85, hi: 1),
+        Target(name: "Puddle full theme FIRST", c: tc(.puddle, .fullMain, first: true), lo: 0.95, hi: 1),
+        Target(name: "Puddle off-theme", c: tc(.puddle, .offTheme), lo: 0.30, hi: 0.50),
+        Target(name: "Puddle full dirty dance .5", c: tc(.puddle, .fullMain, bath: false, dance: 0.5), lo: 0, hi: 0.40),
+        Target(name: "Pond fed undressed", c: tc(.pond, .none, jar: 0.8), lo: 0, hi: 0.15),
+        Target(name: "Pond fed full", c: tc(.pond, .fullMain, jar: 0.8), lo: 0.70, hi: 0.85),
+        Target(name: "Lagoon fed full dance .95", c: tc(.lagoon, .fullMain, jar: 0.8, dance: 0.95), lo: 0.80, hi: 1),
+        Target(name: "Ocean fed full dance .95", c: tc(.ocean, .fullMain, jar: 0.8, dance: 0.95), lo: 0.10, hi: 0.30),
+        Target(name: "Ocean untrained", c: tc(.ocean, .none, bath: false, jar: 0.25, dance: 0.5), lo: 0, hi: 0.05),
+    ]
+
+    func testShowTuningTargets() throws {
+        var bad: [String] = [], lines: [String] = []
+        defer { if let f = ProcessInfo.processInfo.environment["SCRATCH_FILE"] { try? lines.joined(separator: "\n").write(toFile: f, atomically: true, encoding: .utf8) } }
+        for t in Self.targets {
+            var wins = 0
+            for i in 0..<Self.dayCount { if Self.playShow(t.c, day: i).0.playerPlace == 1 { wins += 1 } }
+            let rate = Double(wins) / Double(Self.dayCount)
+            let ok = rate >= t.lo - 0.03 && rate <= t.hi + 0.03          // 400 seeded days: a few points of tolerance
+            let line = String(format: "STUNE %@ %@: %.1f%% (target %.0f-%.0f%%)", ok ? "ok " : "OUT", t.name, rate * 100, t.lo * 100, t.hi * 100)
+            Swift.print(line); lines.append(line)
+            if !ok { bad.append(t.name) }
+        }
+        XCTAssertTrue(bad.isEmpty, "outside target: \(bad)")
+    }
+
+    /// The lobby tip names the Look part with the most points left: a full outfit never gets "wear more".
+    func testLobbyLookTipNamesTheTrulyWeakestPart() {
+        let theme = ShowSchedule.theme(dayKey: Self.dayKey(0))
+        var p = ShowPlayerInput(name: "T")
+        for t in WearTag.allCases { p.condition[t] = 0.25 }
+        p.glow = 1; p.dirt = 0
+        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look is lowest. \(theme.main.title) food helps.", "full outfit + clean + empty jars: the jar is what is left")
+        for t in WearTag.allCases { p.condition[t] = 0.9 }
+        p.glow = 0.2; p.dirt = 0.8
+        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look is lowest. A Clean adds Glow.")
+        p.glow = 1; p.dirt = 0
+        XCTAssertEqual(GameCare.lookTip(match: 0, p: p, theme: theme), "Look is lowest. Wear \(theme.main.title) things.")
+        XCTAssertEqual(ShowScoring.weakestLookPart((outfit: ShowTuning.lookOutfit, stats: 10, glow: ShowTuning.lookGlow)), .stats)
+        XCTAssertEqual(ShowTuning.lookOutfit + ShowTuning.lookStats + ShowTuning.lookGlow, 100)
+    }
+
     // MARK: 2. the catalogue audit
 
     func testCatalogueAudit() throws {

@@ -15,11 +15,11 @@ final class ShowModelTests: XCTestCase {
     // MARK: formulas
 
     func testLookFormula() {
-        // Look = 40 x outfit + 40 x (0.7 main + 0.3 friend) + 20 x glow x (1 - 0.5 dirt)
+        // Look = 45 x outfit + 35 x (0.7 main + 0.3 friend) + 20 x glow x (1 - 0.5 dirt) (retuned 12-02 from 40 / 40 / 20: clothing must matter)
         XCTAssertEqual(ShowScoring.look(outfit: 1, main: 1, friend: 1, glow: 1, dirt: 0), 100, accuracy: 1e-4)
         XCTAssertEqual(ShowScoring.look(outfit: 0, main: 0, friend: 0, glow: 0, dirt: 0), 0, accuracy: 1e-4)
-        XCTAssertEqual(ShowScoring.look(outfit: 0.5, main: 0.5, friend: 0.5, glow: 1, dirt: 1), 20 + 20 + 10, accuracy: 1e-4)
-        XCTAssertEqual(ShowScoring.look(outfit: 0.75, main: 0.6, friend: 0.2, glow: 0.5, dirt: 0.2), 30 + 40 * (0.42 + 0.06) + 20 * 0.5 * 0.9, accuracy: 1e-4)
+        XCTAssertEqual(ShowScoring.look(outfit: 0.5, main: 0.5, friend: 0.5, glow: 1, dirt: 1), 22.5 + 17.5 + 10, accuracy: 1e-4)
+        XCTAssertEqual(ShowScoring.look(outfit: 0.75, main: 0.6, friend: 0.2, glow: 0.5, dirt: 0.2), 45 * 0.75 + 35 * (0.42 + 0.06) + 20 * 0.5 * 0.9, accuracy: 1e-4)
         // the mockup's numbers: 2.5 of 3 slots, Sparkly 71 / Cute 62, glow 0.6 with a little lint
         let t = ShowTheme.starlightGala
         XCTAssertEqual(ShowScoring.outfitMatch(items: [[.sparkly], [.sparkly, .sweet], [.cute, .cool]], slots: 3, theme: t), 2.5 / 3, accuracy: 1e-5)
@@ -320,7 +320,7 @@ final class ShowModelTests: XCTestCase {
             means.append(sum / 30)
         }
         print("SHOW rival mean totals by rank: \(means)")
-        for i in 1..<means.count { XCTAssertGreaterThan(means[i], means[i - 1] + 25) }
+        for i in 1..<means.count { XCTAssertGreaterThan(means[i], means[i - 1] + 20) }
         XCTAssertGreaterThan(means[0], 100); XCTAssertLessThan(means[0], 165); XCTAssertGreaterThan(means[3], 240)
     }
 

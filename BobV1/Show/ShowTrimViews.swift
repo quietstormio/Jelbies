@@ -133,8 +133,11 @@ enum ShowShortTip {
         if worst.1 <= 0 { return ("Next time: try the next rank up!", false, "") }
         switch worst.0 {
         case .look:
-            if s.lookParts.glow < 12 && s.lookParts.outfit >= 24 { return ("Next time: a Clean before the Show", false, "") }
-            return ("Next time: wear \(theme.main.title) things", false, "")
+            switch ShowScoring.weakestLookPart(s.lookParts) {
+            case .glow: return ("Next time: a Clean before the Show", false, "")
+            case .stats: return ("Next time: feed \(theme.main.title) food", false, "")
+            case .outfit: return ("Next time: wear \(theme.main.title) things", false, "")
+            }
         case .dance: return ("Next time: tap right on the beat", false, "")
         default: return ("Next time: try a ", true, " trick")
         }
