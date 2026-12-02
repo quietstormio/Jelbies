@@ -89,6 +89,10 @@ final class StoreBook {
         /// outfit is an empty dictionary). Present only between that moment and the way back home; a launch that finds one puts it back and clears it (`restoreEveryday`).
         var showHome: [String: [String: String]]? = nil
         var showHomeAt: [String: Double]? = nil
+        /// show-flow-r1: the Jelmiko (character) being got ready while `showHome` is held, and each Jelmiko's last Show outfit ("<character>" -> slot -> look), put on again the next time
+        /// the lobby opens (only pieces still owned). Optional: an older save decodes without them.
+        var showWho: String? = nil
+        var lastShow: [String: [String: String]]? = nil
     }
     static let key = "StoreBook.v1"
 
@@ -429,15 +433,30 @@ final class StoreBook {
         guard saved.showHome == nil else { return }
         var home = saved.worn
         if home[wornKey(jelly)] == nil { home[wornKey(jelly)] = [:] }
-        saved.showHome = home; saved.showHomeAt = saved.wornAt ?? [:]
+        saved.showHome = home; saved.showHomeAt = saved.wornAt ?? [:]; saved.showWho = wornKey(jelly)
         save()
+    }
+    /// The lobby opens on `jelly`: his last Show outfit goes back on (owned pieces only), as a show outfit (the everyday one is remembered already and comes back on the way out).
+    /// Returns whether anything was put on. Does nothing when there is no last outfit.
+    @discardableResult
+    func prefillShowOutfit(_ jelly: Int) -> Bool {
+        guard saved.showHome != nil, let last = saved.lastShow?[wornKey(jelly)], !last.isEmpty else { return false }
+        let looks = last.values.compactMap(WearLook.init(rawValue:)).filter { ownsLook($0) }
+        guard !looks.isEmpty else { return false }
+        for s in WearSlot.allCases { takeOff(s, from: jelly) }
+        for l in looks { wear(l, on: jelly) }
+        return true
     }
     var hasEveryday: Bool { saved.showHome != nil }
     /// Puts the remembered everyday outfits back and forgets them (never twice). No-op when nothing is remembered.
     func restoreEveryday() {
         guard let home = saved.showHome else { return }
         let at = saved.showHomeAt ?? [:]
-        saved.showHome = nil; saved.showHomeAt = nil
+        if let who = saved.showWho {          // what he wore for the show (when it differs from home) is his last Show outfit
+            let now = saved.worn[who] ?? [:]
+            if now != (home[who] ?? [:]) { var l = saved.lastShow ?? [:]; l[who] = now; saved.lastShow = l }
+        }
+        saved.showHome = nil; saved.showHomeAt = nil; saved.showWho = nil
         for (k, o) in home { saved.worn[k] = o }
         saved.worn = saved.worn.filter { !$0.value.isEmpty || home[$0.key] != nil }
         saved.wornAt = at.isEmpty && saved.wornAt == nil ? nil : at

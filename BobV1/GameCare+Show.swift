@@ -885,7 +885,11 @@ nonisolated enum ShowCaptureArgs {
 
 extension GameCare {
     /// The player starts getting `id` ready (the Studio opened on him, or he was picked in it): his everyday outfit is remembered before the first change.
-    func showWardrobeReady(_ id: Int) { store.rememberEveryday(id) }
+    func showWardrobeReady(_ id: Int) {
+        let fresh = !store.hasEveryday
+        store.rememberEveryday(id)
+        if fresh { store.prefillShowOutfit(id) }          // show-flow-r1: no re-dressing chore: his last Show outfit is on when the lobby opens
+    }
     /// The Studio is left without a show (back, another Jelmiko picked, the Town closed): everyday outfits back on. While the contestant is on his way to the stage nothing moves.
     func showWardrobeLeaveLobby() {
         guard !showBook.wardrobeHeld else { return }

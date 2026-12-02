@@ -93,6 +93,8 @@ struct TownFlow: View {
     var adopt: () -> Void = { StartFlow.shared.openAdoption() }
     /// The screen the flow opened on: its back button leaves the flow (the Go out button opens the Town, so Track / Store go back to it).
     @State private var root: TownScreen
+    /// Where the Shop's back arrow goes when the Shop was opened from a lobby's own button (Dress up's "Go to the Shop"): there, not the Town or the room.
+    @State private var shopReturn: TownScreen?
 
     init(care: GameCare, screen: Binding<TownScreen?>, who: Int, cafe: @escaping () -> Void = {}, park: @escaping () -> Void = {}, groom: @escaping () -> Void = {}, feed: @escaping () -> Void = {}, drink: @escaping () -> Void = {}, goHome: @escaping () -> Void) {
         self.care = care; self._screen = screen; self._who = State(initialValue: who); self.goHome = goHome; self.cafe = cafe; self.park = park; self.groom = groom; self.feed = feed; self.drink = drink
@@ -116,9 +118,9 @@ struct TownFlow: View {
         ZStack {
             switch screen ?? .town {
             case .town: TownView(care: care, go: { screen = $0 }, cafe: chooseCafe, park: choosePark, groom: chooseGroom, adopt: adopt, camp: chooseCamp, home: goHome).tipScreen("town")
-            case .shop: ShopScreen(care: care, who: who, back: { up(.town) }, goHome: goHome).tipScreen("shop")
+            case .shop: ShopScreen(care: care, who: who, back: { if let r = shopReturn { shopReturn = nil; screen = r } else { up(.town) } }, goHome: goHome).tipScreen("shop")
             case .track: TrackPanel(care: care, who: $who, back: { up(.town) }, shop: { screen = .shop }, race: { goHome(); care.startRace(jelly: who) }).tipScreen("race")
-            case .studio: StudioScreen(care: care, who: $who, back: { up(.town) }, card: { screen = .condition }, show: { goHome(); care.startShow(jelly: who, rank: care.show.progress.chosen) }).tipScreen("show")
+            case .studio: StudioScreen(care: care, who: $who, back: { up(.town) }, card: { screen = .condition }, show: { goHome(); care.startShow(jelly: who, rank: care.show.progress.chosen) }, shop: { ShopTab.pending = .wear; shopReturn = .studio; screen = .shop }).tipScreen("show")
             // Back: from the close-up (focus) or from the room (roster card / name header: the flow's root is .condition) it leaves the flow and the room is as it was; from the Jelly Show lobby it goes back there.
             case .condition: ProfileScreen(care: care, who: $who, back: { if TownFlow.profileBackLeaves(focusActive: care.focus.isActive, root: root) { goHome() } else { up(.studio) } }, show: { screen = .studio }, bath: { goHome(); care.requestClean(jelly: who) }, feed: chooseFeed, drink: chooseDrink).tipScreen("trophies")
             case .volley: VolleyLobby(care: care, who: $who, back: { up(.town) }, park: choosePark, shop: { screen = .shop }, play: { t in goHome(); care.volley.book.chosen = t; care.startVolley(jelly: who, mode: .match(t)) }).tipScreen("volley")
@@ -127,7 +129,7 @@ struct TownFlow: View {
         }
         .transition(.opacity)
         .accessibilityAddTraits(.isModal)          // VoiceOver stays inside the Town: the HUD and the Jelbies behind it are not reachable
-        .showWardrobeGuard(care: care, screen: screen, who: who)          // show-wardrobe-r1: Dress up is a show outfit; the everyday one comes back on every way out
+        .showWardrobeGuard(care: care, screen: screen, who: who, holding: shopReturn != nil)          // show-wardrobe-r1: Dress up is a show outfit; the everyday one comes back on every way out
         .onAppear { HeadPortraitCache.shared.prewarm(care: care) }          // the stage is paused behind the Town: draw every lobby picture now (one at a time, see prewarm)
         .onDisappear { HeadPortraitCache.shared.cancelPrewarm() }
         .simultaneousGesture(TapGesture().onEnded { HeadPortraitCache.shared.cancelPrewarm() })          // a tap: the player is busy, no more hitches from the warm-up
@@ -998,11 +1000,13 @@ private struct ShowWardrobeGuard: ViewModifier {
     let care: GameCare
     let screen: TownScreen?
     let who: Int
+    /// The Shop was opened from Dress up: the show outfit stays on while the player shops (back returns to the lobby).
+    var holding = false
     func body(content: Content) -> some View {
         content
             .onAppear { if screen == .studio { care.showWardrobeReady(who) } }
             .onChange(of: screen) { _, now in
-                if now == .studio { care.showWardrobeReady(who) } else if now != .condition { care.showWardrobeLeaveLobby() }
+                if now == .studio { care.showWardrobeReady(who) } else if now != .condition, !(now == .shop && holding) { care.showWardrobeLeaveLobby() }
             }
             .onChange(of: who) { _, now in
                 care.showWardrobeLeaveLobby()
@@ -1012,5 +1016,5 @@ private struct ShowWardrobeGuard: ViewModifier {
     }
 }
 extension View {
-    func showWardrobeGuard(care: GameCare, screen: TownScreen?, who: Int) -> some View { modifier(ShowWardrobeGuard(care: care, screen: screen, who: who)) }
+    func showWardrobeGuard(care: GameCare, screen: TownScreen?, who: Int, holding: Bool = false) -> some View { modifier(ShowWardrobeGuard(care: care, screen: screen, who: who, holding: holding)) }
 }

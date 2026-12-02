@@ -33,6 +33,21 @@ enum ShopTab: String, CaseIterable, Identifiable {
     static var shown: [ShopTab] { allCases.filter { $0 != .furniture && !$0.items.isEmpty } }
 }
 
+/// The Jelly Show's theme in the Shop's Wear tab (the same source as the Studio lobby: ShowSchedule on GameCare.showDay).
+enum ShopShowTheme {
+    /// Today's theme; the Jelly Show runs every day, so there is always one.
+    static var today: ShowTheme { ShowSchedule.theme(dayKey: GameCare.showDay) }
+    /// The banner line: "Today's Jelly Show: Bunny Picnic - Cute + Sweet".
+    static func banner(_ t: ShowTheme) -> String { "Today\u{2019}s Jelly Show: \(t.title) \u{2014} \(t.main.title) + \(t.friend.title)" }
+    /// The badge for a wearable: the main tag is a full match, the friend tag half (the Show's own rule); nil for anything else.
+    static func badge(_ item: StoreItem, theme t: ShowTheme) -> (text: String, tag: WearTag, full: Bool)? {
+        guard let w = item.wear else { return nil }
+        if w.tags.contains(t.main) { return ("Show today", t.main, true) }
+        if w.tags.contains(t.friend) { return ("Show \u{00B7} half", t.friend, false) }
+        return nil
+    }
+}
+
 struct ShopScreen: View {
     let care: GameCare
     var who: Int
@@ -64,6 +79,18 @@ struct ShopScreen: View {
             if tab == .wear {
                 SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in ShopTab.wear.items.contains { $0.wear?.slot == s } }, idPrefix: "shop-slot-")
                     .padding(.horizontal, 16).padding(.top, 8)
+            }
+            if tab == .wear {
+                let t = ShopShowTheme.today
+                HStack(spacing: 8) {
+                    Image(systemName: "star.fill").font(.system(size: 12 * sc, weight: .black)).foregroundStyle(ShowUI.goldDeep)
+                    Text(ShopShowTheme.banner(t)).font(SK.font(13 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ShowUI.tag(t.main).opacity(0.35)))
+                .padding(.horizontal, 16).padding(.top, 8)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("shop-show-banner")
             }
             if tab == .food {          // what a power-up is and the favourite food rule, in one line (Store/FavouriteFood.swift)
                 Text(FavouriteFood.shopLine).font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
@@ -99,7 +126,7 @@ struct ShopScreen: View {
         .accessibilityIdentifier("shop-screen")
         .sheet(item: $selected) { item in
             ItemSheet(care: care, item: item, who: who, goHome: goHome, close: { selected = nil }, onBought: { msg in
-                if selected?.kind != .wallFrame { selected = ShopSelection.afterBuy(selected, bought: true) }          // (a bought frame keeps its sheet up: its next step, "Hang a picture", is on it)
+                if selected?.kind != .wallFrame, selected?.isWearable != true { selected = ShopSelection.afterBuy(selected, bought: true) }          // (a bought frame or wearable keeps its sheet up: its next step, "Hang a picture" / "Wear it", is on it)
                 GameMessageCenter.shared.post(msg, identifier: "shop-bought-toast")          // (the one message bar)
             })
                 .presentationDetents(wide || dts.isAccessibilitySize ? [.large] : [.height(560), .large])
@@ -178,6 +205,14 @@ struct ShopScreen: View {
                         }
                         Text(item.scope?.tag ?? "New trick").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(SK.mint.opacity(0.8)))
+                    }
+                }
+                else if item.isWearable, let b = ShopShowTheme.badge(item, theme: ShopShowTheme.today) {
+                    VStack(spacing: 3) {
+                        Text(item.wear?.tags.prefix(2).map { $0.rawValue.capitalized }.joined(separator: " \u{00B7} ") ?? "").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted)
+                        Text(b.text).font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(ShowUI.tag(b.tag).opacity(b.full ? 1 : 0.4)))
+                            .accessibilityIdentifier("shop-show-badge-\(item.id)")
                     }
                 }
                 else { Text(item.isWearable ? (item.wear?.tags.prefix(2).map { $0.rawValue.capitalized }.joined(separator: " \u{00B7} ") ?? "Just for looks") : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
@@ -295,7 +330,7 @@ struct ItemSheet: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : 230).padding(.top, 14)
+                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : (item.wear != nil && book.owns(item) ? 180 : 230)).padding(.top, 14)          // (an owned look has the "Wear it" button too: a smaller picture keeps the sheet whole)
                     Text(item.name).font(SK.font(26, .black)).foregroundStyle(SK.ink)
                     Text(item.description).font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
                     effectCard.padding(.horizontal, 16)
@@ -361,6 +396,23 @@ struct ItemSheet: View {
                 .buttonStyle(.plain).padding(.horizontal, vsc == .compact ? 0 : 16)
                 .accessibilityLabel("Move in to \(item.name)")
                 .accessibilityIdentifier("item-movein")
+            }
+            if let look = item.wear, book.owns(item) {          // the clear next step after a purchase: put it on the Jelmiko the Shop is open for (a taken slot swaps)
+                let on = book.worn(who, look.slot) == look
+                Button {
+                    AudioHub.shared.uiTap()
+                    if on { return }
+                    if book.wear(look, on: who) {
+                        GameMessageCenter.shared.post("\(care.rosterName(who)) is wearing \(item.name)", identifier: "shop-wear-toast")
+                        close()
+                    }
+                } label: {
+                    Text(on ? "Wearing it" : "Wear it").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Capsule().fill(on ? SK.honey.opacity(0.5) : SK.honey))
+                }
+                .buttonStyle(.plain).disabled(on).padding(.horizontal, vsc == .compact ? 0 : 16)
+                .accessibilityLabel(on ? "\(care.rosterName(who)) is wearing \(item.name)" : "Wear \(item.name) on \(care.rosterName(who))")
+                .accessibilityIdentifier("item-wear-it")
             }
             if item.kind == .wallFrame, book.owns(item) {          // the clear next step after the first purchase: pick a photo to hang
                 Button {
@@ -428,7 +480,7 @@ struct ItemSheet: View {
         if item.isWearable && book.owns(item) { return "You have \(book.owned(item)) \u{00B7} buy another so two Jelmiko can match" }
         if item.unique && book.owns(item) { return "In your Bag" }
         if left < 0 { return "Win a Jelly Race to earn more JellyCoins" }
-        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? "Place it from your Bag" : "goes to your Bag"
+        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it now or from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? "Place it from your Bag" : "goes to your Bag"
         return "You'll have \(left) JellyCoins left \u{00B7} \(dest)"
     }
 
@@ -456,7 +508,7 @@ struct ItemSheet: View {
     }
     private var effectTitle: String {
         if let p = item.perk { return "\(p.title) \u{00B7} \(durationText(p))" }
-        if item.isWearable { return "Looks only" }
+        if item.isWearable { return "Looks and the Jelly Show" }
         if item.decor?.isPlayOnly == true { return "Comes out in Play" }
         if item.kind == .decor { return item.roomUnits == 1 ? "Takes 1 spot" : "Takes \(item.roomUnits) spots" }
         if item.kind == .room { return "A new room to live in" }
@@ -469,7 +521,7 @@ struct ItemSheet: View {
     }
     private var effectBlurb: String {
         if let p = item.perk { return p.blurb }
-        if let w = item.wear { return w.isShoe ? "No effect on speed. Shows in the room and in the Jelly Race." : "No effect on anything but looks. Wear it from your Bag, one piece per spot." }
+        if let w = item.wear { return w.isShoe ? "No effect on speed. Shows in the room and the Jelly Race. Counts in the Jelly Show when it matches the theme." : "No effect on anything but looks. Counts in the Jelly Show when it matches the theme. One piece per spot." }
         if item.kind == .room { return "Your Jelmiko move in and the room keeps its own furniture." }
         if item.kind == .wallFrame { return "Frame any photo from your album. You can move it, make it bigger or smaller, pick upright, square or wide, and slide the photo inside the frame." }
         if item.decor?.isPlayOnly == true { return "It is never placed in the room. It stands at the back when you play soccer with the soccer ball in Play." }
