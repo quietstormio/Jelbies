@@ -58,9 +58,12 @@ final class ShowFlowCaptureUITests: XCTestCase {
         let skip = app.buttons["Skip"]; if skip.waitForExistence(timeout: 20) { skip.tap() }
         XCTAssertTrue(el(app, "studio-screen").waitForExistence(timeout: 60)); sleep(3)
         let gotIt = app.buttons["Got it"]; if gotIt.exists { gotIt.tap(); sleep(1) }
-        el(app, "studio-dress").tap(); sleep(2)
-        let shoes = el(app, "wardrobe-sneakerLightup"); XCTAssertTrue(shoes.waitForExistence(timeout: 8)); shoes.tap(); sleep(1)
-        let hat = el(app, "wardrobe-flowerCrown"); XCTAssertTrue(hat.waitForExistence(timeout: 8)); hat.tap(); sleep(2)
+        sleep(6)
+        el(app, "studio-dress").tap(); sleep(3)
+        shot("9-dressup-opened")
+        // the seeded home outfit has Mint sneakers on; the Show outfit "A" swaps in Sunny sandals
+        let sandals = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sunny sandals'")).firstMatch
+        XCTAssertTrue(sandals.waitForExistence(timeout: 10), app.debugDescription); sandals.tap(); sleep(2)
         shot("10-show-outfit-A")
         el(app, "dressup-back").tap(); sleep(2)
         el(app, "studio-show").tap()
