@@ -196,17 +196,12 @@ struct AdoptionCenter: View {
     }
     /// The two-choice row replaces the single coin button on a special's pick page when money is for sale and it is not owned.
     private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
-    /// The little row of tags under the room line (Rare find / Yours / the bundle): specials only, never on the naming page.
-    private var springRowOn: Bool { mode == .more && info.isSpecial && step != .naming }
-    private static let springRowExtra: CGFloat = 36
-    @ViewBuilder private var springRow: some View {
-        HStack(spacing: 8) {
-            if step == .species, store.moneyAvailable {
-                if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
-                else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
-            }
+    /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
+    @ViewBuilder private var bundleChip: some View {
+        if mode == .more, info.isSpecial, step == .species, store.moneyAvailable {
+            if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
+            else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
         }
-        .frame(maxWidth: .infinity, minHeight: 30)
     }
     private func buyMoney() {
         gateTarget = .species; gateBuy = true
@@ -379,7 +374,6 @@ struct AdoptionCenter: View {
         return ZStack(alignment: .topLeading) {
             stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
-            if springRowOn && !compact { springRow.frame(width: 440, height: 30).offset(y: 70 + 181) }
             topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
             cta.frame(width: 400, height: 68).offset(x: 20, y: ctaY)
@@ -399,7 +393,7 @@ struct AdoptionCenter: View {
         let half = size.width / 2
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
-        let rowX: CGFloat = springRowOn ? Self.springRowExtra : 0
+        let rowX: CGFloat = 0
         let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
@@ -429,7 +423,6 @@ struct AdoptionCenter: View {
                     let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
                     VStack(spacing: gap) {
                         headerBlock.frame(width: 440, height: headH, alignment: .top)
-                        if springRowOn { springRow.frame(width: 440, height: Self.springRowExtra - gap) }
                         sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
                         cta.frame(width: 400, height: ctaH)
                     }
@@ -495,7 +488,6 @@ struct AdoptionCenter: View {
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
             if mode == .more { roomLine }
-            if springRowOn { springRow }
             HStack(spacing: 4) {
                 ForEach(0..<order.count, id: \.self) { i in
                     Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
@@ -835,6 +827,7 @@ struct AdoptionCenter: View {
                 roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: 14, y: 399 - 130 - 22)
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: 382, y: 399 - 130 - 22)
                 dragPill.offset(x: 220 - 60, y: 571 - 130 - 15)
+                bundleChip.frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
             } else if row {
                 rowBands(proj, u: u, chips: chips)
                 hintPill.offset(x: 220 - 105, y: 571 - 130 - 15)

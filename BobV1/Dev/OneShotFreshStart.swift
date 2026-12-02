@@ -13,6 +13,7 @@ import Foundation
 enum OneShotFreshStart {
     static let marker = "freshStart.1201.done"
     static let coins = 12_000
+    static let coinsKey = "freshStart.1201.coins"
 
     /// True when it wiped. Never under a unit-test host (the tests own their defaults).
     @discardableResult
@@ -22,6 +23,17 @@ enum OneShotFreshStart {
         guard !isTesting, !d.bool(forKey: marker) else { return false }
         StartFlow.applyNewGameFirst(coins: coins, defaults: d, wipe: wipe)
         d.set(true, forKey: marker)
+        d.set(coins, forKey: coinsKey)          // (after the wipe: the room settles the live wallet to this once the first Jelmiko is home)
+        return true
+    }
+
+    /// The room's own wallet may have been read before the first Jelmiko came home (and then takes the 350 starter on top): once the room is up with a started game, the live wallet is brought to
+    /// exactly 12,000 and the key goes. Whatever path the owner took (menu, intro, picker), the room opens on 12,000.
+    @discardableResult
+    static func settleCoins(wallet: DropsWallet, defaults d: UserDefaults = .standard) -> Bool {
+        guard let want = d.object(forKey: coinsKey) as? Int, d.bool(forKey: StartFlow.startedKey) else { return false }
+        if wallet.count < want { wallet.add(want - wallet.count, silent: true) }
+        d.removeObject(forKey: coinsKey)
         return true
     }
 }

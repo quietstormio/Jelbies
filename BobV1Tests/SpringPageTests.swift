@@ -61,6 +61,7 @@ final class SpringPageTests: XCTestCase {
         XCTAssertFalse(d.bool(forKey: StartFlow.startedKey))
         XCTAssertFalse(TipBook(defaults: d).isSeen("spring"), "every tutorial plays again")
         XCTAssertNil(d.object(forKey: DropsWallet.key))
+        XCTAssertEqual(d.object(forKey: OneShotFreshStart.coinsKey) as? Int, 12_000)
         // the first Jelmiko comes home: the balance is 12,000
         XCTAssertEqual(StartFlow.applyPendingFirstCoins(d.object(forKey: StartFlow.firstCoinsKey) as? Int, first: true, defaults: d), 12_000)
         XCTAssertEqual(d.integer(forKey: DropsWallet.key), 12_000)
@@ -73,5 +74,21 @@ final class SpringPageTests: XCTestCase {
         let other = UserDefaults(suiteName: name + ".b")!; defer { other.removePersistentDomain(forName: name + ".b") }
         XCTAssertFalse(OneShotFreshStart.applyIfNeeded(defaults: other, isTesting: true, wipe: wipe))
         XCTAssertFalse(other.bool(forKey: OneShotFreshStart.marker))
+    }
+
+    func testTheRoomSettlesOnTwelveThousandWhateverTheWalletHeld() {
+        let name = "SpringPageTests.settle.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        let w = DropsWallet(persists: false)
+        w.add(350, silent: true)          // (the starter taken on top of a stale read)
+        d.set(12_000, forKey: OneShotFreshStart.coinsKey)
+        XCTAssertFalse(OneShotFreshStart.settleCoins(wallet: w, defaults: d), "not before a game is started")
+        XCTAssertEqual(w.count, 350)
+        d.set(true, forKey: StartFlow.startedKey)
+        XCTAssertTrue(OneShotFreshStart.settleCoins(wallet: w, defaults: d))
+        XCTAssertEqual(w.count, 12_000)
+        XCTAssertFalse(OneShotFreshStart.settleCoins(wallet: w, defaults: d), "once")
+        w.add(-0, silent: true)
+        XCTAssertEqual(w.count, 12_000)
     }
 }
