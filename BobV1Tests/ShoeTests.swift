@@ -87,7 +87,7 @@ final class ShoeTests: XCTestCase {
         }
         XCTAssertEqual(seen.count, WearLook.shoes.count)
         XCTAssertEqual(Set(WearSlot.allCases), [.head, .face, .feet, .neck, .hands, .body], "the wardrobe's six slots")
-        XCTAssertEqual(WearLook.shoes.count, 10, "five original shoes, the four of batch two and the Jelly slides (pack 2 pilot)")
+        XCTAssertEqual(WearLook.shoes.count, 10, "five original shoes, the four of batch two and the Comfy clogs (pack 2 pilot)")
     }
 
     func testShoesHaveNoSpeedEffect() {
@@ -283,7 +283,7 @@ final class ShoeTests: XCTestCase {
 
     /// No foot poking through: from every bean vertex of the sole, and of the toe box on the closed shoes, a ray along the bean's normal meets the shoe.
     func testTheShoeCoversTheSoleAndToeOfTheFootAtRestAndSquashed() {
-        let open: Set<WearLook> = [.sneakerSun, .balletPink, .slidesJelly]          // (open shoes: the toe is bare by design)
+        let open: Set<WearLook> = [.sneakerSun, .balletPink, .clogsComfy]          // (open shoes: the toe is bare by design)
         let rest = Self.restBean
         // a squashed + sheared foot too (a bean under a hard landing): y x0.8, x x1.1, a shear along z
         let squashed = rest.map { SIMD3($0.x * 1.1, $0.y * 0.8, $0.z + $0.y * 0.15) }

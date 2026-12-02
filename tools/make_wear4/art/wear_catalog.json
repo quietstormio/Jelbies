@@ -2339,6 +2339,27 @@
     "watch_sport.obj",
     "watch_sport.json"
    ]
+  },
+  "earbuds_white": {
+   "title": "Wireless earbuds",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 60,
+   "tris": 1040,
+   "verts": 540,
+   "files": [
+    "earbuds_white.obj",
+    "earbuds_white.json"
+   ]
   }
  },
  "digits": {
@@ -2463,14 +2484,14 @@
     "price": 90,
     "swap_note": "base+layer colours are sRGB in the spec"
    },
-   "shoe_slides_jelly": {
-    "title": "Jelly slides",
+   "shoe_clogs_comfy": {
+    "title": "Comfy clogs",
     "slot": "feet",
     "tags": [
      "sporty",
      "cute"
     ],
-    "price": 40,
+    "price": 45,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

@@ -445,46 +445,96 @@ def lightup():
     return parts
 
 
-# ------------------------------------------------------------------ 10. jelly slides (clothing pack 2 pilot)
-def _star_emboss(c, n, R, r, h, colour):
-    """A small raised five-point star lying on a surface at c (normal n): a flat-topped pyramid with a raised centre."""
+# ------------------------------------------------------------------ 10. comfy clogs (clothing pack 2 pilot)
+def _sub2(skin):
+    """One more midpoint subdivision of the skin's fine mesh (V1) so the vent holes have vertices to stand on."""
+    V, N = list(skin.V1), list(skin.N1); edge = {}
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in edge:
+            V.append((V[a] + V[b]) / 2); n = N[a] + N[b]; N.append(n / np.linalg.norm(n)); edge[k] = len(V) - 1
+        return edge[k]
+    F = []
+    for a, b, c in skin.F1:
+        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+        F += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+    return np.array(V), np.array(N), np.array(F)
+
+def _emboss(c, n, outline, h, colour):
+    """A raised charm lying on a surface at c (normal n): `outline` = 2D points (CCW) in the surface plane, a raised centre."""
     n = np.asarray(n) / np.linalg.norm(n)
     a = np.cross(n, [1.0, 0, 0])
     if np.linalg.norm(a) < 0.1: a = np.cross(n, [0, 0, 1.0])
     a = a / np.linalg.norm(a); b = np.cross(n, a)
-    ring = []
-    for i in range(10):
-        t = math.pi / 2 + math.pi * i / 5; rr = R if i % 2 == 0 else r
-        ring.append(c + a * rr * math.cos(t) + b * rr * math.sin(t) - n * 0.002)
-    top = [c + a * (R * 0.55 if i % 2 == 0 else r * 0.45) * math.cos(math.pi / 2 + math.pi * i / 5) + b * (R * 0.55 if i % 2 == 0 else r * 0.45) * math.sin(math.pi / 2 + math.pi * i / 5) + n * h for i in range(10)]
-    V = np.array(ring + top + [c + n * (h + 0.0015)]); F = []
-    for i in range(10):
-        j = (i + 1) % 10
-        F += [(i, j, 10 + j), (i, 10 + j, 10 + i), (10 + i, 10 + j, 20)]
+    m = len(outline)
+    base = [c + a * x + b * y - n * 0.003 for x, y in outline]
+    top = [c + a * x * 0.62 + b * y * 0.62 + n * h * 0.9 for x, y in outline]
+    V = np.array(base + top + [c + n * h]); F = []
+    for i in range(m):
+        j = (i + 1) % m
+        F += [(i, j, m + j), (i, m + j, m + i), (m + i, m + j, 2 * m)]
     p = Part(V, F, colour, weld=True)
     fn = np.cross(V[p.F[:, 1]] - V[p.F[:, 0]], V[p.F[:, 2]] - V[p.F[:, 0]])
     if (fn * (V[p.F].mean(1) - c)).sum() < 0: p.F = p.F[:, ::-1].copy()
     return p
 
-@shoe("slidesJelly")
-def jelly_slides():
-    pink, pink_d, pink_l, white, star = hexc("ff8cc6"), hexc("ee5fa8"), hexc("ffc6e3"), hexc("fff7fb"), hexc("fffafc")
-    th = lambda V: 0.004 * np.ones(len(V))
-    sole = mk_sole(0.068, 0.032)
-    parts = [sole.build([(0, 0.014, pink_d), (0.014, 0.058, pink), (0.058, 0.068, pink_l)], ledge_colour=pink_l, ledge_in=0.026)]
-    # one wide chunky strap across the instep, puffy like a jelly; the foot shows through on both sides of it
-    r = over_path(0.112, -100, 100, 31, thick=th, lift=0.003, yfrac=0.5)
-    if r is not None and len(r[0]) > 4:
-        P, N = r
-        for e in (0, -1):          # run each end down into the sole so the strap is rooted in it
-            q = P[e].copy(); q[1] = 0.062; q = q + np.array([N[e][0], 0, N[e][2]]) * 0.004
-            if e == 0: P = np.vstack([q[None], P]); N = np.vstack([N[:1], N])
-            else: P = np.vstack([P, q[None]]); N = np.vstack([N, N[-1:]])
-        parts.append(make_ribbon(P, N, 0.034, 0.020, pink_l, profile=((-1, 0.0), (-0.9, 0.55), (-0.62, 1.0), (0.62, 1.0), (0.9, 0.55), (1, 0.0))))
-        mid = len(P) // 2
-        parts.append(_star_emboss(P[mid] + N[mid] * 0.0185, N[mid], 0.026, 0.011, 0.009, star))
-    return parts
+def _star_pts(R, r):
+    return [((R if i % 2 == 0 else r) * math.cos(math.pi / 2 + math.pi * i / 5), (R if i % 2 == 0 else r) * math.sin(math.pi / 2 + math.pi * i / 5)) for i in range(10)]
 
+def _heart_pts(R, n=24):
+    out = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        out.append((R * 16 * math.sin(t) ** 3 / 17.0, R * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17.0))
+    return out
+
+@shoe("clogsComfy")
+def comfy_clogs():
+    lime, lime_d, lime_dd, hole, pale, star, heart = hexc("86e24f"), hexc("56b52f"), hexc("3f8f22"), hexc("123a0c"), hexc("e9ffd2"), hexc("ffd93b"), hexc("ff6fa8")
+    Y0, Y1 = 0.034, 0.150
+    holes = [(0.0, 0.176), (-0.034, 0.150), (0.034, 0.150), (0.0, 0.124), (-0.056, 0.126), (0.056, 0.126), (-0.034, 0.098), (0.034, 0.098), (0.0, 0.072), (-0.056, 0.100), (0.056, 0.100)]
+    HR = 0.0155
+    def mask(V):
+        m = np.zeros(len(V))
+        for hx_, hz in holes:
+            d = np.hypot(V[:, 0] - hx_, V[:, 2] - hz)
+            m = np.maximum(m, 1 - np.clip((d - HR * 0.78) / (HR * 0.38), 0, 1))
+        return m * (V[:, 1] > 0.056) * (np.abs(V[:, 0]) < 0.082)
+    def th(V):
+        z = V[:, 2]; y = V[:, 1]
+        base = 0.024 + 0.014 * np.clip((z - 0.03) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy, chunky toe box
+        low = 0.72 + 0.28 * np.clip((y - 0.040) / 0.05, 0, 1)            # tapers to the sole's rim at the bottom: nothing overhangs the sole
+        return np.maximum(base - 0.016 * mask(V), 0.0105) * low
+    V2, N2, F2 = _sub2(skin)
+    c = Cut(V2, N2, F2)
+    c.cut(lambda V: V[:, 1] - Y0); c.cut(lambda V: Y1 - V[:, 1])
+    c = c.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
+    CLIP[0], CLIP[1] = Y0 + 0.004, Y1
+    m = mask(c.V0)
+    mm2 = np.clip((m - 0.30) * 3.5, 0, 1)
+    col = np.array([lime * (1 - mm) + hole * mm for mm in mm2])
+    # the puffy upper: dome-ish shading comes from the shell's smooth normals
+    parts = [to_part(c, th, col)]
+    sole = mk_sole(0.046, 0.013)
+    parts.append(sole.build([(0, 0.014, lime_dd), (0.014, 0.046, lime_d)], ledge_colour=lime_d, ledge_in=0.03))
+    # a rolled rim round the opening
+    parts += piping(c, th, lime_d, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0085, lift=0.0)
+    # heel strap: a band that wraps round behind the heel, with a round rivet button each side
+    def thk(V): return 0.026 * np.ones(len(V))
+    r = back_path(0.100, 104, 21, thick=thk, lift=0.0)
+    if len(r[0]) > 4:
+        P, N = r
+        parts.append(make_ribbon(P, N, 0.0155, 0.009, lime_dd))
+        for k in (0, len(P) - 1):
+            parts.append(dome(P[k] + N[k] * 0.006, N[k], 0.0175, 0.011, pale, sides=10, rings=2))
+    # two clip-on charms on the toe box
+    for (x, z, kind) in ((-0.052, 0.148, "star"), (0.052, 0.128, "heart")):
+        hh = skin.smooth_hit(np.array([x, 0.5, z]), np.array([0, -1, 0.0]))
+        if hh is None: continue
+        p0, n0 = hh
+        pt = p0 + n0 * (th(p0[None])[0] + 0.001)
+        parts.append(_emboss(pt, n0, _star_pts(0.020, 0.0085) if kind == "star" else _heart_pts(0.018), 0.009, star if kind == "star" else heart))
+    return parts
 
 # ------------------------------------------------------------------ build + preview
 def build(name):

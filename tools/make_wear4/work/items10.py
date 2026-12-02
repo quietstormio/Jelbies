@@ -153,11 +153,37 @@ def watch_sport(**k):
                 desc='Compact sport smartwatch: a slim mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 4.4 cm) with a small dark round-square case on top of the wrist at 52 degrees round, a steel bezel ring, a dark face with one glowing mint activity ring and a coral crown button. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport')
+# ============================ WIRELESS EARBUDS ================================
+from items2_head import basis_to
+from items4 import _lit
+BUD_WHITE = hx('#F7F8FB'); BUD_TIP = hx('#9AA1AB'); BUD_DARK = hx('#1C1F26')
+def earbuds_white(**k):
+    reset()
+    for s in (-1, 1):
+        e = B.egg_point(0.945, 0.0 if s > 0 else math.pi); n = egg_n(e)
+        n = np.array([s * abs(n[0]) + 0.0, n[1] * 0.3, n[2] + 0.25]); n /= np.linalg.norm(n)
+        c = e + n * 0.040
+        Rm = basis_to(n).tolist()                                     # local y -> outward
+        # the glossy bud: a fat rounded head, and a soft grey ear tip that plugs into the side of the head
+        ico_part('bud%+d' % s, tuple(c + n * 0.012), (0.056, 0.040, 0.060), _lit(BUD_WHITE, 0.30, 0.10), sub=3, rot=Rm)
+        ico_part('tip%+d' % s, tuple(c - n * 0.030), (0.036, 0.022, 0.036), lambda p, nn: mix(deep(BUD_TIP, 0.10), tint(BUD_TIP, 0.2), 0.5 + 0.5 * nn[1]), sub=2, rot=Rm)
+        # the short stem, pointing down and a little forward, hugging the head
+        top = c + np.array([0, -0.030, 0.006]) + n * 0.004
+        pts = [top + np.array([0, -0.02 * t, 0.008 * t]) * 1.0 + n * (0.0 * t) for t in (0, 1, 2, 3, 4)]
+        pts = [top + np.array([0.0, -0.034 * t, 0.012 * t]) + n * (0.006 - 0.004 * t) for t in range(5)]
+        tube_curve('stem%+d' % s, pts, 0.0215, 8, _lit(BUD_WHITE, 0.25, 0.08), cap=True, radfn=lambda t: 0.0215 * (1.0 - 0.22 * t))
+        # sensor dots and a mic mesh
+        ico_part('sensor%+d' % s, tuple(c + n * 0.047 + np.array([0, 0.016, 0.0])), (0.0105, 0.006, 0.0105), BUD_DARK, sub=1, rot=Rm)
+        ico_part('mesh%+d' % s, tuple(pts[3] + n * 0.016 + np.array([0, 0, 0.004])), (0.0100, 0.0060, 0.0170), BUD_DARK, sub=1, rot=Rm)
+    return dict(anchor='face', slot='face', tags=['cool', 'sporty'], price=60, title='Wireless earbuds', batch=5,
+                desc='Generic glossy white wireless earbuds: a rounded bud with a soft grey ear tip plugged into each side of the head at y~0.945 (above eye height), a short stem pointing down and slightly forward, a dark sensor dot and a mic mesh. About 1/5 of the head height. Rigid; carried with the head. Takes the face slot, so it combines with every hat but not with glasses.')
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'earbuds_white')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
     ('aviators_gold', aviators_gold, dict(), I5.FA),
     ('watch_sport', watch_sport, dict(), tuple(float(v) for v in B_)),
+    ('earbuds_white', earbuds_white, dict(), I5.FA),
 ]
 VARIANTS = []

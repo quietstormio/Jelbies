@@ -12,10 +12,10 @@ import simd
 final class Pack2FitTests: XCTestCase {
     let bangle = WearLook.starBangle
     /// Batch 1 of the redesign (wear-pack2-b1): four new unlisted pilots, Bob only.
-    let cap = WearLook.capBaker, aviators = WearLook.aviatorsGold, watch = WearLook.watchSport, slides = WearLook.slidesJelly
+    let cap = WearLook.capBaker, aviators = WearLook.aviatorsGold, watch = WearLook.watchSport, slides = WearLook.clogsComfy, buds = WearLook.earbudsWhite
 
     func testPilotItemsAreUnlistedButReachable() {
-        for l in [bangle, cap, aviators, watch] {
+        for l in [bangle, cap, aviators, watch, buds] {
             XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")
             XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == l }, "\(l) is not in the shop")
             XCTAssertFalse(ShowRivalOutfit.pool(l.slot).contains(l), "\(l) is not in a rival's wardrobe")
@@ -26,16 +26,17 @@ final class Pack2FitTests: XCTestCase {
         XCTAssertEqual(bangle.slot, .hands); XCTAssertEqual(bangle.tags, [.sparkly, .cool]); XCTAssertEqual(bangle.row.price, 45)
         XCTAssertEqual(cap.slot, .head); XCTAssertEqual(cap.tags, [.cool, .sweet]); XCTAssertEqual(cap.row.price, 55)
         XCTAssertEqual(aviators.slot, .face); XCTAssertEqual(aviators.tags, [.cool, .sporty]); XCTAssertEqual(aviators.row.price, 60)
+        XCTAssertEqual(buds.slot, .face); XCTAssertEqual(buds.tags, [.cool, .sporty]); XCTAssertEqual(buds.row.price, 60)
         XCTAssertEqual(watch.slot, .hands); XCTAssertEqual(watch.tags, [.sporty, .cool]); XCTAssertEqual(watch.row.price, 45)
     }
 
-    /// The Jelly slides are a shoe: a modelled mesh bound to the foot bean (ShoeArt), unlisted, not sold and not in a rival's wardrobe, still a normal member of the shoe list.
-    func testJellySlidesAreAnUnlistedBoundShoe() {
+    /// The Comfy clogs are a shoe: a modelled mesh bound to the foot bean (ShoeArt), unlisted, not sold and not in a rival's wardrobe, still a normal member of the shoe list.
+    func testComfyClogsAreAnUnlistedBoundShoe() {
         XCTAssertTrue(WearLook.unlisted.contains(slides))
         XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == slides }, "not in the shop")
         XCTAssertFalse(ShowRivalOutfit.pool(.feet).contains(slides), "not in a rival's wardrobe")
         XCTAssertTrue(WearLook.shoes.contains(slides))
-        XCTAssertEqual(slides.slot, .feet); XCTAssertEqual(slides.tags, [.sporty, .cute]); XCTAssertEqual(slides.row.price, 40)
+        XCTAssertEqual(slides.slot, .feet); XCTAssertEqual(slides.tags, [.sporty, .cute]); XCTAssertEqual(slides.row.price, 45)
         guard let art = ShoeArt.art(slides) else { return XCTFail("no bound art") }
         XCTAssertGreaterThan(art.verts.count, 500)
         XCTAssertLessThanOrEqual(art.verts.reduce(Float(0)) { max($0, abs($1.d)) }, ShoeArt.maxReach, "within the bound reach")
@@ -43,7 +44,7 @@ final class Pack2FitTests: XCTestCase {
 
     /// Wings: measured against both wing sets at every vertical shift and flap (tools/make_wear4/work/wingmeasure.py, tau 2 cm): full range everywhere, so no table entry is needed. Pinned here.
     func testWingsAreUnrestrictedByThePilotItems() {
-        for w in ["star_bangle", "cap_baker", "aviators_gold", "watch_sport"] {
+        for w in ["star_bangle", "cap_baker", "aviators_gold", "watch_sport", "earbuds_white"] {
             let f = FeatureCompat.solve(.wings, worn: [w])
             XCTAssertFalse(f.folded, w); XCTAssertEqual(f.flapMax, 75, w); XCTAssertEqual(f.flapMin, -40, w)
         }
