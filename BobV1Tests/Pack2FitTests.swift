@@ -12,7 +12,7 @@ import simd
 final class Pack2FitTests: XCTestCase {
     let bangle = WearLook.starBangle
     /// Batch 1 of the redesign (wear-pack2-b1): four new unlisted pilots, Bob only.
-    let cap = WearLook.capBaker, aviators = WearLook.aviatorsGold, watch = WearLook.watchSport, boots = WearLook.bootsMoon
+    let cap = WearLook.capBaker, aviators = WearLook.aviatorsGold, watch = WearLook.watchSport, slides = WearLook.slidesJelly
 
     func testPilotItemsAreUnlistedButReachable() {
         for l in [bangle, cap, aviators, watch] {
@@ -29,14 +29,14 @@ final class Pack2FitTests: XCTestCase {
         XCTAssertEqual(watch.slot, .hands); XCTAssertEqual(watch.tags, [.sporty, .cool]); XCTAssertEqual(watch.row.price, 45)
     }
 
-    /// The Moon boots are a shoe: a modelled mesh bound to the foot bean (ShoeArt), unlisted, not sold and not in a rival's wardrobe, still a normal member of the shoe list.
-    func testMoonBootsAreAnUnlistedBoundShoe() {
-        XCTAssertTrue(WearLook.unlisted.contains(boots))
-        XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == boots }, "not in the shop")
-        XCTAssertFalse(ShowRivalOutfit.pool(.feet).contains(boots), "not in a rival's wardrobe")
-        XCTAssertTrue(WearLook.shoes.contains(boots))
-        XCTAssertEqual(boots.slot, .feet); XCTAssertEqual(boots.tags, [.cool, .sweet]); XCTAssertEqual(boots.row.price, 65)
-        guard let art = ShoeArt.art(boots) else { return XCTFail("no bound art") }
+    /// The Jelly slides are a shoe: a modelled mesh bound to the foot bean (ShoeArt), unlisted, not sold and not in a rival's wardrobe, still a normal member of the shoe list.
+    func testJellySlidesAreAnUnlistedBoundShoe() {
+        XCTAssertTrue(WearLook.unlisted.contains(slides))
+        XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == slides }, "not in the shop")
+        XCTAssertFalse(ShowRivalOutfit.pool(.feet).contains(slides), "not in a rival's wardrobe")
+        XCTAssertTrue(WearLook.shoes.contains(slides))
+        XCTAssertEqual(slides.slot, .feet); XCTAssertEqual(slides.tags, [.sporty, .cute]); XCTAssertEqual(slides.row.price, 40)
+        guard let art = ShoeArt.art(slides) else { return XCTFail("no bound art") }
         XCTAssertGreaterThan(art.verts.count, 500)
         XCTAssertLessThanOrEqual(art.verts.reduce(Float(0)) { max($0, abs($1.d)) }, ShoeArt.maxReach, "within the bound reach")
     }

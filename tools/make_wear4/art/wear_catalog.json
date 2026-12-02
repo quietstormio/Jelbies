@@ -2463,14 +2463,14 @@
     "price": 90,
     "swap_note": "base+layer colours are sRGB in the spec"
    },
-   "shoe_boots_moon": {
-    "title": "Moon boots",
+   "shoe_slides_jelly": {
+    "title": "Jelly slides",
     "slot": "feet",
     "tags": [
-     "cool",
-     "sweet"
+     "sporty",
+     "cute"
     ],
-    "price": 65,
+    "price": 40,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

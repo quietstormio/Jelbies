@@ -445,68 +445,46 @@ def lightup():
     return parts
 
 
-# ------------------------------------------------------------------ 10. moon boots (clothing pack 2 pilot)
-def _sub2(skin):
-    """One more midpoint subdivision of the skin's fine mesh (V1) so the quilting has vertices to stand on."""
-    V, N = list(skin.V1), list(skin.N1); edge = {}
-    def mid(a, b):
-        k = (min(a, b), max(a, b))
-        if k not in edge:
-            V.append((V[a] + V[b]) / 2); n = N[a] + N[b]; N.append(n / np.linalg.norm(n)); edge[k] = len(V) - 1
-        return edge[k]
-    F = []
-    for a, b, c in skin.F1:
-        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
-        F += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
-    return np.array(V), np.array(N), np.array(F)
+# ------------------------------------------------------------------ 10. jelly slides (clothing pack 2 pilot)
+def _star_emboss(c, n, R, r, h, colour):
+    """A small raised five-point star lying on a surface at c (normal n): a flat-topped pyramid with a raised centre."""
+    n = np.asarray(n) / np.linalg.norm(n)
+    a = np.cross(n, [1.0, 0, 0])
+    if np.linalg.norm(a) < 0.1: a = np.cross(n, [0, 0, 1.0])
+    a = a / np.linalg.norm(a); b = np.cross(n, a)
+    ring = []
+    for i in range(10):
+        t = math.pi / 2 + math.pi * i / 5; rr = R if i % 2 == 0 else r
+        ring.append(c + a * rr * math.cos(t) + b * rr * math.sin(t) - n * 0.002)
+    top = [c + a * (R * 0.55 if i % 2 == 0 else r * 0.45) * math.cos(math.pi / 2 + math.pi * i / 5) + b * (R * 0.55 if i % 2 == 0 else r * 0.45) * math.sin(math.pi / 2 + math.pi * i / 5) + n * h for i in range(10)]
+    V = np.array(ring + top + [c + n * (h + 0.0015)]); F = []
+    for i in range(10):
+        j = (i + 1) % 10
+        F += [(i, j, 10 + j), (i, 10 + j, 10 + i), (10 + i, 10 + j, 20)]
+    p = Part(V, F, colour, weld=True)
+    fn = np.cross(V[p.F[:, 1]] - V[p.F[:, 0]], V[p.F[:, 2]] - V[p.F[:, 0]])
+    if (fn * (V[p.F].mean(1) - c)).sum() < 0: p.F = p.F[:, ::-1].copy()
+    return p
 
-@shoe("bootsMoon")
-def moon_boots():
-    lil, lil_d, silver, pearl, white, ink = hexc("a898ee"), hexc("8a78d8"), hexc("e9e8f6"), hexc("f4f2fd"), hexc("fbf9ff"), hexc("5a49ad")
-    Y0, Y1, PER = 0.052, 0.222, 0.034
-    P0 = 0.054
-    def baffle(y):
-        return np.abs(np.sin(math.pi * (y - P0) / PER)) ** 0.5          # 1 mid-puff, 0 on a seam
-    def th(V):
-        y = V[:, 1]; z = V[:, 2]
-        base = 0.032 + 0.006 * np.clip((y - 0.06) / 0.12, 0, 1)
-        toe = 0.020 * np.clip((z - 0.05) / 0.09, 0, 1) * np.clip((0.17 - y) / 0.06, 0, 1) * np.clip((y - 0.062) / 0.04, 0.3, 1)      # a chunky rounded toe
-        top = np.clip((Y1 - y) / 0.025, 0.25, 1)
-        return (base + toe + 0.020 * baffle(y) * top)
-    NR, NC = 44, 40
-    ys = np.linspace(Y0, Y1, NR)
-    G = np.zeros((NR, NC, 3)); GC = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool)
-    for j_, yy in enumerate(ys):
-        for i_ in range(NC):
-            t = 2 * math.pi * i_ / NC
-            h = skin.smooth_hit(np.array([0, yy, 0.02]), np.array([math.sin(t), 0, math.cos(t)]))
-            if h is None: ok[j_, i_] = False; continue
-            pt, nn = h
-            G[j_, i_] = pt + nn * th(pt[None])[0]
-            bb = float(baffle(yy)); tt = bb ** 1.4
-            sh = 0.5 + 0.5 * math.sin(3.0 * t + 5.0 * yy)
-            crest = silver * (0.80 + 0.20 * sh) + pearl * 0.10
-            GC[j_, i_] = lil_d * (1 - tt) + crest * tt
-    F = []
-    for j_ in range(NR - 1):
-        for i_ in range(NC):
-            i2 = (i_ + 1) % NC
-            if not (ok[j_, i_] and ok[j_, i2] and ok[j_ + 1, i_] and ok[j_ + 1, i2]): continue
-            a, b, c2, d = j_ * NC + i_, j_ * NC + i2, (j_ + 1) * NC + i2, (j_ + 1) * NC + i_
-            F += [(a, b, c2), (a, c2, d)]
-    shaft = K.Part(G.reshape(-1, 3), np.array(F), GC.reshape(-1, 3), name="shaft")
-    fn = np.cross(shaft.V[shaft.F[:, 1]] - shaft.V[shaft.F[:, 0]], shaft.V[shaft.F[:, 2]] - shaft.V[shaft.F[:, 0]])
-    cen = shaft.V[shaft.F].mean(1) - np.array([0, 0.1, 0.02])
-    if (fn * cen).sum() < 0: shaft.F = shaft.F[:, ::-1].copy()
-    CLIP[0], CLIP[1] = Y0 + 0.004, Y1
-    parts = [shaft]
-    up = Cut(skin.V1, skin.N1, skin.F1); up.cut(lambda V: V[:, 1] - Y0); up.cut(lambda V: Y1 - V[:, 1])
-    c = up.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
-    sole = mk_sole(0.058, 0.032)
-    parts.append(sole.build([(0, 0.014, ink), (0.014, 0.040, white), (0.040, 0.050, lil), (0.050, 0.058, lil)], ledge_colour=lil, ledge_in=0.02))
-    # puffy lilac rolled collar
-    parts += piping(c, th, lil, lambda m: m[1] > 0.2, r=0.0175, lift=0.004, sides=8)
+@shoe("slidesJelly")
+def jelly_slides():
+    pink, pink_d, pink_l, white, star = hexc("ff8cc6"), hexc("ee5fa8"), hexc("ffc6e3"), hexc("fff7fb"), hexc("fffafc")
+    th = lambda V: 0.004 * np.ones(len(V))
+    sole = mk_sole(0.068, 0.032)
+    parts = [sole.build([(0, 0.014, pink_d), (0.014, 0.058, pink), (0.058, 0.068, pink_l)], ledge_colour=pink_l, ledge_in=0.026)]
+    # one wide chunky strap across the instep, puffy like a jelly; the foot shows through on both sides of it
+    r = over_path(0.112, -100, 100, 31, thick=th, lift=0.003, yfrac=0.5)
+    if r is not None and len(r[0]) > 4:
+        P, N = r
+        for e in (0, -1):          # run each end down into the sole so the strap is rooted in it
+            q = P[e].copy(); q[1] = 0.062; q = q + np.array([N[e][0], 0, N[e][2]]) * 0.004
+            if e == 0: P = np.vstack([q[None], P]); N = np.vstack([N[:1], N])
+            else: P = np.vstack([P, q[None]]); N = np.vstack([N, N[-1:]])
+        parts.append(make_ribbon(P, N, 0.034, 0.020, pink_l, profile=((-1, 0.0), (-0.9, 0.55), (-0.62, 1.0), (0.62, 1.0), (0.9, 0.55), (1, 0.0))))
+        mid = len(P) // 2
+        parts.append(_star_emboss(P[mid] + N[mid] * 0.0185, N[mid], 0.026, 0.011, 0.009, star))
     return parts
+
 
 # ------------------------------------------------------------------ build + preview
 def build(name):

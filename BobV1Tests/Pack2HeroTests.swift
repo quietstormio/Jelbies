@@ -36,7 +36,7 @@ final class Pack2HeroTests: XCTestCase {
 enum Pack2Capture {
     static let looks: [WearLook] = {
         var out: [WearLook] = [.starBangle]
-        for n in ["capBaker", "aviatorsGold", "watchSport", "bootsMoon"] { if let l = WearLook(rawValue: n) { out.append(l) } }
+        for n in ["capBaker", "aviatorsGold", "watchSport", "slidesJelly"] { if let l = WearLook(rawValue: n) { out.append(l) } }
         for n in (ProcessInfo.processInfo.environment["PACK2_EXTRA"] ?? "").split(separator: ",") { if let l = WearLook(rawValue: String(n)) { out.append(l) } }
         return out
     }()
@@ -45,7 +45,7 @@ enum Pack2Capture {
         switch l.rawValue {
         case "capBaker": return (0.6, 3.0, 0.55, 2.2, SIMD3(0, 1.2, 0.1))
         case "aviatorsGold", "wayfarerBlack": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
-        case "bootsMoon": return (0.6, 3.0, 1.25, 1.3, nil)
+        case "slidesJelly": return (0.6, 3.0, 1.25, 1.3, nil)
         default: return (0.9, 3.0, 0.8, 0.9, nil)
         }
     }
