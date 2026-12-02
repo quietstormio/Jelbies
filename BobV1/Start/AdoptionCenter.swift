@@ -201,7 +201,6 @@ struct AdoptionCenter: View {
     private static let springRowExtra: CGFloat = 36
     @ViewBuilder private var springRow: some View {
         HStack(spacing: 8) {
-            if owns { SpringTag(kind: .yours) }
             if step == .species, store.moneyAvailable {
                 if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
                 else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
@@ -690,6 +689,7 @@ struct AdoptionCenter: View {
                 HStack(spacing: 8) {
                     Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
+                    if owns, step != .naming { SpringTag(kind: .yours) }
                 }
                 .frame(width: 420, height: 28).position(x: 220, y: 104)
             }

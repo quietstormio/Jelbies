@@ -95,8 +95,8 @@ final class SpringStore {
     // MARK: derived
 
     func owns(_ species: Int) -> Bool { owned.contains(species) }
-    var ownsAll: Bool { Set(SpeciesInfo.special).isSubset(of: owned) }
-    var ownedCount: Int { owned.intersection(SpeciesInfo.special).count }
+    var ownsAll: Bool { Set(SpringProducts.species).isSubset(of: owned) }
+    var ownedCount: Int { owned.intersection(SpringProducts.species).count }
     /// The shop price text, always the App Store's own (`Product.displayPrice`); nil = no such product (the Spring then shows coins only).
     func price(for species: Int) -> String? { SpringProducts.productID(for: species).flatMap { products[$0]?.displayPrice } }
     var bundlePrice: String? { products[SpringProducts.bundleID]?.displayPrice }

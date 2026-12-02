@@ -112,7 +112,7 @@ struct SpringBundleSheet: View {
     @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
     var body: some View {
-        let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpeciesInfo.special.count, pending: store.isBundlePending, home: home, camp: camp)
+        let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.species.count, pending: store.isBundlePending, home: home, camp: camp)
         ScrollView {
             VStack(spacing: 16) {
                 Text("All 8 specials").font(SK.font(26, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
@@ -120,7 +120,7 @@ struct SpringBundleSheet: View {
                     .font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 let cols = [GridItem(.adaptive(minimum: 62), spacing: 10)]
                 LazyVGrid(columns: cols, spacing: 12) {
-                    ForEach(SpeciesInfo.special, id: \.self) { s in
+                    ForEach(SpringProducts.species, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s)
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottomTrailing) {
@@ -137,7 +137,7 @@ struct SpringBundleSheet: View {
                     Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
                         .font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56)
                 case .buy(let price, let owned):
-                    bundleButton(caption: SpringStates.bundleNote(total: SpeciesInfo.special.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
+                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.species.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
                 case .pending(let price):
                     bundleButton(caption: "WAITING FOR APPROVAL", price: price, enabled: false)
                 case .full(let price):
