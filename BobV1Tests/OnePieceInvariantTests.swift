@@ -82,7 +82,7 @@ final class OnePieceInvariantTests: XCTestCase {
         .giggle: Entry(seconds: 3), .startle: Entry(via: "reaction: startle hop"),
         .sigh: Entry(seconds: 6), .hmph: Entry(seconds: 3),
         .flapHop: Entry(seconds: 6, chars: [3, 5]),
-        .tailThump: Entry(seconds: 5, chars: [1]), .tailHug: Entry(seconds: 6, chars: [1]),
+        .tailThump: Entry(seconds: 5, chars: [1]), .tailHug: Entry(seconds: 6, chars: [1]), .tailWag: Entry(seconds: 4, chars: [1]),
         .shake: Entry(seconds: 3), .lieDown: Entry(seconds: 9), .chirp: Entry(seconds: 3),
         .soccerKick: Entry(via: "soccer: dribble the ball to the goal and shoot"),
         .hiccup: Entry(seconds: 4), .dizzyWobble: Entry(seconds: 4.5), .politeBow: Entry(seconds: 7), .bellyDrum: Entry(seconds: 7), .signatureFlourish: Entry(seconds: 8),

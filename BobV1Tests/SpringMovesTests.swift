@@ -13,13 +13,13 @@ final class SpringMovesTests: XCTestCase {
     override func setUp() { super.setUp(); EmoteFeetTests.reset() }
     override func tearDown() { EmoteFeetTests.reset(); super.tearDown() }
 
-    private func rig(wings: Bool) -> MotionRig {
+    private func rig(wings: Bool, tail: Bool = false) -> MotionRig {
         _ = OnePieceInvariantTests.configured
         DecorField.shared.clear(); DecorField.shared.toys = ToyBook()
         let r = MotionRig(game: true, settle: 0.5)
         r.renderSamples = false
-        r.brain.feature = wings ? .wings : .none
-        r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = false; r.brain.skinnerRef = r.skinner
+        r.brain.feature = wings ? .wings : (tail ? .spines : .none)
+        r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = tail; r.brain.skinnerRef = r.skinner
         r.brain.seed = 8
         r.brain.wingsFolded = false
         r.brain.idleBlocked = true          // (a preview stage: no wandering of its own)
@@ -81,7 +81,7 @@ final class SpringMovesTests: XCTestCase {
             for m in info.moves {
                 let key = "\(m.move)-\(wings)"
                 guard seen.insert(key).inserted else { continue }          // (the same trick on the same body is the same test)
-                let r = rig(wings: wings)
+                let r = rig(wings: wings, tail: info.moves.contains { $0.move == .idle(.tailWag) })
                 let mark = SIMD2(r.brain.px, r.brain.pz)
                 XCTAssertTrue(tap(r, m.move), "\(info.name) / \(m.title): the tap did not start the move")
                 finish(r, "\(info.name) / \(m.title)")
@@ -110,6 +110,27 @@ final class SpringMovesTests: XCTestCase {
         assertOnMark(r, "after the taps", from: mark)
     }
 
+
+    /// Owner 2026-12-02: the yellow one's "Tail wag" spun; it must only wag: no turn, no travel, 2-3 s.
+    func testTailWagStaysPutFacingAndLastsTwoToThreeSeconds() {
+        let r = rig(wings: false, tail: true)
+        let p0 = SIMD2(r.brain.px, r.brain.pz), y0 = r.brain.yaw
+        var maxYaw: Float = 0, maxMove: Float = 0, maxWag: Float = 0
+        XCTAssertTrue(tap(r, .idle(.tailWag)))
+        var frames = 0
+        go(r, 8, until: { !self.busy(r.brain) }, each: {
+            frames += 1
+            var dy = r.brain.yaw - y0; dy = atan2f(sinf(dy), cosf(dy))
+            maxYaw = max(maxYaw, abs(dy)); maxMove = max(maxMove, simd_distance(SIMD2(r.brain.px, r.brain.pz), p0))
+            maxWag = max(maxWag, r.skinner.tailDrive.wagDeg)
+        })
+        let seconds = Float(frames) / 60 + 0.1          // (the tap's start poll consumed the first few frames)
+        XCTAssertLessThan(maxYaw, 5 * .pi / 180, "the wag must not turn him (\(maxYaw) rad)")
+        XCTAssertLessThan(maxMove, 0.03, "the wag must not move him (\(maxMove) m)")
+        XCTAssertGreaterThan(maxWag, 30, "the tail actually wags")
+        XCTAssertGreaterThanOrEqual(seconds, 2.0); XCTAssertLessThanOrEqual(seconds, 3.4, "lasts \(seconds) s")
+    }
+
     func testAWavingBrainTakesATap() {
         let r = rig(wings: false)
         r.brain.playHeldWave()
@@ -128,6 +149,10 @@ final class SpringMovesTests: XCTestCase {
         XCTAssertEqual(PreviewMove.route(.idle(.flapHop), feature: .none, wingsFolded: false), .hop)
         XCTAssertEqual(PreviewMove.route(.idle(.flapHop), feature: .wings, wingsFolded: true), .hop)
         XCTAssertEqual(PreviewMove.route(.idle(.tail), feature: .none, wingsFolded: false), .idle(.tail))
+
+        XCTAssertEqual(PreviewMove.route(.idle(.tailWag), feature: .spines, wingsFolded: false), .idle(.tailWag))
+        XCTAssertEqual(SpeciesInfo.of(1).moves.first?.title, "Tail wag")
+        XCTAssertEqual(SpeciesInfo.of(1).moves.first?.move, .idle(.tailWag), "Lemon Drop's Tail wag must be the wag, not the spin")
         XCTAssertEqual(PickerTab.moves.title, "Tricks")
     }
 }

@@ -165,6 +165,7 @@ enum HapticCue: Hashable, Sendable {
         case .politeBow: return CueSpec(i: 0.10, s: 0.15, n: 1)
         case .bellyDrum: return CueSpec(i: 0.14, s: 0.19, n: 2, gap: 0.12, decay: 0.8)
         case .signatureFlourish: return CueSpec(i: 0.13, s: 0.12, n: 2, gap: 0.15, decay: 0.8)
+        case .tailWag: return CueSpec(i: 0.12, s: 0.10, n: 4, gap: 0.11, decay: 0.85)          // (quick little taps: the wag)
         }
     }
 
