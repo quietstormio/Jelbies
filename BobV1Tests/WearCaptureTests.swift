@@ -27,7 +27,7 @@ final class WearCaptureTests: XCTestCase {
         return d
     }
 
-    private func renderer(_ lab: SocialTests.Lab) throws -> (MelonRenderer, MTLTexture) {
+    func renderer(_ lab: SocialTests.Lab) throws -> (MelonRenderer, MTLTexture) {
         guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("no Metal") }
         let r0 = lab.rigs[0]
         guard let ren = MelonRenderer(device: device, colorPixelFormat: .bgra8Unorm, mesh: MotionRig.renderMesh, simEdges: r0.sim.edges, particleCount: r0.sim.n, game: true), ren.room != nil else { throw XCTSkip("no renderer") }
@@ -38,7 +38,7 @@ final class WearCaptureTests: XCTestCase {
         return (ren, device.makeTexture(descriptor: td)!)
     }
 
-    private func setUpLab(_ positions: [SIMD2<Float>], seed: UInt64 = 5) -> SocialTests.Lab {
+    func setUpLab(_ positions: [SIMD2<Float>], seed: UInt64 = 5) -> SocialTests.Lab {
         let lab = SocialTests.Lab(n: positions.count, positions: positions, quiet: true, seed: seed)
         SocialTests.keep.append(lab)
         for r in lab.rigs { r.skinner.autoBlink = false }
@@ -47,7 +47,7 @@ final class WearCaptureTests: XCTestCase {
     }
 
     /// One wardrobe per rig (id 0 each: the renderer draws one body per pass).
-    private func dress(_ lab: SocialTests.Lab, _ outfits: [Outfit], roles: [WearRaceRole] = []) -> [WornSet] {
+    func dress(_ lab: SocialTests.Lab, _ outfits: [Outfit], roles: [WearRaceRole] = []) -> [WornSet] {
         var sets: [WornSet] = []
         for (k, r) in lab.rigs.enumerated() {
             let w = WornSet(); w.body = WearBody.shared; w.soundOn = false; Self.keep.append(w)
@@ -58,7 +58,7 @@ final class WearCaptureTests: XCTestCase {
         return sets
     }
 
-    private func skin(_ r: MotionRig) -> [Float] {
+    func skin(_ r: MotionRig) -> [Float] {
         var d = [Float](repeating: 0, count: MotionRig.renderMesh.vertexCount * 6)
         r.skinner.update(x: r.sim.x, index: MotionRig.renderMesh.index, into: &d)
         return d
@@ -75,7 +75,7 @@ final class WearCaptureTests: XCTestCase {
     }
 
     /// The scene with every rig drawn alone and pasted; `sets` = each rig's wardrobe, shoes from `outfits`.
-    private func composite(_ lab: SocialTests.Lab, _ sets: [WornSet], _ outfits: [Outfit], _ ren: MelonRenderer, _ target: MTLTexture,
+    func composite(_ lab: SocialTests.Lab, _ sets: [WornSet], _ outfits: [Outfit], _ ren: MelonRenderer, _ target: MTLTexture,
                            cam camOverride: CameraState? = nil, mouth: Float = 0, race: Bool = false, hour: Double? = 12, rigFilter: Int? = nil) -> LockImage {
         let cam = camOverride ?? GameCamera.camera(aspect: Float(W) / Float(H), focus: 0, race: race ? 1 : 0)
         ren.dayHourOverride = hour

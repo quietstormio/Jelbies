@@ -2276,6 +2276,69 @@
     "star_bangle.obj",
     "star_bangle.json"
    ]
+  },
+  "aviators_gold": {
+   "title": "Gold aviators",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 60,
+   "tris": 1440,
+   "verts": 1152,
+   "files": [
+    "aviators_gold.obj",
+    "aviators_gold.json"
+   ]
+  },
+  "cap_baker": {
+   "title": "Baker-boy cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1272,
+   "verts": 669,
+   "files": [
+    "cap_baker.obj",
+    "cap_baker.json"
+   ]
+  },
+  "watch_sport": {
+   "title": "Sport watch",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 45,
+   "tris": 1228,
+   "verts": 950,
+   "files": [
+    "watch_sport.obj",
+    "watch_sport.json"
+   ]
   }
  },
  "digits": {
@@ -2398,6 +2461,16 @@
      "cool"
     ],
     "price": 90,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_boots_moon": {
+    "title": "Moon boots",
+    "slot": "feet",
+    "tags": [
+     "cool",
+     "sweet"
+    ],
+    "price": 65,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

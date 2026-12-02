@@ -87,7 +87,7 @@ final class ShoeTests: XCTestCase {
         }
         XCTAssertEqual(seen.count, WearLook.shoes.count)
         XCTAssertEqual(Set(WearSlot.allCases), [.head, .face, .feet, .neck, .hands, .body], "the wardrobe's six slots")
-        XCTAssertEqual(WearLook.shoes.count, 9, "five original shoes and the four of batch two")
+        XCTAssertEqual(WearLook.shoes.count, 10, "five original shoes, the four of batch two and the Moon boots (pack 2 pilot)")
     }
 
     func testShoesHaveNoSpeedEffect() {
@@ -206,7 +206,7 @@ final class ShoeTests: XCTestCase {
             XCTAssertLessThan(v.map(\.y).min()!, bean.map(\.y).min()! + 1e-4, "\(look): a sole at the bottom of the foot")
             XCTAssertGreaterThan(v.map(\.y).min()!, -0.016, "\(look): the sole is not buried deeper than a dish under the floor")
         }
-        XCTAssertEqual(Set(WearLook.shoes.map { ShoeArt.art($0)!.verts.count }).count, WearLook.shoes.count, "nine different models")
+        XCTAssertEqual(Set(WearLook.shoes.map { ShoeArt.art($0)!.verts.count }).count, WearLook.shoes.count, "ten different models")
     }
 
     /// A shoe follows its foot exactly: the same shoe on a rotated + moved bean is the rest shoe rotated + moved (the binding is rigid-equivariant).

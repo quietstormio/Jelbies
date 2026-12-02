@@ -1,0 +1,128 @@
+{
+ "id": "watch_sport",
+ "tris": 1228,
+ "verts": 950,
+ "parts": [
+  {
+   "name": "strap",
+   "tris": 640,
+   "verts": 320
+  },
+  {
+   "name": "case",
+   "tris": 224,
+   "verts": 194
+  },
+  {
+   "name": "screen",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "lcd0",
+   "tris": 28,
+   "verts": 48
+  },
+  {
+   "name": "lcd1",
+   "tris": 28,
+   "verts": 48
+  },
+  {
+   "name": "lcd2",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "lcd3",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "colon0",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "colon1",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "bar",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "btn0",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "btn1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "btn2",
+   "tris": 36,
+   "verts": 20
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.114,
+  0.008,
+  -0.1026
+ ],
+ "bounds_local_max": [
+  0.1308,
+  0.112,
+  0.1268
+ ],
+ "size": [
+  0.2448,
+  0.104,
+  0.2294
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sporty",
+  "cool"
+ ],
+ "price": 45,
+ "title": "Sport watch",
+ "batch": 5,
+ "desc": "Chunky digital sport watch: a mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 6 cm) with a rounded white case wrapped on it at 52 degrees round (outward-forward), a dark LCD screen with mint digits and a coral bar, and coral side buttons. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "watch_sport"
+}

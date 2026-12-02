@@ -36,8 +36,134 @@ def star_bangle(**k):
                 desc='Slim gold bangle (inner radius 0.098, wall 1.5 cm, width 5.5 cm, local y 0.0325..0.0875) with four big raised star charms (5.6 / 5.0 / 4.6 / 4.6 cm radius) at 4, 58, 112 and -52 degrees round from the outward side, alternately tipped 31 degrees toward either end, brighter gold with a little self-light (ao 1.4). Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
-NEW = ('star_bangle',)
+
+# ============================ BAKER-BOY CAP ===================================
+import items5 as I5
+from items_head import shell, TOP
+CAP_BLUE = hx('#464C5C'); CAP_BLUE_HI = hx('#7A8399'); CAP_CREAM = hx('#F4EAD3')
+def cap_baker(main=CAP_BLUE, **k):
+    reset(); segs = 56
+    y0 = lambda phi: 1.0 + 0.070 * math.sin(phi)
+    def seam(base, depth=0.013):
+        # eight panels meeting at the button: a soft groove at every seam, the crown puffing between them
+        def f(phi):
+            d = (phi * 8 / (2 * math.pi) + 0.5) % 1.0 - 0.5
+            return base - depth * math.exp(-(d / 0.07) ** 2)
+        return f
+    def over(base, extra):
+        return lambda phi: seam(base)(phi) + extra * max(0.0, math.sin(phi)) ** 2
+    rows = [('a', 0.010, 0.006), ('a', -0.003, 0.020), ('a', 0.014, 0.032), ('a', 0.048, over(0.046, 0.006))]
+    for f, o, ex in ((0.0, 0.064, 0.014), (0.22, 0.082, 0.018), (0.48, 0.082, 0.016), (0.72, 0.068, 0.010), (0.90, 0.050, 0.004)):
+        rows.append(('k', f, over(o, ex)))
+    rows.append(('pole', 0, 0.034))
+    def col(p, n):
+        phi = math.atan2(p[2], p[0]); dy = p[1] - y0(phi)
+        if dy < 0.034: return deep(main, 0.20)
+        panel = int(math.floor(phi * 8 / (2 * math.pi) + 0.5)) % 8
+        c = mix(main, CAP_BLUE_HI, 0.30 if panel % 2 else 0.0)
+        return mix(deep(c, 0.12), tint(c, 0.16), 0.30 + 0.55 * max(0.0, n[1]))
+    shell('crown', segs, y0, rows, col)
+    # cream button on the top where the panels meet
+    ico_part('button', (0, TOP + 0.052, 0), (0.044, 0.034, 0.044), CAP_CREAM, sub=2)
+    # short stiff brim: a flat pillow tucked under the crown's front
+    yb = 1.088; droop = 0.10; A = 0.285; D = 0.150; d0 = 0.070
+    prof = [(0.0, 0.015), (0.45, 0.016), (0.85, 0.015), (1.0, 0.009), (1.0, -0.009), (0.85, -0.015), (0.45, -0.016), (0.0, -0.015)]
+    ac = float(B.halfWidth((yb - B.lift) / B.bodyH)); cc = float(B.halfDepth((yb - B.lift) / B.bodyH))
+    def vp(i, j):
+        s_, h = prof[j]; t = 2 * math.pi * i / 20
+        x = A * s_ * math.cos(t); dd = d0 + D * s_ * math.sin(t)
+        zf = cc * math.sqrt(max(0, 1 - min(1, (x / ac)) ** 2)) + 0.030
+        return np.array([x, yb + h - math.sin(droop) * dd - 0.30 * x * x, zf + math.cos(droop) * dd])
+    grid_surface('visor', vp, 20, len(prof), lambda p, n: deep(main, 0.22) if n[1] > -0.6 else deep(main, 0.38), hint=lambda p: (p - np.array([0, yb - 0.02, 0.5])))
+    # slightly tilted on the head, like the team cap's cheeky angle
+    R = np.array(rot_y(math.radians(-9)))
+    post_transform(R, pivot=(0, TOP, 0))
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('visor',))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sweet'], price=55, title='Baker-boy cap', batch=5, fit_shift=round(sh, 4),
+                desc='Soft slouchy baker-boy (newsboy) cap in charcoal: a snug band, a puffy eight-panel crown that overhangs the front, a cream button on top and a short stiff brim. Worn with a slight tilt; brim front edge y~1.07.')
+
+# ============================ GOLD AVIATORS ===================================
+AV_GOLD = hx('#E9B53C'); AV_GOLD_HI = hx('#FFE287'); AV_GOLD_LO = hx('#B07C1E')
+AV_TOP = hx('#B8601C'); AV_MID = hx('#E59A45'); AV_BOT = hx('#FBEBC2')
+def av_outline(s, n=22):
+    """Teardrop lens outline for the +x eye (nose at -x): wide, flat-ish top, rounded bottom drawn in toward the nose."""
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n; c, sn = math.cos(t), math.sin(t)
+        x = 0.128 * math.copysign(abs(c) ** 0.82, c) + 0.020
+        y = (0.080 if sn > 0 else 0.094) * math.copysign(abs(sn) ** 0.88, sn)
+        x -= 0.062 * max(0.0, -sn) ** 1.3
+        pts.append((x, y + 0.004))
+    return mirror_poly(pts, s)
+def aviators_gold(**k):
+    reset(); stand = 0.048
+    fr = eye_frames(stand, y_off=-0.012)
+    fcol = lambda p, n: mix(AV_GOLD_LO, mix(AV_GOLD, AV_GOLD_HI, 0.5 + 0.5 * n[1]), 0.55 + 0.35 * max(0.0, n[1]))
+    for s, c, x, y, n in fr:
+        pl = av_outline(s)
+        ring_loop('frame%+d' % s, c, x, y, n, pl, lambda px, py: 0.0185, 0.0115, fcol, n=24, e=2.2, sides=6)
+        cx = c[1]
+        def lens_col(p, nn, cx=cx):
+            t = min(1.0, max(0.0, (p[1] - (cx - 0.092)) / 0.186))
+            return mix(AV_BOT, mix(AV_MID, AV_TOP, max(0.0, (t - 0.45) / 0.55)), min(1.0, t * 1.6) ** 1.2)
+        def xf(px, py, pz, c=c, x=x, y=y, n=n, s=s):
+            u = ((px - s * 0.020) / 0.125) ** 2 + (py / 0.100) ** 2
+            bulge = 0.016 * max(0.0, 1.0 - u)
+            return tuple(c + x * px + y * py + n * (pz - 0.007 + bulge))
+        slab_part('lens%+d' % s, pl, 0.008, lens_col, xf, cuts=1, sharp=70)
+        hl = lib.poly_pts_rounded([(-0.006, 0.060), (0.046, 0.066), (0.020, 0.018), (-0.030, 0.014)], 0.006, arc=1)
+        hl = [(px + 0.034, py) for px, py in hl] if s > 0 else [(-px - 0.034, py) for px, py in hl][::-1]
+        slab_part('shine%+d' % s, hl, 0.004, lambda p, nn: mix(AV_BOT, (1, 1, 1), 0.7), lambda px, py, pz: tuple(c + x * px + y * py + n * (pz + 0.0085)), cuts=0, sharp=40)
+    I5.bridge_arc('bridge', stand + 0.002, 0.838, 0.118, 0.0095, fcol, arch=0.012, flat=0.9)
+    I5.bridge_arc('brow', stand + 0.003, 0.890, 0.150, 0.0085, fcol, arch=0.014, flat=0.9)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.868, fcol, hv=0.013, ht=0.0095, off=0.017, dx=0.150)
+    return dict(anchor='face', slot='face', tags=['cool', 'sporty'], price=60, title='Gold aviators', batch=5,
+                desc='Thin gold teardrop aviators with a double bridge (a nose bar and a brow bar) and domed, gradient-tinted amber-to-clear lenses with a pale glint; temples wrap back toward the ear. Lens bottoms y>=0.74, clear of the mouth.')
+
+# ============================ SPORT WATCH =====================================
+WATCH_MINT = hx('#6FD6B1'); WATCH_MINT_LO = hx('#3FA98A'); WATCH_WHITE = hx('#F6F4EE'); WATCH_SCREEN = hx('#1B2230'); WATCH_CORAL = hx('#FF7A66'); WATCH_LCD = hx('#C6F3E3')
+def watch_sport(**k):
+    reset(); segs = 32; sq = 0.90; TH = math.radians(52)
+    prof = [(0.098, 0.034), (0.103, 0.0305), (0.109, 0.0305), (0.114, 0.035), (0.114, 0.051), (0.114, 0.069), (0.114, 0.085), (0.109, 0.0895), (0.103, 0.0895), (0.098, 0.086)]
+    def lf(phi): return [np.array([r * math.cos(phi), y, r * math.sin(phi) * sq]) for r, y in prof]
+    def col(p, n):
+        a = math.atan2(p[2] / sq, p[0]); t = 0.5 + 0.5 * n[1]
+        c = mix(WATCH_MINT_LO, WATCH_MINT, 0.55 + 0.45 * t)
+        return c
+    torus('strap', segs, lf, col, sharp=60)
+    def W(px, py, pz, ang0=TH):
+        ang = ang0 + px / 0.118; rad = 0.099 + pz
+        return (rad * math.cos(ang), 0.060 + py, rad * math.sin(ang) * sq)
+    # the case: a chunky rounded white block wrapped onto the arm, with a dark screen set into its top
+    case = lib.poly_pts_rounded([(-0.058, -0.052), (0.058, -0.052), (0.058, 0.052), (-0.058, 0.052)], 0.026, arc=4)
+    part = slab_part('case', case, 0.044, lambda p, n: mix(deep(WATCH_WHITE, 0.10), WATCH_WHITE, 0.55 + 0.45 * max(0.0, n[1] * 0.3 + 0.7)), lambda px, py, pz: W(px, py, pz), cuts=1, sharp=45)
+    scr = lib.poly_pts_rounded([(-0.040, -0.030), (0.040, -0.030), (0.040, 0.030), (-0.040, 0.030)], 0.012, arc=3)
+    slab_part('screen', scr, 0.006, WATCH_SCREEN, lambda px, py, pz: W(px, py, pz + 0.040), cuts=0, sharp=40)
+    # little LCD digits on the screen: 2 + 2 blocks with a colon, and a coral bar underneath
+    for i, (cx_, w_) in enumerate(((-0.026, 0.011), (-0.010, 0.011), (0.012, 0.011), (0.028, 0.011))):
+        r_ = lib.poly_pts_rounded([(cx_ - w_ / 2, -0.004), (cx_ + w_ / 2, -0.004), (cx_ + w_ / 2, 0.022), (cx_ - w_ / 2, 0.022)], 0.002, arc=1)
+        slab_part('lcd%d' % i, r_, 0.003, WATCH_LCD, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
+    for j, yy in enumerate((0.004, 0.015)):
+        d_ = lib.poly_pts_rounded([(0.0005 - 0.0035, yy - 0.0025), (0.0005 + 0.0035, yy - 0.0025), (0.0005 + 0.0035, yy + 0.0025), (0.0005 - 0.0035, yy + 0.0025)], 0.0008, arc=1)
+        slab_part('colon%d' % j, d_, 0.003, WATCH_LCD, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
+    bar = lib.poly_pts_rounded([(-0.030, -0.024), (0.030, -0.024), (0.030, -0.014), (-0.030, -0.014)], 0.003, arc=1)
+    slab_part('bar', bar, 0.003, WATCH_CORAL, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
+    # coral side buttons, and a coral keeper loop on the strap
+    for nm, px, py in (('btn0', 0.064, 0.026), ('btn1', 0.064, -0.026), ('btn2', -0.064, 0.0)):
+        x_, y_, z_ = W(px, py, 0.022)
+        bead(nm, np.array([x_, y_, z_]), (0.010, 0.012, 0.010), WATCH_CORAL, segs=6)
+    for nm, a_ in (('keeper', TH + math.radians(150)),):
+        def lf2(phi, a_=a_): return [np.array([(r + 0.0025) * math.cos(phi), y, (r + 0.0025) * math.sin(phi) * sq]) for r, y in [(0.098, 0.040), (0.1155, 0.040), (0.1155, 0.080), (0.098, 0.080)]]
+    return dict(anchor='wrist', slot='hands', tags=['sporty', 'cool'], price=45, title='Sport watch', batch=5,
+                desc='Chunky digital sport watch: a mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 6 cm) with a rounded white case wrapped on it at 52 degrees round (outward-forward), a dark LCD screen with mint digits and a coral bar, and coral side buttons. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.',
+                anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
+    ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
+    ('aviators_gold', aviators_gold, dict(), I5.FA),
+    ('watch_sport', watch_sport, dict(), tuple(float(v) for v in B_)),
 ]
 VARIANTS = []
