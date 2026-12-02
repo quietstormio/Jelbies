@@ -995,28 +995,56 @@ struct ConditionScreen: View {
     /// The old jars card on its own, as the sheet the Profile's "Jelly Show styles" row opens (no header, pills, Trophies row or Show button; a close button instead).
     var sheetMode = false
     @Environment(\.verticalSizeClass) private var vsc
+    @Environment(\.dynamicTypeSize) private var dts
     @State private var jarOpen: WearTag?
     @State private var trophiesOpen = false
     /// The jars fill from 0 to their level over 0.6 s when the card appears (and from the previous level after a meal).
     @State private var grown = false
+    /// The styles sheet's measured heights (header block, scrolled content): the sheet is exactly as tall as they are.
+    @State private var sheetHead: CGFloat = 130
+    @State private var sheetBody: CGFloat = 520
     private var compact: Bool { vsc == .compact }
 
     var body: some View {
         let p = care.jelly(who)
         if sheetMode {
-            VStack(spacing: 10) {
-                HStack {
-                    Text("Jelly Show styles").font(SK.font(22, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
-                    Spacer()
-                    Button { AudioHub.shared.uiTap(); back() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(.white.opacity(0.85))) }
-                        .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("styles-close")
+            VStack(spacing: 12) {
+                VStack(spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Jelly Show styles").font(SK.font(22, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
+                            Text(ConditionGuide.subtitle).font(SK.font(13, .bold)).foregroundStyle(SK.muted).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("condition-subtitle")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Button { AudioHub.shared.uiTap(); back() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(.white.opacity(0.85))) }
+                            .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("styles-close")
+                    }
+                    if care.jellies.count > 1 { WhoRow(care: care, who: $who) }
                 }
-                if care.jellies.count > 1 { WhoRow(care: care, who: $who) }
-                ScrollView(showsIndicators: false) { jars(p) }.scrollBounceBehavior(.basedOnSize)
+                .background(GeometryReader { g in Color.clear.preference(key: StylesHeadHeightKey.self, value: g.size.height) })
+                ScrollView(showsIndicators: false) {
+                    Group {
+                        if compact {
+                            HStack(alignment: .top, spacing: 12) {
+                                sheetJars(p).frame(maxWidth: .infinity)
+                                sheetBath(p).frame(width: 300)
+                            }
+                        } else {
+                            VStack(spacing: 12) { sheetJars(p); sheetBath(p) }
+                        }
+                    }
+                    .background(GeometryReader { g in Color.clear.preference(key: StylesBodyHeightKey.self, value: g.size.height) })
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 14)
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
             .accessibilityIdentifier("condition-styles-sheet")
+            .onPreferenceChange(StylesHeadHeightKey.self) { sheetHead = $0 }
+            .onPreferenceChange(StylesBodyHeightKey.self) { sheetBody = $0 }
+            .presentationDetents([.height(sheetHead + sheetBody + 14 + 16 + 12)])          // fits its content (a taller one scrolls; the system caps it at the screen)
             .onAppear { grown = false; withAnimation(.spring(response: 0.6, dampingFraction: 0.62).delay(0.15)) { grown = true } }
+            .onChange(of: who) { _, _ in grown = false; withAnimation(.spring(response: 0.6, dampingFraction: 0.62).delay(0.1)) { grown = true } }
             .sheet(item: $jarOpen) { t in ConditionJarCard(care: care, who: who, tag: t, feed: feed, drink: drink, close: { jarOpen = nil }).presentationDetents([.medium, .large]).presentationBackground(SK.cream) }
         } else {
         VStack(spacing: compact ? 8 : 12) {
@@ -1110,13 +1138,74 @@ struct ConditionScreen: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("condition-jars")
     }
 
+    /// The styles sheet's jar card: five columns (today's tag, the jar, its number, its style chip) so nothing ever touches; today's two styles are lit, the rest dimmed.
+    private func sheetJars(_ p: JellyProfile?) -> some View {
+        let meal = lastMeal(p)
+        let levels = WearTag.jarOrder.map { p?.stats.condition($0.condition) ?? 0 }
+        let target = ShowUI.target(after: care.show.progress.unlockedRanks)
+        let theme: ShowTheme? = ShowSchedule.theme(dayKey: GameCare.showDay)
+        let last = WearTag.jarOrder.count - 1
+        return VStack(spacing: 16) {
+            HStack(spacing: 8) {
+                Text("\(care.rosterName(who))'s jelly jars").font(SK.font(17, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
+                Spacer(minLength: 0)
+                if let meal { fedChip(meal) }
+            }
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(Array(WearTag.jarOrder.enumerated()), id: \.offset) { i, t in
+                    let v = levels[i]
+                    let gain = meal?.gains[t.condition.rawValue] ?? 0
+                    let today = ConditionGuide.todayTag(t, theme: theme)
+                    let quiet = theme != nil && today == nil
+                    VStack(spacing: 8) {
+                        ZStack {
+                            Text("W\nW").font(SK.font(11, .black)).hidden()          // (two lines of room in every column, so the jars line up whichever tag wraps)
+                            Text(today ?? " ").font(SK.font(11, .black)).foregroundStyle(ShowUI.brownGold).jLine(2, scale: 0.7).multilineTextAlignment(.center)
+                        }
+                            .frame(maxWidth: .infinity).padding(.vertical, 3)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(today == nil ? Color.clear : ShowUI.gold))
+                            .accessibilityHidden(true)
+                        Button { AudioHub.shared.uiTap(); jarOpen = t } label: {
+                            JellyJar(tag: t, level: grown ? v : max(0, v - gain), previous: max(0, v - gain), grew: gain > 0.004 && grown, target: target?.level, targetTag: i == last ? target?.rank.title : nil, dim: 1, number: ShowUI.pts(v), plate: false)
+                                .frame(height: compact ? 96 : dts >= .xxLarge ? 160 : 210)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(ConditionGuide.jarLabel(t, number: ShowUI.pts(v), today: today, grew: gain > 0.004 && grown))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("jar-\(t.rawValue)")
+                        Text("\(ShowUI.pts(v))").font(SK.font(20, .black)).foregroundStyle(SK.ink).monospacedDigit().jLine(1, scale: 0.6)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: 0xFBF6EA)).overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(SK.ink.opacity(0.25), lineWidth: 1.5)))
+                            .accessibilityHidden(true)
+                        Text(t.title).font(SK.font(13, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.6).frame(maxWidth: .infinity, minHeight: 30).background(Capsule().fill(ShowUI.tag(t)))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 3).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(today == nil ? Color.clear : ShowUI.gold.opacity(0.16)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(today == nil ? Color.clear : ShowUI.gold.opacity(0.7), lineWidth: 2)))
+                    .opacity(quiet ? 0.7 : 1)
+                }
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.12), radius: 6, y: 2))
+        .accessibilityElement(children: .contain).accessibilityIdentifier("condition-jars")
+    }
+
+    /// The styles sheet's bath card: its own card under the jars, so the Glow row and its two plain lines stand apart.
+    private func sheetBath(_ p: JellyProfile?) -> some View {
+        glowBlock(p, spacing: 12, note: 12)
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.12), radius: 6, y: 2))
+    }
+
     private func fedChip(_ meal: MealEntry) -> some View {
         Text("Just fed: \(meal.food)").font(SK.font(13, .black)).foregroundStyle(ShowUI.brownGold).padding(.horizontal, 12).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0xFFE7A8))).accessibilityIdentifier("condition-fed")
     }
     /// The Glow row (plain words and the Bath button), its caption and the drain line. Under the jars in portrait; in the right column in landscape.
-    private func glowBlock(_ p: JellyProfile?) -> some View {
+    private func glowBlock(_ p: JellyProfile?, spacing: CGFloat = 8, note: CGFloat = 11) -> some View {
         let glow = p?.grime.sparkle ?? 0
-        return VStack(spacing: 8) {
+        return VStack(spacing: spacing) {
             HStack(spacing: 8) {
                 Image(systemName: "drop.fill").font(.system(size: 14, weight: .black)).foregroundStyle(SK.skyDeep).accessibilityHidden(true)
                 Text("Fresh bath sparkle: \(ConditionGuide.glowWord(glow))").font(SK.font(14, .black)).foregroundStyle(Color(hex: 0x2F6F8C)).fixedSize(horizontal: false, vertical: true)
@@ -1129,8 +1218,8 @@ struct ConditionScreen: View {
                 .accessibilityLabel("Bath. Fresh bath sparkle is \(ConditionGuide.glowWord(glow))").accessibilityIdentifier("condition-glow")
             }
             .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 4).frame(minHeight: 44).background(Capsule().fill(Color(hex: 0xDDEFF6)))
-            Text(ConditionGuide.glowCaption).font(SK.font(11, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            Text(ConditionGuide.drainLine).font(SK.font(11, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            Text(ConditionGuide.glowCaption).font(SK.font(note, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            Text(ConditionGuide.drainLine).font(SK.font(note, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("condition-drain")
         }
     }
@@ -1157,6 +1246,9 @@ struct ConditionScreen: View {
     }
 }
 
+private struct StylesHeadHeightKey: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) } }
+private struct StylesBodyHeightKey: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) } }
+
 /// One jelly jar: a glass with a lid, jelly of the stat's colour wobbling at `level`, a paler band for what the last meal added, a gold dashed line
 /// at the next rank's target, a "+1" droplet when it just grew, the number plate.
 struct JellyJar: View {
@@ -1170,6 +1262,8 @@ struct JellyJar: View {
     /// A quieter jar (not one of today's two styles).
     var dim: Double = 1
     var number: Int
+    /// The number plate inside the glass (the Condition screen); the styles sheet draws its number under the jar instead.
+    var plate = true
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
@@ -1212,10 +1306,10 @@ struct JellyJar: View {
                     .accessibilityHidden(true)
                 }
                 // number plate
-                Text("\(number)").font(SK.font(w * 0.34, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
+                if plate { Text("\(number)").font(SK.font(w * 0.34, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
                     .frame(width: w * 0.72, height: h * 0.12)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: 0xFBF6EA)).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(SK.ink.opacity(0.3), lineWidth: 1.5)))
-                    .offset(y: bottom - h * 0.17)
+                    .offset(y: bottom - h * 0.17) }
             }.opacity(dim)
             if let target, let targetTag {
                 Text(targetTag).font(.system(size: 10, weight: .black)).foregroundStyle(ShowUI.brownGold).lineLimit(1).minimumScaleFactor(0.6).fixedSize()

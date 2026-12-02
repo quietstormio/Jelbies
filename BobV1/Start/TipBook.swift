@@ -49,7 +49,7 @@ final class TipBook {
     static let gap: TimeInterval = 1.5
 
     nonisolated static func key(_ id: String) -> String { "Jelbies.tip.\(id).v1" }
-    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle"]
+    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
@@ -70,6 +70,7 @@ final class TipBook {
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows each one."),
         TipCard(id: "cuddle", symbol: "heart.fill", title: "Cuddles", body: "Rub to pet. Double tap and hold to lift. Flick to throw."),
+        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
 

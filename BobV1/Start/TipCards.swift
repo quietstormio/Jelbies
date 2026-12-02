@@ -26,6 +26,7 @@ struct TipPlace: Equatable {
                 case "spring": return TipPlace(kind: .bottom, offset: 99)
         case "race", "volley": return TipPlace(kind: .bottom, offset: 110)
         case "show": return TipPlace(kind: .bottom, offset: 108)
+        case "styles": return TipPlace(kind: .bottom, offset: 160, pointerX: 170)          // (placed from the Styles row's own frame: see TipOverlay.placed)
         case "trophies": return TipPlace(kind: .bottom, offset: 238, pointerX: 70)
         default: return TipPlace(kind: .bottom, offset: -1)          // town, shop: above the home indicator
         }
@@ -120,17 +121,30 @@ struct TipOverlay: View {
         .ignoresSafeArea()
     }
 
+    /// Where the card stands now: the "styles" card sits just above the Styles row it points at (its frame is published by the row), the pointer on the row's middle.
+    static func standing(_ card: TipCard, place: TipPlace, size: CGSize, w: CGFloat, landscape: Bool) -> (TipPlace, CGFloat?) {
+        var place = place
+        var pointer = place.pointerX
+        if card.id == "styles", !landscape, TipWindowHost.stylesFrame.height > 0 {
+            let r = TipWindowHost.stylesFrame
+            place.offset = max(size.height - r.minY + 14, 100)
+            pointer = r.midX - (size.width - w) / 2
+        }
+        return (place, pointer)
+    }
+
     private func placed(_ card: TipCard, size: CGSize, safe: UIEdgeInsets) -> some View {
         let place = TipPlace.of(card.id)
         let w = TipPlacement.width(size)
         let landscape = size.width > size.height * 1.2
         let h: CGFloat = 200
         return TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let (place, pointer) = Self.standing(card, place: place, size: size, w: w, landscape: landscape)
             let heads = TipWindowHost.heads(size: size, wanted: place.faces)
             let origin = TipPlacement.origin(place, size: size, safe: safe, heads: heads, h: h, avoidMap: TipWindowHost.mapButtons(card.id, size: size))
                 ?? TipPlacement.origin(TipPlace(kind: place.kind, offset: place.offset), size: size, safe: safe, heads: [], h: h) ?? .zero
             let room = place.kind == .bottom ? origin.y + h - safe.top - 8 : size.height - origin.y - max(safe.bottom, 8) - 12
-            let view = TipCardView(card: card, width: w, pointerX: landscape ? nil : place.pointerX, maxHeight: max(room, 160)) { TipBook.shared.dismiss() }
+            let view = TipCardView(card: card, width: w, pointerX: landscape ? nil : pointer, maxHeight: max(room, 160)) { TipBook.shared.dismiss() }
                 .background(GeometryReader { g in Color.clear.preference(key: TipFrameKey.self, value: g.frame(in: .global)) })
                 .onPreferenceChange(TipFrameKey.self) { TipBook.shared.cardFrame = $0 }
                 .onPreferenceChange(CoachButtonFrameKey.self) { TipBook.shared.gotItFrame = $0 }
@@ -163,6 +177,8 @@ enum TipWindowHost {
     static weak var care: GameCare?
     /// Town-screen buttons a landscape card must not cover (set by the Town screens; empty elsewhere).
     static var landscapeMapButtons: [String: [CGRect]] = [:]
+    /// The Profile's Styles row in window points (published by the row; the "styles" card stands on it).
+    static var stylesFrame: CGRect = .zero
 
     static var safeInsets: UIEdgeInsets { (UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow && !($0 is TipWindow) })?.safeAreaInsets ?? .zero }
 

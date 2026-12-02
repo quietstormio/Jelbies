@@ -356,6 +356,9 @@ struct ProfileScreen: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
             }
+            .onChange(of: TipBook.shared.shown == "styles") { _, up in          // the Styles first-visit card: bring the row into view so the card can point at it
+                if up { withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo("profile-styles-row", anchor: .bottom) } }
+            }
             .task {          // capture aid (dev arguments only): `-ProfileScroll 1` scrolls the trophies card into view
                 guard DevArgs.enabled, UserDefaults.standard.integer(forKey: "ProfileScroll") != 0 else { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -367,6 +370,8 @@ struct ProfileScreen: View {
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)
         .background(ShowUI.sand.ignoresSafeArea())
         .accessibilityIdentifier("condition-screen")
+        .background { if !stylesOpen && !trophiesOpen { TipAnchor("styles", delay: 0.6) } }          // first visit: the card that points at the Styles row (after the Trophies card, which is asked for first)
+        .onChange(of: stylesOpen) { _, open in if open { TipBook.shared.markSeen("styles"); if TipBook.shared.current == "styles" { TipBook.shared.dismiss() } } }          // opened it by itself: nothing left to point out
         .sheet(isPresented: $trophiesOpen) { TrophiesSheet(care: care, who: who) { trophiesOpen = false }.presentationDetents(DevArgs.enabled && UserDefaults.standard.integer(forKey: "OpenTrophies") != 0 ? [.large] : [.medium, .large]).presentationBackground(SK.cream) }
         .task {          // capture aid (dev arguments only, trophy-look-r1): `-OpenTrophies 1` opens the Trophies sheet (full height) a few seconds in
             guard DevArgs.enabled, UserDefaults.standard.integer(forKey: "OpenTrophies") != 0 else { return }
@@ -375,7 +380,7 @@ struct ProfileScreen: View {
         }
         .sheet(isPresented: $stylesOpen) {
             ConditionScreen(care: care, who: $who, back: { stylesOpen = false }, show: { stylesOpen = false; show() }, bath: { stylesOpen = false; bath?() }, feed: feed, drink: drink, sheetMode: true)
-                .presentationDetents([.large]).presentationBackground(ShowUI.sand)
+                .presentationBackground(ShowUI.sand)
         }
         .task(id: who) {          // the housemate notes: asked for fresh text now and then while the Profile is open (StoryBook's schedule decides)
             var first = true          // (only the first ask after opening may rotate an old note; while the Profile stays open a note changes for a changed fact only)
@@ -678,15 +683,19 @@ struct ProfileScreen: View {
     // MARK: the old jars, out of the way
 
     private var stylesRow: some View {
-        Button { AudioHub.shared.uiTap(); stylesOpen = true } label: {
+        let lit = TipBook.shared.shown == "styles"          // its first-visit card is up: the row is ringed
+        return Button { AudioHub.shared.uiTap(); stylesOpen = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "flask.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.muted).accessibilityHidden(true)
                 Text("Jelly Show styles").font(SK.font(14, .heavy)).foregroundStyle(SK.muted)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .black)).foregroundStyle(SK.muted).accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Capsule().strokeBorder(ShowUI.gold, lineWidth: lit ? 3 : 0).background(Capsule().fill(lit ? ShowUI.gold.opacity(0.2) : .clear)))
         }
         .buttonStyle(.plain).accessibilityIdentifier("profile-styles")
+        .id("profile-styles-row")
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { TipWindowHost.stylesFrame = $0 })
     }
 
     // MARK: capture aids (dev arguments only)
