@@ -309,6 +309,8 @@ struct WardrobeStrip: View {
     var theme: ShowTheme
     var slots: [WearSlot]? = nil          // nil = every slot
     var onChange: () -> Void = {}
+    /// The empty wardrobe's way on: opens the Shop on its Wear tab (nil = the line alone).
+    var openShop: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scrolling = false
     /// Every owned look, best theme match first.
@@ -327,7 +329,17 @@ struct WardrobeStrip: View {
         let list = Self.ordered(care: care, theme: theme, slots: slots)
         Group {
             if list.isEmpty {
-                Text("Nothing to wear yet. The Shop has hats, bows and shoes.").font(SK.font(13, .bold)).foregroundStyle(ShowUI.lilacPale).frame(maxWidth: .infinity, minHeight: 60)
+                VStack(spacing: 8) {
+                    Text("Nothing to wear yet. The Shop has hats, bows and shoes.").font(SK.font(13, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center)
+                    if let openShop {
+                        Button { AudioHub.shared.uiTap(); openShop() } label: {
+                            Text("Go to the Shop").font(SK.font(15, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 44).background(Capsule().fill(ShowUI.gold))
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("wardrobe-open-shop")
+                        .accessibilityHint("Opens the Shop on its Wear tab. Back brings you here.")
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 grid(list)
             }
@@ -585,6 +597,10 @@ struct StudioScreen: View {
     var back: () -> Void
     var card: () -> Void
     var show: () -> Void
+    /// Opens the Shop on its Wear tab (Dress up's empty state); closing the Shop comes back to this lobby with Dress up open again.
+    var shop: () -> Void = {}
+    /// Set when the Shop is opened from Dress up: the next Studio opens Dress up at once (taken once).
+    nonisolated(unsafe) static var reopenDressUp = false
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var wardrobeOpen = false
@@ -682,6 +698,7 @@ struct StudioScreen: View {
         .environment(\.lobbyTheme, .studio)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-screen")
         .onChange(of: wardrobeOpen) { _, open in if open { dressed = true } }
+        .onAppear { if Self.reopenDressUp { Self.reopenDressUp = false; wardrobeOpen = true } }
         .task {          // capture aid (dev arguments only): `-WardrobeAfter <seconds>` opens Dress up that long after the Studio appears
             guard DevArgs.enabled, UserDefaults.standard.double(forKey: "WardrobeAfter") > 0 else { return }
             try? await Task.sleep(nanoseconds: UInt64(UserDefaults.standard.double(forKey: "WardrobeAfter") * 1_000_000_000))
@@ -689,7 +706,7 @@ struct StudioScreen: View {
         }
         .overlay {          // Dress up is its own full screen over the lobby (not a sheet); back returns to the lobby exactly as it was
             if wardrobeOpen {
-                DressUpScreen(care: care, who: who, theme: theme, rank: rank) { AudioHub.shared.uiTap(); wardrobeOpen = false }
+                DressUpScreen(care: care, who: who, theme: theme, rank: rank, openShop: { Self.reopenDressUp = true; shop() }) { AudioHub.shared.uiTap(); wardrobeOpen = false }
                     .transition(.move(edge: .trailing))
             }
         }
@@ -698,7 +715,7 @@ struct StudioScreen: View {
 
     private func setHow(_ on: Bool) { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { howOpen = on } }
 
-    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? 160 : 192 }
+    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? 160 : (PadLayout.isPad ? 192 : 168) }
 
     /// The stage card: the Jelbie under a spotlight, the day's theme, his slot chips either side.
     private var stageCard: some View {
@@ -795,10 +812,10 @@ struct StudioScreen: View {
         let main = p?.stats.condition(theme.main.condition) ?? 0, friend = p?.stats.condition(theme.friend.condition) ?? 0
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
         return LobbyStatsCard(title: "Show ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
+            LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: "about \(fc.total) of 300\nentrants about \(fc.rivals)"),
             LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
             LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
             LobbyStatRow(label: "Diet", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: "\(theme.main.title) \(ShowUI.pts(main)) \u{00B7} \(theme.friend.title) \(ShowUI.pts(friend))"),
-            LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: "about \(fc.total) of 300\nentrants about \(fc.rivals)"),
         ])], id: "studio-ready", trailing: {
             Button { AudioHub.shared.uiTap(); card() } label: { Text("\(care.rosterName(who))'s profile \u{203A}").font(SK.font(14, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44) }
                 .buttonStyle(.plain).padding(.vertical, -10).accessibilityIdentifier("studio-card")
@@ -887,6 +904,7 @@ struct DressUpScreen: View {
     var who: Int
     var theme: ShowTheme
     var rank: ShowRank
+    var openShop: (() -> Void)? = nil
     var close: () -> Void
     @State private var slot: WearSlot?
     @Environment(\.horizontalSizeClass) private var hsc
@@ -909,7 +927,7 @@ struct DressUpScreen: View {
         WardrobeFilterChips(slot: $slot, slots: WearSlot.allCases.filter { s in StoreCatalog.items.contains { $0.wear?.slot == s && care.store.owns($0) } })
     }
     private var grid: some View {
-        WardrobeStrip(care: care, who: who, theme: theme, slots: slot.map { [$0] }).frame(maxWidth: .infinity, maxHeight: .infinity)
+        WardrobeStrip(care: care, who: who, theme: theme, slots: slot.map { [$0] }, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     private var header: some View { ShowHeader(title: "Dress up", light: true, backID: "dressup-back", back: close) { EmptyView() } }
 
