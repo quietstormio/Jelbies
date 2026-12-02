@@ -234,7 +234,7 @@ final class RaceModelTests: XCTestCase {
     }
 
     func testPlacingsAndDropsPayout() {
-        XCTAssertEqual(RaceTuning.drops(place: 1), 265); XCTAssertEqual(RaceTuning.drops(place: 2), 145); XCTAssertEqual(RaceTuning.drops(place: 3), 80)
+        XCTAssertEqual(RaceTuning.drops(place: 1), 305); XCTAssertEqual(RaceTuning.drops(place: 2), 165); XCTAssertEqual(RaceTuning.drops(place: 3), 90)
         XCTAssertGreaterThan(RaceTuning.drops(place: 1), RaceTuning.drops(place: 2)); XCTAssertGreaterThan(RaceTuning.drops(place: 2), RaceTuning.drops(place: 3))
         // a quick Jelly against slow rivals wins; the Drops land in the wallet once
         let w = DropsWallet(persists: false)
@@ -244,12 +244,12 @@ final class RaceModelTests: XCTestCase {
         XCTAssertEqual(sim.placings.map(\.place), [1, 2, 3])
         XCTAssertEqual(sim.placings.first?.isPlayer, true, "the quick one is first")
         XCTAssertEqual(sim.playerPlace, 1)
-        XCTAssertEqual(w.count, 265, "1st pays 265 Drops")
+        XCTAssertEqual(w.count, 305, "1st pays 305 Drops")
         let times = sim.placings.compactMap(\.time)
         XCTAssertGreaterThanOrEqual(times.count, 1); XCTAssertEqual(times, times.sorted(), "finishers are in time order, ahead of the ones still running")
         XCTAssertNotNil(sim.placings.first?.time)
         XCTAssertGreaterThan(win.earned, 0)
-        // a slow Jelly against quick rivals comes last: 3rd pays 80
+        // a slow Jelly against quick rivals comes last: 3rd pays 90
         let w2 = DropsWallet(persists: false)
         let lose = raceToResults(player: RacerStats(waddle: 0.1, focus: 1), rivals: RacerStats(waddle: 0.95, focus: 1), wallet: w2)
         XCTAssertEqual(lose.sim?.playerPlace, 3)
@@ -753,7 +753,7 @@ final class RaceTripTests: XCTestCase {
         room.run(40, until: { care.race.hasResults })
         XCTAssertTrue(care.race.hasResults)
         XCTAssertEqual(care.race.sim?.playerPlace, 1, "the quick player won")
-        XCTAssertEqual(care.bath.wallet.count - dropsBefore, 265, "1st pays 265 Drops")
+        XCTAssertEqual(care.bath.wallet.count - dropsBefore, 305, "1st pays 305 Drops")
         XCTAssertGreaterThan(care.jelly(1)!.stats.waddle, waddleBefore, "the race made him a little quicker")
         XCTAssertEqual(care.jelly(1)!.stats.races, 1)
         // card, then home under the white

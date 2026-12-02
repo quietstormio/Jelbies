@@ -116,9 +116,9 @@ nonisolated enum VolleyTuning {
 
     static func clamp01(_ v: Float) -> Float { min(max(v, 0), 1) }
 
-    // payout: a win pays 265 / 420 / 580 / 790 by tier, a loss 80 / 125 / 175 / 235 (a loss pays only if the player played, see VolleyFlow.settle)
+    // payout: a win pays 305 / 485 / 665 / 910 by tier, a loss 90 / 145 / 200 / 270 (a loss pays only if the player played, see VolleyFlow.settle)
     static func drops(win: Bool, tier: VolleyTier) -> Int {
-        let w = [265, 420, 580, 790], l = [80, 125, 175, 235]
+        let w = [305, 485, 665, 910], l = [90, 145, 200, 270]
         return win ? w[tier.index] : l[tier.index]
     }
 }

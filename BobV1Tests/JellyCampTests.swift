@@ -175,14 +175,14 @@ final class JellyCampTests: XCTestCase {
     // MARK: price
 
     func testPriceWithCamp() {
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0), 800)
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, rare: true), 1100)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0), 600)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, rare: true), 900)
         XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: true), 2000)
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: JellyCamp.cap - 1), 800)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: JellyCamp.cap - 1), 600)
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap))
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: true))
         XCTAssertNil(AdoptionPrice.next(home: 3), "the old price function is unchanged")
-        XCTAssertEqual(AdoptionPrice.next(home: 0, camp: 0), 0); XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0), 500); XCTAssertEqual(AdoptionPrice.next(home: 2, camp: 0, rare: true), 1100)
+        XCTAssertEqual(AdoptionPrice.next(home: 0, camp: 0), 0); XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0), 600); XCTAssertEqual(AdoptionPrice.next(home: 2, camp: 0, rare: true), 900)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true), 2000)
     }
 

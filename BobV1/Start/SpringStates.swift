@@ -53,6 +53,44 @@ nonisolated enum SpringStates {
         }
     }
 
+    /// What adopting costs in coins: a special the player owns (bought with money) is free whenever there is room (`coins` is nil when nowhere to put it); the coin prices themselves never change.
+    static func adoptPrice(coins: Int?, owned: Bool) -> Int? { owned ? coins.map { _ in 0 } : coins }
+
+    // MARK: money (the real-money choice next to the coin one; Store/SpringStore.swift has the StoreKit side)
+
+    /// The money button on a special's pick page.
+    enum Money: Equatable {
+        case hidden                  // products not loaded (offline / not set up): coins only, exactly as before money
+        case buy(String)             // the App Store's own price text (Product.displayPrice)
+        case pending(String)         // Ask to Buy: waiting for a grown-up
+        case full(String)            // home and Camp are both full: disabled, says why
+        case yours                   // already owned: adopting is free
+    }
+    static func money(owned: Bool, price: String?, pending: Bool, home: Int, camp: Int) -> Money {
+        if owned { return .yours }
+        guard let price else { return .hidden }
+        if bothFull(home: home, camp: camp) { return .full(price) }
+        return pending ? .pending(price) : .buy(price)
+    }
+    static func moneyEnabled(_ m: Money) -> Bool { if case .buy = m { return true }; return false }
+
+    /// The bundle row ("All 8 specials"): hidden when nothing loaded or everything is owned; says how many of the eight are already owned (StoreKit does not discount them).
+    enum Bundle: Equatable {
+        case hidden
+        case buy(price: String, alreadyOwned: Int)
+        case pending(price: String)
+        case full(price: String)
+    }
+    static func bundle(price: String?, ownedCount: Int, total: Int, pending: Bool, home: Int, camp: Int) -> Bundle {
+        guard let price, ownedCount < total else { return .hidden }
+        if bothFull(home: home, camp: camp) { return .full(price: price) }
+        return pending ? .pending(price: price) : .buy(price: price, alreadyOwned: ownedCount)
+    }
+    /// The small line under the bundle's price.
+    static func bundleNote(total: Int, alreadyOwned: Int) -> String {
+        alreadyOwned == 0 ? "Every special, for good" : "Includes the \(alreadyOwned) you already own"
+    }
+
     /// The naming page's button.
     static func namingText(name: String, home: Int, camp: Int) -> String {
         goesToCamp(home: home, camp: camp) ? "Send \(name) to Camp" : "Bring \(name) home"

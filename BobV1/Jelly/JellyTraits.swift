@@ -106,14 +106,15 @@ nonisolated enum PickerRow {
 
 nonisolated enum JellyCandidates {
     /// `classic` = the free first gift and the special species: no colour shades. `owned` = how many Jelbies of this species are already home.
-    static func make(species: Int, dayKey: Int, classic: Bool, owned: Int) -> [JellyCandidate] {
+    /// `rare`: the rare colour on offer for this species (nil = none); the default is the day's seed (`JellyVariantBook.offer`). The Spring passes `RareOffers.offer` (a full 24 hours from the first sighting).
+    static func make(species: Int, dayKey: Int, classic: Bool, owned: Int, rare: JellyVariant?? = nil) -> [JellyCandidate] {
         var r = ParkRandom(JellyTraitsTuning.seed &+ UInt64(bitPattern: Int64(dayKey)) &* 0x9E37_79B9 &+ UInt64(max(species, 0)) &* 0x1F3D
                            &+ UInt64(classic ? 0x51 : 0xA7) &* 0xC2B2 &+ UInt64(max(owned, 0)) &* 0x7B1)
         _ = r.next()
         var words = JellyPersonality.allCases
         for i in stride(from: words.count - 1, to: 0, by: -1) { words.swapAt(i, Int(r.next() % UInt64(i + 1))) }
         let base = Self.baseJars(species)
-        let shades: [JellyVariant?] = classic ? [nil, nil, nil] : JellyVariantBook.shades(species: species, dayKey: dayKey, owned: owned)
+        let shades: [JellyVariant?] = classic ? [nil, nil, nil] : JellyVariantBook.shades(species: species, dayKey: dayKey, owned: owned, rare: rare ?? JellyVariantBook.offer(species: species, dayKey: dayKey))
         var used: [String] = []
         var out: [JellyCandidate] = []
         for i in 0..<3 {

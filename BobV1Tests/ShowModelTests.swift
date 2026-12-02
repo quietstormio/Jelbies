@@ -145,7 +145,7 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(s.trickTotal, 72 + ShowScoring.burstPoints)
         XCTAssertEqual(s.round, .results)
         XCTAssertEqual(s.playerScores.totalPts, 100 + 100 + 82)
-        XCTAssertEqual(s.playerPlace, 1); XCTAssertEqual(s.playerDrops, 525)
+        XCTAssertEqual(s.playerPlace, 1); XCTAssertEqual(s.playerDrops, 605)
         XCTAssertTrue(s.perfectDance); XCTAssertTrue(s.hatTrick)
     }
 
@@ -205,9 +205,9 @@ final class ShowModelTests: XCTestCase {
     // MARK: payouts and ranks
 
     func testPayoutTable() {
-        let want: [ShowRank: [Int]] = [.puddle: [525, 295, 160, 65], .pond: [840, 460, 250, 105], .lagoon: [1105, 605, 330, 140], .ocean: [1180, 660, 355, 140]]
+        let want: [ShowRank: [Int]] = [.puddle: [605, 340, 185, 75], .pond: [965, 530, 290, 120], .lagoon: [1270, 695, 380, 160], .ocean: [1355, 760, 410, 160]]
         for (r, row) in want { for p in 1...4 { XCTAssertEqual(r.drops(place: p), row[p - 1], "\(r) \(p)") } }
-        XCTAssertEqual(ShowRank.ocean.drops(place: 9), 140, "past 4th pays 4th")
+        XCTAssertEqual(ShowRank.ocean.drops(place: 9), 160, "past 4th pays 4th")
         XCTAssertEqual(ShowRank.allCases.map(\.slots), [2, 3, 4, 6]); XCTAssertEqual(ShowRank.allCases.map(\.promptCount), [20, 20, 20, 20], "one short song at every rank")
         XCTAssertEqual(ShowRank.allCases.map(\.title), ["Puddle", "Pond", "Lagoon", "Ocean"])
         XCTAssertTrue(ShowRank.puddle.kindTiming && ShowRank.pond.kindTiming && !ShowRank.lagoon.kindTiming && !ShowRank.ocean.kindTiming)

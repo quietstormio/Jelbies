@@ -72,6 +72,12 @@ struct AdoptionCenter: View {
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
+    /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
+    private let store = SpringStore.shared
+    @State private var bundleSheet = false
+    @State private var gateBuy = false
+    @State private var gateTarget: BuyTarget = .species
+    private enum BuyTarget { case species, bundle }
     @State private var home: [Int]
     /// Who is at Jelmiko Camp (JellyCamp): counts for names and for the twin check, and for the price once home is full.
     @State private var camp: [Int]
@@ -143,7 +149,8 @@ struct AdoptionCenter: View {
     /// The three Jelbies of `species` for this screen: classic colours for the free first gift and the special species.
     static func makeCandidates(mode: StartFlow.AdoptMode, species: Int, dayKey: Int, home: [Int], camp: [Int] = []) -> [JellyCandidate] {
         let owned = (home + camp).filter { JellyRoster.species($0) == species }.count
-        return JellyCandidates.make(species: species, dayKey: dayKey, classic: mode == .first || SpeciesInfo.of(species).isSpecial, owned: owned)
+        let live = mode == .more && dayKey == JellyVariantBook.dayKey()          // the real Spring today: a rare colour lasts 24 h from the first sighting (RareOffers)
+        return JellyCandidates.make(species: species, dayKey: dayKey, classic: mode == .first || SpeciesInfo.of(species).isSpecial, owned: owned, rare: live ? .some(RareOffers.offer(species: species)) : nil)
     }
     /// The scratch ids the stage draws are recoloured before the stage body is built (read when its actors are made): a preview never recolours an owned Jelbie.
     static func setRowPreviews(_ c: [JellyCandidate]) {
@@ -164,7 +171,58 @@ struct AdoptionCenter: View {
     /// The picked candidate of the pick / naming step.
     private var pickedCand: JellyCandidate? { picked.flatMap { candidates.indices.contains($0) ? candidates[$0] : nil } }
     /// What this candidate costs (nil = the room is full): the rare colour (the Spring's rare mutation on a lucky day) is the only one that costs more.
-    private func price(for c: JellyCandidate) -> Int? { mode == .first ? 0 : AdoptionPrice.next(home: home.count, camp: camp.count, rare: c.variant?.rare == true, special: info.isSpecial) }
+    private func price(for c: JellyCandidate) -> Int? {
+        if mode == .first { return 0 }
+        let coins = AdoptionPrice.next(home: home.count, camp: camp.count, rare: c.variant?.rare == true, special: info.isSpecial, species: info.character)
+        return SpringStates.adoptPrice(coins: coins, owned: owns)          // a special the player owns (bought with money) is free whenever there is room; the coin prices themselves never change
+    }
+    /// This page's special is already the player's (StoreKit entitlement): adopting it costs 0 coins.
+    private var owns: Bool { mode == .more && info.isSpecial && store.owns(info.character) }
+    /// What the money button says for this page (hidden unless a special is for sale and the products loaded, or it is owned).
+    private var moneyState: SpringStates.Money {
+        guard mode == .more, info.isSpecial else { return .hidden }
+        return SpringStates.money(owned: owns, price: store.moneyAvailable ? store.price(for: info.character) : nil, pending: store.isPending(info.character), home: home.count, camp: camp.count)
+    }
+    /// The coin half of the two-choice row.
+    private var coinChoice: SpringChoiceRow.Coin {
+        let p = AdoptionPrice.special(for: info.character)
+        switch pickState {
+        case .needMore(let n): return .need(price: p, missing: n)
+        case .full: return .full(p)
+        default: return .afford(p)
+        }
+    }
+    /// The two-choice row replaces the single coin button on a special's pick page when money is for sale and it is not owned.
+    private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
+    /// The little row of tags under the room line (Rare find / Yours / the bundle): specials only, never on the naming page.
+    private var springRowOn: Bool { mode == .more && info.isSpecial && step != .naming }
+    private static let springRowExtra: CGFloat = 36
+    @ViewBuilder private var springRow: some View {
+        HStack(spacing: 8) {
+            if AdoptionPrice.rareSpecialSpecies.contains(info.character) { SpringTag(kind: .rareFind) }
+            if owns { SpringTag(kind: .yours) }
+            if step == .species, store.moneyAvailable {
+                if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
+                else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 30)
+    }
+    private func buyMoney() {
+        gateTarget = .species; gateBuy = true
+    }
+    private func performBuy() {
+        switch gateTarget {
+        case .species:
+            let species = pick
+            Task { @MainActor in
+                let outcome = await store.buy(species: species)
+                if outcome == .success, step == .pick, pick == species { toNaming() }
+            }
+        case .bundle:
+            Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } }
+        }
+    }
     private var price: Int? { pickedCand.flatMap { price(for: $0) } }
     /// Affordable and room for one more (the price is nil when the room is full). Owning the species already is fine: duplicates are allowed.
     private func canAdopt(_ c: JellyCandidate) -> Bool { price(for: c).map { $0 <= wallet.count } ?? false }
@@ -219,6 +277,24 @@ struct AdoptionCenter: View {
             musicTask?.cancel(); AudioHub.shared.pickerMusic(false)          // (a no-op when the room has already taken the music over)
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
+        }
+        .parentGate(isPresented: $gateBuy) { performBuy() }
+        #if targetEnvironment(simulator)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SpringCaptureTap"))) { n in          // capture aid (simulator only): the harness presses the same buttons a finger would
+            switch n.userInfo?["what"] as? String {
+            case "money": if showsChoice, SpringStates.moneyEnabled(moneyState) { buyMoney() }
+            case "coin": if step == .pick, canAdopt { ctaAction() }
+            case "owned": if step == .pick, owns, canAdopt { ctaAction() }
+            case "bring": if naming { bringHome() }
+            case "pick": if step == .species { toPick() }
+            case "bundle": bundleSheet = true
+            default: break
+            }
+        }
+        #endif
+        .sheet(isPresented: $bundleSheet) {
+            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; gateBuy = true }, close: { bundleSheet = false })
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .accessibilityIdentifier("adoption-center")
     }
@@ -299,6 +375,7 @@ struct AdoptionCenter: View {
         return ZStack(alignment: .topLeading) {
             stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
+            if springRowOn && !compact { springRow.frame(width: 440, height: 30).offset(y: 70 + 181) }
             topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
             cta.frame(width: 400, height: 68).offset(x: 20, y: ctaY)
@@ -318,7 +395,8 @@ struct AdoptionCenter: View {
         let half = size.width / 2
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? 500 + Self.pickCardH - 252 : 500), cap)
+        let rowX: CGFloat = springRowOn ? Self.springRowExtra : 0
+        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
         let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
@@ -344,9 +422,10 @@ struct AdoptionCenter: View {
                     .frame(width: 440 * uc, height: compactH * uc, alignment: .top)
                 } else {
                     let headH: CGFloat = mode == .more ? 172 : 150, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
-                    let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : step == .pick ? 500 + Self.pickCardH - 252 : 500          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
+                    let colH: CGFloat = naming ? headH + cardH + ctaH + gap * 2 : step == .pick ? 500 + rowX + Self.pickCardH - 252 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
                     VStack(spacing: gap) {
                         headerBlock.frame(width: 440, height: headH, alignment: .top)
+                        if springRowOn { springRow.frame(width: 440, height: Self.springRowExtra - gap) }
                         sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
                         cta.frame(width: 400, height: ctaH)
                     }
@@ -412,6 +491,7 @@ struct AdoptionCenter: View {
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
             if mode == .more { roomLine }
+            if springRowOn { springRow }
             HStack(spacing: 4) {
                 ForEach(0..<order.count, id: \.self) { i in
                     Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
@@ -518,6 +598,7 @@ struct AdoptionCenter: View {
     private var flowCTA: some View {
         Group {
             if naming { flowCtaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
+            else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, stacked: true, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }) }
             else { flowCtaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
@@ -992,6 +1073,7 @@ struct AdoptionCenter: View {
                         .overlay(Image(systemName: p.symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(SK.ink)).offset(x: 16, y: 16)
                     Text(p.title).font(SK.font(26, .black)).foregroundStyle(SK.ink).lineLimit(1).frame(height: 40, alignment: .leading).offset(x: 66, y: 16)
                     if c.variant?.rare == true { rareTag().offset(x: 408 - 16 - 56, y: 25) }
+                    if c.variant?.rare == true, let left = RareOffers.timeLeft(species: pick) { Text(RareOffers.endsText(left)).font(SK.font(11, .bold)).foregroundStyle(SK.ink.opacity(0.62)).frame(width: 84, alignment: .trailing).offset(x: 408 - 16 - 56 - 8 - 84, y: 29).accessibilityIdentifier("adopt-rare-ends") }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
                     miniTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name).offset(x: 14, y: 88)
                     miniTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value).offset(x: 204, y: 88)
@@ -1136,6 +1218,7 @@ struct AdoptionCenter: View {
     private var cta: some View {
         Group {
             if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
+            else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }).frame(width: 400, height: 68) }
             else { ctaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
@@ -1146,7 +1229,9 @@ struct AdoptionCenter: View {
         case .naming: Text(namingText)
         case .pick:
             switch pickState {
-            case .price(let p): HStack(spacing: 8) { Text("This one!"); JellyCoinIcon(size: 28); Text(p.coinText) }
+            case .price(let p):
+                if owns { HStack(spacing: 8) { Image(systemName: "checkmark.seal.fill"); Text("Yours \u{00B7} Adopt free") } }
+                else { HStack(spacing: 8) { Text("This one!"); JellyCoinIcon(size: 28); Text(p.coinText) } }
             default: Text(SpringStates.pickText(pickState))
             }
         }

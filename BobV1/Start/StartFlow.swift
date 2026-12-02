@@ -493,24 +493,30 @@ struct GameHost: View {
     var body: some View { GameScreen().id(session) }
 }
 
-/// Adoption prices (Drops). Rationale: a race pays 265-790 for a win, so the second Jelbie (500) is about two Puddle wins and the third (800) a few more, well above the dearest trick page
-/// (55) and decor piece (90), so the room fills over weeks. A rare Jelly Spring colour (an exclusive mutation) costs +300 on top, so the most anyone pays is 1,100. The first Jelbie of a new game is free.
+/// Adoption prices (Drops). Rationale: a race pays 305-910 for a win, so an original Jelbie (600, flat) is about two Puddle wins, well above the dearest trick page
+/// (55) and decor piece (90), so the room fills over weeks. A rare Jelly Spring colour (an exclusive mutation) costs +300 on top, so the most anyone pays for an original is 900. The first Jelbie of a new game is free.
 enum AdoptionPrice {
-    static let special = 2000
-    static let second = 500, third = 800, rareSurcharge = 300
-    /// Teddy, Pearl, Panda and Opal (Jelly Spring specials): 2,000 JellyCoins each, whichever slot they fill. That is 2.5x the dearest ordinary adoption (800) and 1.8x
-    /// the dearest rare colour (1,100): a long saving goal (about 2 Splash wins), so they feel earned. A special never carries a rare colour or the rare surcharge.
+    /// Three special tiers (owner 2026-12-01): 2,000 / 3,000 / 4,000 coins, with the cash prices $0.99 / $1.99 / $2.99 (Store/JellySpring.storekit). `special(for:)` is the ONE source of
+    /// truth; `special` is the base tier (what a call without a species pays), `midSpecial` the middle, `rareSpecial` the "really special" top tier (the sparkle tag).
+    static let special = 2000, midSpecial = 3000, rareSpecial = 4000
+    /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer.
+    static let midSpecialSpecies: Set<Int> = [JellyRoster.mooID, JellyRoster.cottonCandyID]
+    static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID]
+    static func special(for species: Int) -> Int { rareSpecialSpecies.contains(species) ? rareSpecial : midSpecialSpecies.contains(species) ? midSpecial : special }
+    /// The four originals (Bob, Pip, Moss, Lavender): a flat 600 JellyCoins every time (owner 2026-12-01), whichever slot (2nd, 3rd, or Camp); a rare colour adds 300. The first one is free.
+    static let original = 600, rareSurcharge = 300
+    /// Jelly Spring specials: 2,000, 3,000 or 4,000 JellyCoins by tier (`special(for:)`), whichever slot they fill: a long saving goal, so they feel earned. A special never carries a rare colour or the rare surcharge.
     /// Cost of the next Jelbie when `home` are in the room (nil = the room is full); `rare` = the offered colour is a rare mutation (+300; never on the free first gift).
-    /// With Jelmiko Camp: the same prices while fewer than 3 are home; with home full a new one goes to Camp for what a third costs (800, rare 1,100, special 2,000) until Camp holds
+    /// With Jelmiko Camp: the same prices while fewer than 3 are home; with home full a new one goes to Camp for what an original costs (600, rare 900, special 2,000 / 3,000 / 4,000) until Camp holds
     /// `JellyCamp.cap`; nil when both are full (nothing is bought, nothing is paid).
-    static func next(home: Int, camp: Int, rare: Bool = false, special: Bool = false) -> Int? {
-        if home < JellyRoster.maxCount { return next(home: home, rare: rare, special: special) }
+    static func next(home: Int, camp: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
+        if home < JellyRoster.maxCount { return next(home: home, rare: rare, special: special, species: species) }
         guard camp < JellyCamp.cap else { return nil }
-        return special ? Self.special : third + (rare ? rareSurcharge : 0)
+        return special ? species.map(Self.special(for:)) ?? Self.special : original + (rare ? rareSurcharge : 0)
     }
-    static func next(home: Int, rare: Bool = false, special: Bool = false) -> Int? {
-        if special { return home < 1 ? 0 : (home < JellyRoster.maxCount ? Self.special : nil) }
-        switch home { case ..<1: return 0; case 1: return second + (rare ? rareSurcharge : 0); case 2: return third + (rare ? rareSurcharge : 0); default: return nil }
+    static func next(home: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
+        if special { return home < 1 ? 0 : (home < JellyRoster.maxCount ? (species.map(Self.special(for:)) ?? Self.special) : nil) }
+        switch home { case ..<1: return 0; case 1, 2: return original + (rare ? rareSurcharge : 0); default: return nil }
     }
 }
 
