@@ -75,7 +75,7 @@ struct JelbiePortrait: View {
     /// The lobby avatar: the body alone (no room) framed on the head, over a light backdrop; `friend` draws that Park visitor on this body instead.
     var head = false
     var friend: ParkVisitor? = nil
-    /// A Show rival drawn as the stage draws her: this body in her pastel colour, no wear, no feature.
+    /// A Show rival drawn as the stage draws her: this body in her pastel colour, her hat and glasses, no feature.
     var rival: ShowRival? = nil
     /// The lobby picker's picture: just the head (the render has a clear background), no circle, ring or shadow, so nothing crops it.
     var frameless = false
@@ -83,7 +83,7 @@ struct JelbiePortrait: View {
     var centreVisible = false
     @State private var image: UIImage?
     @State private var tried = false
-    private var key: HeadPortraitKey { HeadPortraitKey(jelly: who, colour: friend?.colour, wear: friend?.wear, rivalTint: rival?.tint, rivalName: rival?.name, feature: friend?.signature) }
+    private var key: HeadPortraitKey { HeadPortraitKey(jelly: who, colour: friend?.colour, wear: friend?.wear, rivalTint: rival?.tint, rivalName: rival?.name, feature: friend?.signature, rivalWear: rival?.outfit ?? [:]) }
     var body: some View {
         if frameless { framelessBody } else { framedBody }
     }

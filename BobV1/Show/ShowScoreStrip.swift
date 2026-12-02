@@ -39,7 +39,7 @@ struct ScoreStrip: View {
                          key: HeadPortraitKey(jelly: show.playerID, colour: nil, wear: nil))]
         for (i, r) in s.rivals.enumerated() {
             // (the head renderer draws roster bodies only: she is drawn on the contestant's body in her colour, as the Studio lobby draws her; her stage body is a park visitor's)
-            let key: HeadPortraitKey? = HeadPortraitKey(jelly: show.playerID, colour: nil, wear: nil, rivalTint: r.tint, rivalName: r.name)
+            let key: HeadPortraitKey? = HeadPortraitKey(jelly: show.playerID, colour: nil, wear: nil, rivalTint: r.tint, rivalName: r.name, rivalWear: r.outfit)
             out.append(Entry(id: i + 1, name: r.name, points: show.rivalTrickPoints(i), performing: up == i, tint: r.tint, key: key))
         }
         return out
