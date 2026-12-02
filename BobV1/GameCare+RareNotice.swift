@@ -14,10 +14,13 @@ extension GameCare {
         guard rareNoticeClock <= 0 else { return }
         rareNoticeClock = 1.0
         guard !isPreview, !tripActive, !focus.isActive, !greeting else { return }
-        var coins = bath.wallet.count
         #if targetEnvironment(simulator)
-        if let c = UserDefaults.standard.object(forKey: "CaptureRareNoticeCoins") as? Int { coins = c }          // capture aid (simulator only): pretend the player has this many coins
+        if let c = UserDefaults.standard.object(forKey: "CaptureRareNoticeCoins") as? Int {          // capture aid (simulator only): top the wallet up to this many coins, once
+            UserDefaults.standard.removeObject(forKey: "CaptureRareNoticeCoins")
+            if bath.wallet.count < c { bath.wallet.add(c - bath.wallet.count, silent: true) }
+        }
         #endif
+        let coins = bath.wallet.count
         _ = Self.rareNoticeCheck(coins: coins, coverUp: TipBook.shared.coverUp(), tipUp: TipBook.shared.current != nil, busyBar: GameMessageCenter.shared.current != nil || !GameMessageCenter.shared.queue.isEmpty)
     }
 

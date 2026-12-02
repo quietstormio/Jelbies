@@ -20,7 +20,7 @@ final class SpringStore {
     var products: [String: Product] = [:]
     /// Species ids unlocked by a verified, un-refunded entitlement (a species product or the bundle).
     private(set) var owned: Set<Int> = []
-    /// Product ids whose purchase is waiting (Ask to Buy) for a grown-up's approval.
+    /// Product ids whose purchase is waiting (Ask to Buy) for a grown-up's approval. In memory only: a declined request sends no transaction, so a saved flag could never clear.
     var pendingIDs: Set<String> = []
     /// Product ids being bought right now (the sheet is up).
     private(set) var busyIDs: Set<String> = []
@@ -31,14 +31,13 @@ final class SpringStore {
     /// How a purchase is made; tests swap it for a closure that returns `.userCancelled` / `.pending`.
     var purchaser: Purchaser = { try await $0.purchase() }
 
-    static let cacheKey = "SpringStore.owned.v1", pendingKey = "SpringStore.pending.v1"
+    static let cacheKey = "SpringStore.owned.v1"
     private let defaults: UserDefaults
     private var listener: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         owned = SpringProducts.ownedFromCache(defaults.stringArray(forKey: Self.cacheKey) ?? [])
-        pendingIDs = Set(defaults.stringArray(forKey: Self.pendingKey) ?? [])
     }
 
     // MARK: launch
@@ -83,14 +82,13 @@ final class SpringStore {
     private func apply(entitled ids: Set<String>) {
         owned = SpringProducts.ownedSpecies(entitled: ids)
         defaults.set(ids.sorted(), forKey: Self.cacheKey)
-        let waiting = pendingIDs.subtracting(ids)
-        if waiting != pendingIDs { pendingIDs = waiting; defaults.set(waiting.sorted(), forKey: Self.pendingKey) }
+        pendingIDs.subtract(ids)
     }
 
     private func handle(_ update: VerificationResult<Transaction>) async {
         guard case .verified(let t) = update else { return }          // an unverified transaction never unlocks anything
         await t.finish()
-        if pendingIDs.contains(t.productID) { pendingIDs.remove(t.productID); defaults.set(pendingIDs.sorted(), forKey: Self.pendingKey) }
+        pendingIDs.remove(t.productID)
         await refreshEntitlements()
     }
 
@@ -137,7 +135,7 @@ final class SpringStore {
                 await refreshEntitlements()
                 return .success
             case .pending:
-                pendingIDs.insert(id); defaults.set(pendingIDs.sorted(), forKey: Self.pendingKey)
+                pendingIDs.insert(id)
                 return .pending
             case .userCancelled:
                 return .cancelled

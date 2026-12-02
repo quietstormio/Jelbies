@@ -109,6 +109,7 @@ struct SpringBundleSheet: View {
     var buy: () -> Void
     var close: () -> Void
     @State private var restoring = false
+    @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
     var body: some View {
         let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpeciesInfo.special.count, pending: store.isBundlePending, home: home, camp: camp)
@@ -156,11 +157,19 @@ struct SpringBundleSheet: View {
             .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 16).frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
         .background(SK.cream.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            Button { AudioHub.shared.uiTap(); close() } label: {
+                Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink)
+                    .frame(width: 36, height: 36).background(Circle().fill(SK.ink.opacity(0.08))).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .buttonStyle(.plain).padding(.top, 10).padding(.trailing, 12).accessibilityLabel("Close").accessibilityIdentifier("spring-sheet-close")
+        }
+        .parentGate(isPresented: $gate) { buy() }
         .accessibilityIdentifier("spring-bundle-sheet")
     }
 
     private func bundleButton(caption: String, price: String, enabled: Bool) -> some View {
-        Button { AudioHub.shared.uiTap(); buy() } label: {
+        Button { AudioHub.shared.uiTap(); gate = true } label: {
             VStack(spacing: 0) {
                 Text(caption).font(SK.font(10.5, .heavy)).tracking(0.8).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
                 HStack(spacing: 6) {

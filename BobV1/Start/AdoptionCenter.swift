@@ -293,7 +293,7 @@ struct AdoptionCenter: View {
         }
         #endif
         .sheet(isPresented: $bundleSheet) {
-            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; gateBuy = true }, close: { bundleSheet = false })
+            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false })
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .accessibilityIdentifier("adoption-center")

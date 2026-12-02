@@ -42,7 +42,10 @@ final class RareOfferTests: XCTestCase {
         _ = RareOffers.offer(species: 0, now: seen, calendar: cal, d)
         // 24 h + 1 s later it is the next day, which is not seeded: nothing. And a clock set back into the first day does not start a second window.
         XCTAssertNil(RareOffers.offer(species: 0, now: seen.addingTimeInterval(25 * 3600), calendar: cal, d))
-        XCTAssertNil(RareOffers.offer(species: 0, now: seen.addingTimeInterval(-3600 * 20), calendar: cal, d).flatMap { _ in nil as JellyVariant? } ?? nil)
+        let start = RareOffers.records(d)["0"]?.start
+        XCTAssertNotNil(start)
+        _ = RareOffers.offer(species: 0, now: seen.addingTimeInterval(26 * 3600), calendar: cal, d)
+        XCTAssertEqual(RareOffers.records(d)["0"]?.start, start, "the first window is still the only one recorded")
     }
 
     func testEndsText() {

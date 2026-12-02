@@ -15,15 +15,16 @@ import StoreKitTest
 final class SpringCaptureTests: XCTestCase {
     func testHold() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard let dir = env["SPRING_CAPTURE_DIR"] ?? env["TEST_RUNNER_SPRING_CAPTURE_DIR"] ?? (try? String(contentsOfFile: "/private/tmp/springiap-dir.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines), !dir.isEmpty else { throw XCTSkip("capture runs only") }
+        guard let dir = env["SPRING_CAPTURE_DIR"] ?? env["TEST_RUNNER_SPRING_CAPTURE_DIR"], !dir.isEmpty else { throw XCTSkip("capture runs only") }
         let cfg = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1/Store/JellySpring.storekit")
         let session = try SKTestSession(contentsOf: cfg)
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
         let store = SpringStore.shared
         for id in TipBook.ids { TipBook.shared.markSeen(id) }          // no first-time tip cards over the captures
         var last = 0
+        let deadline = Date().addingTimeInterval(45 * 60)          // never hang a test run for good
         let d = UserDefaults.standard
-        while true {
+        while Date().timeIntervalSinceReferenceDate < deadline.timeIntervalSinceReferenceDate {
             try await Task.sleep(nanoseconds: 300_000_000)
             guard let text = try? String(contentsOfFile: dir + "/ctl.txt", encoding: .utf8), let line = text.split(separator: "\n").last else { continue }
             let parts = line.split(separator: " ").map(String.init)
