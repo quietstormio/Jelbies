@@ -13,7 +13,7 @@ final class Pack2HeroTests: XCTestCase {
     func testHeroRenders() throws {
         guard let dir = ProcessInfo.processInfo.environment["PACK2_HERO_DIR"], !dir.isEmpty else { throw XCTSkip("PACK2_HERO_DIR not set") }
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        for l in [WearLook.haloGold, .starBangle, .sailorCollar] {
+        for l in [WearLook.starBangle] {
             let r = l.row
             let item = StoreItem(id: r.storeID, name: r.title, kind: .wear, price: r.price, perk: nil, description: WearInfo.blurb(r), symbol: r.slot.symbol, wear: l, awarded: false)
             guard let m = StoreThumb.mesh(for: item) else { XCTFail("no mesh \(l)"); continue }
