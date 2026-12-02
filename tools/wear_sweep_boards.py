@@ -18,7 +18,7 @@ from collections import defaultdict
 from PIL import Image, ImageDraw, ImageFont
 
 D = sys.argv[1]
-CELL = 256
+CELL = int(os.environ.get("BOARD_CELL", "256"))
 THRESHOLDS = {
     "mouth_posed": 0.9,        # WearTests.testNoWearableCoversTheMouthOnAPosedSquashedBody: rest-space ellipse < 0.9
     "mouth_rest": 1.0,         # testNoWearableVertexIsInsideTheMouthKeepOutAtRest: >= 1.0
@@ -33,8 +33,8 @@ THRESHOLDS = {
     "track": 0.03,             # shoes: shell centre drifted more than 3 cm from the bean centre vs standing
     "cross": 0.003,            # combos: two slots' vertices closer than 3 mm
 }
-POSES = ["rest_front", "rest_34", "rest_side", "rest_back", "walk", "hop", "spring", "jacks", "sit", "sleep"]
-BODIES = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda"]
+POSES = ["rest_front", "rest_34", "rest_side", "rest_back", "walk", "hop", "spring", "jacks", "sit", "sleep", "land", "hula"]
+BODIES = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda", "Tiger", "Berry"]
 
 def fnum(x):
     try: return float(x)

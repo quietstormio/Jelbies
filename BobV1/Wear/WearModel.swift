@@ -48,7 +48,10 @@ nonisolated extension WearLook {
     /// Looks that are drawn from art (hats, glasses, ...): everything but the shoes.
     /// Pulled from the shop for now (2026-10-25: the hoodie and raincoat read as a bucket / diaper): not sold, taken off and refunded once. The art stays.
     /// (2026-10-28: the cardigan, vest, silk scarf, gold chain and the Diamond J chain were released after their art was reworked; hoodie and raincoat stay out.)
-    static let unlisted: Set<WearLook> = [.hoodie, .raincoat]
+    static let unlisted: Set<WearLook> = Set<WearLook>([.hoodie, .raincoat]).union(pack2Pilot)
+    /// 2026-12-02 clothing pack 2 PILOT (wear-pack2-r1): three new pieces drawn, fitted and capture-only until the owner approves the renders. Unlisted = not sold, not in rival wardrobes; they stay in `pieces`
+    /// so the sweep, the Teddy / antenna / wing rules and `-WearForce` still see them. Move them out of this set (and set a batch) to ship them.
+    static let pack2Pilot: Set<WearLook> = [.haloGold, .starBangle, .sailorCollar]
     /// 2026-11-16 (the owner: "remove the puffer vest and cardigan"): the Puffer vest and Cable cardigan leave too, with a refund per copy (StoreBook+RetiredBodies.swift) before the silent unequip. Their art stays (the Pip variants and the fit tests read it).
     /// 2026-11-22 (the owner: "Remove the tutu it looks stupid"): the Ballet tutu leaves too, refunded per copy (StoreBook+RetiredTutu.swift, no flag). Mesh and Pip variant stay in the bundle, unused.
     /// SHIP 2026-11-06: removed from the game (not sold, not in the Bag / Wear picker, not carried by a saved outfit). The enum case, row and art stay so old saves decode; StoreBook.dropRetiredLooks unequips and unowns it silently on load.
@@ -222,7 +225,7 @@ nonisolated enum WearRules {
         switch l {
         case .bandanaCoral, .bandanaMint, .bandanaSun, .bibHoney, .bibMint, .scarfPlum, .bibPink, .bibSky, .sashPink, .sashSky, .heroPatch, .sweatband, .scarfCosy, .scarfSky, .medalGold,
              .whistleCoach, .pearls, .tutuPink, .capeHero, .backpackSky, .monocleGold, .gogglesAviator, .lei, .hoodie, .raincoat,
-             .vestPuffer, .cardiganCable, .bagCrossbody, .scarfSilk, .chainGold, .diamondJ, .bowtiePink, .bowtieSky: return true
+             .vestPuffer, .cardiganCable, .bagCrossbody, .scarfSilk, .chainGold, .diamondJ, .bowtiePink, .bowtieSky, .sailorCollar: return true
         default: return false
         }
     }

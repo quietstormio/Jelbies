@@ -225,6 +225,8 @@ nonisolated struct TeddyFitResult: Equatable, Sendable {
 nonisolated enum TeddyFit {
     /// Ear headbands: they ARE ears, so the bear ears tuck under them.
     static let earBands: Set<String> = ["cat_ears", "frog_ears", "headphones"]          // (headphones: the band cuts through the ears)
+    /// Open head pieces that never tuck the ears, whatever their crown map says (clothing pack 2: the Sparkly halo floats above the ears and the ears stay out; fit-tested in Pack2FitTests).
+    static let leaveEarsOut: Set<String> = ["halo_gold"]
     /// How far an ear must stay from a hat's surface, and how far the hat may rise / widen at run time (CrownFit lifts it to the drawn skin).
     static let clearance: Float = 0.035
     /// Open pieces (bands, crowns, visors, bows) are carried rigidly while the skin wobbles under them (only enclosing hats are re-seated on the skin every frame): more room.
@@ -299,7 +301,7 @@ nonisolated enum TeddyFit {
         if !r.earsHidden && !hats.isEmpty {
             // no slide any more: the ears stay out under open pieces (bows, crowns, visors, bands ...) that clear them, and tuck under anything that encloses the crown or touches them
             let pts = TeddyBean.earVisiblePoints()
-            if hats.contains(where: { $0.0.crownEnclosing }) { r.earsHidden = true }          // (open pieces keep the ears out; where one touches an ear it passes through the fur at the root: see the proof board)
+            if hats.contains(where: { $0.0.crownEnclosing && !leaveEarsOut.contains($0.0.look.art) }) { r.earsHidden = true }          // (open pieces keep the ears out; where one touches an ear it passes through the fur at the root: see the proof board)
         }
         // the pom: any worn piece with a back surface point within the pom's reach (centre + radius + a margin) tucks it
         let (pp, pn) = TeddyMesh.pomSpot()

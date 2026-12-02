@@ -2255,6 +2255,69 @@
     "scarf_plum.obj",
     "scarf_plum.json"
    ]
+  },
+  "halo_gold": {
+   "title": "Sparkly halo",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sparkly",
+    "sweet"
+   ],
+   "price": 65,
+   "tris": 1012,
+   "verts": 832,
+   "files": [
+    "halo_gold.obj",
+    "halo_gold.json"
+   ]
+  },
+  "sailor_collar": {
+   "title": "Sailor collar",
+   "slot": "neck",
+   "anchor": "neck",
+   "anchor_rest": [
+    0.0,
+    0.47,
+    0.5055
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 50,
+   "tris": 856,
+   "verts": 668,
+   "files": [
+    "sailor_collar.obj",
+    "sailor_collar.json"
+   ]
+  },
+  "star_bangle": {
+   "title": "Star bangle",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 45,
+   "tris": 1300,
+   "verts": 956,
+   "files": [
+    "star_bangle.obj",
+    "star_bangle.json"
+   ]
   }
  },
  "digits": {

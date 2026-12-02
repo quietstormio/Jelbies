@@ -1,0 +1,83 @@
+{
+ "id": "star_bangle",
+ "tris": 1300,
+ "verts": 956,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 832,
+   "verts": 416
+  },
+  {
+   "name": "star0",
+   "tris": 156,
+   "verts": 180
+  },
+  {
+   "name": "star1",
+   "tris": 156,
+   "verts": 180
+  },
+  {
+   "name": "star2",
+   "tris": 156,
+   "verts": 180
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.123,
+  0.021,
+  -0.1107
+ ],
+ "bounds_local_max": [
+  0.1433,
+  0.1079,
+  0.124
+ ],
+ "size": [
+  0.2663,
+  0.0869,
+  0.2347
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sparkly",
+  "cool"
+ ],
+ "price": 45,
+ "title": "Star bangle",
+ "batch": 5,
+ "desc": "Chunky gold bangle (inner radius 0.098, wall 2.5 cm, width 7.8 cm, local y 0.021..0.099) with a groove round the middle and three raised star charms on the outer face (8, 62 and 116 degrees round from the outward side: outward and across the front). Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "star_bangle"
+}
