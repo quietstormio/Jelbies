@@ -99,7 +99,6 @@ final class StartFlow {
 
     /// Runs before anything reads a save: `-ResetForAdoption 1` (simulator builds only).
     static func applyLaunchArguments() {
-        OneShotFreshStart.applyIfNeeded()          // TEMPORARY (the owner's phone, 12-01): one fresh start with 12,000 coins; remove before submission (Dev/OneShotFreshStart.swift)
         JellyCamp.resumeRelease()          // a "Say goodbye" a kill interrupted is finished before anything reads the save
         applyClearCamp()                   // `-ClearCamp <token>` (dev arguments only, once per token)
         #if DEBUG || targetEnvironment(simulator)

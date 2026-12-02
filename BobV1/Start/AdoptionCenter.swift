@@ -386,7 +386,7 @@ struct AdoptionCenter: View {
 
     /// The naming card's design height (prompt, field, the "Ideas:" row) and its keyboard-up compact height.
     /// The pick page's card: the species card plus two lines under the jars saying why they matter.
-    private static let pickCardH: CGFloat = 292
+    private static let pickCardH: CGFloat = 168          // (title, line, one row of two tiles; the jars stay on Profile > Condition)
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
 
     private func landscapeLayout(_ size: CGSize) -> some View {
@@ -450,7 +450,7 @@ struct AdoptionCenter: View {
                         Spacer(minLength: 8)
                         if mode == .more { dropsPill }
                     }
-                    if !naming { flowHeader }
+                    if !naming { flowHeader(width: min(size.width, 560) - 32) }
                     stageBlock(1, chips: false).frame(width: 440, height: 470, alignment: .topLeading)
                         .scaleEffect(ss, anchor: .topLeading).frame(width: 440 * ss, height: 470 * ss, alignment: .topLeading)
                         .frame(height: naming && kbUp ? 0 : 470 * ss).clipped().opacity(naming && kbUp ? 0 : 1)
@@ -470,6 +470,9 @@ struct AdoptionCenter: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            #if targetEnvironment(simulator)
+            .task { if UserDefaults.standard.bool(forKey: "PickerScrollEnd") { try? await Task.sleep(nanoseconds: 2_500_000_000); proxy.scrollTo("flow-cta", anchor: .bottom) } }          // capture aid
+            #endif
             .onChange(of: naming) { _, on in if on { scrollToButton(proxy) } }
             .onChange(of: kbUp) { _, up in if up && naming { scrollToButton(proxy) } }
         }
@@ -482,16 +485,20 @@ struct AdoptionCenter: View {
         }
     }
 
-    private var flowHeader: some View {
+    private func flowHeader(width: CGFloat) -> some View {
         VStack(spacing: 6) {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.6).foregroundStyle(look.onPage.opacity(0.78))
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
             if mode == .more { roomLine }
-            HStack(spacing: 4) {
-                ForEach(0..<order.count, id: \.self) { i in
-                    Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
-                        .padding(3).background(Circle().fill(Color.white))
+            VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
+                ForEach(Array(Self.dotRows(order.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 4) {
+                        ForEach(row, id: \.self) { i in
+                            Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
+                                .padding(3).background(Circle().fill(Color.white))
+                        }
+                    }
                 }
             }
             .opacity(step == .species ? 1 : 0)
@@ -689,7 +696,7 @@ struct AdoptionCenter: View {
             .offset(x: slideX * 0.4).opacity(slideO)
             VStack(spacing: 0) {
                 ForEach(Array(Self.dotRows(order.count).enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: 4) {
+                    HStack(spacing: Self.dotGap) {
                         ForEach(row, id: \.self) { i in
                             let s = SpeciesInfo.of(order[i])
                             let on = i == page
@@ -698,7 +705,7 @@ struct AdoptionCenter: View {
                                 if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
                                 Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
                             }
-                            .frame(width: 26, height: 26).contentShape(Circle())
+                            .frame(width: Self.dotCell, height: Self.dotCell).contentShape(Circle())
                             .onTapGesture { jump(to: i) }
                         }
                     }
@@ -719,11 +726,22 @@ struct AdoptionCenter: View {
         }
     }
 
-    /// The page dots in rows: one row while it fits (13 across at 30 pt in the 440 canvas), otherwise two balanced rows (25 pages: 13 + 12).
-    static func dotRows(_ n: Int, perRow: Int = 13) -> [[Int]] {
-        guard n > perRow else { return [Array(0..<n)] }
-        let first = (n + 1) / 2
-        return [Array(0..<first), Array(first..<n)]
+    /// Page dot geometry in the 440 pt design canvas (the canvas itself is scaled to the screen or half-screen, so rows that fit the canvas fit every iPhone, portrait and landscape).
+    static let dotCell: CGFloat = 26, dotGap: CGFloat = 4, dotUsableWidth: CGFloat = 392
+    /// How many dots one row holds (13 at 30 pt pitch).
+    static var dotsPerRow: Int { Int((dotUsableWidth + dotGap) / (dotCell + dotGap)) }
+    /// The width of a row of `count` dots.
+    static func dotRowWidth(_ count: Int) -> CGFloat { count == 0 ? 0 : CGFloat(count) * dotCell + CGFloat(count - 1) * dotGap }
+    /// The page dots in rows: one row while it fits, otherwise as few rows as needed with the dots shared out evenly (25 pages: 13 + 12; 16: 8 + 8). No id list anywhere: any count lays itself out.
+    static func dotRows(_ n: Int, perRow: Int = AdoptionCenter.dotsPerRow) -> [[Int]] {
+        guard n > perRow, perRow > 0 else { return [Array(0..<max(n, 0))] }
+        let k = (n + perRow - 1) / perRow
+        var rows: [[Int]] = [], at = 0
+        for r in 0..<k {
+            let len = n / k + (r < n % k ? 1 : 0)          // (the first rows take the extra one: 13 + 12)
+            rows.append(Array(at..<at + len)); at += len
+        }
+        return rows
     }
     /// The "Rare find" tag shows for the top tier (4,000 coins), beside the subtitle.
     private var rareTagOn: Bool { mode == .more && info.isSpecial && AdoptionPrice.special(for: info.character) == AdoptionPrice.rareSpecial }
@@ -1010,8 +1028,6 @@ struct AdoptionCenter: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Why the jars matter: the same facts as the Show's own jar card (ConditionGuide.subtitle).
-    static let jarsWhy = "Jars show what they shine at in the Jelly Show. Food and treats fill them up."
 
     static func jarColor(_ i: Int) -> Color { [SK.pink, SK.honeyDeep, SK.sky, Color(hex: 0xB58BDB), SK.mint][i % 5] }
 
@@ -1074,7 +1090,6 @@ struct AdoptionCenter: View {
         let dot = Color(red: Double(s.x), green: Double(s.y), blue: Double(s.z))
         return (v.title == "Soft" || v.title == "Deep" ? "Shade" : "Rare colour", v.displayTitle, dot)
     }
-    private func strongestJar(_ t: JellyTraits) -> String { SpeciesInfo.jarNames[t.jars.enumerated().max { $0.element < $1.element }?.offset ?? 0] }
 
     private func rareTag(id: String = "adopt-rare-tag") -> some View {
         Text("Rare").font(SK.font(12.5, .black)).foregroundStyle(SK.ink)
@@ -1084,17 +1099,19 @@ struct AdoptionCenter: View {
             .accessibilityIdentifier(id)
     }
 
-    private func miniTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String) -> some View {
-        HStack(spacing: 8) {
+    /// One fact tile of the pick card: the small label ABOVE the value, both allowed a second line (a long snack name or a larger text size never overlaps or clips). Two share a row.
+    private func pickTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String) -> some View {
+        HStack(alignment: .center, spacing: 8) {
             if let symbol { Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint).frame(width: 22) }
             if let dot { Circle().fill(dot).frame(width: 18, height: 18).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)) }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(SK.font(11.5, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(1)
-                Text(value).font(SK.font(15.5, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(SK.font(12, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                Text(value).font(SK.font(15.5, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(width: 190, height: 40, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
     }
@@ -1110,20 +1127,16 @@ struct AdoptionCenter: View {
                     if c.variant?.rare == true { rareTag().offset(x: 408 - 16 - 56, y: 25) }
                     if c.variant?.rare == true, let left = RareOffers.timeLeft(species: pick) { Text(RareOffers.endsText(left)).font(SK.font(11, .bold)).foregroundStyle(SK.ink.opacity(0.62)).frame(width: 84, alignment: .trailing).offset(x: 408 - 16 - 56 - 8 - 84, y: 29).accessibilityIdentifier("adopt-rare-ends") }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
-                    miniTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name).offset(x: 14, y: 88)
-                    miniTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value).offset(x: 204, y: 88)
-                    ForEach(0..<5, id: \.self) { i in
-                        PickerJar(color: Self.jarColor(i), value: t.jars[i], animate: !reduce).offset(x: 52 + CGFloat(i) * 76 - 23, y: 134)
-                        Text(SpeciesInfo.jarNames[i]).font(SK.font(13.5, .bold)).foregroundStyle(SK.ink).frame(width: 76).offset(x: 52 + CGFloat(i) * 76 - 38, y: 228)
-                            .accessibilityHidden(true)
+                    HStack(alignment: .top, spacing: 10) {
+                        pickTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
+                        pickTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
                     }
-                    Text(Self.jarsWhy).font(SK.font(13, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true).frame(width: 372).offset(x: 18, y: 254)
+                    .frame(width: 380).offset(x: 14, y: 94)
                 }
                 .frame(width: 408, height: Self.pickCardH, alignment: .topLeading)
                 .id("pick-\(picked ?? -1)").transition(.opacity)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). Strongest in \(strongestJar(t)).")
+                .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). \(shade.label) \(shade.value).")
             } else {
                 Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: Self.pickCardH)
             }
@@ -1143,19 +1156,11 @@ struct AdoptionCenter: View {
                     if c.variant?.rare == true { rareTag() }
                 }
                 Text(p.blurb).font(SK.font(16, .medium)).foregroundStyle(SK.ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
-                flowTile("Favourite snack", dot: nil, value: snack.name)
-                flowTile(shade.label, dot: shade.dot, value: shade.value)
-                HStack(alignment: .top, spacing: 2) {
-                    ForEach(0..<5, id: \.self) { i in
-                        VStack(spacing: 6) {
-                            PickerJar(color: Self.jarColor(i), value: t.jars[i], animate: !reduce)
-                            Text(SpeciesInfo.jarNames[i]).font(SK.font(13.5, .bold)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.6)
-                                .multilineTextAlignment(.center).accessibilityHidden(true)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
+                let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                layout {
+                    pickTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
+                    pickTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
                 }
-                Text(Self.jarsWhy).font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.62)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             }
         }
     }
@@ -1271,7 +1276,7 @@ struct AdoptionCenter: View {
             }
         }
     }
-    /// The species page's button: "Pick <name> · coin price" with one small line under it when it matters (need more / Goes to Camp / Home and Camp are full / or $2.99).
+    /// The species page's button: "<name> · coin price" with one small line under it when it matters (need more / Goes to Camp / Home and Camp are full / or $2.99).
     private var speciesButton: SpringStates.SpeciesButton {
         var money: String?
         switch moneyState { case .buy(let p), .pending(let p): money = p; default: break }
@@ -1282,7 +1287,7 @@ struct AdoptionCenter: View {
         let b = speciesButton
         VStack(spacing: 1) {
             HStack(spacing: 8) {
-                Text(b.price == nil ? "Pick your \(info.name)" : "Pick \(info.name)")
+                Text(info.name)
                 switch b.price {
                 case .free: Text("\u{00B7} Free")
                 case .yours: Text("\u{00B7} Yours \u{00B7} Free")
@@ -1295,7 +1300,7 @@ struct AdoptionCenter: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(speciesButtonA11y(b))
     }
     private func speciesButtonA11y(_ b: SpringStates.SpeciesButton) -> String {
-        var t = "Pick \(info.name)"
+        var t = info.name
         switch b.price { case .free: t += ", free"; case .yours: t += ", yours, free"; case .coins(let p): t += ", \(p.coinText) JellyCoins"; case nil: break }
         if let n = b.note { t += ". \(n)" }
         return t
@@ -1528,7 +1533,7 @@ struct AdoptionCenter: View {
         let c = candidates[i]
         withAnimation(reduce ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { picked = i }
         let t = c.traits
-        AccessibilityNotification.Announcement("\(t.personality.title). \(t.personality.blurb) Favourite snack \(snackInfo(t.snack).name). Strongest in \(strongestJar(t)). \(Self.jarsWhy)").post()
+        AccessibilityNotification.Announcement("\(t.personality.title). \(t.personality.blurb) Favourite snack \(snackInfo(t.snack).name). \(shadeInfo(c).label) \(shadeInfo(c).value).").post()
         guard let m = stageModel, !m.paused else { return }
         let slot = PickerRow.slot(ofCandidate: i)
         if reduce { m.care.brainFor(slot)?.blinkRequested = true }
@@ -1610,57 +1615,6 @@ struct AdoptionCenter: View {
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             done(result)
         }
-    }
-}
-
-/// One glass jar (design: 46 x 92): a coloured lid, a glass body with a white highlight stripe, the liquid at its level and the number near the bottom.
-struct PickerJar: View {
-    let color: Color
-    let value: Int
-    var animate = true
-    private let w: CGFloat = 46, h: CGFloat = 92, lid: CGFloat = 13
-
-    var body: some View {
-        let bodyH = h - lid + 4
-        ZStack(alignment: .top) {
-            ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.78))
-                JarLiquid(level: CGFloat(value) / 100).fill(color).frame(height: bodyH).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .animation(animate ? .spring(response: 0.55, dampingFraction: 0.8) : nil, value: value)
-                JarHighlight().stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 34)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 9).padding(.top, 14)
-                Text("\(value)").font(SK.font(13, .black)).foregroundStyle(SK.ink).monospacedDigit().padding(.bottom, 6)
-            }
-            .frame(width: w, height: bodyH)
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(hex: 0xCFDCE0), lineWidth: 2.2))
-            .offset(y: lid - 4)
-            Capsule().fill(color).frame(width: 32, height: lid).overlay(Capsule().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
-        }
-        .frame(width: w, height: h)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(value)")
-    }
-}
-
-private struct JarLiquid: SwiftUI.Shape {
-    var level: CGFloat
-    var animatableData: CGFloat { get { level } set { level = newValue } }
-    func path(in r: CGRect) -> Path {
-        let top = r.maxY - r.height * 0.78 * level - r.height * 0.06 * (level > 0 ? 1 : 0)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: top))
-        p.addCurve(to: CGPoint(x: r.maxX, y: top), control1: CGPoint(x: r.width * 0.3, y: top - 5), control2: CGPoint(x: r.width * 0.65, y: top + 5))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.closeSubpath()
-        return p
-    }
-}
-
-/// The glass highlight: a short vertical stroke with a small hook, like the boards' "r".
-private struct JarHighlight: SwiftUI.Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + 1, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + 1, y: r.minY + 5))
-        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + 2), control: CGPoint(x: r.minX + 1, y: r.minY))
-        return p
     }
 }
 
