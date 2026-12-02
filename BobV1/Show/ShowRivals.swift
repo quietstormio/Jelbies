@@ -56,14 +56,14 @@ nonisolated enum ShowRivalSource {
     static let hues: [Float] = RivalNames.hues
     static let jitter: Float = 0.08
     static let personaUp: Float = 0.12, personaDown: Float = 0.06
-    static let firstShowEase: Float = 0.10
+    static let firstShowEase: Float = 0.05
     static let headlinerUp: Float = 0.05
 
     /// The per-rank means (spec 6.4): main / friend condition, outfit fill, glow, accuracy, skill, reliability, timing, theme pick.
     static func base(_ r: ShowRank) -> ShowRivalStats {
         switch r {
-        case .puddle: return ShowRivalStats(main: 0.25, friend: 0.20, outfit: 0.40, glow: 0.30, accuracy: 0.55, skill: 0.20, reliability: 0.50, timing: 0.40, themePick: 0.40)
-        case .pond: return ShowRivalStats(main: 0.45, friend: 0.35, outfit: 0.55, glow: 0.50, accuracy: 0.68, skill: 0.40, reliability: 0.65, timing: 0.55, themePick: 0.60)
+        case .puddle: return ShowRivalStats(main: 0.315, friend: 0.265, outfit: 0.465, glow: 0.365, accuracy: 0.615, skill: 0.265, reliability: 0.565, timing: 0.465, themePick: 0.465)
+        case .pond: return ShowRivalStats(main: 0.50, friend: 0.40, outfit: 0.60, glow: 0.55, accuracy: 0.73, skill: 0.45, reliability: 0.70, timing: 0.60, themePick: 0.65)
         case .lagoon: return ShowRivalStats(main: 0.65, friend: 0.50, outfit: 0.75, glow: 0.70, accuracy: 0.80, skill: 0.60, reliability: 0.80, timing: 0.70, themePick: 0.80)
         case .ocean: return ShowRivalStats(main: 0.85, friend: 0.70, outfit: 0.90, glow: 0.90, accuracy: 0.90, skill: 0.85, reliability: 0.92, timing: 0.85, themePick: 0.95)
         }

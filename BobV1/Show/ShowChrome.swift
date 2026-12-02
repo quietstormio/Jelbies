@@ -188,9 +188,9 @@ struct LookRound: View {
                 .frame(width: d, height: d).background(Circle().fill(ShowUI.gold)).overlay(Circle().strokeBorder(ShowUI.goldDeep, lineWidth: 4))
                 .accessibilityElement(children: .combine).accessibilityLabel("Look \(total)").accessibilityIdentifier("look-score")
                 VStack(spacing: compact ? 8 : 13) {
-                    part("Outfit", parts.outfit, 40, SK.honeyDeep)
-                    part(show.theme.main.title, parts.stats, 40, ShowUI.tag(show.theme.main))
-                    part("Glow", parts.glow, 20, SK.sky)
+                    part("Outfit", parts.outfit, ShowTuning.lookOutfit, SK.honeyDeep)
+                    part(show.theme.main.title, parts.stats, ShowTuning.lookStats, ShowUI.tag(show.theme.main))
+                    part("Glow", parts.glow, ShowTuning.lookGlow, SK.sky)
                 }
             }
         }

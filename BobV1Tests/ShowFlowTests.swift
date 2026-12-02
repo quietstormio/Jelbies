@@ -46,7 +46,7 @@ final class ShowFlowTests: XCTestCase {
         f.setOutfit([.head: [f.theme.main], .feet: [f.theme.friend]])
         run(f, seconds: 2) { f.phase == .stage }
         XCTAssertEqual(swaps, [.stage]); XCTAssertTrue(f.onStage); XCTAssertEqual(f.musicScene, .show); XCTAssertEqual(f.round, .look)
-        XCTAssertEqual(f.sim!.lookScore, 40 * 0.75 + 40 * 0.5 + 20 * 0.8, accuracy: 1e-3)
+        XCTAssertEqual(f.sim!.lookScore, 45 * 0.75 + 35 * 0.5 + 20 * 0.8, accuracy: 1e-3)
         // the auto player moves on after a moment: the countdown, then the dance on the grid
         run(f, seconds: 4) { f.beat == .countdown }
         XCTAssertEqual(f.round, .dance); XCTAssertEqual(f.countdown, 3); XCTAssertTrue(f.showsCountdown)

@@ -47,7 +47,7 @@ nonisolated enum ShowRank: String, CaseIterable, Codable, Sendable {
         return table[min(max(place, 1), 4) - 1]
     }
     /// What the rivals of this rank score on average, in words for the lobby.
-    var rivalEstimate: Int { switch self { case .puddle: return 130; case .pond: return 175; case .lagoon: return 220; case .ocean: return 265 } }
+    var rivalEstimate: Int { switch self { case .puddle: return 177; case .pond: return 206; case .lagoon: return 234; case .ocean: return 263 } }
 }
 
 /// The judging windows (seconds either side of the beat).
@@ -261,6 +261,8 @@ nonisolated struct ShowScores: Equatable, Codable, Sendable {
 
 /// Every number of the Trick menu in one place.
 nonisolated enum ShowTuning {
+    /// The Look's 100 points: outfit match, the theme stats (0.7 main + 0.3 friend), Glow.
+    static let lookOutfit: Float = 45, lookStats: Float = 35, lookGlow: Float = 20
     /// Base points for 1 / 2 / 3 stars.
     static let basePoints = [12, 18, 24]
     /// A trick already shown this show scores this share of its base.
@@ -281,13 +283,21 @@ nonisolated enum ShowScoring {
         guard slots > 0 else { return 0 }
         return min(1, items.reduce(0) { $0 + theme.match($1) } / Float(slots))
     }
-    /// Look = 40 x outfit match + 40 x (0.7 main + 0.3 friend) + 20 x glow x (1 - 0.5 dirt).
+    /// Look = lookOutfit x outfit match + lookStats x (0.7 main + 0.3 friend) + lookGlow x glow x (1 - 0.5 dirt) (weights in ShowTuning, sum 100).
     static func look(outfit: Float, main: Float, friend: Float, glow: Float, dirt: Float) -> Float {
-        40 * clamp01(outfit) + 40 * (0.7 * clamp01(main) + 0.3 * clamp01(friend)) + 20 * clamp01(glow) * (1 - 0.5 * clamp01(dirt))
+        let p = lookParts(outfit: outfit, main: main, friend: friend, glow: glow, dirt: dirt)
+        return p.outfit + p.stats + p.glow
+    }
+    enum LookPart { case outfit, stats, glow }
+    /// The Look part with the most points still on the table (its weight minus what it scored); ties go outfit, stats, glow.
+    static func weakestLookPart(_ p: (outfit: Float, stats: Float, glow: Float)) -> LookPart {
+        let o = ShowTuning.lookOutfit - p.outfit, s = ShowTuning.lookStats - p.stats, g = ShowTuning.lookGlow - p.glow
+        if o >= s && o >= g { return .outfit }
+        return s >= g ? .stats : .glow
     }
     /// The three parts, for the breakdown.
     static func lookParts(outfit: Float, main: Float, friend: Float, glow: Float, dirt: Float) -> (outfit: Float, stats: Float, glow: Float) {
-        (40 * clamp01(outfit), 40 * (0.7 * clamp01(main) + 0.3 * clamp01(friend)), 20 * clamp01(glow) * (1 - 0.5 * clamp01(dirt)))
+        (ShowTuning.lookOutfit * clamp01(outfit), ShowTuning.lookStats * (0.7 * clamp01(main) + 0.3 * clamp01(friend)), ShowTuning.lookGlow * clamp01(glow) * (1 - 0.5 * clamp01(dirt)))
     }
 
     // MARK: Dance
