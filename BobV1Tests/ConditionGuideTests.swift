@@ -58,14 +58,14 @@ final class ConditionGuideTests: XCTestCase {
         XCTAssertEqual(ConditionGuide.glowWord(0.5), "a little")
     }
 
-    func testTodayTagsMarkTheMainAndFriendStyleOnly() {
+    func testTodayJarsAndLine() {
         for ord in 0..<5 {
             let th = ShowSchedule.theme(ordinal: ord)
-            let tags = WearTag.jarOrder.map { ConditionGuide.todayTag($0, theme: th) }
-            XCTAssertEqual(tags.compactMap { $0 }.sorted(), ["Helps today", "Today"])
-            XCTAssertEqual(ConditionGuide.todayTag(th.main, theme: th), "Today"); XCTAssertEqual(ConditionGuide.todayTag(th.friend, theme: th), "Helps today")
+            XCTAssertEqual(WearTag.jarOrder.filter { ConditionGuide.isTodays($0, theme: th) }.count, 2)
+            XCTAssertTrue(ConditionGuide.isTodays(th.main, theme: th)); XCTAssertTrue(ConditionGuide.isTodays(th.friend, theme: th))
+            XCTAssertEqual(ConditionGuide.todayLine(th), "Today's show: \(th.title) — \(th.main.title) and \(th.friend.title) count most")
         }
-        XCTAssertNil(ConditionGuide.todayTag(.cute, theme: nil))
+        XCTAssertFalse(ConditionGuide.isTodays(.cute, theme: nil))
     }
 
     func testMealsThatFilledAJar() {
