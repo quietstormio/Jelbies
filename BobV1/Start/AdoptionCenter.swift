@@ -697,7 +697,7 @@ struct AdoptionCenter: View {
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours) }
                 }
-                .frame(width: 420, height: 28).position(x: 220, y: step == .pick ? 96 : 104)
+                .frame(width: 420, height: 28).position(x: 220, y: step == .pick ? 101 : 104)
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
