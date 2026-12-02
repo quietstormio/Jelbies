@@ -21,18 +21,6 @@ final class ShowShopFlowTests: XCTestCase {
         XCTAssertEqual(ShopShowTheme.today, ShowSchedule.theme(dayKey: GameCare.showDay), "the same source as the lobby")
     }
 
-    func testBadgeFollowsTheShowsOwnMatchRule() {
-        for theme in ShowTheme.allCases {
-            for item in StoreCatalog.items where item.isWearable {
-                let b = ShopShowTheme.badge(item, theme: theme), m = theme.match(item.wear?.tags ?? [])
-                XCTAssertEqual(b != nil, m >= 0.5, "\(item.id) in \(theme.title)")
-                if let b { XCTAssertEqual(b.full, m == 1); XCTAssertEqual(b.tag, b.full ? theme.main : theme.friend) }
-            }
-        }
-        XCTAssertNil(ShopShowTheme.badge(StoreCatalog.items.first { !$0.isWearable }!, theme: .bunnyPicnic))
-        XCTAssertTrue(StoreCatalog.items.contains { ShopShowTheme.badge($0, theme: .bunnyPicnic)?.full == true }, "some Wear item is a full match")
-    }
-
     func testWearItSwapsATakenSlotAndKeepsEverythingOwned() {
         let b = book()
         b.saved.wearables = [WearLook.partyHat, .flowerCrown].map(\.rawValue); b.save()

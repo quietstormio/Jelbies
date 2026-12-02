@@ -39,13 +39,6 @@ enum ShopShowTheme {
     static var today: ShowTheme { ShowSchedule.theme(dayKey: GameCare.showDay) }
     /// The banner line: "Today's Jelly Show: Bunny Picnic - Cute + Sweet".
     static func banner(_ t: ShowTheme) -> String { "Today\u{2019}s Jelly Show: \(t.title) \u{2014} \(t.main.title) + \(t.friend.title)" }
-    /// The badge for a wearable: the main tag is a full match, the friend tag half (the Show's own rule); nil for anything else.
-    static func badge(_ item: StoreItem, theme t: ShowTheme) -> (text: String, tag: WearTag, full: Bool)? {
-        guard let w = item.wear else { return nil }
-        if w.tags.contains(t.main) { return ("Show today", t.main, true) }
-        if w.tags.contains(t.friend) { return ("Show \u{00B7} half", t.friend, false) }
-        return nil
-    }
 }
 
 struct ShopScreen: View {
@@ -205,14 +198,6 @@ struct ShopScreen: View {
                         }
                         Text(item.scope?.tag ?? "New trick").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(SK.mint.opacity(0.8)))
-                    }
-                }
-                else if item.isWearable, let b = ShopShowTheme.badge(item, theme: ShopShowTheme.today) {
-                    VStack(spacing: 3) {
-                        Text(item.wear?.tags.prefix(2).map { $0.rawValue.capitalized }.joined(separator: " \u{00B7} ") ?? "").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted)
-                        Text(b.text).font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(ShowUI.tag(b.tag).opacity(b.full ? 1 : 0.4)))
-                            .accessibilityIdentifier("shop-show-badge-\(item.id)")
                     }
                 }
                 else { Text(item.isWearable ? (item.wear?.tags.prefix(2).map { $0.rawValue.capitalized }.joined(separator: " \u{00B7} ") ?? "Just for looks") : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
