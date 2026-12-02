@@ -21,7 +21,7 @@ final class PickerCamera {
     }
     /// The pick page's row of three: a little wider than the single view so the outer bodies keep a margin, and a small fixed yaw (a big one would stack the row in depth
     /// and overlap wings and tails). Orbit and pinch are off there. Simulator flags `-PickerRowZoom` / `-PickerRowYaw` try other values.
-    static let rowZoom: Float = 0.97
+    static let rowZoom: Float = 0.88
     static func rowYaw(_ species: Int) -> Float {
         #if targetEnvironment(simulator)
         if UserDefaults.standard.object(forKey: "PickerRowYaw") != nil { return UserDefaults.standard.float(forKey: "PickerRowYaw") }

@@ -367,9 +367,9 @@ struct AdoptionCenter: View {
         let showStage = !compact || su >= 0.25
         let stageS: CGFloat = compact ? su : 1
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
-        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252          // the naming card is snug: prompt, field, idea chips
+        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickCardY: CGFloat = 862 - 16 - Self.pickCardH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
@@ -388,9 +388,10 @@ struct AdoptionCenter: View {
 
     /// The naming card's design height (prompt, field, the "Ideas:" row) and its keyboard-up compact height.
     /// The pick page's card: the species card plus two lines under the jars saying why they matter.
-    private static let pickCardH: CGFloat = 168          // (title, line, one row of two tiles; the jars stay on Profile > Condition)
+    private static let pickCardTallH: CGFloat = 274          // the portrait card (a second row of tiles)
+    private static let pickCardH: CGFloat = 206          // (title, line, one row of two tiles; the jars stay on Profile > Condition)
     /// Where the pedestal under the three ends inside the stage block (design units); the pick card sits 20 below it.
-    private static let pickStageBottom: CGFloat = 378
+    private static let pickStageBottom: CGFloat = 385
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
 
     private func landscapeLayout(_ size: CGSize) -> some View {
@@ -862,14 +863,14 @@ struct AdoptionCenter: View {
         let n = Float(max(proj.count, 1))
         let xc = dx(proj.map(\.foot.x).reduce(0, +) / n)
         let yf = dy(proj.map(\.foot.y).reduce(0, +) / n) + 2
-        let ped = PickerPedestal(look: look, width: 392)
-        ped.offset(x: xc - 196, y: yf - ped.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
+        let ped = PickerPedestal(look: look, width: 420)
+        ped.offset(x: xc - 210, y: yf - ped.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
         if let i = picked {
             let p = proj[PickerRow.slot(ofCandidate: i)]
             let bw = CGFloat(p.bodyW) * 420
-            Circle().fill(RadialGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: bw * 0.8))
-                .frame(width: bw * 1.6, height: bw * 1.6)
-                .offset(x: dx(p.mid.x) - bw * 0.8, y: dy(p.mid.y) - bw * 0.8)
+            Circle().fill(RadialGradient(colors: [Color.white.opacity(0.7), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: bw * 1.05))
+                .frame(width: bw * 2.1, height: bw * 2.1)
+                .offset(x: dx(p.mid.x) - bw * 1.05, y: dy(p.mid.y) - bw * 1.05)
                 .allowsHitTesting(false).accessibilityHidden(true)
             Ellipse().strokeBorder(Color.white, lineWidth: 3)
                 .shadow(color: look.glow.opacity(0.5), radius: 6)
@@ -954,7 +955,7 @@ struct AdoptionCenter: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(look.card).shadow(color: look.glow.opacity(0.22), radius: 6, y: 3)
             Capsule().fill(SK.ink.opacity(0.16)).frame(width: 22, height: 5).offset(x: 193, y: 8).accessibilityHidden(true)
-            if naming { nameCard(u) } else if step == .pick { pickCard(u) } else {
+            if naming { nameCard(u) } else if step == .pick { pickCard(u, height: height) } else {
                 tabs(u).offset(x: 14, y: 23)
                 Group {
                     switch tab {
@@ -1112,7 +1113,25 @@ struct AdoptionCenter: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func pickCard(_ u: CGFloat) -> some View {
+    /// The colour chip of a personality's Jelly Show style (the Show's own tag colour).
+    private func showStyleColor(_ p: JellyPersonality) -> Color { WearTag(rawValue: p.showStyle.lowercased()).map { ShowUI.tag($0) } ?? SK.ink }
+
+    /// The card's tile with the chip on top, then the small label, then the value (three share a row: each value may take two lines, never truncated).
+    private func stackTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 19, weight: .bold)).foregroundStyle(tint).frame(height: 22, alignment: .leading) }
+            if let dot { Circle().fill(dot).frame(width: 20, height: 20).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)).frame(height: 22, alignment: .leading) }
+            Text(title).font(SK.font(12, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(value).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(SK.ink.opacity(0.055)))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pickCard(_ u: CGFloat, height: CGFloat) -> some View {
         Group {
             if let c = pickedCand {
                 let t = c.traits, p = t.personality, snack = snackInfo(t.snack), shade = shadeInfo(c)
@@ -1123,18 +1142,26 @@ struct AdoptionCenter: View {
                     if c.variant?.rare == true { rareTag().offset(x: 408 - 16 - 56, y: 25) }
                     if c.variant?.rare == true, let left = RareOffers.timeLeft(species: pick) { Text(RareOffers.endsText(left)).font(SK.font(11, .bold)).foregroundStyle(SK.ink.opacity(0.62)).frame(width: 84, alignment: .trailing).offset(x: 408 - 16 - 56 - 8 - 84, y: 29).accessibilityIdentifier("adopt-rare-ends") }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
-                    HStack(alignment: .top, spacing: 10) {
-                        pickTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
-                        pickTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
+                    HStack(alignment: .top, spacing: 8) {
+                        stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
+                        stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
+                        stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle)
                     }
-                    .frame(width: 380).offset(x: 14, y: 94)
+                    .frame(width: 380, height: 96).offset(x: 14, y: 94)
+                    if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
+                        HStack(alignment: .top, spacing: 8) {
+                            pickTile("Best at", symbol: nil, tint: SK.ink, dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt)
+                            pickTile("Signature", symbol: nil, tint: SK.ink, dot: nil, value: info.signature)
+                        }
+                        .frame(width: 380, height: 60).offset(x: 14, y: 198)
+                    }
                 }
-                .frame(width: 408, height: Self.pickCardH, alignment: .topLeading)
+                .frame(width: 408, height: height, alignment: .topLeading)
                 .id("pick-\(picked ?? -1)").transition(.opacity)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). \(shade.label) \(shade.value).")
+                .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). \(shade.label) \(shade.value). Jelly Show style \(p.showStyle).")
             } else {
-                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: Self.pickCardH)
+                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: height)
             }
         }
         .animation(.easeOut(duration: 0.18), value: picked)
@@ -1156,6 +1183,7 @@ struct AdoptionCenter: View {
                 layout {
                     pickTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
                     pickTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
+                    pickTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle)
                 }
             }
         }

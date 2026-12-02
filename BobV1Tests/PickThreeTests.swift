@@ -198,6 +198,18 @@ final class PickThreeTests: XCTestCase {
         XCTAssertEqual(old.waddle, 0.65, accuracy: 1e-5, "no record: the care seed as before")
     }
 
+    // MARK: Jelly Show style
+
+    func testEveryPersonalitysShowStyleIsItsLargestTilt() {
+        let expected: [JellyPersonality: String] = [.bouncy: "Sporty", .cuddly: "Cute", .curious: "Sparkly", .sleepy: "Sweet",
+                                                    .giggly: "Sparkly", .brave: "Cool", .gentle: "Sweet", .cheeky: "Cool"]
+        for p in JellyPersonality.allCases {
+            XCTAssertEqual(p.showStyle, expected[p], "\(p)")
+            XCTAssertEqual(p.tilt[p.showStyleIndex], p.tilt.max())
+            XCTAssertNotNil(WearTag(rawValue: p.showStyle.lowercased()), "\(p): the style has a Show tag colour")
+        }
+    }
+
     // MARK: row geometry
 
     func testThePreviewRowIsWhatTheFocusGroupLinesUpOn() {
