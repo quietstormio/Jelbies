@@ -247,16 +247,19 @@ extension BlobBrain {
 
     // MARK: signature
 
+    /// The plain tail wag's sway rate (Hz): the body roll and the tail swing share it (BlobBrain+TailPlay.swift).
+    static let tailSwayHz: Float = 1.6
+
     private func runSignature(_ skinner: Skinner, _ t: Float, _ dt: Float) {
         let a = amplitude
         let kind = SignatureKind(rawValue: idleState.reps) ?? .bob
-        let total: Float = 2.5
+        let total: Float = idleState.kind == .tailWag ? 3.2 : 2.5          // (Pip's slow tail sway runs a little longer: ~5 sways)
         let env = smooth01(t / 0.25) * (1 - smooth01((t - (total - 0.45)) / 0.4))
         sig.active = true; sig.env = env
         // the happy bounce all of them share: squash pulses at 3 Hz and a little sway
         let beat = 0.5 - 0.5 * cosf(2 * .pi * 3 * t)
         squash *= 1 - 0.04 * env * beat * a
-        roll += 0.025 * env * sinf(2 * .pi * 1.5 * t) * a
+        if idleState.kind != .tailWag { roll += 0.025 * env * sinf(2 * .pi * 1.5 * t) * a }          // (the plain tail wag has its own sway below)
         if emoteOnce(0, t, at: 0) {
             face(kind == .bob ? .joyArc : .happy, hold: total); blushBump(hold: 2.4, peak: 0.6)
             emoteHaptic(.flourish)
@@ -271,7 +274,7 @@ extension BlobBrain {
         switch kind {
         case .tail:
             tailPlay.lift = 9 * env          // the wag itself is in tailPlayTick (wagDeg x env)
-            if idleState.kind == .tailWag { twist = -0.7 * smooth01(t / 0.45) * (1 - smooth01((t - (total - 0.6)) / 0.5)) * a; roll += 0.03 * env * sinf(2 * .pi * 4.6 * t) * a; squash *= 1 - 0.015 * env * a }          // (the plain tail wag: his body turns a little from the hips, feet and heading unchanged, so the tail shows from the front, plus a happy hip shake)
+            if idleState.kind == .tailWag { roll += 0.05 * env * sinf(2 * .pi * Self.tailSwayHz * t) * a; squash *= 1 - 0.015 * env * a }          // (the plain tail wag: no turn, heading and feet unchanged; the body leans slowly side to side with the tail, one happy sway)
         case .wings:
             // a quick flutter that swells three times
             let swell = 0.45 + 0.55 * powf(sinf(.pi * 1.25 * t), 2)
