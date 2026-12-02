@@ -69,4 +69,41 @@ final class ShowShopFlowTests: XCTestCase {
         let body = TipBook.card("show")?.body ?? ""
         XCTAssertTrue(body.contains("theme") && body.contains("Shop") && body.contains("dance") && body.contains("trick"), body)
     }
+
+    // MARK: last Show outfit (show-flow-r1)
+
+    func testLastShowOutfitIsPutOnAgainInTheNextLobby_HomeUnchanged() {
+        let b = book()
+        b.saved.wearables = [WearLook.partyHat, .glitterShoes, .flowerCrown].map(\.rawValue); b.save()
+        XCTAssertTrue(b.wear(.flowerCrown, on: 0))
+        let home = b.outfit(0)
+        b.rememberEveryday(0); XCTAssertFalse(b.prefillShowOutfit(0), "nothing to put on the first time")
+        b.takeOff(.head, from: 0); XCTAssertTrue(b.wear(.partyHat, on: 0)); XCTAssertTrue(b.wear(.glitterShoes, on: 0))
+        let showA = b.outfit(0)
+        b.restoreEveryday()
+        XCTAssertEqual(b.outfit(0), home, "home outfit restored on the way out")
+        b.rememberEveryday(0); XCTAssertTrue(b.prefillShowOutfit(0))
+        XCTAssertEqual(b.outfit(0), showA, "the lobby shows outfit A worn")
+        b.restoreEveryday()
+        XCTAssertEqual(b.outfit(0), home, "and home is still unchanged")
+    }
+
+    func testOpeningAndLeavingTheLobbyUntouchedKeepsTheLastShowOutfit() {
+        let b = book()
+        b.saved.wearables = [WearLook.partyHat].map(\.rawValue); b.save()
+        b.rememberEveryday(0); XCTAssertTrue(b.wear(.partyHat, on: 0)); b.restoreEveryday()
+        b.rememberEveryday(0); b.prefillShowOutfit(0); b.restoreEveryday()          // opened and left untouched
+        b.rememberEveryday(0)
+        XCTAssertTrue(b.prefillShowOutfit(0))
+        XCTAssertEqual(b.outfit(0)[.head], .partyHat)
+    }
+
+    func testOnlyStillOwnedPiecesAreRestored() {
+        let b = book()
+        b.saved.wearables = [WearLook.partyHat, .glitterShoes].map(\.rawValue); b.save()
+        b.rememberEveryday(0); XCTAssertTrue(b.wear(.partyHat, on: 0)); XCTAssertTrue(b.wear(.glitterShoes, on: 0)); b.restoreEveryday()
+        b.saved.wearables = [WearLook.glitterShoes.rawValue]; b.save()          // the hat is gone
+        b.rememberEveryday(0); XCTAssertTrue(b.prefillShowOutfit(0))
+        XCTAssertEqual(b.outfit(0), [.feet: .glitterShoes])
+    }
 }

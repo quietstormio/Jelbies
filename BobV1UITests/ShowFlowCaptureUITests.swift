@@ -45,4 +45,33 @@ final class ShowFlowCaptureUITests: XCTestCase {
         shot("7-lobby-dressed")
         app.terminate()
     }
+
+    /// A full automatic Show, then "Show again": the lobby after it has the last Show outfit on again (the home outfit stays empty).
+    @MainActor func testFullShowAndBackToLobby() throws {
+        try XCTSkipIf(out.isEmpty, "SHOWFLOW_OUT not set")
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-SetRoster", "bob", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobNoWander", "1", "-ClockHour", "12", "-Mute", "1",
+                                "-StoreOpen", "studio", "-WearList", "none", "-ShowAuto", "1", "-ShowSeedGoods", "1"]
+        app.launch()
+        let skip = app.buttons["Skip"]; if skip.waitForExistence(timeout: 20) { skip.tap() }
+        XCTAssertTrue(el(app, "studio-screen").waitForExistence(timeout: 60)); sleep(3)
+        let gotIt = app.buttons["Got it"]; if gotIt.exists { gotIt.tap(); sleep(1) }
+        el(app, "studio-dress").tap(); sleep(2)
+        let shoes = el(app, "wardrobe-sneakerLightup"); XCTAssertTrue(shoes.waitForExistence(timeout: 8)); shoes.tap(); sleep(1)
+        let hat = el(app, "wardrobe-flowerCrown"); XCTAssertTrue(hat.waitForExistence(timeout: 8)); hat.tap(); sleep(2)
+        shot("10-show-outfit-A")
+        el(app, "dressup-back").tap(); sleep(2)
+        el(app, "studio-show").tap()
+        let again = el(app, "results-again")
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < 540, !again.exists { sleep(3) }
+        XCTAssertTrue(again.exists, "the Show never reached its results")
+        sleep(2); shot("11-results")
+        again.tap()
+        XCTAssertTrue(el(app, "studio-show").waitForExistence(timeout: 60)); sleep(5)
+        shot("12-lobby-after-show")
+        app.terminate()
+    }
 }
