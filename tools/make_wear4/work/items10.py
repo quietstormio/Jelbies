@@ -48,66 +48,73 @@ def halo(**k):
                 desc='A soft glowing gold ring (tube 3.4 x 2.4 cm half size) floating about 17 cm above the head top: ellipse 0.53 x 0.42, centre y 1.55, front 6.9 degrees lower. Open: never covers the head cap (crownEnclosing false), so Teddy / Panda ears stay out; Moss\'s antennas rise through the middle; with three little four-point twinkles. Glows through the emissive ao.')
 
 # ============================ STAR BANGLE =====================================
+BANGLE_GOLD = hx('#F2B52A'); BANGLE_HI = hx('#FFE070'); BANGLE_LO = hx('#C98A1C')
 def star_bangle(**k):
     reset(); segs = 32; sq = 0.90
-    # profile (rho, y): chunky 8 mm... 17 mm wall, rounded corners, a shallow groove round the middle of the outer face
-    prof = [(0.098, 0.026), (0.104, 0.021), (0.114, 0.021), (0.121, 0.028), (0.123, 0.040), (0.123, 0.052), (0.1215, 0.057), (0.123, 0.062), (0.123, 0.074), (0.121, 0.092), (0.114, 0.099), (0.104, 0.099), (0.098, 0.094), (0.098, 0.026)][:-1]
+    # slim bangle: inner radius 0.098 (the carry's bandInner), wall 1.5 cm, width 5.5 cm (local y 0.0325..0.0875), rounded corners
+    prof = [(0.098, 0.036), (0.103, 0.0325), (0.108, 0.0325), (0.113, 0.037), (0.113, 0.051), (0.113, 0.069), (0.113, 0.084), (0.108, 0.0875), (0.103, 0.0875), (0.098, 0.084)]
     def lf(phi): return [np.array([r * math.cos(phi), y, r * math.sin(phi) * sq]) for r, y in prof]
     def col(p, n):
-        a = math.atan2(p[2] / sq, p[0]); y = p[1]
         t = 0.5 + 0.5 * n[1]
-        c = mix(GOLD_LO, GOLD2, 0.55 + 0.45 * t)
-        return mix(c, GOLD_HI, 0.35 * max(0, math.cos(a - 0.5)) * max(0, 1 - abs(y - 0.07) / 0.04))
+        return mix(BANGLE_LO, BANGLE_GOLD, 0.5 + 0.5 * t)
     torus('band', segs, lf, col, sharp=60)
-    # three star charms standing on the outer face (outward = +x, the front, and 70 degrees round the back), flat stars with a rounded edge
-    for nm, th, R in (('star0', math.radians(8), 0.044), ('star1', math.radians(62), 0.040), ('star2', math.radians(116), 0.036)):
-        poly = star_poly(R, R * 0.46, n=5, rad=0.006)
+    # four BIG star charms (alternately tipped 32 degrees to face either end of the arm, so a band seen along the arm still shows stars), brighter gold and a little self-light like the halo
+    for nm, th, R, tilt in (('star0', math.radians(4), 0.056, 0.55), ('star1', math.radians(58), 0.050, -0.55), ('star2', math.radians(112), 0.046, 0.55), ('star3', math.radians(-52), 0.046, -0.55)):
+        poly = star_poly(R, R * 0.48, n=5, rad=0.007)
         cs, sn = math.cos(th), math.sin(th)
-        t_ = np.array([-sn, 0, cs]); n_ = np.array([cs, 0, sn]); thick = 0.022
-        def xf(px, py, pz, t_=t_, n_=n_, thick=thick):
-            q = np.array([0, 0.0735, 0]) + t_ * px + np.array([0, 1, 0]) * py + n_ * (0.118 + pz)
+        t_ = np.array([-sn, 0, cs]); n0 = np.array([cs, 0, sn]); u0 = np.array([0, 1.0, 0]); thick = 0.022
+        n_ = n0 * math.cos(tilt) + u0 * math.sin(tilt); u_ = -n0 * math.sin(tilt) + u0 * math.cos(tilt)
+        def xf(px, py, pz, t_=t_, n_=n_, u_=u_, n0=n0):
+            q = np.array([0, 0.060, 0]) + n0 * 0.118 + t_ * px + u_ * py + n_ * pz
             return (q[0], q[1], q[2] * sq)
-        slab_part(nm, poly, thick, lambda p, n: mix(GOLD2, GOLD_HI, 0.45 + 0.55 * max(0.0, n[0] * 0.5 + 0.5)), xf, cuts=0, sharp=35)
+        part = slab_part(nm, poly, thick, lambda p, n: mix(BANGLE_GOLD, BANGLE_HI, 0.55 + 0.45 * max(0.0, n[0] * 0.5 + 0.5)), xf, cuts=0, sharp=35)
+        part['AO'] = [1.40] * len(part['P'])
     return dict(anchor='wrist', slot='hands', tags=['sparkly', 'cool'], price=45, title='Star bangle', batch=5,
-                desc='Chunky gold bangle (inner radius 0.098, wall 2.5 cm, width 7.8 cm, local y 0.021..0.099) with a groove round the middle and three raised star charms on the outer face (8, 62 and 116 degrees round from the outward side: outward and across the front). Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.',
+                desc='Slim gold bangle (inner radius 0.098, wall 1.5 cm, width 5.5 cm, local y 0.0325..0.0875) with four big raised star charms (5.6 / 5.0 / 4.6 / 4.6 cm radius) at 4, 58, 112 and -52 degrees round from the outward side, alternately tipped 31 degrees toward either end, brighter gold with a little self-light (ao 1.4). Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
 # ============================ SAILOR COLLAR ===================================
+CLOTH_W = hx('#F6F2E8')
 def sailor_collar(**k):
+    """Broad square sailor collar: a cream-white panel over each shoulder (front to the side of the shoulder), navy stripes along its flat outer edge, a navy trim along the V, a small red bow at the V.
+    The neck line is below the mouth (y <= 0.51), the outer edge is nearly flat at y 0.255 (a square collar), rising only at the very corner."""
     reset()
-    nx, nv = 15, 5
-    X1 = 0.41
-    def y_low(x): return 0.265 + 0.215 * (x / X1) ** 2.2             # the outer lower edge: lowest at the middle, rising to the shoulder
-    def y_up(x):
-        # the inner edge: a V that opens from the apex (0, 0.345) to the neck line at |x| = 0.16, then follows the neck line out over the shoulder
-        if x < 0.16: return 0.345 + (0.505 - 0.345) * (x / 0.16)
-        return 0.505 + 0.030 * (x - 0.16) / (X1 - 0.16)
-    def pt(s, off=0.026):
+    nu, nv = 16, 6
+    PHI0, PHI1 = 90.0, 44.0                                   # from the centre line (front) round toward the side of the shoulder (degrees, 90 = straight ahead)
+    def edges(t):
+        """inner (neck / V) and outer edge heights at progress t (0 = centre line, 1 = the shoulder corner)."""
+        phi = math.radians(PHI0 + (PHI1 - PHI0) * t)
+        x = abs(B.egg_point(0.45, phi)[0])
+        if x < 0.17: y_in = 0.300 + (0.505 - 0.300) * (x / 0.17)
+        else: y_in = 0.505 + 0.040 * (x - 0.17) / 0.30
+        y_out = 0.255 + 0.150 * max(0.0, (t - 0.72) / 0.28) ** 2
+        return y_in, y_out
+    def pt(s, f0=0.0, f1=1.0, off=0.026):
         def f(i, j):
-            x = s * X1 * i / (nx - 1); ax = abs(x)
-            y = y_low(ax) + (y_up(ax) - y_low(ax)) * j / (nv - 1)
-            p, n = body_pt(x, y, off); return p
+            t = i / (nu - 1); y_in, y_out = edges(t)
+            fr = f0 + (f1 - f0) * j / (nv - 1)
+            y = y_out + (y_in - y_out) * fr
+            phi = math.radians(PHI0 + (PHI1 - PHI0) * t)
+            p, n = surface_at(y, math.pi - phi if s < 0 else phi, off=off, arms=False)
+            return p
         return f
     for s in (-1, 1):
-        grid_surface('cloth%+d' % s, pt(s), nx, nv, lambda p, n: mix(deep(NAVY2, 0.10), tint(NAVY2, 0.10), 0.5 + 0.5 * n[1] * 0.6), closed_u=False, hint=lambda p: full_n(p))
-        # two white stripes running along the outer edge (a wide one and a fine one inside it), standing 4 mm proud of the cloth
-        for k_, (f0, f1, off) in enumerate(((0.16, 0.30, 0.031), (0.52, 0.60, 0.031))):
-            def sf(i, j, s=s, f0=f0, f1=f1, off=off):
-                x = s * X1 * 0.97 * i / (nx - 1); ax = abs(x)
-                y = y_low(ax) + (y_up(ax) - y_low(ax)) * (f0 + (f1 - f0) * j / 2.0)
-                p, n = body_pt(x, y, off); return p
-            grid_surface('stripe%+d_%d' % (s, k_), sf, nx, 3, WHITE2, closed_u=False, hint=lambda p: full_n(p))
-    # the small red bow at the apex of the V: two rounded wings, a knot and two stubby ends, flat on the chest
-    c = B.front_surface(0, 0.335); x, y, n = axes(full_n(c)); ctr = c + n * 0.034
-    outline = lib.poly_pts_rounded([(0.012, 0.0), (0.082, 0.050), (0.082, -0.050)], 0.018, arc=4)
+        cp = grid_surface('cloth%+d' % s, pt(s), nu, nv, lambda p, n: mix(deep(CLOTH_W, 0.03), tint(CLOTH_W, 0.06), 0.5 + 0.5 * n[1] * 0.5), closed_u=False, hint=lambda p: egg_n(p))
+        cp['AO'] = [1.30] * len(cp['P'])          # (a little self-light: white cloth lit only by the room ambient read as dull beige)
+        # navy stripes along the outer edge (a broad one and a fine one) and a navy trim along the V / neck edge, each standing 4 mm proud of the cloth
+        for k_, (f0, f1) in enumerate(((0.05, 0.24), (0.33, 0.43), (0.90, 0.985))):
+            sp = grid_surface('stripe%+d_%d' % (s, k_), pt(s, f0, f1, 0.031), nu, 3, NAVY2, closed_u=False, hint=lambda p: egg_n(p))
+            sp['AO'] = [1.10] * len(sp['P'])
+    c = B.front_surface(0, 0.315); x, y, n = axes(full_n(c)); ctr = c + n * 0.034
+    outline = lib.poly_pts_rounded([(0.012, 0.0), (0.085, 0.052), (0.085, -0.052)], 0.018, arc=4)
     for s in (-1, 1):
         def xf(px, py, pz, s=s):
-            bulge = 0.022 * math.sin(math.pi * min(1, max(0, px / 0.082))) * (1 - abs(py) / 0.06) ** 0.5 if abs(py) < 0.06 else 0
+            bulge = 0.022 * math.sin(math.pi * min(1, max(0, px / 0.085))) * (1 - abs(py) / 0.062) ** 0.5 if abs(py) < 0.062 else 0
             return tuple(ctr + x * (s * px) + y * py + n * (pz + bulge - 0.004))
         slab_part('bow%+d' % s, outline, 0.012, lambda p, nn: mix(RED2, tint(RED2, 0.25), 0.5 + 0.5 * max(0, nn[2]) * 0.8), xf, cuts=1, sharp=40)
-    ico_part('knot', tuple(ctr + n * 0.010), (0.024, 0.026, 0.022), deep(RED2, 0.2), sub=2, rot=np.stack([x, y, n], 1).tolist())
+    ico_part('knot', tuple(ctr + n * 0.010), (0.025, 0.027, 0.023), deep(RED2, 0.2), sub=2, rot=np.stack([x, y, n], 1).tolist())
     return dict(anchor='neck', slot='neck', tags=['cool', 'cute'], price=50, title='Sailor collar', batch=5,
-                desc='Flat navy sailor collar with two white stripes along the outer edge and a small red bow, lying on the chest and over the shoulders in FRONT only (|x| <= 0.43, y 0.265..0.535, 2.6 cm off the skin): no back flap, so the Teddy pom, Pip\'s tail and the wings stay clear. The V opens from the bow at (0, 0.345); the neck line stays below the mouth keep-out.')
+                desc='Broad square sailor collar: cream panels with navy stripes on the flat outer edge (y 0.255) and a navy trim along the V, lying 2.6 cm off the skin from the centre line round the front to the side of each shoulder (azimuth 90 to 44 degrees, no back flap), neck line y <= 0.545, below the mouth keep-out. Small red bow at the V apex (0, 0.315).')
 
 NEW = ('halo_gold', 'star_bangle', 'sailor_collar')
 REG = [

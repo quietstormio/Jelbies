@@ -89,8 +89,8 @@ nonisolated enum WearGenerated {
         Row(look: .bucketHatHoney, art: "bucket_hat_honey", storeID: "wear-bucket_hat_honey", title: "Honey bucket hat", slot: .head, anchor: .headTop, anchorRest: SIMD3(0.00000, 1.34580, 0.00000), price: 40, tags: [.cool, .sporty], batch: 4, paintStyle: "", vertices: 561, triangles: 868),
         Row(look: .scarfPlum, art: "scarf_plum", storeID: "wear-scarf_plum", title: "Plum cosy scarf", slot: .neck, anchor: .neck, anchorRest: SIMD3(0.00000, 0.47000, 0.50550), price: 35, tags: [.cute, .sweet], batch: 4, paintStyle: "", vertices: 818, triangles: 1232),
         Row(look: .haloGold, art: "halo_gold", storeID: "wear-halo_gold", title: "Sparkly halo", slot: .head, anchor: .headTop, anchorRest: SIMD3(0.00000, 1.34580, 0.00000), price: 65, tags: [.sparkly, .sweet], batch: 5, paintStyle: "", vertices: 832, triangles: 1012),
-        Row(look: .sailorCollar, art: "sailor_collar", storeID: "wear-sailor_collar", title: "Sailor collar", slot: .neck, anchor: .neck, anchorRest: SIMD3(0.00000, 0.47000, 0.50550), price: 50, tags: [.cool, .cute], batch: 5, paintStyle: "", vertices: 668, triangles: 856),
-        Row(look: .starBangle, art: "star_bangle", storeID: "wear-star_bangle", title: "Star bangle", slot: .hands, anchor: .wrist, anchorRest: SIMD3(0.55000, 0.46000, 0.06000), price: 45, tags: [.sparkly, .cool], batch: 5, paintStyle: "", vertices: 956, triangles: 1300),
+        Row(look: .sailorCollar, art: "sailor_collar", storeID: "wear-sailor_collar", title: "Sailor collar", slot: .neck, anchor: .neck, anchorRest: SIMD3(0.00000, 0.47000, 0.50550), price: 50, tags: [.cool, .cute], batch: 5, paintStyle: "", vertices: 818, triangles: 1068),
+        Row(look: .starBangle, art: "star_bangle", storeID: "wear-star_bangle", title: "Star bangle", slot: .hands, anchor: .wrist, anchorRest: SIMD3(0.55000, 0.46000, 0.06000), price: 45, tags: [.sparkly, .cool], batch: 5, paintStyle: "", vertices: 1040, triangles: 1264),
     ]
     /// The bib plate's number placement (bib_sky.json; identical for bib_pink).
     static let bibNumberAnchor = SIMD3<Float>(0.00000, 0.33940, 0.50290)

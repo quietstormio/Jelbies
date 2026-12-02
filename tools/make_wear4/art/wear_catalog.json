@@ -2291,8 +2291,8 @@
     "cute"
    ],
    "price": 50,
-   "tris": 856,
-   "verts": 668,
+   "tris": 1068,
+   "verts": 818,
    "files": [
     "sailor_collar.obj",
     "sailor_collar.json"
@@ -2312,8 +2312,8 @@
     "cool"
    ],
    "price": 45,
-   "tris": 1300,
-   "verts": 956,
+   "tris": 1264,
+   "verts": 1040,
    "files": [
     "star_bangle.obj",
     "star_bangle.json"

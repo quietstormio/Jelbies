@@ -1,37 +1,47 @@
 {
  "id": "sailor_collar",
- "tris": 856,
- "verts": 668,
+ "tris": 1068,
+ "verts": 818,
  "parts": [
   {
    "name": "cloth-1",
-   "tris": 112,
-   "verts": 75
+   "tris": 150,
+   "verts": 96
   },
   {
    "name": "stripe-1_0",
-   "tris": 56,
-   "verts": 45
+   "tris": 60,
+   "verts": 48
   },
   {
    "name": "stripe-1_1",
-   "tris": 56,
-   "verts": 45
+   "tris": 60,
+   "verts": 48
+  },
+  {
+   "name": "stripe-1_2",
+   "tris": 60,
+   "verts": 48
   },
   {
    "name": "cloth+1",
-   "tris": 112,
-   "verts": 75
+   "tris": 150,
+   "verts": 96
   },
   {
    "name": "stripe+1_0",
-   "tris": 56,
-   "verts": 45
+   "tris": 60,
+   "verts": 48
   },
   {
    "name": "stripe+1_1",
-   "tris": 56,
-   "verts": 45
+   "tris": 60,
+   "verts": 48
+  },
+  {
+   "name": "stripe+1_2",
+   "tris": 60,
+   "verts": 48
   },
   {
    "name": "bow-1",
@@ -55,19 +65,19 @@
   0.5055
  ],
  "bounds_local_min": [
-  -0.4273,
-  -0.2203,
-  -0.1328
+  -0.4365,
+  -0.2315,
+  -0.1531
  ],
  "bounds_local_max": [
-  0.4273,
-  0.0625,
-  0.0164
+  0.4365,
+  0.0642,
+  0.0106
  ],
  "size": [
-  0.8546,
-  0.2828,
-  0.1492
+  0.873,
+  0.2957,
+  0.1637
  ],
  "anchor": "neck",
  "slot": "neck",
@@ -78,6 +88,6 @@
  "price": 50,
  "title": "Sailor collar",
  "batch": 5,
- "desc": "Flat navy sailor collar with two white stripes along the outer edge and a small red bow, lying on the chest and over the shoulders in FRONT only (|x| <= 0.43, y 0.265..0.535, 2.6 cm off the skin): no back flap, so the Teddy pom, Pip's tail and the wings stay clear. The V opens from the bow at (0, 0.345); the neck line stays below the mouth keep-out.",
+ "desc": "Broad square sailor collar: cream panels with navy stripes on the flat outer edge (y 0.255) and a navy trim along the V, lying 2.6 cm off the skin from the centre line round the front to the side of each shoulder (azimuth 90 to 44 degrees, no back flap), neck line y <= 0.545, below the mouth keep-out. Small red bow at the V apex (0, 0.315).",
  "colourway": "sailor_collar"
 }
