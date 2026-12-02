@@ -369,9 +369,9 @@ struct AdoptionCenter: View {
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
         let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickStageY: CGFloat = 140, pickCardY: CGFloat = pickStageY + Self.pickStageBottom + 20
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
-        let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? cardY + cardH + 16 : padNaming ? cardY + cardH + 16 : 862
+        let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
         return ZStack(alignment: .topLeading) {
             stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
