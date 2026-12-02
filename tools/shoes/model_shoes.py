@@ -468,7 +468,7 @@ def _emboss(c, n, outline, h, colour):
     a = a / np.linalg.norm(a); b = np.cross(n, a)
     m = len(outline)
     base = [c + a * x + b * y - n * 0.003 for x, y in outline]
-    top = [c + a * x * 0.62 + b * y * 0.62 + n * h * 0.9 for x, y in outline]
+    top = [c + a * x * 0.86 + b * y * 0.86 + n * h * 0.95 for x, y in outline]
     V = np.array(base + top + [c + n * h]); F = []
     for i in range(m):
         j = (i + 1) % m
@@ -488,52 +488,75 @@ def _heart_pts(R, n=24):
         out.append((R * 16 * math.sin(t) ** 3 / 17.0, R * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17.0))
     return out
 
+def _circle_pts(c, n, R, k=16):
+    n = np.asarray(n) / np.linalg.norm(n)
+    a = np.cross(n, [1.0, 0, 0])
+    if np.linalg.norm(a) < 0.1: a = np.cross(n, [0, 0, 1.0])
+    a = a / np.linalg.norm(a); b = np.cross(n, a)
+    return np.array([c + (a * math.cos(2 * math.pi * i / k) + b * math.sin(2 * math.pi * i / k)) * R for i in range(k)])
+
 @shoe("clogsComfy")
 def comfy_clogs():
-    lime, lime_d, lime_dd, hole, pale, star, heart = hexc("86e24f"), hexc("56b52f"), hexc("3f8f22"), hexc("123a0c"), hexc("e9ffd2"), hexc("ffd93b"), hexc("ff6fa8")
-    Y0, Y1 = 0.034, 0.150
-    holes = [(0.0, 0.176), (-0.034, 0.150), (0.034, 0.150), (0.0, 0.124), (-0.056, 0.126), (0.056, 0.126), (-0.034, 0.098), (0.034, 0.098), (0.0, 0.072), (-0.056, 0.100), (0.056, 0.100)]
-    HR = 0.0155
-    def mask(V):
-        m = np.zeros(len(V))
-        for hx_, hz in holes:
-            d = np.hypot(V[:, 0] - hx_, V[:, 2] - hz)
-            m = np.maximum(m, 1 - np.clip((d - HR * 0.78) / (HR * 0.38), 0, 1))
-        return m * (V[:, 1] > 0.056) * (np.abs(V[:, 0]) < 0.082)
+    lime, lime_d, lime_dd, hole, pale, star, heart = hexc("86e24f"), hexc("5cbb33"), hexc("3f8f22"), hexc("17420f"), hexc("e9ffd2"), hexc("ffd93b"), hexc("ff6fa8")
+    Y0, Y1 = 0.026, 0.150
     def th(V):
         z = V[:, 2]; y = V[:, 1]
-        base = 0.024 + 0.014 * np.clip((z - 0.03) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy, chunky toe box
-        low = 0.72 + 0.28 * np.clip((y - 0.040) / 0.05, 0, 1)            # tapers to the sole's rim at the bottom: nothing overhangs the sole
-        return np.maximum(base - 0.016 * mask(V), 0.0105) * low
-    V2, N2, F2 = _sub2(skin)
-    c = Cut(V2, N2, F2)
-    c.cut(lambda V: V[:, 1] - Y0); c.cut(lambda V: Y1 - V[:, 1])
-    c = c.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
+        puff = 0.014 * np.clip((z - 0.03) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy, chunky toe box
+        return 0.026 + puff
+    # the soft moulded upper: a smooth ring grid cast onto the foot
+    NR, NC = 18, 32
+    ys = np.linspace(Y0, Y1, NR)
+    G = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool)
+    for j_, yy in enumerate(ys):
+        for i_ in range(NC):
+            t = 2 * math.pi * i_ / NC
+            h = skin.smooth_hit(np.array([0, yy, 0.02]), np.array([math.sin(t), 0, math.cos(t)]))
+            if h is None: ok[j_, i_] = False; continue
+            pt, nn = h
+            G[j_, i_] = pt + nn * th(pt[None])[0]
+    F = []
+    for j_ in range(NR - 1):
+        for i_ in range(NC):
+            i2 = (i_ + 1) % NC
+            if not (ok[j_, i_] and ok[j_, i2] and ok[j_ + 1, i_] and ok[j_ + 1, i2]): continue
+            a, b, c2, d = j_ * NC + i_, j_ * NC + i2, (j_ + 1) * NC + i2, (j_ + 1) * NC + i_
+            F += [(a, b, c2), (a, c2, d)]
+    upper = K.Part(G.reshape(-1, 3), np.array(F), lime, name="upper")
+    fn = np.cross(upper.V[upper.F[:, 1]] - upper.V[upper.F[:, 0]], upper.V[upper.F[:, 2]] - upper.V[upper.F[:, 0]])
+    if (fn * (upper.V[upper.F].mean(1) - np.array([0, 0.1, 0.02]))).sum() < 0: upper.F = upper.F[:, ::-1].copy()
     CLIP[0], CLIP[1] = Y0 + 0.004, Y1
-    m = mask(c.V0)
-    mm2 = np.clip((m - 0.30) * 3.5, 0, 1)
-    col = np.array([lime * (1 - mm) + hole * mm for mm in mm2])
-    # the puffy upper: dome-ish shading comes from the shell's smooth normals
-    parts = [to_part(c, th, col)]
-    sole = mk_sole(0.046, 0.013)
-    parts.append(sole.build([(0, 0.014, lime_dd), (0.014, 0.046, lime_d)], ledge_colour=lime_d, ledge_in=0.03))
+    parts = [upper]
+    sole = mk_sole(0.034, 0.012)
+    parts.append(sole.build([(0, 0.012, lime_dd), (0.012, 0.034, lime_d)], ledge_colour=lime_d, ledge_in=0.03))
     # a rolled rim round the opening
-    parts += piping(c, th, lime_d, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0085, lift=0.0)
+    cc = Cut(skin.V1, skin.N1, skin.F1); cc.cut(lambda V: V[:, 1] - Y0); cc.cut(lambda V: Y1 - V[:, 1])
+    cc = cc.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
+    parts += piping(cc, th, lime_d, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0095, lift=0.0)
+    # round vent holes in tidy rows: a smooth raised ring round a dark disc set into the surface
+    HOLES = [(-0.040, 0.168), (0.040, 0.168), (-0.072, 0.140), (0.0, 0.140), (0.072, 0.140), (-0.040, 0.112), (0.040, 0.112), (-0.072, 0.084), (0.0, 0.084), (0.072, 0.084)]
+    def on_top(x, z):
+        hh = skin.smooth_hit(np.array([x, 0.5, z]), np.array([0, -1, 0.0]))
+        return None if hh is None or hh[0][1] > 0.128 else (hh[0] + hh[1] * th(hh[0][None])[0], hh[1])
+    for (x, z) in HOLES:
+        r_ = on_top(x, z)
+        if r_ is None: continue
+        pt, nn = r_
+        parts.append(tube(_circle_pts(pt + nn * 0.0018, nn, 0.0165), 0.0048, lime_dd, sides=6, closed=True, caps=False))
+        parts.append(dome(pt - nn * 0.0006, nn, 0.0160, 0.0012, hole, sides=16, rings=1))
     # heel strap: a band that wraps round behind the heel, with a round rivet button each side
-    def thk(V): return 0.026 * np.ones(len(V))
-    r = back_path(0.100, 104, 21, thick=thk, lift=0.0)
+    def thk(V): return 0.027 * np.ones(len(V))
+    r = back_path(0.098, 104, 21, thick=thk, lift=0.0)
     if len(r[0]) > 4:
         P, N = r
         parts.append(make_ribbon(P, N, 0.0155, 0.009, lime_dd))
         for k in (0, len(P) - 1):
-            parts.append(dome(P[k] + N[k] * 0.006, N[k], 0.0175, 0.011, pale, sides=10, rings=2))
-    # two clip-on charms on the toe box
-    for (x, z, kind) in ((-0.052, 0.148, "star"), (0.052, 0.128, "heart")):
-        hh = skin.smooth_hit(np.array([x, 0.5, z]), np.array([0, -1, 0.0]))
-        if hh is None: continue
-        p0, n0 = hh
-        pt = p0 + n0 * (th(p0[None])[0] + 0.001)
-        parts.append(_emboss(pt, n0, _star_pts(0.020, 0.0085) if kind == "star" else _heart_pts(0.018), 0.009, star if kind == "star" else heart))
+            parts.append(dome(P[k] + N[k] * 0.006, N[k], 0.0175, 0.011, pale, sides=12, rings=2))
+    # two crisp clip-on charms on top of the toe, between the holes
+    for (x, z, kind) in ((0.0, 0.112, "star"), (0.0, 0.168, "heart")):
+        r_ = on_top(x, z)
+        if r_ is None: continue
+        pt, nn = r_
+        parts.append(_emboss(pt + nn * 0.002, nn, _star_pts(0.027, 0.0125) if kind == "star" else _heart_pts(0.024), 0.0115, star if kind == "star" else heart))
     return parts
 
 # ------------------------------------------------------------------ build + preview

@@ -73,7 +73,7 @@ extension FeatureSpec {
     /// they are closest to in shape: a helmet or beanie that encloses the head behaves like the pirate hat (the sprout sits on the crown, the spines
     /// grow through it, the wings tuck down); open and perching pieces like the sweatband; glasses, vests and bags need no change.
     static let aliases: [String: String] = [
-        "viking_hat": "pirate_hat", "beanie_cable": "pirate_hat", "visor_tennis": "sweatband",
+        "headphones_studio": "headphones", "viking_hat": "pirate_hat", "beanie_cable": "pirate_hat", "visor_tennis": "sweatband",
         "wayfarer_black": "sunglasses_star", "wayfarer_tortoise": "sunglasses_star", "cat_eye_shades": "sunglasses_star",
         "vest_puffer": "bib_sky", "cardigan_cable": "bib_sky", "bag_crossbody": "bib_sky",
         "scarf_silk": "scarf_cosy", "chain_gold": "pearls", "diamond_j": "pearls",

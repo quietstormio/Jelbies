@@ -2340,25 +2340,25 @@
     "watch_sport.json"
    ]
   },
-  "earbuds_white": {
-   "title": "Wireless earbuds",
-   "slot": "face",
-   "anchor": "face",
+  "headphones_studio": {
+   "title": "Studio headphones",
+   "slot": "head",
+   "anchor": "head_top",
    "anchor_rest": [
     0.0,
-    0.82,
-    0.5052
+    1.3458,
+    0.0
    ],
    "tags": [
     "cool",
     "sporty"
    ],
-   "price": 60,
-   "tris": 1040,
-   "verts": 540,
+   "price": 80,
+   "tris": 1204,
+   "verts": 834,
    "files": [
-    "earbuds_white.obj",
-    "earbuds_white.json"
+    "headphones_studio.obj",
+    "headphones_studio.json"
    ]
   }
  },

@@ -153,37 +153,46 @@ def watch_sport(**k):
                 desc='Compact sport smartwatch: a slim mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 4.4 cm) with a small dark round-square case on top of the wrist at 52 degrees round, a steel bezel ring, a dark face with one glowing mint activity ring and a coral crown button. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
-# ============================ WIRELESS EARBUDS ================================
+# ============================ STUDIO HEADPHONES ===============================
 from items2_head import basis_to
 from items4 import _lit
-BUD_WHITE = hx('#F7F8FB'); BUD_TIP = hx('#9AA1AB'); BUD_DARK = hx('#1C1F26')
-def earbuds_white(**k):
+from items_head import headband_curve
+HP_SILVER = hx('#D4D9E3'); HP_SILVER_HI = hx('#F2F5FA'); HP_STEEL = hx('#A9B1C0'); HP_PINK = hx('#F3BCD2'); HP_CUSH = hx('#E7A9C3'); HP_MESH_DK = hx('#D68FB0')
+def headphones_studio(**k):
     reset()
+    # thin smooth steel headband high over the crown, and a soft knit mesh canopy slung just under it (lower and wider)
+    for nm, off, rad, flat, col in (('band', 0.066, 0.0115, 1.0, lambda p, n: mix(HP_STEEL, HP_SILVER_HI, 0.5 + 0.5 * n[1])),
+                                    ('mesh', 0.040, 0.034, 0.34, lambda p, n: mix(HP_PINK, HP_MESH_DK, 0.30 + 0.30 * math.sin(120 * p[2] + 60 * p[0])))):
+        pts = headband_curve(zoff=0.0, y_start=1.0, off=off)
+        path = pts[:11] + pts[11:][::-1]
+        tube_curve(nm, path, rad, 6 if nm == 'band' else 8, col, cap=True, flat=flat)
     for s in (-1, 1):
-        e = B.egg_point(0.945, 0.0 if s > 0 else math.pi); n = egg_n(e)
-        n = np.array([s * abs(n[0]) + 0.0, n[1] * 0.3, n[2] + 0.25]); n /= np.linalg.norm(n)
-        c = e + n * 0.040
-        Rm = basis_to(n).tolist()                                     # local y -> outward
-        # the glossy bud: a fat rounded head, and a soft grey ear tip that plugs into the side of the head
-        ico_part('bud%+d' % s, tuple(c + n * 0.012), (0.056, 0.040, 0.060), _lit(BUD_WHITE, 0.30, 0.10), sub=3, rot=Rm)
-        ico_part('tip%+d' % s, tuple(c - n * 0.030), (0.036, 0.022, 0.036), lambda p, nn: mix(deep(BUD_TIP, 0.10), tint(BUD_TIP, 0.2), 0.5 + 0.5 * nn[1]), sub=2, rot=Rm)
-        # the short stem, pointing down and a little forward, hugging the head
-        top = c + np.array([0, -0.030, 0.006]) + n * 0.004
-        pts = [top + np.array([0, -0.02 * t, 0.008 * t]) * 1.0 + n * (0.0 * t) for t in (0, 1, 2, 3, 4)]
-        pts = [top + np.array([0.0, -0.034 * t, 0.012 * t]) + n * (0.006 - 0.004 * t) for t in range(5)]
-        tube_curve('stem%+d' % s, pts, 0.0215, 8, _lit(BUD_WHITE, 0.25, 0.08), cap=True, radfn=lambda t: 0.0215 * (1.0 - 0.22 * t))
-        # sensor dots and a mic mesh
-        ico_part('sensor%+d' % s, tuple(c + n * 0.047 + np.array([0, 0.016, 0.0])), (0.0105, 0.006, 0.0105), BUD_DARK, sub=1, rot=Rm)
-        ico_part('mesh%+d' % s, tuple(pts[3] + n * 0.016 + np.array([0, 0, 0.004])), (0.0100, 0.0060, 0.0170), BUD_DARK, sub=1, rot=Rm)
-    return dict(anchor='face', slot='face', tags=['cool', 'sporty'], price=60, title='Wireless earbuds', batch=5,
-                desc='Generic glossy white wireless earbuds: a rounded bud with a soft grey ear tip plugged into each side of the head at y~0.945 (above eye height), a short stem pointing down and slightly forward, a dark sensor dot and a mic mesh. About 1/5 of the head height. Rigid; carried with the head. Takes the face slot, so it combines with every hat but not with glasses.')
+        e = B.egg_point(0.90, 0.0 if s > 0 else math.pi); n = np.array([float(s), 0, 0]); c = e + n * 0.040
+        def xf(px, py, pz, c=c, n=n): return tuple(c + np.array([0, 0, 1.0]) * px + np.array([0, 1.0, 0]) * py + n * (pz - 0.0012 * 0 - 6.0 * px * px * 0.04))
+        # soft pillow cushion where the cup meets the head, then the large rounded-rectangle cup (taller than wide), then a flatter brushed face plate
+        cush = lib.poly_pts_rounded([(-0.092, -0.118), (0.092, -0.118), (0.092, 0.118), (-0.092, 0.118)], 0.060, arc=3)
+        slab_part('cush%+d' % s, cush, 0.036, lambda p, nn: mix(deep(HP_CUSH, 0.12), tint(HP_CUSH, 0.2), 0.5 + 0.4 * nn[0] * s), lambda px, py, pz: xf(px, py, pz - 0.030), cuts=0, sharp=70)
+        cup = lib.poly_pts_rounded([(-0.080, -0.108), (0.080, -0.108), (0.080, 0.108), (-0.080, 0.108)], 0.058, arc=3)
+        slab_part('cup%+d' % s, cup, 0.046, lambda p, nn: mix(deep(HP_SILVER, 0.14), tint(HP_SILVER, 0.18), 0.5 + 0.5 * nn[0] * s * 0.6 + 0.25 * nn[1]), lambda px, py, pz: xf(px, py, pz + 0.004), cuts=0, sharp=70)
+        plate = lib.poly_pts_rounded([(-0.060, -0.088), (0.060, -0.088), (0.060, 0.088), (-0.060, 0.088)], 0.046, arc=3)
+        slab_part('plate%+d' % s, plate, 0.010, lambda p, nn: mix(HP_SILVER, HP_SILVER_HI, 0.55), lambda px, py, pz: xf(px, py, pz + 0.048), cuts=0, sharp=60)
+        # telescoping stems where the band joins the cup top: a thick sleeve and a slimmer slider
+        top = c + np.array([0, 0.108, 0.0]) + n * 0.024
+        tube_curve('sleeve%+d' % s, [top + np.array([0, -0.010, 0]), top + np.array([0, 0.040, 0])], 0.0185, 10, lambda p, nn: mix(HP_STEEL, HP_SILVER, 0.6), cap=True)
+        tube_curve('slide%+d' % s, [top + np.array([0, 0.034, 0]), top + np.array([0, 0.080, 0])], 0.0125, 8, lambda p, nn: mix(HP_SILVER_HI, HP_SILVER, 0.4), cap=True)
+    # a small digital-crown knob on top of the right cup (the +x side), ridged by a ring
+    s = 1; e = B.egg_point(0.90, 0.0); c = e + np.array([1.0, 0, 0]) * 0.040
+    kc = c + np.array([1.0, 0, 0]) * 0.062 + np.array([0, 0.060, -0.030])
+    lathe_y('crown', [(0.0, 0.0), (0.020, 0.0), (0.020, 0.016), (0.016, 0.022), (0.0, 0.022)], 14, lambda p, nn: mix(HP_STEEL, HP_SILVER_HI, 0.5 + 0.5 * nn[1]), centre=tuple(kc), rotm=basis_to([1, 0, 0]).tolist(), sharp=60)
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=80, title='Studio headphones', batch=5,
+                desc='Premium over-ear headphones: a thin silver steel band over the crown with a soft pink knit mesh canopy slung just under it (lower, wider), large silver rounded-rectangle cups (taller than wide) at y 0.90 on the head sides with pink pillow cushions, telescoping stems at the cup tops and a small crown knob on the right cup. Clear of the eyes, brows and mouth.')
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'earbuds_white')
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
     ('aviators_gold', aviators_gold, dict(), I5.FA),
     ('watch_sport', watch_sport, dict(), tuple(float(v) for v in B_)),
-    ('earbuds_white', earbuds_white, dict(), I5.FA),
+    ('headphones_studio', headphones_studio, dict(), (0.0, TOP, 0.0)),
 ]
 VARIANTS = []
