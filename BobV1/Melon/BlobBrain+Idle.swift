@@ -83,7 +83,7 @@ enum IdleKind: String, CaseIterable, Sendable {
     case dizzyWobble   // a woozy circular sway with dazed eyes, then a shake-off wiggle (also follows the spin antic now and then)
     case politeBow     // a sweet bow: forward ~0.35 rad, a slight head dip, a hold, then up
     case bellyDrum     // pats the belly with both stubby arms alternately, the body jiggling with each pat
-    case tailWag             // Pip's "Tail wag": stays put, faces the way he faces, wags the tail quickly for ~2.5 s with a happy face, then rests (no turn, no spin)
+    case tailWag             // Pip's "Tail wag": stays put, faces the way he faces, sways the tail slowly (1.6 Hz, body leaning with it) for ~3.2 s with a happy face, then rests (no turn, no spin)
     case signatureFlourish   // the species' own: Pip wags the tail, wings flutter, Moss spins the daisy, Teddy wiggles ears + pom, Bob a proud jiggle
     // Play mode (2026-11-02, g-playtoss): BlobBrain+PlayToss.swift
     case tossHeader    // a hop on the spot, the ball meets the crown at the top

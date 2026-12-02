@@ -26,6 +26,8 @@ nonisolated struct TailDrive {
     var mood: Float = 0
     /// Extra wag (tip degrees, Hz): hmph swishes, the dizzy wobble.
     var wagDeg: Float = 0, wagHz: Float = 1.4
+    /// When set, the wag phase is pinned to this (rad) so the tail swings in step with something else (the body sway of the plain tail wag).
+    var wagLock: Float? = nil
     /// Sustained yaw of the tip (deg; + = toward the body's +x side) with the shape exponent (1 = even curl, 2 = a hook at the tip).
     var bendYaw: Float = 0, bendPow: Float = 1
     /// Sustained lift (deg): `liftRoot` raises the whole tail from its root, `liftTip` curls the tip up on top of that.
@@ -109,6 +111,7 @@ nonisolated struct TailMotion {
         }
         let mul: Float = 1 - 0.3 * slow          // grumpy / sad: everything a little slower
         wagPhase += 2 * .pi * (d.wagDeg > 0.1 ? d.wagHz : (happyFlag ? 3.2 : 1.1 + 0.2 * max(0, d.mood))) * mul * dt
+        if let p = d.wagLock { wagPhase = p }
         idlePhase += 2 * .pi * 0.45 * mul * dt
         // turn rate (deg/s), filtered: the tail trails a turn (or leads it in the chase)
         var dy = yawNow - lastYaw
