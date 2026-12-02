@@ -287,13 +287,13 @@ extension GameCare {
     }
 
     /// One visitor's looks for this step (the park's visitors, and the guest at home).
-    func visitorLook(_ a: JellyActor, _ v: ParkVisitor, dt: Float, sleepLocked: Bool = true, role: WearRaceRole = .none) {
+    func visitorLook(_ a: JellyActor, _ v: ParkVisitor, dt: Float, sleepLocked: Bool = true, role: WearRaceRole = .none, outfit worn: [WearSlot: WearLook]? = nil) {
         guard let b = a.brain else { return }
         b.idleMood = .happy
         b.sleepLocked = sleepLocked
         b.feature = v.signature
         var outfit: [WearSlot: WearLook] = [:]
-        if let w = v.wear { outfit[w.slot] = w }
+        if let worn { outfit = worn } else if let w = v.wear { outfit[w.slot] = w }          // (a Show rival wears her whole outfit)
         wardrobe.tick(id: a.id, brain: b, sim: a.sim, outfit: outfit, role: role, hideAll: false, dt: dt)
         features.setSpikeTint(a.id, JellyVariantBook.spikeTint(for: v.rareVariant))          // (classic, except a rare Amber Pip visitor: the Spring's russet spikes)
         features.setWingTint(a.id, v.species == JellyRoster.pearlID ? WhiteWing.wingTint : nil)

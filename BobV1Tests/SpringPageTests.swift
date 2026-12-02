@@ -41,54 +41,40 @@ final class SpringPageTests: XCTestCase {
 
     func testPageDotsGoToTwoBalancedRows() {
         XCTAssertEqual(AdoptionCenter.dotRows(4), [[0, 1, 2, 3]])
+        XCTAssertEqual(AdoptionCenter.dotRows(12), [Array(0..<12)], "the launch 4 + 8 fit one row")
         XCTAssertEqual(AdoptionCenter.dotRows(13).count, 1)
         let rows = AdoptionCenter.dotRows(25)
         XCTAssertEqual(rows.map(\.count), [13, 12])
         XCTAssertEqual(rows.flatMap { $0 }, Array(0..<25))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 25)
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 12)
     }
 
-    // MARK: the one-shot fresh start (TEMPORARY, the owner's phone)
-
-    func testTheFreshStartRunsOnceAndLeavesTheSecondLaunchAlone() {
-        let name = "SpringPageTests.fresh.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
-        JellyRoster.save([0, 4, 5], to: d); d.set(777, forKey: DropsWallet.key); d.set(true, forKey: StartFlow.startedKey); TipBook(defaults: d).markSeen("spring")
-        let wipe = { d.removePersistentDomain(forName: name) }          // (what StartFlow.wipeAll does to the app's own domain)
-        XCTAssertTrue(OneShotFreshStart.applyIfNeeded(defaults: d, isTesting: false, wipe: wipe))
-        XCTAssertTrue(d.bool(forKey: OneShotFreshStart.marker), "the marker survives its own wipe")
-        XCTAssertNil(d.object(forKey: JellyRoster.rosterKey), "no roster: a true first launch")
-        XCTAssertFalse(d.bool(forKey: StartFlow.startedKey))
-        XCTAssertFalse(TipBook(defaults: d).isSeen("spring"), "every tutorial plays again")
-        XCTAssertNil(d.object(forKey: DropsWallet.key))
-        XCTAssertEqual(d.object(forKey: OneShotFreshStart.coinsKey) as? Int, 12_000)
-        // the first Jelmiko comes home: the balance is 12,000
-        XCTAssertEqual(StartFlow.applyPendingFirstCoins(d.object(forKey: StartFlow.firstCoinsKey) as? Int, first: true, defaults: d), 12_000)
-        XCTAssertEqual(d.integer(forKey: DropsWallet.key), 12_000)
-        // the second launch: nothing happens
-        d.set(55, forKey: DropsWallet.key); JellyRoster.save([0, 1], to: d)
-        XCTAssertFalse(OneShotFreshStart.applyIfNeeded(defaults: d, isTesting: false, wipe: wipe))
-        XCTAssertEqual(d.integer(forKey: DropsWallet.key), 55)
-        XCTAssertEqual(JellyRoster.savedIDs(d), [0, 1])
-        // a unit-test host never wipes
-        let other = UserDefaults(suiteName: name + ".b")!; defer { other.removePersistentDomain(forName: name + ".b") }
-        XCTAssertFalse(OneShotFreshStart.applyIfNeeded(defaults: other, isTesting: true, wipe: wipe))
-        XCTAssertFalse(other.bool(forKey: OneShotFreshStart.marker))
-    }
-
-    func testTheRoomSettlesOnTwelveThousandWhateverTheWalletHeld() {
-        let name = "SpringPageTests.settle.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
-        let w = DropsWallet(persists: false)
-        w.add(350, silent: true)          // (the starter taken on top of a stale read)
-        d.set(12_000, forKey: OneShotFreshStart.coinsKey)
-        XCTAssertFalse(OneShotFreshStart.settleCoins(wallet: w, defaults: d), "not before a game is started")
-        XCTAssertEqual(w.count, 350)
-        d.set(true, forKey: StartFlow.startedKey)
-        XCTAssertTrue(OneShotFreshStart.settleCoins(wallet: w, defaults: d))
-        XCTAssertEqual(w.count, 12_000)
-        XCTAssertFalse(OneShotFreshStart.settleCoins(wallet: w, defaults: d), "once")
-        w.add(-0, silent: true)
-        XCTAssertEqual(w.count, 12_000)
+    /// Any count of pages lays out in balanced rows that fit the canvas, and so every phone width and landscape (the canvas is scaled by `u <= screenWidth / 440`): measured as frames, no overlap.
+    func testPageDotsFitAndNeverOverlapForAnyCount() {
+        for n in [12, 16, 21, 25] {
+            let rows = AdoptionCenter.dotRows(n)
+            XCTAssertEqual(rows.flatMap { $0 }, Array(0..<n), "N=\(n): every dot once, in order")
+            XCTAssertEqual(rows.count, n <= AdoptionCenter.dotsPerRow ? 1 : 2, "N=\(n)")
+            XCTAssertLessThanOrEqual((rows.map(\.count).max() ?? 0) - (rows.map(\.count).min() ?? 0), 1, "N=\(n): balanced")
+            var frames: [CGRect] = []
+            for (r, row) in rows.enumerated() {
+                let w = AdoptionCenter.dotRowWidth(row.count), x0 = (440 - w) / 2
+                XCTAssertLessThanOrEqual(w, AdoptionCenter.dotUsableWidth, "N=\(n) row \(r) fits the canvas")
+                for k in 0..<row.count {
+                    frames.append(CGRect(x: x0 + CGFloat(k) * (AdoptionCenter.dotCell + AdoptionCenter.dotGap), y: CGFloat(r) * AdoptionCenter.dotCell, width: AdoptionCenter.dotCell, height: AdoptionCenter.dotCell))
+                }
+            }
+            for i in 0..<frames.count {
+                XCTAssertGreaterThanOrEqual(frames[i].minX, 0); XCTAssertLessThanOrEqual(frames[i].maxX, 440)
+                for j in (i + 1)..<max(frames.count, i + 1) { XCTAssertFalse(frames[i].intersects(frames[j]), "N=\(n): dots \(i) and \(j) overlap") }
+            }
+            // on screen: small iPhone (320), mini / SE / 6.1 / Max portrait, and the half-screen stage column in landscape (the canvas is scaled to fit its column)
+            for screenW: CGFloat in [320, 375, 393, 430, 568 / 2] {
+                let u = min(screenW / 440, 1.2)
+                XCTAssertLessThanOrEqual(AdoptionCenter.dotRowWidth(rows[0].count) * u, screenW, "N=\(n) at \(screenW) pt")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(AdoptionCenter.dotRows(50).count, 2)
+        XCTAssertTrue(AdoptionCenter.dotRows(50).allSatisfy { AdoptionCenter.dotRowWidth($0.count) <= AdoptionCenter.dotUsableWidth }, "more pages than two rows hold still fit")
     }
 }

@@ -331,7 +331,6 @@ struct GameScreen: View {
             FirstDayTour.shared.roomReady(name: model.care.jellies.first?.name)          // a new game's first day (or Watch the opening): the tutorial starts over this room (Start/FirstDayTour.swift)
             Self.devAdoptNow(model.care)
             model.care.store.grantStarterIfNeeded()          // first open: the starter Drops, once
-            OneShotFreshStart.settleCoins(wallet: model.care.bath.wallet)          // TEMPORARY (owner's phone): the room opens on 12,000 after the one-shot fresh start
             AudioHub.shared.start()
             AudioHub.shared.setTownScene(currentMusicScene)
             PlayToyRegistry.registerBuiltIns()

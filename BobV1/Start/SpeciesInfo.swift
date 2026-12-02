@@ -43,8 +43,8 @@ struct SpeciesInfo {
     /// Lagoon 22, Emerald 23, Sapphire 24, Amethyst 25, Bronze 26. (Tiger 7 and Berry 8 are never for sale.) A save that already owns a held-back look keeps it: only the SALE list is cut.
     /// The eight that have a StoreKit product (a cash price beside the coins): Teddy, Pearl, Panda, Opal, Moo, Gold, Midnight, Cotton Candy.
     static let storeSpecials: Set<Int> = [4, 5, 6, 12, 13, 10, 18, 19]
-    /// 2026-12-01 (owner, this build): every look is on sale (21 specials, 25 pages). The 13 later ones are coins only. TO CUT BACK TO THE EIGHT, make this line `= storeSpecials`.
-    static let launchSpecials: Set<Int> = storeSpecials.union(allSpecialCandidates)
+    /// Back to the launch eight (12-02). To release held-back looks in an update, add their ids (e.g. `storeSpecials.union([9, 11])`): the page dots lay themselves out in one or two rows (AdoptionCenter.dotRows).
+    static let launchSpecials: Set<Int> = storeSpecials
     /// Every look that could be sold, in page order; `special` is this list cut to `launchSpecials`.
     static let allSpecialCandidates = [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).

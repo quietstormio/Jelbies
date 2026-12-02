@@ -884,7 +884,7 @@ struct ResultsScreen: View {
                     ribbon.position(x: feetX, y: feetY + 34)
                     HStack {
                         Spacer(minLength: 0)
-                        ScrollView { VStack(spacing: 6) { podium(0.7); chips; rewards; tip; buttons }.padding(.vertical, 10) }.scrollBounceBehavior(.basedOnSize).frame(width: g.size.width * 0.5)
+                        ScrollView { VStack(spacing: 6) { podium(0.7); chips; dressedLine; rewards; tip; buttons }.padding(.vertical, 10) }.scrollBounceBehavior(.basedOnSize).frame(width: g.size.width * 0.5)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -893,6 +893,7 @@ struct ResultsScreen: View {
                                 ribbon.padding(.bottom, -10)
                                 podium(1)
                                 chips
+                                dressedLine
                                 rewards
                                 tip
                             }
@@ -967,6 +968,18 @@ struct ResultsScreen: View {
             scoreChip("Look", sc.lookPts, SK.pink); scoreChip("Dance", sc.dancePts, Color(hex: 0xB58BDB)); scoreChip("Trick", sc.trickPts, SK.honeyDeep)
         }
         .accessibilityIdentifier("results-scores")
+    }
+    /// A rival's Look beat the player's because of her outfit: one small line, with the pieces she wore on the scored slots.
+    @ViewBuilder private var dressedLine: some View {
+        if let w = show.sim?.rivalLookWin {
+            HStack(spacing: 6) {
+                ForEach(show.rank.slotOrder.compactMap { w.outfit[$0] }, id: \.rawValue) { l in
+                    if let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: 22) }
+                }
+                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font(13, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(2).minimumScaleFactor(0.8)
+            }
+            .accessibilityElement(children: .combine).accessibilityIdentifier("results-dressed")
+        }
     }
     private func scoreChip(_ name: String, _ v: Int, _ c: Color) -> some View {
         HStack(spacing: 6) { Circle().fill(c).frame(width: 11, height: 11); Text("\(name) \(v)").font(SK.font(15, .black)).fixedSize().resultProbe("score\(name)").foregroundStyle(SK.ink) }

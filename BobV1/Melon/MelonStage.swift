@@ -1536,7 +1536,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         else { a.skinner.withRestArms { a.skinner.update(x: a.sim.x, index: renderMesh.index, into: renderer.dynPointer(body: id)) } }
         let w = WornSet(); w.body = WearBody.shared; w.soundOn = false; w.ignoreHide = true
         if let b = a.brain {
-            w.tick(id: id, brain: b, sim: a.sim, outfit: HeadPortraitKey.outfitDrawn(hp?.borrowed == true ? (hp?.wear.map { [$0.slot: $0] } ?? [:]) : care.store.outfit(id), pose: hp == nil ? 0 : hp?.pose), role: .none, hideAll: false, dt: 1.0 / 60)          // (a head portrait wears nothing)
+            w.tick(id: id, brain: b, sim: a.sim, outfit: hp?.rivalTint != nil && hp?.pose == nil ? (hp?.rivalWear ?? [:]).filter { $0.key == .head || $0.key == .face } : HeadPortraitKey.outfitDrawn(hp?.borrowed == true ? (hp?.wear.map { [$0.slot: $0] } ?? [:]) : care.store.outfit(id), pose: hp == nil ? 0 : hp?.pose), role: .none, hideAll: false, dt: 1.0 / 60)          // (a head portrait wears nothing)
             if w.shown(id, .hands) != nil { w.setArms(id, care.armFrames(a, rest: true)) }
         }
         renderer.setLegBlend(a.skinner.legBlend, body: id)          // (the leg join's shading follows the skin drawn here, not the live frame's)

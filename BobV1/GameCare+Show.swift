@@ -38,6 +38,8 @@ final class ShowBook {
     var extraSpecs: [ParkVisitor] = []
     /// Rival index -> the actor id that plays her on the stage (always a borrowed visitor body; the player's other Jelmiko stay off stage). A rival without an entry is a silhouette card.
     var rivalBody: [Int: Int] = [:]
+    /// What each borrowed rival body wears on the stage, by actor id (show-rivals-dress-r1; the shoes read it too).
+    var rivalOutfits: [Int: [WearSlot: WearLook]] = [:]
     /// Seconds since a rival's flop began, by actor id (the wobble lands a beat later).
     var flops: [Int: Float] = [:]
     /// Where each walking body was sent (the player's Jelbie and the rivals), to know when it has arrived.
@@ -339,6 +341,7 @@ extension GameCare {
             a.brain?.autonomy = false; a.brain?.idleBlocked = true
             book.rivalBody[spare + j] = a.id
             book.palettes[a.id] = ShowRivalSource.palette(for: s.rivals[spare + j])
+            book.rivalOutfits[a.id] = s.rivals[spare + j].outfit
         }
     }
     /// The borrowed bodies go (the swap home, under the white): looks put away, bodies hidden, nothing left behind.
@@ -351,6 +354,7 @@ extension GameCare {
         book.palettes = book.palettes.filter { !ids.contains($0.key) }
         book.flops = book.flops.filter { !ids.contains($0.key) }
         book.goals = book.goals.filter { !ids.contains($0.key) }
+        book.rivalOutfits = [:]
         book.extra = []; book.extraSpecs = []
     }
     static func showFarSpot(_ j: Int) -> SIMD2<Float> { SIMD2(40 + Float(j) * 3, 2) }
@@ -804,7 +808,13 @@ extension GameCare {
         for (a, v) in zip(book.extra, book.extraSpecs) {          // the borrowed rival bodies: held like the others, their species art on
             guard let b = a.brain else { continue }
             b.idleBlocked = true; b.autonomy = false
-            if showHides(a.id) { visitorPutAway(a) } else { visitorLook(a, v, dt: dt) }          // (a hidden entrant's wings / tail / spikes are hidden with her body)
+            let shod = !showHides(a.id) && book.rivalOutfits[a.id]?[.feet] != nil
+            if b.shoesWorn != shod { b.shoesWorn = shod }          // (her shoes keep the beans out, as the player's do)
+            if showHides(a.id) { visitorPutAway(a) } else {
+                let pw = PerfProbe.begin()
+                visitorLook(a, v, dt: dt, outfit: book.rivalOutfits[a.id])
+                PerfProbe.end("wardrobe.tick", pw)
+            }          // (a hidden entrant's wings / tail / spikes are hidden with her body)
         }
         // the Trick round's stage: the rivals to their rest spots when it begins, back to the row when it is over
         let inTrick = show.round == .trick || (show.round == .results && show.trickStage != .pick)

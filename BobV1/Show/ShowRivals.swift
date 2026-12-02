@@ -38,6 +38,10 @@ nonisolated struct ShowRival: Equatable, Codable, Sendable {
     var tint: SIMD3<Float>
     var stats: ShowRivalStats
     var headliner = false
+    /// What she wears (show-rivals-dress-r1): real catalogue pieces on the rank's scored slots, picked so the outfit's own match IS `stats.outfit`. The stage and the pictures draw it.
+    var outfit: [WearSlot: WearLook] = [:]
+    /// The outfit number the table asked for before she was dressed (`stats.outfit` is now the dressed outfit's own match; the tests and the retune read the gap).
+    var outfitTarget: Float = 0
     /// The scores this rival makes today (fixed with the rival).
     var scores = ShowScores()
     /// Her Glow Burst fired (the results say so).
@@ -89,6 +93,9 @@ nonisolated enum ShowRivalSource {
             }
             if firstShow { r.stats = shift(r.stats, by: -firstShowEase) }
             r.stats = clamp(r.stats)
+            r.outfitTarget = r.stats.outfit
+            r.outfit = ShowRivalOutfit.derive(target: r.stats.outfit, persona: r.persona, rank: rank, theme: theme, seed: ShowSchedule.mix(ShowSchedule.rivalSeed(dayKey: dayKey, rank: rank) &+ UInt64(slot + 1) &* 0x2F0B_4A27))
+            r.stats.outfit = ShowRivalOutfit.score(r.outfit, rank: rank, theme: theme)          // (what she wears is what is scored)
             r.tricks = trickPlan(for: r.persona, rng: &g)
             r.scores = scores(for: r, theme: theme, rng: &g)
             if r.headliner { r.burst = true; r.scores.trick = min(100, r.scores.trick + Float(ShowScoring.burstPoints)) }

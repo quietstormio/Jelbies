@@ -49,7 +49,7 @@ final class TipBook {
     static let gap: TimeInterval = 1.5
 
     nonisolated static func key(_ id: String) -> String { "Jelbies.tip.\(id).v1" }
-    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle"]
+    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
@@ -61,7 +61,7 @@ final class TipBook {
         TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy and flick it. Your Jelmiko bumps it back."),
         TipCard(id: "shop", symbol: "bag.fill", title: "The Shop", body: "Spend JellyCoins on food, clothes and tricks. It all goes to your Bag."),
         TipCard(id: "town", symbol: "door.left.hand.open", title: "Where to?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
-        TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap Pick. Up to three live at home."),
+        TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three live at home."),
         TipCard(id: "park", symbol: "tree.fill", title: "The Park", body: "Tap a visitor to say hi. Play together to make new friends."),
         TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball. Every trophy is kept here."),
         TipCard(id: "race", symbol: "flag.checkered", title: "Jelly Race", body: RaceHelp.tip),
@@ -70,6 +70,7 @@ final class TipBook {
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows each one."),
         TipCard(id: "cuddle", symbol: "heart.fill", title: "Cuddles", body: "Rub to pet. Double tap and hold to lift. Flick to throw."),
+        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
 

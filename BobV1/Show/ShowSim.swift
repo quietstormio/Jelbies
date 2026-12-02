@@ -245,6 +245,15 @@ nonisolated struct ShowSim: Sendable {
 
     // MARK: results
 
+    /// The rival whose Look beat the player's because of what she wore (her outfit part is the bigger one), the best such Look first: the results say so in one line.
+    var rivalLookWin: (name: String, look: Int, mine: Int, outfit: [WearSlot: WearLook])? {
+        let mine = playerScores.lookPts
+        let own = ShowScoring.lookParts(outfit: outfitMatch, main: player.stat(theme.main), friend: player.stat(theme.friend), glow: player.glow, dirt: player.dirt).outfit
+        return rivals.indices.filter { rivals[$0].scores.lookPts > mine && 40 * rivals[$0].stats.outfit > own + 4 && !rivals[$0].outfit.isEmpty }
+            .max { rivals[$0].scores.look < rivals[$1].scores.look }
+            .map { (rivals[$0].name, rivals[$0].scores.lookPts, mine, rivals[$0].outfit) }
+    }
+
     var playerScores: ShowScores { ShowScores(look: lookScore, dance: danceScore ?? 0, trick: Float(trickTotal)) }
 
     private mutating func finishTricks() {
