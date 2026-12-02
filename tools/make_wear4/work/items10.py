@@ -122,41 +122,35 @@ def aviators_gold(**k):
                 desc='Thin gold teardrop aviators with a double bridge (a nose bar and a brow bar) and domed, gradient-tinted amber-to-clear lenses with a pale glint; temples wrap back toward the ear. Lens bottoms y>=0.74, clear of the mouth.')
 
 # ============================ SPORT WATCH =====================================
-WATCH_MINT = hx('#6FD6B1'); WATCH_MINT_LO = hx('#3FA98A'); WATCH_WHITE = hx('#F6F4EE'); WATCH_SCREEN = hx('#1B2230'); WATCH_CORAL = hx('#FF7A66'); WATCH_LCD = hx('#C6F3E3')
+WATCH_MINT = hx('#6FD6B1'); WATCH_MINT_LO = hx('#3FA98A'); WATCH_CASE = hx('#2B2F3A'); WATCH_BEZEL = hx('#6A7590'); WATCH_SCREEN = hx('#10141C'); WATCH_GLOW = hx('#8CF2CF'); WATCH_CORAL = hx('#FF7A66')
 def watch_sport(**k):
     reset(); segs = 32; sq = 0.90; TH = math.radians(52)
-    prof = [(0.098, 0.034), (0.103, 0.0305), (0.109, 0.0305), (0.114, 0.035), (0.114, 0.051), (0.114, 0.069), (0.114, 0.085), (0.109, 0.0895), (0.103, 0.0895), (0.098, 0.086)]
+    # slim mint strap: inner radius 0.098, wall 1.6 cm, width 4.4 cm (local y 0.038..0.082)
+    prof = [(0.098, 0.040), (0.103, 0.0375), (0.109, 0.0375), (0.114, 0.041), (0.114, 0.051), (0.114, 0.069), (0.114, 0.079), (0.109, 0.0825), (0.103, 0.0825), (0.098, 0.080)]
     def lf(phi): return [np.array([r * math.cos(phi), y, r * math.sin(phi) * sq]) for r, y in prof]
     def col(p, n):
-        a = math.atan2(p[2] / sq, p[0]); t = 0.5 + 0.5 * n[1]
-        c = mix(WATCH_MINT_LO, WATCH_MINT, 0.55 + 0.45 * t)
-        return c
+        t = 0.5 + 0.5 * n[1]
+        return mix(WATCH_MINT_LO, WATCH_MINT, 0.55 + 0.45 * t)
     torus('strap', segs, lf, col, sharp=60)
     def W(px, py, pz, ang0=TH):
-        ang = ang0 + px / 0.118; rad = 0.099 + pz
+        ang = ang0 + px / 0.118; rad = 0.100 + pz
         return (rad * math.cos(ang), 0.060 + py, rad * math.sin(ang) * sq)
-    # the case: a chunky rounded white block wrapped onto the arm, with a dark screen set into its top
-    case = lib.poly_pts_rounded([(-0.058, -0.052), (0.058, -0.052), (0.058, 0.052), (-0.058, 0.052)], 0.026, arc=4)
-    part = slab_part('case', case, 0.044, lambda p, n: mix(deep(WATCH_WHITE, 0.10), WATCH_WHITE, 0.55 + 0.45 * max(0.0, n[1] * 0.3 + 0.7)), lambda px, py, pz: W(px, py, pz), cuts=1, sharp=45)
-    scr = lib.poly_pts_rounded([(-0.040, -0.030), (0.040, -0.030), (0.040, 0.030), (-0.040, 0.030)], 0.012, arc=3)
-    slab_part('screen', scr, 0.006, WATCH_SCREEN, lambda px, py, pz: W(px, py, pz + 0.040), cuts=0, sharp=40)
-    # little LCD digits on the screen: 2 + 2 blocks with a colon, and a coral bar underneath
-    for i, (cx_, w_) in enumerate(((-0.026, 0.011), (-0.010, 0.011), (0.012, 0.011), (0.028, 0.011))):
-        r_ = lib.poly_pts_rounded([(cx_ - w_ / 2, -0.004), (cx_ + w_ / 2, -0.004), (cx_ + w_ / 2, 0.022), (cx_ - w_ / 2, 0.022)], 0.002, arc=1)
-        slab_part('lcd%d' % i, r_, 0.003, WATCH_LCD, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
-    for j, yy in enumerate((0.004, 0.015)):
-        d_ = lib.poly_pts_rounded([(0.0005 - 0.0035, yy - 0.0025), (0.0005 + 0.0035, yy - 0.0025), (0.0005 + 0.0035, yy + 0.0025), (0.0005 - 0.0035, yy + 0.0025)], 0.0008, arc=1)
-        slab_part('colon%d' % j, d_, 0.003, WATCH_LCD, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
-    bar = lib.poly_pts_rounded([(-0.030, -0.024), (0.030, -0.024), (0.030, -0.014), (-0.030, -0.014)], 0.003, arc=1)
-    slab_part('bar', bar, 0.003, WATCH_CORAL, lambda px, py, pz: W(px, py, pz + 0.0455), cuts=0, sharp=40)
-    # coral side buttons, and a coral keeper loop on the strap
-    for nm, px, py in (('btn0', 0.064, 0.026), ('btn1', 0.064, -0.026), ('btn2', -0.064, 0.0)):
-        x_, y_, z_ = W(px, py, 0.022)
-        bead(nm, np.array([x_, y_, z_]), (0.010, 0.012, 0.010), WATCH_CORAL, segs=6)
-    for nm, a_ in (('keeper', TH + math.radians(150)),):
-        def lf2(phi, a_=a_): return [np.array([(r + 0.0025) * math.cos(phi), y, (r + 0.0025) * math.sin(phi) * sq]) for r, y in [(0.098, 0.040), (0.1155, 0.040), (0.1155, 0.080), (0.098, 0.080)]]
+    # a compact dark round-square case on top of the wrist, with a lighter bezel ring and a dark face
+    case = lib.poly_pts_rounded([(-0.037, -0.037), (0.037, -0.037), (0.037, 0.037), (-0.037, 0.037)], 0.024, arc=4)
+    slab_part('case', case, 0.030, lambda p, n: mix(deep(WATCH_CASE, 0.1), tint(WATCH_CASE, 0.12), 0.4 + 0.5 * max(0.0, n[1] * 0.3 + 0.7)), lambda px, py, pz: W(px, py, pz), cuts=1, sharp=45)
+    bez = lib.poly_pts_rounded([(-0.0335, -0.0335), (0.0335, -0.0335), (0.0335, 0.0335), (-0.0335, 0.0335)], 0.0215, arc=4)
+    slab_part('bezel', bez, 0.004, lambda p, n: mix(deep(WATCH_BEZEL, 0.1), tint(WATCH_BEZEL, 0.15), 0.5), lambda px, py, pz: W(px, py, pz + 0.028), cuts=0, sharp=40)
+    scr = lib.poly_pts_rounded([(-0.027, -0.027), (0.027, -0.027), (0.027, 0.027), (-0.027, 0.027)], 0.018, arc=4)
+    slab_part('screen', scr, 0.004, WATCH_SCREEN, lambda px, py, pz: W(px, py, pz + 0.030), cuts=0, sharp=40)
+    # one glowing activity ring on the face
+    ring = lib.poly_pts_rounded([(-0.016, -0.016), (0.016, -0.016), (0.016, 0.016), (-0.016, 0.016)], 0.0155, arc=4)
+    slab_part('glow', ring, 0.003, WATCH_GLOW, lambda px, py, pz: W(px, py, pz + 0.0335), cuts=0, sharp=40)
+    hole = lib.poly_pts_rounded([(-0.0105, -0.0105), (0.0105, -0.0105), (0.0105, 0.0105), (-0.0105, 0.0105)], 0.0100, arc=4)
+    slab_part('hole', hole, 0.003, WATCH_SCREEN, lambda px, py, pz: W(px, py, pz + 0.0345), cuts=0, sharp=40)
+    x_, y_, z_ = W(0.040, 0.014, 0.014)
+    bead('btn', np.array([x_, y_, z_]), (0.008, 0.009, 0.008), WATCH_CORAL, segs=6)
     return dict(anchor='wrist', slot='hands', tags=['sporty', 'cool'], price=45, title='Sport watch', batch=5,
-                desc='Chunky digital sport watch: a mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 6 cm) with a rounded white case wrapped on it at 52 degrees round (outward-forward), a dark LCD screen with mint digits and a coral bar, and coral side buttons. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.',
+                desc='Compact sport smartwatch: a slim mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 4.4 cm) with a small dark round-square case on top of the wrist at 52 degrees round, a steel bezel ring, a dark face with one glowing mint activity ring and a coral crown button. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
 NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport')

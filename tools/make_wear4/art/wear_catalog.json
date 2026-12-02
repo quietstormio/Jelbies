@@ -2333,8 +2333,8 @@
     "cool"
    ],
    "price": 45,
-   "tris": 1228,
-   "verts": 950,
+   "tris": 1204,
+   "verts": 918,
    "files": [
     "watch_sport.obj",
     "watch_sport.json"

@@ -48,4 +48,25 @@ final class Pack2FitTests: XCTestCase {
             XCTAssertFalse(f.folded, w); XCTAssertEqual(f.flapMax, 75, w); XCTAssertEqual(f.flapMin, -40, w)
         }
     }
+
+    /// The Star bangle and the Sport watch are ONE copy on the left (+x, index 1) arm; the Sky wristbands stay a pair. The arm follows through every pose because the copy is fitted to the same `armFrames` record as before.
+    func testOneArmWristPiecesAreSingleAndOnTheLeftArm() {
+        var slot = WornSet.Slot()
+        var l = ArmFrameWorld(); l.a = SIMD3(0.6, 0.6, 0); l.b = SIMD3(0.9, 0.3, 0.1)
+        var r = ArmFrameWorld(); r.a = SIMD3(-0.6, 0.6, 0); r.b = SIMD3(-0.9, 0.3, 0.1)
+        slot.arms = [r, l]
+        XCTAssertTrue(WearLook.oneArm.contains(bangle) && WearLook.oneArm.contains(watch))
+        XCTAssertFalse(WearLook.oneArm.contains(.wristbandsSky), "the Sky wristbands stay a pair")
+        for look in [bangle, watch] {
+            guard let p = WearMeshes.prepare(look, body: WearBody.shared) else { return XCTFail("\(look)") }
+            var m = RoomMesh()
+            WornSet.emitArms(p, into: &m, slot: slot, scale: 1)
+            XCTAssertEqual(m.vertices.count, p.rest.count, "\(look): one copy")
+            XCTAssertTrue(m.vertices.allSatisfy { $0.pos.x > 0.3 }, "\(look): on the +x (left) arm, the other arm bare")
+        }
+        guard let band = WearMeshes.prepare(.wristbandsSky, body: WearBody.shared) else { return XCTFail("bands") }
+        var m2 = RoomMesh()
+        WornSet.emitArms(band, into: &m2, slot: slot, scale: 1)
+        XCTAssertEqual(m2.vertices.count, 2 * band.rest.count, "the wristbands are still a pair")
+    }
 }

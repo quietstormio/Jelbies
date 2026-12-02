@@ -92,7 +92,7 @@ nonisolated enum WearGenerated {
         Row(look: .starBangle, art: "star_bangle", storeID: "wear-star_bangle", title: "Star bangle", slot: .hands, anchor: .wrist, anchorRest: SIMD3(0.55000, 0.46000, 0.06000), price: 45, tags: [.sparkly, .cool], batch: 5, paintStyle: "", vertices: 1040, triangles: 1264),
         Row(look: .aviatorsGold, art: "aviators_gold", storeID: "wear-aviators_gold", title: "Gold aviators", slot: .face, anchor: .face, anchorRest: SIMD3(0.00000, 0.82000, 0.50520), price: 60, tags: [.cool, .sporty], batch: 5, paintStyle: "", vertices: 1152, triangles: 1440),
         Row(look: .capBaker, art: "cap_baker", storeID: "wear-cap_baker", title: "Baker-boy cap", slot: .head, anchor: .headTop, anchorRest: SIMD3(0.00000, 1.34580, 0.00000), price: 55, tags: [.cool, .sweet], batch: 5, paintStyle: "", vertices: 669, triangles: 1272),
-        Row(look: .watchSport, art: "watch_sport", storeID: "wear-watch_sport", title: "Sport watch", slot: .hands, anchor: .wrist, anchorRest: SIMD3(0.55000, 0.46000, 0.06000), price: 45, tags: [.sporty, .cool], batch: 5, paintStyle: "", vertices: 950, triangles: 1228),
+        Row(look: .watchSport, art: "watch_sport", storeID: "wear-watch_sport", title: "Sport watch", slot: .hands, anchor: .wrist, anchorRest: SIMD3(0.55000, 0.46000, 0.06000), price: 45, tags: [.sporty, .cool], batch: 5, paintStyle: "", vertices: 918, triangles: 1204),
     ]
     /// The bib plate's number placement (bib_sky.json; identical for bib_pink).
     static let bibNumberAnchor = SIMD3<Float>(0.00000, 0.33940, 0.50290)

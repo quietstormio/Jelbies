@@ -462,18 +462,18 @@ def _sub2(skin):
 
 @shoe("bootsMoon")
 def moon_boots():
-    lil, lil_d, silver, pearl, ice, white, ink = hexc("b8a8f4"), hexc("7461c4"), hexc("eeebfb"), hexc("f5d7f0"), hexc("cfe3ff"), hexc("fbf9ff"), hexc("4b3f8f")
-    Y0, Y1, P0, PER = 0.050, 0.218, 0.062, 0.052
-    def baffle(V):
-        y = V[:, 1]
-        return np.abs(np.sin(math.pi * (y - P0) / PER)) ** 0.55          # 1 mid-puff, 0 on a seam
+    lil, lil_d, silver, pearl, white, ink = hexc("a898ee"), hexc("8a78d8"), hexc("e9e8f6"), hexc("f4f2fd"), hexc("fbf9ff"), hexc("5a49ad")
+    Y0, Y1, PER = 0.052, 0.222, 0.034
+    P0 = 0.054
+    def baffle(y):
+        return np.abs(np.sin(math.pi * (y - P0) / PER)) ** 0.5          # 1 mid-puff, 0 on a seam
     def th(V):
-        y = V[:, 1]
-        base = 0.026 + 0.010 * np.clip((y - 0.05) / 0.12, 0, 1)
+        y = V[:, 1]; z = V[:, 2]
+        base = 0.032 + 0.006 * np.clip((y - 0.06) / 0.12, 0, 1)
+        toe = 0.020 * np.clip((z - 0.05) / 0.09, 0, 1) * np.clip((0.17 - y) / 0.06, 0, 1) * np.clip((y - 0.062) / 0.04, 0.3, 1)      # a chunky rounded toe
         top = np.clip((Y1 - y) / 0.025, 0.25, 1)
-        return (base + 0.018 * baffle(V) * top) * (0.62 + 0.38 * np.clip((y - 0.05) / 0.035, 0, 1))
-    # the shaft: a ring grid cast onto the foot (36 round x 0.0065 rows up), each point pushed out by the quilting profile
-    NR, NC = 27, 36
+        return (base + toe + 0.020 * baffle(y) * top)
+    NR, NC = 44, 40
     ys = np.linspace(Y0, Y1, NR)
     G = np.zeros((NR, NC, 3)); GC = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool)
     for j_, yy in enumerate(ys):
@@ -483,9 +483,10 @@ def moon_boots():
             if h is None: ok[j_, i_] = False; continue
             pt, nn = h
             G[j_, i_] = pt + nn * th(pt[None])[0]
-            k = int(math.floor((yy - P0) / PER + 1e-6)); tone = [lil, silver, pearl, ice][k % 4]
-            bb = float(baffle(pt[None])[0]); sh = 0.5 + 0.5 * math.sin(3.0 * t + 6.0 * yy); tt = bb ** 1.5
-            GC[j_, i_] = lil_d * (1 - tt) + (tone * (0.78 + 0.22 * sh) + silver * 0.12 * (1 - sh)) * tt
+            bb = float(baffle(yy)); tt = bb ** 1.4
+            sh = 0.5 + 0.5 * math.sin(3.0 * t + 5.0 * yy)
+            crest = silver * (0.80 + 0.20 * sh) + pearl * 0.10
+            GC[j_, i_] = lil_d * (1 - tt) + crest * tt
     F = []
     for j_ in range(NR - 1):
         for i_ in range(NC):
@@ -500,17 +501,11 @@ def moon_boots():
     CLIP[0], CLIP[1] = Y0 + 0.004, Y1
     parts = [shaft]
     up = Cut(skin.V1, skin.N1, skin.F1); up.cut(lambda V: V[:, 1] - Y0); up.cut(lambda V: Y1 - V[:, 1])
-    up = up.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
-    c = up
-    sole = mk_sole(0.052, 0.027)
-    parts.append(sole.build([(0, 0.014, ink), (0.014, 0.040, white), (0.040, 0.052, lil_d)], ledge_colour=lil_d, ledge_in=0.02))
-    # fluffy white rolled collar
-    parts += piping(c, th, white, lambda m: m[1] > 0.2, r=0.0175, lift=0.004, sides=8)
-    # a puffy white toe cap
-    h = skin.smooth_hit(np.array([0, 0.074, 0.0]), np.array([0, 0, 1.0]))
-    if h is not None:
-        p0, n0 = h
-        parts.append(uvsphere(p0 + n0 * 0.022 + np.array([0, 0.0, -0.012]), [0.082, 0.036, 0.040], white, 14, 9))
+    c = up.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
+    sole = mk_sole(0.058, 0.032)
+    parts.append(sole.build([(0, 0.014, ink), (0.014, 0.040, white), (0.040, 0.050, lil), (0.050, 0.058, lil)], ledge_colour=lil, ledge_in=0.02))
+    # puffy lilac rolled collar
+    parts += piping(c, th, lil, lambda m: m[1] > 0.2, r=0.0175, lift=0.004, sides=8)
     return parts
 
 # ------------------------------------------------------------------ build + preview

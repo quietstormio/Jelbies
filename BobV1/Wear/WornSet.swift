@@ -581,6 +581,7 @@ final class WornSet {
     /// shoulder, z forward), mirrored for the -x arm; its mesh is not changed.
     static func emitArms(_ p: WearPrepared, into m: inout RoomMesh, slot s: Slot, skin: UnsafePointer<Float>? = nil, scale: Float) {
         for side in 0..<2 {
+            if WearLook.oneArm.contains(p.look) && side != WearLook.oneArmSide { continue }          // pack 2 wrist pieces: ONE copy, on the Jelmiko's own left arm only
             let f = s.arms[side]
             let sigma: Float = side == 1 ? 1 : -1
             let rings = skin != nil && f.first >= 0 ? ArmRings.fit(skin: skin!, first: f.first, inflate: f.inflate, r1: f.r1, r2: f.r2, length: simd_length(f.a - f.b)) : nil          // the arm as the skin draws it, else the model of it

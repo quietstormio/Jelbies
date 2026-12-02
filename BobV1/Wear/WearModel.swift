@@ -51,6 +51,9 @@ nonisolated extension WearLook {
     static let unlisted: Set<WearLook> = Set<WearLook>([.hoodie, .raincoat]).union(pack2Pilot)
     /// 2026-12-02 clothing pack 2 PILOT (wear-pack2-r1): the pilot pieces (Star bangle; batch 1 adds the Baker-boy cap, Gold aviators, Sport watch and Moon boots) drawn, fitted and capture-only until the owner approves the renders. Unlisted = not sold, not in rival wardrobes; they stay in `pieces`
     /// so the sweep, the Teddy / antenna / wing rules and `-WearForce` still see them. Move them out of this set (and set a batch) to ship them.
+    /// 2026-12-02 (owner): the Star bangle and the Sport watch are worn on ONE arm, the Jelmiko's own LEFT arm (+x in body space, the viewer's right when he faces the camera = `armFrames` index 1); every other wrist piece (the Sky wristbands) stays a pair.
+    static let oneArm: Set<WearLook> = [.starBangle, .watchSport]
+    static let oneArmSide = 1
     static let pack2Pilot: Set<WearLook> = [.starBangle, .capBaker, .aviatorsGold, .watchSport, .bootsMoon]
     /// 2026-11-16 (the owner: "remove the puffer vest and cardigan"): the Puffer vest and Cable cardigan leave too, with a refund per copy (StoreBook+RetiredBodies.swift) before the silent unequip. Their art stays (the Pip variants and the fit tests read it).
     /// 2026-11-22 (the owner: "Remove the tutu it looks stupid"): the Ballet tutu leaves too, refunded per copy (StoreBook+RetiredTutu.swift, no flag). Mesh and Pip variant stay in the bundle, unused.

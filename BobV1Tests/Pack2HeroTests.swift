@@ -45,8 +45,8 @@ enum Pack2Capture {
         switch l.rawValue {
         case "capBaker": return (0.6, 3.0, 0.55, 2.2, SIMD3(0, 1.2, 0.1))
         case "aviatorsGold", "wayfarerBlack": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
-        case "bootsMoon": return (0.6, 3.0, 0.75, 1.45, nil)
-        default: return (0.6, 3.0, 0.8, 1.1, nil)
+        case "bootsMoon": return (0.6, 3.0, 1.25, 1.3, nil)
+        default: return (0.9, 3.0, 0.8, 0.9, nil)
         }
     }
 }
@@ -92,7 +92,7 @@ extension WearCaptureTests {
                     }
                 }
                 print("PACK2 \(l.rawValue) \(kind) centroid \(c) target \(tgt) floor \(r.sim.floorY)")
-                let cam = Self.lookCamera(target: tgt, dir: dir, dist: dist, aspect: 1, lift: kind == "close" && l.slot == .feet ? 0.12 : 0.1)
+                let cam = Self.lookCamera(target: tgt, dir: dir, dist: dist, aspect: 1, lift: kind == "close" && l.slot == .feet ? 0.0 : 0.1)
                 let img = composite(lab, sets, [outfit], ren, target, cam: cam)
                 try XCTUnwrap(img.uiImage()?.pngData()).write(to: URL(fileURLWithPath: "\(d)/room_\(l.rawValue)_\(kind).png"))
             }

@@ -1,12 +1,12 @@
 {
  "id": "watch_sport",
- "tris": 1228,
- "verts": 950,
+ "tris": 1204,
+ "verts": 918,
  "parts": [
   {
    "name": "strap",
    "tris": 640,
-   "verts": 320
+   "verts": 384
   },
   {
    "name": "case",
@@ -14,57 +14,27 @@
    "verts": 194
   },
   {
+   "name": "bezel",
+   "tris": 76,
+   "verts": 80
+  },
+  {
    "name": "screen",
-   "tris": 60,
-   "verts": 64
+   "tris": 76,
+   "verts": 80
   },
   {
-   "name": "lcd0",
-   "tris": 28,
-   "verts": 48
+   "name": "glow",
+   "tris": 76,
+   "verts": 80
   },
   {
-   "name": "lcd1",
-   "tris": 28,
-   "verts": 48
+   "name": "hole",
+   "tris": 76,
+   "verts": 80
   },
   {
-   "name": "lcd2",
-   "tris": 28,
-   "verts": 44
-  },
-  {
-   "name": "lcd3",
-   "tris": 28,
-   "verts": 40
-  },
-  {
-   "name": "colon0",
-   "tris": 28,
-   "verts": 44
-  },
-  {
-   "name": "colon1",
-   "tris": 28,
-   "verts": 44
-  },
-  {
-   "name": "bar",
-   "tris": 28,
-   "verts": 44
-  },
-  {
-   "name": "btn0",
-   "tris": 36,
-   "verts": 20
-  },
-  {
-   "name": "btn1",
-   "tris": 36,
-   "verts": 20
-  },
-  {
-   "name": "btn2",
+   "name": "btn",
    "tris": 36,
    "verts": 20
   }
@@ -76,18 +46,18 @@
  ],
  "bounds_local_min": [
   -0.114,
-  0.008,
+  0.023,
   -0.1026
  ],
  "bounds_local_max": [
-  0.1308,
-  0.112,
-  0.1268
+  0.114,
+  0.097,
+  0.1104
  ],
  "size": [
-  0.2448,
-  0.104,
-  0.2294
+  0.228,
+  0.074,
+  0.213
  ],
  "anchor": "wrist",
  "slot": "hands",
@@ -98,7 +68,7 @@
  "price": 45,
  "title": "Sport watch",
  "batch": 5,
- "desc": "Chunky digital sport watch: a mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 6 cm) with a rounded white case wrapped on it at 52 degrees round (outward-forward), a dark LCD screen with mint digits and a coral bar, and coral side buttons. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.",
+ "desc": "Compact sport smartwatch: a slim mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 4.4 cm) with a small dark round-square case on top of the wrist at 52 degrees round, a steel bezel ring, a dark face with one glowing mint activity ring and a coral crown button. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.",
  "authored_local": true,
  "local_frame": {
   "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
