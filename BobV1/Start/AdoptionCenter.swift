@@ -369,7 +369,7 @@ struct AdoptionCenter: View {
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
         let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - Self.pickStageLift          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
@@ -391,6 +391,8 @@ struct AdoptionCenter: View {
     private static let pickCardTallH: CGFloat = 274          // the portrait card (a second row of tiles)
     private static let pickCardH: CGFloat = 206          // (title, line, one row of two tiles; the jars stay on Profile > Condition)
     /// Where the pedestal under the three ends inside the stage block (design units); the pick card sits 20 below it.
+    /// The spare height is split evenly: this much of it goes between the pedestal and the card (the rest stays between the title and the stage).
+    private static let pickStageLift: CGFloat = 54
     private static let pickStageBottom: CGFloat = 385
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
 
@@ -695,7 +697,7 @@ struct AdoptionCenter: View {
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours) }
                 }
-                .frame(width: 420, height: 28).position(x: 220, y: 104)
+                .frame(width: 420, height: 28).position(x: 220, y: step == .pick ? 96 : 104)
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
@@ -1149,11 +1151,8 @@ struct AdoptionCenter: View {
                     }
                     .frame(width: 380, height: 96).offset(x: 14, y: 94)
                     if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
-                        HStack(alignment: .top, spacing: 8) {
-                            pickTile("Best at", symbol: nil, tint: SK.ink, dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt)
-                            pickTile("Signature", symbol: nil, tint: SK.ink, dot: nil, value: info.signature)
-                        }
-                        .frame(width: 380, height: 60).offset(x: 14, y: 198)
+                        pickTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature)
+                            .frame(width: 380, height: 60).offset(x: 14, y: 198)
                     }
                 }
                 .frame(width: 408, height: height, alignment: .topLeading)
