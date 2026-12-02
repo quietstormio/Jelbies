@@ -65,7 +65,7 @@ struct SpringChoiceRow: View {
                 .padding(.horizontal, 12).frame(height: 63)
             }
             .frame(maxWidth: .infinity).frame(height: 68, alignment: .top)
-            .opacity(enabled ? 1 : 0.5)
+            .opacity(enabled ? 1 : 0.62)
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
     }

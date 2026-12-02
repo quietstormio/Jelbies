@@ -14,7 +14,11 @@ extension GameCare {
         guard rareNoticeClock <= 0 else { return }
         rareNoticeClock = 1.0
         guard !isPreview, !tripActive, !focus.isActive, !greeting else { return }
-        _ = Self.rareNoticeCheck(coins: bath.wallet.count, coverUp: TipBook.shared.coverUp(), tipUp: TipBook.shared.current != nil, busyBar: GameMessageCenter.shared.current != nil || !GameMessageCenter.shared.queue.isEmpty)
+        var coins = bath.wallet.count
+        #if targetEnvironment(simulator)
+        if let c = UserDefaults.standard.object(forKey: "CaptureRareNoticeCoins") as? Int { coins = c }          // capture aid (simulator only): pretend the player has this many coins
+        #endif
+        _ = Self.rareNoticeCheck(coins: coins, coverUp: TipBook.shared.coverUp(), tipUp: TipBook.shared.current != nil, busyBar: GameMessageCenter.shared.current != nil || !GameMessageCenter.shared.queue.isEmpty)
     }
 
     /// The decision and the post, with everything outside it passed in (tests). True = the notice was posted (and is marked told).
