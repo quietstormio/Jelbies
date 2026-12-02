@@ -330,7 +330,7 @@ struct ItemSheet: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : 230).padding(.top, 14)
+                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : (item.wear != nil && book.owns(item) ? 180 : 230)).padding(.top, 14)          // (an owned look has the "Wear it" button too: a smaller picture keeps the sheet whole)
                     Text(item.name).font(SK.font(26, .black)).foregroundStyle(SK.ink)
                     Text(item.description).font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
                     effectCard.padding(.horizontal, 16)
@@ -480,7 +480,7 @@ struct ItemSheet: View {
         if item.isWearable && book.owns(item) { return "You have \(book.owned(item)) \u{00B7} buy another so two Jelmiko can match" }
         if item.unique && book.owns(item) { return "In your Bag" }
         if left < 0 { return "Win a Jelly Race to earn more JellyCoins" }
-        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Counts in the Jelly Show when it matches the theme" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? "Place it from your Bag" : "goes to your Bag"
+        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it now or from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? "Place it from your Bag" : "goes to your Bag"
         return "You'll have \(left) JellyCoins left \u{00B7} \(dest)"
     }
 
