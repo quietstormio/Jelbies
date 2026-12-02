@@ -47,7 +47,7 @@ nonisolated enum ShowRank: String, CaseIterable, Codable, Sendable {
         return table[min(max(place, 1), 4) - 1]
     }
     /// What the rivals of this rank score on average, in words for the lobby.
-    var rivalEstimate: Int { switch self { case .puddle: return 177; case .pond: return 206; case .lagoon: return 234; case .ocean: return 265 } }
+    var rivalEstimate: Int { switch self { case .puddle: return 177; case .pond: return 206; case .lagoon: return 234; case .ocean: return 263 } }
 }
 
 /// The judging windows (seconds either side of the beat).

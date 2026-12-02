@@ -62,7 +62,7 @@ nonisolated enum ShowRivalSource {
     /// The per-rank means (spec 6.4): main / friend condition, outfit fill, glow, accuracy, skill, reliability, timing, theme pick.
     static func base(_ r: ShowRank) -> ShowRivalStats {
         switch r {
-        case .puddle: return ShowRivalStats(main: 0.31, friend: 0.26, outfit: 0.46, glow: 0.36, accuracy: 0.61, skill: 0.26, reliability: 0.56, timing: 0.46, themePick: 0.46)
+        case .puddle: return ShowRivalStats(main: 0.315, friend: 0.265, outfit: 0.465, glow: 0.365, accuracy: 0.615, skill: 0.265, reliability: 0.565, timing: 0.465, themePick: 0.465)
         case .pond: return ShowRivalStats(main: 0.50, friend: 0.40, outfit: 0.60, glow: 0.55, accuracy: 0.73, skill: 0.45, reliability: 0.70, timing: 0.60, themePick: 0.65)
         case .lagoon: return ShowRivalStats(main: 0.65, friend: 0.50, outfit: 0.75, glow: 0.70, accuracy: 0.80, skill: 0.60, reliability: 0.80, timing: 0.70, themePick: 0.80)
         case .ocean: return ShowRivalStats(main: 0.85, friend: 0.70, outfit: 0.90, glow: 0.90, accuracy: 0.90, skill: 0.85, reliability: 0.92, timing: 0.85, themePick: 0.95)
