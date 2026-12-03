@@ -504,7 +504,7 @@ def comfy_clogs():
         puff = 0.014 * np.clip((z - 0.03) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy, chunky toe box
         return 0.026 + puff
     # the soft moulded upper: a smooth ring grid cast onto the foot
-    NR, NC = 18, 32
+    NR, NC = 26, 56          # (a finer grid: the vent rings and charms stand on the real mesh, not on the smooth skin the facets cut under)
     ys = np.linspace(Y0, Y1, NR)
     G = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool)
     for j_, yy in enumerate(ys):
@@ -533,12 +533,36 @@ def comfy_clogs():
     cc = cc.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
     parts += piping(cc, th, lime_d, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0095, lift=0.0)
     # round vent holes in tidy rows: a smooth raised ring round a dark disc set into the surface
-    HOLES = [(-0.040, 0.168), (0.040, 0.168), (-0.072, 0.140), (0.0, 0.140), (0.072, 0.140), (-0.040, 0.112), (0.040, 0.112), (-0.072, 0.084), (0.0, 0.084), (0.072, 0.084)]
+    # (the opening's front edge + its rolled rim stand at z 0.101..0.120: no hole or charm may reach under it, or the skin / rim cuts it to an arc; so the two holes of the row at z 0.112 are gone and the star moved up the toe)
+    HOLES = [(-0.040, 0.160), (0.040, 0.160), (-0.072, 0.140), (0.072, 0.140), (-0.072, 0.084), (0.0, 0.084), (0.072, 0.084)]
     def on_top(x, z):
-        hh = skin.smooth_hit(np.array([x, 0.5, z]), np.array([0, -1, 0.0]))
-        return None if hh is None or hh[0][1] > 0.128 else (hh[0] + hh[1] * th(hh[0][None])[0], hh[1])
+        """The point and outward face normal of the UPPER's own mesh straight under (x, z): rings and charms are laid on what is drawn, so they never sink into a facet or hover over it."""
+        V_, F_ = upper.V, upper.F
+        a = V_[F_[:, 0]]; e1 = V_[F_[:, 1]] - a; e2 = V_[F_[:, 2]] - a
+        d = np.array([0, -1.0, 0]); o = np.array([x, 0.5, z])
+        h = np.cross(d, e2); det = (e1 * h).sum(1)
+        ok_ = np.abs(det) > 1e-12
+        f = np.where(ok_, 1.0 / np.where(ok_, det, 1.0), 0.0)
+        sv = o - a; u = f * (sv * h).sum(1); q = np.cross(sv, e1); w = f * (q * d).sum(1); t = f * (e2 * q).sum(1)
+        hit = ok_ & (u >= 0) & (w >= 0) & (u + w <= 1) & (t > 0)
+        if not hit.any(): return None
+        k = np.where(hit)[0][np.argmin(t[hit])]
+        pt = o + d * t[k]
+        nn = np.cross(e1[k], e2[k]); nn = nn / np.linalg.norm(nn)
+        if nn[1] < 0: nn = -nn
+        hh = skin.smooth_hit(np.array([x, 0.5, z]), np.array([0, -1, 0.0]))          # (the same cut-off as before: only where the foot's own top is below 0.128)
+        return None if hh is None or hh[0][1] > 0.128 else (pt, nn)
+    def fit(x, z, rad):
+        """The point under (x, z) with the normal of the plane fitted over a disc of radius `rad` (a ring or charm lies flat on the toe box, not tilted by one facet)."""
+        c = on_top(x, z)
+        if c is None: return None
+        e, w_, n_, s_ = on_top(x + rad, z), on_top(x - rad, z), on_top(x, z + rad), on_top(x, z - rad)
+        if None in (e, w_, n_, s_): return c
+        nn = np.cross(n_[0] - s_[0], e[0] - w_[0]); nn = nn / np.linalg.norm(nn)
+        if nn[1] < 0: nn = -nn
+        return c[0], nn
     for (x, z) in HOLES:
-        r_ = on_top(x, z)
+        r_ = fit(x, z, 0.0165)
         if r_ is None: continue
         pt, nn = r_
         parts.append(tube(_circle_pts(pt + nn * 0.0018, nn, 0.0165), 0.0048, lime_dd, sides=6, closed=True, caps=False))
@@ -552,11 +576,11 @@ def comfy_clogs():
         for k in (0, len(P) - 1):
             parts.append(dome(P[k] + N[k] * 0.006, N[k], 0.0175, 0.011, pale, sides=12, rings=2))
     # two crisp clip-on charms on top of the toe, between the holes
-    for (x, z, kind) in ((0.0, 0.112, "star"), (0.0, 0.168, "heart")):
-        r_ = on_top(x, z)
+    for (x, z, kind) in ((0.0, 0.136, "star"), (0.0, 0.178, "heart")):
+        r_ = fit(x, z, 0.016)
         if r_ is None: continue
         pt, nn = r_
-        parts.append(_emboss(pt + nn * 0.002, nn, _star_pts(0.027, 0.0125) if kind == "star" else _heart_pts(0.024), 0.0115, star if kind == "star" else heart))
+        parts.append(_emboss(pt + nn * 0.002, nn, _star_pts(0.019, 0.0088) if kind == "star" else _heart_pts(0.021), 0.0115, star if kind == "star" else heart))
     return parts
 
 # ------------------------------------------------------------------ build + preview
