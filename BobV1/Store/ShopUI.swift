@@ -200,7 +200,19 @@ struct ShopScreen: View {
                             .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(SK.mint.opacity(0.8)))
                     }
                 }
-                else { Text(item.isWearable ? (item.wear?.tags.prefix(2).map { $0.rawValue.capitalized }.joined(separator: " \u{00B7} ") ?? "Just for looks") : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
+                else if item.isWearable, let tags = item.wear?.tags, !tags.isEmpty {          // one soft chip per style, in the Jelly Show's jar colour (colour only: the jars carry no icons)
+                    HStack(spacing: 4 * sc) {
+                        ForEach(Array(tags.prefix(2)), id: \.rawValue) { t in
+                            Text(t.title).font(SK.font(11 * sc, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(ShowUI.tag(t).mix(with: .black, by: 0.55))
+                                .padding(.horizontal, 8 * sc).padding(.vertical, 3 * sc)
+                                .background(Capsule().fill(ShowUI.tag(t).opacity(0.28)))
+                                .overlay(Capsule().strokeBorder(ShowUI.tag(t).opacity(0.6), lineWidth: 1))
+                        }
+                    }
+                    .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                }
+                else { Text(item.isWearable ? "Just for looks" : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
                         JellyCoinIcon(size: 17 * sc).opacity(afford ? 1 : 0.5)

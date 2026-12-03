@@ -99,7 +99,7 @@ struct BathChrome: View {
         VStack(spacing: 0) {
             HStack { Spacer(); cancelButton }
             Spacer()
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 promptPill
                 if bath.phase == .finish {
                     doneButton
@@ -172,10 +172,10 @@ struct BathChrome: View {
     }
 
     private var toolBar: some View {
-        HStack(spacing: 8 * ps) {
+        HStack(alignment: .top, spacing: 6 * ps) {          // three equal columns, so a long soap name ("Chamomile Soap") never runs under its neighbour
             ForEach(Array(Self.tools.enumerated()), id: \.offset) { _, t in
                 let on = bath.phase == t.0
-                VStack(spacing: 3 * ps) {
+                VStack(spacing: 8 * ps) {          // (clear of the circle, which grows 10% when lit)
                     Image(systemName: UIImage(systemName: t.2) != nil ? t.2 : "circle.fill")
                         .font(.system(size: 18 * ps, weight: .semibold))
                         .frame(width: 44 * ps, height: 44 * ps)
@@ -190,9 +190,12 @@ struct BathChrome: View {
                         }
                     Text(t.0 == .soap ? (HUDLayout.isLandscape(vsc: vsc, size: viewSize) ? "Soap" : "\(bath.soap == .jelly ? "Jelly" : bath.soap.scent) Soap") : t.1)          // (the picked soap's name; landscape: the right column is narrow)
                         .playFont(11 * ps, .semibold, relativeTo: .caption)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(CareMenu.cream))
+                        .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity)
                 .foregroundStyle(CareMenu.brown)
                 .opacity(on ? 1 : 0.7)
                 .accessibilityElement(children: .ignore)
@@ -201,6 +204,8 @@ struct BathChrome: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .frame(maxWidth: 340 * ps)
+        .padding(.top, 8).padding(.bottom, 4)          // (room for the lit circle's growth and its shadow)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bath-toolbar")
     }
