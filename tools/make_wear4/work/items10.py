@@ -326,9 +326,10 @@ def pixel_shades(**k):
 
 # ---------- 5. SANTA HAT
 RED_V = hx('#C4202E'); RED_HI = hx('#E5414D'); RED_LO = hx('#8E1521'); FUR = hx('#FBF8F2'); FUR_LO = hx('#DCD6CE')
+DBG = False
 def santa_hat(flop=1.0, **k):
     reset(); segs = 26
-    y0 = lambda phi: 1.000 + 0.046 * math.sin(phi)
+    y0 = lambda phi: 1.000 + 0.030 * math.sin(phi)
     rows = [('a', 0.012, 0.016), ('a', 0.040, 0.030), ('a', 0.085, 0.038)]
     for f, o in ((0.0, 0.040), (0.22, 0.044), (0.46, 0.046), (0.70, 0.046), (0.90, 0.042)):
         rows.append(('k', f, o))
@@ -341,9 +342,16 @@ def santa_hat(flop=1.0, **k):
     def brimfn(phi):
         yc = y0(phi) + 0.026
         e = B.egg_point(yc, phi); en = egg_n(e); hd = hdir(e)
-        c = e + en * 0.034
         lump = 1.0 + 0.10 * math.sin(15 * phi) + 0.05 * math.sin(7 * phi + 1.0)
-        r = 0.046 * lump; ry = 0.043 * lump
+        r = 0.050 * lump; ry = 0.046 * lump
+        # snug: slide the ring centre along the egg normal until it sits a bit under one radius off the real skin (sdf), so no gap at any angle
+        o = 0.034
+        for _ in range(12):
+            cc = e + en * o
+            sd = float(B.sdf_pts(np.array([cc]))[0]); tgt = -0.35 * ry
+            o -= (sd - tgt) * 0.9
+        c = e + en * o
+        if DBG: print('BRIM', round(math.degrees(phi)), round(o, 3))
         out = []
         for kk in range(8):
             th = 2 * math.pi * kk / 8

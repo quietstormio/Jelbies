@@ -30,19 +30,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.5886,
-  -0.3539,
-  -0.5429
+  -0.5475,
+  -0.2845,
+  -0.4944
  ],
  "bounds_local_max": [
-  0.5925,
-  0.3757,
-  0.4974
+  0.5504,
+  0.4497,
+  0.4666
  ],
  "size": [
-  1.1811,
-  0.7295,
-  1.0403
+  1.098,
+  0.7341,
+  0.961
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -53,7 +53,7 @@
  "price": 60,
  "title": "Santa hat",
  "batch": 5,
- "fit_shift": 0.046,
+ "fit_shift": 0.12,
  "desc": "Red velvet Santa hat: a snug cap over the crown whose hem rides a tilted band (higher over the brow), a fat fluffy white fur brim, and a tapering velvet cone that curls over and flops down to one side ending in a white fur pom. Brim front y~1.06, above the brows.",
  "colourway": "santa_hat"
 }
