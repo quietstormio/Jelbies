@@ -30,8 +30,8 @@ final class ParkFreshNamesTests: XCTestCase {
         XCTAssertEqual(Self.fp(ParkPool.extras()), "45ae184e2c8283f0")
         XCTAssertEqual(Self.fp(ParkPool.extras(seed: Self.seedB)), "6a324d118d5da77")
         XCTAssertEqual(Self.fp(ParkPool.extras(seed: Self.seedC)), "78af388e59b0c78f")
-        XCTAssertEqual(Self.fp(ParkPool.speciesVisitors()), "354400ac099f3a1e")
-        XCTAssertEqual(Self.fp(ParkPool.all(reserved: ParkBook.reservedNames())), "2a08c132af93515f")
+        XCTAssertEqual(Self.fp(ParkPool.speciesVisitors()), "f702d448fa55a87d")          // (the two Tiger visitors were appended 2026-12-03: the stock pool and the extras above are untouched)
+        XCTAssertEqual(Self.fp(ParkPool.all(reserved: ParkBook.reservedNames())), "e7e6b0d35611a630")
     }
 
     func testAFreshBooksLooksAreTheStockPoolsAndOnlyTheNamesChanged() {

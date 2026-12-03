@@ -198,7 +198,7 @@ struct AdoptionCenter: View {
     private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
     /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
     @ViewBuilder private var bundleChip: some View {
-        if mode == .more, info.isSpecial, step == .species, store.moneyAvailable {
+        if mode == .more, info.isSpecial, step == .species, store.moneyAvailable, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
             if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
             else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
         }

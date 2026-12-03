@@ -59,7 +59,7 @@ nonisolated extension ParkPool {
         let plan: [(species: Int, name: String, colour: ParkColour)] = [
             (JellyRoster.teddyID, "Toffee", .cocoa), (JellyRoster.pearlID, "Lumi", .cream), (JellyRoster.pandaID, "Tofu", .grey),
             (JellyRoster.teddyID, "Nutmeg", .peach), (JellyRoster.pearlID, "Velvet", .cream), (JellyRoster.pandaID, "Peanut", .grey),
-            (JellyRoster.tigerID, "Marmalade", .peach), (JellyRoster.tigerID, "Saffron", .peach)]
+            (JellyRoster.tigerID, "Skipper", .peach), (JellyRoster.tigerID, "Ripley", .peach)]
         return plan.enumerated().map { k, p in
             let style = ParkStyle.allCases[Int(r.next() % UInt64(ParkStyle.allCases.count))]
             var v = ParkVisitor(id: ParkTuning.poolSize + ParkTuning.extraCount + k, name: p.name, colour: p.colour, signature: JellyRoster.feature(p.species), wear: nil, style: style,

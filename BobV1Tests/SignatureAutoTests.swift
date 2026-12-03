@@ -27,7 +27,7 @@ final class SignatureAutoTests: XCTestCase {
 
     /// A simulated hour of idle time per species (one-second steps of the urge clock; each start is cut short): a few starts, never a flood.
     func testHomeIdleHourSeesEachSpeciesMoveAtAReasonableRate() {
-        for sp in Self.ownersSpecies + [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.tigerID] {
+        for sp in Self.ownersSpecies + [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.tigerID, 1] {          // (1 = Pip: his own tail wag)
             let r = rig(sp)
             var starts: [IdleKind] = [], last: Float = -1000, gaps: [Float] = []
             for t in 0..<3600 {
@@ -39,7 +39,7 @@ final class SignatureAutoTests: XCTestCase {
             }
             XCTAssertGreaterThanOrEqual(starts.count, 8, "species \(sp): at least ~8 of its own moves in an idle hour (got \(starts.count))")
             XCTAssertLessThanOrEqual(starts.count, 40, "species \(sp): not a flood (got \(starts.count))")
-            XCTAssertGreaterThanOrEqual(gaps.min() ?? 999, 100, "species \(sp): never twice within ~2 minutes (min gap \(gaps.min() ?? 0) s)")
+            XCTAssertGreaterThanOrEqual(gaps.min() ?? 999, 120, "species \(sp): never twice within ~2 minutes (min gap \(gaps.min() ?? 0) s)")
             for k0 in starts { let k = (sp == JellyRoster.lemonLimeID && k0 == .bounce) ? IdleKind.zestyBounce : k0          // (Fizzy's zesty bounce runs as the happy bounce)
                 XCTAssertTrue(SigMoves.autoKinds(species: sp, canRoar: r.brain.canRoar).contains(k) || SigMoves.owner[k] == sp, "species \(sp) started someone else's \(k)") }
         }
@@ -69,7 +69,7 @@ final class SignatureAutoTests: XCTestCase {
     func testNothingFiresDuringBlockedActivities() {
         let blockers: [(String, (MotionRig) -> Void)] = [
             ("held (reserved: a meal, a game)", { $0.brain.reserved = true }), ("asleep (sleepLocked)", { $0.brain.sleepLocked = true }), ("napping", { $0.brain.napping = true }), ("sleeping", { _ = $0.brain.idleStart(.sleep, $0.sim) }),
-            ("racing", { $0.brain.race.active = true }), ("night", { $0.brain.idleNight = 1 }), ("deep night", { $0.brain.idleDeepNight = 1 }), ("a command", { $0.brain.commanded = true }),
+            ("racing", { $0.brain.race.active = true }), ("night", { $0.brain.idleNight = 1 }), ("deep night", { $0.brain.idleDeepNight = 1 }), ("a command", { $0.brain.commanded = true }), ("a finger on him (cuddle / close-up)", { $0.brain.sigTouchedNow = true }), ("a cafe chat", { $0.brain.chat.hold = 1 }),
             ("a preview stage", { $0.brain.idleBlocked = true }), ("a demo run", { $0.brain.runMoveDemo = .sway }), ("grumpy", { $0.brain.idleMood = .grumpy }),
             ("not home, not in the park (a trip, the tray out, the bath)", { $0.brain.homeRoom = false; $0.brain.outingPlay = false }),
             ("mid-walk", { $0.brain.request(.goTo(SIMD2(1.4, 0.4))); for _ in 0..<5 { $0.tick() } }),

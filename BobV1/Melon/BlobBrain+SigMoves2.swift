@@ -49,7 +49,7 @@ extension BlobBrain {
     }
     /// The urge clock's condition: at home or in the park, awake and well (the clock runs while he does other things, like a park visitor always busy playing; the move itself waits for a quiet moment).
     var sigAutoAwake: Bool {
-        (homeRoom || outingPlay) && autonomy && !held && attached && (!sleepLocked || outingPlay) && !race.active && !napping && !isSleeping
+        (homeRoom || outingPlay) && autonomy && !held && attached && (!sleepLocked || outingPlay) && !sigTouchedNow && !chat.active && !race.active && !napping && !isSleeping
             && idleMood != .grumpy && idleNight < 0.5 && idleDeepNight < 0.5 && !idleBlocked && runMoveDemo == nil
     }
 
@@ -60,7 +60,7 @@ extension BlobBrain {
             sigUrge = rand(SigMoves.autoFirst.lowerBound, SigMoves.autoFirst.upperBound) + Float(steerID % 5) * 7
             if DevArgs.enabled, UserDefaults.standard.double(forKey: "SigUrge") > 0 { sigUrge = Float(UserDefaults.standard.double(forKey: "SigUrge")) + Float(steerID % 4) * 4 }          // (capture aid: `-SigUrge 6` = the first signature move after 6 idle seconds)
         }          // (each Jelmiko its own first time)
-        sigUrge -= dt * (idleMood == .happy ? 1.3 : 1)
+        sigUrge -= dt
     }
 
     /// The scheduler hook (idleMaybeStart): a due urge starts the species' own move. Never while a friend's is up, never in a crowd of fast movers.
@@ -72,7 +72,7 @@ extension BlobBrain {
         if socialOthers().contains(where: { $0 !== self && $0.idleState.kind.map { SigMoves.allSig.contains($0) } == true }) || fastOthers() >= 2 { sigUrge = rand(8, 20); return false }          // (the crowd rule: one at a time)
         let k = kinds[Int(rand() * Float(kinds.count)) % kinds.count]
         sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? 0.85 : 1.25)
-        guard idleStart(k, sim) else { return false }
+        guard idleStart(k, sim) else { sigUrge = 20; return false }          // (a refused start tries again soon, not after a whole gap)
         if anticsEnabled { kindCooldownStart(k) }
         return true
     }

@@ -46,9 +46,9 @@ final class OnePieceInvariantTests: XCTestCase {
 
     // MARK: the characters and pacings
 
-    static let characters: [(String, JellyFeature)] = [("Bob", .none), ("Pip", .spines), ("Moss", .daisy), ("Lavender", .wings), ("Teddy", .ears), ("Pearl", .wings), ("Panda", .ears), ("Tiger", .none), ("Berry", .none), ("Sunset", .none), ("Opal", .none), ("Moomoo", .none), ("Goldie", .none), ("Stargazer", .none), ("Sugar Cloud", .none)]
+    static let characters: [(String, JellyFeature)] = [("Bob", .none), ("Pip", .spines), ("Moss", .daisy), ("Lavender", .wings), ("Teddy", .ears), ("Pearl", .wings), ("Panda", .ears), ("Tiger", .none), ("Berry", .none), ("Sunset", .none)] 
     /// The species id (JellyRoster) of each `characters` entry: what the brain's species guard sees (BlobBrain.species).
-    static let speciesIDs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 12, 13, 10, 18, 19]
+    static let speciesIDs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16]
 
     enum Pacing: Int, CaseIterable {
         case hz60, hz120, alt12, burst30, hitch, hitchSmall
@@ -93,8 +93,8 @@ final class OnePieceInvariantTests: XCTestCase {
         .sing: Entry(seconds: 4),          // (trick-only: BlobBrain+Tricks.swift)
         .hula: Entry(seconds: 6), .superSpring: Entry(seconds: 6), .corkscrew: Entry(seconds: 6), .oneLegSpin: Entry(seconds: 6),
         .moonwalk: Entry(seconds: 10), .backBounce: Entry(seconds: 5), .headstand: Entry(seconds: 6), .roar: Entry(seconds: 5, chars: [4, 6, 7]),
-        .pearlyWings: Entry(seconds: 6, chars: [5]), .rainbowGlow: Entry(seconds: 6, chars: [10]), .puddingJiggle: Entry(seconds: 6, chars: [11]),          // (the species signature moves, wave 1: one species each, BlobBrain+SigMoves.swift)
-        .goldenGleam: Entry(seconds: 6, chars: [12]), .moonlitSway: Entry(seconds: 6, chars: [13]), .candySwirl: Entry(seconds: 7, chars: [14]), .antennaShake: Entry(seconds: 5, chars: [2]),
+        .pearlyWings: Entry(seconds: 6, chars: [5]), .rainbowGlow: Entry(seconds: 6, chars: [0], species: JellyRoster.opalID), .puddingJiggle: Entry(seconds: 6, chars: [0], species: JellyRoster.mooID),          // (the species signature moves, wave 1: one species each, BlobBrain+SigMoves.swift)
+        .goldenGleam: Entry(seconds: 6, chars: [0], species: JellyRoster.goldID), .moonlitSway: Entry(seconds: 6, chars: [0], species: JellyRoster.midnightID), .candySwirl: Entry(seconds: 7, chars: [0], species: JellyRoster.cottonCandyID), .antennaShake: Entry(seconds: 5, chars: [2]),
         .cosySnuggle: Entry(seconds: 5, chars: [0], species: JellyRoster.cocoaID), .rosyBlush: Entry(seconds: 5, chars: [0], species: JellyRoster.blushID), .sunsetGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.sunsetID),
         .tideSway: Entry(seconds: 5, chars: [0], species: JellyRoster.oceanID), .lagoonGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.lagoonID), .ribbonSwirl: Entry(seconds: 5, chars: [0], species: JellyRoster.marbleID),
         .mirrorShine: Entry(seconds: 5, chars: [0], species: JellyRoster.silverID), .rubyGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.rubyID), .zestyBounce: Entry(seconds: 5, chars: [0], species: JellyRoster.lemonLimeID),

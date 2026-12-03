@@ -126,6 +126,7 @@ struct SigSparkleView: View {
     }
 
     private static func draw(_ ctx: inout GraphicsContext, id: Int, brain: BlobBrain, size: CGSize, care: GameCare) {
+        guard !brain.outingPlay else { return }          // (the park's camera is not the room's: the move plays there, the overlay is skipped)
         var age = CGFloat(brain.sigFX.age); let style = brain.sigFX.style
         if style == 16 { guard brain.idleState.kind == .bounce else { return }; age = CGFloat(CACurrentMediaTime() - brain.sigFX.start) }          // (Fizzy's bounce runs on its own clock)
         guard age >= 0, style > 0 else { return }

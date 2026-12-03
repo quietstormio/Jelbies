@@ -40,6 +40,7 @@ static float teddyPomMask(float3 Q) {
 #include "../Melon/CowMarks.h"
 #include "../Melon/MarbleMarks.h"
 #include "../Melon/FinishMarks.h"
+#include "../Melon/FxSweep.h"
 #include "../Melon/JellyFinish.h"
 
 constant float BATH_PI = 3.14159265;
@@ -498,6 +499,7 @@ fragment float4 fsSoftMatteBath(BathJellyIn i [[stage_in]],
         }
         col += glint * 1.5 * smoothstep(0.0, 0.2, NdV + 0.15);
     }
+    if (u.misc.w > 9.5) { col = sweepFX(col, u.misc.w, Q).rgb; }          // signature-move body effect (FxSweep.h): also on a dirty / bathed body at home
     if (jellyB) { col = jellyTop(col, ff ? normalize(i.n) : -normalize(i.n), i.wp, u.camPos.xyz, u.view, Q, jl, jcov, sootHere); }          // JELLY (JellyFinish.h)
     return float4(col / max(u.misc.x, 1e-3), 0.0);
 }
@@ -781,6 +783,7 @@ fragment float4 fsSoftMatteBathSpec(BathJellyIn i [[stage_in]],
         }
         col += glint * 1.5 * smoothstep(0.0, 0.2, NdV + 0.15);
     }
+    if (u.misc.w > 9.5) { col = sweepFX(col, u.misc.w, Q).rgb; }          // signature-move body effect (FxSweep.h): also on a dirty / bathed body at home
     if (jellyB) { col = jellyTop(col, ff ? normalize(i.n) : -normalize(i.n), i.wp, u.camPos.xyz, u.view, Q, jl, jcov, sootHere); }          // JELLY (JellyFinish.h)
     return float4(col / max(u.misc.x, 1e-3), 0.0);
 }

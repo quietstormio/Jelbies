@@ -59,7 +59,7 @@ struct RoarBubbleView: View {
 
     private func draw(_ ctx: inout GraphicsContext, id: Int, brain: BlobBrain, size: CGSize, now: Date) {
         let age = Double(brain.roarBubbleAge)
-        guard age >= 0 else { return }
+        guard age >= 0, !brain.outingPlay else { return }          // (no bubble in the park: its camera is not the room's; the roar itself plays)
         guard let head = ThoughtBubbleView.project(care.bubbleHead(id) + SIMD3(0, 0.1, 0), size: size, focus: care.focus.blend) else { return }
         let R = Self.radius
         let bob = CGFloat(sin(now.timeIntervalSinceReferenceDate * 2 * .pi / 0.8 + Double(id))) * 3          // (a quick little bob: he is roaring)
