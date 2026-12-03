@@ -69,7 +69,7 @@ final class OnePieceInvariantTests: XCTestCase {
 
     // MARK: the move list
 
-    struct Entry { var seconds: Float = 5; var via: String? = nil; var chars: [Int]? = nil }
+    struct Entry { var seconds: Float = 5; var via: String? = nil; var chars: [Int]? = nil; var species: Int? = nil }          // (`species`: the species the brain is told it is, for the held-back signature moves whose looks are not in `characters`)
     /// EVERY IdleKind. A new case does not compile into the table check until it is listed here (testEveryMoveIsListed).
     static let idleTable: [IdleKind: Entry] = [
         .wander: Entry(seconds: 6), .run: Entry(seconds: 6), .stumble: Entry(seconds: 4), .jacks: Entry(seconds: 8), .sit: Entry(seconds: 5), .slump: Entry(seconds: 4),
@@ -92,9 +92,14 @@ final class OnePieceInvariantTests: XCTestCase {
         .stargazing: Entry(seconds: 16), .proudStrut: Entry(seconds: 9), .floorNapFlop: Entry(seconds: 11), .tapTilt: Entry(seconds: 5), .welcomeWiggle: Entry(seconds: 4), .checkIn: Entry(seconds: 5),
         .sing: Entry(seconds: 4),          // (trick-only: BlobBrain+Tricks.swift)
         .hula: Entry(seconds: 6), .superSpring: Entry(seconds: 6), .corkscrew: Entry(seconds: 6), .oneLegSpin: Entry(seconds: 6),
-        .moonwalk: Entry(seconds: 10), .backBounce: Entry(seconds: 5), .headstand: Entry(seconds: 6), .roar: Entry(seconds: 5, chars: [4, 6]),
+        .moonwalk: Entry(seconds: 10), .backBounce: Entry(seconds: 5), .headstand: Entry(seconds: 6), .roar: Entry(seconds: 5, chars: [4, 6, 7]),
         .pearlyWings: Entry(seconds: 6, chars: [5]), .rainbowGlow: Entry(seconds: 6, chars: [10]), .puddingJiggle: Entry(seconds: 6, chars: [11]),          // (the species signature moves, wave 1: one species each, BlobBrain+SigMoves.swift)
         .goldenGleam: Entry(seconds: 6, chars: [12]), .moonlitSway: Entry(seconds: 6, chars: [13]), .candySwirl: Entry(seconds: 7, chars: [14]), .antennaShake: Entry(seconds: 5, chars: [2]),
+        .cosySnuggle: Entry(seconds: 5, chars: [0], species: JellyRoster.cocoaID), .rosyBlush: Entry(seconds: 5, chars: [0], species: JellyRoster.blushID), .sunsetGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.sunsetID),
+        .tideSway: Entry(seconds: 5, chars: [0], species: JellyRoster.oceanID), .lagoonGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.lagoonID), .ribbonSwirl: Entry(seconds: 5, chars: [0], species: JellyRoster.marbleID),
+        .mirrorShine: Entry(seconds: 5, chars: [0], species: JellyRoster.silverID), .rubyGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.rubyID), .zestyBounce: Entry(seconds: 5, chars: [0], species: JellyRoster.lemonLimeID),
+        .cloverLuck: Entry(seconds: 5, chars: [0], species: JellyRoster.emeraldID), .sapphireGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.sapphireID), .daydreamFloat: Entry(seconds: 5, chars: [0], species: JellyRoster.amethystID),
+        .pennyShine: Entry(seconds: 5, chars: [0], species: JellyRoster.bronzeID), .berryBloom: Entry(seconds: 5, chars: [0], species: JellyRoster.berryID),
                  // (stage 3 prototypes: TrickAcro.swift, BlobBrain+Moonwalk.swift)
     ]
 
@@ -147,7 +152,7 @@ final class OnePieceInvariantTests: XCTestCase {
             if let via = e.via {
                 sc = LegsDrawnAuditTests.fromMove(via)
             } else {
-                sc = SC(name: "idle: \(k.rawValue)", game: true, seconds: e.seconds, setup: { r, _ in r.brain.idleForced = true; return r.brain.idleStart(k, r.sim) })
+                sc = SC(name: "idle: \(k.rawValue)", game: true, seconds: e.seconds, setup: { r, _ in r.brain.idleForced = true; if let sp = e.species { r.brain.species = sp }; return r.brain.idleStart(k, r.sim) })
             }
             if let sc { out.append(Job(name: "idle \(k.rawValue)", sc: sc, chars: e.chars ?? Array(0..<characters.count))) }
         }

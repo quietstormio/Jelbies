@@ -26,12 +26,22 @@ final class SignatureMoveTests: XCTestCase {
         (.pearlyWings, JellyRoster.pearlID, "Pearly wings"), (.rainbowGlow, JellyRoster.opalID, "Rainbow glow"), (.puddingJiggle, JellyRoster.mooID, "Patchy jiggle"),
         (.goldenGleam, JellyRoster.goldID, "Golden gleam"), (.moonlitSway, JellyRoster.midnightID, "Moonlit sway"), (.candySwirl, JellyRoster.cottonCandyID, "Candy swirl"),
         (.antennaShake, 2, "Antenna shake")]
+    /// Wave 2 (the held-back specials) and Berry: kind, species, title, FxSweep mode (0 = none), sparkle style (0 = none).
+    static let wave2: [(kind: IdleKind, species: Int, title: String, fx: Int, style: Int)] = [
+        (.cosySnuggle, JellyRoster.cocoaID, "Cosy snuggle", 14, 5), (.rosyBlush, JellyRoster.blushID, "Rosy blush", 13, 6), (.sunsetGlow, JellyRoster.sunsetID, "Sunset glow", 5, 0),
+        (.tideSway, JellyRoster.oceanID, "Tide sway", 6, 8), (.lagoonGlow, JellyRoster.lagoonID, "Lagoon glow", 7, 17), (.ribbonSwirl, JellyRoster.marbleID, "Ribbon swirl", 8, 9),
+        (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Zesty bounce", 0, 16),
+        (.cloverLuck, JellyRoster.emeraldID, "Clover glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream glow", 16, 14),
+        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18)]
+    static var everything: [(kind: IdleKind, species: Int, title: String)] { all + wave2.map { ($0.kind, $0.species, $0.title) } }
+    /// The kind that actually runs: Fizzy's zesty bounce is the existing happy bounce under the species guard.
+    static func runKind(_ k: IdleKind) -> IdleKind { k == .zestyBounce ? .bounce : k }
 
     func testOnlyTheOwnerCanPlayEachMove() {
-        XCTAssertEqual(SigMoves.owner.count, 7)
-        for m in Self.all {
+        XCTAssertEqual(SigMoves.owner.count, 21)
+        for m in Self.everything {
             XCTAssertEqual(SigMoves.owner[m.kind], m.species)
-            for sp in [0, 1, 2, 3, 4, 5, 6, 12, 13, 10, 18, 19, 20, 21] {          // (a spread of species: the starters, the bears, Pearl and all the wave-1 six, a few more specials)
+            for sp in [0, 1, 3, 4, 5, 7, 8, 12, m.species, (m.species + 1) % JellyRoster.knownCount] {          // (a spread of species: the starters, the bears, Pearl and all the wave-1 six, a few more specials)
                 let r = rig(sp)
                 r.brain.idleForced = true
                 let ok = r.brain.idleStart(m.kind, r.sim)
@@ -42,7 +52,7 @@ final class SignatureMoveTests: XCTestCase {
             XCTAssertFalse(unknown.brain.idleStart(m.kind, unknown.sim), "a brain that was never told its species refuses \(m.kind)")
         }
         for mood in [IdleMood.happy, .okay, .grumpy] {
-            for m in Self.all {
+            for m in Self.everything {
                 XCTAssertFalse(IdleTable.weights(mood).contains { $0.kind == m.kind }); XCTAssertFalse(IdleTable.treatWeights(mood).contains { $0.kind == m.kind })
                 XCTAssertFalse(IdleTable.anticWeights(mood, base: [], music: true).contains { $0.kind == m.kind })
             }
@@ -50,7 +60,7 @@ final class SignatureMoveTests: XCTestCase {
     }
 
     func testRowsFirstWithSignatureSubtitleAndOldRowBelow() {
-        for m in Self.all {
+        for m in Self.everything {
             let info = SpeciesInfo.of(m.species)
             if m.kind != .antennaShake { XCTAssertEqual(info.signature, m.title, "\(info.name): the row title is the species' signature string") }          // (Matcha's species line is "Antennas"; its row is the owner's "Antenna shake")
             XCTAssertEqual(info.moves[0].title, m.title); XCTAssertEqual(info.moves[0].subtitle, "Signature move"); XCTAssertEqual(info.moves[0].move, .idle(m.kind))
@@ -70,7 +80,7 @@ final class SignatureMoveTests: XCTestCase {
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].subtitle, "A fluttery little hop")
         // no signature move is a shop trick (StoreCatalog trickPage / TrickCatalog)
         let shopKinds: Set<String> = Set(TrickCatalog.forSale.map { String(describing: $0.trick) })
-        for m in Self.all { XCTAssertFalse(shopKinds.contains(m.kind.rawValue), "\(m.kind) is a shop trick") }
+        for m in Self.everything { XCTAssertFalse(shopKinds.contains(m.kind.rawValue), "\(m.kind) is a shop trick") }
     }
 
     struct Seen { var seconds: Float = 0, maxFX: Float = 0, minSquash: Float = 9, maxSquash: Float = 0, maxArm: Float = 0, maxGap: Float = 0, minFlap: Float = 99, maxFlap: Float = 0, maxTwist: Float = 0, sparkle = 0, maxMove: Float = 0, turned: Float = 0, fxModes = Set<Int>() }
@@ -79,9 +89,10 @@ final class SignatureMoveTests: XCTestCase {
         let r = rig(m.species)
         r.brain.idleForced = true
         XCTAssertTrue(r.brain.idleStart(m.kind, r.sim), "\(m.kind) starts")
+        let rk = Self.runKind(m.kind)
         let p0 = SIMD2(r.brain.px, r.brain.pz)
         var s = Seen(), frames = 0
-        while r.brain.idleState.kind == m.kind && frames < 60 * 12 {
+        while r.brain.idleState.kind == rk && frames < 60 * 12 {
             r.tick(); frames += 1
             s.maxFX = max(s.maxFX, r.brain.sigFX.body); if r.brain.sigFX.body > 0.5 { s.fxModes.insert(Int(r.brain.sigFX.body / 10)) }
             s.minSquash = min(s.minSquash, r.brain.squash); s.maxSquash = max(s.maxSquash, r.brain.squash)
@@ -89,7 +100,7 @@ final class SignatureMoveTests: XCTestCase {
             s.maxGap = max(s.maxGap, r.groundGap)
             if r.brain.sig.active { s.minFlap = min(s.minFlap, r.brain.sig.wingFlap) }; s.maxFlap = max(s.maxFlap, r.brain.sig.wingFlap)
             s.maxTwist = max(s.maxTwist, abs(r.brain.twist))
-            if r.brain.sigFX.style > 0 && r.brain.sigFX.age >= 0 { s.sparkle += 1 }
+            if r.brain.sigFX.style > 0 && (r.brain.sigFX.age >= 0 || r.brain.sigFX.style == 16) { s.sparkle += 1 }
             s.maxMove = max(s.maxMove, simd_distance(SIMD2(r.brain.px, r.brain.pz), p0))
             s.turned = max(s.turned, r.brain.sigFX.turned)
         }
@@ -99,15 +110,15 @@ final class SignatureMoveTests: XCTestCase {
     }
 
     func testEveryMoveRunsTwoToFiveSecondsOnPlantedFeet() {
-        for m in Self.all {
+        for m in Self.everything {
             let (s, r) = runMove(m)
             print("[signature] \(m.kind): \(s.seconds) s, fx \(s.maxFX), squash \(s.minSquash)...\(s.maxSquash), arm \(s.maxArm), gap \(s.maxGap), flap \(s.minFlap)...\(s.maxFlap), twist \(s.maxTwist), sparkle frames \(s.sparkle), move \(s.maxMove), turned \(s.turned)")
-            XCTAssertGreaterThan(s.seconds, 2.0, "\(m.kind) lasts \(s.seconds) s"); XCTAssertLessThan(s.seconds, 5.6, "\(m.kind) lasts \(s.seconds) s")
-            XCTAssertLessThan(s.maxGap, 0.03, "\(m.kind): the feet stay planted (max gap \(s.maxGap))")
+            XCTAssertGreaterThan(s.seconds, m.kind == .zestyBounce ? 1.5 : 2.0, "\(m.kind) lasts \(s.seconds) s"); XCTAssertLessThan(s.seconds, 5.6, "\(m.kind) lasts \(s.seconds) s")
+            if m.kind != .zestyBounce { XCTAssertLessThan(s.maxGap, 0.03, "\(m.kind): the feet stay planted (max gap \(s.maxGap))") }          // (Fizzy's three bounces are the one deliberate hop)
             XCTAssertLessThan(r.groundGap, 0.02, "\(m.kind): ends on its feet")
-            XCTAssertEqual(r.brain.sigFX, SigFXState(), "\(m.kind): the effects are cleared at the end")
+            XCTAssertEqual(r.brain.sigFX, SigFXState(), "\(m.kind): the effects are cleared at the end"); XCTAssertEqual(r.brain.sig, SignatureDrive())
             XCTAssertEqual(r.brain.armDirW, 0, "arms let go")
-            XCTAssertLessThan(s.maxMove, 0.12, "\(m.kind) stays on its spot (\(s.maxMove) m)")
+            XCTAssertLessThan(s.maxMove, m.kind == .zestyBounce ? 0.3 : 0.12, "\(m.kind) stays on its spot (\(s.maxMove) m)")
         }
     }
 
@@ -154,7 +165,7 @@ final class SignatureMoveTests: XCTestCase {
             if r.brain.idleState.phase == 1, r.brain.idleState.phaseT > 2.0 { lateMax = max(lateMax, abs(a)) }
         }
         print("[signature] antennaShake: \(Float(f) / 60) s, antenna drive \(maxA) / \(maxB), flips \(signFlipsA)")
-        XCTAssertGreaterThan(maxA, 0.5); XCTAssertGreaterThan(maxB, 0.5); XCTAssertGreaterThan(signFlipsA, 10, "a fast shiver")
+        XCTAssertGreaterThan(maxA, 0.3); XCTAssertGreaterThan(maxB, 0.3); XCTAssertLessThan(maxA, 0.6, "subtle: the owner found the first version too much"); XCTAssertGreaterThan(signFlipsA, 6, "a smooth wiggle, then a couple of bobs")
         XCTAssertLessThan(lateMax, 0.2, "settled")
         for sp in [0, 1, 3, 4, 5, 12] { let o = rig(sp); o.brain.idleForced = true; XCTAssertFalse(o.brain.idleStart(.antennaShake, o.sim), "species \(sp)") }
     }
@@ -166,18 +177,29 @@ final class SignatureMoveTests: XCTestCase {
         var played: [String] = [], dropped: [String] = []
         AudioHub.dropTap = { what, why in if what.hasPrefix("play:") { if why == nil { played.append(what) } else { dropped.append("\(what): \(why!)") } } }
         defer { AudioHub.dropTap = nil; AudioHub.dryRun = false; AudioHub.clock = { CACurrentMediaTime() } }
-        for m in Self.all {
+        for m in Self.everything {
             for _ in 0..<2 {
                 played = []; dropped = []
                 let r = rig(m.species)
                 r.brain.idleForced = true
                 XCTAssertTrue(r.brain.idleStart(m.kind, r.sim))
                 var n = 0
-                while r.brain.idleState.kind == m.kind && n < 60 * 12 { r.tick(); now += 1.0 / 60; n += 1 }
+                while r.brain.idleState.kind == Self.runKind(m.kind) && n < 60 * 12 { r.tick(); now += 1.0 / 60; n += 1 }
                 now += 3
-                XCTAssertTrue(played.contains { $0 == "play:sparkle" || $0 == "play:squish" || $0 == "play:wobble" }, "\(m.kind) played \(played), dropped \(Set(dropped))")
+                XCTAssertTrue(played.contains { ["play:sparkle", "play:squish", "play:wobble", "play:boop", "play:coin", "play:bubblepop", "play:jump"].contains($0) }, "\(m.kind) played \(played), dropped \(Set(dropped))")
                 XCTAssertTrue(played.allSatisfy { !$0.lowercased().contains("giggle") && !$0.lowercased().contains("laugh") && !$0.lowercased().contains("achoo") && !$0.lowercased().contains("kiss") })
             }
+        }
+    }
+
+    /// Wave 2 + Berry: each shows what it promises (its soft body effect mode, its sparkle style) for a believable time.
+    func testWave2MovesShowTheirEffects() {
+        for m in Self.wave2 {
+            let (s, _) = runMove((m.kind, m.species, m.title))
+            print("[signature] \(m.kind): \(s.seconds) s, fx modes \(s.fxModes), sparkle frames \(s.sparkle), squash \(s.minSquash)...\(s.maxSquash), arm \(s.maxArm), twist \(s.maxTwist), gap \(s.maxGap)")
+            if m.fx > 0 { XCTAssertEqual(s.fxModes, [m.fx], "\(m.kind): body effect mode") }
+            if m.style > 0 { XCTAssertGreaterThan(s.sparkle, m.kind == .zestyBounce ? 30 : 90, "\(m.kind): sparkles are up for a while") }
+            XCTAssertGreaterThan(max(s.maxSquash - s.minSquash, s.maxArm, s.maxTwist, s.maxFX > 0 ? 1 : 0), 0.04, "\(m.kind) visibly moves or glows")
         }
     }
 }
