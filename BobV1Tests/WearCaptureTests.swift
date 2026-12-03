@@ -667,3 +667,80 @@ extension WearCaptureTests {
         }
     }
 }
+
+// MARK: shoe fit audit (shoe-fit-r1)
+
+extension WearCaptureTests {
+    /// Capture-only (WEAR_CAP_DIR): one board per shoe, <dir>/<look>_<SHOEFIT_TAG>.png (2x2 big tiles on the feet: front, side, low 3/4 at rest, mid-walk side-ish).
+    /// SHOEFIT_LOOKS="sneakerMint,rainBoots" limits the run; SHOEFIT_SPECIES="0" (default) or "4,6" (Teddy, Panda) picks the wearer (rig index = species id).
+    func testCaptureShoeFit() throws {
+        let d = try dir()
+        DayClock.shared.forcedHour = 12
+        let env = ProcessInfo.processInfo.environment
+        let tag = env["SHOEFIT_TAG"] ?? "after"
+        let looks = (env["SHOEFIT_LOOKS"].map { $0.isEmpty ? [] : $0.components(separatedBy: ",") } ?? []).compactMap { WearLook(rawValue: $0) }
+        let species = (env["SHOEFIT_SPECIES"] ?? "0").split(separator: ",").compactMap { Int($0) }
+        let px = Int(env["SHOEFIT_PX"] ?? "") ?? 700
+        let dist = Float(env["SHOEFIT_DIST"] ?? "") ?? 0.95
+        W = px; H = px
+        var shared: (MelonRenderer, MTLTexture)?
+        for sp in species {
+            for look in (looks.isEmpty ? WearLook.shoes : looks) {
+                var pos = [SIMD2<Float>](repeating: SIMD2(30, 30), count: sp + 1)
+                for i in 0..<pos.count { pos[i] = i == sp ? SIMD2(0.2, 0.6) : SIMD2(30 + 2 * Float(i), 30) }
+                let lab = setUpLab(pos, seed: 3)
+                if shared == nil { shared = try renderer(lab) }
+                let (ren, target) = shared!
+                let bare = env["SHOEFIT_BARE"] != nil
+                let outfit: Outfit = bare ? [:] : [.feet: look]
+                var outfits = [Outfit](repeating: [:], count: sp + 1); outfits[sp] = outfit
+                let sets = dress(lab, outfits)
+                let r = lab.rigs[sp]
+                r.brain.shoesWorn = !bare
+                func step(_ n: Int) { for _ in 0..<n { lab.tick(watching: false); for q in lab.rigs { q.skinner.jelly.tick(brain: q.brain, sim: q.sim, dt: q.sim.stepDt) } } }
+                func shot(_ label: String, yaw: Float, lift: Float, dist dd: Float, floorLevel: Bool = false, up: Float = 0) throws -> UIImage {
+                    let pose = r.sim.bodyPose(iterations: 3)
+                    var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0
+                    fwd = simd_normalize(fwd)
+                    let dir = SIMD3<Float>(fwd.x * cosf(yaw) + fwd.z * sinf(yaw), 0, -fwd.x * sinf(yaw) + fwd.z * cosf(yaw))
+                    var tgt = pose.centroid
+                    if let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) {
+                        var m = SIMD3<Float>.zero; for s in 0..<2 { for v in beans[s] { m += v } }
+                        tgt = m / Float(beans[0].count * 2)
+                    }
+                    if floorLevel { tgt.y = r.sim.floorY + 0.05 }
+                    tgt.y += up
+                    let cam = Self.lookCamera(target: tgt, dir: dir, dist: dd, aspect: 1, lift: lift)
+                    return labelled(composite(lab, sets, outfits, ren, target, cam: cam, rigFilter: sp).uiImage()!, "\(bare ? "BARE FEET" : look.title) \(tag): \(label) (species \(sp))")
+                }
+                step(60 * 3)
+                let a = try shot("front, at rest", yaw: 0.05, lift: 0.12, dist: dist)
+                let b = try shot("side (floor level), at rest", yaw: 1.5708, lift: 0.05, dist: dist * 1.3, floorLevel: true)
+                let c = try shot("low 3/4, at rest", yaw: 0.75, lift: 0.04, dist: dist)
+                r.brain.request(.goTo(r.root + SIMD2(1.0, 1.2)))
+                var n = 0
+                while n < 60 * 5 { step(1); n += 1; if n > 50, max(r.footBottom(0), r.footBottom(1)) - r.sim.floorY > 0.035 { break } }
+                let e = try shot("mid-walk, 3/4", yaw: 1.0, lift: 0.06, dist: dist)
+                // a run frame where the (unclamped) sole reaches deepest under the floor
+                func dig() -> Float {
+                    guard let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) else { return 0 }
+                    var d: Float = 0
+                    for s in 0..<2 { let m = RoomMeshBuilder(); m.material = .plain; ShoeModel.build(look, bean: beans[s], floorY: -10, time: 0, side: s, into: m); d = max(d, r.sim.floorY - m.mesh.vertices.map(\.pos.y).min()!) }
+                    return d
+                }
+                r.brain.idleForced = true; _ = r.brain.idleStart(.run, r.sim)
+                var m = 0, best: Float = 0
+                while m < 300 { step(1); m += 1; best = max(best, dig()); if m > 40, dig() > 0.025 { break } }
+                let f = try shot("run, sole vs floor (\(Int(dig() * 1000)) mm under it; deepest \(Int(best * 1000)) mm)", yaw: 1.2, lift: 0.05, dist: dist * 1.3, floorLevel: true)
+                let g = try shot("front from above (collar, top of the shoe)", yaw: 0.45, lift: 0.6, dist: dist * 0.9, up: 0.03)
+                let cw = a.size.width, ch = a.size.height
+                let board = UIGraphicsImageRenderer(size: CGSize(width: 3 * cw, height: 2 * ch), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { _ in
+                    a.draw(at: .zero); b.draw(at: CGPoint(x: cw, y: 0)); c.draw(at: CGPoint(x: 2 * cw, y: 0))
+                    e.draw(at: CGPoint(x: 0, y: ch)); f.draw(at: CGPoint(x: cw, y: ch)); g.draw(at: CGPoint(x: 2 * cw, y: ch))
+                }
+                try write(board, d + "/\(look.rawValue)_\(tag)\(sp == 0 ? "" : "_sp\(sp)").png")
+                SocialTests.keep.removeAll()
+            }
+        }
+    }
+}
