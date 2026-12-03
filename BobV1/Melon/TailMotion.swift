@@ -26,6 +26,8 @@ nonisolated struct TailDrive {
     var mood: Float = 0
     /// Extra wag (tip degrees, Hz): hmph swishes, the dizzy wobble.
     var wagDeg: Float = 0, wagHz: Float = 1.4
+    /// The wag's share of the tip angle at the root (0.2 = the usual wave) and its lag from root to tip (rad); the plain Tail wag raises the first and shortens the second.
+    var wagBase: Float = 0.2, wagLag: Float = 2.185
     /// When set, the wag phase is pinned to this (rad) so the tail swings in step with something else (the body sway of the plain tail wag).
     var wagLock: Float? = nil
     /// Sustained yaw of the tip (deg; + = toward the body's +x side) with the shape exponent (1 = even curl, 2 = a hook at the tip).
@@ -156,7 +158,8 @@ nonisolated struct TailMotion {
         let lag = Self.lag * u
         let mul: Float = 1 - 0.3 * slow
         var yaw = e * (walkAmp + runAmp) * sinf(phase - lag)
-        yaw += e * wag * sinf(wagPhase - lag * 1.15)
+        // the wag has its own envelope: the root takes a real share (0.5 at the base up to 1 at the tip) and the tip trails a little behind (a whip)
+        yaw += (d.wagBase + (1 - d.wagBase) * u) * simd_smoothstep(0, 0.1, u) * wag * sinf(wagPhase - d.wagLag * u)
         yaw += e * Self.idleDeg * (d.reduce ? 0.3 : 1) * mul * sinf(idlePhase - lag)
         yaw += d.bendYaw * powf(u, d.bendPow)
         let lead = max(-34, min(34, d.turnGain * turn))
