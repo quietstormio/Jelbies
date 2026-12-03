@@ -680,7 +680,6 @@ extension WearCaptureTests {
         let tag = env["SHOEFIT_TAG"] ?? "after"
         let looks = (env["SHOEFIT_LOOKS"].map { $0.isEmpty ? [] : $0.components(separatedBy: ",") } ?? []).compactMap { WearLook(rawValue: $0) }
         let species = (env["SHOEFIT_SPECIES"] ?? "0").split(separator: ",").compactMap { Int($0) }
-        ShoeArt.floorClamp = tag != "before"; defer { ShoeArt.floorClamp = true }
         let px = Int(env["SHOEFIT_PX"] ?? "") ?? 700
         let dist = Float(env["SHOEFIT_DIST"] ?? "") ?? 0.95
         W = px; H = px
@@ -732,7 +731,7 @@ extension WearCaptureTests {
                 r.brain.idleForced = true; _ = r.brain.idleStart(.run, r.sim)
                 var m = 0, best: Float = 0
                 while m < 300 { step(1); m += 1; best = max(best, dig()); if m > 40, dig() > 0.025 { break } }
-                let f = try shot("run, sole vs floor (unclamped depth \(Int(dig() * 1000)) mm, deepest \(Int(best * 1000)) mm)", yaw: 1.2, lift: 0.05, dist: dist * 1.3, floorLevel: true)
+                let f = try shot("run, sole vs floor (\(Int(dig() * 1000)) mm under it; deepest \(Int(best * 1000)) mm)", yaw: 1.2, lift: 0.05, dist: dist * 1.3, floorLevel: true)
                 let g = try shot("front from above (collar, top of the shoe)", yaw: 0.45, lift: 0.6, dist: dist * 0.9, up: 0.03)
                 let cw = a.size.width, ch = a.size.height
                 let board = UIGraphicsImageRenderer(size: CGSize(width: 3 * cw, height: 2 * ch), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { _ in

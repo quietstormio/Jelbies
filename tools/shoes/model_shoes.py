@@ -381,7 +381,7 @@ def ballet():
     parts.append(sole.build([(0, 0.008, suede), (0.008, 0.020, pink)], ledge_colour=pink, ledge_in=0.03))
     parts.append(panel_part(lambda V: V[:, 2] - 0.115, th, hexc("ffc6de"), 0.003, ramp=0.006))
     # criss-cross ribbons (from the opening round the ankle) and a bow at the vamp
-    h = hit_over(0.075)
+    h = hit_over(0.108)          # (the vamp's bow stands where the skin does not cover it)
     if h is not None:
         p, n = h
         parts += bow(p + n * th(p[None])[0], n, deep, hexc("ff5fa2"), size=1.7, lat=(1, 0, 0))
@@ -408,7 +408,7 @@ def frog():
             p, n = h; parts.append(dome(p + n * (th(p[None])[0] - 0.001), n, 0.0045, 0.003, hexc("1d5c2a"), sides=6, rings=1))
     # eyes bulging on top of the toes
     for sx in (-1, 1):
-        h = hit_over(0.085, sx * 0.05)
+        h = hit_over(0.118, sx * 0.05)
         if h is None: continue
         p, n = h
         base = p + n * th(p[None])[0]
