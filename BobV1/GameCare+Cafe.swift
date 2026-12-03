@@ -195,6 +195,7 @@ extension GameCare {
         }
         cafeHoldFinished(actors)
         CafeCalmProbe.shared.tick(self, actors, dt: dt)
+        CafeTableProbe.shared.tick(self, dt: dt)
         if cafe.phase == .arriveIn || cafe.phase == .menu || cafe.phase == .eating || cafe.phase == .cheer || cafe.phase == .lounge || cafe.phase == .done { tickCafeTalk(actors, dt: dt); tickCafeCrowd(actors, dt: dt) }
     }
 
@@ -235,7 +236,9 @@ extension GameCare {
             let want: [SIMD2<Float>] = aspect < 1 ? [SIMD2(0, -1.35), SIMD2(0, -0.9), SIMD2(0, -0.4)] : [SIMD2(-2.1, 0.2), SIMD2(-1.8, 0.4), SIMD2(-1.5, 0.6), SIMD2(-1.2, 0.9)]
             // cafe-busy-r1: the table of this visit is drawn from the candidates that are clear and on screen (the middle one most often); the old first-clear spot is the fallback
             book.crowd.seed = Self.cafeSeedArg ?? UInt64.random(in: 1...UInt64.max)
-            let pick = Self.cafePlayerTable(landscape: aspect >= 1, seed: book.crowd.seed) { DiningSpot.isClear(origin: $0, layout: layout, of: SIMD2(99, 99), aspect: aspect) }
+            // cafe-tables-r1: a table whose end seat the floor rules would push sideways is no candidate: that Jelmiko ended up half inside it (a portrait left-hand table put an end seat 0.43 off the stand, 0.45 from the table)
+            let seatsReachable: (SIMD2<Float>) -> Bool = { o in layout.places.allSatisfy { DiningSpot.placeReachable(o + $0.rel + SIMD2(0, GameCare.eatCloser)) } }
+            let pick = Self.cafePlayerTable(landscape: aspect >= 1, seed: book.crowd.seed) { DiningSpot.isClear(origin: $0, layout: layout, of: SIMD2(99, 99), aspect: aspect) && seatsReachable($0) }
             book.crowd.playerTable = pick ?? -1
             book.origin = pick.map { CafeTables.playerTables(landscape: aspect >= 1)[$0].centre } ?? want.first { DiningSpot.isClear(origin: $0, layout: layout, of: SIMD2(99, 99), aspect: aspect) } ?? DiningSpot.choose(bob: SIMD2(99, 99), layout: layout)
             dining.spawn(serving: CafePlate.emptyTable, n: n, bobAt: SIMD2(99, 99), forcedOrigin: book.origin)
