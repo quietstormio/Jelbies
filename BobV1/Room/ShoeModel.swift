@@ -143,7 +143,7 @@ nonisolated enum ShoeModel {
     /// The shoe of one foot as a world-space mesh. `bean` = the foot's 418 world vertices; `floorY` keeps the sole off the floor; `time` twinkles the glitter.
     static func build(_ look: WearLook, bean w: [SIMD3<Float>], floorY: Float, time: Float, side: Int, body: SIMD3<Float> = SIMD3(0.35, 0.5, 0.9), gpuPaint: Bool = false, into b: RoomMeshBuilder) {
         guard w.count == FootBean.vertexCount else { return }
-        if let art = ShoeArt.art(look) { art.build(bean: w, time: time, side: side, into: b); return }
+        if let art = ShoeArt.art(look) { art.build(bean: w, time: time, side: side, floorY: floorY, into: b); return }
         buildShell(look, bean: w, floorY: floorY, body: body, time: time, gpuPaint: gpuPaint, into: b)
         if look == .glitterShoes { sparkles(b, w: w, n: normals(w), time: time, side: side) }
     }
@@ -155,7 +155,7 @@ nonisolated enum ShoeModel {
     static func buildShell(_ look: WearLook, bean w: [SIMD3<Float>], floorY: Float, body: SIMD3<Float> = SIMD3(0.35, 0.5, 0.9), time: Float = 0,
                            gpuPaint: Bool = false, side: Int = 0, into b: RoomMeshBuilder) {
         guard w.count == FootBean.vertexCount else { return }
-        if let art = ShoeArt.art(look) { art.build(bean: w, time: time, side: side, into: b); return }
+        if let art = ShoeArt.art(look) { art.build(bean: w, time: time, side: side, floorY: floorY, into: b); return }
         let n = normals(w)
         let sb = sub
         let paint: (col: [SIMD3<Float>], glow: [Float]) = gpuPaint ? ([], []) : ShoePaint.paintVertices(look, body: body)

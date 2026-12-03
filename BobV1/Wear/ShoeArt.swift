@@ -115,8 +115,15 @@ nonisolated final class ShoeArt: @unchecked Sendable {
         return (t, simd_cross(n, t))
     }
 
+    /// Tests / captures only: false = the shoe as it was before the sole was kept out of the floor (the before / after of the shoe-fit audit).
+    nonisolated(unsafe) static var floorClamp = true
+    /// How far under the floor plane a sole may reach (the modelled rim stands 5 mm under the foot's bottom: hidden by the floor, kept off z-fighting with it).
+    static let sinkDepth: Float = 0.004
+
     /// The shoe of one foot as a world-space mesh on the foot bean `w` (its 418 world vertices), appended to `b`.
-    func build(bean w: [SIMD3<Float>], time: Float, side: Int, into b: RoomMeshBuilder) {
+    /// `floorY`: the floor under the foot. A sole slab is flat and wider than the round bean, so a foot that rolls or pitches (a run, a landing, a toe push) dug an edge of it up to 3.5 cm
+    /// into the floor, and the shoe's bottom dome stood 1.5 cm under it at rest: no vertex is drawn deeper than `sinkDepth` under the floor (nothing above the floor changes).
+    func build(bean w: [SIMD3<Float>], time: Float, side: Int, floorY: Float = -.infinity, into b: RoomMeshBuilder) {
         guard w.count == FootBean.vertexCount else { return }
         let (bn, flip) = ShoeModel.normalsAndFlip(w)
         var bt = [SIMD3<Float>](repeating: .zero, count: w.count)
@@ -125,6 +132,7 @@ nonisolated final class ShoeArt: @unchecked Sendable {
         let ph = 0.5 + 0.5 * sinf(time * 2.6)             // the lamp cycles cyan <-> pink
         let lamp = Self.cyan + (Self.pink - Self.cyan) * ph
         let base = UInt32(b.mesh.vertices.count)
+        let clampY = Self.floorClamp ? floorY - Self.sinkDepth : -Float.infinity
         var out = [RoomVertex](unsafeUninitializedCapacity: verts.count) { buf, n in
             w.withUnsafeBufferPointer { wp in
                 bn.withUnsafeBufferPointer { np in bt.withUnsafeBufferPointer { tp in
@@ -133,7 +141,8 @@ nonisolated final class ShoeArt: @unchecked Sendable {
                             let v = vp[k]
                             let b0 = 1 - v.b1 - v.b2
                             let ns = simd_normalize(np[Int(v.i0)] * b0 + np[Int(v.i1)] * v.b1 + np[Int(v.i2)] * v.b2)
-                            let p = wp[Int(v.i0)] * b0 + wp[Int(v.i1)] * v.b1 + wp[Int(v.i2)] * v.b2 + ns * v.d
+                            var p = wp[Int(v.i0)] * b0 + wp[Int(v.i1)] * v.b1 + wp[Int(v.i2)] * v.b2 + ns * v.d
+                            if clampY.isFinite { p.y = max(p.y, clampY) }
                             // the shoe normal carried in the bean's frame here (normal + ring tangent): turns, twists and squashes with the foot
                             var nn = ns
                             if !v.simple {
