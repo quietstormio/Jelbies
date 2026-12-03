@@ -460,8 +460,8 @@ struct GameScreen: View {
             model.paused = t != nil; AudioHub.shared.setTownScene(GameScreen.townMusic(t))
         }
         .onChange(of: outing) { _, on in DayClock.shared.setOutingRate(on) }
-        .onChange(of: covered) { _, c in model.coverUp = c }          // a full-screen screen hides the room: the stage renders at 5 fps until it closes (MelonController.applyFrameRate)
-        .onAppear { model.coverUp = covered; DayClock.shared.setOutingRate(outing) }
+        .onChange(of: covered) { _, c in model.coverUp = c; model.care.roomCovered = c }          // a full-screen screen hides the room: the stage renders at 5 fps until it closes (MelonController.applyFrameRate)
+        .onAppear { model.coverUp = covered; model.care.roomCovered = covered; DayClock.shared.setOutingRate(outing) }
         .onChange(of: bagOpen) { _, on in model.care.select.sheetOpen = on || rosterOpen || bookOpen; if !on { bagTab = nil; bagWho = nil } }
         .overlay { RoomSwitchVeil(care: model.care) }
         .overlay { if MoveClockOverlay.on { MoveClockView() } }          // (-MoveClockOverlay 1: the game clock of the logs, for cutting strips)

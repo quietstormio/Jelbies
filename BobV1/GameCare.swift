@@ -49,6 +49,7 @@ final class GameCare {
     @ObservationIgnored var bestHugDevFlags = 0
     @ObservationIgnored var bondHintRestore = false          // the cuddle hint comes back after an in-place Bond
     @ObservationIgnored var bondHugSeen = false
+    @ObservationIgnored var roomCovered = false          // a full-screen screen (town, a lobby, Settings) hides the home room: home-only notices wait (GameScreen sets it)
     @ObservationIgnored var rareNoticeClock: Float = 0          // the Spring's rare-colour notice check timer (GameCare+RareNotice.swift)
     @ObservationIgnored var revealClock: Float = 0          // the best-friends hug reveal's check timer (GameCare+BestHug.swift)
     /// The "Go home?" card of a competition is up (Race/ForfeitHome.swift); the race / show / match waits behind it.

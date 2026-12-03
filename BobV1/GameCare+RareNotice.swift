@@ -13,7 +13,7 @@ extension GameCare {
         rareNoticeClock -= dt
         guard rareNoticeClock <= 0 else { return }
         rareNoticeClock = 1.0
-        guard !isPreview, !tripActive, !focus.isActive, !greeting else { return }
+        guard !isPreview, !tripActive, !focus.isActive, !greeting, !roomCovered else { return }          // home only: never over a lobby, the town or Settings
         #if targetEnvironment(simulator)
         if let c = UserDefaults.standard.object(forKey: "CaptureRareNoticeCoins") as? Int {          // capture aid (simulator only): top the wallet up to this many coins, once
             UserDefaults.standard.removeObject(forKey: "CaptureRareNoticeCoins")
