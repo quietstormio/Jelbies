@@ -43,7 +43,7 @@ extension GameCare {
         var r = m.life.next()
         m.lifeT = m.life.range(4, 11)
         var place = tbl.places[pl]
-        place.stand += SIMD2(sinf(place.yaw), cosf(place.yaw)) * Self.sipCloser
+        // (cafe-tables-r1: no `sipCloser` shift: the guest's stand behind his table IS the player's own middle-place stand, so he rests at the same clearance as the player's Jelmiko; the sip leans from there)
         if r < (pair ? 0.75 : 0.5), simd_distance(Self.floorPos(b, m.actor.sim), b.fixed(place.stand)) > 0.25 { r = 0.8; m.sipSkips += 1 }          // (nowhere near his sip stand: a look instead; a few cm of settling in is the sip's own walk)
         if r < (pair ? 0.75 : 0.5) {
             let gulps = m.life.chance(0.5) ? 1 : 2

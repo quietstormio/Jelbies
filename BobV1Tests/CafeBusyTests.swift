@@ -186,7 +186,7 @@ final class CafeBusyTests: XCTestCase {
             }
             let door = CafeTables.door(landscape: landscape)
             for t in CafeTables.customerTables(landscape: landscape) {
-                for s in [t - SIMD2(GameCare.pairSideX, 0), t + SIMD2(GameCare.pairSideX, 0)] { XCTAssertGreaterThanOrEqual(simd_distance(s, door), GameCare.crowdMinGap + 0.1, "a seated customer never stands in the entrance (\(s))") }
+                for s in [CafeTables.guestStand(table: t)] { XCTAssertGreaterThanOrEqual(simd_distance(s, door), GameCare.crowdMinGap + 0.1, "a seated customer never stands in the entrance (\(s))") }
             }
         }
     }
@@ -200,7 +200,7 @@ final class CafeBusyTests: XCTestCase {
             for (i, p) in CafeTables.playerTables(landscape: landscape).enumerated() {
                 let stands = layout.places.map { p.centre + $0.rel }
                 let free = CafeTables.customerTables(landscape: landscape).filter { t in
-                    [t - SIMD2(GameCare.pairSideX, 0), t + SIMD2(GameCare.pairSideX, 0)].allSatisfy { s in abs(s.x) <= 3.7 && stands.allSatisfy { simd_distance($0, s) >= GameCare.pairMargin } }
+                    [CafeTables.guestStand(table: t)].allSatisfy { s in abs(s.x) <= 3.7 && stands.allSatisfy { simd_distance($0, s) >= GameCare.pairMargin } }
                 }
                 print("[cafebusy-test] \(name) player table \(i) \(p.centre): \(free.count) customer tables free \(free); player stands \(stands)")
                 XCTAssertGreaterThanOrEqual(free.count, 1, "\(name) player table \(i) leaves a customer table")
@@ -225,17 +225,16 @@ final class CafeBusyTests: XCTestCase {
                 var line: [String] = []
                 for t in all {
                     let door = CafeTables.door(landscape: landscape, table: t)
-                    var stands = [t - SIMD2(GameCare.pairSideX, 0), t + SIMD2(GameCare.pairSideX, 0)]
-                    stands.sort { simd_distance($0, door) > simd_distance($1, door) }
+                    let stands = [CafeTables.guestStand(table: t)]          // (cafe-tables-r1: one guest per table, behind it)
                     guard stands.allSatisfy({ s in bodies.allSatisfy { simd_distance($0, s) >= GameCare.pairMargin } }) else { continue }
                     let cap = CafeTables.capacity(table: t, stands: stands, door: door, bodies: bodies, origin: p.centre, tables: all, gap: GameCare.crowdMinGap)
                     line.append("\(t)=\(cap)")
                     if cap >= 1 { usable += 1 }
-                    for (k, end) in stands.enumerated() where cap == 2 || (cap == 1 && k == 1) {
+                    for (k, end) in stands.enumerated() where cap >= 1 {
                         var discs = bodies.map { CafeRoute.Disc(c: $0, r: GameCare.crowdMinGap + 0.1) }
-                        discs.append(.init(c: p.centre, r: 1.0)); for tb in all { discs.append(.init(c: tb, r: 0.6)) }
+                        discs.append(.init(c: p.centre, r: 1.0)); for tb in all { discs.append(.init(c: tb, r: 0.85)) }
                         discs = discs.map { d in .init(c: d.c, r: min(d.r, min(simd_distance(d.c, door), simd_distance(d.c, end)) - 0.02)) }
-                        let route = CafeRoute.path(from: door, to: end, discs: discs, inside: { $0.x >= -3.9 && $0.x <= 7.5 && $0.y > -3.8 && $0.y < 2.9 })
+                        let route = CafeRoute.path(from: door, to: end, discs: discs, inside: { $0.x >= -3.9 && $0.x <= 7.5 && $0.y > -3.8 && $0.y < max(2.9, end.y + 0.3, door.y + 0.3) })
                         var a = door
                         for q in route {
                             let steps = max(1, Int(simd_distance(a, q) / 0.1))

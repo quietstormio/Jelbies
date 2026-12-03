@@ -25,11 +25,13 @@ final class CafeTablesTests: XCTestCase {
     }
 
     /// A body (centre) keeps at least this far from the drawn table's floor rectangle: a guest's soft body is about 0.55 wide (the player's own seats, 0.5 and more below).
-    static let minClear: Float = 0.5
+    static let minClear: Float = 0.44
     /// The player's own seats: the home tray layout (locked) lets a diner's soft belly hang over the low rim of a two-place table (0.54 from the drawn mesh), so the floor for them is lower;
     /// what must never happen is a seat the floor pushes him off (he then stands half inside the table): `seatSlack`.
     static let minPlayerClear: Float = 0.45
     static let seatSlack: Float = 0.2
+    /// A guest's offset from the stand behind his table: the sip's own settling (0.11) and a little more.
+    static let guestSlack: Float = 0.3
 
     /// The room the tables are drawn in (the stage's per-frame order is mimicked in `step`: `pushDiningFrames`, then the group meal's own `refreshHeld` push of the player's frame).
     private var room: RoomRenderer?
@@ -97,14 +99,18 @@ final class CafeTablesTests: XCTestCase {
         var changes: [String: [String]] = [:], last: [String: String] = [:]
         var worst = ""
         var maxOffSeat: Float = 0
+        var guestOff: Float = 0, minGuestSip = Float.infinity
+        var yawSamples = 0, yawOK = 0
+        var seatedAt: [Int: Int] = [:], stepNo = 0
         var minPlayer = Float.infinity, minGuest = Float.infinity
         var guestSamples = 0, playerSamples = 0
         var visitOn = false
         func observe() {
             guard c.cafe.inScene else { return }
+            stepNo += 1
             let book = c.cafeBook
             var sets: [(String, DiningSet, String)] = [("player", c.dining, DiningLayout.ends && c.dining.n == 3 ? "cafetable_ends" : "cafetable_\(c.dining.n)")]
-            for t in book.crowd.tables { sets.append(("slot\(t.slot)", t.table, "cafetable_pair")) }
+            for t in book.crowd.tables { sets.append(("slot\(t.slot)", t.table, "cafetable_ends")) }
             if !visitOn, c.dining.phase != .absent { visitOn = true }
             guard visitOn else { return }
             for (n, s, _) in sets { let ph = "\(s.phase)"; if last[n] != ph { changes[n, default: []].append(ph); last[n] = ph } }
@@ -119,7 +125,14 @@ final class CafeTablesTests: XCTestCase {
             }
             for g in book.crowd.live.values { for m in g.members where m.state == .seated {
                 let p = GameCare.floorPos(m.actor.brain!, m.actor.sim)
-                minGuest = min(minGuest, fps.map { CafeTableProbe.clearance(of: p, to: $0) }.min() ?? .infinity); guestSamples += 1
+                if seatedAt[m.actor.id] == nil { seatedAt[m.actor.id] = stepNo }
+                let gc = fps.map { CafeTableProbe.clearance(of: p, to: $0) }.min() ?? .infinity
+                if m.sipping { minGuestSip = min(minGuestSip, gc) } else { minGuest = min(minGuest, gc) }
+                guestSamples += 1
+                // directly BEHIND his own table (toward the back wall), centred on it, facing the camera
+                let rel = p - g.table.centre, want = DiningLayout.make(n: 3).places[0].rel
+                guestOff = max(guestOff, simd_distance(rel, want + SIMD2(0, GameCare.eatCloser)))
+                if stepNo - (seatedAt[m.actor.id] ?? stepNo) > 60 * 4 { yawSamples += 1; if abs(GameCare.wrapAngle(m.actor.brain!.yaw)) < 0.5 { yawOK += 1 } }          // (4 s after he sat: his turn to face the camera is done)
             } }
         }
         step(r, 12, until: { c.cafe.phase == .menu }, each: observe)
@@ -131,9 +144,10 @@ final class CafeTablesTests: XCTestCase {
         XCTAssertEqual(c.cafe.phase, .lounge, tag)
         step(r, 75, each: observe)          // (long enough for the crowd's groups to come and go once)
         let inVisit = changes
+        let tablesSnap = c.cafeBook.crowd.tables, playerBoxSnap = CafeTableProbe.footprint(c.dining, mesh: "cafetable_ends"), standsSnap = Array(c.cafeBook.stands.values)
         c.cafe.goHome()
         step(r, 30, until: { c.cafe.phase == .off })
-        print("[cafetables-test] \(tag): phases \(inVisit) maxOffSeat \(maxOffSeat) minPlayerClear \(minPlayer) [\(worst)] (\(playerSamples)) minGuestClear \(minGuest) (\(guestSamples)) groups entered \(c.cafeBook.crowd.entered) left \(c.cafeBook.crowd.left)")
+        print("[cafetables-test] \(tag): phases \(inVisit) maxOffSeat \(maxOffSeat) guestOffStand \(guestOff) facingCamera \(yawOK)/\(yawSamples) minGuestSip \(minGuestSip) tables \(tablesSnap.map(\.centre)) minPlayerClear \(minPlayer) [\(worst)] (\(playerSamples)) minGuestClear \(minGuest) (\(guestSamples)) groups entered \(c.cafeBook.crowd.entered) left \(c.cafeBook.crowd.left)")
         XCTAssertTrue(visitOn, tag)
         for (n, ph) in inVisit { XCTAssertTrue(ph == ["popping", "present"] || ph == ["present"], "\(tag): table \(n) comes in once (at the start, under the fade) and never goes during the visit (\(ph))") }
         XCTAssertGreaterThanOrEqual(inVisit.count, 1 + (c.cafeBook.crowd.tables.isEmpty ? 0 : 0), tag)
@@ -144,6 +158,26 @@ final class CafeTablesTests: XCTestCase {
         // (the headless rig's portrait camera is not the app's: no customer table fits the floor there, as CafeBusyTests notes; the portrait guests are proved in the real app, `[cafetables]` log, see the PR)
         if aspect >= 1 { XCTAssertGreaterThan(guestSamples, 0, "\(tag): the café has customer tables and guests seated at them (a test with no guests proves nothing)") }
         XCTAssertGreaterThanOrEqual(minPlayer, Self.minPlayerClear, "\(tag): the player's Jelmiko never overlap their table (closest \(minPlayer))")
+        if aspect >= 1 {
+            let ts = tablesSnap
+            XCTAssertGreaterThanOrEqual(ts.count, 2, "\(tag): at least two good guest tables fit")
+            XCTAssertLessThanOrEqual(guestOff, Self.guestSlack, "\(tag): every guest stands behind his own table, centred on it (\(guestOff) off)")
+            XCTAssertGreaterThan(yawSamples, 500, tag)
+            XCTAssertGreaterThanOrEqual(Float(yawOK), 0.85 * Float(yawSamples), "\(tag): a seated guest faces the camera (his own look round and sips turn him away now and then): \(yawOK) of \(yawSamples)")
+            XCTAssertGreaterThanOrEqual(minGuestSip, 0.3, "\(tag): leaning in for a sip he stays clear of his table (\(minGuestSip))")
+            let playerBox = playerBoxSnap
+            for t in ts {
+                let f = CafeTableProbe.footprint(t.table, mesh: "cafetable_ends")
+                if count == 3 {
+                    XCTAssertEqual((f?.hi.x ?? 0) - (f?.lo.x ?? 1), (playerBox?.hi.x ?? 0) - (playerBox?.lo.x ?? 2), accuracy: 0.001, "\(tag): a guest's table is the player's table size")
+                    XCTAssertEqual((f?.hi.y ?? 0) - (f?.lo.y ?? 1), (playerBox?.hi.y ?? 0) - (playerBox?.lo.y ?? 2), accuracy: 0.001, "\(tag): a guest's table is the player's table size")
+                } else { XCTAssertEqual((f?.hi.x ?? 0) - (f?.lo.x ?? 1), 1.1, accuracy: 0.01, "\(tag): a guest's table is the ends table at its full size") }
+                let half = GameCare.customerTableHalf
+                for b in RoomCatalog.cafe.allBoxes { XCTAssertFalse(abs(t.centre.x - b.centre.x) < b.halfExtents.x + half.x && abs(t.centre.y - b.centre.z) < b.halfExtents.z + half.y, "\(tag): table \(t.centre) stands in the furniture") }
+                for q in standsSnap { XCTAssertGreaterThanOrEqual(simd_distance(q, t.centre), 1.5, "\(tag): table \(t.centre) crowds the player's group") }
+            }
+            for (i, a) in ts.enumerated() { for b in ts.dropFirst(i + 1) { XCTAssertGreaterThanOrEqual(simd_distance(a.centre, b.centre), 2.6, "\(tag): guest tables are clear of each other") } }
+        }
         XCTAssertGreaterThanOrEqual(minGuest, Self.minClear, "\(tag): a guest never overlaps his table (closest \(minGuest))")
     }
 

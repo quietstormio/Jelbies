@@ -234,7 +234,7 @@ extension GameCare {
             guard simd_distance(t, book.origin) > 2.2 else { continue }
             let table = DiningSet()
             table.registersCollider = false
-            table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_pair" : "cafetable_\(n)") }
+            table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_ends" : "cafetable_\(n)") }
             let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
             DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
             AudioHub.hushTableSetup = quiet

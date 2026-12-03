@@ -32,7 +32,7 @@ final class CafeTableProbe {
         let book = care.cafeBook, cs = book.crowd
         clock += dt
         var names: [(String, DiningSet, String)] = [("player", care.dining, DiningLayout.ends && care.dining.n == 3 ? "cafetable_ends" : "cafetable_\(care.dining.n)")]
-        for t in cs.tables { names.append(("slot\(t.slot)", t.table, "cafetable_pair")) }
+        for t in cs.tables { names.append(("slot\(t.slot)", t.table, "cafetable_ends")) }
         for (n, s, _) in names {
             let ph = "\(s.phase)"
             if last[n] != ph { NSLog("[cafetables] t=%.1f %@ %@ -> %@", clock, n, last[n] ?? "-", ph); last[n] = ph }
