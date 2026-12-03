@@ -157,8 +157,8 @@ nonisolated enum ParkTuning {
     // The trip (the same feel as the café's fade)
     static let fadeOut: Float = 0.4, fadeIn: Float = 0.5, holdSteps = 3
     static let toastSeconds: Float = 3.2
-    // The cast: at most five Jelbies in the park, the player's plus 1...4 visitors (ParkVisit.visitorCount)
-    static let maxTotal = 5, minVisitors = 1, maxVisitors = 4
+    // The cast: at most five Jelbies in the park, the player's plus 1...5 visitors, 5 bodies in all at most (ParkVisit.visitorCount)
+    static let maxTotal = 5, minVisitors = 1, maxVisitors = 5
     /// A visitor's body solves with fewer substeps than a Jelbie's 10 (the same XPBD, a touch softer): the park runs up to 5 soft bodies, and the solver is ~all of its CPU.
     nonisolated(unsafe) static var visitorSubsteps: Int = { let k = UserDefaults.standard.integer(forKey: "ParkVisitorSubsteps"); return k > 0 ? k : 6 }()
     static let poolSize = 16
@@ -172,11 +172,11 @@ nonisolated enum ParkTuning {
     // so standing about earns clearly less than doing things together. The thresholds (palAt...) are NOT touched: levels are live, so raising them would demote saved friendships.
     // Home visits: homeMul 0.7 -> 0.5, so a sleepover evening of play stays under "best friend" (ParkFriendSlowTests).
     static let nearRadius: Float = 3.2
-    static let pointsPerSecond: Float = 0.216
+    static let pointsPerSecond: Float = 0.2592          // 0.216 x 1.2 (owner 12-02: "become friend a little faster"; the thresholds and lines are untouched)
     static let socialMul: Float = 4.0
     /// While the two do one of the friendly socials (chest bump, high five, hum, cheek squish, twirl, hop along): the rate multiplier (instead of `socialMul`) and a lump when one starts.
     static let friendlyMul: Float = 11.3
-    static let friendlyStartBonus: Float = 2.1
+    static let friendlyStartBonus: Float = 2.52          // 2.1 x 1.2
     static let palAt: Float = 20, friendAt: Float = 45, bestAt: Float = 75
     /// A home visit (a guest over to play): friendship points per second near a housemate, and the same friendly-social boost.
     static let homeMul: Float = 0.5
@@ -184,7 +184,7 @@ nonisolated enum ParkTuning {
     static let loveMul: [Float] = [0.5, 1.0, 2.0, 2.0]          // stranger, pal, friend, best friend (times petRate)
     static let loveDailyCap: Float = 0.8
     static let loveChunk: Float = 0.02
-    // Gifts (ParkGifts.swift): a friend walks over on about every other visit, after this many seconds of play
+    // Gifts (ParkGifts.swift): a friend walks over on about 1 visit in 3 or 4, after this many seconds of play
     static let giftWait: ClosedRange<Float> = 12...30
     static let giftWalkTimeout: Float = 9
     static let giftCardSeconds: Float = 3.6

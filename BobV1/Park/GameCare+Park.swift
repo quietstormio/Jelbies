@@ -392,14 +392,13 @@ extension GameCare {
         if let b = visitorBody.brain, b.commandedIdle == nil, b.idleState.kind == nil, case .none = b.script { b.startHopPlay(sim: visitorBody.sim, distance: 0.0001) }
     }
 
-    /// Plans the visit's gift: due on about every other visit (the rhythm is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
+    /// Plans the visit's gift: due on about 1 visit in 3 or 4, with one guaranteed after 4 dry visits (the count is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
     private func parkPlanGift() {
         let book = parkBook, work = book.work
         work.giftState = 0
         var rng = SystemRandomNumberGenerator()
-        let was = book.lastVisitGifted
-        if was { book.setLastVisitGifted(false); return }          // a gift last time: none this time
-        guard !book.actors.isEmpty, !book.comers.isEmpty, ParkGifts.isDue(lastVisitGifted: was, using: &rng) else { return }
+        guard !book.actors.isEmpty, !book.comers.isEmpty else { return }
+        guard ParkGifts.isDue(dryVisits: book.dryVisits, using: &rng) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // about 1 visit in 3 or 4, and always after 4 dry ones
         work.giftState = 1; work.giftT = 0
         work.giftWait = Float.random(in: ParkTuning.giftWait)
         work.giftGiver = Int.random(in: 0..<book.actors.count)
@@ -484,13 +483,11 @@ extension GameCare {
                 for a in roster where a.sim.arenaRadius.isFinite { a.sim.arenaCenter = GameCamera.arenaCenter; a.sim.arenaRadius = GameCamera.arenaRadius }
             }
             syncDecor()
-            // who is there: the Jelbies that came and 1...4 visitors (a different number each visit), five at most
+            // who is there: the Jelbies that came and 1...5 visitors (a different number each visit, a different mix), five bodies at most
             let comers = book.comers
-            var countRNG = SystemRandomNumberGenerator()
-            let n = ParkVisit.visitorCount(playerCount: comers.count, using: &countRNG)
             let characters = comers.compactMap { jelly($0)?.character }
             devSeedBestFriend()          // (capture aid `-BestFriend v:slot`; dev arguments only)
-            var cast = book.chooseCast(count: n, characters: characters, now: Date().timeIntervalSince1970, household: Set((comers.compactMap { jelly($0)?.character } + roster.compactMap { $0.profile?.character }).map { ParkVisitor.kindOfSpecies(JellyRoster.species($0)) }), unlocked: Self.parkUnlockedSpecials(owned: (comers.compactMap { jelly($0)?.character } + roster.compactMap { $0.profile?.character }).map { JellyRoster.species($0) }))
+            var cast = book.planVisit(playerCount: comers.count, characters: characters, now: Date().timeIntervalSince1970, unlocked: Self.parkUnlockedSpecials(owned: (comers.compactMap { jelly($0)?.character } + roster.compactMap { $0.profile?.character }).map { JellyRoster.species($0) }))
             #if targetEnvironment(simulator)
             // capture aid: `-ParkCast 48,49,50` brings those pool visitors (ids) instead of the draw
             if let c = UserDefaults.standard.string(forKey: "ParkCast") { let ids = c.split(separator: ",").compactMap { Int($0) }; let chosen = ids.compactMap { book.visitor($0) }; if !chosen.isEmpty { cast = chosen } }

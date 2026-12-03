@@ -146,14 +146,25 @@ final class ParkBook {
         return ParkPool.pickCast(from: visitors.filter { $0.mergedInto == nil }, count: count, characters: characters, now: now, household: household, unlocked: unlocked, using: &rng)
     }
 
+    /// park-variety-r1: the whole cast of ONE visit (count, friends, strangers from the persisted no-repeat bag), saved for the next visit's draw.
+    func planVisit(playerCount: Int, characters: [Int], now: Double, unlocked: Set<Int> = []) -> [ParkVisitor] {
+        var rng = SystemRandomNumberGenerator()
+        var state = ParkVarietyState.load(defaults)
+        let cast = ParkVariety.plan(pool: visitors, characters: characters, playerCount: playerCount, now: now, unlocked: unlocked, state: &state, using: &rng)
+        state.save(defaults)
+        return cast
+    }
+
     // MARK: the daily ledger (love given, the gift)
 
     struct Ledger: Codable {
         var day = ""; var love: [String: Float] = [:]; var giftDay = ""; var lastVisitGifted: Bool?
-        init(day: String = "", love: [String: Float] = [:], giftDay: String = "", lastVisitGifted: Bool? = nil) { self.day = day; self.love = love; self.giftDay = giftDay; self.lastVisitGifted = lastVisitGifted }
+        /// Visits since the last gift (park-variety-r1; absent in an old save = 0). Only visits that planned for a gift count.
+        var dryVisits = 0
+        init(day: String = "", love: [String: Float] = [:], giftDay: String = "", lastVisitGifted: Bool? = nil, dryVisits: Int = 0) { self.day = day; self.love = love; self.giftDay = giftDay; self.lastVisitGifted = lastVisitGifted; self.dryVisits = dryVisits }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            day = c.value(.day, ""); love = c.value(.love, [:]); giftDay = c.value(.giftDay, ""); lastVisitGifted = c.value(.lastVisitGifted, nil)
+            day = c.value(.day, ""); love = c.value(.love, [:]); giftDay = c.value(.giftDay, ""); lastVisitGifted = c.value(.lastVisitGifted, nil); dryVisits = c.value(.dryVisits, 0)
         }
     }
     @ObservationIgnored private var ledgerCache: Ledger?
@@ -174,5 +185,8 @@ final class ParkBook {
     func spendLove(_ amount: Float, character: Int) { var l = ledger; l.love[String(character), default: 0] += amount; ledger = l }
     /// The every-other-visit rhythm (kept across launches): did the last visit that planned for a gift give one?
     var lastVisitGifted: Bool { ledger.lastVisitGifted ?? false }
-    func setLastVisitGifted(_ v: Bool) { var l = ledger; l.lastVisitGifted = v; if v { l.giftDay = Self.dayString() }; ledger = l }
+    func setLastVisitGifted(_ v: Bool) { var l = ledger; l.lastVisitGifted = v; if v { l.giftDay = Self.dayString(); l.dryVisits = 0 }; ledger = l }
+    /// Visits that planned for a gift and had none since the last one (the guarantee counter).
+    var dryVisits: Int { ledger.dryVisits }
+    func setDryVisits(_ n: Int) { var l = ledger; l.dryVisits = max(0, n); ledger = l }
 }
