@@ -13,14 +13,27 @@ final class LobbyStatesUITests: XCTestCase {
         try? FileManager.default.createDirectory(atPath: Self.out, withIntermediateDirectories: true)
         try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(Self.out)/\(name).png"))
     }
-    private func launch(_ lobby: String, seed: String? = nil, roster: String = "pip,moss,lavender") -> XCUIApplication {
+    private func launch(_ lobby: String, seed: String? = nil, roster: String = "pip,moss,lavender", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-SetRoster", roster, "-MainMenu", "0", "-Intro", "0", "-BlobDrops.v1", "1024", "-LobbyAuto", lobby, "-BlobNoWander", "1", "-volley.partner", "99"]
+        app.launchArguments += extra
         app.launchArguments += ["-LobbySeed", "reset dress" + (seed.map { " " + $0 } ?? "")]
         app.launch()
         return app
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// One Jelmiko, no Park friend: the locked Volleyball lobby, saved as LOBBY_SHOT (landscape when LOBBY_LANDSCAPE=1).
+    @MainActor
+    func testVolleyOneLockedCapture() {
+        let env = ProcessInfo.processInfo.environment
+        XCUIDevice.shared.orientation = env["LOBBY_LANDSCAPE"] == "1" ? .landscapeLeft : .portrait
+        let app = launch("volley", roster: "pip", extra: ["-Jelbies.tip.volley.v1", "1"])          // the first-visit tip card is marked seen
+        XCTAssertTrue(el(app, "volley-lobby").waitForExistence(timeout: 30))
+        sleep(8)
+        XCTAssertTrue(el(app, "volley-go-park").exists)
+        save(env["LOBBY_SHOT"] ?? "volley_one_locked")
+    }
 
     @MainActor
     func testTeamPickerThree() {
