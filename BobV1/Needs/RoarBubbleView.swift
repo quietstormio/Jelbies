@@ -1,7 +1,7 @@
 //
 //  RoarBubbleView.swift
 //  The bears' roar thought bubble: while Teddy or Panda roars (IdleKind.roar, BlobBrain+Roar.swift) the same pastel thought cloud as the needs / music bubbles (same projection, same trailing
-//  circles, same pop and puff) floats over his head with a cute bear picture in it (the Blender render Assets.xcassets/bear_roar_bubble, tools/make_bear_roar/bear.py). No text.
+//  circles, same pop and puff) floats over his head with a cute bear picture in it (the Blender render Assets.xcassets/bear_roar_teddy / bear_roar_panda, one per bear: tools/make_bear_roar/bear.py). No text.
 //  Drawing only; it never takes a touch. It reads each brain's `roarBubbleAge` (so the home room and the Jelly Spring's Tricks tab share it) and only runs its 30 fps timeline for a few
 //  seconds after a roar began (`RoarBubbleHub.stamp`), so an idle room pays nothing.
 //
@@ -30,6 +30,8 @@ struct RoarBubbleView: View {
     static let radius: CGFloat = 38
     static let popTime = 0.5
     static let pic: CGFloat = 54
+    /// The picture of each bear: Teddy's brown bear face, Panda's panda face (Blender renders, tools/make_bear_roar/bear.py; Assets.xcassets/bear_roar_teddy / bear_roar_panda).
+    static func imageName(species: Int) -> String { species == JellyRoster.pandaID ? "bear_roar_panda" : "bear_roar_teddy" }
 
     var body: some View {
         GeometryReader { geo in
@@ -37,7 +39,8 @@ struct RoarBubbleView: View {
                 Canvas { ctx, size in
                     for id in ids { if let b = care.brainFor(id) { draw(&ctx, id: id, brain: b, size: size, now: tl.date) } }
                 } symbols: {
-                    Image("bear_roar_bubble").resizable().interpolation(.high).frame(width: Self.pic, height: Self.pic).tag(1)
+                    Image(Self.imageName(species: JellyRoster.teddyID)).resizable().interpolation(.high).frame(width: Self.pic, height: Self.pic).tag(1)
+                    Image(Self.imageName(species: JellyRoster.pandaID)).resizable().interpolation(.high).frame(width: Self.pic, height: Self.pic).tag(2)
                 }
             }
         }
@@ -63,12 +66,12 @@ struct RoarBubbleView: View {
         let leave = Double(RoarTuning.bubbleEnd - RoarTuning.bubbleStart)
         let pop = CGFloat(max(0, 1 - exp(-7 * age) * cos(14 * age)))          // springy pop in
         let out = CGFloat(max(0, 1 - pow(max(0, (age - (leave - 0.2)) / 0.2), 2)))          // quick shrink at the end
-        cloud(&ctx, c: c, head: head, R: R, scale: pop * out)
+        cloud(&ctx, c: c, head: head, R: R, scale: pop * out, panda: brain.pandaInk)
         if age < Self.popTime { ThoughtBubbleView.puff(&ctx, at: c, u: age / Self.popTime) }
         else if age > leave - 0.2 { ThoughtBubbleView.puff(&ctx, at: c, u: (age - (leave - 0.2)) / 0.5) }
     }
 
-    private func cloud(_ ctx: inout GraphicsContext, c: CGPoint, head: CGPoint, R: CGFloat, scale s: CGFloat) {
+    private func cloud(_ ctx: inout GraphicsContext, c: CGPoint, head: CGPoint, R: CGFloat, scale s: CGFloat, panda: Bool) {
         guard s > 0.01 else { return }
         var g = ctx
         let pivot = CGPoint(x: c.x, y: c.y + R * 0.8)
@@ -83,6 +86,6 @@ struct RoarBubbleView: View {
             for (k, r) in trail { l.fill(Path(ellipseIn: CGRect(x: c.x + tx * k - r, y: c.y + R * 0.8 + ty * k - r, width: 2 * r, height: 2 * r)), with: .color(Self.fill)) }
         }
         g.fill(Path(ellipseIn: CGRect(x: c.x - R * 0.62, y: c.y - R * 0.66, width: R * 0.46, height: R * 0.24)), with: .color(.white.opacity(0.45)))
-        if let pic = ctx.resolveSymbol(id: 1) { g.draw(pic, at: CGPoint(x: c.x, y: c.y + 1)) }
+        if let pic = ctx.resolveSymbol(id: panda ? 2 : 1) { g.draw(pic, at: CGPoint(x: c.x, y: c.y + 1)) }
     }
 }

@@ -7,6 +7,7 @@
 
 import XCTest
 import simd
+import UIKit
 @testable import BobV1
 
 @MainActor
@@ -40,6 +41,18 @@ final class BearRoarTests: XCTestCase {
             XCTAssertFalse(IdleTable.weights(m).contains { $0.kind == .roar }); XCTAssertFalse(IdleTable.treatWeights(m).contains { $0.kind == .roar })
             XCTAssertFalse(IdleTable.anticWeights(m, base: [], music: true).contains { $0.kind == .roar })
         }
+    }
+
+    /// The bubble picture is per species: Teddy's brown bear, Panda's panda; both are in the asset catalog as real, non-empty renders (and the old shared picture is gone).
+    func testBubblePictureIsPerSpecies() throws {
+        XCTAssertEqual(RoarBubbleView.imageName(species: JellyRoster.teddyID), "bear_roar_teddy")
+        XCTAssertEqual(RoarBubbleView.imageName(species: JellyRoster.pandaID), "bear_roar_panda")
+        for n in ["bear_roar_teddy", "bear_roar_panda"] {
+            let img = try XCTUnwrap(UIImage(named: n), "\(n) is in the asset catalog")
+            XCTAssertEqual(img.size.width * img.scale, 512, accuracy: 1, n)
+            XCTAssertEqual(img.size.height * img.scale, 512, accuracy: 1, n)
+        }
+        XCTAssertNil(UIImage(named: "bear_roar_bubble"), "the shared picture was replaced by the two bears'")
     }
 
     func testRoarRowOnlyForTeddyAndPanda() {
