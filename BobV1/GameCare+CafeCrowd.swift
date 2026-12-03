@@ -150,7 +150,7 @@ extension GameCare {
         let book = cafeBook
         let table = DiningSet()
         table.registersCollider = false
-        table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_pair" : "cafetable_\(n)") }          // (cafe-tables-r1: the narrow pair table: a guest stands 0.85 from its middle)
+        table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_ends" : "cafetable_\(n)") }
         let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
         DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
         AudioHub.hushTableSetup = true
@@ -169,15 +169,7 @@ extension GameCare {
                 && { let q = GameCamera.constrain(SIMD3(e.stand.x, 0, e.stand.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale); let sh = simd_distance(SIMD2(q.x, q.z), e.stand); return sh < 0.2 }()          // (cafe-lively-r1: a seat the room's own floor rules would push him off cannot take a sip: the mouth would miss the straw)
                 && !RoomCatalog.cafe.allBoxes.contains { b in abs(e.stand.x - b.centre.x) < b.halfExtents.x + 0.3 && abs(e.stand.y - b.centre.z) < b.halfExtents.z + 0.3 }
         }
-        guard fits else {
-            table.reset()
-            let why = ends.map { e -> String in
-                let q = GameCamera.constrain(SIMD3(e.stand.x, 0, e.stand.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale)
-                return String(format: "stand (%.2f,%.2f) toPlayer %.2f toOrigin %.2f floorShift %.2f", e.stand.x, e.stand.y, player.map { simd_distance($0, e.stand) }.min() ?? 9, simd_distance(e.stand, book.origin), simd_distance(SIMD2(q.x, q.z), e.stand))
-            }
-            Self.crowdLog("table slot \(slot) at \(t) does not fit: \(why)")
-            return nil
-        }
+        guard fits else { table.reset(); Self.crowdLog("table slot \(slot) at \(t) does not fit"); return nil }
         table.puffs.reset()
         let door = CafeTables.door(landscape: landscape, table: t)
         ends.sort { simd_distance($0.stand, door) > simd_distance($1.stand, door) }          // (the first in takes the FAR end: the second never walks past the first)
@@ -206,11 +198,12 @@ extension GameCare {
         (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw) = saved
         ct.setUps += 1
     }
-    /// cafe-tables-r1: a customer table stays out for the whole visit (the owner: tables "keep appearing and disappearing"): when its group is out of the door only the cups go, the empty table stays.
-    func crowdClearCups(_ ct: CafeCustomerTable) {
+    /// The table is cleared (cup and all) once its group is out of the door: it shrinks away over about 0.8 s.
+    func crowdClearTable(_ ct: CafeCustomerTable) {
         guard ct.table.phase == .present || ct.table.phase == .popping else { return }
+        ct.table.timeScale = 0.5
         AudioHub.hushTableSetup = true
-        ct.table.restock(serving: CafePlate.emptyTable)
+        ct.table.despawn()
         ct.table.puffs.reset()
         AudioHub.hushTableSetup = false
         ct.clears += 1
@@ -271,7 +264,6 @@ extension GameCare {
                 if t.capacity == 0 { Self.crowdLog("table at \(t.centre) dropped: its seats are walled in when the other tables are taken") }
             }
             cs.tables.removeAll { $0.capacity == 0 }
-            for t in cs.tables { crowdSetUpTable(t, quiet: true) }          // (cafe-tables-r1: every customer table is out from the start of the visit (already there under the white fade) and stays until the fade home)
             // the crowd indexes the tables that fit
             var crowd = CafeCrowd(slots: cs.tables.count, capacity: cs.tables.map(\.capacity), bodies: cs.pool.count, seed: cs.seed)
             for g in crowd.seatInitial() { cafeCrowdStart(g, seated: true, landscape: landscape) }
@@ -560,8 +552,8 @@ extension GameCare {
         }
         if g.phase == .leaving, g.members.allSatisfy({ $0.state == .out }) {
             cs.live[g.id] = nil; cs.crowd?.gone(g.id); cs.left += 1
-            crowdClearCups(g.table)
-            Self.crowdLog(String(format: "t=%.1f GONE group %d bodies %@ table slot %d emptied, stays out (out=%d) restCupGap=%.3f", cs.clock, g.id, "\(g.members.map { $0.actor.id })", g.table.slot, g.table.out ? 1 : 0, g.members.map(\.gapRest).min() ?? 0))
+            crowdClearTable(g.table)
+            Self.crowdLog(String(format: "t=%.1f GONE group %d bodies %@ table slot %d cleared (out=%d) restCupGap=%.3f", cs.clock, g.id, "\(g.members.map { $0.actor.id })", g.table.slot, g.table.out ? 1 : 0, g.members.map(\.gapRest).min() ?? 0))
             return
         }
         // a seated pair talks in place

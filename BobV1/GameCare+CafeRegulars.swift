@@ -57,7 +57,7 @@ extension GameCare {
     /// How far the pair's two stands are from their table's centre (the player's three use 1.25...1.3).
     static var pairSideX: Float {
         if DevArgs.enabled, UserDefaults.standard.double(forKey: "CafeGuestSide") > 0 { return Float(UserDefaults.standard.double(forKey: "CafeGuestSide")) }          // (capture aid: -CafeGuestSide 0.9)
-        return 0.85          // (the room cannot hold a guest further out: the back-right stands are held by the wall and the sofa. cafe-tables-r1 narrowed the guests' table instead: `cafetable_pair`)
+        return 0.85
     }
     /// The pair keeps this far from the player's bodies (the single guests keep `regularMargin`).
     static let pairMargin: Float = 1.7
@@ -234,7 +234,7 @@ extension GameCare {
             guard simd_distance(t, book.origin) > 2.2 else { continue }
             let table = DiningSet()
             table.registersCollider = false
-            table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_pair" : "cafetable_\(n)") }
+            table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_ends" : "cafetable_\(n)") }
             let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
             DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
             AudioHub.hushTableSetup = quiet
@@ -318,25 +318,23 @@ extension GameCare {
         book.regulars = []; book.regularVisitors = []; book.regularIdle = [:]; book.regularHome = [:]; book.regularState = [:]; book.regularWait = [:]
     }
 
-    /// The table meshes of the café: the player's (the `dining` set, which the home code also pushes to the room) and the customers' tables, which the room carries as `diningExtras` so every
-    /// push of the player's frame (the group meal's `refreshHeld` does one per frame) keeps them. cafe-tables-r1: before, the customers' tables were merged INTO one frame here and the meal's own
-    /// push replaced that frame with the player's table alone, so the customers' tables blinked out while a serving ran.
+    /// The table meshes of the café: the player's (the `dining` set) and the regulars' small ones, merged into the one frame the room draws.
     func pushDiningFrames(_ room: RoomRenderer) {
         let book = cafeBook
         let theme = room.theme
-        var extrasChanged = book.forceDiningPush
+        var changed = book.forceDiningPush
         book.forceDiningPush = false
-        if let f = dining.frame(theme: theme) { book.mainFrame = f; room.setDining(f) }
-        for (i, t) in book.extraTables.enumerated() where i < book.extraFrames.count { if let f = t.frame(theme: theme) { book.extraFrames[i] = f; extrasChanged = true } }
-        guard extrasChanged else { return }
-        guard !book.extraTables.isEmpty else { room.setDiningExtras(nil); if let f = book.mainFrame { room.setDining(f) }; return }
+        if let f = dining.frame(theme: theme) { book.mainFrame = f; changed = true }
+        for (i, t) in book.extraTables.enumerated() where i < book.extraFrames.count { if let f = t.frame(theme: theme) { book.extraFrames[i] = f; changed = true } }
+        guard changed else { return }
+        guard !book.extraTables.isEmpty else { if let f = book.mainFrame { room.setDining(f) }; return }
         let op = RoomMeshBuilder(), tr = RoomMeshBuilder()
         op.material = .plain; tr.material = .plain
-        for f in book.extraFrames { guard let f else { continue }
+        for f in [book.mainFrame] + book.extraFrames { guard let f else { continue }
             DiningModels.append(f.opaque, to: op, transform: matrix_identity_float4x4)
             DiningModels.append(f.translucent, to: tr, transform: matrix_identity_float4x4)
         }
-        room.setDiningExtras(DiningFrame(opaque: op.mesh, translucent: tr.mesh))
+        room.setDining(DiningFrame(opaque: op.mesh, translucent: tr.mesh))
     }
 
     static func wrapAngle(_ a: Float) -> Float {

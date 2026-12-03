@@ -346,32 +346,8 @@ nonisolated final class RoomRenderer {
         m.indices.withUnsafeBytes { d.ib[s]?.contents().copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
     }
 
-    /// cafe-tables-r1: the café's other tables (the customers'), drawn with whatever `setDining` is given. Two writers set the dining meshes while a serving runs (the café's merge in `pushDiningFrames` and the
-    /// group meal's own per-frame `refreshHeld`, which knows only the player's table): the second one used to wipe the customers' tables for the frames it ran, so they blinked in and out. The extras
-    /// now live here, so every `setDining` carries them. nil / empty = none (home).
-    private var diningExtras: DiningFrame?
-    private var diningMain: DiningFrame?
-    func setDiningExtras(_ e: DiningFrame?) {
-        diningExtras = e
-        drawDining(diningMain)
-    }
-    func setDining(_ f: DiningFrame) {
-        diningMain = f
-        drawDining(f)
-    }
-    private func drawDining(_ main: DiningFrame?) {
-        guard let e = diningExtras else { if let main { uploadDining(main) } else { uploadDining(DiningFrame(opaque: RoomMeshBuilder().mesh, translucent: RoomMeshBuilder().mesh)) }; return }
-        let op = RoomMeshBuilder(), tr = RoomMeshBuilder()
-        op.material = .plain; tr.material = .plain
-        for f in [main, e] { guard let f else { continue }
-            DiningModels.append(f.opaque, to: op, transform: matrix_identity_float4x4)
-            DiningModels.append(f.translucent, to: tr, transform: matrix_identity_float4x4)
-        }
-        uploadDining(DiningFrame(opaque: op.mesh, translucent: tr.mesh))
-    }
-
     /// Replaces the dining meshes (world space). Called only when they changed.
-    private func uploadDining(_ f: DiningFrame) {
+    func setDining(_ f: DiningFrame) {
         upload(f.opaque, into: &diningOpaque)
         upload(f.translucent, into: &diningTranslucent)
         diningVertexCount = f.opaque.vertices.count + f.translucent.vertices.count
