@@ -23,11 +23,16 @@ final class SpringArmUITests: XCTestCase {
         if skip.waitForExistence(timeout: 2) { skip.tap() }
         let next = app.buttons["Next Jelmiko"], prev = app.buttons["Previous Jelmiko"]
         XCTAssertTrue(next.waitForExistence(timeout: 60))
-        if mode == "tailwag" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
+        if mode == "tailwag" || mode == "tailwagspin" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
             let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Tricks"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
             let row = app.buttons["Play Tail wag"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
             sleep(2)
+            if mode == "tailwagspin" {          // "Drag to spin": turn the Jelmiko toward 3/4 back before the wag (SPRING_DRAG = fraction of the width, default 0.35)
+                let f = Double(env["SPRING_DRAG"] ?? "0.35") ?? 0.35
+                let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - f / 2, dy: 0.36)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + f / 2, dy: 0.36))
+                a.press(forDuration: 0.1, thenDragTo: b); sleep(2)
+            }
             for _ in 0..<3 { row.tap(); sleep(5) }
             app.terminate(); return
         }
