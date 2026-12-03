@@ -24,13 +24,19 @@ struct SigFXState: Equatable {
     var turned: Float = 0, lastYaw: Float = 0
     /// Matcha's Antenna shake: each antenna's extra lean (outward, forward) in rad (Skinner.antennaDrive).
     var antennaA = SIMD2<Float>.zero, antennaB = SIMD2<Float>.zero
+    /// Fizzy's bounce bubbles run on the bounce's own clock: the wall-clock second the move began.
+    var start: Double = 0
 }
 
 enum SigMoves {
     /// The species that can play each move (JellyRoster ids: Pearl 5, Opal 12, Moomoo 13, Goldie 10, Stargazer 18, Sugar Cloud 19).
     static let owner: [IdleKind: Int] = [.pearlyWings: JellyRoster.pearlID, .rainbowGlow: JellyRoster.opalID, .puddingJiggle: JellyRoster.mooID,
                                          .goldenGleam: JellyRoster.goldID, .moonlitSway: JellyRoster.midnightID, .candySwirl: JellyRoster.cottonCandyID,
-                                         .antennaShake: 2]          // (2 = Matcha, the green Jelmiko: wave 1's seventh, the owner's extra ask)
+                                         .antennaShake: 2,
+                                         .cosySnuggle: JellyRoster.cocoaID, .rosyBlush: JellyRoster.blushID, .sunsetGlow: JellyRoster.sunsetID, .tideSway: JellyRoster.oceanID,
+                                         .lagoonGlow: JellyRoster.lagoonID, .ribbonSwirl: JellyRoster.marbleID, .mirrorShine: JellyRoster.silverID, .rubyGlow: JellyRoster.rubyID,
+                                         .zestyBounce: JellyRoster.lemonLimeID, .cloverLuck: JellyRoster.emeraldID, .sapphireGlow: JellyRoster.sapphireID, .daydreamFloat: JellyRoster.amethystID,
+                                         .pennyShine: JellyRoster.bronzeID, .berryBloom: JellyRoster.berryID]          // (2 = Matcha, the green Jelmiko: wave 1's seventh, the owner's extra ask)
     /// Seconds of the move after the turn to the camera.
     static func length(_ k: IdleKind) -> Float {
         switch k {
@@ -39,8 +45,11 @@ enum SigMoves {
         case .puddingJiggle: return 2.6
         case .goldenGleam: return 3.0
         case .moonlitSway: return 3.2
-        case .antennaShake: return 2.3
-        default: return 3.0          // candySwirl
+        case .antennaShake: return 2.7
+        case .zestyBounce: return 2.6
+        case .cosySnuggle, .daydreamFloat, .lagoonGlow, .ribbonSwirl: return 3.2
+        case .sapphireGlow: return 3.2
+        default: return 2.9          // candySwirl, the rest of wave 2
         }
     }
     /// Capture / test tuning knobs (never set in the app).
@@ -60,6 +69,7 @@ extension BlobBrain {
 
     func sigBegin(_ kind: IdleKind, _ sim: SoftBody) -> Bool {
         guard sigAllowed(kind) else { return false }
+        if kind == .zestyBounce { return zestyBegin(sim) }
         idleBegin(kind)
         SigBubbleHub.started()
         script = .idle; activity = .playing
@@ -101,7 +111,8 @@ extension BlobBrain {
         case .goldenGleam: runGoldie(t, env, a)
         case .moonlitSway: runStargazer(t, env, a)
         case .antennaShake: runAntennas(t, env, a)
-        default: runSugar(sim, t, env, a, T)
+        case .candySwirl: runSugar(sim, t, env, a, T)
+        default: runWave2(kind, t, env, a)
         }
         let turnDone = kind != .candySwirl || sigFX.turned > 2 * .pi - 0.35 || t > T + 2
         if t > T + 0.15 && !feet.active && turnDone {
@@ -193,27 +204,27 @@ extension BlobBrain {
 
     // MARK: Matcha: both antennas shake, fast and springy
 
-    /// A small tilt and wind-up (0 ... 0.4 s: both stalks lean out and back), a quick shiver (0.4 ... 1.3 s: ~8 Hz, the two out of step), then the tips wobble and settle with an overshoot (1.3 s ...).
+    /// A gentle tilt and wind-up (0 ... 0.5 s: both stalks lean out and a touch back), a smooth ~4.6 Hz wiggle that eases in and out (0.4 ... 1.6 s, the two only slightly out of step), then two soft
+    /// overshoot bobs that settle (1.6 s ...). Smooth by construction: sine terms under smoothstep envelopes, nothing steps from tick to tick.
     private func runAntennas(_ t: Float, _ env: Float, _ a: Float) {
         func lean(_ k: Int) -> SIMD2<Float> {
-            let ph = Float(k) * 1.9
-            let wind = smooth01(t / 0.4) * (1 - smooth01((t - 1.3) / 0.9))
-            let tilt = SIMD2<Float>(0.30 * wind, -0.22 * wind)                          // (leaning out and a little back, winding up)
-            let shiver = smooth01((t - 0.35) / 0.12) * (1 - smooth01((t - 1.3) / 0.12))
-            let settle = t > 1.3 ? expf(-(t - 1.3) / 0.38) : 0                          // (the overshoot wobble: slower, decaying)
-            let w1 = 2 * Float.pi * 8.5, w2 = 2 * Float.pi * 5.2
+            let ph = Float(k) * 0.45
+            let wind = smooth01(t / 0.5) * (1 - smooth01((t - 1.6) / 0.9))
+            let tilt = SIMD2<Float>(0.14 * wind, -0.08 * wind)
+            let wig = smooth01((t - 0.4) / 0.35) * (1 - smooth01((t - 1.3) / 0.35))
+            let settle = t > 1.5 ? smooth01((t - 1.5) / 0.1) * expf(-(t - 1.5) / 0.5) : 0
+            let w1 = 2 * Float.pi * 4.6, w2 = 2 * Float.pi * 2.4
             var d = tilt
-            d.x += shiver * 0.62 * sinf(w1 * t + ph) + settle * 0.5 * sinf(w2 * (t - 1.3) + ph)
-            d.y += shiver * 0.34 * sinf(w1 * t + ph + 1.57) + settle * 0.28 * sinf(w2 * (t - 1.3) + ph + 1.57)
+            d.x += wig * 0.26 * sinf(w1 * t + ph) + settle * 0.20 * sinf(w2 * (t - 1.5) + ph)
+            d.y += wig * 0.14 * sinf(w1 * t + ph + 1.4) + settle * 0.11 * sinf(w2 * (t - 1.5) + ph + 1.4)
             return d * a
         }
         sigFX.antennaA = lean(0); sigFX.antennaB = lean(1)
-        let shim = smooth01((t - 0.35) / 0.15) * (1 - smooth01((t - 1.5) / 0.5))
-        roll += 0.03 * shim * sinf(2 * .pi * 6.0 * t) * a                              // (a tiny happy shimmy)
-        squash *= 1 + 0.012 * shim * sinf(2 * .pi * 12 * t) * a
-        if sigOnce(0, t, at: 0) { face(.happy, hold: 2.6); blushBump(hold: 2.2, peak: 0.45) }
-        if sigOnce(1, t, at: 0.4) { AudioHub.shared.play(.wobble, jelly: steerID, x: px, volume: 0.9, rate: 1.25) }
-        if sigOnce(2, t, at: 1.3) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.6, rate: 1.4); jellyKick = max(jellyKick, 0.8) }
+        let shim = smooth01((t - 0.4) / 0.4) * (1 - smooth01((t - 1.6) / 0.5))
+        roll += 0.014 * shim * sinf(2 * .pi * 2.3 * t) * a                              // (a tiny happy shimmy, slow enough not to shake the stalks' own springs)
+        if sigOnce(0, t, at: 0) { face(.happy, hold: 2.8); blushBump(hold: 2.2, peak: 0.4) }
+        if sigOnce(1, t, at: 0.45) { AudioHub.shared.play(.wobble, jelly: steerID, x: px, volume: 0.7, rate: 1.1) }
+        if sigOnce(2, t, at: 1.55) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.5, rate: 1.3) }
     }
 
     // MARK: Sugar Cloud: one slow soft turn, a pastel swirl and a helix of sparkles

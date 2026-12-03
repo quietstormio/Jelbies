@@ -92,6 +92,7 @@ extension GameCare {
         b.sleepLocked = true
         b.feature = c.feature
         b.pandaInk = c.panda
+        b.species = c.species
         wardrobe.tick(id: a.id, brain: b, sim: a.sim, outfit: c.worn, role: .none, hideAll: false, dt: dt)
         features.setWingTint(a.id, c.whiteWing ? WhiteWing.wingTint : nil)
         features.setSpikeTint(a.id, c.spikeTint)

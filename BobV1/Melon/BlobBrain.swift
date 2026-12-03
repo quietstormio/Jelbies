@@ -325,6 +325,8 @@ final class BlobBrain {
     var sig = SignatureDrive()
     /// Which species this Jelmiko is (JellyRoster.species; -1 = not told): set by the room (GameCare+Features) and the stage every tick. The signature moves of BlobBrain+SigMoves.swift are guarded by it.
     var species = -1
+    /// Seconds of idle until this Jelmiko's own signature move happens on its own (BlobBrain+SigMoves2.swift; greatestFiniteMagnitude = not started yet).
+    var sigUrge: Float = .greatestFiniteMagnitude
     /// The signature move's picture state: `bodyFX` rides to the body shaders (FxSweep.h), `sparkle` is read by SigSparkleView.
     var sigFX = SigFXState()
     var nameHopping = false
@@ -823,6 +825,7 @@ final class BlobBrain {
         if flipTick(sim, skinner, dt) { return }
         idleGate(sim, skinner, dt)
         if idleJacksTick(sim, skinner, dt) { return }
+        sigAutoCount(dt)
         if flapHopTick(sim, skinner, dt) { return }
         if idleBodyMoveTick(sim, skinner, dt) { return }
         if sleepBodyTick(sim, skinner, dt) { return }

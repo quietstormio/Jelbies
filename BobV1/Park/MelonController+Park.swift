@@ -50,6 +50,7 @@ extension MelonController {
             if actors.count == 1, !book.soloWired, let own = actors[0].brain { wireRoster(own, id: 0); book.soloWired = true }
             wireRoster(b, id: a.id)
             b.feature = v.signature
+            b.species = v.species ?? v.kind          // (the signature moves' guard: a park visitor does its species' own move now and then)
             JellyRoster.visitorSpecies[a.id] = v.species ?? v.kind          // (the voice of a visitor's body: AudioHub.voiceFile)
             b.personalityOverride = v.style.variety
             b.currentPose(a.sim)
@@ -136,6 +137,7 @@ extension MelonController {
             wireRoster(b, id: a.id)
             b.feature = c.feature
             b.pandaInk = c.panda
+            b.species = c.species
             b.personalityOverride = ParkStyle.balanced.variety
             b.currentPose(a.sim)
             a.reset(drop: 0, shift: true)

@@ -114,6 +114,8 @@ enum IdleKind: String, CaseIterable, Sendable {
     case goldenGleam   // Goldie: chest puffed, chin up, a bright gleam sweeps across the body and a sparkle "ting"
     case moonlitSway   // Stargazer: looks up, arms reach up, a slow dreamy standing sway while small stars twinkle round the head
     case antennaShake  // Matcha: a small tilt and wind-up, both antennas shiver fast and springy, the tips wobble and settle with an overshoot, a tiny happy shimmy
+    // wave 2 + Berry (the held-back specials, ready for release: BlobBrain+SigMoves2.swift)
+    case cosySnuggle, rosyBlush, sunsetGlow, tideSway, lagoonGlow, ribbonSwirl, mirrorShine, rubyGlow, zestyBounce, cloverLuck, sapphireGlow, daydreamFloat, pennyShine, berryBloom
     case candySwirl    // Sugar Cloud: one slow soft spin in place with a helix of tiny pastel sparkles spiralling round the body
     case roar          // a small crouch, rears up leaning a little forward, arms up like claws, a wide rawr with a bear thought bubble, a small shake, settles
 }
@@ -316,7 +318,7 @@ extension BlobBrain {
         switch idleState.kind {
         case .run, .stumble, .zoomies, .decorKick, .soccerKick, .tossBump: return .walking
         case .shake, .jacks, .slide, .scoot, .bounce, .tail, .flop, .skipHop, .hopscotch, .legSpin, .joy, .giggle, .startle, .flapHop, .tailThump, .hiccup, .dizzyWobble, .bellyDrum, .signatureFlourish, .tailWag, .tossHeader, .sing, .hula, .superSpring, .corkscrew, .oneLegSpin, .moonwalk, .backBounce, .headstand: return .playing
-        case .roar, .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: return .playing
+        case .roar, .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake, .cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom: return .playing
         case .trot: return .walking
         default: return .lookingAround
         }
@@ -330,6 +332,7 @@ extension BlobBrain {
         if sleepEnabled, runMoveDemo == nil, idleState.kind == nil, !held, attached, sleepWanted(), idleStart(.sleep, sim) { return true }
         if hmphMaybeStart(sim) { return true }
         if treat2MaybeStart(sim) { return true }          // (batch-2 treats: BlobBrain+Emotes2.swift; EmoteTreats.selfSchedule = false hands them to the treat slot)
+        if idleState.kind == nil, !held, attached, sigAutoMaybeStart(sim) { return true }          // every species' own signature move now and then (home + park: BlobBrain+SigMoves2.swift)
         if idleState.kind == nil, !held, attached, flapHopMaybeStart(sim) { return true }          // Lavender's flap-hop urge (its own 25...40 s clock, BlobBrain+FlapHop.swift)
         guard idleState.kind == nil, !held, attached else { return false }
         // (W2: a due urge does not wait out the cooldown of the special before it: measured at 13 solo dashes per 10 min in the okay room with the cooldown in the way)
@@ -393,7 +396,6 @@ extension BlobBrain {
         let cooling = kindCooling
         var w = IdleTable.treatWeights(idleMood).filter { !cooling.contains($0.kind) && !varietyPeerJustStarted($0.kind) }
         if canRoar, homeRoom, idleMood != .grumpy, !cooling.contains(.roar) { w.append((.roar, idleMood == .happy ? 0.45 : 0.25)) }          // (the bears' own, rare: a signature idle at home; nobody else ever has it in the pool)
-        if homeRoom, idleMood != .grumpy { for k in SigMoves.kinds(of: JellyRoster.species(species)) where !cooling.contains(k) { w.append((k, idleMood == .happy ? 0.45 : 0.25)) } }          // (the species' own signature move, rare, at home: BlobBrain+SigMoves.swift; nobody else ever has it in the pool)
         for i in w.indices { w[i].weight *= varietyScale(w[i].kind) }
         let total = w.reduce(0) { $0 + $1.weight }
         guard total > 0, idleNight < 0.6 else { idleState.treat = rand(8, 15); return false }
@@ -743,7 +745,7 @@ extension BlobBrain {
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag:
             return emoteBegin(kind, sim)
         case .roar: return roarBegin(sim)
-        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: return sigBegin(kind, sim)
+        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake, .cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom: return sigBegin(kind, sim)
         case .tossHeader: return tossHeaderStart(sim)
         case .tossBump: return tossBumpStart(sim, stand: here, dir: SIMD2(0, 1))
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn:
@@ -828,7 +830,7 @@ extension BlobBrain {
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag: runEmote(sim, skinner, dt)
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn: runEmote2(sim, skinner, dt)
         case .roar: runRoar(sim, skinner, dt)
-        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: runSig(sim, skinner, dt)
+        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake, .cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom: runSig(sim, skinner, dt)
         case .sing: runSing(sim, skinner, dt)
         case .hula: runHula(sim, skinner, dt)
         case .superSpring: runTrickHopTurn(sim, skinner, dt)

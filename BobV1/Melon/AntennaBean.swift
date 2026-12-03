@@ -315,7 +315,7 @@ extension Skinner {
         let idle = AntennaBean.idleAmp
         let ph = 2 * Float.pi * AntennaBean.idleHz[k] * m.clock
         let target = SIMD2<Float>(outA + idle * sinf(ph + Float(k) * 2.1), fwdA + idle * 0.8 * sinf(ph * 1.31 + 1.0 + Float(k) * 1.3))
-        let sub = 4, h = dt / Float(sub)
+        let sub = dt <= 1.0 / 55 ? 4 : max(4, Int((dt / 0.004).rounded(.up))), h = dt / Float(sub)          // (a fixed ~4 ms step: the same at 60 Hz as before, finer at 30 so it cannot alias)
         var L = m.lean[k], V = m.rate[k]
         for _ in 0..<sub {
             V += (-w * w * (L - target) - 2 * z * w * V) * h
