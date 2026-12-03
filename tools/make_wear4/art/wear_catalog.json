@@ -2487,27 +2487,6 @@
     "retro_round.json"
    ]
   },
-  "santa_hat": {
-   "title": "Santa hat",
-   "slot": "head",
-   "anchor": "head_top",
-   "anchor_rest": [
-    0.0,
-    1.3458,
-    0.0
-   ],
-   "tags": [
-    "sweet",
-    "cute"
-   ],
-   "price": 60,
-   "tris": 1332,
-   "verts": 682,
-   "files": [
-    "santa_hat.obj",
-    "santa_hat.json"
-   ]
-  },
   "shield_shades": {
    "title": "Shield shades",
    "slot": "face",
@@ -2695,6 +2674,48 @@
    "files": [
     "porkpie_camel.obj",
     "porkpie_camel.json"
+   ]
+  },
+  "md_cap": {
+   "title": "Maryland cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1302,
+   "verts": 947,
+   "files": [
+    "md_cap.obj",
+    "md_cap.json"
+   ]
+  },
+  "va_cap": {
+   "title": "Virginia cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1106,
+   "verts": 765,
+   "files": [
+    "va_cap.obj",
+    "va_cap.json"
    ]
   }
  },

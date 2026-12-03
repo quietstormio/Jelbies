@@ -14,11 +14,11 @@ final class Pack2FitTests: XCTestCase {
     /// Batch 1 of the redesign (wear-pack2-b1): four new unlisted pilots, Bob only.
     let cap = WearLook.capBaker, aviators = WearLook.aviatorsGold, watch = WearLook.watchSport, slides = WearLook.clogsComfy, hp = WearLook.headphonesStudio
 
-    /// Batch B (wear-pack2-b1): glasses, Santa hat, Valentine's pieces.
-    let batchB: [WearLook] = [.retroRound, .shieldShades, .catPastel, .pixelShades, .santaHat, .heartGloss, .heartBoppers, .heartBracelet]
+    /// Batch B (wear-pack2-b1): glasses, Valentine's pieces.
+    let batchB: [WearLook] = [.retroRound, .shieldShades, .catPastel, .pixelShades, .heartGloss, .heartBoppers, .heartBracelet]
     func testBatchBPilots() {
         let want: [(WearLook, WearSlot, [WearTag], Int)] = [(.retroRound, .face, [.cool, .cute], 55), (.shieldShades, .face, [.sporty, .cool], 70), (.catPastel, .face, [.cool, .cute], 65),
-            (.pixelShades, .face, [.cool, .sporty], 50), (.santaHat, .head, [.sweet, .cute], 60), (.heartGloss, .face, [.cute, .sweet], 55), (.heartBoppers, .head, [.cute, .sweet], 50), (.heartBracelet, .hands, [.sweet, .sparkly], 45)]
+            (.pixelShades, .face, [.cool, .sporty], 50), (.heartGloss, .face, [.cute, .sweet], 55), (.heartBoppers, .head, [.cute, .sweet], 50), (.heartBracelet, .hands, [.sweet, .sparkly], 45)]
         for (l, slot, tags, price) in want {
             XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")
             XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == l }, "\(l) is not in the shop")
@@ -39,6 +39,17 @@ final class Pack2FitTests: XCTestCase {
             XCTAssertNotNil(WearMeshes.prepare(l, body: WearBody.shared), "\(l) has art")
             XCTAssertLessThanOrEqual(l.row.triangles, 1500, "\(l) triangle budget")
             XCTAssertEqual(l.slot, .head); XCTAssertEqual(l.tags, tags); XCTAssertEqual(l.row.price, price)
+        }
+    }
+
+    /// Batch D (wear-pack2-b1): state caps.
+    func testBatchDStateCaps() {
+        for (l, price) in [(WearLook.mdCap, 65), (.vaCap, 65)] {
+            XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")
+            XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == l }, "\(l) is not in the shop")
+            XCTAssertNotNil(WearMeshes.prepare(l, body: WearBody.shared), "\(l) has art")
+            XCTAssertLessThanOrEqual(l.row.triangles, 1500, "\(l) triangle budget")
+            XCTAssertEqual(l.slot, .head); XCTAssertEqual(l.tags, [.cool, .sporty]); XCTAssertEqual(l.row.price, price)
         }
     }
 

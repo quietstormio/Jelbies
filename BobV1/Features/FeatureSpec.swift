@@ -74,7 +74,7 @@ extension FeatureSpec {
     /// grow through it, the wings tuck down); open and perching pieces like the sweatband; glasses, vests and bags need no change.
     static let aliases: [String: String] = [
         "headphones_studio": "headphones", "retro_round": "sunglasses_star", "shield_shades": "sunglasses_star", "cat_pastel": "sunglasses_star", "pixel_shades": "sunglasses_star", "heart_gloss": "sunglasses_star",
-        "santa_hat": "pirate_hat", "bucket_navy": "pirate_hat", "snapback_dc": "pirate_hat", "porkpie_camel": "pirate_hat", "beanie_chunky": "pirate_hat", "boater_straw": "pirate_hat", "bowler_hat": "pirate_hat", "beanie_earflap": "pirate_hat", "laurel_gold": "sweatband",
+        "bucket_navy": "pirate_hat", "md_cap": "pirate_hat", "va_cap": "pirate_hat", "snapback_dc": "pirate_hat", "porkpie_camel": "pirate_hat", "beanie_chunky": "pirate_hat", "boater_straw": "pirate_hat", "bowler_hat": "pirate_hat", "beanie_earflap": "pirate_hat", "laurel_gold": "sweatband",
         "heart_boppers": "cat_ears", "viking_hat": "pirate_hat", "beanie_cable": "pirate_hat", "visor_tennis": "sweatband",
         "wayfarer_black": "sunglasses_star", "wayfarer_tortoise": "sunglasses_star", "cat_eye_shades": "sunglasses_star",
         "vest_puffer": "bib_sky", "cardigan_cable": "bib_sky", "bag_crossbody": "bib_sky",

@@ -188,7 +188,7 @@ def headphones_studio(**k):
                 desc='Premium over-ear headphones: a thin silver steel band over the crown with a soft pink knit mesh canopy slung just under it (lower, wider), large silver rounded-rectangle cups (taller than wide) at y 0.90 on the head sides with pink pillow cushions, telescoping stems at the cup tops and a small crown knob on the right cup. Clear of the eyes, brows and mouth.')
 
 
-# ============================ BATCH B (2026-12-02): glasses, Santa hat, heart pieces ================
+# ============================ BATCH B (2026-12-02): glasses and heart pieces ================
 from items2_other import heart_poly
 from items2_head import thick_sheet, hdir
 from items5 import lens_part, bridge_arc as _bridge_arc, circle_poly, tortoise
@@ -323,76 +323,6 @@ def pixel_shades(**k):
     _check_mouth('pixel')
     return dict(anchor='face', slot='face', tags=['cool', 'sporty'], price=50, title='Pixel shades', batch=5,
                 desc='Chunky black pixel-step sunglasses in the thumbs-up meme style: each lens is a thick stair-stepped block (two stepped bottom corners), square bridge block, little raised white pixel glints, and flat wide temples wrapping back along the head. Bottom y>=0.75.')
-
-# ---------- 5. SANTA HAT
-RED_V = hx('#C4202E'); RED_HI = hx('#E5414D'); RED_LO = hx('#8E1521'); FUR = hx('#FBF8F2'); FUR_LO = hx('#DCD6CE')
-DBG = False
-def santa_hat(flop=1.0, **k):
-    reset(); segs = 22
-    # a wide slouchy velvet body: the hem rides a tilted band (front over the brow, lower at the back), the body swells well past the skull and gets gentle fabric folds near the hem
-    y0 = lambda phi: 0.985 + 0.060 * math.sin(phi)
-    def fold(base, amp, n=9, ph=0.0):
-        return lambda phi: base + amp * math.sin(n * phi + ph)
-    rows = [('a', 0.020, fold(0.030, 0.010)), ('a', 0.060, fold(0.062, 0.012, 9, 0.5)), ('a', 0.110, fold(0.086, 0.009, 7, 1.0))]
-    for f, o in ((0.0, fold(0.098, 0.007, 7, 1.0)), (0.30, 0.106), (0.60, 0.104), (0.85, 0.092)):
-        rows.append(('k', f, o))
-    rows.append(('pole', 0, 0.075))
-    def col(p, n):
-        wr = 0.5 + 0.5 * math.sin(26 * math.atan2(p[2], p[0]) + 9 * p[1])
-        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.85), 0.25 + 0.60 * max(0.0, n[1] * 0.6 + n[2] * 0.4))
-        return mix(base, deep(RED_V, 0.35), 0.18 * wr * max(0.0, 1.0 - (p[1] - 1.0) / 0.25))
-    shell('velvet', segs, y0, rows, col)
-    # thick fluffy fur brim: a chunky lumpy torus sunk into the skin, 2-3x the old tube, bumpy cross-section so it reads as fur
-    nb = 30; Kp = 8
-    def brimfn(phi):
-        yc = y0(phi) + 0.036
-        e = B.egg_point(yc, phi); en = egg_n(e); hd = hdir(e)
-        lump = 1.0 + 0.10 * math.sin(11 * phi) + 0.06 * math.sin(23 * phi + 1.0)
-        r = 0.082 * lump; ry = 0.074 * lump
-        o = 0.05
-        for _ in range(12):
-            cc = e + en * o
-            sd = float(B.sdf_pts(np.array([cc]))[0]); tgt = -0.20 * ry
-            o -= (sd - tgt) * 0.9
-        c = e + en * o
-        out = []
-        for kk in range(Kp):
-            th = 2 * math.pi * kk / Kp
-            bump = 1.0 + 0.07 * math.sin(3 * th + 5 * phi)
-            out.append(c + hd * (r * bump * math.cos(th)) + np.array([0, ry * bump * math.sin(th), 0]))
-        return out
-    torus('brim', nb, brimfn, lambda p, n: mix(deep(FUR_LO, 0.06), FUR, 0.45 + 0.55 * max(0.0, n[1] * 0.7 + 0.3)), sharp=80)
-    # the classic cone: a tube swept along a smooth spine that rises straight up, bends over through ~170 degrees at the top and droops down past the brim line; radius tapers steadily to a narrow tip
-    s = flop
-    ctrl = [np.array(q, float) for q in ((0.0, TOP - 0.12, -0.030), (0.0, TOP + 0.08, -0.035), (0.0, TOP + 0.25, -0.040), (0.0, TOP + 0.39, -0.040),
-                                       (s * 0.065, TOP + 0.51, -0.035), (s * 0.20, TOP + 0.575, -0.025), (s * 0.350, TOP + 0.525, -0.010), (s * 0.455, TOP + 0.40, 0.0),
-                                       (s * 0.520, TOP + 0.24, 0.010), (s * 0.565, TOP + 0.06, 0.015), (s * 0.600, TOP - 0.10, 0.020), (s * 0.620, TOP - 0.22, 0.025))]
-    def catmull(P, per=12):
-        P = [P[0]] + P + [P[-1]]; out = []
-        for i in range(1, len(P) - 2):
-            p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
-            for u in np.linspace(0, 1, per, endpoint=False):
-                out.append(0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3))
-        out.append(P[-2]); return out
-    dense = catmull(ctrl, 14)
-    cum = [0.0]
-    for i in range(1, len(dense)): cum.append(cum[-1] + float(np.linalg.norm(dense[i] - dense[i - 1])))
-    Ls = np.linspace(0, cum[-1], 19)
-    path = [np.array([float(np.interp(l, cum, [q[c] for q in dense])) for c in range(3)]) for l in Ls]
-    def rfn(t): return 0.235 * (1 - t) ** 0.95 + 0.040
-    def ccol(p, n):
-        wr = 0.5 + 0.5 * math.sin(40 * p[1] + 18 * p[0])
-        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1] * 0.5 + n[0] * s * 0.3 + 0.2))
-        return mix(base, deep(RED_V, 0.32), 0.14 * wr)
-    tube_curve('cone', path, 0.235, 9, ccol, cap=True, radfn=rfn)
-    # big smooth fluffy pom sitting exactly on the tip, hanging beside the head
-    tip = path[-1] + np.array([s * 0.004, -0.085, 0.0])
-    PR = 0.108
-    prof = [(0.0, -PR)] + [(PR * math.cos(a) * (1 + 0.035 * math.sin(7 * a)), PR * math.sin(a)) for a in np.linspace(-math.pi / 2 + 0.28, math.pi / 2 - 0.28, 7)] + [(0.0, PR)]
-    lathe_y('pom', prof, 16, lambda p, n: mix(deep(FUR_LO, 0.05), FUR, 0.5 + 0.5 * n[1]), centre=tuple(tip), sharp=85)
-    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('cone', 'pom', 'brim'))
-    return dict(anchor='head_top', slot='head', tags=['sweet', 'cute'], price=60, title='Santa hat', batch=5, fit_shift=round(sh, 4),
-                desc='Cosy slouchy Santa hat: a wide red velvet body over the whole top of the head with soft folds near the hem, a thick lumpy white fur brim sunk snug into the skin all round (front edge clear of the brows), and a wide velvet cone that folds over and droops down one side ending in a big fluffy fur pom hanging by the side of the head.')
 
 # ---------- 6. HEART SHADES (glossy)
 def heart_gloss(**k):
@@ -777,7 +707,126 @@ def beanie_earflap(main=hx('#E8DCC4'), flap=hx('#B5573A'), **k):
     return dict(anchor='head_top', slot='head', tags=['cute', 'sweet'], price=65, title='Ear-flap beanie', batch=5, fit_shift=round(sh, 4),
                 desc='Cosy oatmeal knit beanie with a fair-isle stripe band, a small terracotta pom, and thick terracotta ear flaps hugging each side of the head down to ear height, each with a short tie and a tiny pom. Brow edge ~1.04, above the brows.')
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'santa_hat', 'heart_gloss', 'heart_boppers', 'heart_bracelet', 'bucket_navy', 'snapback_dc', 'porkpie_camel', 'beanie_chunky', 'boater_straw', 'bowler_hat', 'laurel_gold', 'beanie_earflap')
+
+# ============================ BATCH D (2026-12-02): state caps ===========================================
+def _cap_core(crown_col, btn_col, top_col, under_col, segs=26, yaw_brim=0.0):
+    """A structured six-panel cap worn forwards (like the DC snapback, unrotated). Returns y0."""
+    y0 = lambda phi: 1.000 + 0.055 * math.sin(phi)
+    def seam(base):
+        def f(phi):
+            d = (phi * 180 / math.pi) % 60.0
+            return base - (0.007 if (d < 1.2 or d > 58.8) else 0.0)
+        return f
+    rows = [('a', 0.012, 0.010), ('a', -0.002, 0.030), ('a', 0.016, 0.042), ('a', 0.060, 0.046)]
+    for f, o in ((0.0, 0.049), (0.25, 0.052), (0.5, 0.052), (0.72, 0.049), (0.9, 0.043)): rows.append(('k', f, seam(o)))
+    rows.append(('pole', 0, 0.036))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); d = (ph * 180 / math.pi) % 60.0
+        return crown_col(p, n, ph, (d < 1.6 or d > 58.4))
+    shell('crown', segs, y0, rows, col)
+    ico_part('button', (0, TOP + 0.040, 0), (0.034, 0.026, 0.034), btn_col, sub=2)
+    yb = 1.088; droop = 0.075; A = 0.285; D = 0.215; d0 = 0.080
+    prof = [(0.0, 0.012), (0.5, 0.013), (0.88, 0.012), (1.0, 0.007), (1.0, -0.007), (0.88, -0.012), (0.5, -0.013), (0.0, -0.012)]
+    ac = float(B.halfWidth((yb - B.lift) / B.bodyH)); cc = float(B.halfDepth((yb - B.lift) / B.bodyH))
+    def vp(i, j):
+        s_, h = prof[j]; t = 2 * math.pi * i / 20
+        x = A * s_ * math.cos(t); dd = d0 + D * s_ * math.sin(t)
+        zf = cc * math.sqrt(max(0, 1 - min(1, (x / ac)) ** 2)) + 0.030
+        return np.array([x, yb + h - math.sin(droop) * dd - 0.55 * x * x, zf + math.cos(droop) * dd])
+    grid_surface('visor', vp, 20, len(prof), lambda p, n: top_col(p, n) if n[1] > -0.5 else under_col, hint=lambda p: (p - np.array([0, yb - 0.02, 0.5])))
+    return y0
+
+def _panel_surf(phc_deg, yc=1.178, R=0.34):
+    phc = math.radians(phc_deg)
+    def surf(px, py, off):
+        e = B.egg_point(yc + py, phc - px / R); return e + egg_n(e) * off
+    return surf
+
+def _sweep_path(name, path2d, surf, ht, hv, off, colr):
+    pts = [surf(px, py, off) for px, py in path2d]
+    I5.sweep(name, pts, lambda p: egg_n(p), hv, ht, colr, e=3.0, sides=6, cap=True)
+
+def _side_frame(phi_deg, ys):
+    """Frame on the side of the cap crown: (centre on the surface, x along the surface toward the FRONT of the head, y up, outward normal)."""
+    e = B.egg_point(ys, math.radians(phi_deg)); nn = egg_n(e); xx, yy, n2 = axes(nn)
+    if float(np.dot(xx, np.array([0, 0, 1.0]))) < 0: xx = -xx
+    return e + nn * 0.046, xx, yy, n2
+
+# ---------- D1. MARYLAND CAP: a clean charcoal cap with raised gold MD and the flag only as subtle accents
+def md_cap(**k):
+    reset()
+    CHAR = hx('#2B2B31'); CHAR_HI = hx('#3B3B44'); GOLDM = hx('#E6B422'); REDM = hx('#C8102E'); WHT = hx('#F6F2E8'); BLK = hx('#16161A')
+    def crown(p, n, ph, seam_):
+        return _shade(mix(CHAR, CHAR_HI, 0.6) if seam_ else CHAR, n, 0.10, 0.20)
+    _cap_core(crown, GOLDM, lambda p, n: _shade(CHAR, n, 0.08, 0.14), deep(GOLDM, 0.10), segs=26)
+    # raised gold block letters MD on the front panel, over a flag-red outline
+    surf = _panel_surf(90.0)
+    h2 = 0.056; w = 0.046
+    m_path = [(-0.150, -h2), (-0.150, h2), (-0.105, -0.002), (-0.060, h2), (-0.060, -h2)]
+    Dx = 0.020
+    d_path = [(Dx, -h2), (Dx, 0.0), (Dx, h2)] + [(Dx + 0.062 * math.sin(t), h2 * math.cos(t)) for t in np.linspace(0.30, math.pi - 0.30, 6)] + [(Dx, -h2)]
+    gl = lambda p, n: mix(deep(GOLDM, 0.12), tint(GOLDM, 0.25), 0.4 + 0.5 * max(0.0, n[1] * 0.5 + n[2] * 0.5))
+    for nm, path in (('M', m_path), ('D', d_path)):
+        _sweep_path(nm + 'r', path, surf, 0.026, 0.008, 0.043, REDM)
+        _sweep_path(nm + 'g', path, surf, 0.017, 0.014, 0.046, gl)
+    # accent 1: a small quartered Maryland-flag patch on the side (Calvert black and gold, Crossland red and white)
+    c, xx, yy, n2 = _side_frame(22.0, 1.155)
+    def put(poly, thick, off, colr, name):
+        slab_part(name, poly, thick, colr, lambda px, py, pz: tuple(c + xx * px + yy * py + n2 * (pz + off)), cuts=0, sharp=40)
+    def sq(x0, y0_, x1, y1): return [(x0, y0_), (x1, y0_), (x1, y1), (x0, y1)]
+    q = 0.056; g = 0.003
+    qs = {'tl': (-q - g, g, -g, q + g), 'tr': (g, g, q + g, q + g), 'bl': (-q - g, -q - g, -g, -g), 'br': (g, -q - g, q + g, -g)}
+    put(sq(-q - 0.008, -q - 0.008, q + 0.008, q + 0.008), 0.006, 0.0, WHT, 'frame')
+    put(sq(*qs['tl']), 0.008, 0.004, BLK, 'q1'); put(sq(*qs['tr']), 0.008, 0.004, WHT, 'q2')
+    put(sq(*qs['bl']), 0.008, 0.004, REDM, 'q3'); put(sq(*qs['br']), 0.008, 0.004, GOLDM, 'q4')
+    for bi, bx in enumerate((-0.049, -0.027, -0.005)):            # gold paly bars on the black quarter
+        put(sq(bx, 0.010, bx + 0.012, 0.050), 0.005, 0.012, GOLDM, 'bar%d' % bi)
+    cx, cy = 0.0 + 0.030, 0.030                                    # red cross on the white quarter
+    put(sq(cx - 0.024, cy - 0.006, cx + 0.024, cy + 0.006), 0.005, 0.012, REDM, 'xa'); put(sq(cx - 0.006, cy - 0.024, cx + 0.006, cy + 0.024), 0.005, 0.012, REDM, 'xb')
+    cx, cy = -0.030, -0.030                                        # white cross on the red quarter
+    put(sq(cx - 0.024, cy - 0.006, cx + 0.024, cy + 0.006), 0.005, 0.012, WHT, 'xc'); put(sq(cx - 0.006, cy - 0.024, cx + 0.006, cy + 0.024), 0.005, 0.012, WHT, 'xd')
+    for bi, bx in enumerate((0.012, 0.026, 0.040)):                # black bars on the gold quarter
+        put(sq(bx, -0.050, bx + 0.008, -0.010), 0.005, 0.012, BLK, 'kb%d' % bi)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('visor',))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=65, title='Maryland cap', batch=5, fit_shift=round(sh, 4),
+                desc='Structured charcoal six-panel cap worn forwards: a gold button, raised gold block letters MD on a red outline on the front panel, a gold-edged red under-brim, and the Maryland flag used only as a small quartered patch on the side (black and gold paly, red and white bottony crosses). Plain letters and the public-domain flag pattern only, no team logo.')
+
+# ---------- D2. VIRGINIA CAP: royal blue with raised VA and a red cardinal patch
+def va_cap(**k):
+    reset()
+    ROY = hx('#1D3F94'); ROY_HI = hx('#2F5BB8'); NAVY2 = hx('#12295F'); WHT = hx('#F6F2E8'); CARD = hx('#D2202C'); CARD_LO = hx('#9E1520'); BEAK = hx('#F29A2E')
+    def crown(p, n, ph, seam_):
+        return _shade(mix(ROY, ROY_HI, 0.6) if seam_ else ROY, n, 0.10, 0.20)
+    _cap_core(crown, WHT, lambda p, n: _shade(NAVY2, n, 0.08, 0.14), deep(WHT, 0.08), segs=26)
+    surf = _panel_surf(90.0)
+    h2 = 0.056
+    v_path = [(-0.115, h2), (-0.058, -h2), (-0.001, h2)]
+    Ax = 0.062
+    a_path = [(Ax - 0.058, -h2), (Ax, h2), (Ax + 0.058, -h2)]
+    a_bar = [(Ax - 0.030, -0.018), (Ax + 0.030, -0.018)]
+    wl = lambda p, n: mix(deep(WHT, 0.08), WHT, 0.5 + 0.5 * max(0.0, n[1] * 0.5 + n[2] * 0.5))
+    for nm, path in (('V', v_path), ('A', a_path), ('Ab', a_bar)):
+        _sweep_path(nm + 'o', path, surf, 0.027, 0.008, 0.043, NAVY2)
+        _sweep_path(nm + 'w', path, surf, 0.018, 0.014, 0.046, wl)
+    # red cardinal on a cream patch on the side (the bird faces the front of the head)
+    c, xx, yy, n2 = _side_frame(22.0, 1.158)
+    def put(poly, thick, off, colr, name):
+        slab_part(name, poly, thick, colr, lambda px, py, pz: tuple(c + xx * px + yy * py + n2 * (pz + off)), cuts=0, sharp=40)
+    patch = lib.poly_pts_rounded([(-0.075, -0.062), (0.075, -0.062), (0.075, 0.062), (-0.075, 0.062)], 0.020, arc=1)
+    put(patch, 0.007, 0.0, WHT, 'patch')
+    def ell(cx, cy, rx, ry, n=10): return [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    put(ell(-0.004, -0.010, 0.040, 0.030), 0.008, 0.007, CARD, 'body')
+    put(ell(0.034, 0.024, 0.024, 0.024, 8), 0.008, 0.007, CARD, 'head')
+    put([(0.016, 0.040), (0.040, 0.046), (0.000, 0.080)], 0.008, 0.007, CARD, 'crest')
+    put([(-0.030, -0.004), (-0.030, -0.026), (-0.076, -0.050), (-0.070, -0.034)], 0.008, 0.007, CARD_LO, 'tail')
+    put([(0.054, 0.034), (0.054, 0.018), (0.076, 0.026)], 0.009, 0.007, BEAK, 'beak')
+    put(ell(0.040, 0.030, 0.0065, 0.0065, 6), 0.010, 0.007, hx('#1A1A1A'), 'eye')
+    put([(-0.012, -0.036), (0.004, -0.036), (0.004, -0.048), (-0.012, -0.048)], 0.006, 0.007, hx('#6B4A2B'), 'leg')
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('visor',))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=65, title='Virginia cap', batch=5, fit_shift=round(sh, 4),
+                desc='Structured royal-blue six-panel cap worn forwards: a white button, raised white block letters VA on a navy outline on the front panel, and a red cardinal (the state bird) on a cream side patch. Plain letters and a bird only, no seal or team logo.')
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'heart_gloss', 'heart_boppers', 'heart_bracelet', 'bucket_navy', 'snapback_dc', 'porkpie_camel', 'beanie_chunky', 'boater_straw', 'bowler_hat', 'laurel_gold', 'beanie_earflap', 'md_cap', 'va_cap')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
@@ -788,7 +837,6 @@ REG = [
     ('shield_shades', shield_shades, dict(), I5.FA),
     ('cat_pastel', cat_pastel, dict(), I5.FA),
     ('pixel_shades', pixel_shades, dict(), I5.FA),
-    ('santa_hat', santa_hat, dict(), (0.0, TOP, 0.0)),
     ('heart_gloss', heart_gloss, dict(), I5.FA),
     ('heart_boppers', heart_boppers, dict(), (0.0, TOP, 0.0)),
     ('heart_bracelet', heart_bracelet, dict(), tuple(float(v) for v in B_)),
@@ -800,5 +848,7 @@ REG = [
     ('bowler_hat', bowler_hat, dict(), (0.0, TOP, 0.0)),
     ('laurel_gold', laurel_gold, dict(), (0.0, TOP, 0.0)),
     ('beanie_earflap', beanie_earflap, dict(), (0.0, TOP, 0.0)),
+    ('md_cap', md_cap, dict(), (0.0, TOP, 0.0)),
+    ('va_cap', va_cap, dict(), (0.0, TOP, 0.0)),
 ]
 VARIANTS = []
