@@ -54,10 +54,8 @@ extension GameCare {
                         b.commandBestHug(inPlace: true); return
         }
         if focus.phase == .roaming, !bath.active, !tripActive {
-            FocusHint.suppressed = true          // (the close-up's first-visits hint stays off for a Bond that brings him to the front)
             beginFocus(ids: [id])
             if focus.phase == .approaching { bondRun = BondRunState(slot: id); return }
-            FocusHint.suppressed = false
         }
         b.commandBestHug(inPlace: false)
     }
@@ -68,7 +66,6 @@ extension GameCare {
 
     /// The run's per-step work: wait for the close-up, settle, hug, then let him go (the close-up's own release). Anything that ends the close-up on the way ends the run.
     private func tickBondRun(dt: Float) {
-        defer { FocusHint.suppressed = bondRun != nil }
         guard var r = bondRun else { return }
         r.t += dt
         guard let b = brainFor(r.slot), r.t < 40 else { bondRun = nil; if focus.phase == .focused || focus.phase == .approaching { release() }; return }

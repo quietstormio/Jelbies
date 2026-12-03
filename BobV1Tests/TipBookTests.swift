@@ -127,18 +127,22 @@ final class TipBookTests: XCTestCase {
         XCTAssertTrue(d.bool(forKey: TipBook.key("park")), "shown again after the cover, then walked away from: answered as ever")
     }
 
-    func testTheCuddleCardIsTheOneCardOfTheCloseUp() {
+    func testTheCuddleCardIsGoneAndNeverQueuedInTheCloseUp() {
         let (b, d, done) = make(); defer { done() }
         var ctx = TipContext(); ctx.focus = true
         b.context = { ctx }
+        d.set(true, forKey: TipBook.key("cuddle"))          // an old save that still has the flag loads fine
+        XCTAssertNil(TipBook.card("cuddle"))
+        XCTAssertFalse(TipBook.ids.contains("cuddle"))
+        XCTAssertFalse(TipBook.cards.contains { $0.id == "cuddle" })
+        d.removeObject(forKey: TipBook.key("cuddle"))
         b.screenOpened("cuddle"); b.screenOpened("feed")
-        b.request("feed"); b.request("cuddle"); b.tick()
-        XCTAssertEqual(b.current, "cuddle", "the close-up holds every other card but this one")
-        XCTAssertTrue(d.bool(forKey: TipBook.key("cuddle")))
-        b.dismiss(); t0 += 10
-        ctx.focus = false; b.request("cuddle"); b.tick()
-        XCTAssertEqual(b.current, "feed", "never again after Got it; outside the close-up it is held")
-        XCTAssertTrue(TipBook.ids.contains("cuddle"), "Show tips again resets it with the rest")
+        b.request("cuddle"); b.tick(); t0 += 10; b.tick()          // what the close-up used to ask for
+        XCTAssertTrue(b.queue.isEmpty, "never queued")
+        XCTAssertNil(b.current, "nothing shows in the close-up")
+        XCTAssertFalse(d.bool(forKey: TipBook.key("cuddle")))
+        b.request("feed"); b.tick()
+        XCTAssertNil(b.current, "every other card is still held in the close-up")
     }
 
     func testNoCardIsOfferedWhileACoverIsUp() {

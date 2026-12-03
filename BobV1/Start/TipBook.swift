@@ -30,10 +30,10 @@ struct TipContext: Equatable {
     var focus = false           // the close-up
     var nightSkip = false
     var arranging = false       // decor arrange mode
-    var walkthrough = false     // the home walkthrough (Tutorial) is up: only the cuddle card checks it (its old pill was skipped then too)
+    var walkthrough = false     // the home walkthrough (Tutorial) is up
     var settings = false        // Settings, Photo mode, a "?" sheet, any system sheet we know of
-    /// The cuddle card is the one card that belongs to the close-up (and waits for a Bond hug to end); every other card is held there.
-    func blocked(for id: String) -> Bool { id == "cuddle" ? (!focus || FocusHint.suppressed || walkthrough || tour || introHold || race || show || volley || raceWait || meal || cutscene || nightSkip || arranging || settings) : blocked }
+    /// Every card is held in the close-up (there is no close-up card).
+    func blocked(for id: String) -> Bool { blocked }
     var blocked: Bool { tour || introHold || race || show || volley || raceWait || meal || cutscene || focus || nightSkip || arranging || settings }
 }
 
@@ -49,7 +49,7 @@ final class TipBook {
     static let gap: TimeInterval = 1.5
 
     nonisolated static func key(_ id: String) -> String { "Jelbies.tip.\(id).v1" }
-    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "cuddle", "styles"]
+    nonisolated static let ids = ["feed", "clean", "tricks", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
@@ -69,7 +69,6 @@ final class TipBook {
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Tap as the ring closes to hit the ball. Tap ? to learn more."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows each one."),
-        TipCard(id: "cuddle", symbol: "heart.fill", title: "Cuddles", body: "Rub to pet. Double tap and hold to lift. Flick to throw."),
         TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
@@ -225,7 +224,7 @@ final class TipBook {
         current = id
     }
 
-    /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays; the cuddle card is one of the cards and comes back.
+    /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays.
     func resetFlags() {
         for k in Self.allKeys { defaults.removeObject(forKey: k) }
         queue.removeAll(); current = nil; cardFrame = .zero; lastEnd = nil
