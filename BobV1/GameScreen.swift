@@ -208,7 +208,7 @@ struct GameScreen: View {
                     }
                     Spacer()
                     if focus.showsDock {
-                        FocusHint(interacted: { model.touch.contact || model.care.voice.mode.phase != .idle })                       // no tabs: the gesture decides; a first-time hint that fades after 4 s
+                        FocusHint()
                             .padding(.bottom, 18)
                             .transition(.opacity)
                     }
@@ -2065,14 +2065,9 @@ struct CancelPill: View {
     }
 }
 
-/// The first-time cuddle tip: a regular tip card ("cuddle", Start/TipBook.swift), asked for when the close-up opens; shown once, gone for good after Got it. (It used to be a pill on the message bar.)
+/// An empty 0 x 0 spacer in the close-up's bottom stack (it held the first-time cuddle tip, now removed; the owner learns cuddling in the walkthrough). Kept so the dock's layout is unchanged.
 struct FocusHint: View {
-    /// The VoiceOver wording names the pet / pat / toss rotor actions; flip to true when they exist (Accessibility part B).
-    static var petActionsInRotor = false
-    /// True while a Bond is coming to the front in the close-up (GameCare+BestHug.swift): the card waits.
-    nonisolated(unsafe) static var suppressed = false
-    var interacted: () -> Bool = { false }
-    var body: some View { TipAnchor("cuddle", delay: 0.8) }
+    var body: some View { Color.clear.frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true) }
 }
 
 /// An icon button inside a shared glass capsule (no disc of its own): 44 pt wide x 44 pt tall hit target.

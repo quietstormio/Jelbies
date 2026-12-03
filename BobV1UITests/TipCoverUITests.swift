@@ -41,28 +41,4 @@ final class TipCoverUITests: XCTestCase {
         sleep(2)
         shot("powerup_4_card_back_after_lift")
     }
-
-    /// The cuddle card: the first close-up shows it, Got it ends it for good, the next close-up (a second launch, same saved flags) has none.
-    func testCuddleCardShowsOnceInTheCloseUp() {
-        let app = XCUIApplication()
-        app.launchArguments += base + ["-BlobNoWander", "1", "-FocusGroupDemo", "1"]
-        app.launch()
-        let card = app.otherElements["tip-cuddle"]
-        let ok = card.waitForExistence(timeout: 420)
-        sleep(2)
-        shot("cuddle_1_first_open")
-        XCTAssertTrue(ok, "first close-up: the card")
-        app.buttons["tip-got-it"].tap()
-        sleep(2)
-        shot("cuddle_2_after_got_it")
-        XCTAssertFalse(card.exists)
-        app.terminate()
-        let again = XCUIApplication()
-        again.launchArguments += ["-MainMenu", "0", "-BlobNoWander", "1", "-FocusGroupDemo", "1"]
-        again.launch()
-        XCTAssertTrue(again.buttons["focus-release"].waitForExistence(timeout: 420), "second close-up")
-        sleep(10)
-        shot("cuddle_3_second_open")
-        XCTAssertFalse(again.otherElements["tip-cuddle"].exists, "second close-up: no card")
-    }
 }
