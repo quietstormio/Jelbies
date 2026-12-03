@@ -58,9 +58,9 @@ extension BlobBrain {
             idleState.phase = 1; idleState.phaseT = 0
         }
         gaitPose(sway: 0.04, bob: 0, rock: 0.2)
-        armWalkWant = 0
-        runAir = 0
         let t = idleState.phaseT
+        armWalkWant = (t > RoarTuning.crouch * 0.6 && t < RoarTuning.settleEnd + 0.1) ? 1 : 0          // (the arm layer only draws the stubby arms while something asks for them; the direction below does the claws)
+        runAir = 0
         let T = RoarTuning.self
         // crouch (0 ... crouch), then the rear (crouch ... rear), the peak, the settle
         let down = smooth01(t / T.crouch) * (1 - smooth01((t - T.crouch) / 0.25))

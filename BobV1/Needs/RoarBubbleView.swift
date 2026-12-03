@@ -20,6 +20,8 @@ struct RoarBubbleView: View {
     let care: GameCare
     /// The jellies whose roar this view shows (slot ids): the room's, or [0] on the Jelly Spring's stage.
     var ids: [Int]
+    /// The Jelly Spring's stage has no room above his head (the title and the page dots): the cloud floats beside it instead.
+    var beside = false
     var hub: RoarBubbleHub = .shared
 
     @State private var live = false
@@ -57,7 +59,7 @@ struct RoarBubbleView: View {
         guard let head = ThoughtBubbleView.project(care.bubbleHead(id) + SIMD3(0, 0.1, 0), size: size, focus: care.focus.blend) else { return }
         let R = Self.radius
         let bob = CGFloat(sin(now.timeIntervalSinceReferenceDate * 2 * .pi / 0.8 + Double(id))) * 3          // (a quick little bob: he is roaring)
-        let c = CGPoint(x: head.x + 8, y: head.y - R - 34 + bob)
+        let c = beside ? CGPoint(x: head.x + 138, y: head.y + 10 + bob) : CGPoint(x: head.x + 8, y: head.y - R - 34 + bob)
         let leave = Double(RoarTuning.bubbleEnd - RoarTuning.bubbleStart)
         let pop = CGFloat(max(0, 1 - exp(-7 * age) * cos(14 * age)))          // springy pop in
         let out = CGFloat(max(0, 1 - pow(max(0, (age - (leave - 0.2)) / 0.2), 2)))          // quick shrink at the end
