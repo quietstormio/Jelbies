@@ -249,6 +249,7 @@ extension BlobBrain {
 
     /// The plain tail wag's sway rate (Hz): the body roll and the tail swing share it (BlobBrain+TailPlay.swift).
     static let tailSwayHz: Float = 1.6
+    static let wagHipYaw: Float = 0.05, wagHipRoll: Float = 0.02
 
     private func runSignature(_ skinner: Skinner, _ t: Float, _ dt: Float) {
         let a = amplitude
@@ -274,7 +275,11 @@ extension BlobBrain {
         switch kind {
         case .tail:
             tailPlay.lift = (idleState.kind == .tailWag ? 28 : 9) * env          // the wag itself is in tailPlayTick (wagDeg x env)
-            // (the plain tail wag: the body just stands; only the tail moves, in tailPlayTick)
+            if idleState.kind == .tailWag {          // the hips sway a few degrees against the tail (feet stay planted): yaw 2.9 deg + a hint of roll, same phase as the wag at the root
+                let w = skinner.tailMotion.wagPhase - 0.15
+                twist = -Self.wagHipYaw * env * sinf(w) * a
+                roll += -Self.wagHipRoll * env * sinf(w) * a
+            }
         case .wings:
             // a quick flutter that swells three times
             let swell = 0.45 + 0.55 * powf(sinf(.pi * 1.25 * t), 2)
