@@ -147,6 +147,8 @@ nonisolated enum JellyCandidates {
         case JellyRoster.pandaID: return [70, 80, 35, 40, 55]
         case JellyRoster.opalID: return [72, 68, 90, 50, 38]
         case JellyRoster.mooID: return [74, 82, 38, 36, 50]
+        case JellyRoster.tigerID: return [60, 52, 44, 72, 86]
+        case JellyRoster.berryID: return [86, 78, 56, 32, 44]
         case JellyRoster.cocoaID: return [72, 84, 34, 40, 44]
         case JellyRoster.blushID: return [90, 72, 48, 30, 42]
         case JellyRoster.sunsetID: return [66, 62, 84, 44, 56]
@@ -170,10 +172,10 @@ nonisolated enum JellyCandidates {
     static func lovedSnack(_ species: Int) -> String? {
         switch species {
         case 0: return "sushi"
-        case 1, JellyRoster.pandaID, JellyRoster.mooID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.cottonCandyID: return "donut"
+        case 1, JellyRoster.pandaID, JellyRoster.mooID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.cottonCandyID, JellyRoster.berryID: return "donut"
         case JellyRoster.cocoaID: return "cookie"
         case JellyRoster.goldID, JellyRoster.rubyID, JellyRoster.bronzeID: return "donut"
-        case JellyRoster.silverID, JellyRoster.sapphireID: return "sushi"
+        case JellyRoster.silverID, JellyRoster.sapphireID, JellyRoster.tigerID: return "sushi"
         case JellyRoster.midnightID, JellyRoster.amethystID: return "cookie"
         case JellyRoster.marbleID, JellyRoster.lemonLimeID: return "popsicle"
         case JellyRoster.emeraldID: return "onigiri"

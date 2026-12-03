@@ -96,6 +96,8 @@ final class BodySlot {
     var mouthOpen: Float = 0
     /// 0...1 blush (uniform byte 476, `seed.w`, which no shader reads for the body): a soft pink cheek tint, 0 = none (pixel-identical).
     var blush: Float = 0
+    /// A signature move's body effect (FxSweep.h: mode * 10 + progress, 0 = none; uniform `misc.w`, which no shader reads: `seed.xyz` is the eyes' colour): Opal's rainbow band, Goldie's gleam.
+    var bodyFX: Float = 0
     /// Not drawn this frame (for example the bath close-up shows Bob alone).
     var hidden = false
     /// This body's colours; nil = the palette the renderer-wide `setUniforms` was given.
@@ -535,6 +537,7 @@ final class MelonRenderer {
     }
     func setMouth(_ m: Float, body i: Int) { if i < slots.count { slots[i].mouthOpen = m } }
     func setBlush(_ b: Float, body i: Int) { if i < slots.count { slots[i].blush = b } }
+    func setBodyFX(_ v: Float, body i: Int) { if i < slots.count { slots[i].bodyFX = v } }
     /// Test / capture access: the blush a body is drawn with this frame.
     func blush(body i: Int) -> Float { i < slots.count ? slots[i].blush : 0 }
 
@@ -1035,6 +1038,7 @@ final class MelonRenderer {
             let fleshAt = MemoryLayout<MelonUniforms>.offset(of: \.flesh) ?? 0
             let isBlue = BlueBelly.noBlushOnBlue && BlueBelly.isBlueFlesh(slot.uboBuf.contents().load(fromByteOffset: fleshAt, as: SIMD4<Float>.self))
             slot.uboBuf.contents().storeBytes(of: isBlue ? 0 : min(max(forcedBlush ?? slot.blush, 0), 1), toByteOffset: 476, as: Float.self)          // seed.w
+            slot.uboBuf.contents().storeBytes(of: slot.bodyFX, toByteOffset: (MemoryLayout<MelonUniforms>.offset(of: \.misc) ?? 0) + 12, as: Float.self)          // misc.w (the palette's `marking` rode there once; no shader reads it)
             _ = i
         }
         let m = mesh

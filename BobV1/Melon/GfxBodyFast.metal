@@ -44,6 +44,7 @@ static float teddyPomMask(float3 Q) {
 #include "CowMarks.h"
 #include "MarbleMarks.h"
 #include "FinishMarks.h"
+#include "FxSweep.h"
 
 constant int fastTier [[function_constant(0)]];
 // Species specialisation (tier 0 and up): a body without the lighter-front marking compiles the whole belly block out; one that is not Teddy
@@ -388,6 +389,12 @@ static float4 softMatteFastBody(FastJellyIn i, bool ff, constant FastUniforms& u
         float lum = dot(col, float3(0.299, 0.587, 0.114));
         col = mix(col, float3(0.95, 0.40, 0.50) * (0.55 + lum), bk * 0.62);
         if (jellyC) { jBlush = bk; }
+    }
+    // Signature-move body effect (FxSweep.h): only exists while u.misc.w (mode * 10 + progress) > 9.5 (the palette's old `marking` value there is always < 9).
+    if (u.misc.w > 9.5) {
+        float4 fxo = sweepFX(col, u.misc.w, Q);
+        col = fxo.rgb;
+        if (jellyC) { jBlush = max(jBlush, fxo.w); }
     }
     if (jellyC && jelly) {
         // JELLY: highlights, bubbles, optional see-through

@@ -290,6 +290,8 @@ nonisolated struct AntennaMotion {
     var prevC = SIMD3<Float>.zero, prevV = SIMD3<Float>.zero, accel = SIMD3<Float>.zero
     var primed = false
     var clock: Float = 0
+    /// A move's own antenna shake (outward, forward) per antenna, rad, added to the spring's lean when drawn (the signature move Antenna shake; zero otherwise).
+    var drive = [SIMD2<Float>](repeating: .zero, count: 2)
     /// Last-frame read-outs for tests.
     var lastTip = [SIMD3<Float>](repeating: .zero, count: 2)
 }
@@ -313,7 +315,7 @@ extension Skinner {
         let idle = AntennaBean.idleAmp
         let ph = 2 * Float.pi * AntennaBean.idleHz[k] * m.clock
         let target = SIMD2<Float>(outA + idle * sinf(ph + Float(k) * 2.1), fwdA + idle * 0.8 * sinf(ph * 1.31 + 1.0 + Float(k) * 1.3))
-        let sub = 4, h = dt / Float(sub)
+        let sub = dt <= 1.0 / 55 ? 4 : max(4, Int((dt / 0.004).rounded(.up))), h = dt / Float(sub)          // (a fixed ~4 ms step: the same at 60 Hz as before, finer at 30 so it cannot alias)
         var L = m.lean[k], V = m.rate[k]
         for _ in 0..<sub {
             V += (-w * w * (L - target) - 2 * z * w * V) * h
@@ -357,6 +359,7 @@ extension Skinner {
         // the head's acceleration (a short lag filter on the second difference of the carried root) and gravity, both in the head frame
         var m = antennaMotion
         m.clock += dt
+        m.drive = antennaDrive
         let Cc = anchors[0] * 0.5 + anchors[1] * 0.5
         if m.primed, simd_distance(Cc, m.prevC) < 1.0 {
             let v = (Cc - m.prevC) / dt
@@ -374,7 +377,8 @@ extension Skinner {
             let Rot = rots[pi], A = anchors[pi]
             let O = SIMD3<Float>(Float(part.o.x), Float(part.o.y), Float(part.o.z))
             // the bend per ring: a rotation (rest frame) about the root, growing with the bend weight; the ring centres are chained so the length is kept
-            let lean = m.lean[pi]
+            var lean = m.lean[pi] + m.drive[pi]
+            lean.x = min(max(lean.x, -AntennaBean.inMax), 1.1); lean.y = min(max(lean.y, -AntennaBean.backMax), 0.8)
             let liftVec = SIMD3<Float>(Float(part.liftDir.x), Float(part.liftDir.y), Float(part.liftDir.z)) * lift
             let sgn: Float = pi == 0 ? 1 : -1
             var ringC = [SIMD3<Float>](repeating: .zero, count: part.rings)

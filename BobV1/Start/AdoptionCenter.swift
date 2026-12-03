@@ -198,7 +198,7 @@ struct AdoptionCenter: View {
     private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
     /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
     @ViewBuilder private var bundleChip: some View {
-        if mode == .more, info.isSpecial, step == .species, store.moneyAvailable {
+        if mode == .more, info.isSpecial, step == .species, store.moneyAvailable, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
             if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
             else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
         }
@@ -868,6 +868,10 @@ struct AdoptionCenter: View {
                 .opacity(ready ? slideO : 0).offset(x: slideX)
                 .animation(.easeInOut(duration: 0.3), value: ready)
                 .allowsHitTesting(false)
+            if step == .species, let sm = stageModel {          // the bears' roar bubble over the pedestal Jelmiko (the same frame as the stage, so the projection matches)
+                RoarBubbleView(care: sm.care, ids: [0], beside: true).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)
+                SigSparkleView(care: sm.care, ids: [0]).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)          // the species signature moves' sparkles (same frame)
+            }
             if step == .species {
                 Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260)
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)

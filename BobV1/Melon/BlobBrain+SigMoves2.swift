@@ -1,0 +1,229 @@
+//
+//  BlobBrain+SigMoves2.swift
+//  Wave 2 of the species signature moves (the held-back specials, ready for release) plus Berry, and the "now and then on their own" scheduler for EVERY signature move.
+//    cosySnuggle   Cocoa     hugs itself and sways warmly, a soft warm glow, cocoa steam puffs up
+//    rosyBlush     Rosie     a shy wiggle, the cheeks and body bloom pink, rose petals drift down
+//    sunsetGlow    Sunset    a warm orange-to-pink sweep runs top-down over the body while it slowly sinks and rises like the sun
+//    tideSway      Ocean     a light wave ripple travels through the body side to side as it sways, bubbles rise
+//    lagoonGlow    Lagoon    soft water-caustic light ripples on the body while it bobs as if floating, a few motes rise
+//    ribbonSwirl   Marble    pale ribbons turn round the body, a soft ribbon trail curls about it, a slow twist
+//    mirrorShine   Silver    strikes a pose, a mirror-flash band sweeps across, then a sparkle blink
+//    rubyGlow      Ruby      a deep red inner pulse like a slow heartbeat, three pulses, tiny hearts rise
+//    zestyBounce   Fizzy Pop three fizzy bounces (the existing happy bounce: the one allowed hop) with soda bubbles popping up
+//    cloverLuck    Clover    clover leaves twirl up round it, then a lucky little tap-step
+//    sapphireGlow  Sapphire  a regal bow, then a faceted blue-white sparkle sweep
+//    daydreamFloat Daydream  half-closed eyes, a slow float-bob, dreamy cloud puffs and sparkles drift about
+//    pennyShine    Penny     Silver's mirror-shine band (copper-tinted) and a quick coin-spin wiggle, coins twinkle up
+//    blueFlash     Blue      soft skin-matched waves of blues (sky, ocean, navy, teal, back to its own) roll up the body with a small happy bounce
+//    berryBloom    Berry     the leafy top springs and twirls (a green glow on the top and a quick top-heavy twist), tiny cream seeds pop off
+//  Same rules as wave 1: only the owner species (SigMoves.owner), feet planted (Fizzy's bounce is the one hop), arms direction-only, soft skin-matched body effects (FxSweep.h modes 5...17),
+//  existing SFX only. The scheduler (`sigAutoMaybeStart`) lets every signature move happen on its own now and then at home and in the park.
+//
+
+import Foundation
+import simd
+import QuartzCore
+
+extension SigMoves {
+    /// The wave-2 kinds (and Berry): started through `sigBegin` / `runWave2`.
+    static let wave2: Set<IdleKind> = [.cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom, .blueFlash]
+    /// Every kind that counts as "a signature move is up" (the crowd rule: two Jelmiko never do theirs at the same moment).
+    static var allSig: Set<IdleKind> { Set(owner.keys).union([.roar, .tailWag]) }
+    /// What a species does on its own now and then (the scheduler): its new move, the bears' roar, Pip's tail wag. (Side-eye and Taro's flutter hop are in the ordinary pools already.)
+    static func autoKinds(species sp: Int, canRoar: Bool) -> [IdleKind] {
+        var out = kinds(of: sp)
+        if canRoar { out.append(.roar) }
+        if sp == 1 { out.append(.tailWag) }
+        return out
+    }
+    static let autoGap: ClosedRange<Float> = 480...720          // seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-03: rare, 8-12 minutes)
+    static let autoFirst: ClosedRange<Float> = 240...420
+    /// A happy Jelmiko is a little more eager (x0.75: 6-9 minutes, never shorter); every other mood waits the full 8-12.
+    static let happyFactor: Float = 0.75
+    /// Household-wide: at most one signature move started anywhere (home or park) per this many seconds.
+    static let householdGap: Double = 90
+    nonisolated(unsafe) static var lastHouseholdStart: Double = -1e9
+    /// The clock the household cap reads (tests drive it).
+    nonisolated(unsafe) static var clock: () -> Double = { CACurrentMediaTime() }
+}
+
+extension BlobBrain {
+    // MARK: the scheduler
+
+    /// Quiet enough to do one on its own: at home (homeRoom: not on a trip, no tray, no bath) or in the park (outingPlay), awake, not grumpy, nothing else going on.
+    var sigAutoAllowed: Bool {
+        if case .none = script {} else { return false }          // (never mid-walk, mid-meal, mid-hop: only when nothing is going on)
+        return sigAutoAwake && idleState.kind == nil && !commanded
+    }
+    /// The urge clock's condition: at home or in the park, awake and well (the clock runs while he does other things, like a park visitor always busy playing; the move itself waits for a quiet moment).
+    var sigAutoAwake: Bool {
+        (homeRoom || outingPlay) && autonomy && !held && attached && (!sleepLocked || outingPlay) && !sigTouchedNow && !chat.active && !race.active && !napping && !isSleeping
+            && idleMood != .grumpy && idleNight < 0.5 && idleDeepNight < 0.5 && !idleBlocked && runMoveDemo == nil
+    }
+
+    /// Counted down every tick while it would be allowed (flapHopTick's sibling): the idle seconds between two signature moves.
+    func sigAutoCount(_ dt: Float) {
+        guard sigAutoAwake else { return }
+        if sigUrge == .greatestFiniteMagnitude {
+            sigUrge = rand(SigMoves.autoFirst.lowerBound, SigMoves.autoFirst.upperBound) + Float(steerID % 5) * 7
+            if DevArgs.enabled, UserDefaults.standard.double(forKey: "SigUrge") > 0 { sigUrge = Float(UserDefaults.standard.double(forKey: "SigUrge")) + Float(steerID % 4) * 4 }          // (capture aid: `-SigUrge 6` = the first signature move after 6 idle seconds)
+        }          // (each Jelmiko its own first time)
+        sigUrge -= dt
+    }
+
+    /// The scheduler hook (idleMaybeStart): a due urge starts the species' own move. Never while a friend's is up, never in a crowd of fast movers.
+    func sigAutoMaybeStart(_ sim: SoftBody) -> Bool {
+        guard sigUrge <= 0, sigAutoAllowed else { return false }
+        let sp = JellyRoster.species(species)
+        let kinds = SigMoves.autoKinds(species: sp, canRoar: canRoar).filter { !kindCooling.contains($0) }
+        guard !kinds.isEmpty else { sigUrge = 30; return false }
+        if socialOthers().contains(where: { $0 !== self && $0.idleState.kind.map { SigMoves.allSig.contains($0) } == true }) || fastOthers() >= 2 { sigUrge = rand(8, 20); return false }          // (the crowd rule: one at a time)
+        if SigMoves.clock() - SigMoves.lastHouseholdStart < SigMoves.householdGap { sigUrge = rand(10, 25); return false }          // (the household cap: one signature move per 90 s anywhere)
+        let k = kinds[Int(rand() * Float(kinds.count)) % kinds.count]
+        sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? SigMoves.happyFactor : 1.0)
+        guard idleStart(k, sim) else { sigUrge = 20; return false }          // (a refused start tries again soon, not after a whole gap)
+        SigMoves.lastHouseholdStart = SigMoves.clock()
+        if anticsEnabled { kindCooldownStart(k) }
+        return true
+    }
+
+    // MARK: Fizzy: the existing happy bounce with soda bubbles
+
+    /// From `sigBegin`: the three-hop bounce (the one hop of the family) under the species guard, with the bubble overlay riding `sigFX` (style 16, a wall-clock age: the bounce has its own clock).
+    func zestyBegin(_ sim: SoftBody) -> Bool {
+        guard sigAllowed(.zestyBounce), idleStart(.bounce, sim) else { return false }
+        idleState.reps = 3
+        sigFX = SigFXState(); sigFX.style = 16; sigFX.start = CACurrentMediaTime()
+        SigBubbleHub.started()
+        face(.excited, hold: 2.4)
+        AudioHub.shared.play(.bubblepop, jelly: steerID, x: px, volume: 0.6, rate: 1.1)
+        return true
+    }
+
+    // MARK: the wave-2 poses
+
+    private func w2Once(_ bit: Int, _ t: Float, at t0: Float) -> Bool {
+        guard t >= t0, idleState.steps & (1 << bit) == 0 else { return false }
+        idleState.steps |= 1 << bit
+        return true
+    }
+    private func w2Body(_ mode: Int, _ t: Float, _ T: Float) { sigFX.body = Float(mode * 10) + min(0.999, max(0, (t - 0.1) / (T - 0.3))) }
+
+    func runWave2(_ kind: IdleKind, _ t: Float, _ env: Float, _ a: Float) {
+        let T = SigMoves.length(kind)
+        let tail = 1 - smooth01((t - (T - 0.5)) / 0.45)
+        let intro = smooth01(t / 0.45)
+        let arms = (t > 0.1 && t < T + 0.2) ? Float(1) : 0
+        func pose(_ w: Float, el: Float, sa: Float, out: Float = 0.05) {
+            armDirW = w; armDirOut = out
+            for s in 0..<2 { armDirEl[s] = el; armDirSa[s] = s == 0 ? sa : -sa }
+            armWalkWant = arms
+        }
+        func play(_ bit: Int, _ at: Float, _ sfx: SFX, _ vol: Float, _ rate: Float = 1) { if w2Once(bit, t, at: at) { AudioHub.shared.play(sfx, jelly: steerID, x: px, volume: vol, rate: rate) } }
+        switch kind {
+        case .cosySnuggle:
+            sigFX.style = 5; w2Body(14, t, T)
+            let hug = smooth01((t - 0.2) / 0.5) * tail
+            pose(hug * 0.8, el: 0.1, sa: 0.28)                                           // (both arms in across the front: a hug)
+            squash *= 1 - 0.04 * hug * (0.5 - 0.5 * cosf(2 * .pi * 1.1 * t)) * a         // (two slow squeezes)
+            roll += 0.07 * hug * sinf(2 * .pi * 0.8 * t) * a; pitch += 0.04 * hug * a
+            if w2Once(0, t, at: 0) { face(.joyArc, hold: T); blushBump(hold: 2.4, peak: 0.5) }
+            play(1, 0.4, .boop, 0.45, 0.9)
+        case .rosyBlush:
+            sigFX.style = 6; w2Body(13, t, T)
+            twist = 0.17 * env * sinf(2 * .pi * 1.9 * t) * a                              // (a shy wiggle)
+            roll += 0.05 * env * sinf(2 * .pi * 1.9 * t + 1.2) * a; pitch += 0.07 * intro * tail * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T); blushBump(hold: T + 0.5, peak: 1.0) }
+            play(1, 0.5, .sparkle, 0.45, 1.2)
+        case .sunsetGlow:
+            w2Body(5, t, T)
+            let sink = sinf(.pi * min(1, max(0, (t - 0.3) / 2.1)))                       // (down and back up once, slowly, like the sun)
+            squash *= 1 - 0.07 * sink * a; pitch += 0.02 * sink * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T); blushBump(hold: 2.4, peak: 0.4) }
+            play(1, 0.6, .sparkle, 0.4, 0.85)
+        case .tideSway:
+            sigFX.style = 8; w2Body(6, t, T)
+            let sw = env * sinf(2 * .pi * 0.75 * t)
+            roll += 0.11 * sw * a; twist = 0.07 * env * sinf(2 * .pi * 0.75 * t - 0.9) * a
+            squash *= 1 + 0.025 * env * sinf(2 * .pi * 1.5 * t + 0.5) * a                // (a ripple through the height as it sways)
+            if w2Once(0, t, at: 0) { face(.happy, hold: T) }
+            play(1, 0.5, .bubblepop, 0.5, 0.9); play(2, 1.5, .bubblepop, 0.4, 1.2)
+        case .lagoonGlow:
+            sigFX.style = 17; w2Body(7, t, T)
+            squash *= 1 + 0.03 * env * sinf(2 * .pi * 1.0 * t) * a                       // (floating: a slow bob)
+            roll += 0.04 * env * sinf(2 * .pi * 0.5 * t) * a; twist = 0.04 * env * sinf(2 * .pi * 0.5 * t + 1) * a
+            if w2Once(0, t, at: 0) { face(.hopeful, hold: T) }
+            play(1, 0.5, .sparkle, 0.4, 0.8)
+        case .ribbonSwirl:
+            sigFX.style = 9; w2Body(8, t, T)
+            twist = 0.34 * env * sinf(2 * .pi * 0.5 * t) * a; pitch += 0.02 * env * sinf(2 * .pi * 1.0 * t) * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T) }
+            play(1, 0.4, .sparkle, 0.45, 1.0); play(2, 1.6, .sparkle, 0.35, 1.3)
+        case .mirrorShine:
+            sigFX.style = 10
+            let p = sigBand2(t, 0.9, 1.9)
+            sigFX.body = p > 0 ? 90 + p : 0
+            pose(intro * tail * 0.7, el: 0.35, sa: 0.9, out: 0.08)                       // (hands out: the pose)
+            squash *= 1 + 0.03 * intro * tail * a; pitch -= 0.07 * intro * tail * a; roll += 0.02 * intro * tail * sinf(2 * .pi * 0.8 * t) * a
+            if w2Once(0, t, at: 0) { face(.focused, hold: 1.9) }
+            if w2Once(1, t, at: 2.0) { face(.joyArc, hold: 1.0); blushBump(hold: 1.5, peak: 0.3) }
+            play(2, 0.9, .sparkle, 0.5, 1.1); play(3, 2.0, .sparkle, 0.8, 1.6)
+        case .rubyGlow:
+            sigFX.style = 11; w2Body(10, t, T)
+            let beat = powf(abs(sinf((t - 0.3) / 2.1 * 3 * .pi)), 6) * (t > 0.3 && t < 2.4 ? 1 : 0)          // (three slow heartbeats)
+            squash *= 1 - 0.035 * beat * a; roll += 0.01 * beat * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T); blushBump(hold: T, peak: 0.5) }
+            for (i, tk) in [Float(0.3 + 0.35), 1.35, 2.05].enumerated() { play(1 + i, tk, .boop, 0.4, 0.8) }
+        case .cloverLuck:
+            sigFX.style = 12; w2Body(15, t, T)
+            let tap = t > 1.7 ? expf(-(t - 1.7) / 0.55) * smooth01((t - 1.7) / 0.05) : 0
+            roll += 0.09 * tap * sinf(2 * .pi * 3.0 * (t - 1.7)) * a                      // (the lucky tap-step: weight shifts foot to foot)
+            squash *= 1 - 0.035 * tap * (0.5 - 0.5 * cosf(2 * .pi * 3.0 * (t - 1.7))) * a
+            twist = 0.06 * env * sinf(2 * .pi * 1.2 * t) * a
+            if w2Once(0, t, at: 0) { face(.excited, hold: T) }
+            play(1, 0.3, .sparkle, 0.45, 1.3); play(2, 1.75, .boop, 0.5, 1.2); play(3, 2.1, .boop, 0.4, 1.4)
+        case .sapphireGlow:
+            sigFX.style = 13
+            let p = sigBand2(t, 1.7, 2.8)
+            sigFX.body = p > 0 ? 110 + p : 0
+            let bow = smooth01((t - 0.25) / 0.6) * (1 - smooth01((t - 1.35) / 0.4))      // (a regal little bow, a held beat, up)
+            pitch += 0.32 * bow * a; squash *= 1 - 0.02 * bow * a
+            pose(bow * 0.5, el: 0.3, sa: 0.7)
+            if w2Once(0, t, at: 0) { face(.focused, hold: 1.6) }
+            if w2Once(1, t, at: 1.6) { face(.joyArc, hold: 1.4); blushBump(hold: 2, peak: 0.3) }
+            play(2, 1.7, .sparkle, 0.6, 1.4)
+        case .daydreamFloat:
+            sigFX.style = 14; w2Body(16, t, T)
+            squash *= 1 + 0.03 * env * sinf(2 * .pi * 0.7 * t) * a                       // (a slow float-bob)
+            roll += 0.05 * env * sinf(2 * .pi * 0.35 * t) * a; pitch -= 0.03 * env * a
+            if w2Once(0, t, at: 0) { face(.sleepy, hold: T) }
+            play(1, 0.6, .sparkle, 0.35, 0.8)
+        case .pennyShine:
+            sigFX.style = 15
+            let p = sigBand2(t, 0.8, 1.8)                                                  // (Silver's mirror-shine band, tinted copper)
+            sigFX.body = p > 0 ? 120 + p : 0
+            let spin = t > 0.4 && t < 1.5 ? sinf(.pi * (t - 0.4) / 1.1) : 0              // (the coin-spin: a quick turn about the feet and back)
+            twist = 0.75 * spin * sinf(2 * .pi * 1.4 * (t - 0.4)) * a
+            squash *= 1 + 0.03 * env * sinf(2 * .pi * 1.4 * t) * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T) }
+            if w2Once(3, t, at: 1.9) { blushBump(hold: 1.4, peak: 0.3) }
+            play(1, 0.6, .coin, 0.55, 1.2); play(2, 1.9, .sparkle, 0.7, 1.6)
+        case .blueFlash:
+            sigFX.style = 0; w2Body(18, t, T)
+            let hop = env * powf(abs(sinf(2 * .pi * 1.25 * t)), 1.0)                      // (a small happy bounce: squash pulses on the spot, feet planted)
+            squash *= 1 + 0.05 * hop * a; roll += 0.025 * env * sinf(2 * .pi * 0.625 * t) * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T) }
+            play(1, 0.4, .sparkle, 0.4, 0.9); play(2, 1.7, .sparkle, 0.35, 1.1)
+        case .berryBloom:
+            sigFX.style = 18; w2Body(17, t, T)
+            let spr = env * powf(abs(sinf(2 * .pi * 1.3 * t)), 1.0)                       // (the top springs: quick top-heavy twists and squash pulses, kept soft)
+            twist = 0.4 * env * sinf(2 * .pi * 1.7 * t) * a
+            squash *= 1 + 0.045 * spr * sinf(2 * .pi * 2.6 * t) * a; pitch += 0.04 * env * sinf(2 * .pi * 1.3 * t + 1) * a
+            if w2Once(0, t, at: 0) { face(.excited, hold: T); blushBump(hold: 2.4, peak: 0.6) }
+            play(1, 0.3, .boop, 0.5, 1.3); play(2, 1.1, .sparkle, 0.45, 1.5); play(3, 1.8, .boop, 0.4, 1.5)
+        default: break
+        }
+    }
+
+    private func sigBand2(_ t: Float, _ a: Float, _ b: Float) -> Float { t > a && t < b ? min(0.999, (t - a) / (b - a)) : 0 }
+}

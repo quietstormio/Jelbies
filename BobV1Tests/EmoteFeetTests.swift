@@ -174,6 +174,17 @@ final class EmoteFeetTests: XCTestCase {
     func testHula() throws { try emote("hula", "idle hula") }          // (the Hula trick: standing, the base circles over planted feet)
     func testSing() throws { try emote("sing", "idle sing") }          // (the Sing trick: standing, feet planted)
     func testPoliteBow() throws { try emote("politeBow", "idle politeBow") }          // (the Take a bow trick)
+    func testRoar() throws { try emote("roar", "idle roar") }          // (the bears' Roar: Teddy and Panda only, standing, feet planted, arms up)
+    func testPearlyWings() throws { try emote("pearlyWings", "idle pearlyWings") }          // (Pearl's signature: standing, wings fanned, no hop)
+    func testRainbowGlow() throws { try emote("rainbowGlow", "idle rainbowGlow") }          // (Opal's signature: the bounce-turn on planted feet)
+    func testPuddingJiggle() throws { try emote("puddingJiggle", "idle puddingJiggle") }          // (Moomoo's signature: the whole-body jiggle, feet planted)
+    func testGoldenGleam() throws { try emote("goldenGleam", "idle goldenGleam") }          // (Goldie's signature: the proud pose)
+    func testMoonlitSway() throws { try emote("moonlitSway", "idle moonlitSway") }          // (Stargazer's signature: the standing sway)
+    func testCandySwirl() throws { try emote("candySwirl", "idle candySwirl") }          // (Sugar Cloud's signature: one slow stepped turn)
+    func testAntennaShake() throws { try emote("antennaShake", "idle antennaShake") }          // (Matcha's signature: the antennas shake, feet planted)
+    func testWave2Moves() throws {          // (the held-back signature moves + Berry: one test, every kind, planted; Fizzy's bounce is the one hop)
+        for n in ["cosySnuggle", "rosyBlush", "sunsetGlow", "tideSway", "lagoonGlow", "ribbonSwirl", "mirrorShine", "rubyGlow", "zestyBounce", "cloverLuck", "sapphireGlow", "daydreamFloat", "pennyShine", "berryBloom", "blueFlash"] { _ = try emote(n, "idle \(n)") }
+    }
     func testBellyDrum() throws { try emote("bellyDrum", "idle bellyDrum") }          // (the Belly drum trick)
     func testDizzyWobble() throws { try emote("dizzyWobble", "idle dizzyWobble") }
     func testDizzySpinTrick() throws { try emote("dizzySpin", "trick dizzySpin") }          // (the Dizzy spin trick: a spin, then the dizzy wobble)

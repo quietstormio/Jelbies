@@ -13,14 +13,15 @@ final class SpringMovesTests: XCTestCase {
     override func setUp() { super.setUp(); EmoteFeetTests.reset() }
     override func tearDown() { EmoteFeetTests.reset(); super.tearDown() }
 
-    private func rig(wings: Bool, tail: Bool = false) -> MotionRig {
+    private func rig(wings: Bool, tail: Bool = false, bear: Bool = false, species: Int = -1) -> MotionRig {
         _ = OnePieceInvariantTests.configured
         DecorField.shared.clear(); DecorField.shared.toys = ToyBook()
         let r = MotionRig(game: true, settle: 0.5)
         r.renderSamples = false
-        r.brain.feature = wings ? .wings : (tail ? .spines : .none)
+        r.brain.feature = wings ? .wings : (tail ? .spines : (bear ? .ears : .none))
         r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = tail; r.brain.skinnerRef = r.skinner
         r.brain.seed = 8
+        r.brain.species = species          // (the signature moves' guard)
         r.brain.wingsFolded = false
         r.brain.idleBlocked = true          // (a preview stage: no wandering of its own)
         return r
@@ -77,11 +78,11 @@ final class SpringMovesTests: XCTestCase {
         for id in SpeciesInfo.pages(includingSpecial: true) {
             let info = SpeciesInfo.of(id)
             XCTAssertFalse(info.moves.isEmpty, "\(info.name) has no moves")
-            let wings = info.moves.contains { $0.move == .idle(.flapHop) }
+            let wings = info.moves.contains { $0.move == .idle(.flapHop) } || JellyRoster.feature(id) == .wings
             for m in info.moves {
-                let key = "\(m.move)-\(wings)"
+                let key = "\(m.move)-\(wings)-\(info.moves.contains { $0.move == .idle(.roar) })-\(id)"
                 guard seen.insert(key).inserted else { continue }          // (the same trick on the same body is the same test)
-                let r = rig(wings: wings, tail: info.moves.contains { $0.move == .idle(.tailWag) })
+                let r = rig(wings: wings, tail: info.moves.contains { $0.move == .idle(.tailWag) }, bear: info.moves.contains { $0.move == .idle(.roar) }, species: id)
                 let mark = SIMD2(r.brain.px, r.brain.pz)
                 XCTAssertTrue(tap(r, m.move), "\(info.name) / \(m.title): the tap did not start the move")
                 finish(r, "\(info.name) / \(m.title)")

@@ -43,6 +43,7 @@ static float teddyPomMask(float3 Q) {
 #include "CowMarks.h"
 #include "MarbleMarks.h"
 #include "FinishMarks.h"
+#include "FxSweep.h"
 
 struct Uniforms {
     float4x4 viewProj;
@@ -625,6 +626,7 @@ fragment float4 fsSoftMatte(JellyOut i [[stage_in]],
         float lum = dot(col, float3(0.299, 0.587, 0.114));
         col = mix(col, float3(0.95, 0.40, 0.50) * (0.55 + lum), bk * 0.62);
     }
+    if (u.misc.w > 9.5) { col = sweepFX(col, u.misc.w, Q).rgb; }          // signature-move body effect (FxSweep.h)
     return float4(col / max(u.misc.x, 1e-3), 0.0);
 }
 

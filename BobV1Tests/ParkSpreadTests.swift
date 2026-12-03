@@ -32,7 +32,7 @@ final class ParkSpreadTests: XCTestCase {
 
     func testHouseholdKindsAreRarerAndVisitsAreMixed() {
         let pool = ParkPool.all()
-        XCTAssertEqual(Set(pool.map(\.kind)), [0, 1, 2, 3, 4, 5, 6], "the pool has all seven kinds (the four classic ones + Teddy, Pearl, Panda)")
+        XCTAssertEqual(Set(pool.map(\.kind)), [0, 1, 2, 3, 4, 5, 6, 7], "the pool has all eight kinds (the four classic ones + Teddy, Pearl, Panda, Tiger)")
         for (label, household, chars) in [("two greens", Set([2]), [2, 102]), ("a green and a lavender", Set([2, 3]), [2, 3])] {
             let before = run(household: household, characters: chars, count: 4, friendID: nil, new: false)
             let after = run(household: household, characters: chars, count: 4, friendID: nil, new: true)
@@ -59,18 +59,18 @@ final class ParkSpreadTests: XCTestCase {
         let pool = ParkPool.all(reserved: ParkBook.reservedNames())
         let sp = pool.filter { $0.species != nil }
         XCTAssertEqual(sp.count, ParkTuning.speciesVisitorCount)
-        XCTAssertEqual(sp.map(\.id), Array(48..<54))
-        XCTAssertEqual(Set(sp.compactMap(\.species)), [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID])
+        XCTAssertEqual(sp.map(\.id), Array(48..<56))
+        XCTAssertEqual(Set(sp.compactMap(\.species)), [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.tigerID])
         for v in sp { XCTAssertEqual(v.signature, JellyRoster.feature(v.species!), "\(v.name): the species' own feature"); XCTAssertNil(v.wear); XCTAssertEqual(v.kind, v.species) }
         XCTAssertTrue(pool.filter { $0.species == nil }.allSatisfy { [0, 1, 2, 3].contains($0.kind) })
-        XCTAssertEqual(Set(pool.map(\.kind)), [0, 1, 2, 3, 4, 5, 6], "all seven kinds")
+        XCTAssertEqual(Set(pool.map(\.kind)), [0, 1, 2, 3, 4, 5, 6, 7], "all eight kinds")
         // an old save keeps its friends and gains the six
         var old = Array(pool[0..<48]); old[5].friendship["2"] = 60
         let d = UserDefaults(suiteName: "parkspread.\(UUID().uuidString)")!
         d.set(try JSONEncoder().encode(old), forKey: ParkBook.key)
         let book = ParkBook(defaults: d)
-        XCTAssertEqual(book.visitors.count, 54); XCTAssertEqual(book.visitors[5].friendship["2"], 60)
-        XCTAssertEqual(book.visitors.filter { $0.species != nil }.count, 6)
+        XCTAssertEqual(book.visitors.count, 56); XCTAssertEqual(book.visitors[5].friendship["2"], 60)
+        XCTAssertEqual(book.visitors.filter { $0.species != nil }.count, 8)
         // (park-cast-r2: without an unlock the cast is the four classic kinds only; the household's share is the four-kind number)
         ParkPlayTuning.spreadNew = true
         var own = 0, total = 0
