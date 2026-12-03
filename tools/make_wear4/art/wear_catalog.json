@@ -2528,6 +2528,174 @@
     "shield_shades.obj",
     "shield_shades.json"
    ]
+  },
+  "beanie_chunky": {
+   "title": "Chunky rib beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1182,
+   "verts": 615,
+   "files": [
+    "beanie_chunky.obj",
+    "beanie_chunky.json"
+   ]
+  },
+  "beanie_earflap": {
+   "title": "Ear-flap beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 65,
+   "tris": 1372,
+   "verts": 819,
+   "files": [
+    "beanie_earflap.obj",
+    "beanie_earflap.json"
+   ]
+  },
+  "boater_straw": {
+   "title": "Straw boater",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1342,
+   "verts": 796,
+   "files": [
+    "boater_straw.obj",
+    "boater_straw.json"
+   ]
+  },
+  "bowler_hat": {
+   "title": "Bowler hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 70,
+   "tris": 802,
+   "verts": 539,
+   "files": [
+    "bowler_hat.obj",
+    "bowler_hat.json"
+   ]
+  },
+  "bucket_navy": {
+   "title": "Navy bucket hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 55,
+   "tris": 1412,
+   "verts": 846,
+   "files": [
+    "bucket_navy.obj",
+    "bucket_navy.json"
+   ]
+  },
+  "laurel_gold": {
+   "title": "Gold laurel wreath",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1400,
+   "verts": 1749,
+   "files": [
+    "laurel_gold.obj",
+    "laurel_gold.json"
+   ]
+  },
+  "snapback_dc": {
+   "title": "DC snapback",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1454,
+   "verts": 938,
+   "files": [
+    "snapback_dc.obj",
+    "snapback_dc.json"
+   ]
+  },
+  "porkpie_camel": {
+   "title": "Camel porkpie hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 70,
+   "tris": 1174,
+   "verts": 726,
+   "files": [
+    "porkpie_camel.obj",
+    "porkpie_camel.json"
+   ]
   }
  },
  "digits": {

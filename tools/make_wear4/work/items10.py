@@ -486,7 +486,298 @@ def heart_bracelet(hang=-1.0, th_deg=50.0, **k):
                 desc='Chunky pink chain bracelet: fourteen interlocking oval links (alternately flat to the arm and on edge, rose and deep rose) round the wrist (ring radius 0.108, width 5.5 cm), with a gold jump ring dangling a puffy red heart (6 cm) off the hand-side edge. Authored for the +x arm in arm-local frame; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'santa_hat', 'heart_gloss', 'heart_boppers', 'heart_bracelet')
+
+# ============================ BATCH C (2026-12-02): hats ===========================================
+def _pom(name, centre, R, colfn, segs=14, fluff=0.05):
+    prof = [(0.0, -R)] + [(R * math.cos(a) * (1 + fluff * math.sin(7 * a)), R * math.sin(a)) for a in np.linspace(-math.pi / 2 + 0.30, math.pi / 2 - 0.30, 6)] + [(0.0, R)]
+    lathe_y(name, prof, segs, colfn, centre=tuple(centre), sharp=85)
+
+def _shade(c, n, lo=0.16, hi=0.16, k=0.5):
+    return mix(deep(c, lo), tint(c, hi), 0.30 + k * max(0.0, n[1] * 0.7 + n[2] * 0.3))
+
+# ---------- C1. NAVY BUCKET HAT
+def bucket_navy(main=hx('#2C3C60'), **k):
+    reset(); segs = 28
+    y0 = lambda phi: 1.070 + 0.030 * math.sin(phi)
+    rows = [('a', 0.012, 0.012), ('a', 0.000, 0.034), ('a', 0.026, 0.050), ('a', 0.085, 0.056)]
+    for f, o in ((0.0, 0.060), (0.2, 0.062), (0.45, 0.061), (0.7, 0.058), (0.9, 0.052)): rows.append(('k', f, o, 0.025 * f ** 1.3))
+    rows.append(('pole', 0, 0.060))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
+        c = hx('#364A78') if 0.020 < dy < 0.070 else main
+        return _shade(c, n, 0.12, 0.16)
+    shell('crown', segs, y0, rows, col)
+    # wide down-sloping soft brim with a rolled edge and three rows of white top-stitching
+    loop = [(0.030, 0.014), (0.090, -0.008), (0.150, -0.046), (0.166, -0.070), (0.156, -0.082), (0.090, -0.032), (0.030, -0.006)]
+    def lf(phi):
+        d = 0.010 * max(0.0, math.sin(phi))
+        return [eloop(y0(phi), phi, h, v - d * (h / 0.166)) for h, v in loop]
+    torus('brim', segs, lf, lambda p, n: _shade(main, n, 0.14, 0.14), sharp=58)
+    for nm, hh in (('st1', 0.080), ('st2', 0.115), ('st3', 0.150)):
+        v_ = {0.080: -0.0105, 0.115: -0.033, 0.150: -0.058}[hh]
+        pts = [eloop(y0(2 * math.pi * i / segs), 2 * math.pi * i / segs, hh, v_ + 0.006 - 0.010 * max(0.0, math.sin(2 * math.pi * i / segs)) * (hh / 0.166)) for i in range(segs + 1)]
+        tube_curve(nm, pts, 0.0048, 3, hx('#E8E2D0'), cap=False)
+    for ph in (0.0, math.pi):
+        e = B.egg_point(y0(ph) + 0.100, ph); n = egg_n(e)
+        ico_part('eyelet%d' % int(ph), tuple(e + n * 0.060), (0.013, 0.013, 0.010), hx('#B9C2D0'), sub=1, rot=basis_to(n).tolist())
+    sh = autofit(0.004, 0.002, (0, 1, 0))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'cute'], price=55, title='Navy bucket hat', batch=5, fit_shift=round(sh, 4),
+                desc='Navy bucket hat: a soft crown with a slightly lighter band, a wide down-sloping brim with a rolled edge and three rows of white top-stitching, and two metal side eyelets. Lowest brim edge ~1.0, above the brows.')
+
+# ---------- C2. DC SNAPBACK (worn backwards: the front panel faces the back of the head)
+def snapback_dc(**k):
+    reset(); segs = 24
+    NAVY_ = hx('#222B47'); NAVY_HI = hx('#34406A'); RED_ = hx('#C8283C'); WHITE_ = hx('#F6F2E8'); STRAP = hx('#C9CED8')
+    y0 = lambda phi: 1.000 + 0.055 * math.sin(phi)
+    def seam(base):
+        def f(phi):
+            d = (phi * 180 / math.pi) % 60.0
+            return base - (0.007 if (d < 1.2 or d > 58.8) else 0.0)
+        return f
+    rows = [('a', 0.012, 0.010), ('a', -0.002, 0.030), ('a', 0.016, 0.042), ('a', 0.060, 0.046)]
+    for f, o in ((0.0, 0.049), (0.25, 0.052), (0.5, 0.052), (0.72, 0.049), (0.9, 0.043)): rows.append(('k', f, seam(o)))
+    rows.append(('pole', 0, 0.036))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
+        d = (ph * 180 / math.pi) % 60.0
+        c = mix(NAVY_, NAVY_HI, 0.5) if (d < 1.6 or d > 58.4) else NAVY_
+        return _shade(c, n, 0.10, 0.20)
+    shell('crown', segs, y0, rows, col)
+    ico_part('button', (0, TOP + 0.040, 0), (0.034, 0.026, 0.034), RED_, sub=2)
+    # flat curved brim (stiff), navy top, red underside
+    yb = 1.088; droop = 0.075; A = 0.285; D = 0.215; d0 = 0.080
+    prof = [(0.0, 0.012), (0.5, 0.013), (0.88, 0.012), (1.0, 0.007), (1.0, -0.007), (0.88, -0.012), (0.5, -0.013), (0.0, -0.012)]
+    ac = float(B.halfWidth((yb - B.lift) / B.bodyH)); cc = float(B.halfDepth((yb - B.lift) / B.bodyH))
+    def vp(i, j):
+        s_, h = prof[j]; t = 2 * math.pi * i / 20
+        x = A * s_ * math.cos(t); dd = d0 + D * s_ * math.sin(t)
+        zf = cc * math.sqrt(max(0, 1 - min(1, (x / ac)) ** 2)) + 0.030
+        return np.array([x, yb + h - math.sin(droop) * dd - 0.55 * x * x, zf + math.cos(droop) * dd])
+    grid_surface('visor', vp, 20, len(prof), lambda p, n: _shade(NAVY_, n, 0.08, 0.14) if n[1] > -0.5 else deep(RED_, 0.10), hint=lambda p: (p - np.array([0, yb - 0.02, 0.5])))
+    # front panel "DC": chunky raised block letters swept along the panel surface (white on a red outline), wrapped round the head
+    yc = 1.178; R_ = 0.34
+    def surf(px, py, off):
+        ph = math.pi / 2 - px / R_
+        e = B.egg_point(yc + py, ph); return e + egg_n(e) * off
+    def letter(name, path2d, ht, hv, off, colr):
+        pts = [surf(px, py, off) for px, py in path2d]
+        I5.sweep(name, pts, lambda p: egg_n(p), hv, ht, colr, e=3.0, sides=6, cap=True)
+    h2 = 0.057; Dx = -0.112; a_ = 0.060
+    d_path = [(Dx, -h2), (Dx, 0.0), (Dx, h2)] + [(Dx + a_ * math.sin(t), h2 * math.cos(t)) for t in np.linspace(0.30, math.pi - 0.30, 6)] + [(Dx, -h2)]
+    Cx = 0.052
+    c_path = [(Cx + 0.060 * math.cos(a), 0.058 * math.sin(a)) for a in np.linspace(math.radians(48), math.radians(312), 9)]
+    lw = lambda p, n: mix(deep(WHITE_, 0.06), WHITE_, 0.5 + 0.5 * max(0.0, n[1] * 0.5 + n[2] * 0.5))
+    letter('Dr', d_path, 0.025, 0.008, 0.043, RED_)
+    letter('Cr', c_path, 0.025, 0.008, 0.043, RED_)
+    letter('Dw', d_path, 0.0165, 0.014, 0.046, lw)
+    letter('Cw', c_path, 0.0165, 0.014, 0.046, lw)
+    # the three red stars of the flag, in a row above the letters
+    for si, sx in enumerate((-0.060, 0.0, 0.060)):
+        sp = [((0.020 if k % 2 == 0 else 0.0085) * math.cos(math.pi / 2 + math.pi * k / 5), (0.020 if k % 2 == 0 else 0.0085) * math.sin(math.pi / 2 + math.pi * k / 5)) for k in range(10)]
+        slab_part('star%d' % si, sp, 0.010, RED_, lambda px, py, pz, sx=sx: tuple(surf(px + sx, py + 0.088, 0.045 + pz)), cuts=0, sharp=35)
+    # Washington Monument patch on the side panel: a red rounded patch with a white obelisk
+    ph_ = math.radians(20); ys_ = 1.165
+    e = B.egg_point(ys_, ph_); nn = egg_n(e); xx, yy, nn2 = axes(nn); cc_ = e + nn * 0.046
+    patch = lib.poly_pts_rounded([(-0.058, -0.088), (0.058, -0.088), (0.058, 0.088), (-0.058, 0.088)], 0.022, arc=1)
+    slab_part('patch', patch, 0.008, RED_, lambda px, py, pz: tuple(cc_ + xx * px + yy * py + nn2 * pz), cuts=0, sharp=40)
+    ob = [(-0.022, -0.072), (0.022, -0.072), (0.016, -0.060), (0.011, 0.045), (0.0, 0.080), (-0.011, 0.045), (-0.016, -0.060)]
+    slab_part('obelisk', ob, 0.012, WHITE_, lambda px, py, pz: tuple(cc_ + xx * px + yy * py + nn2 * (pz + 0.008)), cuts=0, sharp=35)
+    # snap strap across the BACK panel (ends up at the front of the head, worn backwards): a band with a tab and a snap button
+    pts = []
+    for ph in np.linspace(-math.pi / 2 - 0.55, -math.pi / 2 + 0.55, 9):
+        e = B.egg_point(y0(ph) + 0.085, ph); pts.append(e + egg_n(e) * 0.053)
+    tube_curve('strap', pts, 0.015, 5, lambda p, n: _shade(STRAP, n, 0.12, 0.10), cap=True, flat=0.55)
+    e = B.egg_point(y0(-math.pi / 2) + 0.085, -math.pi / 2); nb = egg_n(e)
+    ico_part('snap', tuple(e + nb * 0.066), (0.016, 0.016, 0.010), RED_, sub=1, rot=basis_to(nb).tolist())
+    post_transform(np.array(rot_y(math.pi)), pivot=(0, TOP, 0))
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('visor',))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=65, title='DC snapback', batch=5, fit_shift=round(sh, 4),
+                desc='Structured navy six-panel snapback worn BACKWARDS: red button, a stiff curved brim (red underside) at the back of the head, and the front panel facing the back with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the panel that ends up over the forehead. Generic block letters only, no team logo.')
+
+def _crown(name, yh, ytop, k_top, rr, colfn, domed=False, segs=26):
+    """A rigid crown on a lathe: an ellipse that matches the head at the hem (head half-width + 0.05) rising to ytop (flat top with a rounded corner, or a dome)."""
+    t = (yh - B.lift) / B.bodyH; sx = float(B.halfWidth(t)) + 0.050; sz = float(B.halfDepth(t)) + 0.050
+    prof = [(1.0, yh), (1.0, yh + 0.035)]
+    if domed:
+        H = ytop - (yh + 0.035)
+        for a in np.linspace(0.12, math.pi / 2, 7): prof.append((math.cos(a), yh + 0.035 + H * math.sin(a)))
+    else:
+        prof.append((1.0 + (k_top - 1.0) * 0.5, yh + (ytop - yh) * 0.5))
+        prof.append((k_top, ytop - rr))
+        for a in np.linspace(0.0, math.pi / 2, 4)[1:]: prof.append((max(0.0, k_top - rr / sx * (1 - math.cos(a))), ytop - rr + rr * math.sin(a)))
+        prof.append((0.0, ytop))
+    lathe_y(name, prof, segs, colfn, centre=(0, 0, 0), scale=(sx, sz), sharp=70)
+    return sx, sz
+
+def _ell(sx, sz, r, y, n=26):
+    return [np.array([(sx * r) * math.cos(2 * math.pi * i / n), y, (sz * r) * math.sin(2 * math.pi * i / n)]) for i in range(n + 1)]
+
+# ---------- C3. CAMEL PORKPIE HAT
+def porkpie_camel(main=hx('#C9A06A'), band=hx('#3B2B26'), **k):
+    reset(); segs = 28
+    YH = 1.060; YT = 1.400
+    def col(p, n):
+        dy = p[1] - YH
+        if 0.010 < dy < 0.085: return _shade(band, n, 0.10, 0.28, 0.9)
+        return _shade(main, n, 0.14, 0.18)
+    sx, sz = _crown('crown', YH, YT, 0.90, 0.045, col, segs=28)
+    # the pinched top: a soft ring crease sunk into the flat top
+    tube_curve('dent', _ell(sx, sz, 0.66, YT + 0.004), 0.011, 5, deep(main, 0.28), cap=False)
+    y0 = lambda phi: 1.070
+    def lf(phi):
+        s_ = math.sin(phi); cu = 0.026 * max(0.0, -s_) - 0.020 * max(0.0, s_) + 0.012 * abs(math.cos(phi)); out = 0.150
+        return [eloop(y0(phi), phi, 0.030, 0.020), eloop(y0(phi), phi, out * 0.5, 0.006 + cu * 0.4), eloop(y0(phi), phi, out, -0.010 + cu), eloop(y0(phi), phi, out + 0.005, -0.022 + cu),
+                eloop(y0(phi), phi, out * 0.5, -0.016 + cu * 0.4), eloop(y0(phi), phi, 0.030, -0.012)]
+    torus('brim', segs, lf, lambda p, n: _shade(main, n, 0.14, 0.14), sharp=58)
+    pts = []
+    for i in range(segs + 1):
+        phi = 2 * math.pi * i / segs; s_ = math.sin(phi); cu = 0.026 * max(0.0, -s_) - 0.020 * max(0.0, s_) + 0.012 * abs(math.cos(phi))
+        pts.append(eloop(y0(phi), phi, 0.153, -0.010 + cu + 0.002))
+    tube_curve('edge', pts, 0.0070, 3, band, cap=False)
+    for ph_ in (0.55,):
+        e = np.array([sx * math.cos(ph_), 1.095, sz * math.sin(ph_)]); nb = np.array([math.cos(ph_), 0.0, math.sin(ph_)])
+        ico_part('pin', tuple(e + nb * 0.010), (0.024, 0.016, 0.010), GOLD, sub=1, rot=basis_to(nb).tolist())
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sweet'], price=70, title='Camel porkpie hat', batch=5,
+                desc='Camel felt porkpie hat: a round flat-topped crown with a soft ring crease sunk into the top, a dark ribbon band with a small gold pin, and a short brim snapped down at the front and turned up at the back with a stitched edge. The hem hugs the head; front brim edge y~1.04, above the brows.')
+
+# ---------- C4. CHUNKY RIB BEANIE
+TEAL_ = hx('#2E6B6A'); OAT_ = hx('#EADFC8')
+def beanie_chunky(main=TEAL_, cuff=OAT_, **k):
+    reset(); segs = 42
+    y0 = lambda phi: 1.012 + 0.045 * math.sin(phi)
+    ribs = lambda base, amp, n: (lambda phi: base + amp * math.cos(n * phi))
+    rows = [('a', 0.010, 0.012), ('a', -0.004, 0.044), ('a', 0.012, 0.072), ('a', 0.055, ribs(0.080, 0.016, 14)), ('a', 0.100, ribs(0.074, 0.016, 14)), ('a', 0.118, ribs(0.060, 0.016, 14))]
+    for f, o in ((0.0, 0.058), (0.2, 0.060), (0.4, 0.058), (0.6, 0.054), (0.8, 0.048), (0.94, 0.040)): rows.append(('k', f, ribs(o, 0.016, 14), 0.075 * f ** 1.4))
+    rows.append(('pole', 0, 0.092))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
+        rib = 0.5 + 0.5 * math.cos(14 * ph)
+        c = cuff if dy < 0.115 else main
+        return mix(_shade(c, n, 0.16, 0.14), deep(c, 0.34), 0.55 * (1 - rib))
+    shell('beanie', segs, y0, rows, col)
+    _pom('pom', (0.0, TOP + 0.165, -0.015), 0.140, lambda p, n: mix(deep(cuff, 0.10), cuff, 0.5 + 0.5 * n[1]), segs=18, fluff=0.07)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('pom',))
+    return dict(anchor='head_top', slot='head', tags=['cute', 'sweet'], price=55, title='Chunky rib beanie', batch=5, fit_shift=round(sh, 4),
+                desc='Deep-teal chunky-rib knit beanie: thick vertical ribs, a deep folded oatmeal cuff (front edge ~1.03 above the brows) and a big fluffy oatmeal pom on the crown.')
+
+# ---------- C5. STRAW BOATER
+def boater_straw(main=hx('#D9BE82'), r1=hx('#25375E'), r2=hx('#B83A45'), **k):
+    reset(); segs = 28
+    YH = 1.050; YT = 1.375
+    def col(p, n):
+        dy = p[1] - YH
+        if 0.030 < dy < 0.100: return _shade(r1, n, 0.10, 0.22, 0.8)
+        weave = 0.5 + 0.5 * math.sin(70 * p[1] + 26 * math.atan2(p[2], p[0]))
+        return mix(_shade(main, n, 0.14, 0.14), deep(main, 0.18), 0.22 * weave)
+    sx, sz = _crown('crown', YH, YT, 0.93, 0.040, col, segs=28)
+    y0 = lambda phi: 1.060
+    def lf(phi):
+        out = 0.150
+        return [eloop(y0(phi), phi, 0.040, 0.016), eloop(y0(phi), phi, out * 0.5, 0.012), eloop(y0(phi), phi, out, 0.004), eloop(y0(phi), phi, out + 0.006, -0.008),
+                eloop(y0(phi), phi, out * 0.5, -0.010), eloop(y0(phi), phi, 0.040, -0.008)]
+    torus('brim', segs, lf, lambda p, n: mix(_shade(main, n, 0.14, 0.14), deep(main, 0.16), 0.0 if n[1] > 0 else 0.4), sharp=60)
+    for nm, dyv in (('rib1', 0.031), ('rib2', 0.099)):
+        tube_curve(nm, _ell(sx * 1.0 + 0.004, sz + 0.004, 1.0, YH + dyv, 28), 0.0070, 4, r2, cap=False)
+    pts = [eloop(y0(2 * math.pi * i / segs), 2 * math.pi * i / segs, 0.156, -0.002) for i in range(segs + 1)]
+    tube_curve('edge', pts, 0.0070, 3, deep(main, 0.30), cap=False)
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sweet'], price=60, title='Straw boater', batch=5,
+                desc='Straw boater: a flat-topped woven crown, a flat stiff brim with a rolled edge and a navy ribbon band edged with two red stripes. Front brim edge y~1.04, above the brows.')
+
+# ---------- C6. BOWLER HAT
+def bowler_hat(main=hx('#2A2A35'), band=hx('#8A1F36'), **k):
+    reset(); segs = 28
+    YH = 1.060; YT = 1.600
+    def col(p, n):
+        dy = p[1] - YH
+        if 0.010 < dy < 0.095:
+            return mix(deep(band, 0.18), hx('#E26A86'), 0.15 + 0.7 * max(0.0, n[1] * 0.5 + n[2] * 0.5 + n[0] * 0.2))      # satin sheen
+        return mix(deep(main, 0.10), hx('#5A5A70'), 0.15 + 0.6 * max(0.0, n[1] * 0.7 + n[2] * 0.3))
+    sx, sz = _crown('crown', YH, YT, 0.9, 0.04, col, domed=True, segs=28)
+    y0 = lambda phi: 1.070
+    def lf(phi):
+        out = 0.105 + 0.012 * abs(math.cos(phi)); c = 0.034 * abs(math.cos(phi)) ** 1.3
+        return [eloop(y0(phi), phi, 0.030, 0.020), eloop(y0(phi), phi, out * 0.5, 0.008 + c * 0.4), eloop(y0(phi), phi, out, -0.004 + c), eloop(y0(phi), phi, out + 0.005, -0.016 + c),
+                eloop(y0(phi), phi, out * 0.5, -0.012 + c * 0.4), eloop(y0(phi), phi, 0.030, -0.010)]
+    torus('brim', segs, lf, lambda p, n: mix(deep(main, 0.10), hx('#5A5A70'), 0.15 + 0.5 * max(0.0, n[1])), sharp=58)
+    e = np.array([sx * math.cos(1.9), YH + 0.052, sz * math.sin(1.9)]); nb = np.array([math.cos(1.9), 0.0, math.sin(1.9)])
+    ico_part('buckle', tuple(e + nb * 0.010), (0.026, 0.020, 0.010), GOLD, sub=1, rot=basis_to(nb).tolist())
+    post_transform(np.array(rot_z(math.radians(-6))), pivot=(0, TOP, 0))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sweet'], price=70, title='Bowler hat', batch=5,
+                desc='Charcoal felt bowler: a tall round domed crown with a burgundy satin band and small gold buckle, and a short brim curled up at the sides. A slight tilt; the hem hugs the head all round. Front brim edge y~1.04, above the brows.')
+
+# ---------- C7. GOLD LAUREL WREATH
+def laurel_gold(**k):
+    reset(); segs = 24
+    LG = hx('#D9A93A'); LG_HI = hx('#FFE08A'); LG_LO = hx('#A8741C')
+    ycen = lambda phi: 1.085 + 0.035 * math.sin(phi)
+    pts = []
+    for i in range(segs + 1):
+        phi = 2 * math.pi * i / segs; p = B.egg_point(ycen(phi), phi); pts.append(p + egg_n(p) * 0.030)
+    tube_curve('vine', pts, 0.0105, 5, lambda p, n: _shade(LG, n, 0.2, 0.2), cap=False)
+    # leaf pairs along the vine, sweeping backwards from the front
+    npair = 17
+    Lf = 0.088; W = 0.030
+    leaf = [(0.0, 0.0), (0.28 * Lf, -0.60 * W), (0.62 * Lf, -0.55 * W), (Lf, 0.0), (0.62 * Lf, 0.55 * W), (0.28 * Lf, 0.60 * W)]
+    for pi_ in range(npair):
+        for side in (1, -1):
+            ph = math.pi / 2 + 2 * math.pi * pi_ / npair * 0.5 * side + (0.0)
+            if pi_ == 0 and side < 0: continue
+            phi = math.pi / 2 + side * (pi_ / (npair - 1)) * (math.pi * 0.96)
+            base = B.egg_point(ycen(phi), phi); n = egg_n(base)
+            tan = np.array([-math.sin(phi) * float(B.halfWidth((ycen(phi) - B.lift) / B.bodyH)), 0.0, math.cos(phi) * float(B.halfDepth((ycen(phi) - B.lift) / B.bodyH))]); tan /= np.linalg.norm(tan)
+            tdir = tan * side                       # toward the back of the head
+            up = np.array([0.0, 1.0, 0.0])
+            for lv, ang in ((0, 0.55), (1, -0.55)):
+                dirv = tdir * math.cos(ang) + up * math.sin(ang)
+                nrm = n - dirv * np.dot(n, dirv); nrm /= np.linalg.norm(nrm)
+                sd = np.cross(dirv, nrm)
+                if lv == 1 and side > 0 and pi_ % 2: continue
+                st = base + n * 0.034
+                def xf(px, py, pz, st=st, dirv=dirv, nrm=nrm, sd=sd, n=n):
+                    q = st + dirv * px + sd * py + nrm * (pz + 0.010 * math.sin(math.pi * px / Lf)) - n * 0.0
+                    return (q[0], q[1], q[2])
+                slab_part('leaf%d_%d_%d' % (pi_, side, lv), leaf, 0.008, lambda p, nn, lv=lv: mix(deep(LG, 0.12) if lv else deep(LG_LO, 0.0), tint(LG_HI, 0.0), 0.35 + 0.5 * max(0.0, nn[1] * 0.6 + nn[2] * 0.4)), xf, cuts=0, sharp=40)
+    sh = autofit(0.004, 0.002, (0, 1, 0))
+    return dict(anchor='head_top', slot='head', tags=['sparkly', 'cool'], price=60, title='Gold laurel wreath', batch=5, fit_shift=round(sh, 4),
+                desc='Open-top gold laurel wreath: a thin gold vine hugging the head at brow height (front ~1.12) with pairs of pointed leaves sweeping back from the front round each side and angled up and out. Clear of the eyes and brows; the crown stays open.')
+
+# ---------- C8. EAR-FLAP BEANIE
+def beanie_earflap(main=hx('#E8DCC4'), flap=hx('#B5573A'), **k):
+    reset(); segs = 28
+    y0 = lambda phi: 1.012 + 0.045 * math.sin(phi)
+    ribs = lambda base, amp, n: (lambda phi: base + amp * math.cos(n * phi))
+    rows = [('a', 0.010, 0.010), ('a', -0.004, 0.034), ('a', 0.012, 0.050), ('a', 0.050, ribs(0.054, 0.004, 14)), ('a', 0.090, ribs(0.052, 0.004, 14))]
+    for f, o in ((0.0, 0.050), (0.25, 0.052), (0.5, 0.050), (0.75, 0.045), (0.92, 0.040)): rows.append(('k', f, ribs(o, 0.006, 14), 0.095 * f ** 1.3))
+    rows.append(('pole', 0, 0.110))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
+        if 0.020 < dy < 0.056:                       # a fair-isle stripe band
+            z = int(math.floor(ph * 24 / (2 * math.pi) + 100)) % 2
+            return _shade(flap if z else hx('#3B4F6B'), n, 0.14, 0.18)
+        return _shade(main, n, 0.14, 0.14)
+    shell('beanie', segs, y0, rows, col)
+    _pom('pom', (0.0, TOP + 0.150, -0.010), 0.088, lambda p, n: mix(deep(flap, 0.10), tint(flap, 0.1), 0.5 + 0.5 * n[1]), segs=12, fluff=0.06)
+    # ear flaps: a thick knit patch hugging each side of the head, from the hem down to ear height, rounded at the bottom
+    for s in (1, -1):
+        ph0 = 0.0 if s > 0 else math.pi
+        def fn(i, j, s=s, ph0=ph0):
+            u = i / 6.0 - 0.5; v = j / 6.0 * 0.98
+            top = y0(ph0) - 0.005; bot = 0.80
+            y = top + (bot - top) * v
+            wd = 0.56 * (1.0 - v ** 3.0) ** 0.5
+            ph = ph0 + s * u * wd * (1 if True else 1)
+            p = B.egg_point(y, ph); n = egg_n(p)
+            return p + n * 0.044, n
+        thick_sheet('flap%+d' % s, fn, 7, 7, 0.034, lambda p, nn: _shade(flap, nn, 0.16, 0.14), deep(flap, 0.18), sharp=65)
+        e = B.egg_point(0.80, ph0); nf = egg_n(e)
+        pts = [e + nf * 0.050 + np.array([0, -0.045 * t, 0.0]) for t in np.linspace(0, 1, 5)]
+        tube_curve('tie%+d' % s, pts, 0.012, 5, lambda p, nn: _shade(flap, nn, 0.2, 0.14), cap=True)
+        _pom('tp%+d' % s, tuple(pts[-1] + np.array([0, -0.030, 0])), 0.032, lambda p, nn: mix(deep(main, 0.08), main, 0.5 + 0.5 * nn[1]), segs=10, fluff=0.06)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('pom',))
+    return dict(anchor='head_top', slot='head', tags=['cute', 'sweet'], price=65, title='Ear-flap beanie', batch=5, fit_shift=round(sh, 4),
+                desc='Cosy oatmeal knit beanie with a fair-isle stripe band, a small terracotta pom, and thick terracotta ear flaps hugging each side of the head down to ear height, each with a short tie and a tiny pom. Brow edge ~1.04, above the brows.')
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'santa_hat', 'heart_gloss', 'heart_boppers', 'heart_bracelet', 'bucket_navy', 'snapback_dc', 'porkpie_camel', 'beanie_chunky', 'boater_straw', 'bowler_hat', 'laurel_gold', 'beanie_earflap')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
@@ -501,5 +792,13 @@ REG = [
     ('heart_gloss', heart_gloss, dict(), I5.FA),
     ('heart_boppers', heart_boppers, dict(), (0.0, TOP, 0.0)),
     ('heart_bracelet', heart_bracelet, dict(), tuple(float(v) for v in B_)),
+    ('bucket_navy', bucket_navy, dict(), (0.0, TOP, 0.0)),
+    ('snapback_dc', snapback_dc, dict(), (0.0, TOP, 0.0)),
+    ('porkpie_camel', porkpie_camel, dict(), (0.0, TOP, 0.0)),
+    ('beanie_chunky', beanie_chunky, dict(), (0.0, TOP, 0.0)),
+    ('boater_straw', boater_straw, dict(), (0.0, TOP, 0.0)),
+    ('bowler_hat', bowler_hat, dict(), (0.0, TOP, 0.0)),
+    ('laurel_gold', laurel_gold, dict(), (0.0, TOP, 0.0)),
+    ('beanie_earflap', beanie_earflap, dict(), (0.0, TOP, 0.0)),
 ]
 VARIANTS = []

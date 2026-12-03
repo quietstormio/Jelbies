@@ -1,0 +1,53 @@
+{
+ "id": "bowler_hat",
+ "tris": 802,
+ "verts": 539,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 446,
+   "verts": 253
+  },
+  {
+   "name": "brim",
+   "tris": 336,
+   "verts": 274
+  },
+  {
+   "name": "buckle",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6359,
+  -0.3413,
+  -0.535
+ ],
+ "bounds_local_max": [
+  0.582,
+  0.2528,
+  0.535
+ ],
+ "size": [
+  1.2179,
+  0.5941,
+  1.07
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 70,
+ "title": "Bowler hat",
+ "batch": 5,
+ "desc": "Charcoal felt bowler: a tall round domed crown with a burgundy satin band and small gold buckle, and a short brim curled up at the sides. A slight tilt; the hem hugs the head all round. Front brim edge y~1.04, above the brows.",
+ "colourway": "bowler_hat"
+}

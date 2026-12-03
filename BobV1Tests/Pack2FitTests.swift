@@ -29,6 +29,19 @@ final class Pack2FitTests: XCTestCase {
         XCTAssertTrue(WearLook.oneArm.contains(.heartBracelet))
     }
 
+    /// Batch C (wear-pack2-b1): hats.
+    func testBatchCHats() {
+        let want: [(WearLook, [WearTag], Int)] = [(.bucketNavy, [.cool, .cute], 55), (.snapbackDc, [.cool, .sporty], 65), (.porkpieCamel, [.cool, .sweet], 70), (.beanieChunky, [.cute, .sweet], 55),
+            (.boaterStraw, [.cool, .sweet], 60), (.bowlerHat, [.cool, .sweet], 70), (.laurelGold, [.sparkly, .cool], 60), (.beanieEarflap, [.cute, .sweet], 65)]
+        for (l, tags, price) in want {
+            XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")
+            XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == l }, "\(l) is not in the shop")
+            XCTAssertNotNil(WearMeshes.prepare(l, body: WearBody.shared), "\(l) has art")
+            XCTAssertLessThanOrEqual(l.row.triangles, 1500, "\(l) triangle budget")
+            XCTAssertEqual(l.slot, .head); XCTAssertEqual(l.tags, tags); XCTAssertEqual(l.row.price, price)
+        }
+    }
+
     func testPilotItemsAreUnlistedButReachable() {
         for l in [bangle, cap, aviators, watch, hp] {
             XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")

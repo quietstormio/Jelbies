@@ -55,7 +55,8 @@ nonisolated extension WearLook {
     static let oneArm: Set<WearLook> = [.starBangle, .watchSport, .heartBracelet]
     static let oneArmSide = 1
     static let pack2Pilot: Set<WearLook> = [.starBangle, .capBaker, .aviatorsGold, .watchSport, .clogsComfy, .headphonesStudio,
-                                                 .retroRound, .shieldShades, .catPastel, .pixelShades, .santaHat, .heartGloss, .heartBoppers, .heartBracelet]
+                                                 .retroRound, .shieldShades, .catPastel, .pixelShades, .santaHat, .heartGloss, .heartBoppers, .heartBracelet,
+                                                 .bucketNavy, .snapbackDc, .porkpieCamel, .beanieChunky, .boaterStraw, .bowlerHat, .laurelGold, .beanieEarflap]
     /// 2026-11-16 (the owner: "remove the puffer vest and cardigan"): the Puffer vest and Cable cardigan leave too, with a refund per copy (StoreBook+RetiredBodies.swift) before the silent unequip. Their art stays (the Pip variants and the fit tests read it).
     /// 2026-11-22 (the owner: "Remove the tutu it looks stupid"): the Ballet tutu leaves too, refunded per copy (StoreBook+RetiredTutu.swift, no flag). Mesh and Pip variant stay in the bundle, unused.
     /// SHIP 2026-11-06: removed from the game (not sold, not in the Bag / Wear picker, not carried by a saved outfit). The enum case, row and art stay so old saves decode; StoreBook.dropRetiredLooks unequips and unowns it silently on load.
