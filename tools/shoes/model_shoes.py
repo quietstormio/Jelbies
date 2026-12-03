@@ -502,7 +502,8 @@ def comfy_clogs():
     def th(V):
         z = V[:, 2]; y = V[:, 1]
         puff = 0.014 * np.clip((z - 0.03) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy, chunky toe box
-        return 0.026 + puff
+        taper = 0.008 * np.clip((y - 0.11) / 0.04, 0, 1)          # (the opening hugs the ankle: the upper's stand-off falls from 26 mm to 18 mm over the last 4 cm below the rim)
+        return 0.026 + puff - taper
     # the soft moulded upper: a smooth ring grid cast onto the foot
     NR, NC = 26, 56          # (a finer grid: the vent rings and charms stand on the real mesh, not on the smooth skin the facets cut under)
     ys = np.linspace(Y0, Y1, NR)
@@ -581,6 +582,47 @@ def comfy_clogs():
         if r_ is None: continue
         pt, nn = r_
         parts.append(_emboss(pt + nn * 0.002, nn, _star_pts(0.019, 0.0088) if kind == "star" else _heart_pts(0.021), 0.0115, star if kind == "star" else heart))
+    return parts
+
+@shoe("slippersFuzzy")
+def fuzzy_slippers():
+    """Plush, chunky shearling slippers (DMV-batch D, 2026-12-02): the clogs' moulded upper, much puffier, with a soft fur ripple, a thick cream fleece collar and a chunky padded sole."""
+    peach, peach_d, fleece, fleece_d, sole_c, sole_d, pink = hexc("f4b997"), hexc("dd9a78"), hexc("fff3e2"), hexc("e8d5bb"), hexc("c98a62"), hexc("a96b46"), hexc("f08aa6")
+    Y0, Y1 = 0.026, 0.150
+    def th(V):
+        z = V[:, 2]; y = V[:, 1]
+        puff = 0.020 * np.clip((z - 0.02) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a very puffy, chunky toe box
+        return 0.030 + puff
+    NR, NC = 24, 52
+    ys = np.linspace(Y0, Y1, NR)
+    G = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool); COL = np.zeros((NR, NC, 3))
+    for j_, yy in enumerate(ys):
+        for i_ in range(NC):
+            t = 2 * math.pi * i_ / NC
+            h = skin.smooth_hit(np.array([0, yy, 0.02]), np.array([math.sin(t), 0, math.cos(t)]))
+            if h is None: ok[j_, i_] = False; continue
+            pt, nn = h
+            fur = 0.0050 * math.sin(17 * t + 9 * yy * 20) * math.sin(11 * yy * 60 + 3 * t)          # a soft ripple of fur
+            G[j_, i_] = pt + nn * (th(pt[None])[0] + fur)
+            COL[j_, i_] = peach * (0.93 + 0.14 * (0.5 + 0.5 * math.sin(23 * t + 70 * yy))) if hasattr(peach, "__mul__") else peach
+    F = []
+    for j_ in range(NR - 1):
+        for i_ in range(NC):
+            i2 = (i_ + 1) % NC
+            if not (ok[j_, i_] and ok[j_, i2] and ok[j_ + 1, i_] and ok[j_ + 1, i2]): continue
+            a, b, c2, d = j_ * NC + i_, j_ * NC + i2, (j_ + 1) * NC + i2, (j_ + 1) * NC + i_
+            F += [(a, b, c2), (a, c2, d)]
+    upper = K.Part(G.reshape(-1, 3), np.array(F), peach, name="upper")
+    fn = np.cross(upper.V[upper.F[:, 1]] - upper.V[upper.F[:, 0]], upper.V[upper.F[:, 2]] - upper.V[upper.F[:, 0]])
+    if (fn * (upper.V[upper.F].mean(1) - np.array([0, 0.1, 0.02]))).sum() < 0: upper.F = upper.F[:, ::-1].copy()
+    CLIP[0], CLIP[1] = Y0 + 0.004, Y1
+    parts = [upper]
+    sole = mk_sole(0.034, 0.016)
+    parts.append(sole.build([(0, 0.014, sole_d), (0.014, 0.034, sole_c)], ledge_colour=sole_c, ledge_in=0.03))
+    # the thick cream fleece collar round the opening
+    cc = Cut(skin.V1, skin.N1, skin.F1); cc.cut(lambda V: V[:, 1] - Y0); cc.cut(lambda V: Y1 - V[:, 1])
+    cc = cc.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
+    parts += piping(cc, th, fleece, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0150, lift=0.0)
     return parts
 
 # ------------------------------------------------------------------ build + preview
