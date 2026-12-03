@@ -48,7 +48,12 @@ struct SpeciesInfo {
     /// Every look that could be sold, in page order; `special` is this list cut to `launchSpecials`.
     static let allSpecialCandidates = [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
-    static let special = allSpecialCandidates.filter { launchSpecials.contains($0) }
+    static let special: [Int] = {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "SpringAllLooks") { return allSpecialCandidates }          // capture aid (simulator only): every look on a page, to see the two-row dots
+        #endif
+        return allSpecialCandidates.filter { launchSpecials.contains($0) }
+    }()
     static let cowIDs = [JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID]
     static let lineupRestIDs = [JellyRoster.marbleID, JellyRoster.goldID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.midnightID,
                                 JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID]

@@ -87,3 +87,25 @@ final class RareOfferTests: XCTestCase {
         XCTAssertTrue(check()); XCTAssertEqual(said, 1, "and when nothing blocks it, it says it")
     }
 }
+
+/// The Spring's page dot glows only for a species whose rare colour is on offer (RareOffers), and only in the real Jelly Spring.
+final class RareDotGlowTests: XCTestCase {
+    func testGlowsOnlyForLiveOffer() {
+        let d = UserDefaults(suiteName: "RareDotGlowTests")!; d.removePersistentDomain(forName: "RareDotGlowTests")
+        defer { d.removePersistentDomain(forName: "RareDotGlowTests") }
+        let now = Date(), cal = Calendar.current
+        var recs: [String: RareOffers.Record] = [:]
+        recs["1"] = RareOffers.Record(day: JellyVariantBook.dayKey(now, calendar: cal), start: now.addingTimeInterval(-3600).timeIntervalSinceReferenceDate)
+        d.set(try! JSONEncoder().encode(recs), forKey: RareOffers.key)
+        XCTAssertTrue(AdoptionCenter.dotGlows(species: 1, mode: .more, now: now, calendar: cal, d))
+        XCTAssertFalse(AdoptionCenter.dotGlows(species: 1, mode: .first, now: now, calendar: cal, d), "the free first gift never sells a rare colour")
+        XCTAssertFalse(AdoptionCenter.dotGlows(species: 4, mode: .more, now: now, calendar: cal, d), "specials have no rare colour")
+        // expired: 25 h after the window began, no glow (unless that day's own seed starts a fresh one, which the test day does not rely on)
+        let later = now.addingTimeInterval(24 * 3600 + 3600)
+        XCTAssertEqual(AdoptionCenter.dotGlows(species: 1, mode: .more, now: later, calendar: cal, d), JellyVariantBook.offer(species: 1, dayKey: JellyVariantBook.dayKey(later, calendar: cal)) != nil)
+    }
+
+    func testDotsNeverReachTheEpithet() {
+        for rows in 1...3 { XCTAssertGreaterThanOrEqual(AdoptionCenter.dotsCenterY(rows: rows) - CGFloat(rows) * AdoptionCenter.dotCell / 2 - AdoptionCenter.epithetBottom, 7) }
+    }
+}
