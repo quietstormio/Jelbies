@@ -141,22 +141,38 @@ struct LobbyJelbiePicker: View {
             .frame(maxWidth: (PadLayout.isPad && showNote) ? .infinity : Self.maxRow)          // iPad: the row fills the column like the stats card
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
             // one fixed slot under the strip, on every lobby: the hint, or the blocker in its place (with the way out beside it). Nothing below it ever moves.
-            if showNote { HStack(spacing: 8) {
-                Text(blocker ?? footnote ?? " ").font(SK.font(12, .bold)).foregroundStyle(theme.subheading).lineLimit(2).minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
+            if showNote {
+                let noteText = Text(blocker ?? footnote ?? " ").font(SK.font(12, .bold)).foregroundStyle(theme.subheading)
                 if let b = footnoteButton {
-                    Button { AudioHub.shared.uiTap(); b.action() } label: {
+                    // The way out: its own row in the normal flow (even 12 pt above and below), the text wrapping beside the button, or the button under the text when the width is tight.
+                    let button = Button { AudioHub.shared.uiTap(); b.action() } label: {
                         Text(b.title).font(SK.font(13, .black)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12).frame(minHeight: 26)
                             .background(Capsule().fill(theme.primary)).frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier(b.id)
+                    Group {
+                        if rowW >= 330 {
+                            HStack(spacing: 10) {
+                                noteText.lineLimit(3).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
+                                button.fixedSize()
+                            }
+                        } else {
+                            VStack(alignment: .leading, spacing: 0) {
+                                noteText.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
+                                button
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 2).padding(.top, 12).padding(.bottom, 8)
+                } else {
+                    noteText.lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
+                        .padding(.horizontal, 2).frame(height: 28)
                 }
             }
-            .padding(.horizontal, 2).frame(height: 28) }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
 
-    private func height(_ portrait: CGFloat) -> CGFloat { sideBySide ? portraitCap + 8 : portrait + (typeSize.isAccessibilitySize ? 48 : 26) }
+    private func height(_ portrait: CGFloat) -> CGFloat { sideBySide ? portraitCap + 8 : portrait + (typeSize.isAccessibilitySize ? 52 : 34) }
 
     private func highlight(_ on: Bool) -> some View {
         ZStack {
@@ -172,7 +188,7 @@ struct LobbyJelbiePicker: View {
         if sideBySide {
             HStack(spacing: 2) { content() }.padding(.vertical, 4).padding(.horizontal, 4)
         } else {
-            VStack(spacing: spacing) { content() }.padding(.top, 6).padding(.bottom, 8)
+            VStack(spacing: spacing) { content() }.padding(.top, 6).padding(.bottom, 10)
         }
     }
 
