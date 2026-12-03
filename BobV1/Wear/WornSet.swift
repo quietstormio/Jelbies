@@ -78,6 +78,8 @@ final class WornSet {
         var primed = false
         /// Hanging parts' world-space lag and its velocity.
         var swing = SIMD3<Float>.zero, swingV = SIMD3<Float>.zero
+        /// Rain boots: whether a step was running last tick, steps landed so far, the clock of the last splash.
+        var prevSwinging = false, landings = 0, lastSplash: Float = 10
         var lastCentroid = SIMD3<Float>.zero, lastVel = SIMD3<Float>.zero
         var role = WearRaceRole.none
         /// The jersey (shader band) and the numbered bib this Jelly shows now.
@@ -94,11 +96,15 @@ final class WornSet {
     /// One world box per Jelly that wears something, from the last `frame` (the room cache re-shades them).
     private(set) var lastBounds: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []
     let puffs = PuffEffect()
+    /// The rain boots' water spray (2026-12-02): a few tiny droplets and a small ring of them where a boot lands, on every other step, quietly and rarely (see `splashStep`).
+    let splashes = PuffEffect()
+    private(set) var splashEvents = 0
     var soundOn = true
     /// The fitting room shows the piece whatever the Jelly is doing.
     var ignoreHide = false
     private(set) var puffSpawns = 0, popIns = 0, poofOuts = 0
     private var puffSphere = RoomMesh()
+    private var splashSphere = RoomMesh()          // (the same soft sphere in a light water blue: cream droplets would vanish on the cream rug)
     private var sphereTint: SIMD3<Float>?
     var body: WearBody?
 
@@ -114,8 +120,8 @@ final class WornSet {
     func shown(_ id: Int, _ s: WearSlot) -> WearLook? { item(id, s).flatMap { $0.scale > 0.001 ? $0.look : nil } }
     func jersey(_ id: Int) -> WearTeam? { slots.indices.contains(id) ? slots[id].jersey : nil }
     var anyShown: Bool { slots.contains { $0.items.values.contains { $0.scale > 0.001 } || $0.bib != nil } }
-    var isActive: Bool { anyShown || puffs.isActive }
-    func reset() { slots = slots.map { _ in Slot() }; puffs.reset() }
+    var isActive: Bool { anyShown || puffs.isActive || splashes.isActive }
+    func reset() { slots = slots.map { _ in Slot() }; puffs.reset(); splashes.reset() }
 
     // MARK: hide rules
 
@@ -160,6 +166,7 @@ final class WornSet {
         let folded = brain.idleState.kind == .sit || brain.idleState.kind == .superSpring
         s.follow = min(max(s.follow + (folded ? 6 : -4) * dt, 0), 1)
         stepSwing(&s, dt: dt)
+        splashStep(&s, id: id, brain: brain, sim: sim, wearing: role == .none && !hideAll && outfit[.feet] == .rainBoots, dt: dt)
         var burst = false
         var jerseyTeam: WearTeam?
         for slot in WearSlot.allCases where slot != .feet {
@@ -223,7 +230,33 @@ final class WornSet {
         puffs.spawn(at: carry.world(look.row.anchorRest == .zero ? SIMD3(0, 0.5, 0) : look.row.anchorRest), radius: WearTuning.puffRadius)
         puffSpawns += 1
     }
-    func stepPuffs(dt: Float) { puffs.update(dt: dt) }
+    func stepPuffs(dt: Float) { puffs.update(dt: dt); splashes.update(dt: dt) }
+
+    /// The rain boots splash: when a boot lands (the swing of that foot ends), every OTHER landing, at most twice a second, a few small droplets jump and a tiny ring of droplets spreads under that boot (the shared puff
+    /// effect, quarter size, quick to fade), with the existing soft splash sound very quietly. It does nothing without the boots, in a race, or when the Jelly is not walking on the spot it stepped.
+    static let splashMinGap: Float = 0.5
+    private func splashStep(_ s: inout Slot, id: Int, brain: BlobBrain, sim: SoftBody, wearing: Bool, dt: Float) {
+        let sg = brain.feet.swinging                              // (the swing of one foot ends = that boot has just landed: FootGait plants it at t = swingTime)
+        defer { s.prevSwinging = sg }
+        guard wearing else { return }
+        s.lastSplash += dt
+        guard s.prevSwinging, !sg else { return }
+        s.landings += 1
+        guard s.landings % 2 == 0, s.lastSplash >= Self.splashMinGap else { return }
+        let side = min(max(brain.feet.side, 0), 1)                 // (the boot that just landed)
+        let foot = brain.feet.pos[side]
+        let y = sim.floorY + 0.012
+        s.lastSplash = 0; splashEvents += 1
+        for k in 0..<3 {                                           // a few droplets that jump
+            let a = Float(k) * 2.094 + Float(s.landings) * 0.7
+            splashes.spawn(at: SIMD3(foot.x + cosf(a) * 0.035, y + 0.045, foot.y + sinf(a) * 0.035), radius: 0.046)
+        }
+        for k in 0..<6 {                                           // a tiny ring on the floor
+            let a = Float(k) * 1.0472
+            splashes.spawn(at: SIMD3(foot.x + cosf(a) * 0.085, y, foot.y + sinf(a) * 0.085), radius: 0.022)
+        }
+        if soundOn { AudioHub.shared.play(.splash, jelly: id, x: brain.px, volume: 0.10) }
+    }
 
     /// A critically-ish damped spring chasing "no lag"; the body's acceleration pushes it the other way (a hanging scarf tail trails the walk).
     private func stepSwing(_ s: inout Slot, dt: Float) {
@@ -284,9 +317,14 @@ final class WornSet {
                 if sc > 0.001 { Self.emit(p, into: &op, slot: s, skin: sk, limbs: limbs, scale: sc, time: time) }
             }
         }
-        if puffs.isActive {
-            if sphereTint != theme.tint { puffSphere = DiningModels.puffSphere(theme: theme); sphereTint = theme.tint }
+        if puffs.isActive || splashes.isActive {
+            if sphereTint != theme.tint {
+                puffSphere = DiningModels.puffSphere(theme: theme); sphereTint = theme.tint
+                splashSphere = puffSphere
+                for i in splashSphere.vertices.indices { splashSphere.vertices[i].color = SIMD4(0.45, 0.90, 1.55, splashSphere.vertices[i].color.w) }
+            }
             puffs.append(to: tr, sphere: puffSphere)
+            splashes.append(to: tr, sphere: splashSphere)
         }
         return (op, tr.mesh)
     }

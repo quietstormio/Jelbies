@@ -2717,6 +2717,90 @@
     "va_cap.obj",
     "va_cap.json"
    ]
+  },
+  "cape_md": {
+   "title": "Maryland flag cape",
+   "slot": "body",
+   "anchor": "back",
+   "anchor_rest": [
+    -0.0,
+    0.55,
+    -0.5172
+   ],
+   "tags": [
+    "cool",
+    "sparkly"
+   ],
+   "price": 80,
+   "tris": 1336,
+   "verts": 1429,
+   "files": [
+    "cape_md.obj",
+    "cape_md.json"
+   ]
+  },
+  "bucket_camo": {
+   "title": "Camo bucket hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 55,
+   "tris": 1224,
+   "verts": 764,
+   "files": [
+    "bucket_camo.obj",
+    "bucket_camo.json"
+   ]
+  },
+  "nerd_glasses": {
+   "title": "Nerd glasses",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 45,
+   "tris": 884,
+   "verts": 740,
+   "files": [
+    "nerd_glasses.obj",
+    "nerd_glasses.json"
+   ]
+  },
+  "ski_goggles": {
+   "title": "Ski goggles",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 65,
+   "tris": 1248,
+   "verts": 812,
+   "files": [
+    "ski_goggles.obj",
+    "ski_goggles.json"
+   ]
   }
  },
  "digits": {
@@ -2849,6 +2933,16 @@
      "cute"
     ],
     "price": 45,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_slippers_fuzzy": {
+    "title": "Fuzzy slippers",
+    "slot": "feet",
+    "tags": [
+     "cute",
+     "sweet"
+    ],
+    "price": 50,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

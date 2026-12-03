@@ -87,7 +87,7 @@ final class ShoeTests: XCTestCase {
         }
         XCTAssertEqual(seen.count, WearLook.shoes.count)
         XCTAssertEqual(Set(WearSlot.allCases), [.head, .face, .feet, .neck, .hands, .body], "the wardrobe's six slots")
-        XCTAssertEqual(WearLook.shoes.count, 10, "five original shoes, the four of batch two and the Comfy clogs (pack 2 pilot)")
+        XCTAssertEqual(WearLook.shoes.count, 11, "five original shoes, the four of batch two, the Comfy clogs and the Fuzzy slippers (pack 2 pilots)")
     }
 
     func testShoesHaveNoSpeedEffect() {

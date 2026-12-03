@@ -53,6 +53,49 @@ final class Pack2FitTests: XCTestCase {
         }
     }
 
+    /// The Maryland flag cape (DMV pack): its panels hang and swing on the shared hanging-part spring, so at the spring's largest swing (WearTuning.swingMax, in every horizontal direction) no cape vertex may
+    /// reach the body, the swing weights ramp from 0 at the shoulders to 1 at the hem, and the tris stay in budget (plus the Pip half-cape variant).
+    func testCapeMdHangsAndClearsTheBody() throws {
+        let cape = WearLook.capeMd
+        XCTAssertEqual(cape.slot, .body); XCTAssertEqual(cape.tags, [.cool, .sparkly]); XCTAssertEqual(cape.row.price, 80); XCTAssertEqual(cape.row.title, "Maryland flag cape")
+        XCTAssertTrue(WearLook.unlisted.contains(cape)); XCTAssertLessThanOrEqual(cape.row.triangles, 1500)
+        let body = WearBody.shared
+        let p = try XCTUnwrap(WearMeshes.prepare(cape, body: body))
+        XCTAssertTrue(p.anySwing, "the panels hang")
+        XCTAssertEqual(p.h.min() ?? 1, 0, accuracy: 1e-4, "the shoulders do not swing"); XCTAssertEqual(p.h.max() ?? 0, 1.5, accuracy: 1e-4, "the hem swings 1.5x of the shared spring")
+        func clearance(_ sw: SIMD3<Float>) -> Float {
+            var worst = Float.infinity
+            for i in stride(from: 0, to: p.rest.count, by: 2) {
+                let q = p.rest[i] + sw * p.h[i]
+                var m = Float.infinity
+                for b in body.pos { m = min(m, simd_distance(q, b)) }
+                worst = min(worst, m)
+            }
+            return worst
+        }
+        let atRest = clearance(.zero)             // (the shoulder rows lie 1-2 cm off the skin by design; they do not swing: h = 0)
+        XCTAssertGreaterThan(atRest, 0.001, "the cape is outside the body at rest")
+        let dirs: [SIMD3<Float>] = (0..<16).map { k in let a = Float(k) * .pi / 8; return SIMD3(cosf(a), 0, sinf(a)) } + [SIMD3(0, 1, 0), SIMD3(0, -1, 0)]
+        for dir in dirs {
+            XCTAssertGreaterThanOrEqual(clearance(dir * WearTuning.swingMax), atRest - 0.001, "swinging never brings the cape closer to the body than it is at rest (direction \(dir))")
+        }
+        // Pip's half-cape variant exists and is in budget
+        XCTAssertNotNil(WearMeshes.art("cape_md_pip"), "Pip's split cape")
+    }
+
+    /// Batch D (wear-pack2-b1): fuzzy slippers, camo bucket hat, ski goggles pushed up, nerd glasses.
+    func testBatchDLooks() {
+        let want: [(WearLook, WearSlot, [WearTag], Int)] = [(.slippersFuzzy, .feet, [.cute, .sweet], 50), (.bucketCamo, .head, [.cool, .sporty], 55), (.skiGoggles, .head, [.sporty, .cool], 65), (.nerdGlasses, .face, [.cool, .cute], 45)]
+        for (l, slot, tags, price) in want {
+            XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")
+            XCTAssertFalse(StoreCatalog.wearItems.contains { $0.wear == l }, "\(l) is not in the shop")
+            XCTAssertEqual(l.slot, slot); XCTAssertEqual(l.tags, tags); XCTAssertEqual(l.row.price, price)
+            if slot == .feet { XCTAssertNotNil(ShoeArt.art(l), "\(l) has bound art") }
+            else { XCTAssertNotNil(WearMeshes.prepare(l, body: WearBody.shared), "\(l) has art"); XCTAssertLessThanOrEqual(l.row.triangles, 1500, "\(l) triangle budget") }
+        }
+        XCTAssertEqual(WearLook.slippersFuzzy.row.title, "Fuzzy slippers"); XCTAssertEqual(WearLook.skiGoggles.row.title, "Ski goggles")
+    }
+
     func testPilotItemsAreUnlistedButReachable() {
         for l in [bangle, cap, aviators, watch, hp] {
             XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is capture-only")

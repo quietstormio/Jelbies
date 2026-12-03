@@ -1,0 +1,63 @@
+{
+ "id": "cape_md_pip",
+ "tris": 1200,
+ "verts": 1248,
+ "parts": [
+  {
+   "name": "panel0",
+   "tris": 480,
+   "verts": 561
+  },
+  {
+   "name": "panel1",
+   "tris": 480,
+   "verts": 561
+  },
+  {
+   "name": "collar",
+   "tris": 144,
+   "verts": 74
+  },
+  {
+   "name": "clasp340",
+   "tris": 48,
+   "verts": 26
+  },
+  {
+   "name": "clasp200",
+   "tris": 48,
+   "verts": 26
+  }
+ ],
+ "anchor_rest": [
+  -0.0,
+  0.55,
+  -0.5172
+ ],
+ "bounds_local_min": [
+  -0.6536,
+  -0.4356,
+  -0.078
+ ],
+ "bounds_local_max": [
+  0.6536,
+  0.18,
+  0.3582
+ ],
+ "size": [
+  1.3072,
+  0.6156,
+  0.4361
+ ],
+ "anchor": "back",
+ "slot": "body",
+ "tags": [
+  "cool",
+  "sparkly"
+ ],
+ "price": 80,
+ "title": "Maryland flag cape",
+ "batch": 5,
+ "desc": "A short cape with the Maryland flag woven into its back: gold-and-black paly quarters with a counterchanged bend (Calvert) and red-and-white bottony-cross quarters (Crossland), a black lining, a thin gold hem, a gold rolled collar and round gold clasps. The hero cape's surface and envelope (hem y~0.16), nothing on the front. Pip's variant is split into two halves over his tail root.",
+ "colourway": "cape_md_pip"
+}

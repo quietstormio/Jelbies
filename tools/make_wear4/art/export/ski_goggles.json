@@ -1,0 +1,84 @@
+{
+ "id": "ski_goggles",
+ "tris": 1248,
+ "verts": 812,
+ "parts": [
+  {
+   "name": "strap",
+   "tris": 240,
+   "verts": 124
+  },
+  {
+   "name": "acc45",
+   "tris": 32,
+   "verts": 18
+  },
+  {
+   "name": "acc269",
+   "tris": 32,
+   "verts": 18
+  },
+  {
+   "name": "frame",
+   "tris": 336,
+   "verts": 258
+  },
+  {
+   "name": "lens",
+   "tris": 296,
+   "verts": 230
+  },
+  {
+   "name": "rimtop",
+   "tris": 136,
+   "verts": 70
+  },
+  {
+   "name": "rimbot",
+   "tris": 136,
+   "verts": 70
+  },
+  {
+   "name": "tab-1",
+   "tris": 20,
+   "verts": 12
+  },
+  {
+   "name": "tab+1",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5367,
+  -0.2939,
+  -0.4864
+ ],
+ "bounds_local_max": [
+  0.5366,
+  -0.1161,
+  0.4842
+ ],
+ "size": [
+  1.0734,
+  0.1777,
+  0.9706
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "sporty",
+  "cool"
+ ],
+ "price": 65,
+ "title": "Ski goggles",
+ "batch": 5,
+ "fit_shift": 0.004,
+ "desc": "Ski goggles pushed up on the forehead: a dark elastic strap with orange side stripes round the head, a curved thick goggle body of dark foam and frame above the brows (lowest edge y~1.06, brows below) with an orange-to-blue mirrored lens and orange side tabs.",
+ "colourway": "ski_goggles"
+}

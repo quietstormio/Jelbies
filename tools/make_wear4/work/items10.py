@@ -826,7 +826,200 @@ def va_cap(**k):
     return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=65, title='Virginia cap', batch=5, fit_shift=round(sh, 4),
                 desc='Structured royal-blue six-panel cap worn forwards: a white button, raised white block letters VA on a navy outline on the front panel, and a red cardinal (the state bird) on a cream side patch. Plain letters and a bird only, no seal or team logo.')
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'heart_gloss', 'heart_boppers', 'heart_bracelet', 'bucket_navy', 'snapback_dc', 'porkpie_camel', 'beanie_chunky', 'boater_straw', 'bowler_hat', 'laurel_gold', 'beanie_earflap', 'md_cap', 'va_cap')
+
+# ============================ BATCH E: MARYLAND FLAG CAPE (the DMV pack) ====================================
+from items2_other import BACK_ANCHOR
+
+def cell_sheet(name, fn, nu, nv, thick, cellcol, in_col, rim_col, sharp=60):
+    """Like thick_sheet, but every OUTER cell has its own four vertices and one flat colour (cellcol(centre)), so a pattern woven into the cloth stays crisp: no blur between cells.
+    Built directly as a vertex / triangle list (a lone quad has no winding to recalculate): outer cells wound like thick_sheet's, the lining and the rim reversed, then oriented outward as a whole."""
+    G = [[fn(i, j) for i in range(nu)] for j in range(nv)]
+    P = []; C = []; F = []
+    def V(p, col): P.append(tuple(map(float, p))); C.append(col); return len(P) - 1
+    inner = [[None] * nu for _ in range(nv)]; outer = {}
+    for j in range(nv):
+        for i in range(nu):
+            p, n = G[j][i]; n = np.array(n, float); n /= np.linalg.norm(n)
+            inner[j][i] = V(np.array(p) - n * thick, in_col)
+            if i in (0, nu - 1) or j in (0, nv - 1): outer[(j, i)] = V(p, rim_col)
+    def quad(a, b, c, d): F.extend([(a, b, c), (a, c, d)])
+    for j in range(nv - 1):
+        for i in range(nu - 1):
+            cs = [np.array(G[j][i][0]), np.array(G[j][i + 1][0]), np.array(G[j + 1][i + 1][0]), np.array(G[j + 1][i][0])]
+            ctr = sum(cs) / 4.0; col = cellcol(ctr)
+            quad(*[V(c, col) for c in cs])
+            quad(inner[j + 1][i], inner[j + 1][i + 1], inner[j][i + 1], inner[j][i])
+    for i in range(nu - 1):
+        quad(outer[(0, i)], outer[(0, i + 1)], inner[0][i + 1], inner[0][i])
+        quad(inner[nv - 1][i], inner[nv - 1][i + 1], outer[(nv - 1, i + 1)], outer[(nv - 1, i)])
+    for j in range(nv - 1):
+        quad(inner[j][0], inner[j + 1][0], outer[(j + 1, 0)], outer[(j, 0)])
+        quad(outer[(j, nu - 1)], outer[(j + 1, nu - 1)], inner[j + 1][nu - 1], inner[j][nu - 1])
+    return add_part(name, P, F, C, hint=lambda p: np.array([p[0], 0.0, p[2]]))
+
+def cape_md(pip=False, **k):
+    """The hero cape's exact surface (same envelope, so its wing / spike / tail rules apply by alias) with the Maryland flag woven in: Calvert (gold and black paly with a
+    counterchanged bend) and Crossland (red and white bottony cross) quarters; a gold rolled collar and round gold clasps. pip=True: two half-capes with a slot over Pip's tail root."""
+    reset()
+    nv = 11; y_top = 0.68; y_bot = 0.16
+    BLK = hx('#17171C'); GLD = hx('#EDB91F'); RED = hx('#C8102E'); WHT = hx('#F4EFE4'); LINE = hx('#2A2A32')
+    panels = [(200.0, 238.0, 11), (302.0, 340.0, 11)] if pip else [(200.0, 340.0, 25)]
+    def flag(ph_deg, y):
+        fu = 1.0 - (ph_deg - 200.0) / 140.0          # viewed from behind the hoist (left) side is the larger azimuth
+        v = (y_top - y) / (y_top - y_bot)
+        fu = min(1.0, max(0.0, fu)); v = min(1.0, max(0.0, v))
+        left = fu < 0.5; top = v < 0.5
+        a = (fu if left else fu - 0.5) * 2.0; b = (v if top else v - 0.5) * 2.0          # position inside the quarter, 0..1
+        calvert = (left and top) or (not left and not top)
+        if calvert:
+            stripe = int(math.floor(a * 6.0)) % 2
+            bend = abs(a - (1.0 - b)) < 0.14
+            gold = (stripe == 0) != bend
+            return GLD if gold else BLK
+        cross = abs(a - 0.5) < 0.10 or abs(b - 0.5) < 0.12
+        red_field = left != top                       # quarter 2 (top right) white field, quarter 3 (bottom left) red field
+        field = RED if red_field else WHT
+        return (WHT if red_field else RED) if cross else field
+    def cellcol(c):
+        ph = (math.degrees(math.atan2(c[2], c[0])) + 360.0) % 360.0
+        col = flag(ph, c[1])
+        if c[1] < 0.20: col = mix(col, GLD, 0.6)          # a thin gold hem
+        return _shade(col, (0, 1, 0), 0.10, 0.12, 0.25)
+    def surf(u, v, a0, a1):
+        phi = math.radians(a0 + (a1 - a0) * u)
+        fold = 0.018 * math.sin(math.pi * (u * (1 if pip else 5.0) + 0.6)) * v ** 1.2
+        y = y_top + (y_bot - y_top) * v - 0.030 * v ** 3 * math.cos(math.pi * (u * 4)) - 0.012 * v * abs(math.sin(math.pi * u * 2.5))
+        off = 0.040 + 0.215 * v ** 1.5 + fold
+        base = B.egg_point(y, phi); h = hdir(base); p = base + h * off
+        n = h + np.array([0, 0.15 * v, 0]); return p, n
+    for pi_, (a0, a1, nu) in enumerate(panels):
+        cell_sheet('panel%d' % pi_, lambda i, j, a0=a0, a1=a1, nu=nu: surf(i / (nu - 1), j / (nv - 1), a0, a1), nu, nv, 0.024, cellcol, BLK, LINE)
+    pts = []
+    for i in range(12):
+        phi = math.radians(200 + 140 * i / 11); base = B.egg_point(y_top + 0.004, phi); pts.append(base + hdir(base) * 0.046)
+    tube_curve('collar', pts, 0.034, 6, lambda p, nn: mix(deep(GLD, 0.14), tint(GLD, 0.12), 0.5 + 0.5 * nn[1]), cap=True, flat=0.9)
+    for ph in (340, 200):
+        base = B.egg_point(y_top + 0.004, math.radians(ph)); c = base + hdir(base) * 0.064
+        bead('clasp%d' % ph, c, (0.046, 0.046, 0.038), lambda p, nn: mix(deep(GLD, 0.10), tint(GLD, 0.28), 0.5 + 0.5 * nn[1]), segs=8)
+    return dict(anchor='back', slot='body', tags=['cool', 'sparkly'], price=80, title='Maryland flag cape', batch=5,
+                desc="A short cape with the Maryland flag woven into its back: gold-and-black paly quarters with a counterchanged bend (Calvert) and red-and-white bottony-cross quarters (Crossland), a black lining, a thin gold hem, a gold rolled collar and round gold clasps. The hero cape's surface and envelope (hem y~0.16), nothing on the front. Pip's variant is split into two halves over his tail root.")
+
+
+# ============================ BATCH F (2026-12-02): camo bucket hat, ski goggles pushed up, nerd glasses ===========
+CAMO_OLIVE = hx('#5E6B3B'); CAMO_TAN = hx('#B79F6C'); CAMO_BROWN = hx('#4B3625'); CAMO_DARK = hx('#2B331F'); CAMO_BAND = hx('#3A4426')
+def _camo(p):
+    x, y, z = float(p[0]), float(p[1]), float(p[2])
+    v1 = math.sin(15.0 * x + 7.0 * y + 3.5 * z) + 0.8 * math.sin(11.0 * z - 9.0 * y + 5.0 * x + 1.0)
+    v2 = math.sin(10.0 * x - 14.0 * z + 8.0 * y + 1.7) + 0.7 * math.sin(17.0 * y + 7.0 * x - 5.0 * z)
+    v3 = math.sin(18.0 * x + 12.0 * z - 7.0 * y + 0.4) + 0.6 * math.sin(8.0 * x - 15.0 * y + 10.0 * z)
+    c = CAMO_OLIVE
+    if v1 > 0.45: c = CAMO_TAN
+    if v2 > 0.55: c = CAMO_BROWN
+    if v3 > 0.80: c = CAMO_DARK
+    return c
+
+# ---------- F1. CAMO BUCKET HAT (the Navy bucket hat's shape and fit, woodland camo)
+def bucket_camo(**k):
+    reset(); segs = 32
+    y0 = lambda phi: 1.070 + 0.030 * math.sin(phi)
+    rows = [('a', 0.012, 0.012), ('a', 0.000, 0.034), ('a', 0.026, 0.050), ('a', 0.085, 0.056)]
+    for f, o in ((0.0, 0.060), (0.2, 0.062), (0.45, 0.061), (0.7, 0.058), (0.9, 0.052)): rows.append(('k', f, o, 0.025 * f ** 1.3))
+    rows.append(('pole', 0, 0.060))
+    def col(p, n):
+        ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
+        c = CAMO_BAND if 0.020 < dy < 0.058 else _camo(p)
+        return _shade(c, n, 0.12, 0.12, 0.35)
+    shell('crown', segs, y0, rows, col)
+    loop = [(0.030, 0.014), (0.090, -0.008), (0.150, -0.046), (0.166, -0.070), (0.156, -0.082), (0.090, -0.032), (0.030, -0.006)]
+    def lf(phi):
+        d = 0.010 * max(0.0, math.sin(phi))
+        return [eloop(y0(phi), phi, h, v - d * (h / 0.166)) for h, v in loop]
+    torus('brim', segs, lf, lambda p, n: _shade(_camo(p), n, 0.14, 0.12, 0.3), sharp=58)
+    for nm, hh in (('st1', 0.125),):
+        v_ = {0.125: -0.033}[hh]
+        pts = [eloop(y0(2 * math.pi * i / 32), 2 * math.pi * i / 32, hh, v_ + 0.006 - 0.010 * max(0.0, math.sin(2 * math.pi * i / 32)) * (hh / 0.166)) for i in range(33)]
+        tube_curve(nm, pts, 0.0042, 3, CAMO_BAND, cap=False)
+    for ph in (0.0, math.pi):
+        e = B.egg_point(y0(ph) + 0.100, ph); n = egg_n(e)
+        ico_part('eyelet%d' % int(ph), tuple(e + n * 0.060), (0.013, 0.013, 0.010), hx('#C9C2A0'), sub=1, rot=basis_to(n).tolist())
+    sh = autofit(0.004, 0.002, (0, 1, 0))
+    return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=55, title='Camo bucket hat', batch=5, fit_shift=round(sh, 4),
+                desc='Woodland-camo bucket hat in the Navy bucket hat shape: bold olive, tan, brown and dark-green blobs on a soft crown with a thin olive band, a wide down-sloping brim with two rows of olive stitching and two side eyelets. Lowest brim edge ~1.0, above the brows.')
+
+# ---------- F2. SKI GOGGLES, PUSHED UP ON THE HEAD
+def ski_goggles(**k):
+    reset()
+    SB = hx('#1F2430'); SB_HI = hx('#3A4256'); FOAM = hx('#2B3040'); ACC = hx('#F25C3B'); STRAP = hx('#252B38')
+    # the elastic strap round the head, riding a tilted band over the brow (it holds the goggles up on the forehead)
+    ys = lambda phi: 1.082 + 0.030 * math.sin(phi)
+    nb = 30
+    pts = []
+    for i in range(nb + 1):
+        phi = 2 * math.pi * i / nb; e = B.egg_point(ys(phi), phi); pts.append(e + egg_n(e) * 0.028)
+    tube_curve('strap', pts, 0.030, 4, lambda p, n: _shade(STRAP, n, 0.1, 0.18), cap=False, flat=0.55)
+    # accent stripes on the strap sides
+    for ph0 in (0.45, math.pi - 0.45):
+        sp = [B.egg_point(ys(ph0 + t) + 0.0, ph0 + t) for t in np.linspace(-0.09, 0.09, 4)]
+        tube_curve('acc%d' % int(ph0 * 100), [q + egg_n(q) * 0.0345 for q in sp], 0.006, 4, ACC, cap=True)
+    # the goggle body: a curved, thick rounded-rectangle shell on the forehead (foam + frame), a mirrored lens in front, a nose bridge cut-out
+    centre = math.pi / 2; half = math.radians(44)
+    def lo(u): return 1.058 + 0.040 * abs(u) ** 3 + 0.020 * math.exp(-(u / 0.18) ** 2)
+    def hi(u): return 1.176 - 0.036 * abs(u) ** 3
+    def gfn(i, j, ni, nj, off, shrink=1.0):
+        u = -1 + 2 * i / (ni - 1); v = j / (nj - 1)
+        phi = centre - u * half * shrink
+        y = lo(u * shrink) + (hi(u * shrink) - lo(u * shrink)) * v
+        e = B.egg_point(y, phi); en = egg_n(e)
+        bulge = 0.012 * (1 - (2 * v - 1) ** 2) * (1 - 0.5 * abs(u))
+        return e + en * (off + bulge), en
+    thick_sheet('frame', lambda i, j: gfn(i, j, 17, 5, 0.052), 17, 5, 0.030, lambda p, n: _shade(SB, n, 0.10, 0.20, 0.6), FOAM)
+    def lcol(p, n):
+        u = p[0] / 0.46; t = min(1.0, max(0.0, (p[1] - 1.06) / 0.12))
+        a = mix(hx('#FF7A3D'), hx('#5B7CFF'), min(1.0, max(0.0, 0.5 + 0.55 * u + 0.5 * (t - 0.5))))
+        a = mix(a, hx('#FFD25E'), 0.35 * max(0.0, 0.5 - t))
+        return mix(a, hx('#BFE9FF'), 0.45 * max(0.0, t - 0.6))
+    thick_sheet('lens', lambda i, j: gfn(i, j, 15, 5, 0.066, 0.86), 15, 5, 0.014, lcol, hx('#10131B'))
+    # frame rim bars (top and bottom) and the small accent clip at the nose
+    for nm, f in (('rimtop', 1.0), ('rimbot', 0.0)):
+        rp = []
+        for i in range(17):
+            u = -1 + 2 * i / 16; phi = centre - u * half
+            y = (hi(u) + 0.004) if f > 0.5 else (lo(u) - 0.003)
+            e = B.egg_point(y, phi); rp.append(e + egg_n(e) * 0.058)
+        tube_curve(nm, rp, 0.0085, 4, lambda p, n: _shade(SB_HI, n, 0.1, 0.22), cap=True)
+    for s_ in (-1, 1):
+        e = B.egg_point(1.118, centre - s_ * half); en = egg_n(e)
+        ico_part('tab%+d' % s_, tuple(e + en * 0.050), (0.026, 0.040, 0.020), ACC, sub=1, rot=basis_to(en).tolist())
+    sh = autofit(0.004, 0.002, (0, 1, 0))
+    return dict(anchor='head_top', slot='head', tags=['sporty', 'cool'], price=65, title='Ski goggles', batch=5, fit_shift=round(sh, 4),
+                desc='Ski goggles pushed up on the forehead: a dark elastic strap with orange side stripes round the head, a curved thick goggle body of dark foam and frame above the brows (lowest edge y~1.06, brows below) with an orange-to-blue mirrored lens and orange side tabs.')
+
+# ---------- F3. NERD GLASSES
+def nerd_glasses(**k):
+    reset(); stand = 0.050
+    fr = eye_frames(stand, y_off=0.002)
+    FRM = hx('#15151B'); FRM_HI = hx('#2D2F3A'); TAPE = hx('#E8E2D0')
+    fcol = lambda p, n: mix(deep(FRM, 0.0), FRM_HI, 0.35 * max(0.0, n[1]) + 0.2 * max(0.0, n[2]))
+    pts = [(-0.098, -0.060), (0.128, -0.060), (0.128, 0.076), (-0.098, 0.076)]
+    def outl(s): return mirror_poly(smooth_poly(pts, 0.016, arc=2), s)
+    for s, c, x, y, n in fr:
+        pl = outl(s)
+        ring_loop('frame%+d' % s, c, x, y, n, pl, lambda px, py: 0.034, 0.022, fcol, n=24, e=2.0, sides=6)
+        _glint('shine%+d' % s, c, x, y, n, s, [(0.040, 0.050), (0.082, 0.060), (0.058, 0.014), (0.022, 0.006)], col=hx('#DDEBFF'), z=0.0, mixw=0.6)
+    I5.bridge_arc('bridge', stand + 0.004, 0.843, 0.104, 0.0155, fcol, arch=0.012, flat=1.0)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.862, fcol, hv=0.024, ht=0.012, off=0.019, dx=0.132)
+    # a strip of tape wrapped round the bridge
+    c0 = B.front_surface(0.0, 0.846); n0 = full_n(c0); xx, yy, nn0 = axes(n0)
+    base = c0 + n0 * (stand + 0.014)
+    for kk, (dx, ang) in enumerate(((-0.004, 0.0), (0.012, 0.0))):
+        q = [(-0.026, -0.016), (0.026, -0.016), (0.026, 0.016), (-0.026, 0.016)]
+        slab_part('tape%d' % kk, q, 0.006, TAPE, lambda px, py, pz, dx=dx, ang=ang: tuple(base + xx * (px + dx * 0.0) + yy * (py + (0.006 if kk else -0.004)) + nn0 * (pz - 0.004)), cuts=0, sharp=30)
+    _check_mouth('nerd')
+    return dict(anchor='face', slot='face', tags=['cool', 'cute'], price=45, title='Nerd glasses', batch=5,
+                desc='Thick rectangular black-frame glasses with softly rounded corners, a taped bridge, a pale glint on each clear lens (frames only, so the eyes stay readable) and temples that wrap back along the head. Bottom edge y>=0.76.')
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'heart_gloss', 'heart_boppers', 'heart_bracelet', 'bucket_navy', 'snapback_dc', 'porkpie_camel', 'beanie_chunky', 'boater_straw', 'bowler_hat', 'laurel_gold', 'beanie_earflap', 'md_cap', 'va_cap', 'cape_md', 'bucket_camo', 'ski_goggles', 'nerd_glasses')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
@@ -850,5 +1043,9 @@ REG = [
     ('beanie_earflap', beanie_earflap, dict(), (0.0, TOP, 0.0)),
     ('md_cap', md_cap, dict(), (0.0, TOP, 0.0)),
     ('va_cap', va_cap, dict(), (0.0, TOP, 0.0)),
+    ('cape_md', cape_md, dict(), BACK_ANCHOR),
+    ('bucket_camo', bucket_camo, dict(), (0.0, TOP, 0.0)),
+    ('ski_goggles', ski_goggles, dict(), (0.0, TOP, 0.0)),
+    ('nerd_glasses', nerd_glasses, dict(), I5.FA),
 ]
-VARIANTS = []
+VARIANTS = [('cape_md_pip', cape_md, dict(pip=True), BACK_ANCHOR)]
