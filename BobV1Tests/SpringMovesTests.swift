@@ -153,6 +153,6 @@ final class SpringMovesTests: XCTestCase {
         XCTAssertEqual(PreviewMove.route(.idle(.tailWag), feature: .spines, wingsFolded: false), .idle(.tailWag))
         XCTAssertEqual(SpeciesInfo.of(1).moves.first?.title, "Tail wag")
         XCTAssertEqual(SpeciesInfo.of(1).moves.first?.move, .idle(.tailWag), "Lemon Drop's Tail wag must be the wag, not the spin")
-        XCTAssertEqual(PickerTab.moves.title, "Tricks")
+        XCTAssertEqual(PickerTab.moves.title, "Special Moves")
     }
 }

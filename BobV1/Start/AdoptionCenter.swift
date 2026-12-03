@@ -17,7 +17,7 @@ import UIKit
 
 enum PickerTab: Int, CaseIterable {
     case about, moves
-    var title: String { ["About", "Tricks"][rawValue] }
+    var title: String { ["About", "Special Moves"][rawValue] }
 }
 
 /// What the player chose: StartFlow.bringHome gives him his instance id.
