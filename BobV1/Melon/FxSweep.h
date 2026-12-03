@@ -49,12 +49,12 @@ static float4 sweepFX(float3 col, float v, float3 Q) {
         float fade = smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.86, 1.0, p));
         float ph = Q.y * 1.9 + Q.x * 1.1 + Q.z * 0.6 - p * 3.2;
         float3 irid = 0.5 + 0.5 * cos(6.2831853 * (fract(ph * 0.5) + float3(0.0, 0.33, 0.67)));
-        irid = mix(float3(1.0), irid, 0.62);
+        irid = mix(float3(1.0), irid, 0.40);
         float pulse = 0.72 + 0.28 * sin(p * 6.2831853 * 3.0);
-        k = fade * pulse;
-        col = mix(col, irid * (0.86 + 0.3 * lum), clamp(k * 0.62, 0.0, 0.62));
+        k = fade * pulse * 0.6;
+        col = mix(col, irid * (0.88 + 0.25 * lum), clamp(k * 0.62, 0.0, 0.40));
     }
-    return float4(col, saturate(k * 0.7));
+    return float4(col, saturate(k));
 }
 
 #endif

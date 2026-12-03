@@ -64,10 +64,10 @@ final class SignatureMoveTests: XCTestCase {
             let mv = SpeciesInfo.of(id).moves; XCTAssertEqual(mv[1].title, "Twirl"); XCTAssertEqual(mv[1].subtitle, "A dreamy spin")
         }
         XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Big stretch", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "A big sleepy stretch")
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Happy hop"])
-        // Pearl no longer shares Taro's Flutter hop as a signature
-        XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop))
-        XCTAssertFalse(SpeciesInfo.of(JellyRoster.pearlID).moves.contains { $0.move == .idle(.flapHop) })
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Happy hop"])
+        // Pearl's old shared row stays below, plain: Flutter hop is Taro's signature alone now
+        XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(3).moves[0].subtitle, "Signature move")
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].subtitle, "A fluttery little hop")
         // no signature move is a shop trick (StoreCatalog trickPage / TrickCatalog)
         let shopKinds: Set<String> = Set(TrickCatalog.forSale.map { String(describing: $0.trick) })
         for m in Self.all { XCTAssertFalse(shopKinds.contains(m.kind.rawValue), "\(m.kind) is a shop trick") }

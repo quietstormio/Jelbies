@@ -390,8 +390,8 @@ static float4 softMatteFastBody(FastJellyIn i, bool ff, constant FastUniforms& u
         col = mix(col, float3(0.95, 0.40, 0.50) * (0.55 + lum), bk * 0.62);
         if (jellyC) { jBlush = bk; }
     }
-    // Signature-move body effect (FxSweep.h): only exists while u.misc.w (mode * 10 + progress) > 0.5.
-    if (u.misc.w > 0.5) {
+    // Signature-move body effect (FxSweep.h): only exists while u.misc.w (mode * 10 + progress) > 9.5 (the palette's old `marking` value there is always < 9).
+    if (u.misc.w > 9.5) {
         float4 fxo = sweepFX(col, u.misc.w, Q);
         col = fxo.rgb;
         if (jellyC) { jBlush = max(jBlush, fxo.w); }

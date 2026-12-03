@@ -393,6 +393,7 @@ extension BlobBrain {
         let cooling = kindCooling
         var w = IdleTable.treatWeights(idleMood).filter { !cooling.contains($0.kind) && !varietyPeerJustStarted($0.kind) }
         if canRoar, homeRoom, idleMood != .grumpy, !cooling.contains(.roar) { w.append((.roar, idleMood == .happy ? 0.45 : 0.25)) }          // (the bears' own, rare: a signature idle at home; nobody else ever has it in the pool)
+        if homeRoom, idleMood != .grumpy { for k in SigMoves.kinds(of: JellyRoster.species(species)) where !cooling.contains(k) { w.append((k, idleMood == .happy ? 0.45 : 0.25)) } }          // (the species' own signature move, rare, at home: BlobBrain+SigMoves.swift; nobody else ever has it in the pool)
         for i in w.indices { w[i].weight *= varietyScale(w[i].kind) }
         let total = w.reduce(0) { $0 + $1.weight }
         guard total > 0, idleNight < 0.6 else { idleState.treat = rand(8, 15); return false }
