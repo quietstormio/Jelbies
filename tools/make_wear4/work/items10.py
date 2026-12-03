@@ -328,52 +328,60 @@ def pixel_shades(**k):
 RED_V = hx('#C4202E'); RED_HI = hx('#E5414D'); RED_LO = hx('#8E1521'); FUR = hx('#FBF8F2'); FUR_LO = hx('#DCD6CE')
 DBG = False
 def santa_hat(flop=1.0, **k):
-    reset(); segs = 26
-    y0 = lambda phi: 1.000 + 0.030 * math.sin(phi)
-    rows = [('a', 0.012, 0.016), ('a', 0.040, 0.030), ('a', 0.085, 0.038)]
-    for f, o in ((0.0, 0.040), (0.22, 0.044), (0.46, 0.046), (0.70, 0.046), (0.90, 0.042)):
+    reset(); segs = 24
+    # a wide slouchy velvet body: the hem rides a tilted band (front over the brow, lower at the back), the body swells well past the skull and gets gentle fabric folds near the hem
+    y0 = lambda phi: 0.985 + 0.060 * math.sin(phi)
+    def fold(base, amp, n=9, ph=0.0):
+        return lambda phi: base + amp * math.sin(n * phi + ph)
+    rows = [('a', 0.020, fold(0.030, 0.010)), ('a', 0.060, fold(0.062, 0.012, 9, 0.5)), ('a', 0.110, fold(0.086, 0.009, 7, 1.0))]
+    for f, o in ((0.0, fold(0.098, 0.007, 7, 1.0)), (0.30, 0.106), (0.60, 0.104), (0.85, 0.092)):
         rows.append(('k', f, o))
-    rows.append(('pole', 0, 0.040))
+    rows.append(('pole', 0, 0.075))
     def col(p, n):
-        return mix(deep(RED_V, 0.14), mix(RED_V, RED_HI, 0.8), 0.25 + 0.65 * max(0.0, n[1] * 0.6 + n[2] * 0.4))
+        wr = 0.5 + 0.5 * math.sin(26 * math.atan2(p[2], p[0]) + 9 * p[1])
+        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.85), 0.25 + 0.60 * max(0.0, n[1] * 0.6 + n[2] * 0.4))
+        return mix(base, deep(RED_V, 0.35), 0.18 * wr * max(0.0, 1.0 - (p[1] - 1.0) / 0.25))
     shell('velvet', segs, y0, rows, col)
-    # the fluffy white fur brim: a fat lumpy torus that follows the tilted band, sitting on the velvet hem
-    nb = 34
+    # thick fluffy fur brim: a chunky lumpy torus sunk into the skin, 2-3x the old tube, bumpy cross-section so it reads as fur
+    nb = 36; Kp = 8
     def brimfn(phi):
-        yc = y0(phi) + 0.026
+        yc = y0(phi) + 0.036
         e = B.egg_point(yc, phi); en = egg_n(e); hd = hdir(e)
-        lump = 1.0 + 0.10 * math.sin(15 * phi) + 0.05 * math.sin(7 * phi + 1.0)
-        r = 0.050 * lump; ry = 0.046 * lump
-        # snug: slide the ring centre along the egg normal until it sits a bit under one radius off the real skin (sdf), so no gap at any angle
-        o = 0.034
+        lump = 1.0 + 0.10 * math.sin(11 * phi) + 0.06 * math.sin(23 * phi + 1.0)
+        r = 0.082 * lump; ry = 0.074 * lump
+        o = 0.05
         for _ in range(12):
             cc = e + en * o
-            sd = float(B.sdf_pts(np.array([cc]))[0]); tgt = -0.35 * ry
+            sd = float(B.sdf_pts(np.array([cc]))[0]); tgt = -0.20 * ry
             o -= (sd - tgt) * 0.9
         c = e + en * o
-        if DBG: print('BRIM', round(math.degrees(phi)), round(o, 3))
         out = []
-        for kk in range(8):
-            th = 2 * math.pi * kk / 8
-            out.append(c + hd * (r * math.cos(th)) + np.array([0, ry * math.sin(th), 0]))
+        for kk in range(Kp):
+            th = 2 * math.pi * kk / Kp
+            bump = 1.0 + 0.07 * math.sin(3 * th + 5 * phi)
+            out.append(c + hd * (r * bump * math.cos(th)) + np.array([0, ry * bump * math.sin(th), 0]))
         return out
-    torus('brim', nb, brimfn, lambda p, n: mix(deep(FUR_LO, 0.04), FUR, 0.55 + 0.45 * max(0.0, n[1])), sharp=75)
-    # the cone: a velvet tube rising from the crown, curling over and flopping down to one side, tapering to the tip
+    torus('brim', nb, brimfn, lambda p, n: mix(deep(FUR_LO, 0.06), FUR, 0.45 + 0.55 * max(0.0, n[1] * 0.7 + 0.3)), sharp=80)
+    # the slouchy cone: wide at the base, rises, folds over and droops down the side of the head
     s = flop
-    path = [np.array(q, float) for q in ((0.0, TOP - 0.10, -0.030), (0.0, TOP + 0.035, -0.040), (s * 0.050, TOP + 0.150, -0.070),
-                                       (s * 0.150, TOP + 0.225, -0.110), (s * 0.270, TOP + 0.215, -0.150), (s * 0.350, TOP + 0.140, -0.170), (s * 0.380, TOP + 0.050, -0.165))]
-    def rfn(t): return 0.155 * (1 - t) ** 0.9 + 0.040
-    _P = np.array(path); _t = np.linspace(0, 1, len(_P)); _tt = np.linspace(0, 1, 15)
+    path = [np.array(q, float) for q in ((0.0, TOP - 0.10, -0.030), (0.0, TOP + 0.045, -0.035), (s * 0.090, TOP + 0.170, -0.035),
+                                       (s * 0.250, TOP + 0.230, -0.020), (s * 0.410, TOP + 0.165, 0.000), (s * 0.515, TOP + 0.040, 0.015), (s * 0.545, TOP - 0.090, 0.025))]
+    def rfn(t): return 0.172 * (1 - t) ** 0.85 + 0.055
+    _P = np.array(path); _t = np.linspace(0, 1, len(_P)); _tt = np.linspace(0, 1, 13)
     path_s = [np.array([float(np.interp(u, _t, _P[:, c])) for c in range(3)]) for u in _tt]
     for _ in range(2): path_s = [path_s[0]] + [0.25 * path_s[i - 1] + 0.5 * path_s[i] + 0.25 * path_s[i + 1] for i in range(1, len(path_s) - 1)] + [path_s[-1]]
     path = path_s
-    tube_curve('cone', path, 0.155, 10, lambda p, n: mix(deep(RED_V, 0.20), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1])), cap=True, radfn=rfn)
-    # white fur pom at the tip
-    tip = path[-1] + np.array([s * 0.012, -0.050, 0.0])
-    ico_part('pom', tuple(tip), (0.074, 0.074, 0.074), lambda p, n: mix(deep(FUR_LO, 0.04), FUR, 0.5 + 0.5 * n[1]), sub=2, fuzz=0.06, seed=4)
-    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('cone', 'pom'))
+    def ccol(p, n):
+        wr = 0.5 + 0.5 * math.sin(40 * p[1] + 18 * p[0])
+        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1]))
+        return mix(base, deep(RED_V, 0.32), 0.16 * wr)
+    tube_curve('cone', path, 0.200, 10, ccol, cap=True, radfn=rfn)
+    # big fluffy pom hanging near the side of the head
+    tip = path[-1] + np.array([s * 0.005, -0.085, 0.0])
+    ico_part('pom', tuple(tip), (0.100, 0.100, 0.100), lambda p, n: mix(deep(FUR_LO, 0.05), FUR, 0.5 + 0.5 * n[1]), sub=2, fuzz=0.08, seed=4)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('cone', 'pom', 'brim'))
     return dict(anchor='head_top', slot='head', tags=['sweet', 'cute'], price=60, title='Santa hat', batch=5, fit_shift=round(sh, 4),
-                desc='Red velvet Santa hat: a snug cap over the crown whose hem rides a tilted band (higher over the brow), a fat fluffy white fur brim, and a tapering velvet cone that curls over and flops down to one side ending in a white fur pom. Brim front y~1.06, above the brows.')
+                desc='Cosy slouchy Santa hat: a wide red velvet body over the whole top of the head with soft folds near the hem, a thick lumpy white fur brim sunk snug into the skin all round (front edge clear of the brows), and a wide velvet cone that folds over and droops down one side ending in a big fluffy fur pom hanging by the side of the head.')
 
 # ---------- 6. HEART SHADES (glossy)
 def heart_gloss(**k):

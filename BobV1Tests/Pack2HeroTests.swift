@@ -45,7 +45,7 @@ enum Pack2Capture {
         switch l.rawValue {
         case "capBaker": return (0.6, 3.0, 0.55, 2.2, SIMD3(0, 1.2, 0.1))
         case "retroRound", "shieldShades", "catPastel", "pixelShades", "heartGloss": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
-        case "santaHat": return (0.6, 3.0, 0.55, 2.4, SIMD3(0, 1.25, 0.0))
+        case "santaHat": return (0.6, 3.6, 0.55, 2.9, SIMD3(0, 1.30, 0.0))
         case "heartBoppers": return (0.6, 3.0, 0.55, 2.3, SIMD3(0, 1.35, 0.0))
         case "aviatorsGold", "wayfarerBlack": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
         case "headphonesStudio": return (1.0, 3.0, 0.95, 1.7, SIMD3(0.45, 1.05, 0.1))

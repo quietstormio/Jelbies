@@ -100,7 +100,7 @@ nonisolated enum WearGenerated {
         Row(look: .heartGloss, art: "heart_gloss", storeID: "wear-heart_gloss", title: "Glossy heart shades", slot: .face, anchor: .face, anchorRest: SIMD3(0.00000, 0.82000, 0.50520), price: 55, tags: [.cute, .sweet], batch: 5, paintStyle: "", vertices: 912, triangles: 1396),
         Row(look: .pixelShades, art: "pixel_shades", storeID: "wear-pixel_shades", title: "Pixel shades", slot: .face, anchor: .face, anchorRest: SIMD3(0.00000, 0.82000, 0.50520), price: 50, tags: [.cool, .sporty], batch: 5, paintStyle: "", vertices: 402, triangles: 344),
         Row(look: .retroRound, art: "retro_round", storeID: "wear-retro_round", title: "Retro round shades", slot: .face, anchor: .face, anchorRest: SIMD3(0.00000, 0.82000, 0.50520), price: 55, tags: [.cool, .cute], batch: 5, paintStyle: "", vertices: 832, triangles: 1356),
-        Row(look: .santaHat, art: "santa_hat", storeID: "wear-santa_hat", title: "Santa hat", slot: .head, anchor: .headTop, anchorRest: SIMD3(0.00000, 1.34580, 0.00000), price: 60, tags: [.sweet, .cute], batch: 5, paintStyle: "", vertices: 675, triangles: 1314),
+        Row(look: .santaHat, art: "santa_hat", storeID: "wear-santa_hat", title: "Santa hat", slot: .head, anchor: .headTop, anchorRest: SIMD3(0.00000, 1.34580, 0.00000), price: 60, tags: [.sweet, .cute], batch: 5, paintStyle: "", vertices: 631, triangles: 1228),
         Row(look: .shieldShades, art: "shield_shades", storeID: "wear-shield_shades", title: "Shield shades", slot: .face, anchor: .face, anchorRest: SIMD3(0.00000, 0.82000, 0.50520), price: 70, tags: [.sporty, .cool], batch: 5, paintStyle: "", vertices: 698, triangles: 1156),
     ]
     /// The bib plate's number placement (bib_sky.json; identical for bib_pink).

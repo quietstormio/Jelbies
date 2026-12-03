@@ -1,22 +1,22 @@
 {
  "id": "santa_hat",
- "tris": 1314,
- "verts": 675,
+ "tris": 1228,
+ "verts": 631,
  "parts": [
   {
    "name": "velvet",
-   "tris": 390,
-   "verts": 209
+   "tris": 312,
+   "verts": 169
   },
   {
    "name": "brim",
-   "tris": 544,
-   "verts": 272
+   "tris": 576,
+   "verts": 288
   },
   {
    "name": "cone",
-   "tris": 300,
-   "verts": 152
+   "tris": 260,
+   "verts": 132
   },
   {
    "name": "pom",
@@ -30,19 +30,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.5475,
-  -0.2845,
-  -0.4944
+  -0.5821,
+  -0.4736,
+  -0.5421
  ],
  "bounds_local_max": [
-  0.5504,
-  0.4497,
-  0.4666
+  0.6505,
+  0.351,
+  0.4935
  ],
  "size": [
-  1.098,
-  0.7341,
-  0.961
+  1.2326,
+  0.8247,
+  1.0355
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -53,7 +53,7 @@
  "price": 60,
  "title": "Santa hat",
  "batch": 5,
- "fit_shift": 0.12,
- "desc": "Red velvet Santa hat: a snug cap over the crown whose hem rides a tilted band (higher over the brow), a fat fluffy white fur brim, and a tapering velvet cone that curls over and flops down to one side ending in a white fur pom. Brim front y~1.06, above the brows.",
+ "fit_shift": 0,
+ "desc": "Cosy slouchy Santa hat: a wide red velvet body over the whole top of the head with soft folds near the hem, a thick lumpy white fur brim sunk snug into the skin all round (front edge clear of the brows), and a wide velvet cone that folds over and droops down one side ending in a big fluffy fur pom hanging by the side of the head.",
  "colourway": "santa_hat"
 }
