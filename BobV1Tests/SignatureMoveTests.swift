@@ -30,15 +30,15 @@ final class SignatureMoveTests: XCTestCase {
     static let wave2: [(kind: IdleKind, species: Int, title: String, fx: Int, style: Int)] = [
         (.cosySnuggle, JellyRoster.cocoaID, "Cosy snuggle", 14, 5), (.rosyBlush, JellyRoster.blushID, "Rosy blush", 13, 6), (.sunsetGlow, JellyRoster.sunsetID, "Sunset glow", 5, 0),
         (.tideSway, JellyRoster.oceanID, "Tide sway", 6, 8), (.lagoonGlow, JellyRoster.lagoonID, "Lagoon glow", 7, 17), (.ribbonSwirl, JellyRoster.marbleID, "Ribbon swirl", 8, 9),
-        (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Zesty bounce", 0, 16),
+        (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Fizzy bounce", 0, 16),
         (.cloverLuck, JellyRoster.emeraldID, "Clover glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream glow", 16, 14),
-        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18)]
+        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18), (.blueFlash, 0, "Blue flash", 18, 0)]
     static var everything: [(kind: IdleKind, species: Int, title: String)] { all + wave2.map { ($0.kind, $0.species, $0.title) } }
     /// The kind that actually runs: Fizzy's zesty bounce is the existing happy bounce under the species guard.
     static func runKind(_ k: IdleKind) -> IdleKind { k == .zestyBounce ? .bounce : k }
 
     func testOnlyTheOwnerCanPlayEachMove() {
-        XCTAssertEqual(SigMoves.owner.count, 21)
+        XCTAssertEqual(SigMoves.owner.count, 22)
         for m in Self.everything {
             XCTAssertEqual(SigMoves.owner[m.kind], m.species)
             for sp in [0, 1, 3, 4, 5, 7, 8, 12, m.species, (m.species + 1) % JellyRoster.knownCount] {          // (a spread of species: the starters, the bears, Pearl and all the wave-1 six, a few more specials)
@@ -73,6 +73,8 @@ final class SignatureMoveTests: XCTestCase {
         for id in [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.cottonCandyID] {
             let mv = SpeciesInfo.of(id).moves; XCTAssertEqual(mv[1].title, "Twirl"); XCTAssertEqual(mv[1].subtitle, "A dreamy spin")
         }
+        XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue flash", "Side-eye", "Shrug-hop"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.lemonLimeID).moves[0].title, "Fizzy bounce")
         XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Big stretch", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "A big sleepy stretch")
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Happy hop"])
         // Pearl's old shared row stays below, plain: Flutter hop is Taro's signature alone now

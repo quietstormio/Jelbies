@@ -183,7 +183,7 @@ final class EmoteFeetTests: XCTestCase {
     func testCandySwirl() throws { try emote("candySwirl", "idle candySwirl") }          // (Sugar Cloud's signature: one slow stepped turn)
     func testAntennaShake() throws { try emote("antennaShake", "idle antennaShake") }          // (Matcha's signature: the antennas shake, feet planted)
     func testWave2Moves() throws {          // (the held-back signature moves + Berry: one test, every kind, planted; Fizzy's bounce is the one hop)
-        for n in ["cosySnuggle", "rosyBlush", "sunsetGlow", "tideSway", "lagoonGlow", "ribbonSwirl", "mirrorShine", "rubyGlow", "zestyBounce", "cloverLuck", "sapphireGlow", "daydreamFloat", "pennyShine", "berryBloom"] { _ = try emote(n, "idle \(n)") }
+        for n in ["cosySnuggle", "rosyBlush", "sunsetGlow", "tideSway", "lagoonGlow", "ribbonSwirl", "mirrorShine", "rubyGlow", "zestyBounce", "cloverLuck", "sapphireGlow", "daydreamFloat", "pennyShine", "berryBloom", "blueFlash"] { _ = try emote(n, "idle \(n)") }
     }
     func testBellyDrum() throws { try emote("bellyDrum", "idle bellyDrum") }          // (the Belly drum trick)
     func testDizzyWobble() throws { try emote("dizzyWobble", "idle dizzyWobble") }

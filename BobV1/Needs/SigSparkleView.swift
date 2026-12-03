@@ -262,8 +262,18 @@ struct SigSparkleView: View {
                 guard u > 0, u < 1 else { continue }
                 coin(&ctx, at: at((h(i, 16) - 0.5) * 1.5, -0.55 + 1.0 * u), r: 0.085 * pu, flip: abs(cos(age * 7 + CGFloat(i))), alpha: sin(.pi * u))
             }
-            let tu = (age - 1.4) / 0.7
-            if tu > 0, tu < 1 { star(&ctx, at: at(-0.3, 0.2), r: 0.22 * pu * (0.4 + 0.8 * min(1, tu * 3)), color: Color(red: 1, green: 0.84, blue: 0.62), alpha: (1 - tu) * min(1, tu * 8)) }
+            for i in 0..<6 {          // (glints along the shine band, as Silver's, in copper)
+                let b = 0.85 + CGFloat(i) * 0.14, u = (age - b) / 0.35
+                guard u > 0, u < 1 else { continue }
+                let f = CGFloat(i) / 5, a = sin(.pi * u)
+                star(&ctx, at: at(-0.6 + 1.2 * f, -0.5 + 0.12 * h(i, 5) + 0.9 * h(i, 6)), r: (0.05 + 0.04 * h(i, 7)) * pu * (0.5 + a), color: Color(red: 1, green: 0.78, blue: 0.55), alpha: a)
+            }
+            let tu = (age - 1.9) / 0.8          // (the blink star, Silver's cross-flare in copper)
+            if tu > 0, tu < 1 {
+                let a = (1 - tu) * min(1, tu * 8)
+                star(&ctx, at: at(0.33, 0.28), r: 0.30 * pu * (0.4 + 0.9 * min(1, tu * 3)), color: Color(red: 1, green: 0.66, blue: 0.40), alpha: a)
+                star(&ctx, at: at(0.33, 0.28), r: 0.15 * pu * min(1, tu * 3), color: Color(red: 1, green: 0.92, blue: 0.80), alpha: a, spin: .pi / 4)
+            }
         case 16:          // fizzy soda bubbles popping up
             for i in 0..<20 {
                 let b = 0.1 + CGFloat(i) * 0.12, u = (age - b) / 0.9

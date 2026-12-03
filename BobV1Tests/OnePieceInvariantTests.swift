@@ -99,7 +99,7 @@ final class OnePieceInvariantTests: XCTestCase {
         .tideSway: Entry(seconds: 5, chars: [0], species: JellyRoster.oceanID), .lagoonGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.lagoonID), .ribbonSwirl: Entry(seconds: 5, chars: [0], species: JellyRoster.marbleID),
         .mirrorShine: Entry(seconds: 5, chars: [0], species: JellyRoster.silverID), .rubyGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.rubyID), .zestyBounce: Entry(seconds: 5, chars: [0], species: JellyRoster.lemonLimeID),
         .cloverLuck: Entry(seconds: 5, chars: [0], species: JellyRoster.emeraldID), .sapphireGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.sapphireID), .daydreamFloat: Entry(seconds: 5, chars: [0], species: JellyRoster.amethystID),
-        .pennyShine: Entry(seconds: 5, chars: [0], species: JellyRoster.bronzeID), .berryBloom: Entry(seconds: 5, chars: [0], species: JellyRoster.berryID),
+        .pennyShine: Entry(seconds: 5, chars: [0], species: JellyRoster.bronzeID), .berryBloom: Entry(seconds: 5, chars: [0], species: JellyRoster.berryID), .blueFlash: Entry(seconds: 5, chars: [0], species: 0),
                  // (stage 3 prototypes: TrickAcro.swift, BlobBrain+Moonwalk.swift)
     ]
 

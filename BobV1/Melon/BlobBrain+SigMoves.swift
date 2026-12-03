@@ -36,7 +36,8 @@ enum SigMoves {
                                          .cosySnuggle: JellyRoster.cocoaID, .rosyBlush: JellyRoster.blushID, .sunsetGlow: JellyRoster.sunsetID, .tideSway: JellyRoster.oceanID,
                                          .lagoonGlow: JellyRoster.lagoonID, .ribbonSwirl: JellyRoster.marbleID, .mirrorShine: JellyRoster.silverID, .rubyGlow: JellyRoster.rubyID,
                                          .zestyBounce: JellyRoster.lemonLimeID, .cloverLuck: JellyRoster.emeraldID, .sapphireGlow: JellyRoster.sapphireID, .daydreamFloat: JellyRoster.amethystID,
-                                         .pennyShine: JellyRoster.bronzeID, .berryBloom: JellyRoster.berryID]          // (2 = Matcha, the green Jelmiko: wave 1's seventh, the owner's extra ask)
+                                         .pennyShine: JellyRoster.bronzeID, .berryBloom: JellyRoster.berryID,
+                                         .blueFlash: 0]          // (2 = Matcha, the green Jelmiko: wave 1's seventh, the owner's extra ask)
     /// Seconds of the move after the turn to the camera.
     static func length(_ k: IdleKind) -> Float {
         switch k {
@@ -47,6 +48,7 @@ enum SigMoves {
         case .moonlitSway: return 3.2
         case .antennaShake: return 2.7
         case .zestyBounce: return 2.6
+        case .blueFlash: return 3.2
         case .cosySnuggle, .daydreamFloat, .lagoonGlow, .ribbonSwirl: return 3.2
         case .sapphireGlow: return 3.2
         default: return 2.9          // candySwirl, the rest of wave 2
@@ -63,7 +65,7 @@ enum SigMoves {
 extension BlobBrain {
     /// The species-guard: only the move's own species may play it.
     func sigAllowed(_ k: IdleKind) -> Bool {
-        guard let o = SigMoves.owner[k] else { return false }
+        guard let o = SigMoves.owner[k], species >= 0 else { return false }          // (a brain never told its species is nobody's: Blue is species 0, the roster's fallback)
         return JellyRoster.species(species) == o
     }
 

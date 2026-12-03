@@ -13,7 +13,8 @@
 //    cloverLuck    Clover    clover leaves twirl up round it, then a lucky little tap-step
 //    sapphireGlow  Sapphire  a regal bow, then a faceted blue-white sparkle sweep
 //    daydreamFloat Daydream  half-closed eyes, a slow float-bob, dreamy cloud puffs and sparkles drift about
-//    pennyShine    Penny     a coin-glint flash and a quick coin-spin wiggle, coins twinkle up
+//    pennyShine    Penny     Silver's mirror-shine band (copper-tinted) and a quick coin-spin wiggle, coins twinkle up
+//    blueFlash     Blue      soft skin-matched waves of blues (sky, ocean, navy, teal, back to its own) roll up the body with a small happy bounce
 //    berryBloom    Berry     the leafy top springs and twirls (a green glow on the top and a quick top-heavy twist), tiny cream seeds pop off
 //  Same rules as wave 1: only the owner species (SigMoves.owner), feet planted (Fizzy's bounce is the one hop), arms direction-only, soft skin-matched body effects (FxSweep.h modes 5...17),
 //  existing SFX only. The scheduler (`sigAutoMaybeStart`) lets every signature move happen on its own now and then at home and in the park.
@@ -25,7 +26,7 @@ import QuartzCore
 
 extension SigMoves {
     /// The wave-2 kinds (and Berry): started through `sigBegin` / `runWave2`.
-    static let wave2: Set<IdleKind> = [.cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom]
+    static let wave2: Set<IdleKind> = [.cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom, .blueFlash]
     /// Every kind that counts as "a signature move is up" (the crowd rule: two Jelmiko never do theirs at the same moment).
     static var allSig: Set<IdleKind> { Set(owner.keys).union([.roar, .tailWag]) }
     /// What a species does on its own now and then (the scheduler): its new move, the bears' roar, Pip's tail wag. (Side-eye and Taro's flutter hop are in the ordinary pools already.)
@@ -35,8 +36,15 @@ extension SigMoves {
         if sp == 1 { out.append(.tailWag) }
         return out
     }
-    static let autoGap: ClosedRange<Float> = 150...260          // seconds of idle between two of a Jelmiko's own signature moves
-    static let autoFirst: ClosedRange<Float> = 50...140
+    static let autoGap: ClosedRange<Float> = 480...720          // seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-03: rare, 8-12 minutes)
+    static let autoFirst: ClosedRange<Float> = 240...420
+    /// A happy Jelmiko is a little more eager (x0.75: 6-9 minutes, never shorter); every other mood waits the full 8-12.
+    static let happyFactor: Float = 0.75
+    /// Household-wide: at most one signature move started anywhere (home or park) per this many seconds.
+    static let householdGap: Double = 90
+    nonisolated(unsafe) static var lastHouseholdStart: Double = -1e9
+    /// The clock the household cap reads (tests drive it).
+    nonisolated(unsafe) static var clock: () -> Double = { CACurrentMediaTime() }
 }
 
 extension BlobBrain {
@@ -70,9 +78,11 @@ extension BlobBrain {
         let kinds = SigMoves.autoKinds(species: sp, canRoar: canRoar).filter { !kindCooling.contains($0) }
         guard !kinds.isEmpty else { sigUrge = 30; return false }
         if socialOthers().contains(where: { $0 !== self && $0.idleState.kind.map { SigMoves.allSig.contains($0) } == true }) || fastOthers() >= 2 { sigUrge = rand(8, 20); return false }          // (the crowd rule: one at a time)
+        if SigMoves.clock() - SigMoves.lastHouseholdStart < SigMoves.householdGap { sigUrge = rand(10, 25); return false }          // (the household cap: one signature move per 90 s anywhere)
         let k = kinds[Int(rand() * Float(kinds.count)) % kinds.count]
-        sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? 0.85 : 1.25)
+        sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? SigMoves.happyFactor : 1.0)
         guard idleStart(k, sim) else { sigUrge = 20; return false }          // (a refused start tries again soon, not after a whole gap)
+        SigMoves.lastHouseholdStart = SigMoves.clock()
         if anticsEnabled { kindCooldownStart(k) }
         return true
     }
@@ -190,13 +200,20 @@ extension BlobBrain {
             play(1, 0.6, .sparkle, 0.35, 0.8)
         case .pennyShine:
             sigFX.style = 15
-            let p = sigBand2(t, 0.6, 1.5)
+            let p = sigBand2(t, 0.8, 1.8)                                                  // (Silver's mirror-shine band, tinted copper)
             sigFX.body = p > 0 ? 120 + p : 0
             let spin = t > 0.4 && t < 1.5 ? sinf(.pi * (t - 0.4) / 1.1) : 0              // (the coin-spin: a quick turn about the feet and back)
             twist = 0.75 * spin * sinf(2 * .pi * 1.4 * (t - 0.4)) * a
             squash *= 1 + 0.03 * env * sinf(2 * .pi * 1.4 * t) * a
             if w2Once(0, t, at: 0) { face(.happy, hold: T) }
-            play(1, 0.6, .coin, 0.55, 1.2); play(2, 1.5, .sparkle, 0.6, 1.5)
+            if w2Once(3, t, at: 1.9) { blushBump(hold: 1.4, peak: 0.3) }
+            play(1, 0.6, .coin, 0.55, 1.2); play(2, 1.9, .sparkle, 0.7, 1.6)
+        case .blueFlash:
+            sigFX.style = 0; w2Body(18, t, T)
+            let hop = env * powf(abs(sinf(2 * .pi * 1.25 * t)), 1.0)                      // (a small happy bounce: squash pulses on the spot, feet planted)
+            squash *= 1 + 0.05 * hop * a; roll += 0.025 * env * sinf(2 * .pi * 0.625 * t) * a
+            if w2Once(0, t, at: 0) { face(.happy, hold: T) }
+            play(1, 0.4, .sparkle, 0.4, 0.9); play(2, 1.7, .sparkle, 0.35, 1.1)
         case .berryBloom:
             sigFX.style = 18; w2Body(17, t, T)
             let spr = env * powf(abs(sinf(2 * .pi * 1.3 * t)), 1.0)                       // (the top springs: quick top-heavy twists and squash pulses, kept soft)

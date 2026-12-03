@@ -17,8 +17,8 @@ static float3 fxHue(float h) {
 
 // Modes 5...17 (wave 2 + Berry): all SOFT and pulled toward the skin's own colour (the owner's note on Opal: gentle, pastel, never a hard stripe).
 //  5 sunset (a warm orange-to-pink band sweeping top-down)   6 tide (a light wave band travelling side to side)   7 lagoon (soft water caustics)   8 marble (pale turning ribbons)
-//  9 silver (a mirror flash band)   10 ruby (a slow heartbeat glow)   11 sapphire (a faceted blue-white sweep)   12 penny (a coin glint)   13 rosy (a pink bloom)   14 cocoa (a warm glow)
-//  15 clover (a mint glow)   16 daydream (a lilac haze)   17 berry (a green spring glow on the leafy top)
+//  9 silver (a mirror flash band)   10 ruby (a slow heartbeat glow)   11 sapphire (a faceted blue-white sweep)   12 penny (Silver's mirror shine in copper)   13 rosy (a pink bloom)   14 cocoa (a warm glow)
+//  15 clover (a mint glow)   16 daydream (a lilac haze)   17 berry (a green spring glow on the leafy top)   18 blue (soft waves of blues)
 static float4 sweepFX2(float3 col, float mode, float p, float3 Q) {
     float lum = dot(col, float3(0.299, 0.587, 0.114));
     float env = smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.86, 1.0, p));
@@ -68,12 +68,14 @@ static float4 sweepFX2(float3 col, float mode, float p, float3 Q) {
         k = exp(-d * d) * (0.65 + 0.35 * step(0.5, fract(u * 5.0)));
         tint = float3(0.80, 0.89, 1.0);
         amt = 0.55;
-    } else if (mode < 12.5) {               // penny glint
-        float g = Q.x * 0.5 - Q.y * 0.9;
-        float d = g - mix(1.0, -1.0, p);
-        k = max(exp(-pow(d / 0.09, 2.0)), 0.3 * exp(-pow(d / 0.3, 2.0)));
-        tint = float3(1.0, 0.76, 0.54);
-        amt = 0.58;
+    } else if (mode < 12.5) {               // penny shine: the SAME mirror-shine band as Silver (mode 9), with its shadow edges, tinted toward the copper skin
+        float xc = mix(-0.85, 0.85, p);
+        float d = (Q.x * 0.92 + Q.y * 0.22 - xc);
+        k = max(exp(-pow(d / 0.10, 2.0)), 0.25 * exp(-pow(d / 0.32, 2.0)));
+        float edge = exp(-pow((abs(d) - 0.24) / 0.07, 2.0));
+        col *= 1.0 - 0.26 * edge * smoothstep(0.0, 0.15, p) * (1.0 - smoothstep(0.85, 1.0, p));
+        tint = float3(1.0, 0.86, 0.72);
+        amt = 0.90;
     } else if (mode < 13.5) {               // rosy bloom
         k = env * (0.6 + 0.4 * smoothstep(-0.2, 0.6, Q.z));
         tint = float3(1.0, 0.72, 0.80);
@@ -90,12 +92,25 @@ static float4 sweepFX2(float3 col, float mode, float p, float3 Q) {
         k = env * (0.65 + 0.35 * sin(Q.y * 3.0 + p * 5.0));
         tint = float3(0.86, 0.80, 1.0);
         amt = 0.26;
-    } else {                                // berry: the leafy top springs green
+    } else if (mode < 17.5) {               // berry: the leafy top springs green
         float top = smoothstep(0.55, 1.0, Q.y);
         float pulse = 0.6 + 0.4 * sin(p * 6.2831853 * 3.0);
         k = top * env * pulse;
         tint = float3(0.55, 0.95, 0.50);
         amt = 0.70;
+    } else {                                // blue flash: smooth waves of blues (own, sky, ocean, navy, teal, own) rolling up the whole body, never a strobe
+        float s = clamp(p * 5.0 - (Q.y - 0.4) * 0.9 + 0.45, 0.0, 5.0);
+        float i0 = min(floor(s), 4.0);
+        float f = smoothstep(0.0, 1.0, s - i0);
+        float3 a = col, b = col;
+        float3 pal[6] = { col, float3(0.62, 0.84, 1.0), float3(0.22, 0.52, 0.92), float3(0.16, 0.26, 0.62), float3(0.26, 0.80, 0.84), col };
+        a = pal[int(i0)]; b = pal[int(i0) + 1];
+        tint = mix(a, b, f);
+        k = env;
+        amt = 0.80;
+        float3 lit = mix(tint * (0.80 + 0.32 * lum), col, 0.20);
+        col = mix(col, lit, clamp(k * amt, 0.0, 0.85));
+        return float4(col, saturate(k * 0.5));
     }
     float3 lit = mix(tint * (0.86 + 0.30 * lum), col, 0.28);
     col = mix(col, lit, clamp(k * amt, 0.0, 0.85));
