@@ -527,8 +527,10 @@ def comfy_clogs():
     if (fn * (upper.V[upper.F].mean(1) - np.array([0, 0.1, 0.02]))).sum() < 0: upper.F = upper.F[:, ::-1].copy()
     CLIP[0], CLIP[1] = Y0 + 0.004, Y1
     parts = [upper]
-    sole = mk_sole(0.034, 0.012)
-    parts.append(sole.build([(0, 0.012, lime_dd), (0.012, 0.034, lime_d)], ledge_colour=lime_d, ledge_in=0.03))
+    CLIP[0] = max(CLIP[0], 0.034 + 0.003)
+    sole = Sole(skin, top=0.034, flare=0.012, n=36, dome=0.0)          # a flat chunky slab (no dome under the bottom: a lifted foot shows a flat sole, not a spike)
+    tread = hexc("cdeea6")
+    parts.append(sole.build([(0, 0.012, tread), (0.012, 0.034, lime_d)], ledge_colour=lime_d, ledge_in=0.03))
     # a rolled rim round the opening
     cc = Cut(skin.V1, skin.N1, skin.F1); cc.cut(lambda V: V[:, 1] - Y0); cc.cut(lambda V: Y1 - V[:, 1])
     cc = cc.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
