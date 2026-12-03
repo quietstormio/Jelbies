@@ -361,7 +361,7 @@ def hightops():
     parts.append(panel_part(lambda V: np.minimum(0.028 - np.abs(V[:, 0]), np.minimum(V[:, 2] + 0.06, 0.08 - V[:, 2])), th, hexc("fff0e6"), 0.005))
     parts += laces((-0.04, -0.012, 0.016, 0.044, 0.072), th, white, eyelet=hexc("d9d9d9"), half=0.007, height=0.0038, yfrac=0.55)
     for s in (-1, 1):
-        parts.append(panel_part(star_field(-0.035, 0.105, 0.030, 0.013, s), th, white, 0.0045, ramp=0.003, fine=True))
+        parts.append(panel_part(star_field(-0.035, 0.078, 0.030, 0.013, s), th, white, 0.0045, ramp=0.003, fine=True))
     parts.append(panel_part(lambda V: -0.09 - V[:, 2], th, white, 0.004))
     return parts
 
