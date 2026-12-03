@@ -7,23 +7,26 @@
 import Foundation
 
 nonisolated enum ParkVisit {
-    /// How many NPC friends come: 1...4 with weights 20 / 30 / 30 / 20 %, never more than the room left (`maxTotal` less the Jelbies that came; at least 1).
-    static let visitorWeights: [Double] = [0.20, 0.30, 0.30, 0.20]
+    /// How many NPC friends come (park-variety-r1): 1...5 with weights 15 / 25 / 30 / 20 / 10 %, drawn only from the counts that FIT the room left (`maxTotal` less the Jelbies that came; at least 1), the weights
+    /// renormalised over 1...room (one Jelmiko: 17 / 28 / 33 / 22 %; two: 21 / 36 / 43 %; three: 38 / 62 %). Nothing is clamped, so the top allowed count is not piled up.
+    static let visitorWeights: [Double] = [0.15, 0.25, 0.30, 0.20, 0.10]
     static func visitorCount(playerCount: Int, using rng: inout some RandomNumberGenerator) -> Int {
         let room = min(max(ParkTuning.maxTotal - playerCount, 1), visitorWeights.count)
-        var x = Double.random(in: 0..<visitorWeights.prefix(room).reduce(0, +), using: &rng)
-        for (i, w) in visitorWeights.prefix(room).enumerated() { if x < w { return i + 1 }; x -= w }
+        let w = visitorWeights.prefix(room)
+        var x = Double.random(in: 0..<w.reduce(0, +), using: &rng)
+        for (i, v) in w.enumerated() { if x < v { return i + 1 }; x -= v }
         return room
     }
 }
 
 nonisolated enum ParkGifts {
-    /// A gift is due after a visit with none (this share of the time), never twice running: about every other visit.
-    static let chanceAfterNone = 0.85
+    /// A gift is due on this share of visits (was 85 % after a visit with none, about every other visit; now about 1 in 3 or 4), and always after `guaranteeAfterDry` visits without one, so it never feels dead.
+    /// (0.25 per visit with the guarantee works out at about 30 % of visits and never more than 4 dry visits in a row.)
+    static let chance = 0.25, guaranteeAfterDry = 4
     /// One visit in this share brings the nicer kind of gift.
     static let nicerShare = 0.10
-    static func isDue(lastVisitGifted: Bool, using rng: inout some RandomNumberGenerator) -> Bool {
-        !lastVisitGifted && Double.random(in: 0..<1, using: &rng) < chanceAfterNone
+    static func isDue(dryVisits: Int, using rng: inout some RandomNumberGenerator) -> Bool {
+        dryVisits >= guaranteeAfterDry || Double.random(in: 0..<1, using: &rng) < chance
     }
 
     /// What the player already has: for foods and toys a count (more is fine, a stack), for one-of-a-kind goods whether they own it.
