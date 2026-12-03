@@ -328,7 +328,7 @@ def pixel_shades(**k):
 RED_V = hx('#C4202E'); RED_HI = hx('#E5414D'); RED_LO = hx('#8E1521'); FUR = hx('#FBF8F2'); FUR_LO = hx('#DCD6CE')
 DBG = False
 def santa_hat(flop=1.0, **k):
-    reset(); segs = 24
+    reset(); segs = 22
     # a wide slouchy velvet body: the hem rides a tilted band (front over the brow, lower at the back), the body swells well past the skull and gets gentle fabric folds near the hem
     y0 = lambda phi: 0.985 + 0.060 * math.sin(phi)
     def fold(base, amp, n=9, ph=0.0):
@@ -343,7 +343,7 @@ def santa_hat(flop=1.0, **k):
         return mix(base, deep(RED_V, 0.35), 0.18 * wr * max(0.0, 1.0 - (p[1] - 1.0) / 0.25))
     shell('velvet', segs, y0, rows, col)
     # thick fluffy fur brim: a chunky lumpy torus sunk into the skin, 2-3x the old tube, bumpy cross-section so it reads as fur
-    nb = 36; Kp = 8
+    nb = 30; Kp = 8
     def brimfn(phi):
         yc = y0(phi) + 0.036
         e = B.egg_point(yc, phi); en = egg_n(e); hd = hdir(e)
@@ -362,23 +362,34 @@ def santa_hat(flop=1.0, **k):
             out.append(c + hd * (r * bump * math.cos(th)) + np.array([0, ry * bump * math.sin(th), 0]))
         return out
     torus('brim', nb, brimfn, lambda p, n: mix(deep(FUR_LO, 0.06), FUR, 0.45 + 0.55 * max(0.0, n[1] * 0.7 + 0.3)), sharp=80)
-    # the slouchy cone: wide at the base, rises, folds over and droops down the side of the head
+    # the classic cone: a tube swept along a smooth spine that rises straight up, bends over through ~170 degrees at the top and droops down past the brim line; radius tapers steadily to a narrow tip
     s = flop
-    path = [np.array(q, float) for q in ((0.0, TOP - 0.10, -0.030), (0.0, TOP + 0.045, -0.035), (s * 0.090, TOP + 0.170, -0.035),
-                                       (s * 0.250, TOP + 0.230, -0.020), (s * 0.410, TOP + 0.165, 0.000), (s * 0.515, TOP + 0.040, 0.015), (s * 0.545, TOP - 0.090, 0.025))]
-    def rfn(t): return 0.172 * (1 - t) ** 0.85 + 0.055
-    _P = np.array(path); _t = np.linspace(0, 1, len(_P)); _tt = np.linspace(0, 1, 13)
-    path_s = [np.array([float(np.interp(u, _t, _P[:, c])) for c in range(3)]) for u in _tt]
-    for _ in range(2): path_s = [path_s[0]] + [0.25 * path_s[i - 1] + 0.5 * path_s[i] + 0.25 * path_s[i + 1] for i in range(1, len(path_s) - 1)] + [path_s[-1]]
-    path = path_s
+    ctrl = [np.array(q, float) for q in ((0.0, TOP - 0.12, -0.030), (0.0, TOP + 0.08, -0.035), (0.0, TOP + 0.25, -0.040), (0.0, TOP + 0.39, -0.040),
+                                       (s * 0.065, TOP + 0.51, -0.035), (s * 0.20, TOP + 0.575, -0.025), (s * 0.350, TOP + 0.525, -0.010), (s * 0.455, TOP + 0.40, 0.0),
+                                       (s * 0.520, TOP + 0.24, 0.010), (s * 0.565, TOP + 0.06, 0.015), (s * 0.600, TOP - 0.10, 0.020), (s * 0.620, TOP - 0.22, 0.025))]
+    def catmull(P, per=12):
+        P = [P[0]] + P + [P[-1]]; out = []
+        for i in range(1, len(P) - 2):
+            p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+            for u in np.linspace(0, 1, per, endpoint=False):
+                out.append(0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3))
+        out.append(P[-2]); return out
+    dense = catmull(ctrl, 14)
+    cum = [0.0]
+    for i in range(1, len(dense)): cum.append(cum[-1] + float(np.linalg.norm(dense[i] - dense[i - 1])))
+    Ls = np.linspace(0, cum[-1], 19)
+    path = [np.array([float(np.interp(l, cum, [q[c] for q in dense])) for c in range(3)]) for l in Ls]
+    def rfn(t): return 0.235 * (1 - t) ** 0.95 + 0.040
     def ccol(p, n):
         wr = 0.5 + 0.5 * math.sin(40 * p[1] + 18 * p[0])
-        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1]))
-        return mix(base, deep(RED_V, 0.32), 0.16 * wr)
-    tube_curve('cone', path, 0.200, 10, ccol, cap=True, radfn=rfn)
-    # big fluffy pom hanging near the side of the head
-    tip = path[-1] + np.array([s * 0.005, -0.085, 0.0])
-    ico_part('pom', tuple(tip), (0.100, 0.100, 0.100), lambda p, n: mix(deep(FUR_LO, 0.05), FUR, 0.5 + 0.5 * n[1]), sub=2, fuzz=0.08, seed=4)
+        base = mix(deep(RED_V, 0.24), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1] * 0.5 + n[0] * s * 0.3 + 0.2))
+        return mix(base, deep(RED_V, 0.32), 0.14 * wr)
+    tube_curve('cone', path, 0.235, 9, ccol, cap=True, radfn=rfn)
+    # big smooth fluffy pom sitting exactly on the tip, hanging beside the head
+    tip = path[-1] + np.array([s * 0.004, -0.085, 0.0])
+    PR = 0.108
+    prof = [(0.0, -PR)] + [(PR * math.cos(a) * (1 + 0.035 * math.sin(7 * a)), PR * math.sin(a)) for a in np.linspace(-math.pi / 2 + 0.28, math.pi / 2 - 0.28, 7)] + [(0.0, PR)]
+    lathe_y('pom', prof, 16, lambda p, n: mix(deep(FUR_LO, 0.05), FUR, 0.5 + 0.5 * n[1]), centre=tuple(tip), sharp=85)
     sh = autofit(0.004, 0.002, (0, 1, 0), skip=('cone', 'pom', 'brim'))
     return dict(anchor='head_top', slot='head', tags=['sweet', 'cute'], price=60, title='Santa hat', batch=5, fit_shift=round(sh, 4),
                 desc='Cosy slouchy Santa hat: a wide red velvet body over the whole top of the head with soft folds near the hem, a thick lumpy white fur brim sunk snug into the skin all round (front edge clear of the brows), and a wide velvet cone that folds over and droops down one side ending in a big fluffy fur pom hanging by the side of the head.')

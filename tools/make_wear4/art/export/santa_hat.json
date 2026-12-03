@@ -1,27 +1,27 @@
 {
  "id": "santa_hat",
- "tris": 1228,
- "verts": 631,
+ "tris": 1332,
+ "verts": 682,
  "parts": [
   {
    "name": "velvet",
-   "tris": 312,
-   "verts": 169
+   "tris": 286,
+   "verts": 155
   },
   {
    "name": "brim",
-   "tris": 576,
-   "verts": 288
+   "tris": 480,
+   "verts": 240
   },
   {
    "name": "cone",
-   "tris": 260,
-   "verts": 132
+   "tris": 342,
+   "verts": 173
   },
   {
    "name": "pom",
-   "tris": 80,
-   "verts": 42
+   "tris": 224,
+   "verts": 114
   }
  ],
  "anchor_rest": [
@@ -30,19 +30,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.5821,
-  -0.4736,
-  -0.5421
+  -0.5811,
+  -0.4695,
+  -0.5347
  ],
  "bounds_local_max": [
-  0.6505,
-  0.351,
+  0.732,
+  0.7451,
   0.4935
  ],
  "size": [
-  1.2326,
-  0.8247,
-  1.0355
+  1.3131,
+  1.2146,
+  1.0282
  ],
  "anchor": "head_top",
  "slot": "head",
