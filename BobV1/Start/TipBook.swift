@@ -58,7 +58,7 @@ final class TipBook {
         TipCard(id: "clean", symbol: CareMenu.cleanSymbol, title: "Bath time", body: "Scrub, rinse, then rub to shine. Need a hand? Turn on Bath helper in Accessibility."),
         TipCard(id: "tricks", symbol: HUDMenu.symbol(.tricks), title: "Tricks", body: "Tap a trick and your Jelmiko does it. Locked ones are in the Shop."),
         TipCard(id: "dress", symbol: HUDMenu.symbol(.dress), title: "Dress up", body: "Tap Wear to put clothes on. Get more clothes in the Shop."),
-        TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy and flick it. Your Jelmiko bumps it back."),
+        TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy. Flick a ball and they bump it back, or hold the bubble wand and they chase the bubbles."),
         TipCard(id: "shop", symbol: "bag.fill", title: "The Shop", body: "Spend JellyCoins on food, clothes and tricks. It all goes to your Bag."),
         TipCard(id: "town", symbol: "door.left.hand.open", title: "Where to?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
         TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three live at home."),

@@ -1734,7 +1734,7 @@ struct CareMenu: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "bag.fill").font(.system(size: 13, weight: .bold))
-                        Text("No toys yet. Get a ball in the Shop").jFont(12, .bold).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text("No toys yet. Find some in the Shop").jFont(12, .bold).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Self.brown)
                     .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)

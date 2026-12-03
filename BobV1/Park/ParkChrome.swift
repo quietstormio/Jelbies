@@ -123,7 +123,7 @@ struct ParkChrome: View {
         let toys = PlayToyRegistry.offered(book: care.store, park: true)          // (play-net-r1: the net is the home room's)
         return Group {
             if toys.isEmpty {
-                Text("No toys yet. Get a ball in the Shop").font(SK.font(13, .heavy)).foregroundStyle(CareMenu.brown)
+                Text("No toys yet. Find some in the Shop").font(SK.font(13, .heavy)).foregroundStyle(CareMenu.brown)
                     .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(CareMenu.cream).shadow(color: SK.shadow.opacity(0.2), radius: 5, y: 2))
                     .accessibilityIdentifier("play-toys-empty")
             } else {
