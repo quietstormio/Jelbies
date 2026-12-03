@@ -12,7 +12,7 @@ nonisolated extension ParkTuning {
     /// Visitors added after the stock pool (ids poolSize ..< fullPoolSize).
     static let extraCount = 32
     /// Park-play-r1: six more visitors after the extras, two each of Teddy, Pearl and Panda (ids `poolSize + extraCount` ... `fullPoolSize - 1`).
-    static let speciesVisitorCount = 6
+    static let speciesVisitorCount = 8
     static var fullPoolSize: Int { poolSize + extraCount + speciesVisitorCount }
     static let extraSeed: UInt64 = 0x4E7D_2B91_A6C5
     /// The extras dress up more than the stock pool's 45 %, and are a variant colour more often than `mutationRate`.
@@ -52,13 +52,14 @@ nonisolated extension ParkPool {
         return out
     }
 
-    /// The six visitors of the special species (ids 48...53), the same on every device: their body, features and voice are their species' own (JellyRoster 4 / 5 / 6), the colour is only the swatch on the friends page.
+    /// The eight visitors of the special species (ids 48...55; the two Tigers are the newest), the same on every device: their body, features and voice are their species' own (JellyRoster 4 / 5 / 6), the colour is only the swatch on the friends page.
     /// Names from the hand-written spare list; no wear (a hat would sit on the species' own ears / wings).
     static func speciesVisitors() -> [ParkVisitor] {
         var r = ParkRandom(0x5BEC_1E5)
         let plan: [(species: Int, name: String, colour: ParkColour)] = [
             (JellyRoster.teddyID, "Toffee", .cocoa), (JellyRoster.pearlID, "Lumi", .cream), (JellyRoster.pandaID, "Tofu", .grey),
-            (JellyRoster.teddyID, "Nutmeg", .peach), (JellyRoster.pearlID, "Velvet", .cream), (JellyRoster.pandaID, "Peanut", .grey)]
+            (JellyRoster.teddyID, "Nutmeg", .peach), (JellyRoster.pearlID, "Velvet", .cream), (JellyRoster.pandaID, "Peanut", .grey),
+            (JellyRoster.tigerID, "Marmalade", .peach), (JellyRoster.tigerID, "Saffron", .peach)]
         return plan.enumerated().map { k, p in
             let style = ParkStyle.allCases[Int(r.next() % UInt64(ParkStyle.allCases.count))]
             var v = ParkVisitor(id: ParkTuning.poolSize + ParkTuning.extraCount + k, name: p.name, colour: p.colour, signature: JellyRoster.feature(p.species), wear: nil, style: style,

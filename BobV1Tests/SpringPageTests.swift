@@ -41,12 +41,12 @@ final class SpringPageTests: XCTestCase {
 
     func testPageDotsGoToTwoBalancedRows() {
         XCTAssertEqual(AdoptionCenter.dotRows(4), [[0, 1, 2, 3]])
-        XCTAssertEqual(AdoptionCenter.dotRows(12), [Array(0..<12)], "the launch 4 + 8 fit one row")
-        XCTAssertEqual(AdoptionCenter.dotRows(13).count, 1)
+        XCTAssertEqual(AdoptionCenter.dotRows(12), [Array(0..<12)], "12 fit one row")
+        XCTAssertEqual(AdoptionCenter.dotRows(13).count, 1)          // (the launch 4 + 9 with Tiger: still one row)
         let rows = AdoptionCenter.dotRows(25)
         XCTAssertEqual(rows.map(\.count), [13, 12])
         XCTAssertEqual(rows.flatMap { $0 }, Array(0..<25))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 12)
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 13, "the four starters + the eight StoreKit specials + Tiger")
     }
 
     /// Any count of pages lays out in balanced rows that fit the canvas, and so every phone width and landscape (the canvas is scaled by `u <= screenWidth / 440`): measured as frames, no overlap.

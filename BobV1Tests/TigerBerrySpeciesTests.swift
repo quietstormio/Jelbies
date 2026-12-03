@@ -27,7 +27,7 @@ final class TigerBerrySpeciesTests: XCTestCase {
             XCTAssertEqual(JellyRoster.palette(id)?.jellySpecies, id)
             XCTAssertFalse(JellyRoster.defaultIDs.contains(id))
             XCTAssertFalse(SpeciesInfo.order.contains(id), "not in the starter picker (the free first gift)")
-            XCTAssertFalse(SpeciesInfo.pages(includingSpecial: true).contains(id), "not sold in the Jelly Spring in the look phase")
+            XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), id == JellyRoster.tigerID, "Tiger is a coins-only Spring special since 12-02; Berry stays held back")
             for n in 1...3 { XCTAssertFalse(JellyRoster.sanitised(Array(0..<n)).contains(id)) }
         }
     }

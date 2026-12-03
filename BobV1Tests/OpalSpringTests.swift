@@ -58,7 +58,7 @@ final class OpalSpringTests: XCTestCase {
 
     func testOpalIsOnTheSpringListWithTheSpecialsPriceAndRules() {
         XCTAssertEqual(opal, 12)
-        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 12, 13, 19, 10, 18], "the launch eight, in page order")
+        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 7, 12, 13, 19, 10, 18], "the launch eight plus Tiger (coins only), in page order")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page after Panda")
         XCTAssertTrue(SpeciesInfo.of(opal).isSpecial)
         XCTAssertEqual(SpeciesInfo.of(opal).name, "Opal")
@@ -85,10 +85,10 @@ final class OpalSpringTests: XCTestCase {
     /// economy-r1: the Jelly Spring offers EXACTLY the launch set; the other 13 looks are held back for later updates; Tiger and Berry never.
     func testTheStoreOffersExactlyTheLaunchSet() {
         XCTAssertEqual(SpeciesInfo.storeSpecials, [4, 5, 6, 12, 13, 19, 10, 18], "the eight with a StoreKit product")
-        XCTAssertEqual(SpeciesInfo.launchSpecials, [4, 5, 6, 12, 13, 19, 10, 18], "launch: the eight")
+        XCTAssertEqual(SpeciesInfo.launchSpecials, [4, 5, 6, 7, 12, 13, 19, 10, 18], "launch: the eight with a StoreKit product plus Tiger (coins only)")
         XCTAssertEqual(Set(SpeciesInfo.special), SpeciesInfo.launchSpecials)
         XCTAssertEqual(Set(SpeciesInfo.pages(includingSpecial: true)), Set(SpeciesInfo.order).union(SpeciesInfo.launchSpecials))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 8, "no duplicates")
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 9, "no duplicates")
         let held = [9, 11, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26]
         for id in held {
             XCTAssertFalse(SpeciesInfo.special.contains(id), "\(id) held back")
@@ -96,8 +96,8 @@ final class OpalSpringTests: XCTestCase {
             XCTAssertFalse(SpeciesInfo.of(id).isSpecial, "\(id)")
             XCTAssertTrue(ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
         }
-        XCTAssertEqual(held.count + SpeciesInfo.launchSpecials.count + 2, 23, "every look 4...26 is launch, held back, or Tiger / Berry")
-        XCTAssertFalse(SpeciesInfo.special.contains(7)); XCTAssertFalse(SpeciesInfo.special.contains(8))
+        XCTAssertEqual(held.count + SpeciesInfo.launchSpecials.count + 1, 23, "every look 4...26 is launch, held back, or Berry")
+        XCTAssertTrue(SpeciesInfo.special.contains(7), "Tiger is on sale (coins only)"); XCTAssertFalse(SpeciesInfo.special.contains(8), "Berry stays held back")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: false), [0, 1, 3, 2])
     }
 

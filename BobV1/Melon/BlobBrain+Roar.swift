@@ -11,7 +11,7 @@ import simd
 
 enum RoarTuning {
     /// Species that can ever roar (JellyRoster.teddyID, pandaID). Everything else is refused by `idleStart(.roar)`, the scheduler and the Tricks tab.
-    static let species: Set<Int> = [JellyRoster.teddyID, JellyRoster.pandaID]
+    static let species: Set<Int> = [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.tigerID]
     static func canRoar(species s: Int) -> Bool { species.contains(JellyRoster.species(s)) }
     /// Timeline (seconds after the turn to the camera): crouch, rear, peak (the roar), settle, done.
     static let crouch: Float = 0.38, rear: Float = 0.78, peakEnd: Float = 1.7, settleEnd: Float = 2.25
@@ -22,7 +22,7 @@ enum RoarTuning {
 
 extension BlobBrain {
     /// A bear: Teddy / Panda wear the ears feature (JellyRoster.feature), no other species does.
-    var canRoar: Bool { feature == .ears }
+    var canRoar: Bool { feature == .ears || JellyRoster.species(species) == JellyRoster.tigerID }          // (Tiger has no feature: its species says so)
 
     /// Seconds into the roar bubble's life (negative = not up). Read by RoarBubbleView.
     var roarBubbleAge: Float {

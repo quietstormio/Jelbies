@@ -20,11 +20,11 @@ final class BearRoarTests: XCTestCase {
 
     func testOnlySpecies4And6CanRoar() {
         for sp in 0..<JellyRoster.knownCount {
-            let bear = sp == JellyRoster.teddyID || sp == JellyRoster.pandaID
+            let bear = sp == JellyRoster.teddyID || sp == JellyRoster.pandaID || sp == JellyRoster.tigerID
             XCTAssertEqual(RoarTuning.canRoar(species: sp), bear, "species \(sp)")
-            XCTAssertEqual(JellyRoster.feature(sp) == .ears, bear, "species \(sp): the ears feature is the bears' (the brain's roar guard)")
+            XCTAssertEqual(JellyRoster.feature(sp) == .ears, sp == JellyRoster.teddyID || sp == JellyRoster.pandaID, "species \(sp): the ears feature is the bears' (Tiger has no feature: its species is the guard)")
         }
-        XCTAssertEqual(RoarTuning.species, [4, 6])
+        XCTAssertEqual(RoarTuning.species, [4, 6, 7])
         // the brain refuses it for every feature but the bears' ears, and starts it for the ears
         for f in [JellyFeature.none, .spines, .daisy, .wings] {
             let r = rig(f)
@@ -36,6 +36,8 @@ final class BearRoarTests: XCTestCase {
         let b = rig(.ears)
         b.brain.idleForced = true
         XCTAssertTrue(b.brain.idleStart(.roar, b.sim), "a bear can")
+        let tg = rig(.none); tg.brain.species = JellyRoster.tigerID; tg.brain.idleForced = true
+        XCTAssertTrue(tg.brain.idleStart(.roar, tg.sim), "Tiger can (its species, no ears)")
         // no mood table carries it for anyone (the bears get it in the treat slot only)
         for m in [IdleMood.happy, .okay, .grumpy] {
             XCTAssertFalse(IdleTable.weights(m).contains { $0.kind == .roar }); XCTAssertFalse(IdleTable.treatWeights(m).contains { $0.kind == .roar })
@@ -52,33 +54,36 @@ final class BearRoarTests: XCTestCase {
             XCTAssertEqual(img.size.width * img.scale, 512, accuracy: 1, n)
             XCTAssertEqual(img.size.height * img.scale, 512, accuracy: 1, n)
         }
-        XCTAssertNil(UIImage(named: "bear_roar_bubble"), "the shared picture was replaced by the two bears'")
+        XCTAssertEqual(RoarBubbleView.imageName(species: JellyRoster.tigerID), "bear_roar_tiger")
+        let tiger = try XCTUnwrap(UIImage(named: "bear_roar_tiger"), "the tiger is in the asset catalog")
+        XCTAssertEqual(tiger.size.width * tiger.scale, 512, accuracy: 1); XCTAssertEqual(tiger.size.height * tiger.scale, 512, accuracy: 1)
+        XCTAssertNil(UIImage(named: "bear_roar_bubble"), "the shared picture was replaced by the three's")
     }
 
-    func testRoarRowOnlyForTeddyAndPanda() {
+    func testRoarRowOnlyForTheRoarFamily() {
         for info in SpeciesInfo.all {
             let has = info.moves.contains { $0.move == .idle(.roar) }
-            let bear = info.character == JellyRoster.teddyID || info.character == JellyRoster.pandaID
+            let bear = info.character == JellyRoster.teddyID || info.character == JellyRoster.pandaID || info.character == JellyRoster.tigerID
             XCTAssertEqual(has, bear, "\(info.name)")
             XCTAssertEqual(info.emotes.contains { $0 == .idle(.roar) }, bear, "\(info.name) emotes")
             if bear {
                 let row = info.moves[0]
-                XCTAssertEqual(row.title, "Roar"); XCTAssertEqual(row.subtitle, "Signature move"); XCTAssertEqual(row.move, .idle(.roar))
+                XCTAssertEqual(row.title, info.character == JellyRoster.tigerID ? "Tiger roar" : "Roar"); XCTAssertEqual(row.subtitle, "Signature move"); XCTAssertEqual(row.move, .idle(.roar))
                 XCTAssertLessThanOrEqual(info.moves.count, 3, "the Tricks tab has three rows")
             }
         }
         let t = SpeciesInfo.of(JellyRoster.teddyID).moves, p = SpeciesInfo.of(JellyRoster.pandaID).moves
         XCTAssertEqual(t.map(\.title), ["Roar", "Sway", "Happy hop"]); XCTAssertEqual(t[1].subtitle, "A cosy little sway")
         XCTAssertEqual(p.map(\.title), ["Roar", "Stretch", "Happy hop"]); XCTAssertEqual(p[1].subtitle, "A big lazy stretch")
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.tigerID).moves.map(\.title), ["Tiger roar", "Sway", "Happy hop"])
     }
 
     /// Temporary: the signature moves that two species still share, each named. Later waves empty this list.
-    static let sharedSignatureAllowList: [(move: String, who: Set<String>, why: String)] = [
-        ("IdleKind.sway", ["Ocean", "Penny", "Rosie", "Sapphire", "Silver"], "Sway: five specials (Moomoo and Stargazer have their own since wave 1)"),
-        ("IdleKind.tail", ["Clover", "Daydream", "Lagoon", "Marble", "Ruby", "Sunset"], "Twirl: six specials (Goldie, Opal and Sugar Cloud have their own since wave 1)"),
-    ]
+    /// The allow-list ENDED EMPTY with wave 2 (2026-12-02): every species has its own signature move; the Roar family below is the one shared group.
+    static let sharedSignatureAllowList: [(move: String, who: Set<String>, why: String)] = []
 
     func testNoTwoSpeciesShareASignatureMove() {
+        XCTAssertTrue(Self.sharedSignatureAllowList.isEmpty, "the temporary allow-list is gone")
         var by: [String: [String]] = [:]
         for info in SpeciesInfo.all {
             for m in info.moves where m.subtitle == "Signature move" { by[String(describing: m.move), default: []].append(info.name) }
@@ -87,7 +92,7 @@ final class BearRoarTests: XCTestCase {
         for (k, v) in by where v.count > 1 { shared[k] = Set(v) }
         print("[signature] shared signature moves: \(shared)")
         for (k, who) in shared {
-            if k == "idle(BobV1.IdleKind.roar)" { XCTAssertEqual(who, ["Teddy", "Panda"], "only the bears share Roar"); continue }
+            if k == "idle(BobV1.IdleKind.roar)" { XCTAssertEqual(who, ["Teddy", "Panda", "Tiger"], "only the Roar family shares Roar"); continue }
             let allowed = Self.sharedSignatureAllowList.contains { k.contains($0.move) && $0.who == who }
             XCTAssertTrue(allowed, "\(who.sorted().joined(separator: ", ")) share the signature move \(k) and it is not on the temporary allow-list")
         }
