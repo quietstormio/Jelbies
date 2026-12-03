@@ -2718,27 +2718,6 @@
     "va_cap.json"
    ]
   },
-  "cape_md": {
-   "title": "Maryland flag cape",
-   "slot": "body",
-   "anchor": "back",
-   "anchor_rest": [
-    -0.0,
-    0.55,
-    -0.5172
-   ],
-   "tags": [
-    "cool",
-    "sparkly"
-   ],
-   "price": 80,
-   "tris": 1336,
-   "verts": 1429,
-   "files": [
-    "cape_md.obj",
-    "cape_md.json"
-   ]
-  },
   "bucket_camo": {
    "title": "Camo bucket hat",
    "slot": "head",
@@ -2795,8 +2774,8 @@
     "cool"
    ],
    "price": 65,
-   "tris": 1248,
-   "verts": 812,
+   "tris": 1472,
+   "verts": 1242,
    "files": [
     "ski_goggles.obj",
     "ski_goggles.json"
@@ -2935,8 +2914,8 @@
     "price": 45,
     "swap_note": "base+layer colours are sRGB in the spec"
    },
-   "shoe_slippers_fuzzy": {
-    "title": "Fuzzy slippers",
+   "shoe_boots_fuzzy": {
+    "title": "Fuzzy boots",
     "slot": "feet",
     "tags": [
      "cute",

@@ -586,27 +586,26 @@ def comfy_clogs():
         parts.append(_emboss(pt + nn * 0.002, nn, _star_pts(0.019, 0.0088) if kind == "star" else _heart_pts(0.021), 0.0115, star if kind == "star" else heart))
     return parts
 
-@shoe("slippersFuzzy")
-def fuzzy_slippers():
-    """Plush, chunky shearling slippers (DMV-batch D, 2026-12-02): the clogs' moulded upper, much puffier, with a soft fur ripple, a thick cream fleece collar and a chunky padded sole."""
-    peach, peach_d, fleece, fleece_d, sole_c, sole_d, pink = hexc("f4b997"), hexc("dd9a78"), hexc("fff3e2"), hexc("e8d5bb"), hexc("c98a62"), hexc("a96b46"), hexc("f08aa6")
-    Y0, Y1 = 0.026, 0.150
+@shoe("bootsFuzzy")
+def fuzzy_boots():
+    """Cosy UGG-style fuzzy boots (DMV-batch D, 2026-12-02): a smooth blush suede shaft hugging the foot up to just under the body, a big cream fleece cuff of overlapping round fur lumps,
+    and a clean flat, slightly darker sole slab (no dome, so no blue skin shows under or beside it)."""
+    suede, fleece, fleece_d, sole_a, sole_b = hexc("f2bec8"), hexc("ffffff"), hexc("fbf1e6"), hexc("d98f9d"), hexc("e6a9b5")
+    Y0, Y1 = 0.034, 0.150
     def th(V):
         z = V[:, 2]; y = V[:, 1]
-        puff = 0.020 * np.clip((z - 0.02) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a very puffy, chunky toe box
-        return 0.030 + puff
-    NR, NC = 24, 52
+        puff = 0.012 * np.clip((z - 0.02) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy toe box
+        return 0.030 + puff + 0.002 * np.clip((y - 0.10) / 0.07, 0, 1)                            # smooth: no ripple
+    NR, NC = 18, 38
     ys = np.linspace(Y0, Y1, NR)
-    G = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool); COL = np.zeros((NR, NC, 3))
+    G = np.zeros((NR, NC, 3)); ok = np.ones((NR, NC), bool)
     for j_, yy in enumerate(ys):
         for i_ in range(NC):
             t = 2 * math.pi * i_ / NC
             h = skin.smooth_hit(np.array([0, yy, 0.02]), np.array([math.sin(t), 0, math.cos(t)]))
             if h is None: ok[j_, i_] = False; continue
             pt, nn = h
-            fur = 0.0050 * math.sin(17 * t + 9 * yy * 20) * math.sin(11 * yy * 60 + 3 * t)          # a soft ripple of fur
-            G[j_, i_] = pt + nn * (th(pt[None])[0] + fur)
-            COL[j_, i_] = peach * (0.93 + 0.14 * (0.5 + 0.5 * math.sin(23 * t + 70 * yy))) if hasattr(peach, "__mul__") else peach
+            G[j_, i_] = pt + nn * th(pt[None])[0]
     F = []
     for j_ in range(NR - 1):
         for i_ in range(NC):
@@ -614,17 +613,35 @@ def fuzzy_slippers():
             if not (ok[j_, i_] and ok[j_, i2] and ok[j_ + 1, i_] and ok[j_ + 1, i2]): continue
             a, b, c2, d = j_ * NC + i_, j_ * NC + i2, (j_ + 1) * NC + i2, (j_ + 1) * NC + i_
             F += [(a, b, c2), (a, c2, d)]
-    upper = K.Part(G.reshape(-1, 3), np.array(F), peach, name="upper")
+    upper = K.Part(G.reshape(-1, 3), np.array(F), suede, name="upper")
     fn = np.cross(upper.V[upper.F[:, 1]] - upper.V[upper.F[:, 0]], upper.V[upper.F[:, 2]] - upper.V[upper.F[:, 0]])
     if (fn * (upper.V[upper.F].mean(1) - np.array([0, 0.1, 0.02]))).sum() < 0: upper.F = upper.F[:, ::-1].copy()
     CLIP[0], CLIP[1] = Y0 + 0.004, Y1
     parts = [upper]
-    sole = mk_sole(0.034, 0.016)
-    parts.append(sole.build([(0, 0.014, sole_d), (0.014, 0.034, sole_c)], ledge_colour=sole_c, ledge_in=0.03))
-    # the thick cream fleece collar round the opening
-    cc = Cut(skin.V1, skin.N1, skin.F1); cc.cut(lambda V: V[:, 1] - Y0); cc.cut(lambda V: Y1 - V[:, 1])
-    cc = cc.keep(lambda V: V[:, 1] - Y0).keep(lambda V: Y1 - V[:, 1])
-    parts += piping(cc, th, fleece, lambda mid_: mid_[1] > Y1 - 0.01, r=0.0150, lift=0.0)
+    CLIP[0] = max(CLIP[0], 0.034 + 0.003)
+    sole = mk_sole(0.034, 0.016)          # the standard chunky domed sole (ShoeFitTests: centred, level, covers the foot's belly)
+    parts.append(sole.build([(0, 0.014, sole_a), (0.014, 0.034, sole_b)], ledge_colour=sole_b, ledge_in=0.03))
+    # the fleece cuff: a fat ring and two rows of overlapping round fur lumps round the top of the shaft
+    CUFF_DZ = 0.016          # the cuff sits a touch forward so the whole boot is centred on the foot
+    def ring_pts(y, n):
+        o = outline_at(skin, y, n, (0.0, 0.0))
+        P2, _ = offset2d(o[:, :2], 0.0)
+        pts = np.array([(x, y, z + CUFF_DZ) for x, z in P2]); c = pts.mean(0)
+        out = normalize((pts - c) * np.array([1, 0, 1]))
+        return pts, out
+    ty = Y1 - 0.010          # (the cuff sits just down the shaft: the top of the foot is under the body)
+    NP = 56
+    pts, out = ring_pts(ty, NP)
+    base_off = float(th(pts[:1])[0]) + 0.004
+    ang = 2 * math.pi * np.arange(NP) / NP
+    rad1 = 0.019 + 0.0035 * np.sin(7 * ang) + 0.0025 * np.sin(11 * ang + 1.0)          # a fat soft roll with big round lumps of fur
+    parts.append(tube(pts + out * (base_off + 0.004) + np.array([0, 0.004, 0]), rad1, fleece, sides=10, closed=True, caps=False))
+    pts2, out2 = ring_pts(ty - 0.026, NP)
+    rad2 = 0.017 + 0.0035 * np.sin(9 * ang + 2.0) + 0.0025 * np.sin(13 * ang)
+    parts.append(tube(pts2 + out2 * (base_off + 0.010), rad2, fleece_d, sides=8, closed=True, caps=False))
+    pts3, out3 = ring_pts(ty + 0.014, NP)
+    rad3 = 0.014 + 0.003 * np.sin(8 * ang + 0.7)
+    parts.append(tube(pts3 + out3 * (base_off - 0.004), rad3, fleece, sides=8, closed=True, caps=False))
     return parts
 
 # ------------------------------------------------------------------ build + preview

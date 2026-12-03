@@ -37,7 +37,7 @@ enum Pack2Capture {
     static let looks: [WearLook] = {
         var out: [WearLook] = [.starBangle]
         for n in ["capBaker", "aviatorsGold", "watchSport", "clogsComfy", "headphonesStudio", "retroRound", "shieldShades", "catPastel", "pixelShades", "heartGloss", "heartBoppers", "heartBracelet",
-                  "bucketNavy", "snapbackDc", "porkpieCamel", "beanieChunky", "boaterStraw", "bowlerHat", "laurelGold", "beanieEarflap", "mdCap", "vaCap", "capeMd", "bucketCamo", "skiGoggles", "nerdGlasses", "slippersFuzzy"] { if let l = WearLook(rawValue: n) { out.append(l) } }
+                  "bucketNavy", "snapbackDc", "porkpieCamel", "beanieChunky", "boaterStraw", "bowlerHat", "laurelGold", "beanieEarflap", "mdCap", "vaCap", "bucketCamo", "skiGoggles", "nerdGlasses", "bootsFuzzy"] { if let l = WearLook(rawValue: n) { out.append(l) } }
         for n in (ProcessInfo.processInfo.environment["PACK2_EXTRA"] ?? "").split(separator: ",") { if let l = WearLook(rawValue: String(n)) { out.append(l) } }
         return out
     }()
@@ -49,8 +49,7 @@ enum Pack2Capture {
         case "bucketCamo": return (0.6, 3.4, 0.55, 2.7, SIMD3(0, 1.2, 0.05))
         case "skiGoggles": return (0.6, 3.2, 0.45, 2.1, SIMD3(0, 1.12, 0.25))
         case "nerdGlasses": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
-        case "slippersFuzzy": return (0.6, 3.0, 0.95, 1.2, nil)
-        case "capeMd": return (2.5, 3.2, 2.5, 2.4, SIMD3(0, 0.55, -0.35))
+        case "bootsFuzzy": return (0.6, 3.0, 0.95, 1.2, nil)
         case "mdCap", "vaCap": return (0.65, 3.4, 0.65, 2.6, SIMD3(0, 1.2, 0.05))
         case "snapbackDc": return (-2.5, 3.4, -2.5, 2.7, SIMD3(0, 1.2, -0.05))
         case "bucketNavy", "porkpieCamel", "beanieChunky", "boaterStraw", "bowlerHat", "laurelGold", "beanieEarflap": return (0.6, 3.4, 0.55, 2.7, SIMD3(0, 1.2, 0.05))
@@ -112,89 +111,6 @@ extension WearCaptureTests {
         }
     }
 }
-
-// MARK: the Maryland flag cape (DMV pack): captures on Bob, Lavender (wings) and Pip (tail), and a walking clip
-extension WearCaptureTests {
-    /// PACK2_HERO_DIR=<dir>: room_capeMd_rest / _walk (Bob), room_capeMd_taro (rig 3, the winged Lavender) and room_capeMd_lemon (rig 1, Pip with his tail), plus cape_md_walk.mp4 (Bob walking, 600 px).
-    func testCapeMdShots() throws {
-        guard let d = ProcessInfo.processInfo.environment["PACK2_HERO_DIR"], !d.isEmpty else { throw XCTSkip("PACK2_HERO_DIR not set") }
-        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
-        DayClock.shared.forcedHour = 12
-        W = 900; H = 900
-        let lab = setUpLab([SIMD2(-1.7, -0.3), SIMD2(1.7, -0.3), SIMD2(-0.9, 1.9), SIMD2(1.0, 1.9)], seed: 3)
-        let (ren, target) = try renderer(lab)
-        let outfit: Outfit = [.body: .capeMd]
-        let outfits = [Outfit](repeating: outfit, count: 4)
-        let sets = dress(lab, outfits)
-        func step(_ n: Int) {
-            for _ in 0..<n {
-                lab.tick(watching: false)
-                for (k, q) in lab.rigs.enumerated() {
-                    q.skinner.jelly.tick(brain: q.brain, sim: q.sim, dt: q.sim.stepDt)
-                    sets[k].tick(id: 0, brain: q.brain, sim: q.sim, outfit: outfit, role: .none, hideAll: false, dt: 1.0 / 60)
-                }
-            }
-        }
-        func cam(_ k: Int, yaw: Float, dist: Float, at tgtRest: SIMD3<Float>) -> CameraState {
-            let r = lab.rigs[k]
-            let pose = r.sim.bodyPose(iterations: 3)
-            var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0; fwd = simd_normalize(fwd)
-            let dir = SIMD3<Float>(fwd.x * cosf(yaw) + fwd.z * sinf(yaw), 0, -fwd.x * sinf(yaw) + fwd.z * cosf(yaw))
-            let sq = r.sim.attractor.squash, sxz = 1 / sq.squareRoot()
-            let M = simd_float3x3(pose.rotation) * simd_float3x3(diagonal: SIMD3(sxz, sq, sxz))
-            let tgt = pose.centroid + M * (tgtRest - r.sim.restCentroid)
-            return Self.lookCamera(target: tgt, dir: dir, dist: dist, aspect: Float(W) / Float(H), lift: 0.1)
-        }
-        func shot(_ k: Int, yaw: Float, dist: Float, at t: SIMD3<Float>, _ name: String) throws {
-            let img = composite(lab, sets, outfits, ren, target, cam: cam(k, yaw: yaw, dist: dist, at: t), rigFilter: k)
-            try XCTUnwrap(img.uiImage()?.pngData()).write(to: URL(fileURLWithPath: "\(d)/room_capeMd_\(name).png"))
-        }
-        step(60 * 2)
-        let t = SIMD3<Float>(0, 0.50, -0.2)
-        try shot(0, yaw: 2.5, dist: 3.5, at: t, "rest")
-        // Bob walks: mid-stride frames from behind, and a 600 px clip
-        let r0 = lab.rigs[0]
-        let way: [SIMD2<Float>] = [SIMD2(-1.7, 1.4), SIMD2(0.2, 0.8), SIMD2(-1.7, -0.3), SIMD2(0.2, 0.4)]
-        var wi = 0
-        W = 600; H = 600
-        let mp4 = MP4Out(url: URL(fileURLWithPath: "\(d)/cape_md_walk.mp4"), w: 600, h: 600, fps: 30)
-        r0.brain.request(.goTo(way[0]))
-        for f in 0..<(4 * 60) {
-            step(1)
-            if f % 100 == 99 { wi = (wi + 1) % way.count; r0.brain.request(.goTo(way[wi])) }
-            if f % 2 == 1 {
-                let img = composite(lab, sets, outfits, ren, target, cam: cam(0, yaw: 2.6, dist: 4.2, at: SIMD3(0, 0.42, -0.2)), rigFilter: 0)
-                mp4?.add(img.bgra)
-                if f == 119 || f == 149 { W = 900; H = 900; try shot(0, yaw: 2.5, dist: 3.5, at: t, f == 119 ? "walk" : "walk2"); W = 600; H = 600 }
-            }
-        }
-        mp4?.finish()
-    }
-}
-
-
-extension FeatureCaptureTests {
-    /// PACK2_HERO_DIR=<dir>: the Maryland flag cape on the species with extras: Pip (id 1, tail and spines), Lavender (3, wings) and Pearl (5, white wings), at rest and mid-hop, from the back 3/4.
-    func testCapeMdSpecies() throws {
-        guard let d = ProcessInfo.processInfo.environment["PACK2_HERO_DIR"], !d.isEmpty else { throw XCTSkip("PACK2_HERO_DIR not set") }
-        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
-        DayClock.shared.forcedHour = 12
-        let outfit: Outfit = [.body: .capeMd]
-        for (name, id) in [("lemon", 1), ("taro", 3), ("pearl", 5)] {
-            for (state, frames) in [("rest", 0), ("hop", 32)] {
-                let ch = Char(id: id, outfit: outfit)
-                let img = try closeup(ch, yaw: Float.pi * 1.2, label: "\(name) \(state)", dist: 4.4, lookY: 0.15, lookBack: 0.5, lift: 0.3) { lab, dr in
-                    guard frames > 0 else { return }
-                    let r = lab.rigs[0]
-                    r.brain.idleForced = true; _ = r.brain.idleStart(.joy, r.sim)
-                    for _ in 0..<frames { lab.tick(watching: false); self.tick(dr, 0, r, ch) }
-                }
-                try write(img, "\(d)/species_capeMd_\(name)_\(state).png")
-            }
-        }
-    }
-}
-
 
 // MARK: the rain boots splash (batch D): a rare, quiet spray under a landing boot
 extension WearCaptureTests {
