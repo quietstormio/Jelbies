@@ -1,0 +1,63 @@
+{
+ "id": "heart_boppers",
+ "tris": 1036,
+ "verts": 664,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 264,
+   "verts": 134
+  },
+  {
+   "name": "spring-1",
+   "tris": 270,
+   "verts": 137
+  },
+  {
+   "name": "heart-1",
+   "tris": 116,
+   "verts": 128
+  },
+  {
+   "name": "spring+1",
+   "tris": 270,
+   "verts": 137
+  },
+  {
+   "name": "heart+1",
+   "tris": 116,
+   "verts": 128
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5725,
+  -0.3524,
+  -0.0638
+ ],
+ "bounds_local_max": [
+  0.5725,
+  0.3817,
+  0.0623
+ ],
+ "size": [
+  1.145,
+  0.7341,
+  0.1261
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 50,
+ "title": "Heart boppers",
+ "batch": 5,
+ "desc": "Soft pink headband riding over the crown with two springy coiled stalks (3 turns) rising from the top of the head, each topped with a puffy glossy red heart (domed both faces, leaning outward). Clear of the eyes, brows and mouth.",
+ "colourway": "heart_boppers"
+}

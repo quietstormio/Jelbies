@@ -1,0 +1,93 @@
+{
+ "id": "pixel_shades",
+ "tris": 344,
+ "verts": 402,
+ "parts": [
+  {
+   "name": "block-1",
+   "tris": 44,
+   "verts": 78
+  },
+  {
+   "name": "glint-1_36",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "glint-1_9",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "glint-1_36",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "block+1",
+   "tris": 44,
+   "verts": 82
+  },
+  {
+   "name": "glint+1_-62",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "glint+1_-36",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "glint+1_-62",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "bridge",
+   "tris": 40,
+   "verts": 22
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3982,
+  -0.0647,
+  -0.1307
+ ],
+ "bounds_local_max": [
+  0.3982,
+  0.0754,
+  0.0615
+ ],
+ "size": [
+  0.7964,
+  0.1401,
+  0.1923
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 50,
+ "title": "Pixel shades",
+ "batch": 5,
+ "desc": "Chunky black pixel-step sunglasses in the thumbs-up meme style: each lens is a thick stair-stepped block (two stepped bottom corners), square bridge block, little raised white pixel glints, and flat wide temples wrapping back along the head. Bottom y>=0.75.",
+ "colourway": "pixel_shades"
+}

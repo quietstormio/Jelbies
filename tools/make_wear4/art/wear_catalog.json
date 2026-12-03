@@ -2360,6 +2360,174 @@
     "headphones_studio.obj",
     "headphones_studio.json"
    ]
+  },
+  "cat_pastel": {
+   "title": "Pastel cat-eye shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 65,
+   "tris": 1416,
+   "verts": 909,
+   "files": [
+    "cat_pastel.obj",
+    "cat_pastel.json"
+   ]
+  },
+  "heart_boppers": {
+   "title": "Heart boppers",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 50,
+   "tris": 1036,
+   "verts": 664,
+   "files": [
+    "heart_boppers.obj",
+    "heart_boppers.json"
+   ]
+  },
+  "heart_bracelet": {
+   "title": "Heart charm bracelet",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sweet",
+    "sparkly"
+   ],
+   "price": 45,
+   "tris": 1240,
+   "verts": 750,
+   "files": [
+    "heart_bracelet.obj",
+    "heart_bracelet.json"
+   ]
+  },
+  "heart_gloss": {
+   "title": "Glossy heart shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1396,
+   "verts": 912,
+   "files": [
+    "heart_gloss.obj",
+    "heart_gloss.json"
+   ]
+  },
+  "pixel_shades": {
+   "title": "Pixel shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 50,
+   "tris": 344,
+   "verts": 402,
+   "files": [
+    "pixel_shades.obj",
+    "pixel_shades.json"
+   ]
+  },
+  "retro_round": {
+   "title": "Retro round shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 55,
+   "tris": 1356,
+   "verts": 832,
+   "files": [
+    "retro_round.obj",
+    "retro_round.json"
+   ]
+  },
+  "santa_hat": {
+   "title": "Santa hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sweet",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1314,
+   "verts": 675,
+   "files": [
+    "santa_hat.obj",
+    "santa_hat.json"
+   ]
+  },
+  "shield_shades": {
+   "title": "Shield shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 70,
+   "tris": 1156,
+   "verts": 698,
+   "files": [
+    "shield_shades.obj",
+    "shield_shades.json"
+   ]
   }
  },
  "digits": {

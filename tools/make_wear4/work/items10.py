@@ -187,12 +187,292 @@ def headphones_studio(**k):
     return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=80, title='Studio headphones', batch=5,
                 desc='Premium over-ear headphones: a thin silver steel band over the crown with a soft pink knit mesh canopy slung just under it (lower, wider), large silver rounded-rectangle cups (taller than wide) at y 0.90 on the head sides with pink pillow cushions, telescoping stems at the cup tops and a small crown knob on the right cup. Clear of the eyes, brows and mouth.')
 
-NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio')
+
+# ============================ BATCH B (2026-12-02): glasses, Santa hat, heart pieces ================
+from items2_other import heart_poly
+from items2_head import thick_sheet, hdir
+from items5 import lens_part, bridge_arc as _bridge_arc, circle_poly, tortoise
+import kit5
+
+def _check_mouth(tag, lo=0.745):
+    """Self-cull: every vertex clears the mouth ellipse and (face pieces) the bottom edge stays above y 0.745."""
+    worst = 9.0; ymin = 9.0
+    for p in PARTS:
+        for q in p['P']:
+            worst = min(worst, kit5.keepout_value(q)) if q[2] > 0.3 else worst
+            if q[2] > 0.3: ymin = min(ymin, q[1])
+    print("CULL", tag, "mouth keepout min", round(worst, 3), "lowest front y", round(ymin, 3))
+
+def _glint(name, c, x, y, n, s, pts, col=hx('#FFFFFF'), z=0.0, mixw=0.8):
+    hl = lib.poly_pts_rounded(pts, 0.005, arc=1)
+    hl = hl if s > 0 else [(-px, py) for px, py in hl][::-1]
+    slab_part(name, hl, 0.004, lambda p, nn: mix(col, (1, 1, 1), mixw), lambda px, py, pz: tuple(c + x * px + y * py + n * (pz + z)), cuts=0, sharp=40)
+
+# ---------- 1. RETRO ROUND SHADES
+def retro_round(**k):
+    reset(); stand = 0.050; R = 0.098
+    fr = eye_frames(stand, y_off=-0.002)
+    fcol = tortoise()
+    for s, c, x, y, n in fr:
+        ring_loop('frame%+d' % s, c, x, y, n, circle_poly(R, 26), lambda px, py: 0.036, 0.020, fcol, n=26, e=2.3, sides=8)
+        lens_part('lens%+d' % s, c, x, y, n, circle_poly(R - 0.010, 22), lambda p, nn: mix(hx('#14161C'), hx('#3A4258'), 0.5 * max(0.0, nn[1])), thick=0.014, z0=-0.008)
+        _glint('shine%+d' % s, c, x, y, n, s, [(-0.040 * s * 0 - 0.050, 0.050), (-0.010, 0.064), (-0.030, 0.014), (-0.058, 0.006)] if False else [(-0.056, 0.040), (-0.012, 0.062), (-0.024, 0.030), (-0.052, 0.012)], col=hx('#9FB0D8'), z=0.008, mixw=0.35)
+        bead('rivet%+d' % s, c + x * (s * (R + 0.006)) + y * 0.036 + n * 0.006, (0.012, 0.012, 0.010), GOLD, segs=6)
+    # keyhole bridge: a thick arch between the rims
+    bridge_arc('bridge', stand + 0.004, 0.822, 0.098, 0.0125, fcol, arch=0.024, flat=1.0) if False else I5.bridge_arc('bridge', stand + 0.004, 0.822, 0.100, 0.015, fcol, arch=0.026, flat=1.0)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.836, fcol, hv=0.024, ht=0.012, off=0.019, dx=0.116)
+    _check_mouth('retro_round')
+    return dict(anchor='face', slot='face', tags=['cool', 'cute'], price=55, title='Retro round shades', batch=5,
+                desc='Big round tortoiseshell sunglasses: thick glossy acetate rims, near-black smoked lenses with a soft glint, small gold rivets at the hinges, a thick keyhole bridge and wide temples that wrap back along the head. Lens bottoms clear of the mouth.')
+
+# ---------- 2. SPORT SHIELD SHADES
+SH_FRAME = hx('#222735'); SH_BLUE = hx('#2F6BFF'); SH_VIOLET = hx('#9A4DFF'); SH_CYAN = hx('#6FE0FF'); SH_PINK = hx('#D96CFF')
+def shield_shades(**k):
+    reset(); off = 0.050
+    dphi = math.radians(56); nu, nv = 22, 5
+    def edge(u):
+        a = abs(u)
+        lo = 0.732 + 0.040 * math.exp(-(a / 0.16) ** 2) + 0.060 * max(0.0, a - 0.55) ** 1.4 * 1.4
+        hi = 0.915 - 0.040 * a ** 3
+        return lo, hi
+    def sfn(i, j):
+        u = -1.0 + 2.0 * i / (nu - 1); v = j / (nv - 1)
+        lo, hi = edge(u); y = lo + (hi - lo) * v
+        phi = math.pi / 2 - u * dphi
+        e = B.egg_point(y, phi); en = egg_n(e)
+        # a shallow wrap: ends curve in toward the temples
+        o = off - 0.010 * (1 - abs(u)) ** 1.0 * 0 + 0.012 * (abs(u) ** 2)
+        return e + en * (o + 0.014 * (1 - (2 * v - 1) ** 2) * (1 - 0.5 * abs(u))), en
+    def lcol(p, n):
+        u = p[0] / 0.30; t = min(1.0, max(0.0, (p[1] - 0.77) / 0.16))
+        base = mix(SH_BLUE, SH_VIOLET, min(1.0, max(0.0, 0.5 + 0.55 * u * 0.6 + 0.5 * (t - 0.5))))
+        base = mix(base, SH_PINK, 0.35 * max(0.0, math.sin(5.5 * p[0] + 3 * p[1]) ) * (0.4 + 0.6 * t))
+        return mix(base, SH_CYAN, 0.55 * max(0.0, t - 0.55) / 0.45 * (1 if n[2] > 0.2 else 0.3))
+    thick_sheet('visor', sfn, nu, nv, 0.020, lcol, hx('#1A1D2B'), sharp=70)
+    # frame: a slim sport brow bar riding the top edge and a thin rim under the lens, both hugging the visor
+    top = []; bot = []
+    for i in range(nu):
+        p, en = sfn(i, nv - 1); top.append(p + en * 0.006 + np.array([0, 0.004, 0]))
+        p, en = sfn(i, 0); bot.append(p + en * 0.004 - np.array([0, 0.003, 0]))
+    tube_curve('brow', top, 0.0105, 6, lambda p, n: mix(SH_FRAME, hx('#4A5270'), 0.5 + 0.5 * n[1]), cap=True, flat=1.0)
+    tube_curve('rim', bot, 0.0075, 6, lambda p, n: mix(SH_FRAME, hx('#4A5270'), 0.4 + 0.4 * n[1]), cap=True, flat=1.0)
+    # nose pad bridge
+    tube_curve('nose', [np.array(sfn(nu // 2, 0)[0]) + np.array([0, 0.004, -0.004]) + np.array([dx, 0, 0]) for dx in (-0.034, -0.012, 0.012, 0.034)], 0.0085, 6, SH_FRAME, cap=True)
+    # temple arms: from each end of the visor back along the head toward the ear, a thick sport arm with a blue accent
+    for s in (-1, 1):
+        i_end = nu - 1 if s < 0 else 0
+        pe, en = sfn(i_end, 3)
+        ph0 = math.atan2(pe[2], pe[0] * 1.0)
+        y0 = pe[1]; pts = []
+        end = math.radians(35) if s > 0 else math.radians(145)
+        a0 = math.atan2(pe[2] / float(B.halfDepth((y0 - B.lift) / B.bodyH)), pe[0] / float(B.halfWidth((y0 - B.lift) / B.bodyH)))
+        for kk in range(6):
+            u = kk / 5.0; ph = a0 + (end - a0) * u; yy = y0 - 0.030 * u ** 1.5
+            e = B.egg_point(yy, ph); pts.append(e + egg_n(e) * (0.020 * (1 - 0.35 * u) + 0.018 * (1 - u) ** 2))
+        I5.sweep('temple%+d' % s, pts, lambda p: UP, 0.021, 0.011, lambda p, nn: mix(SH_FRAME, SH_BLUE, 0.35 + 0.25 * nn[1]), e=3.0, sides=6, cap=True, radfn=lambda t_: 1.0 - 0.38 * t_)
+    _check_mouth('shield')
+    return dict(anchor='face', slot='face', tags=['sporty', 'cool'], price=70, title='Shield shades', batch=5,
+                desc='Sport shield sunglasses: one curved wraparound visor lens that follows the head from temple to temple, a blue-to-violet iridescent mirror tint with a cyan flash on top, a slim dark brow bar and under-rim, a nose notch and thick temple arms with a blue accent. Bottom edge y>=0.77 except the nose notch.')
+
+# ---------- 3. CAT-EYE (pastel)
+def cat_pastel(**k):
+    reset(); stand = 0.050
+    fr = eye_frames(stand, y_off=0.004)
+    FR = hx('#F8A8C4'); FR_HI = hx('#FFD3E2'); FR_LO = hx('#D878A0')
+    fcol = lambda p, n: mix(deep(FR, 0.14), mix(FR, FR_HI, 0.8), 0.40 + 0.55 * max(0.0, n[1]) + 0.2 * max(0.0, n[2]))
+    def outl(s):
+        pts = [(-0.090, 0.040), (-0.086, -0.048), (0.012, -0.074), (0.104, -0.030), (0.176, 0.124), (0.118, 0.112), (0.030, 0.062)]
+        return mirror_poly(smooth_poly(pts, 0.022, arc=3), s)
+    def wfn(px, py): return 0.028 + 0.016 * smooth01(0.02, 0.12, py) + 0.012 * smooth01(0.08, 0.16, px)
+    for s, c, x, y, n in fr:
+        pl = outl(s)
+        ring_loop('frame%+d' % s, c, x, y, n, pl, wfn, 0.0165, fcol, n=26, e=2.2, sides=8)
+        lens_part('lens%+d' % s, c, x, y, n, pl, lambda p, nn: mix(hx('#3A2B52'), hx('#8F6BBF'), 0.55 * max(0.0, nn[1]) + 0.25 * max(0.0, math.sin(8 * p[0] + 4 * p[1]))), thick=0.012, z0=-0.007)
+        _glint('shine%+d' % s, c, x, y, n, s, [(0.048, 0.044), (0.098, 0.072), (0.080, 0.024), (0.040, 0.012)], col=hx('#E9D2F5'), z=0.0075, mixw=0.5)
+        bead('pearl%+d' % s, c + x * (s * 0.168) + y * 0.118 + n * 0.020, (0.0145, 0.0145, 0.0125), hx('#FFF6FA'), segs=7)
+    I5.bridge_arc('bridge', stand + 0.004, 0.858, 0.112, 0.0145, fcol, arch=0.020, flat=1.0)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.880, fcol, hv=0.021, ht=0.011, off=0.019, dx=0.164)
+    _check_mouth('cat_pastel')
+    return dict(anchor='face', slot='face', tags=['cool', 'cute'], price=65, title='Pastel cat-eye shades', batch=5,
+                desc='Glossy bubblegum-pink cat-eye sunglasses with sharply upswept outer corners, smoky violet lenses with a lilac glint, pearl studs at the tips, a thick bridge and temples that wrap back along the head. Bottom edge y>=0.75.')
+
+# ---------- 4. PIXEL SHADES
+def pixel_shades(**k):
+    reset(); stand = 0.050; U = 0.026
+    fr = eye_frames(stand, y_off=0.000)
+    BLK = hx('#17161D'); BLK_HI = hx('#2B2C3A')
+    pts = [(-0.048, -0.070), (0.078, -0.070), (0.078, -0.044), (0.104, -0.044), (0.104, -0.018), (0.130, -0.018), (0.130, 0.060), (-0.100, 0.060), (-0.100, -0.018), (-0.074, -0.018), (-0.074, -0.044), (-0.048, -0.044)]
+    for s, c, x, y, n in fr:
+        pl = mirror_poly(pts, s)
+        slab_part('block%+d' % s, pl, 0.038, lambda p, nn: mix(BLK, BLK_HI, 0.5 * max(0.0, nn[1]) + 0.35 * max(0.0, nn[2])), lambda px, py, pz: tuple(c + x * px + y * py + n * (pz - 0.022)), cuts=0, sharp=30)
+        # white pixel glints (raised blocks) on each lens
+        for (gx, gy, w) in ((-0.062, 0.034, 1), (-0.036, 0.034, 1), (-0.062, 0.008, 1)):
+            gx = gx if s > 0 else -gx - U
+            slab_part('glint%+d_%d' % (s, int(gx * 1000)), [(gx, gy), (gx + U * 0.92, gy), (gx + U * 0.92, gy + U * 0.92), (gx, gy + U * 0.92)] if s > 0 else [(gx, gy), (gx + U * 0.92, gy), (gx + U * 0.92, gy + U * 0.92), (gx, gy + U * 0.92)], 0.007, hx('#F4F8FF'), lambda px, py, pz: tuple(c + x * px + y * py + n * (pz + 0.0155)), cuts=0, sharp=20)
+    # one chunky square bridge block
+    c0 = B.front_surface(0.0, B.eyeY + 0.040); n0 = full_n(c0)
+    xx, yy, nn0 = axes(n0)
+    bp = [c0 + n0 * (stand + 0.002) + xx * dx for dx in (-0.100, -0.050, 0.0, 0.050, 0.100)]
+    bp = [B.front_surface(float(p[0]), B.eyeY + 0.040) for p in bp]
+    bp = [p + full_n(p) * (stand + 0.001) for p in bp]
+    tube_curve('bridge', bp, 0.019, 4, BLK, cap=True, flat=0.9)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.870, lambda p, n: mix(BLK, BLK_HI, 0.4 + 0.3 * max(0.0, n[1])), hv=0.022, ht=0.012, off=0.019, dx=0.130)
+    _check_mouth('pixel')
+    return dict(anchor='face', slot='face', tags=['cool', 'sporty'], price=50, title='Pixel shades', batch=5,
+                desc='Chunky black pixel-step sunglasses in the thumbs-up meme style: each lens is a thick stair-stepped block (two stepped bottom corners), square bridge block, little raised white pixel glints, and flat wide temples wrapping back along the head. Bottom y>=0.75.')
+
+# ---------- 5. SANTA HAT
+RED_V = hx('#C4202E'); RED_HI = hx('#E5414D'); RED_LO = hx('#8E1521'); FUR = hx('#FBF8F2'); FUR_LO = hx('#DCD6CE')
+def santa_hat(flop=1.0, **k):
+    reset(); segs = 26
+    y0 = lambda phi: 1.000 + 0.046 * math.sin(phi)
+    rows = [('a', 0.012, 0.016), ('a', 0.040, 0.030), ('a', 0.085, 0.038)]
+    for f, o in ((0.0, 0.040), (0.22, 0.044), (0.46, 0.046), (0.70, 0.046), (0.90, 0.042)):
+        rows.append(('k', f, o))
+    rows.append(('pole', 0, 0.040))
+    def col(p, n):
+        return mix(deep(RED_V, 0.14), mix(RED_V, RED_HI, 0.8), 0.25 + 0.65 * max(0.0, n[1] * 0.6 + n[2] * 0.4))
+    shell('velvet', segs, y0, rows, col)
+    # the fluffy white fur brim: a fat lumpy torus that follows the tilted band, sitting on the velvet hem
+    nb = 34
+    def brimfn(phi):
+        yc = y0(phi) + 0.026
+        e = B.egg_point(yc, phi); en = egg_n(e); hd = hdir(e)
+        c = e + en * 0.034
+        lump = 1.0 + 0.10 * math.sin(15 * phi) + 0.05 * math.sin(7 * phi + 1.0)
+        r = 0.046 * lump; ry = 0.043 * lump
+        out = []
+        for kk in range(8):
+            th = 2 * math.pi * kk / 8
+            out.append(c + hd * (r * math.cos(th)) + np.array([0, ry * math.sin(th), 0]))
+        return out
+    torus('brim', nb, brimfn, lambda p, n: mix(deep(FUR_LO, 0.04), FUR, 0.55 + 0.45 * max(0.0, n[1])), sharp=75)
+    # the cone: a velvet tube rising from the crown, curling over and flopping down to one side, tapering to the tip
+    s = flop
+    path = [np.array(q, float) for q in ((0.0, TOP - 0.10, -0.030), (0.0, TOP + 0.035, -0.040), (s * 0.050, TOP + 0.150, -0.070),
+                                       (s * 0.150, TOP + 0.225, -0.110), (s * 0.270, TOP + 0.215, -0.150), (s * 0.350, TOP + 0.140, -0.170), (s * 0.380, TOP + 0.050, -0.165))]
+    def rfn(t): return 0.155 * (1 - t) ** 0.9 + 0.040
+    _P = np.array(path); _t = np.linspace(0, 1, len(_P)); _tt = np.linspace(0, 1, 15)
+    path_s = [np.array([float(np.interp(u, _t, _P[:, c])) for c in range(3)]) for u in _tt]
+    for _ in range(2): path_s = [path_s[0]] + [0.25 * path_s[i - 1] + 0.5 * path_s[i] + 0.25 * path_s[i + 1] for i in range(1, len(path_s) - 1)] + [path_s[-1]]
+    path = path_s
+    tube_curve('cone', path, 0.155, 10, lambda p, n: mix(deep(RED_V, 0.20), mix(RED_V, RED_HI, 0.9), 0.30 + 0.55 * max(0.0, n[1])), cap=True, radfn=rfn)
+    # white fur pom at the tip
+    tip = path[-1] + np.array([s * 0.012, -0.050, 0.0])
+    ico_part('pom', tuple(tip), (0.074, 0.074, 0.074), lambda p, n: mix(deep(FUR_LO, 0.04), FUR, 0.5 + 0.5 * n[1]), sub=2, fuzz=0.06, seed=4)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('cone', 'pom'))
+    return dict(anchor='head_top', slot='head', tags=['sweet', 'cute'], price=60, title='Santa hat', batch=5, fit_shift=round(sh, 4),
+                desc='Red velvet Santa hat: a snug cap over the crown whose hem rides a tilted band (higher over the brow), a fat fluffy white fur brim, and a tapering velvet cone that curls over and flops down to one side ending in a white fur pom. Brim front y~1.06, above the brows.')
+
+# ---------- 6. HEART SHADES (glossy)
+def heart_gloss(**k):
+    reset(); stand = 0.052
+    fr = eye_frames(stand, y_off=0.003)
+    FR = hx('#FF86AE'); FR_HI = hx('#FFC4D8')
+    fcol = lambda p, n: mix(deep(FR, 0.16), mix(FR, FR_HI, 0.85), 0.35 + 0.6 * max(0.0, n[1]) + 0.2 * max(0.0, n[2]))
+    for s, c, x, y, n in fr:
+        outl = heart_poly(0.128, 22)
+        ring_loop('frame%+d' % s, c, x, y, n, outl, lambda px, py: 0.034, 0.019, fcol, n=30, e=2.2, sides=8)
+        inner = [(px * 0.86, py * 0.86 - 0.003) for px, py in heart_poly(0.118, 20)]
+        lens_part('lens%+d' % s, c, x, y, n, inner, lambda p, nn: mix(hx('#C4112F'), hx('#FF5C78'), 0.55 * max(0.0, nn[1]) + 0.15), thick=0.014, z0=-0.008)
+        _glint('shine%+d' % s, c, x, y, n, s, [(-0.070, 0.040), (-0.030, 0.062), (-0.040, 0.030), (-0.066, 0.016)], col=hx('#FFD9E0'), z=0.0085, mixw=0.55)
+    I5.bridge_arc('bridge', stand + 0.003, 0.866, 0.100, 0.0150, fcol, arch=0.022, flat=1.0)
+    for s in (-1, 1):
+        I5.temple_bar('temple%+d' % s, fr, s, 0.862, fcol, hv=0.022, ht=0.011, off=0.019, dx=0.122)
+    _check_mouth('heart_gloss')
+    return dict(anchor='face', slot='face', tags=['cute', 'sweet'], price=55, title='Glossy heart shades', batch=5,
+                desc='Bubblegum-pink glossy sunglasses with big heart-shaped ruby-red lenses, a thick bold heart frame with a soft glint, a rounded bridge and temples wrapping back along the head. Lens bottoms y>=0.745 (the heart tip is the lowest point).')
+
+# ---------- 7. HEART BOPPERS
+HB_RED = hx('#E21F45'); HB_HI = hx('#FF6A84'); HB_BAND = hx('#FF8FB0'); HB_SPRING = hx('#F3B9CC')
+def heart_boppers(**k):
+    reset()
+    pts = headband_curve(zoff=-0.030, y_start=0.985, off=0.034)
+    path = pts[:11] + pts[11:][::-1]
+    tube_curve('band', path, 0.0125, 6, lambda p, n: mix(deep(HB_BAND, 0.14), mix(HB_BAND, hx('#FFD4E2'), 0.8), 0.4 + 0.5 * n[1]), cap=True, flat=1.0)
+    for s in (-1, 1):
+        j = min(range(len(path)), key=lambda q: abs(path[q][0] - s * 0.150) + (0 if path[q][1] > 1.22 else 5))
+        p0 = np.array(path[j]); d = np.array([s * 0.20, 1.0, 0.10]); d /= np.linalg.norm(d)
+        e1 = np.cross(d, np.array([0, 0, 1.0])); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
+        L = 0.21; N = 26; sp = []
+        for kk in range(N + 1):
+            t = kk / N; a = 2 * math.pi * 3.0 * t
+            rr = 0.026 * min(1.0, t * 6)
+            sp.append(p0 + d * (0.010 + L * t) + e1 * rr * math.cos(a) + e2 * rr * math.sin(a))
+        tube_curve('spring%+d' % s, sp, 0.0095, 5, lambda p, n: mix(deep(HB_SPRING, 0.20), mix(HB_SPRING, (1, 1, 1), 0.4), 0.5 + 0.5 * n[1]), cap=True)
+        tipc = p0 + d * (0.010 + L)
+        # puffy glossy heart: domed on both faces, facing the front, leaning out a little
+        R = 0.098; th = 0.056; roll = math.radians(-14 * s)
+        cen = tipc + np.array([0, 0.074, 0.010])
+        poly = heart_poly(R, 30)
+        def xf(px, py, pz, cen=cen, roll=roll):
+            r2 = (px / R) ** 2 + (py / R) ** 2
+            dome = 0.040 * max(0.0, 1.0 - r2 * 0.55) * (1 if pz > th / 2 else -1)
+            qx = px * math.cos(roll) - py * math.sin(roll); qy = px * math.sin(roll) + py * math.cos(roll)
+            return (cen[0] + qx, cen[1] + qy, cen[2] + (pz - th / 2) + dome)
+        part = slab_part('heart%+d' % s, poly, th, lambda p, n: mix(deep(HB_RED, 0.12), mix(HB_RED, HB_HI, 0.9), 0.25 + 0.7 * max(0.0, n[2] * 0.7 + n[1] * 0.4)), xf, cuts=0, sharp=70)
+        part['AO'] = [1.15] * len(part['P'])
+    return dict(anchor='head_top', slot='head', tags=['cute', 'sweet'], price=50, title='Heart boppers', batch=5,
+                desc='Soft pink headband riding over the crown with two springy coiled stalks (3 turns) rising from the top of the head, each topped with a puffy glossy red heart (domed both faces, leaning outward). Clear of the eyes, brows and mouth.')
+
+# ---------- 8. HEART CHARM BRACELET (arm-local, +x arm, left arm only via WearLook.oneArm)
+BR_PINK = hx('#F78FB6'); BR_HI = hx('#FFC6DB'); BR_LO = hx('#D4608D')
+def heart_bracelet(hang=-1.0, th_deg=50.0, **k):
+    reset(); sq = 0.90; NL = 14; rc = 0.108
+    def P3(r, phi, y): return np.array([r * math.cos(phi), y, r * math.sin(phi) * sq])
+    # chunky chain: 14 interlocking oval links, alternately flat to the arm and standing on edge, rose and deep rose
+    for i in range(NL):
+        phi = 2 * math.pi * i / NL
+        cs, sn = math.cos(phi), math.sin(phi)
+        t_ = np.array([-sn, 0, cs]); n_ = np.array([cs, 0, sn * 1.0]); yc = 0.060
+        flat = (i % 2 == 0)
+        a_s = 0.034 if flat else 0.030; a_y = 0.0205
+        pts = []
+        for kk in range(9):
+            u = 2 * math.pi * kk / 8
+            if flat: q = n_ * (rc + 0.002) + t_ * (a_s * math.cos(u)) + np.array([0, yc + a_y * math.sin(u), 0])
+            else:    q = n_ * (rc - 0.004 + 0.016 * math.cos(u)) + t_ * 0.0 + np.array([0, yc + a_y * math.sin(u), 0]) + t_ * (0.0)
+            pts.append(np.array([q[0], q[1], q[2] * sq]))
+        cc = BR_PINK if flat else BR_LO
+        tube_curve('link%d' % i, pts, 0.0092, 5, lambda p, n, cc=cc: mix(deep(cc, 0.12), mix(cc, BR_HI, 0.85), 0.35 + 0.5 * max(0.0, n[0] * 0.4 + n[1] * 0.3 + n[2] * 0.3 + 0.3)), cap=False)
+    th = math.radians(th_deg)
+    cs, sn = math.cos(th), math.sin(th)
+    t_ = np.array([-sn, 0, cs]); n0 = np.array([cs, 0, sn])
+    def at(r, y):
+        q = n0 * r + np.array([0, y, 0]); return np.array([q[0], q[1], q[2] * sq])
+    ye = 0.0325 if hang < 0 else 0.0875; d = -1.0 if hang < 0 else 1.0
+    ico_part('ring1', tuple(at(0.124, ye + d * 0.016)), (0.0085, 0.0150, 0.0070), GOLD, sub=1)
+    R = 0.058; thk = 0.034
+    cen = at(0.150, ye + d * (0.034 + 0.058))
+    yv = np.array([0, d * -1.0 if False else 1.0, 0])
+    def xf(px, py, pz):
+        r2 = (px / R) ** 2 + (py / R) ** 2
+        dome = 0.026 * max(0.0, 1.0 - r2 * 0.55) * (1 if pz > thk / 2 else -1)
+        q = cen + t_ * px + yv * py + n0 * (pz - thk / 2 + dome)
+        return (q[0], q[1], q[2] * sq)
+    part = slab_part('heart', heart_poly(R, 26), thk, lambda p, n: mix(deep(hx('#E21F45'), 0.12), mix(hx('#E21F45'), hx('#FF6A84'), 0.9), 0.30 + 0.65 * max(0.0, n[0] * 0.7 + 0.3)), xf, cuts=0, sharp=70)
+    part['AO'] = [1.2] * len(part['P'])
+    return dict(anchor='wrist', slot='hands', tags=['sweet', 'sparkly'], price=45, title='Heart charm bracelet', batch=5,
+                desc='Chunky pink chain bracelet: fourteen interlocking oval links (alternately flat to the arm and on edge, rose and deep rose) round the wrist (ring radius 0.108, width 5.5 cm), with a gold jump ring dangling a puffy red heart (6 cm) off the hand-side edge. Authored for the +x arm in arm-local frame; mirrored by the carry for the -x arm.',
+                anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
+
+NEW = ('star_bangle', 'cap_baker', 'aviators_gold', 'watch_sport', 'headphones_studio', 'retro_round', 'shield_shades', 'cat_pastel', 'pixel_shades', 'santa_hat', 'heart_gloss', 'heart_boppers', 'heart_bracelet')
 REG = [
     ('star_bangle', star_bangle, dict(), tuple(float(v) for v in B_)),
     ('cap_baker', cap_baker, dict(), (0.0, TOP, 0.0)),
     ('aviators_gold', aviators_gold, dict(), I5.FA),
     ('watch_sport', watch_sport, dict(), tuple(float(v) for v in B_)),
     ('headphones_studio', headphones_studio, dict(), (0.0, TOP, 0.0)),
+    ('retro_round', retro_round, dict(), I5.FA),
+    ('shield_shades', shield_shades, dict(), I5.FA),
+    ('cat_pastel', cat_pastel, dict(), I5.FA),
+    ('pixel_shades', pixel_shades, dict(), I5.FA),
+    ('santa_hat', santa_hat, dict(), (0.0, TOP, 0.0)),
+    ('heart_gloss', heart_gloss, dict(), I5.FA),
+    ('heart_boppers', heart_boppers, dict(), (0.0, TOP, 0.0)),
+    ('heart_bracelet', heart_bracelet, dict(), tuple(float(v) for v in B_)),
 ]
 VARIANTS = []

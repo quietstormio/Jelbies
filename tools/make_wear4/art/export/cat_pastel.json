@@ -1,0 +1,93 @@
+{
+ "id": "cat_pastel",
+ "tris": 1416,
+ "verts": 909,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 416,
+   "verts": 213
+  },
+  {
+   "name": "lens-1",
+   "tris": 108,
+   "verts": 116
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "pearl-1",
+   "tris": 42,
+   "verts": 23
+  },
+  {
+   "name": "frame+1",
+   "tris": 416,
+   "verts": 218
+  },
+  {
+   "name": "lens+1",
+   "tris": 108,
+   "verts": 116
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "pearl+1",
+   "tris": 42,
+   "verts": 23
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.4031,
+  -0.0728,
+  -0.1322
+ ],
+ "bounds_local_max": [
+  0.4045,
+  0.1503,
+  0.0589
+ ],
+ "size": [
+  0.8076,
+  0.2231,
+  0.1911
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 65,
+ "title": "Pastel cat-eye shades",
+ "batch": 5,
+ "desc": "Glossy bubblegum-pink cat-eye sunglasses with sharply upswept outer corners, smoky violet lenses with a lilac glint, pearl studs at the tips, a thick bridge and temples that wrap back along the head. Bottom edge y>=0.75.",
+ "colourway": "cat_pastel"
+}
