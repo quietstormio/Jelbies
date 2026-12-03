@@ -56,6 +56,7 @@ nonisolated enum SoundCaptions {
         case .emoteWiggle: return "Wiggle boing"
         case .emoteSpinHug: return "Happy hug coo"
         case .emoteStarSigh: return "Little sigh"
+        case .emoteRoar: return "Little rawr"
         case .emoteTilt: return "Curious hm?"
         case .emoteWelcome: return "Excited welcome"
         case .emoteCheckIn: return "Hello?"

@@ -106,6 +106,8 @@ enum IdleKind: String, CaseIterable, Sendable {
     case moonwalk      // three-quarter on: glides smoothly BACKWARD while the feet alternate as if stepping forward (one heel up, the other sliding back flat), a point, a walk back
     case backBounce    // side on: sits back, tips onto his back, bounces on it like a ball with the feet kicking, springs back onto his feet
     case headstand     // side on: tips forward onto his head, the feet kick in the air, a held beat, pops over upright
+    // the bears' own (2026-12-02, Teddy + Panda only, refused for every other species): BlobBrain+Roar.swift
+    case roar          // a small crouch, rears up leaning a little forward, arms up like claws, a wide rawr with a bear thought bubble, a small shake, settles
 }
 
 /// Mood -> which behaviours he picks from. `.wander` = no special this time (the existing wander table, slow and small when grumpy).
@@ -306,6 +308,7 @@ extension BlobBrain {
         switch idleState.kind {
         case .run, .stumble, .zoomies, .decorKick, .soccerKick, .tossBump: return .walking
         case .shake, .jacks, .slide, .scoot, .bounce, .tail, .flop, .skipHop, .hopscotch, .legSpin, .joy, .giggle, .startle, .flapHop, .tailThump, .hiccup, .dizzyWobble, .bellyDrum, .signatureFlourish, .tailWag, .tossHeader, .sing, .hula, .superSpring, .corkscrew, .oneLegSpin, .moonwalk, .backBounce, .headstand: return .playing
+        case .roar: return .playing
         case .trot: return .walking
         default: return .lookingAround
         }
@@ -381,6 +384,7 @@ extension BlobBrain {
     func treatMaybeStart(_ sim: SoftBody) -> Bool {
         let cooling = kindCooling
         var w = IdleTable.treatWeights(idleMood).filter { !cooling.contains($0.kind) && !varietyPeerJustStarted($0.kind) }
+        if canRoar, homeRoom, idleMood != .grumpy, !cooling.contains(.roar) { w.append((.roar, idleMood == .happy ? 0.45 : 0.25)) }          // (the bears' own, rare: a signature idle at home; nobody else ever has it in the pool)
         for i in w.indices { w[i].weight *= varietyScale(w[i].kind) }
         let total = w.reduce(0) { $0 + $1.weight }
         guard total > 0, idleNight < 0.6 else { idleState.treat = rand(8, 15); return false }
@@ -729,6 +733,7 @@ extension BlobBrain {
             script = .idle; activity = .lookingAround
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag:
             return emoteBegin(kind, sim)
+        case .roar: return roarBegin(sim)
         case .tossHeader: return tossHeaderStart(sim)
         case .tossBump: return tossBumpStart(sim, stand: here, dir: SIMD2(0, 1))
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn:
@@ -812,6 +817,7 @@ extension BlobBrain {
         case .tailHug: runTailHug(sim, skinner, dt)
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag: runEmote(sim, skinner, dt)
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn: runEmote2(sim, skinner, dt)
+        case .roar: runRoar(sim, skinner, dt)
         case .sing: runSing(sim, skinner, dt)
         case .hula: runHula(sim, skinner, dt)
         case .superSpring: runTrickHopTurn(sim, skinner, dt)

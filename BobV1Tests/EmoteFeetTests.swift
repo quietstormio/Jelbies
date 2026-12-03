@@ -174,6 +174,7 @@ final class EmoteFeetTests: XCTestCase {
     func testHula() throws { try emote("hula", "idle hula") }          // (the Hula trick: standing, the base circles over planted feet)
     func testSing() throws { try emote("sing", "idle sing") }          // (the Sing trick: standing, feet planted)
     func testPoliteBow() throws { try emote("politeBow", "idle politeBow") }          // (the Take a bow trick)
+    func testRoar() throws { try emote("roar", "idle roar") }          // (the bears' Roar: Teddy and Panda only, standing, feet planted, arms up)
     func testBellyDrum() throws { try emote("bellyDrum", "idle bellyDrum") }          // (the Belly drum trick)
     func testDizzyWobble() throws { try emote("dizzyWobble", "idle dizzyWobble") }
     func testDizzySpinTrick() throws { try emote("dizzySpin", "trick dizzySpin") }          // (the Dizzy spin trick: a spin, then the dizzy wobble)

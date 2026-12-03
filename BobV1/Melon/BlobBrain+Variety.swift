@@ -112,6 +112,7 @@ extension BlobBrain {
     func varietyScale(_ k: IdleKind) -> Float {
         var m: Float = 1
         if (k == .tail || VarietyTuning.tailKinds.contains(k)) && feature != .spines { return 0 }          // (the tail antics are Pip's: a tailless Jelbie never picks one)
+        if k == .roar && !canRoar { return 0 }          // (the roar is the bears' own)
         if k == .wander { return variedPeers.count >= 2 ? VarietyTuning.crowdWander : 1 }
         if let t = variety.last[k] {
             let T = VarietyTuning.bigKinds.contains(k) ? VarietyTuning.bigRecover : VarietyTuning.recover

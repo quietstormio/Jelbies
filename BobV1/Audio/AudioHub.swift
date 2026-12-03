@@ -901,7 +901,7 @@ final class AudioHub {
         let level = settings.sfxLevel * duck.gain
         let now = Self.clock()
         let key = jelly.map { "\(sfx.rawValue)#\($0)" } ?? sfx.rawValue
-        if let j = jelly, [.emoteHic, .emoteWoozy, .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn].contains(sfx) { lastEmoteVoice[min(max(j, 0), 2)] = now }
+        if let j = jelly, [.emoteHic, .emoteWoozy, .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn, .emoteRoar].contains(sfx) { lastEmoteVoice[min(max(j, 0), 2)] = now }
         if let l = lastPlay[key], now - l < sfx.minGap { diag("play:\(sfx.rawValue)", jelly, "minGap"); return }
         lastPlay[key] = now
         let n = variants(sfx)

@@ -144,6 +144,7 @@ struct GameScreen: View {
                 }
             }.photoHidden().opacity(model.care.play.active || model.care.pickerShowing ? 0 : 1).allowsHitTesting(!model.care.pickerShowing)          // (no needs bubbles over the ball game, nor under an open Feed / Drink row)
 
+            RoarBubbleView(care: model.care, ids: Array(0..<max(model.care.jellyCount, 1))).photoHidden()          // the bears' roar bubble: a cute bear picture (Needs/RoarBubbleView.swift)
             MusicBubbleView(care: model.care).photoHidden()          // the dancers' music-note thought bubbles (Music Ears, Needs/MusicBubbleView.swift)
 
             CuddleNoticePoster(care: model.care, touch: model.touch)          // the close-up's "too hungry to cuddle" line goes to the one message bar (UI/GameMessageCenter.swift, with the sound captions)

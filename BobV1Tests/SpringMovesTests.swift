@@ -13,12 +13,12 @@ final class SpringMovesTests: XCTestCase {
     override func setUp() { super.setUp(); EmoteFeetTests.reset() }
     override func tearDown() { EmoteFeetTests.reset(); super.tearDown() }
 
-    private func rig(wings: Bool, tail: Bool = false) -> MotionRig {
+    private func rig(wings: Bool, tail: Bool = false, bear: Bool = false) -> MotionRig {
         _ = OnePieceInvariantTests.configured
         DecorField.shared.clear(); DecorField.shared.toys = ToyBook()
         let r = MotionRig(game: true, settle: 0.5)
         r.renderSamples = false
-        r.brain.feature = wings ? .wings : (tail ? .spines : .none)
+        r.brain.feature = wings ? .wings : (tail ? .spines : (bear ? .ears : .none))
         r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = tail; r.brain.skinnerRef = r.skinner
         r.brain.seed = 8
         r.brain.wingsFolded = false
@@ -79,9 +79,9 @@ final class SpringMovesTests: XCTestCase {
             XCTAssertFalse(info.moves.isEmpty, "\(info.name) has no moves")
             let wings = info.moves.contains { $0.move == .idle(.flapHop) }
             for m in info.moves {
-                let key = "\(m.move)-\(wings)"
+                let key = "\(m.move)-\(wings)-\(info.moves.contains { $0.move == .idle(.roar) })"
                 guard seen.insert(key).inserted else { continue }          // (the same trick on the same body is the same test)
-                let r = rig(wings: wings, tail: info.moves.contains { $0.move == .idle(.tailWag) })
+                let r = rig(wings: wings, tail: info.moves.contains { $0.move == .idle(.tailWag) }, bear: info.moves.contains { $0.move == .idle(.roar) })
                 let mark = SIMD2(r.brain.px, r.brain.pz)
                 XCTAssertTrue(tap(r, m.move), "\(info.name) / \(m.title): the tap did not start the move")
                 finish(r, "\(info.name) / \(m.title)")

@@ -32,6 +32,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
     /// Group emotes (2026-11-02): the high five's soft bump boop (highfive_boop_N), the conga line's waddle tick (conga_tick_N), the ring dance's chimes (ring_chime_N).
     /// Batch-2 emotes (2026-11-02, g-emotes3): vocals in the Jelbie voice band (spinhug, starsigh, tilt, welcome, checkin) and soft non-vocal clips (twinkle, strut, sploot).
     case emoteSpinHug = "emote_spinhug", emoteStarSigh = "emote_starsigh", emoteTilt = "emote_tilt", emoteWelcome = "emote_welcome", emoteCheckIn = "emote_checkin"
+    case emoteRoar = "emote_roar"          // the bears' tiny rawr (Teddy + Panda): their own chirps pitched down and layered (tools/make_bear_roar/rawr.sh)
     case emoteTwinkle = "emote_twinkle", emoteStrut = "emote_strut", emoteSploot = "emote_sploot"
     case highFiveBoop = "highfive_boop", congaTick = "conga_tick", ringChime = "ring_chime"
     /// Bubble wand (2026-11-02, ElevenLabs, soft): the stream's bloop, a Jelbie's pop (bubblewand_bloop_N / _pop_N). (The bubblewand_chirp clips were removed 2026-11-29 on the owner's word: no giggles.)
@@ -68,7 +69,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .crunchNugget, .crunchFries: return 0.5
         case .squish, .boop, .wobble: return 0.8
         case .emoteHic, .emoteWoozy, .emoteBow, .emotePat, .emoteTail, .emoteFlutter, .emoteSpin, .emoteWiggle: return 0.5          // (soft: the user once complained of too many clown sounds)
-        case .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn: return 0.5
+        case .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn, .emoteRoar: return 0.5
         case .emoteTwinkle, .emoteStrut, .emoteSploot: return 0.55
         case .highFiveBoop: return 0.8
         case .bubbleBloop: return 0.3          // (very soft: a stream of them)
@@ -93,6 +94,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .squish, .boop, .wobble: return 0.16
         case .emoteHic, .emoteWoozy, .emoteBow, .emotePat, .emoteTail, .emoteFlutter, .emoteSpin, .emoteWiggle: return 10          // never twice within 10 s
         case .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn, .emoteTwinkle, .emoteStrut, .emoteSploot: return 8          // never twice within 8 s
+        case .emoteRoar: return 1.5          // (the move's own cooldown spaces the roars: a tapped Roar in the Tricks tab always sounds)
         case .highFiveBoop: return 0.3
         case .bubbleBloop: return 0.5
         case .bubblePop: return 0.12

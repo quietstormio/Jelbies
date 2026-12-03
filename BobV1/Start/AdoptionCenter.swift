@@ -846,6 +846,9 @@ struct AdoptionCenter: View {
                 .opacity(ready ? slideO : 0).offset(x: slideX)
                 .animation(.easeInOut(duration: 0.3), value: ready)
                 .allowsHitTesting(false)
+            if step == .species, let sm = stageModel {          // the bears' roar bubble over the pedestal Jelmiko (the same frame as the stage, so the projection matches)
+                RoarBubbleView(care: sm.care, ids: [0]).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)
+            }
             if step == .species {
                 Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260)
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
