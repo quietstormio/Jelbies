@@ -69,7 +69,7 @@ final class CafeLivelyTests: XCTestCase {
     func testTableIsSetUpAndClearedPerVisit() {
         let t = DiningSet()
         t.registersCollider = false
-        DiningLayout.ends = true; DiningLayout.sideX = GameCare.pairSideX; DiningLayout.reachFood = false
+        DiningLayout.ends = true; DiningLayout.sideX = 1.3; DiningLayout.reachFood = false
         t.timeScale = 0.25
         XCTAssertTrue(t.spawn(serving: CafePlate.emptyTable, n: 3, bobAt: SIMD2(99, 99), forcedOrigin: SIMD2(2.7, -3.3)))
         XCTAssertEqual(t.phase, .popping)
@@ -147,13 +147,12 @@ extension CafeLivelyTests {
                 for t in CafeTables.customerTables(landscape: landscape) {
                     let door = CafeTables.door(landscape: landscape, table: t)
                     let entry = GameCare.crowdEntry(for: door)
-                    let side = GameCare.pairSideX
-                    let stands = [SIMD2(t.x - side, t.y), SIMD2(t.x + side, t.y)]
+                    let stands = [CafeTables.guestStand(table: t)]
                     var points = stands
                     for s in stands {
                         var discs = players.map { CafeRoute.Disc(c: $0, r: GameCare.crowdMinGap) }
                         discs.append(.init(c: pt.centre, r: 1.0))
-                        for tb in CafeTables.customerTables(landscape: landscape) { discs.append(.init(c: tb, r: 0.6)) }
+                        for tb in CafeTables.customerTables(landscape: landscape) { discs.append(.init(c: tb, r: 0.85)) }
                         discs = discs.map { d in .init(c: d.c, r: min(d.r, min(simd_distance(d.c, entry), simd_distance(d.c, s)) - 0.02)) }
                         let path = CafeRoute.path(from: entry, to: s, discs: discs, inside: { $0.x >= -3.9 && $0.x <= 12 && $0.y > -3.8 && $0.y < 9 })
                         guard path.count >= 2 else { continue }          // (no route = the table cannot take that seat: the game's capacity check refuses it)
@@ -171,14 +170,14 @@ extension CafeLivelyTests {
 }
 
 extension CafeLivelyTests {
-    /// The cup stands clear of the guest: from his sip stand to the cup centre is more than his body (stand radius) plus the cup's radius, for both seats, at the guests' table width.
+    /// The cup stands clear of the guest: from his stand to the cup centre is more than his body (stand radius) plus the cup's radius (cafe-tables-r1: the one place behind the table, facing the camera).
     func testGuestCupStandsClearOfTheBody() {
-        DiningLayout.ends = true; DiningLayout.sideX = GameCare.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
+        DiningLayout.ends = true; DiningLayout.sideX = 1.3; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
         defer { DiningLayout.ends = false; DiningLayout.sideX = 1.11; DiningLayout.endsYaw = DiningLayout.homeEndsYaw }
         let L = DiningLayout.make(n: 3)
-        for i in [1, 2] {
-            let p = L.places[i], f = SIMD2(sinf(p.yaw), cosf(p.yaw))
-            let stand = p.rel + f * GameCare.sipCloser
+        for i in [0] {
+            let p = L.places[i]
+            let stand = p.rel + SIMD2(0, GameCare.eatCloser)
             let cup = CafeFoodModels.cupCentre(L, place: i)
             let r = 0.0385 * CafeFoodModels.cupScale * L.scale
             XCTAssertGreaterThan(simd_distance(stand, cup), DiningDims.standRadius * 0.9 + r, "place \(i): the cup is clear of his body")

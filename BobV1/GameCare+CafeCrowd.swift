@@ -145,48 +145,52 @@ extension GameCare {
     /// The way in, from the entrance toward the room (a unit vector): west from the right edge in portrait, away from the camera in landscape.
     static func crowdInward() -> SIMD2<Float> { GameCamera.aspect >= 1 ? SIMD2(0, -1) : SIMD2(-1, 0) }
 
-    /// One customer table, set out at once and empty: places 1 and 2 of the ends table, the far one (from the entrance) first. nil when it does not fit the floor or crowds the player's table.
+    /// The table's footprint (the ends table's mesh, +-0.55 x +-0.6, with a little margin) as a floor rectangle half-size.
+    static let customerTableHalf = SIMD2<Float>(0.65, 0.7)
+    /// One customer table at its normal (player's) size, set out at once and empty, with ONE guest's place directly behind it facing the camera (the ends table's middle place: the same look as the
+    /// player's own group). nil when the table or the guest's place does not fit the floor, the furniture or the player's group.
     func cafeMakeCustomerTable(slot: Int, at t: SIMD2<Float>, landscape: Bool) -> CafeCustomerTable? {
         let book = cafeBook
         let table = DiningSet()
         table.registersCollider = false
-        table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_pair" : "cafetable_\(n)") }          // (cafe-tables-r1: the narrow pair table: a guest stands 0.85 from its middle)
+        table.tableSkin = { n in FoodMeshes.mesh(id: n == 3 ? "cafetable_ends" : "cafetable_\(n)") }
         let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
-        DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
+        DiningLayout.ends = true; DiningLayout.sideX = 1.3; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
         AudioHub.hushTableSetup = true
         table.spawn(serving: CafePlate.emptyTable, n: 3, bobAt: SIMD2(99, 99), forcedOrigin: t)
         table.update(dt: 3); table.puffs.reset()
         AudioHub.hushTableSetup = false
         (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw) = saved
-        var ends = [1, 2].map { i -> (stand: SIMD2<Float>, yaw: Float) in
-            let p = table.layout.places[i]
-            return (t + p.rel + SIMD2(sinf(p.yaw), cosf(p.yaw)) * GameCare.sipCloser, p.yaw)          // (cafe-lively-r1: a guest stands where a sip is taken from, so a sip is a lean in place, never a step)
-        }
+        let place = table.layout.places[0]
+        let stand = t + place.rel + SIMD2(0, GameCare.eatCloser)
         let player = Array(book.stands.values)
-        let fits = ends.allSatisfy { e in
-            player.allSatisfy { simd_distance($0, e.stand) >= Self.pairMargin } && simd_distance(e.stand, book.origin) >= 2.2
-                && abs(e.stand.x) <= 4.0 && e.stand.y > -3.6 && e.stand.y < 6.0
-                && { let q = GameCamera.constrain(SIMD3(e.stand.x, 0, e.stand.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale); let sh = simd_distance(SIMD2(q.x, q.z), e.stand); return sh < 0.2 }()          // (cafe-lively-r1: a seat the room's own floor rules would push him off cannot take a sip: the mouth would miss the straw)
-                && !RoomCatalog.cafe.allBoxes.contains { b in abs(e.stand.x - b.centre.x) < b.halfExtents.x + 0.3 && abs(e.stand.y - b.centre.z) < b.halfExtents.z + 0.3 }
+        func onFloor(_ p: SIMD2<Float>, radius: Float, slack: Float) -> Bool {
+            let q = GameCamera.constrain(SIMD3(p.x, 0, p.y), radius: radius, lowPropScale: RoomLayout.lowPropRadiusScale)
+            return simd_distance(SIMD2(q.x, q.z), p) < slack
         }
-        guard fits else {
+        let half = Self.customerTableHalf
+        let corners = [SIMD2(-half.x, -half.y), SIMD2(half.x, -half.y), SIMD2(-half.x, half.y), SIMD2(half.x, half.y)].map { t + $0 }
+        let boxHit: (SIMD2<Float>, SIMD2<Float>) -> Bool = { c, h in RoomCatalog.cafe.allBoxes.contains { b in abs(c.x - b.centre.x) < b.halfExtents.x + h.x && abs(c.y - b.centre.z) < b.halfExtents.z + h.y } }
+        let why: [(String, Bool)] = [
+            ("player", player.allSatisfy { simd_distance($0, stand) >= Self.pairMargin && simd_distance($0, t) >= 1.5 } && simd_distance(stand, book.origin) >= 2.2 && simd_distance(t, book.origin) >= 2.6),
+            ("range", abs(stand.x) <= 4.0 && abs(t.x) <= 3.2 && stand.y > -3.6 && t.y + half.y < 6.4),
+            ("standFloor", onFloor(stand, radius: 0.55, slack: 0.2)),          // (a place the floor rules would push him off cannot take a sip: the mouth would miss the straw)
+            ("tableFloor", corners.allSatisfy { onFloor($0, radius: 0.1, slack: 0.3) }),
+            ("furniture", !boxHit(stand, SIMD2(0.3, 0.3)) && !boxHit(t, half + SIMD2(0.1, 0.1))),
+        ]
+        guard why.allSatisfy(\.1) else {
             table.reset()
-            let why = ends.map { e -> String in
-                let q = GameCamera.constrain(SIMD3(e.stand.x, 0, e.stand.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale)
-                return String(format: "stand (%.2f,%.2f) toPlayer %.2f toOrigin %.2f floorShift %.2f", e.stand.x, e.stand.y, player.map { simd_distance($0, e.stand) }.min() ?? 9, simd_distance(e.stand, book.origin), simd_distance(SIMD2(q.x, q.z), e.stand))
-            }
-            Self.crowdLog("table slot \(slot) at \(t) does not fit: \(why)")
+            Self.crowdLog("table slot \(slot) at \(t) does not fit: \(why.filter { !$0.1 }.map(\.0)) stand (\(stand.x),\(stand.y))")
             return nil
         }
         table.puffs.reset()
         let door = CafeTables.door(landscape: landscape, table: t)
-        ends.sort { simd_distance($0.stand, door) > simd_distance($1.stand, door) }          // (the first in takes the FAR end: the second never walks past the first)
         let ct = CafeCustomerTable(slot: slot, centre: t, table: table)
-        ct.stands = ends.map(\.stand); ct.yaws = ends.map(\.yaw); ct.placeOf = ends.map { $0.yaw > 0 ? 1 : 2 }
+        ct.stands = [stand, stand]; ct.yaws = [place.yaw, place.yaw]; ct.placeOf = [0, 0]          // (one guest: the member index 1 and 0 both name the one place)
         ct.door = door
-        ct.capacity = CafeTables.capacity(table: t, stands: ct.stands, door: door, bodies: player, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
+        ct.capacity = CafeTables.capacity(table: t, stands: [stand], door: door, bodies: player, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
         guard ct.capacity >= 1 else { table.reset(); Self.crowdLog("table slot \(slot) at \(t) has no clear way in (capacity 0)"); return nil }
-        table.reset()          // (cafe-lively-r1: the table is set up when its group is due: `crowdSetUpTable`)
+        table.reset()          // (set out after the capacity pass, `crowdSetUpTable`, and kept out for the visit)
         book.extraTables.append(table); book.extraFrames.append(nil)
         return ct
     }
@@ -196,7 +200,7 @@ extension GameCare {
         guard ct.table.phase == .absent else { return }
         let t = ct.table
         let saved = (DiningLayout.ends, DiningLayout.sideX, DiningLayout.reachFood, DiningLayout.endsYaw)
-        DiningLayout.ends = true; DiningLayout.sideX = Self.pairSideX; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
+        DiningLayout.ends = true; DiningLayout.sideX = 1.3; DiningLayout.reachFood = false; DiningLayout.endsYaw = DiningLayout.cafeEndsYaw
         AudioHub.hushTableSetup = true
         t.timeScale = quiet ? 1 : 0.25
         t.spawn(serving: CafePlate.emptyTable, n: 3, bobAt: SIMD2(99, 99), forcedOrigin: ct.centre)
@@ -220,7 +224,7 @@ extension GameCare {
         let book = cafeBook, cs = book.crowd
         var d: [CafeRoute.Disc] = book.stands.values.map { .init(c: $0, r: Self.crowdMinGap) }
         d.append(.init(c: book.origin, r: 1.0))
-        for t in cs.tables { d.append(.init(c: t.centre, r: 0.6)) }
+        for t in cs.tables { d.append(.init(c: t.centre, r: 0.85)) }
         for g in cs.live.values {
             for m in g.members where m !== me && m.state == .seated {
                 d.append(.init(c: Self.floorPos(m.actor.brain!, m.actor.sim), r: Self.crowdMinGap))
@@ -260,14 +264,16 @@ extension GameCare {
                 b.autonomy = false; b.idleBlocked = true
                 cs.pool.append(CafeMember(actor: a, visitor: v, index: k))
             }
-            for (i, c) in CafeTables.customerTables(landscape: landscape).enumerated() {
-                if let t = cafeMakeCustomerTable(slot: i, at: c, landscape: landscape) { cs.tables.append(t) }
+            // cafe-tables-r1: the first three candidate spots that fit, each at least 2.6 from the others (a portrait phone may fit only two good ones: two, never a squeezed third)
+            for c in CafeTables.customerTables(landscape: landscape) where cs.tables.count < 3 {
+                guard cs.tables.allSatisfy({ simd_distance($0.centre, c) >= 2.6 }) else { continue }
+                if let t = cafeMakeCustomerTable(slot: cs.tables.count, at: c, landscape: landscape) { cs.tables.append(t) }
             }
             // cafe-lively-r1: a table's seats must stay reachable when every OTHER table's seats are taken: capacities again with those bodies in the way; a table with none is dropped
             let playerBodies = Array(book.stands.values)
             for t in cs.tables {
                 let others = cs.tables.filter { $0 !== t }.flatMap(\.stands)
-                t.capacity = CafeTables.capacity(table: t.centre, stands: t.stands, door: t.door, bodies: playerBodies + others, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
+                t.capacity = CafeTables.capacity(table: t.centre, stands: Array(t.stands.prefix(1)), door: t.door, bodies: playerBodies + others, origin: book.origin, tables: CafeTables.customerTables(landscape: landscape), gap: Self.crowdMinGap)
                 if t.capacity == 0 { Self.crowdLog("table at \(t.centre) dropped: its seats are walled in when the other tables are taken") }
             }
             cs.tables.removeAll { $0.capacity == 0 }

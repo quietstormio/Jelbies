@@ -30,23 +30,28 @@ nonisolated enum CafeTables {
         landscape ? [(SIMD2(-2.1, 0.2), 3), (SIMD2(-1.5, -0.9), 2), (SIMD2(-1.2, 0.9), 2)]
                   : [(SIMD2(0, -1.35), 3), (SIMD2(-1.0, -1.35), 2)]
     }
-    /// The customers' tables (the ENDS table: two places facing each other, a single customer takes one).
+    /// cafe-tables-r1: the customers' table CANDIDATES (floor x, z of the table centre), all the player's own ENDS table at its normal size. A guest stands directly BEHIND his table (the middle place of
+    /// the ends table: 1.07 toward the back wall from its centre) facing the camera, exactly as the player's third Jelmiko does, so a table is a spot with a clear body-sized place behind it. Two spots per aspect (the floor, the sofa, the counter
+    /// and the rug group leave no third that is a good one: three tried at the real camera either left the floor or crowded the player's group). Each is kept only when it fits (`cafeMakeCustomerTable`). One guest per table.
     static func customerTables(landscape: Bool) -> [SIMD2<Float>] {
-        landscape ? [SIMD2(2.8, -2.6), SIMD2(-0.4, -2.9), SIMD2(1.4, 3.4)]
-                  : [SIMD2(2.7, -3.3), SIMD2(-1.2, 4.0), SIMD2(1.2, 5.4)]          // (cafe-lively-r1: the back-right table, then the front floor below the rug (staggered so each table's guests can walk out past the other). Landscape: no table at the front left, the message pill and Go home sit over it)
+        landscape ? [SIMD2(2.7, -1.0), SIMD2(3.0, 1.7)]
+                  : [SIMD2(-1.2, 4.2), SIMD2(1.2, 5.4)]
     }
+    /// Where a guest stands at a table centred on `t`: behind it, facing the camera (yaw 0), at the player's own middle-place offset.
+    static func guestStand(table t: SIMD2<Float>) -> SIMD2<Float> { t + SIMD2(0, DiningLayout.make(n: 3).places[0].rel.y + GameCare.eatCloser) }
     /// How many customers a customer table can take with this player table: 2 when BOTH ends can be reached from its entrance without ever coming within `gap` of the player's bodies
     /// (the first of a pair walks to the far end), 1 when only the near end can (a single customer sits there), 0 when neither. `stands` are the table's two stands, far end first.
     static func capacity(table t: SIMD2<Float>, stands: [SIMD2<Float>], door: SIMD2<Float>, bodies: [SIMD2<Float>], origin: SIMD2<Float>, tables: [SIMD2<Float>], gap: Float) -> Int {
-        guard stands.count == 2 else { return 0 }
+        guard stands.count == 1 || stands.count == 2 else { return 0 }
         func reachable(_ end: SIMD2<Float>) -> Bool {
             guard bodies.allSatisfy({ simd_distance($0, end) >= gap - 0.02 }) else { return false }
             var discs = bodies.map { CafeRoute.Disc(c: $0, r: gap + 0.1) }
             discs.append(.init(c: origin, r: 1.0))
-            for tb in tables { discs.append(.init(c: tb, r: 0.6)) }
+            for tb in tables { discs.append(.init(c: tb, r: 0.85)) }
             discs = discs.map { d in .init(c: d.c, r: min(d.r, min(simd_distance(d.c, door), simd_distance(d.c, end)) - 0.02)) }
-            return !CafeRoute.path(from: door, to: end, discs: discs, inside: { $0.x >= -3.9 && $0.x <= 7.5 && $0.y > -3.8 && $0.y < 2.9 }).isEmpty
+            return !CafeRoute.path(from: door, to: end, discs: discs, inside: { $0.x >= -3.9 && $0.x <= 7.5 && $0.y > -3.8 && $0.y < max(2.9, end.y + 0.3, door.y + 0.3) }).isEmpty
         }
+        if stands.count == 1 { return reachable(stands[0]) ? 1 : 0 }          // (cafe-tables-r1: one guest per table, behind it)
         let near = reachable(stands[1]), far = reachable(stands[0])
         if near && far { return 2 }
         return near ? 1 : 0
