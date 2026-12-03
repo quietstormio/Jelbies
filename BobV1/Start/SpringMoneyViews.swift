@@ -187,3 +187,39 @@ struct SpringBundleSheet: View {
         .buttonStyle(.plain).disabled(!enabled || store.isBusy(SpringProducts.bundleID)).accessibilityIdentifier("spring-bundle-buy")
     }
 }
+
+/// The page dot of a species whose rare colour is on offer: a soft warm-gold halo that breathes (about 2.4 s a breath), a thin gold-to-rainbow ring and one tiny sparkle that twinkles.
+/// It sits inside the dot's 26 pt cell (nothing reaches up into the epithet line) and is readable on every page colour: the halo is gold, the ring saturated, the dot keeps its white backing.
+/// Reduce Motion: the same glow, held still at mid strength.
+struct RareDotGlow: View {
+    let reduce: Bool
+    var phase: Double = 0
+    var current: Bool = false
+
+    var body: some View {
+        if reduce { glow(breath: 0.55, twinkle: 0.8) }
+        else {
+            TimelineView(.animation) { ctx in
+                let t = ctx.date.timeIntervalSinceReferenceDate
+                glow(breath: 0.5 + 0.5 * sin(t * 2 * .pi / 2.4 + phase * 0.5), twinkle: 0.5 + 0.5 * sin(t * 2 * .pi / 1.7 + phase))
+            }
+        }
+    }
+
+    private func glow(breath: Double, twinkle: Double) -> some View {
+        let gold = Color(hex: 0xFFC83D)
+        let ring: CGFloat = current ? 26 : 21
+        return ZStack {
+            Circle().fill(RadialGradient(colors: [gold, gold.opacity(0.6), gold.opacity(0)], center: .center, startRadius: 5, endRadius: 18))
+                .frame(width: 36, height: 36).scaleEffect(0.86 + 0.16 * breath).opacity(0.55 + 0.45 * breath)
+            Circle().strokeBorder(AngularGradient(colors: [gold, Color(hex: 0xFF8FB8), Color(hex: 0xB89BFF), Color(hex: 0x6FD6C0), gold], center: .center), lineWidth: 2.5)
+                .frame(width: ring, height: ring).opacity(0.7 + 0.3 * breath)
+            Image(systemName: "sparkle").font(.system(size: 11, weight: .black)).foregroundStyle(Color.white)
+                .shadow(color: gold, radius: 2)
+                .scaleEffect(0.55 + 0.6 * twinkle).opacity(0.35 + 0.65 * twinkle)
+                .offset(x: 8, y: -8)
+        }
+        .frame(width: 26, height: 26)
+        .allowsHitTesting(false)
+    }
+}

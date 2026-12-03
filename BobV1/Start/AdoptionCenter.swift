@@ -401,7 +401,8 @@ struct AdoptionCenter: View {
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? (mode == .more ? 172 : 150) + Self.nameCardH + 80 : step == .pick ? (mode == .more ? 172 : 150) + Self.pickCardH + 80 : 500 + rowX), cap)
+        let landH = Self.headerHeight(more: mode == .more, rows: Self.dotRows(order.count).count)
+        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
         let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
@@ -426,7 +427,7 @@ struct AdoptionCenter: View {
                     .scaleEffect(uc, anchor: .top)
                     .frame(width: 440 * uc, height: compactH * uc, alignment: .top)
                 } else {
-                    let headH: CGFloat = mode == .more ? 172 : 150, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
+                    let headH: CGFloat = landH, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
                     let colH: CGFloat = naming || step == .pick ? headH + cardH + ctaH + gap * 2 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
                     VStack(spacing: gap) {
                         headerBlock.frame(width: 440, height: headH, alignment: .top)
@@ -498,16 +499,21 @@ struct AdoptionCenter: View {
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
             if mode == .more { roomLine }
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+            let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
                 ForEach(Array(Self.dotRows(order.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {
                         ForEach(row, id: \.self) { i in
                             Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
                                 .padding(3).background(Circle().fill(Color.white))
+                                .background { if glowing.contains(order[i]) { RareDotGlow(reduce: reduce, phase: Double(i), current: i == page) } }
                         }
                     }
                 }
             }
+            }
+            .padding(.top, 6)
             .opacity(step == .species ? 1 : 0)
             .accessibilityHidden(true)
         }
@@ -701,24 +707,30 @@ struct AdoptionCenter: View {
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
-            VStack(spacing: 0) {
-                ForEach(Array(Self.dotRows(order.count).enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: Self.dotGap) {
-                        ForEach(row, id: \.self) { i in
-                            let s = SpeciesInfo.of(order[i])
-                            let on = i == page
-                            ZStack {
-                                Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
-                                if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
-                                Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in          // (re-asks every 15 s, so the glow ends on its own when the offer does)
+                let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
+                VStack(spacing: 0) {
+                    ForEach(Array(Self.dotRows(order.count).enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: Self.dotGap) {
+                            ForEach(row, id: \.self) { i in
+                                let s = SpeciesInfo.of(order[i])
+                                let on = i == page
+                                let rare = glowing.contains(order[i])
+                                ZStack {
+                                    if rare { RareDotGlow(reduce: reduce, phase: Double(i), current: on) }
+                                    Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
+                                    if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
+                                    Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
+                                }
+                                .frame(width: Self.dotCell, height: Self.dotCell).contentShape(Circle())
+                                .zIndex(rare ? 1 : 0)
+                                .onTapGesture { jump(to: i) }
                             }
-                            .frame(width: Self.dotCell, height: Self.dotCell).contentShape(Circle())
-                            .onTapGesture { jump(to: i) }
                         }
                     }
                 }
             }
-            .position(x: 221, y: Self.dotRows(order.count).count > 1 ? 144 : 134)          // (two rows: centred on the same spot, one row's height lower)
+            .position(x: 221, y: Self.dotsCenterY(rows: Self.dotRows(order.count).count))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
         }
@@ -735,6 +747,16 @@ struct AdoptionCenter: View {
 
     /// Page dot geometry in the 440 pt design canvas (the canvas itself is scaled to the screen or half-screen, so rows that fit the canvas fit every iPhone, portrait and landscape).
     static let dotCell: CGFloat = 26, dotGap: CGFloat = 4, dotUsableWidth: CGFloat = 392
+    /// The epithet line ends at y 118 in the header block (centre 104, 28 high); the dots start at least 7 pt under it, one row or two (the rows grow downward, never up into the text).
+    static let epithetBottom: CGFloat = 118, dotsTop: CGFloat = 125
+    static func dotsCenterY(rows: Int) -> CGFloat { dotsTop + CGFloat(max(rows, 1)) * dotCell / 2 }
+    /// The header's design height: 150 for one row of dots, taller for a second (landscape stacks it in a column of this height).
+    static func headerHeight(more: Bool, rows: Int) -> CGFloat { more ? (rows > 1 ? 184 : 172) : 150 }
+    /// Does `species`' page dot glow? Only while its rare colour is on offer in the real Jelly Spring (RareOffers, the source the Spring's "Rare" candidate and the notice use); the free first gift never sells one.
+    static func dotGlows(species: Int, mode: StartFlow.AdoptMode, now: Date = Date(), calendar: Calendar = .current, _ d: UserDefaults = .standard) -> Bool {
+        mode == .more && RareOffers.offer(species: species, now: now, calendar: calendar, d) != nil
+    }
+    static func glowingSpecies(_ order: [Int], mode: StartFlow.AdoptMode, now: Date = Date()) -> Set<Int> { Set(order.filter { dotGlows(species: $0, mode: mode, now: now) }) }
     /// How many dots one row holds (13 at 30 pt pitch).
     static var dotsPerRow: Int { Int((dotUsableWidth + dotGap) / (dotCell + dotGap)) }
     /// The width of a row of `count` dots.
