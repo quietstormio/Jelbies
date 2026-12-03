@@ -37,6 +37,7 @@ extension BlobBrain {
         case .politeBow: return 40
         case .bellyDrum: return 35
         case .roar: return 60
+        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: return 60
         case .signatureFlourish, .tailWag: return 30
         case .sit, .look, .wander: return 8
         case .skipHop: return 12

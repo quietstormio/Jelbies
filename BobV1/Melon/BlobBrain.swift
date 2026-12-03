@@ -323,6 +323,10 @@ final class BlobBrain {
     weak var contactSim: SoftBody?          // set every tick: the settle slides this body at once when it warps an airborne one (ContactSettle.swift)
     /// The species flourish's drive of the feature layer (wings / daisy / Teddy's ears; Pip's tail goes through `tailDrive`): BlobBrain+Emotes.swift.
     var sig = SignatureDrive()
+    /// Which species this Jelmiko is (JellyRoster.species; -1 = not told): set by the room (GameCare+Features) and the stage every tick. The signature moves of BlobBrain+SigMoves.swift are guarded by it.
+    var species = -1
+    /// The signature move's picture state: `bodyFX` rides to the body shaders (FxSweep.h), `sparkle` is read by SigSparkleView.
+    var sigFX = SigFXState()
     var nameHopping = false
     var flipArmA: Float = 0
     /// The flip's smoothed arm angles (rad). `commandedFlipFail` = the queued commanded flip is the funny faceplant.
@@ -2382,6 +2386,7 @@ final class BlobBrain {
         skinner.clearWaveBlend()          // (set again below only while the keyframed wave plays)
         skinner.tailOn = feature == .spines && !WornSet.sleepHides(self)          // (hold-wear-r1: NOT hidden for the flip trick any more: the spikes stay drawn there, so the tail they ride must stay too)
         skinner.teddyOn = feature == .ears && TeddyEarsVariant.active.inBody          // (from the character alone: a scene that never ticks the feature layer still shows his ears; the scales default to 1)
+        skinner.antennaDrive = [sigFX.antennaA, sigFX.antennaB]
         skinner.antennaOn = feature == .daisy; skinner.antennaScale = antennaScale; skinner.antennaLift = antennaLift
         skinner.teddyEarScale = teddyEarScale; skinner.teddyPomScale = teddyPomScale; skinner.teddySway = teddySway
         skinner.tailHappy = expr.kind == .happy || expr.kind == .excited || expr.kind == .joyArc || idleState.reaction == .cheer

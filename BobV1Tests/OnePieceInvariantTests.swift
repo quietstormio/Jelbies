@@ -46,7 +46,9 @@ final class OnePieceInvariantTests: XCTestCase {
 
     // MARK: the characters and pacings
 
-    static let characters: [(String, JellyFeature)] = [("Bob", .none), ("Pip", .spines), ("Moss", .daisy), ("Lavender", .wings), ("Teddy", .ears), ("Pearl", .wings), ("Panda", .ears), ("Tiger", .none), ("Berry", .none), ("Sunset", .none)]
+    static let characters: [(String, JellyFeature)] = [("Bob", .none), ("Pip", .spines), ("Moss", .daisy), ("Lavender", .wings), ("Teddy", .ears), ("Pearl", .wings), ("Panda", .ears), ("Tiger", .none), ("Berry", .none), ("Sunset", .none), ("Opal", .none), ("Moomoo", .none), ("Goldie", .none), ("Stargazer", .none), ("Sugar Cloud", .none)]
+    /// The species id (JellyRoster) of each `characters` entry: what the brain's species guard sees (BlobBrain.species).
+    static let speciesIDs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 12, 13, 10, 18, 19]
 
     enum Pacing: Int, CaseIterable {
         case hz60, hz120, alt12, burst30, hitch, hitchSmall
@@ -90,7 +92,10 @@ final class OnePieceInvariantTests: XCTestCase {
         .stargazing: Entry(seconds: 16), .proudStrut: Entry(seconds: 9), .floorNapFlop: Entry(seconds: 11), .tapTilt: Entry(seconds: 5), .welcomeWiggle: Entry(seconds: 4), .checkIn: Entry(seconds: 5),
         .sing: Entry(seconds: 4),          // (trick-only: BlobBrain+Tricks.swift)
         .hula: Entry(seconds: 6), .superSpring: Entry(seconds: 6), .corkscrew: Entry(seconds: 6), .oneLegSpin: Entry(seconds: 6),
-        .moonwalk: Entry(seconds: 10), .backBounce: Entry(seconds: 5), .headstand: Entry(seconds: 6), .roar: Entry(seconds: 5, chars: [4, 6]),          // (stage 3 prototypes: TrickAcro.swift, BlobBrain+Moonwalk.swift)
+        .moonwalk: Entry(seconds: 10), .backBounce: Entry(seconds: 5), .headstand: Entry(seconds: 6), .roar: Entry(seconds: 5, chars: [4, 6]),
+        .pearlyWings: Entry(seconds: 6, chars: [5]), .rainbowGlow: Entry(seconds: 6, chars: [10]), .puddingJiggle: Entry(seconds: 6, chars: [11]),          // (the species signature moves, wave 1: one species each, BlobBrain+SigMoves.swift)
+        .goldenGleam: Entry(seconds: 6, chars: [12]), .moonlitSway: Entry(seconds: 6, chars: [13]), .candySwirl: Entry(seconds: 7, chars: [14]), .antennaShake: Entry(seconds: 5, chars: [2]),
+                 // (stage 3 prototypes: TrickAcro.swift, BlobBrain+Moonwalk.swift)
     ]
 
     /// Gait / volley / touch moves that are not an IdleKind. Script cases covered here or by the idle table (`.idle`): see testEveryMoveIsListed.
@@ -251,6 +256,7 @@ final class OnePieceInvariantTests: XCTestCase {
         r.renderSamples = false
         let feature = characters[char].1
         r.brain.feature = feature
+        r.brain.species = speciesIDs[char]
         r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = feature == .spines; r.brain.skinnerRef = r.skinner
         r.brain.shoesWorn = shoes
         r.brain.seed = 5 + seed

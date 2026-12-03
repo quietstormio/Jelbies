@@ -21,6 +21,7 @@ extension GameCare {
         let f = a.profile?.feature ?? JellyRoster.feature(slot: a.id)
         b.feature = f
         b.pandaInk = (a.profile?.character ?? JellyRoster.character(a.id)) == JellyRoster.pandaID
+        b.species = JellyRoster.species(a.profile?.character ?? JellyRoster.character(a.id))          // (the signature moves' guard: BlobBrain+SigMoves.swift)
         features.setWingTint(a.id, WhiteWing.hasLook(a.profile?.character ?? JellyRoster.character(a.id)) ? WhiteWing.wingTint : nil)
         features.setSpikeTint(a.id, f == .spines ? JellyVariantBook.spikeTint(for: JellyVariants.active(a.profile?.character ?? JellyRoster.character(a.id))) : nil)
         features.tick(id: a.id, brain: b, sim: a.sim, feature: f, worn: wornArt(a.id), hideAll: hideAll, instant: instant, dt: dt)

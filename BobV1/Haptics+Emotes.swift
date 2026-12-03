@@ -166,6 +166,9 @@ enum HapticCue: Hashable, Sendable {
         case .bellyDrum: return CueSpec(i: 0.14, s: 0.19, n: 2, gap: 0.12, decay: 0.8)
         case .signatureFlourish: return CueSpec(i: 0.13, s: 0.12, n: 2, gap: 0.15, decay: 0.8)
         case .roar: return CueSpec(i: 0.20, s: 0.18, n: 4, gap: 0.08, decay: 0.8)          // (the rear, then a quick tremble through the rawr)
+        case .pearlyWings, .moonlitSway, .candySwirl: return CueSpec(i: 0.09, s: 0.10, n: 3, gap: 0.30, decay: 0.8)          // (the species signature moves, wave 1: soft, slow taps)
+        case .rainbowGlow, .goldenGleam, .antennaShake: return CueSpec(i: 0.12, s: 0.12, n: 3, gap: 0.22, decay: 0.8)
+        case .puddingJiggle: return CueSpec(i: 0.18, s: 0.16, n: 5, gap: 0.14, decay: 0.8)          // (a quick wobble of taps)
         case .tailWag: return CueSpec(i: 0.12, s: 0.10, n: 4, gap: 0.31, decay: 0.85)          // (slow little taps: the sway)
         }
     }

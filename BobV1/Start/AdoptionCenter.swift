@@ -848,6 +848,7 @@ struct AdoptionCenter: View {
                 .allowsHitTesting(false)
             if step == .species, let sm = stageModel {          // the bears' roar bubble over the pedestal Jelmiko (the same frame as the stage, so the projection matches)
                 RoarBubbleView(care: sm.care, ids: [0], beside: true).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)
+                SigSparkleView(care: sm.care, ids: [0]).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)          // the species signature moves' sparkles (same frame)
             }
             if step == .species {
                 Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260)

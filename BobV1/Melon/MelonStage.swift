@@ -798,6 +798,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         HopDiag.lap(.otherJelly, &ht)
         renderer?.setMouth(brain.mouthShown, body: a.id)
         renderer?.setBlush(brain.blushNow, body: a.id)
+        renderer?.setBodyFX(brain.sigFX.body, body: a.id)
     }
 
     private func bobTick(reduce: Bool) {
@@ -828,6 +829,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             HopDiag.lap(.bobJelly, &ht)
             renderer?.mouthOpen = brain.mouthShown
             renderer?.setBlush(brain.blushNow, body: 0)
+            renderer?.setBodyFX(brain.sigFX.body, body: 0)
             if game { model.care.tick(brain: brain, renderer: renderer, dt: sim.stepDt, sim: sim) }
             HopDiag.lap(.bobCare, &ht)
             return
@@ -1245,6 +1247,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             if bathHides, a.id != washedID { ContactField.invalidate(a.id); continue }          // the bath close-up shows the washed Jelly alone (renderer.setHidden for the rest): no skinning for them
             a.skinner.legBlendShoes = a.brain?.shoesWorn ?? false          // (legs blend: shoes-worn bodies stay exactly as they are)
             a.brain?.armBlendSpecies = true          // (arm blend: every species; -ArmBlend 0 = off)
+            if let sp = a.appearance?.jellySpecies { a.brain?.species = sp }          // (the signature moves' guard, from the stage too: the Spring's showcase never runs tickFeature)
             a.brain?.pandaInk = a.appearance?.jellySpecies == JellyRoster.pandaID          // (the waving Panda's ink: set here, every frame, because the Jelly Spring's showcase stage never runs tickWear)
             skinJobs.append(JellyParallel.SkinJob(skinner: a.skinner, sim: a.sim, dst: renderer.dynPointer(body: a.id), id: a.id, root: a.floor))
         }

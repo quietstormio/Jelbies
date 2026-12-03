@@ -74,10 +74,8 @@ final class BearRoarTests: XCTestCase {
 
     /// Temporary: the signature moves that two species still share, each named. Later waves empty this list.
     static let sharedSignatureAllowList: [(move: String, who: Set<String>, why: String)] = [
-        ("flapHop", ["Pearl", "Taro"], "Pearl's Flutter hop with Taro"),
-        ("IdleKind.stretch", ["Matcha", "Cocoa"], "Stretch: Matcha (a starter, the 'Big stretch') with the Cocoa special"),
-        ("IdleKind.sway", ["Moomoo", "Ocean", "Penny", "Rosie", "Sapphire", "Silver", "Stargazer"], "Sway: seven specials"),
-        ("IdleKind.tail", ["Clover", "Daydream", "Goldie", "Lagoon", "Marble", "Opal", "Ruby", "Sugar Cloud", "Sunset"], "Twirl: nine specials"),
+        ("IdleKind.sway", ["Ocean", "Penny", "Rosie", "Sapphire", "Silver"], "Sway: five specials (Moomoo and Stargazer have their own since wave 1)"),
+        ("IdleKind.tail", ["Clover", "Daydream", "Lagoon", "Marble", "Ruby", "Sunset"], "Twirl: six specials (Goldie, Opal and Sugar Cloud have their own since wave 1)"),
     ]
 
     func testNoTwoSpeciesShareASignatureMove() {

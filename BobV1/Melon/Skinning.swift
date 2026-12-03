@@ -92,6 +92,7 @@ nonisolated final class Skinner {
     var teddyRig: TeddyBean.Rig? = nil
     // The green Jelmiko's two antennas (AntennaBean.swift): a block of body vertices after Teddy's. `antennaOn` (the character's feature) carries them on landmark frames with their own soft
     // lean springs; `antennaScale` (0 = collapsed onto the base poles, 1 = out) comes from the pop (never from a hat: the antennas poke through every hat); `antennaLift` raises the roots onto a tall hat (AntennaFit).
+    var antennaDrive = [SIMD2<Float>](repeating: .zero, count: 2)          // (a signature move's antenna shake: AntennaMotion.drive)
     var antennaFirst = -1, antennaOn = false, antennaScale: Float = 1, antennaLift: Float = 0
     var antennaRig: AntennaBean.Rig? = nil
     var antennaMotion = AntennaMotion()

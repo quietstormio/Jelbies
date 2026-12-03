@@ -78,6 +78,17 @@ final class ArmCapTests: XCTestCase {
         }
     }
 
+    /// The species signature moves (wave 1, BlobBrain+SigMoves.swift): arms are direction-only, so the exposed arm stays within the wave's maximum and the base stays buried.
+    func testSignatureMovesStayWithinTheWaveThumb() {
+        let cap = ArmCap.maximum
+        for m in SignatureMoveTests.all {
+            let s = capsuleStat(8, start: { r in r.brain.species = m.species; r.brain.idleForced = true; XCTAssertTrue(r.brain.idleStart(m.kind, r.sim), "\(m.kind) starts") }, until: { $0.brain.idleState.kind == nil && $0.t > 1 })
+            XCTAssertLessThanOrEqual(s.capMax, cap * 1.02, "\(m.kind): exposed arm length within the wave's maximum")
+            if s.frames > 0 { XCTAssertGreaterThanOrEqual(s.minDepth, 0.015, "\(m.kind): the arm base stays buried in the body") }
+            if s.ledFrames > 0 { XCTAssertLessThanOrEqual(s.ledMax, ArmCap.restNub * 1.10, "\(m.kind): body-led, at or below the rest nub (+10 %)") }
+        }
+    }
+
     func testEveryMoveStaysWithinTheWaveThumb() {
         defer { DecorField.shared.clear() }
         let wave = waveStat()

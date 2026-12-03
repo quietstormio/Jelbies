@@ -43,6 +43,7 @@ static float teddyPomMask(float3 Q) {
 #include "../Melon/CowMarks.h"
 #include "../Melon/MarbleMarks.h"
 #include "../Melon/FinishMarks.h"
+#include "../Melon/FxSweep.h"
 #include "../Melon/JellyFinish.h"
 
 struct JerseyUniforms {
@@ -237,6 +238,7 @@ fragment float4 fsSoftMatteJersey(JerseyOut i [[stage_in]],
         float lum = dot(col, float3(0.299, 0.587, 0.114));
         col = mix(col, float3(0.95, 0.40, 0.50) * (0.55 + lum), bk * 0.62);
     }
+    if (u.misc.w > 0.5) { col = sweepFX(col, u.misc.w, Q).rgb; }          // signature-move body effect (FxSweep.h)
     if (jellyB) { col = jellyTop(col, ff ? normalize(i.n) : -normalize(i.n), i.wp, u.camPos.xyz, u.view, Q, jl, jcov, 0.0); }          // JELLY (JellyFinish.h)
     return float4(col / max(u.misc.x, 1e-3), 0.0);
 }

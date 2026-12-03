@@ -107,6 +107,14 @@ enum IdleKind: String, CaseIterable, Sendable {
     case backBounce    // side on: sits back, tips onto his back, bounces on it like a ball with the feet kicking, springs back onto his feet
     case headstand     // side on: tips forward onto his head, the feet kick in the air, a held beat, pops over upright
     // the bears' own (2026-12-02, Teddy + Panda only, refused for every other species): BlobBrain+Roar.swift
+    // wave 1 of the species signature moves (2026-12-02, one species each, refused for every other: BlobBrain+SigMoves.swift)
+    case pearlyWings   // Pearl: stands tall, the wings fan wide open and flutter slowly while a sparkle burst rises (no hop)
+    case rainbowGlow   // Opal: a rainbow band sweeps up through the body (twice) while Opal does a happy bounce-turn on the spot
+    case puddingJiggle // Moomoo: a big wobbly squash-stretch jiggle of the whole body like a shaken pudding, feet planted
+    case goldenGleam   // Goldie: chest puffed, chin up, a bright gleam sweeps across the body and a sparkle "ting"
+    case moonlitSway   // Stargazer: looks up, arms reach up, a slow dreamy standing sway while small stars twinkle round the head
+    case antennaShake  // Matcha: a small tilt and wind-up, both antennas shiver fast and springy, the tips wobble and settle with an overshoot, a tiny happy shimmy
+    case candySwirl    // Sugar Cloud: one slow soft spin in place with a helix of tiny pastel sparkles spiralling round the body
     case roar          // a small crouch, rears up leaning a little forward, arms up like claws, a wide rawr with a bear thought bubble, a small shake, settles
 }
 
@@ -308,7 +316,7 @@ extension BlobBrain {
         switch idleState.kind {
         case .run, .stumble, .zoomies, .decorKick, .soccerKick, .tossBump: return .walking
         case .shake, .jacks, .slide, .scoot, .bounce, .tail, .flop, .skipHop, .hopscotch, .legSpin, .joy, .giggle, .startle, .flapHop, .tailThump, .hiccup, .dizzyWobble, .bellyDrum, .signatureFlourish, .tailWag, .tossHeader, .sing, .hula, .superSpring, .corkscrew, .oneLegSpin, .moonwalk, .backBounce, .headstand: return .playing
-        case .roar: return .playing
+        case .roar, .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: return .playing
         case .trot: return .walking
         default: return .lookingAround
         }
@@ -535,7 +543,7 @@ extension BlobBrain {
             if cooldown && !flourish { idleState.cooldown = runMoveDemo != nil ? 2.5 : max((watching ? 3 : 3.5) * idleLively, rand(6, 12) * idleLively * vJit() - idleState.t) * (MoveMix.on && social == nil ? MoveMix.soloGapMul : 1) }
         }
         idleState.kind = nil; idleState.yielding = false; idleState.k = 0; idleState.restSlot = false
-        sig = SignatureDrive(); runAir = 0          // (an emote's feature drive and its hop go with it)
+        sig = SignatureDrive(); runAir = 0; sigFX = SigFXState()          // (an emote's feature drive and its hop go with it; so does a signature move's glow and sparkles)
         napping = false
         zoomW = 0
         gait.basePitch = 0
@@ -734,6 +742,7 @@ extension BlobBrain {
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag:
             return emoteBegin(kind, sim)
         case .roar: return roarBegin(sim)
+        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: return sigBegin(kind, sim)
         case .tossHeader: return tossHeaderStart(sim)
         case .tossBump: return tossBumpStart(sim, stand: here, dir: SIMD2(0, 1))
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn:
@@ -818,6 +827,7 @@ extension BlobBrain {
         case .hiccup, .dizzyWobble, .politeBow, .bellyDrum, .signatureFlourish, .tailWag: runEmote(sim, skinner, dt)
         case .stargazing, .proudStrut, .floorNapFlop, .tapTilt, .welcomeWiggle, .checkIn: runEmote2(sim, skinner, dt)
         case .roar: runRoar(sim, skinner, dt)
+        case .pearlyWings, .rainbowGlow, .puddingJiggle, .goldenGleam, .moonlitSway, .candySwirl, .antennaShake: runSig(sim, skinner, dt)
         case .sing: runSing(sim, skinner, dt)
         case .hula: runHula(sim, skinner, dt)
         case .superSpring: runTrickHopTurn(sim, skinner, dt)

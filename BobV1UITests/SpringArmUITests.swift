@@ -23,6 +23,20 @@ final class SpringArmUITests: XCTestCase {
         if skip.waitForExistence(timeout: 2) { skip.tap() }
         let next = app.buttons["Next Jelmiko"], prev = app.buttons["Previous Jelmiko"]
         XCTAssertTrue(next.waitForExistence(timeout: 60))
+        if mode == "row" {          // Tricks tab, tap the row named SPRING_ROW (e.g. "Pearly wings") on the page SPRING_PAGE, SPRING_TAPS times (default 2, SPRING_GAP s apart, default 5); a wall-clock mark per tap in SPRING_OUT/marks.txt
+            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
+            let title = env["SPRING_ROW"] ?? "Roar"
+            let row = app.buttons["Play \(title)"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
+            sleep(2)
+            var marks = String(format: "%.3f start\n", Date().timeIntervalSince1970)
+            for i in 0..<(Int(env["SPRING_TAPS"] ?? "2") ?? 2) {
+                row.tap(); marks += String(format: "%.3f tap %d\n", Date().timeIntervalSince1970, i)
+                try? marks.write(toFile: "\(out)/marks.txt", atomically: true, encoding: .utf8)
+                sleep(UInt32(env["SPRING_GAP"] ?? "5") ?? 5)
+            }
+            app.terminate(); return
+        }
         if mode == "tailwag" || mode == "tailwagspin" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
             let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
