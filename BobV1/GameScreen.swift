@@ -1502,6 +1502,25 @@ struct GameScreen: View {
                 for (i, ls) in o.enumerated() { for l in ls { care.store.wear(l, on: i) } }
             }
         }
+        // wardrobe-redesign-r1 capture aids (dev arguments only): -LooksSeed 1 saves three looks for Jelmiko 0 (needs -WearSeed 2); -WearAging 1 makes most owned pieces old (bought 40 days ago, three worn lately)
+        if DevArgs.enabled, d.integer(forKey: "WearAging") != 0 {
+            let all = WearGenerated.rows.map(\.look).filter { WearLook.pieces.contains($0) || $0.isShoe }
+            var bought: [String: Double] = [:], worn: [String: Double] = [:]
+            let now = Date().timeIntervalSince1970
+            for (i, l) in all.enumerated() { bought[l.rawValue] = now - (i < 4 ? 86_400 : 40 * 86_400); if i % 9 == 5 { worn[l.rawValue] = now - 3 * 86_400 } }
+            care.store.saved.boughtAt = bought; care.store.saved.wornLookAt = worn; care.store.save()
+        }
+        if DevArgs.enabled, d.integer(forKey: "LooksSeed") != 0 {
+            care.store.saveLook(of: 0)
+            let o: [[WearLook]] = [[.crownGold, .capeHero, .balletPink], [.flowerCrown, .bowtieSky, .glitterShoes]]
+            for ls in o { for s in WearSlot.allCases { care.store.takeOff(s, from: 0) }; for l in ls { _ = care.store.wear(l, on: 0) }; care.store.saveLook(of: 0) }
+            care.store.renameLook(2, to: "Gala")
+        }
+        // capture aid: -TryOnSweep <path> runs the try-on / preview sweep in the real app (Store/TryOnSweep.swift)
+        if DevArgs.enabled, let sweepPath = d.string(forKey: "TryOnSweep") {
+            for _ in 0..<300 where LaunchGate.shared.visible { try? await Task.sleep(nanoseconds: 100_000_000) }
+            await TryOnSweep.run(care: model.care, path: sweepPath)
+        }
         // capture aid: -StoreDecor 1 owns one of every decor piece (a second plant) and puts the first few in the room; -StoreDecor 2 fills the room (10 spots)
         if d.integer(forKey: "StoreDecor") != 0 {
             for k in DecorKind.allCases where !k.isRetired { care.store.grant(k.storeID) }

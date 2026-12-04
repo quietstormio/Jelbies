@@ -9,17 +9,21 @@
 
 import UIKit
 
+/// Everything a try-on picture depends on: the piece, the roster slot AND the character in it, and the wardrobe state. A picture is shown for exactly its own key, never for a neighbour's
+/// (wardrobe-redesign-r1: the item sheet kept the first picture it was given when the Jelmiko or piece under it changed).
+nonisolated struct TryOnKey: Hashable, Sendable { var look: WearLook; var who: Int; var character: Int; var revision: Int }
+
 @MainActor
 final class WearFittingCache {
     static let shared = WearFittingCache()
     static var enabled: Bool { UserDefaults.standard.object(forKey: "WearPreviewOld") == nil }
 
-    private struct Entry: Hashable { var look: WearLook; var who: Int; var revision: Int; var character: Int }
-    private var images: [Entry: UIImage] = [:]
+    private var images: [TryOnKey: UIImage] = [:]
 
-    private func entry(_ look: WearLook, _ who: Int, _ care: GameCare) -> Entry {
-        Entry(look: look, who: who, revision: care.store.revision, character: care.jelly(who)?.character ?? who)
+    static func key(_ look: WearLook, who: Int, care: GameCare) -> TryOnKey {
+        TryOnKey(look: look, who: who, character: care.jelly(who)?.character ?? who, revision: care.store.revision)
     }
+    private func entry(_ look: WearLook, _ who: Int, _ care: GameCare) -> TryOnKey { Self.key(look, who: who, care: care) }
 
     /// The picture drawn earlier for this item on this Jelbie in the current wardrobe state, if any.
     func cached(_ look: WearLook, who: Int, care: GameCare) -> UIImage? { Self.enabled ? images[entry(look, who, care)] : nil }

@@ -311,11 +311,14 @@ struct WardrobeStrip: View {
     var who: Int
     var theme: ShowTheme
     var slots: [WearSlot]? = nil          // nil = every slot
+    /// wardrobe-redesign-r1: the filter chip (All / Hats / Faces / Shoes / Clothes). `slots` still narrows further (nil = no more).
+    var filter: WardrobeFilter = .all
     var onChange: () -> Void = {}
     /// The empty wardrobe's way on: opens the Shop on its Wear tab (nil = the line alone).
     var openShop: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scrolling = false
+    @State private var moreOpen = false
     /// Every owned look, best theme match first.
     static func ordered(care: GameCare, theme: ShowTheme, slots: [WearSlot]?) -> [WearLook] {
         StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear).filter { slots?.contains($0.slot) ?? true }
@@ -350,48 +353,23 @@ struct WardrobeStrip: View {
         .task(id: list.map(\.rawValue)) { await prewarm(list) }
     }
 
+    /// The saved looks, then the rows: "For today's theme", one sideways row per style, a closed "More" (wardrobe-redesign-r1). A piece is in ONE row; all rows scroll together under the filter chips.
     private func grid(_ list: [WearLook]) -> some View {
         GeometryReader { g in
-            let cols = Self.columns(for: g.size.width - 12, accessibility: typeSize.isAccessibilitySize)
-            let rows = Self.rows(list, columns: cols.count)
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: WardrobeCardFace.gap) {
-                        ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
-                            HStack(alignment: .top, spacing: WardrobeCardFace.gap) {
-                                ForEach(row, id: \.rawValue) { look in card(look, width: cols.card) }
-                                if row.count < cols.count { ForEach(0..<(cols.count - row.count), id: \.self) { _ in Color.clear.frame(width: cols.card) } }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .id(r)
-                        }
+            let cardW = max(96, ((g.size.width - 12) - WardrobeCardFace.gap * 3) / 3.4)          // three whole cards and a part of the next one: the row visibly scrolls
+            let layout = WardrobeLayout.sections(owned: list.filter(filter.includes), filter: .all, theme: theme, history: care.store.wardrobeHistory(), now: Date().timeIntervalSince1970)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: Space.groupTight) {
+                    SavedLooksRow(care: care, who: who, headingColor: ShowUI.lilacPale, idPrefix: "wardrobe-", onApplied: onChange)
+                    if layout.rows.isEmpty && layout.more == nil {
+                        Text("Nothing here yet.").font(SK.font(13, .bold)).foregroundStyle(ShowUI.lilacPale).frame(maxWidth: .infinity, minHeight: 60)
                     }
-                    .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 30)
+                    WardrobeRows(sections: layout.rows, more: layout.more, moreOpen: $moreOpen, headingColor: ShowUI.lilacPale, idPrefix: "wardrobe-") { look in card(look, width: cardW) }
                 }
-                .accessibilityIdentifier("wardrobe-grid")
-                .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
-                .task {          // capture aids (dev arguments only): `-WardrobeScroll <seconds>` scrolls the grid to its third row after that long; `-WardrobeFlick <seconds>` flicks it top to bottom three times and logs the frame times
-                    let d = UserDefaults.standard
-                    guard DevArgs.enabled else { return }
-                    let t = d.double(forKey: "WardrobeScroll")
-                    if t > 0 {
-                        try? await Task.sleep(nanoseconds: UInt64(t * 1_000_000_000))
-                        withAnimation { proxy.scrollTo(min(2, rows.count - 1), anchor: .top) }
-                    }
-                    if let f = d.string(forKey: "WardrobeFlick").flatMap(Double.init), rows.count > 2 {
-                        try? await Task.sleep(nanoseconds: UInt64(f * 1_000_000_000))
-                        let probe = FrameProbe(); probe.start()
-                        for _ in 0..<3 {
-                            withAnimation(.linear(duration: 0.35)) { proxy.scrollTo(rows.count - 1, anchor: .bottom) }
-                            try? await Task.sleep(nanoseconds: 450_000_000)
-                            withAnimation(.linear(duration: 0.35)) { proxy.scrollTo(0, anchor: .top) }
-                            try? await Task.sleep(nanoseconds: 450_000_000)
-                        }
-                        let line = "flick prewarm=\(Self.prewarmOn) \(probe.stop())\n"
-                        if let path = d.string(forKey: "WardrobeFlickLog") { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
-                    }
-                }
+                .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 30)
             }
+            .accessibilityIdentifier("wardrobe-grid")
+            .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
         }
     }
 
@@ -921,7 +899,7 @@ struct DressUpScreen: View {
     var rank: ShowRank
     var openShop: (() -> Void)? = nil
     var close: () -> Void
-    @State private var slot: WearSlot?
+    @State private var filter: WardrobeFilter = .all
     @Environment(\.horizontalSizeClass) private var hsc
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -939,10 +917,10 @@ struct DressUpScreen: View {
         .frame(maxWidth: .infinity)
     }
     private var chips: some View {
-        WardrobeFilterChips(slot: $slot, slots: WearSlot.allCases.filter { s in StoreCatalog.items.contains { $0.wear?.slot == s && care.store.owns($0) } })
+        WardrobeFilterBar(filter: $filter, available: WardrobeFilter.available(owned: StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear)), idPrefix: "wardrobe-slot-")
     }
     private var grid: some View {
-        WardrobeStrip(care: care, who: who, theme: theme, slots: slot.map { [$0] }, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
+        WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     private var header: some View { ShowHeader(title: "Dress up", light: true, backID: "dressup-back", back: close) { EmptyView() } }
 
@@ -976,40 +954,14 @@ struct DressUpScreen: View {
         .accessibilityIdentifier("dressup-screen")
         .task {          // capture aids (dev arguments only): `-WardrobeSlot <head|feet|...>` starts on that filter; `-WardrobeWear <look,look>` puts those on (a tap each)
             guard DevArgs.enabled else { return }
-            if let raw = UserDefaults.standard.string(forKey: "WardrobeSlot"), let s = WearSlot(rawValue: raw) { slot = s }
+            if let raw = UserDefaults.standard.string(forKey: "WardrobeSlot") {
+                if let f = WardrobeFilter(rawValue: raw) { filter = f }
+                else if let s = WearSlot(rawValue: raw), let f = WardrobeFilter.allCases.first(where: { $0.slots?.contains(s) == true }) { filter = f }
+            }
             if let raw = UserDefaults.standard.string(forKey: "WardrobeWear") {
                 for name in raw.split(separator: ",") { if let l = WearLook(rawValue: String(name)) { care.store.grant(StoreCatalog.item(wearing: l)?.id ?? ""); _ = care.store.wear(l, on: who) } }
             }
         }
-    }
-}
-
-/// The filter chips (All + one per slot with goods): the same look as the Shop's, but the row starts at the sheet's side margin and only scrolls when it must.
-struct WardrobeFilterChips: View {
-    @Binding var slot: WearSlot?
-    var slots: [WearSlot]
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip("All", symbol: "square.grid.2x2.fill", on: slot == nil, id: "all") { slot = nil }
-                ForEach(slots, id: \.rawValue) { s in chip(s.title, symbol: s.symbol, on: slot == s, id: s.rawValue) { slot = s } }
-            }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .contentMargins(.vertical, 0, for: .scrollContent)
-        .frame(height: 44)
-        .accessibilityIdentifier("wardrobe-slot-chips")
-    }
-    private func chip(_ title: String, symbol: String, on: Bool, id: String, _ action: @escaping () -> Void) -> some View {
-        Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { action() } } label: {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .heavy))
-                Text(title).font(SK.font(13, .heavy))
-            }
-            .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: 44)
-            .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
-        }
-        .buttonStyle(.plain).accessibilityIdentifier("wardrobe-slot-\(id)").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
