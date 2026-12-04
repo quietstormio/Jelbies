@@ -31,10 +31,12 @@ extension SigMoves {
     static var allSig: Set<IdleKind> { Set(owner.keys).union([.roar, .tailWag]) }
     /// What a species does on its own now and then (the scheduler): its new move, the bears' roar, Pip's tail wag. (Side-eye and Taro's flutter hop are in the ordinary pools already.)
     static func autoKinds(species sp: Int, canRoar: Bool) -> [IdleKind] {
-        var out = kinds(of: sp)
-        if canRoar { out.append(.roar) }
-        if sp == 1 { out.append(.tailWag) }
-        return out
+        // One list for the Spring's Special Moves tab and the idle scheduler (owner 2026-12-04): the signature kinds the species page lists. (Ordinary idles on the page, like Sway or Twirl, have their own pools.)
+        guard let info = SpeciesInfo.all.first(where: { $0.character == sp }) else { return [] }
+        return info.moves.compactMap { m -> IdleKind? in
+            guard case .idle(let k) = m.move, allSig.contains(k), k != .roar || canRoar else { return nil }
+            return k
+        }
     }
     static let autoGap: ClosedRange<Float> = 480...720          // seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-03: rare, 8-12 minutes)
     static let autoFirst: ClosedRange<Float> = 240...420

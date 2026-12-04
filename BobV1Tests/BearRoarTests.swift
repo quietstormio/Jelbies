@@ -73,9 +73,9 @@ final class BearRoarTests: XCTestCase {
             }
         }
         let t = SpeciesInfo.of(JellyRoster.teddyID).moves, p = SpeciesInfo.of(JellyRoster.pandaID).moves
-        XCTAssertEqual(t.map(\.title), ["Roar", "Sway", "Happy hop"]); XCTAssertEqual(t[1].subtitle, "A cosy little sway")
-        XCTAssertEqual(p.map(\.title), ["Roar", "Stretch", "Happy hop"]); XCTAssertEqual(p[1].subtitle, "A big lazy stretch")
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.tigerID).moves.map(\.title), ["Tiger roar", "Sway", "Happy hop"])
+        XCTAssertEqual(t.map(\.title), ["Roar", "Sway"]); XCTAssertEqual(t[1].subtitle, "A cosy little sway")
+        XCTAssertEqual(p.map(\.title), ["Roar", "Stretch", "Sway"]); XCTAssertEqual(p[1].subtitle, "A big lazy stretch")
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.tigerID).moves.map(\.title), ["Tiger roar"])
     }
 
     /// Temporary: the signature moves that two species still share, each named. Later waves empty this list.
