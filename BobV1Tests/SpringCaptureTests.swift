@@ -43,7 +43,10 @@ final class SpringCaptureTests: XCTestCase {
                 let sp = Int(kv["species"] ?? "4") ?? 4
                 Task { @MainActor in _ = await store.buy(species: sp) }
             case "tap":
-                NotificationCenter.default.post(name: Notification.Name("SpringCaptureTap"), object: nil, userInfo: ["what": kv["what"] ?? ""])
+                if let w = kv["what"], w.hasPrefix("pack:") { NotificationCenter.default.post(name: Notification.Name("PackCaptureTap"), object: nil, userInfo: ["what": String(w.dropFirst(5))]) }
+                else { NotificationCenter.default.post(name: Notification.Name("SpringCaptureTap"), object: nil, userInfo: ["what": kv["what"] ?? ""]) }
+            case "freeze":          // premium transition: a fixed progress for the next frames (0...1), or none
+                if let v = kv["p"].flatMap(Double.init) { d.set(v, forKey: "PackTransitionFreeze") } else { d.removeObject(forKey: "PackTransitionFreeze") }
             case "state":
                 session.disableDialogs = true; session.askToBuyEnabled = false
                 if kv["phase"] == "room" || kv["save"] == "1" { StartFlow.applyNewGame(text: "bob", coins: (Int(kv["coins"] ?? "5000") ?? 5000) + n); for id in TipBook.ids { TipBook.shared.markSeen(id) } }          // a clean save with exactly this balance (wipes the old room's copies)
@@ -51,8 +54,12 @@ final class SpringCaptureTests: XCTestCase {
                 let owned = kv["owned"] ?? "none"
                 if owned == "bundle" { try await session.buyProduct(identifier: SpringProducts.bundleID) }
                 else if owned != "none" { for slug in owned.split(separator: ",") { try await session.buyProduct(identifier: SpringProducts.prefix + slug) } }
+                if let packs = kv["packs"] { for slug in packs.split(separator: ",") { try await session.buyProduct(identifier: Packs.prefix + slug) } }
+                session.askToBuyEnabled = kv["asktobuy"] == "1"
                 await store.refreshEntitlements()
-                if kv["store"] == "off" { store.products = [:]; store.availability = .unavailable } else { await store.loadProducts() }
+                d.set(kv["store"] == "off", forKey: "PackCaptureNoRetry")
+                if kv["store"] == "off" { store.products = [:]; store.packProducts = [:]; store.availability = .unavailable } else { await store.loadProducts() }
+                if let p = kv["packpending"] { store.pendingIDs = [Packs.prefix + p] }
                 if let p = kv["pending"] { store.pendingIDs = [SpringProducts.prefix + p] }
                 d.set((Int(kv["coins"] ?? "5000") ?? 5000) + (kv["phase"] == "room" || kv["save"] == "1" ? n : 0), forKey: DropsWallet.key)
                 // roster: `home` creatures at home, `camp` at Camp

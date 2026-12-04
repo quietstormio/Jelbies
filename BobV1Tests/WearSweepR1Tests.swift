@@ -22,7 +22,7 @@ import UIKit
 @MainActor
 final class WearSweepR1Tests: XCTestCase {
     typealias Outfit = [WearSlot: WearLook]
-    static let bodyNames = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda"]
+    static let bodyNames = JellyRoster.baseNames          // (every species id: Tiger 7, Berry 8 ... WEARSWEEP_BODIES=8 for Berry)
     nonisolated(unsafe) static var keep: [AnyObject] = []
     nonisolated(unsafe) static var shared: (MelonRenderer, MTLTexture)?
     lazy var S: Int = Int(ProcessInfo.processInfo.environment["WEARSWEEP_SIZE"] ?? "") ?? 384          // (wear-fit-neck-r1: WEARSWEEP_SIZE=1024 for the large views)
@@ -39,7 +39,7 @@ final class WearSweepR1Tests: XCTestCase {
         return d
     }
     private var bodies: [Int] { env("WEARSWEEP_BODIES")?.split(separator: ",").compactMap { Int($0) } ?? Array(0..<7) }
-    private var poseGroups: Set<String> { Set(env("WEARSWEEP_POSES")?.split(separator: ",").map(String.init) ?? ["rest", "walk", "hop", "spring", "jacks", "sit", "sleep"]) }
+    private var poseGroups: Set<String> { Set(env("WEARSWEEP_POSES")?.split(separator: ",").map(String.init) ?? ["rest", "walk", "hop", "spring", "jacks", "sit", "sleep", "land", "hula"]) }
     /// Every piece a player can reach: the shop's pieces + the Winner medal (WearLook.pieces) and every shoe, in catalogue order.
     static var reachable: [WearLook] { WearGenerated.rows.map(\.look).filter { $0.isShoe || WearLook.pieces.contains($0) } }
     private func items() -> [WearLook] {
@@ -454,7 +454,7 @@ final class WearSweepR1Tests: XCTestCase {
 
     // MARK: the pose drivers
 
-    enum Motion: String, CaseIterable { case walk, hop, spring, jacks, sit, sleep }
+    enum Motion: String, CaseIterable { case walk, hop, spring, jacks, sit, sleep, land, hula }          // land = the hop's landing squash (lowest point after the first apex); hula = the dance with the hips circling
     private func start(_ m: Motion, _ st: Stage) {
         let r = st.rig
         switch m {
@@ -462,7 +462,8 @@ final class WearSweepR1Tests: XCTestCase {
             let p = r.sim.bodyPose(iterations: 3).centroid
             r.brain.hurry = false
             r.brain.script = .walk(target: SIMD2(p.x - 3, p.z + 0.2), then: .none); r.brain.activity = .walking; r.brain.scriptT = 0
-        case .hop: r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim)
+        case .hop, .land: r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim)
+        case .hula: r.brain.idleForced = true; _ = r.brain.idleStart(.hula, r.sim)
         case .spring: r.brain.idleForced = true; _ = r.brain.idleStart(.superSpring, r.sim)
         case .jacks: r.brain.idleForced = true; _ = r.brain.idleStart(.jacks, r.sim)
         case .sit: r.brain.idleForced = true; _ = r.brain.idleStart(.sit, r.sim)
@@ -477,10 +478,10 @@ final class WearSweepR1Tests: XCTestCase {
         var worst = Metric(); worst.visible = false
         var imgs: [(String, UIImage)] = []
         let maxTicks: Int
-        switch m { case .walk: maxTicks = 260; case .hop: maxTicks = 420; case .spring: maxTicks = 520; case .jacks: maxTicks = 420; case .sit: maxTicks = 200; case .sleep: maxTicks = 60 * 45 }
+        switch m { case .walk: maxTicks = 260; case .hop, .land: maxTicks = 420; case .hula: maxTicks = 420; case .spring: maxTicks = 520; case .jacks: maxTicks = 420; case .sit: maxTicks = 200; case .sleep: maxTicks = 60 * 45 }
         let base = r.sim.centroid().y
         var ys: [Float] = [], lifts: [Float] = []
-        var shot = false
+        var shot = false, apexSeen = false
         var sleepTicksAfterNap = 0
         // wear-fit-neck-r1: WEARSWEEP_WORST=1 saves the frame at the WORST mouth tick and the WORST penetration tick of the whole motion (not only the apex), and prints them with the skin-vs-carry shift at the mouth
         let wantWorst = env("WEARSWEEP_WORST") != nil
@@ -518,6 +519,11 @@ final class WearSweepR1Tests: XCTestCase {
             case .hop, .spring, .jacks:
                 let rise: Float = m == .spring ? 0.2 : 0.07
                 if n > 6, ys[n - 2] > base + rise, ys[n - 2] >= ys[n - 3], ys[n - 2] > ys[n - 1] { key = true }
+            case .land:
+                // the first landing: after the first apex the body comes down and its centroid reaches a local minimum (the squash)
+                if n > 12, ys[n - 2] <= ys[n - 3], ys[n - 2] < ys[n - 1], apexSeen { key = true }
+                if n > 6, ys[n - 2] > base + 0.07, ys[n - 2] >= ys[n - 3], ys[n - 2] > ys[n - 1] { apexSeen = true }
+            case .hula: key = n == 200
             case .sit: key = n == 150
             case .sleep: if r.brain.isNapping { sleepTicksAfterNap += 1 }; key = sleepTicksAfterNap == 60
             }

@@ -1,0 +1,54 @@
+{
+ "id": "cap_baker",
+ "tris": 1272,
+ "verts": 669,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 952,
+   "verts": 505
+  },
+  {
+   "name": "button",
+   "tris": 80,
+   "verts": 42
+  },
+  {
+   "name": "visor",
+   "tris": 240,
+   "verts": 122
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5527,
+  -0.3873,
+  -0.5258
+ ],
+ "bounds_local_max": [
+  0.5643,
+  0.112,
+  0.656
+ ],
+ "size": [
+  1.1169,
+  0.4993,
+  1.1818
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 55,
+ "title": "Baker-boy cap",
+ "batch": 5,
+ "fit_shift": 0.026,
+ "desc": "Soft slouchy baker-boy (newsboy) cap in charcoal: a snug band, a puffy eight-panel crown that overhangs the front, a cream button on top and a short stiff brim. Worn with a slight tilt; brim front edge y~1.07.",
+ "colourway": "cap_baker"
+}

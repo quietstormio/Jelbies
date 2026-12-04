@@ -1,0 +1,98 @@
+{
+ "id": "watch_sport",
+ "tris": 1204,
+ "verts": 918,
+ "parts": [
+  {
+   "name": "strap",
+   "tris": 640,
+   "verts": 384
+  },
+  {
+   "name": "case",
+   "tris": 224,
+   "verts": 194
+  },
+  {
+   "name": "bezel",
+   "tris": 76,
+   "verts": 80
+  },
+  {
+   "name": "screen",
+   "tris": 76,
+   "verts": 80
+  },
+  {
+   "name": "glow",
+   "tris": 76,
+   "verts": 80
+  },
+  {
+   "name": "hole",
+   "tris": 76,
+   "verts": 80
+  },
+  {
+   "name": "btn",
+   "tris": 36,
+   "verts": 20
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.114,
+  0.023,
+  -0.1026
+ ],
+ "bounds_local_max": [
+  0.114,
+  0.097,
+  0.1104
+ ],
+ "size": [
+  0.228,
+  0.074,
+  0.213
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sporty",
+  "cool"
+ ],
+ "price": 45,
+ "title": "Sport watch",
+ "batch": 5,
+ "desc": "Compact sport smartwatch: a slim mint strap fully round the arm (inner radius 0.098, wall 1.6 cm, width 4.4 cm) with a small dark round-square case on top of the wrist at 52 degrees round, a steel bezel ring, a dark face with one glowing mint activity ring and a coral crown button. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "watch_sport"
+}

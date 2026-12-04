@@ -1,0 +1,63 @@
+{
+ "id": "porkpie_camel",
+ "tris": 1174,
+ "verts": 726,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 390,
+   "verts": 225
+  },
+  {
+   "name": "dent",
+   "tris": 260,
+   "verts": 135
+  },
+  {
+   "name": "brim",
+   "tris": 336,
+   "verts": 267
+  },
+  {
+   "name": "edge",
+   "tris": 168,
+   "verts": 87
+  },
+  {
+   "name": "pin",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6468,
+  -0.3178,
+  -0.5817
+ ],
+ "bounds_local_max": [
+  0.6468,
+  0.0687,
+  0.5818
+ ],
+ "size": [
+  1.2936,
+  0.3865,
+  1.1634
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 70,
+ "title": "Camel porkpie hat",
+ "batch": 5,
+ "desc": "Camel felt porkpie hat: a round flat-topped crown with a soft ring crease sunk into the top, a dark ribbon band with a small gold pin, and a short brim snapped down at the front and turned up at the back with a stitched edge. The hem hugs the head; front brim edge y~1.04, above the brows.",
+ "colourway": "porkpie_camel"
+}

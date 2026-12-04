@@ -1,0 +1,103 @@
+{
+ "id": "headphones_studio",
+ "tris": 1204,
+ "verts": 834,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 264,
+   "verts": 134
+  },
+  {
+   "name": "mesh",
+   "tris": 352,
+   "verts": 178
+  },
+  {
+   "name": "cush-1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "cup-1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "plate-1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "sleeve-1",
+   "tris": 40,
+   "verts": 22
+  },
+  {
+   "name": "slide-1",
+   "tris": 32,
+   "verts": 18
+  },
+  {
+   "name": "cush+1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "cup+1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "plate+1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "sleeve+1",
+   "tris": 40,
+   "verts": 22
+  },
+  {
+   "name": "slide+1",
+   "tris": 32,
+   "verts": 18
+  },
+  {
+   "name": "crown",
+   "tris": 84,
+   "verts": 58
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6581,
+  -0.5638,
+  -0.092
+ ],
+ "bounds_local_max": [
+  0.6842,
+  0.0736,
+  0.092
+ ],
+ "size": [
+  1.3423,
+  0.6374,
+  0.184
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 80,
+ "title": "Studio headphones",
+ "batch": 5,
+ "desc": "Premium over-ear headphones: a thin silver steel band over the crown with a soft pink knit mesh canopy slung just under it (lower, wider), large silver rounded-rectangle cups (taller than wide) at y 0.90 on the head sides with pink pillow cushions, telescoping stems at the cup tops and a small crown knob on the right cup. Clear of the eyes, brows and mouth.",
+ "colourway": "headphones_studio"
+}

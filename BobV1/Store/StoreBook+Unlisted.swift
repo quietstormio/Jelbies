@@ -12,7 +12,7 @@ extension StoreBook {
         guard s.unlistedRefunded != true else { return (s, 0) }
         var out = s
         var refund = 0
-        for l in WearLook.unlisted {
+        for l in WearLook.unlisted where !Packs.isPackLook(l) {          // (pack pieces are unlisted from the coin shop on purpose: entitlement-owned, never refunded)
             if out.wearables.contains(l.rawValue) { refund += l.row.price }
             out.wearables.removeAll { $0 == l.rawValue }
             for k in out.worn.keys { out.worn[k] = out.worn[k]?.filter { $0.value != l.rawValue } }

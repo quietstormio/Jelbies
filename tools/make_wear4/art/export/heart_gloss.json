@@ -1,0 +1,83 @@
+{
+ "id": "heart_gloss",
+ "tris": 1396,
+ "verts": 912,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 480,
+   "verts": 256
+  },
+  {
+   "name": "lens-1",
+   "tris": 76,
+   "verts": 100
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "frame+1",
+   "tris": 480,
+   "verts": 256
+  },
+  {
+   "name": "lens+1",
+   "tris": 76,
+   "verts": 100
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3985,
+  -0.1037,
+  -0.1292
+ ],
+ "bounds_local_max": [
+  0.3985,
+  0.1398,
+  0.0646
+ ],
+ "size": [
+  0.797,
+  0.2436,
+  0.1938
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 55,
+ "title": "Glossy heart shades",
+ "batch": 5,
+ "desc": "Bubblegum-pink glossy sunglasses with big heart-shaped ruby-red lenses, a thick bold heart frame with a soft glint, a rounded bridge and temples wrapping back along the head. Lens bottoms y>=0.745 (the heart tip is the lowest point).",
+ "colourway": "heart_gloss"
+}

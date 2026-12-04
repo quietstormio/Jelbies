@@ -34,6 +34,8 @@ SHOE_NEW = {  # catalogue key -> (case, store id, paint style)
     "shoe_ballet_pink": ("balletPink", "shoe-ballet", "ballet_pink"),
     "shoe_frog_boots": ("frogBoots", "shoe-frog", "frog_boots"),
     "shoe_sneaker_lightup": ("sneakerLightup", "shoe-lightup", "sneaker_lightup"),
+    "shoe_clogs_comfy": ("clogsComfy", "shoe-clogs-comfy", "clogs_comfy"),
+    "shoe_boots_fuzzy": ("bootsFuzzy", "shoe-boots-fuzzy", "boots_fuzzy"),
 }
 
 def camel(s):

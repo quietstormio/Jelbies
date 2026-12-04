@@ -81,25 +81,27 @@ struct ParentGateView: View {
 private struct ParentGateModifier: ViewModifier {
     @Binding var isPresented: Bool
     var onPass: () -> Void
+    /// Real-money purchases (premium packs) always show the gate, whatever `ParentGate.required` says.
+    var always = false
     @State private var passed = false
 
     func body(content: Content) -> some View {
-        content.fullScreenCover(isPresented: Binding(get: { isPresented && ParentGate.required }, set: { isPresented = $0 }), onDismiss: {
+        content.fullScreenCover(isPresented: Binding(get: { isPresented && (ParentGate.required || always) }, set: { isPresented = $0 }), onDismiss: {
             // Run the action only once the gate is fully gone, so Settings / the share sheet do not fight the cover.
             if passed { passed = false; onPass() }
         }) {
             ParentGateView(pass: { passed = true; isPresented = false }, cancel: { passed = false; isPresented = false })
         }
         .onChange(of: isPresented) { _, now in
-            if ParentGate.intercept(isPresented: now, onPass: onPass) { isPresented = false }          // (gate off: the action runs at once, no gate screen)
+            if ParentGate.intercept(isPresented: now, required: ParentGate.required || always, onPass: onPass) { isPresented = false }          // (gate off: the action runs at once, no gate screen)
         }
     }
 }
 
 extension View {
     /// Shows "Ask a grown-up" when isPresented turns true; onPass runs only after the adult holds the button. With `ParentGate.required` false it just runs onPass.
-    func parentGate(isPresented: Binding<Bool>, onPass: @escaping () -> Void) -> some View {
-        modifier(ParentGateModifier(isPresented: isPresented, onPass: onPass))
+    func parentGate(isPresented: Binding<Bool>, always: Bool = false, onPass: @escaping () -> Void) -> some View {
+        modifier(ParentGateModifier(isPresented: isPresented, onPass: onPass, always: always))
     }
 }
 
