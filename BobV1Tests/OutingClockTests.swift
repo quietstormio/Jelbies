@@ -68,3 +68,70 @@ final class OutingClockTests: XCTestCase {
         XCTAssertEqual(DayClock.shared.effectiveRateMul, 1, "under XCTest the shared clock is forced to noon")
     }
 }
+
+/// 2026-12-03: coming home from a competition or the park nudges the game clock ahead (returnHomeAdvanceHours), never into bedtime, only in game-clock mode.
+@MainActor
+final class ReturnHomeAdvanceTests: XCTestCase {
+    private func makeClock(hour: Double, follow: Bool = false, forced: Double? = nil) -> DayClock {
+        let suite = UUID().uuidString
+        let d = UserDefaults(suiteName: suite)!
+        d.removePersistentDomain(forName: suite)
+        if follow { d.set(true, forKey: DayClock.followKey) }
+        if let f = forced { d.set(f, forKey: "ClockHour") }
+        d.set(hour, forKey: DayClock.gameKey)
+        return DayClock(defaults: d, now: { Date(timeIntervalSince1970: 1_800_000_000) }, uptime: { 1000 }, calendar: .current)
+    }
+
+    func testTuning() {
+        XCTAssertEqual(GameClockTuning.returnHomeAdvanceHours, 0.75)
+        XCTAssertEqual(GameClockTuning.returnHomeSweep, 1.5)
+    }
+
+    /// Each of the four places comes home once: one nudge each (the screen calls `advance` once per true -> false).
+    func testEachPlaceFiresOnce() {
+        for place in ["race", "show", "volley", "park"] {
+            let c = makeClock(hour: 24 + 12)
+            let t0 = c.gameTime, skips = c.skipCount
+            XCTAssertEqual(c.advance(), 0.75, accuracy: 1e-9, place)
+            XCTAssertEqual(c.gameTime - t0, 0.75, accuracy: 1e-6, place)
+            XCTAssertEqual(c.skipCount, skips + 1, place)
+            XCTAssertTrue(c.isLapsing, place)
+            XCTAssertEqual(c.day, 2)
+        }
+    }
+
+    func testCapsAtBedtimeStart() {
+        let c = makeClock(hour: 20.2)
+        let got = c.advance()
+        XCTAssertGreaterThan(got, 0); XCTAssertLessThan(got, 0.75)
+        XCTAssertFalse(SleepHours.isNight(hour: c.hour), "lands on the day side of bedtime")
+        XCTAssertTrue(SleepHours.isNight(hour: c.hour + 1.0 / 30), "...right at its start")
+    }
+
+    func testNoJumpAtOrAfterBedtimeAndNeverNewDay() {
+        for h in [20.6, 22.0, 23.5, 3.0, 5.9] {
+            let c = makeClock(hour: 24 + h)
+            let t0 = c.gameTime
+            XCTAssertEqual(c.advance(), 0, "\(h)")
+            XCTAssertEqual(c.gameTime, t0, "\(h)")
+            XCTAssertFalse(c.isLapsing)
+        }
+        let c = makeClock(hour: 24 + 20.0); let d = c.day
+        c.advance()
+        XCTAssertEqual(c.day, d)
+    }
+
+    func testOffInFollowRealAndForcedHour() {
+        let f = makeClock(hour: 36, follow: true)
+        XCTAssertEqual(f.advance(), 0); XCTAssertEqual(f.skipCount, 0); XCTAssertEqual(f.offsetHours, 0)
+        let k = makeClock(hour: 36, forced: 12)
+        XCTAssertEqual(k.advance(), 0); XCTAssertEqual(k.skipCount, 0); XCTAssertEqual(k.offsetHours, 0)
+    }
+
+    func testNoSweepStillMovesClock() {
+        let c = makeClock(hour: 36); let t0 = c.gameTime
+        c.advance(sweep: false)
+        XCTAssertEqual(c.gameTime - t0, 0.75, accuracy: 1e-6)
+        XCTAssertFalse(c.isLapsing)
+    }
+}

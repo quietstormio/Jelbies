@@ -35,6 +35,11 @@ nonisolated enum GameClockTuning {
     /// While the player is OUT (a Town screen, race / show / volleyball lobby or game, café, park, groomer / spa) game time runs this many times faster
     /// (2026-11-06, user: "make days go by a little faster when I go out somewhere"). 2.0: a game hour passes in 30 real seconds instead of 60, noticeable but gentle.
     static let outingRateMul: Double = 2.0
+    /// Coming HOME from a competition (Jelly Race / Show / Volleyball) or the park nudges the game clock this many game hours ahead, shown as a gentle sweep of the room light
+    /// (2026-12-03, owner: "Make the day go by a little faster after a competition or park" ... "Just slightly."). 0.75 = 45 game minutes. Never past bedtime, never into a new day.
+    static let returnHomeAdvanceHours: Double = 0.75
+    /// The sweep of that nudge, in real seconds (short and subtle).
+    static let returnHomeSweep: Double = 1.5
     /// A brand-new game starts here, on Day 1.
     static let newGameHour: Double = 8
     /// Away at least this long (real seconds): the next launch / return starts at `freshMorningHour` on a new day.
@@ -209,6 +214,26 @@ final class DayClock {
         }
         lapse = sweep ? TimeLapse(from: from, to: from + delta, start: uptime(), duration: duration) : nil
         skipCount += 1
+    }
+
+    /// Coming home from a competition or the park: moves the game clock ahead by up to `hours` with a short sweep, but never into the bedtime hours (it stops where they start,
+    /// or does not move at all when it is already bedtime) and so never over midnight. Only the game clock runs this: not "Follow real clock", not `-ClockHour` / XCTest.
+    /// Only the clock moves (needs and dirt follow their own timers). Returns the game hours actually advanced (0 = nothing happened).
+    @discardableResult
+    func advance(hours: Double = GameClockTuning.returnHomeAdvanceHours, sweep: Bool = true, duration: Double = GameClockTuning.returnHomeSweep) -> Double {
+        guard !followReal, forcedHour == nil, hours > 0 else { return 0 }
+        let here = hour
+        guard !SleepHours.isNight(hour: here) else { return 0 }
+        var delta = hours
+        let step = 1.0 / 60
+        var t = step
+        while t <= hours + 1e-9 {
+            if SleepHours.isNight(hour: here + t) { delta = max(t - step, 0); break }
+            t += step
+        }
+        guard delta > 0.001 else { return 0 }
+        jump(by: delta, duration: duration, sweep: sweep)
+        return delta
     }
 
     /// The curtains: jump to the start of the next part of the day with a short time-lapse.
