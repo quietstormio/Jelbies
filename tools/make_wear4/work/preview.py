@@ -19,7 +19,7 @@ RES = int([f for f in flags if f.startswith('--res=')][0][6:]) if any(f.startswi
 os.makedirs(outdir, exist_ok=True)
 
 def find(iid):
-    for name in ("items5", "items6", "items7", "items8", "items9"):
+    for name in ("items5", "items6", "items7", "items8", "items9", "items10"):
         m = __import__(name)
         for rid, fn, kw, anchor in m.REG:
             if rid == iid: return fn, dict(kw), anchor

@@ -1,0 +1,49 @@
+{
+ "id": "beanie_chunky",
+ "tris": 1182,
+ "verts": 615,
+ "parts": [
+  {
+   "name": "beanie",
+   "tris": 966,
+   "verts": 505
+  },
+  {
+   "name": "pom",
+   "tris": 216,
+   "verts": 110
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5798,
+  -0.3686,
+  -0.5308
+ ],
+ "bounds_local_max": [
+  0.5798,
+  0.305,
+  0.4882
+ ],
+ "size": [
+  1.1596,
+  0.6736,
+  1.019
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 55,
+ "title": "Chunky rib beanie",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Deep-teal chunky-rib knit beanie: thick vertical ribs, a deep folded oatmeal cuff (front edge ~1.03 above the brows) and a big fluffy oatmeal pom on the crown.",
+ "colourway": "beanie_chunky"
+}

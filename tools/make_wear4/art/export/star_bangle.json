@@ -1,0 +1,88 @@
+{
+ "id": "star_bangle",
+ "tris": 1264,
+ "verts": 1040,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 640,
+   "verts": 320
+  },
+  {
+   "name": "star0",
+   "tris": 156,
+   "verts": 180
+  },
+  {
+   "name": "star1",
+   "tris": 156,
+   "verts": 180
+  },
+  {
+   "name": "star2",
+   "tris": 156,
+   "verts": 180
+  },
+  {
+   "name": "star3",
+   "tris": 156,
+   "verts": 180
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.113,
+  0.0198,
+  -0.1205
+ ],
+ "bounds_local_max": [
+  0.1583,
+  0.1105,
+  0.134
+ ],
+ "size": [
+  0.2713,
+  0.0908,
+  0.2545
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sparkly",
+  "cool"
+ ],
+ "price": 45,
+ "title": "Star bangle",
+ "batch": 5,
+ "desc": "Slim gold bangle (inner radius 0.098, wall 1.5 cm, width 5.5 cm, local y 0.0325..0.0875) with four big raised star charms (5.6 / 5.0 / 4.6 / 4.6 cm radius) at 4, 58, 112 and -52 degrees round from the outward side, alternately tipped 31 degrees toward either end, brighter gold with a little self-light (ao 1.4). Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "star_bangle"
+}

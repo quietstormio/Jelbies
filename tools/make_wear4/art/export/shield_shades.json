@@ -1,0 +1,68 @@
+{
+ "id": "shield_shades",
+ "tris": 1156,
+ "verts": 698,
+ "parts": [
+  {
+   "name": "visor",
+   "tris": 436,
+   "verts": 328
+  },
+  {
+   "name": "brow",
+   "tris": 264,
+   "verts": 134
+  },
+  {
+   "name": "rim",
+   "tris": 264,
+   "verts": 134
+  },
+  {
+   "name": "nose",
+   "tris": 48,
+   "verts": 26
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.5403,
+  -0.0936,
+  -0.2131
+ ],
+ "bounds_local_max": [
+  0.5403,
+  0.123,
+  0.0677
+ ],
+ "size": [
+  1.0807,
+  0.2166,
+  0.2808
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "sporty",
+  "cool"
+ ],
+ "price": 70,
+ "title": "Shield shades",
+ "batch": 5,
+ "desc": "Sport shield sunglasses: one curved wraparound visor lens that follows the head from temple to temple, a blue-to-violet iridescent mirror tint with a cyan flash on top, a slim dark brow bar and under-rim, a nose notch and thick temple arms with a blue accent. Bottom edge y>=0.77 except the nose notch.",
+ "colourway": "shield_shades"
+}

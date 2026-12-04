@@ -1,0 +1,88 @@
+{
+ "id": "aviators_gold",
+ "tris": 1440,
+ "verts": 1152,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 288,
+   "verts": 240
+  },
+  {
+   "name": "lens-1",
+   "tris": 248,
+   "verts": 214
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "frame+1",
+   "tris": 288,
+   "verts": 240
+  },
+  {
+   "name": "lens+1",
+   "tris": 248,
+   "verts": 214
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "brow",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3957,
+  -0.1023,
+  -0.1294
+ ],
+ "bounds_local_max": [
+  0.3957,
+  0.1034,
+  0.0686
+ ],
+ "size": [
+  0.7915,
+  0.2057,
+  0.198
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 60,
+ "title": "Gold aviators",
+ "batch": 5,
+ "desc": "Thin gold teardrop aviators with a double bridge (a nose bar and a brow bar) and domed, gradient-tinted amber-to-clear lenses with a pale glint; temples wrap back toward the ear. Lens bottoms y>=0.74, clear of the mouth.",
+ "colourway": "aviators_gold"
+}

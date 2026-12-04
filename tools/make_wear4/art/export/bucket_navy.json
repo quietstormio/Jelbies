@@ -1,0 +1,74 @@
+{
+ "id": "bucket_navy",
+ "tris": 1412,
+ "verts": 846,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 476,
+   "verts": 253
+  },
+  {
+   "name": "brim",
+   "tris": 392,
+   "verts": 308
+  },
+  {
+   "name": "st1",
+   "tris": 168,
+   "verts": 87
+  },
+  {
+   "name": "st2",
+   "tris": 168,
+   "verts": 87
+  },
+  {
+   "name": "st3",
+   "tris": 168,
+   "verts": 87
+  },
+  {
+   "name": "eyelet0",
+   "tris": 20,
+   "verts": 12
+  },
+  {
+   "name": "eyelet3",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6563,
+  -0.3878,
+  -0.6057
+ ],
+ "bounds_local_max": [
+  0.6563,
+  0.06,
+  0.5744
+ ],
+ "size": [
+  1.3126,
+  0.4478,
+  1.1801
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 55,
+ "title": "Navy bucket hat",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Navy bucket hat: a soft crown with a slightly lighter band, a wide down-sloping brim with a rolled edge and three rows of white top-stitching, and two metal side eyelets. Lowest brim edge ~1.0, above the brows.",
+ "colourway": "bucket_navy"
+}
