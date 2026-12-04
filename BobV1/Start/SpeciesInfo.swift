@@ -98,7 +98,7 @@ struct SpeciesInfo {
                     lore: "Woke up under a tea bush in the shade. Two little sprouts grew on its head that very morning and have jiggled along ever since. Matchas say the antennas tell them when it's nap time. It is always nap time.",
                     bestAt: "Sweet", bestAtKey: .sweet, loves: "Onigiri", traits: [62, 82, 40, 50, 30],
                     moves: [SpeciesMoveInfo(title: "Antenna shake", subtitle: "Signature move", icon: "camera.macro", move: .idle(.antennaShake)),
-                            SpeciesMoveInfo(title: "Big stretch", subtitle: "A big sleepy stretch", icon: "figure.arms.open", move: .idle(.stretch)),
+                            SpeciesMoveInfo(title: "Hover", subtitle: "Lifts off for a moment", icon: "sparkles", move: .idle(.alienHover)),
                             SpeciesMoveInfo(title: "Sleepy sway", subtitle: "When it's nap time", icon: "moon.zzz.fill", move: .idle(.sway))],
                     emotes: [.idle(.antennaShake), .face(.sleepy), .blink, .idle(.stretch), .idle(.sway), .blink]),
         SpeciesInfo(character: JellyRoster.teddyID, name: "Teddy", epithet: "The cuddly one",

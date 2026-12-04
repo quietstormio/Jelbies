@@ -327,6 +327,8 @@ final class BlobBrain {
     var species = -1
     /// Seconds of idle until this Jelmiko's own signature move happens on its own (BlobBrain+SigMoves2.swift; greatestFiniteMagnitude = not started yet).
     var sigUrge: Float = .greatestFiniteMagnitude
+    var hoverHold = false          // (a Matcha called to the Hover circle: no new idle is picked until the gather is over)
+    var hoverLast: Double = -1e9          // (SigMoves.clock second of Matcha's last on-its-own Hover: the rare move waits 25 minutes between two)
     var sigTouchedNow = false
     /// The signature move's picture state: `bodyFX` rides to the body shaders (FxSweep.h), `sparkle` is read by SigSparkleView.
     var sigFX = SigFXState()
@@ -996,6 +998,7 @@ final class BlobBrain {
         planBudget = 12; defer { planBudget = 99 }          // (the per-step probe budget, not this count, now bounds the cost; 2 left Jelly 0 short of the front in testRoomCoveragePortrait)
         currentPose(sim)
         if reserved && !commanded { waitPose(sim); return }
+        if hoverHold && !commanded { waitPose(sim); return }          // (called to the Matcha Hover circle: stands where he is until the gather is over)
         if let lz = bubbleLeash, !commanded { if bubbleHold { restTimer = 0.15 } else { bubbleIdle(sim, lz) }; return }          // (the bubble wand is out: stay in view, look up at the wand, hop; never wander off)
         if mix.sess { restTimer = 0.25; return }          // (soccer-room-r1: a member of a soccer session stands where the director put him)
         if toy.waitUID >= 0 || toy.chaseSpot != nil { restTimer = 0.4; return }          // (waiting for a turn at a toy: he stands and watches, he does not wander off)

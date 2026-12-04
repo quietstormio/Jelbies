@@ -38,6 +38,16 @@ extension SigMoves {
     }
     static let autoGap: ClosedRange<Float> = 480...720          // seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-03: rare, 8-12 minutes)
     static let autoFirst: ClosedRange<Float> = 240...420
+    /// Matcha's Hover on its own: the share of its now-and-then moves, and the least seconds between two.
+    static let hoverShare: Float = 0.25, hoverGap: Double = 25 * 60, hoverGroupShare: Float = 0.5
+    /// The unison Hover's start barrier: each member waits (after its turn to the camera) until all are ready, then they rise on the same tick.
+    nonisolated(unsafe) static var hoverGroupMembers: Set<ObjectIdentifier> = [], hoverGroupReady: Set<ObjectIdentifier> = []
+    nonisolated(unsafe) static var hoverGroupGo = false
+    nonisolated(unsafe) static var hoverGroupLeader: ObjectIdentifier?
+    nonisolated(unsafe) static var hoverGroupBeat: Float = 0
+    /// The gather: the circle's radius (m), the pause once everyone has arrived and faces the centre, and the give-up time.
+    static let gatherRadius: Float = 1.05, gatherArrive: Float = 0.40, gatherBeat: Float = 0.7, gatherTimeout: Float = 8
+    nonisolated(unsafe) static var gather: HoverGather?
     /// A happy Jelmiko is a little more eager (x0.75: 6-9 minutes, never shorter); every other mood waits the full 8-12.
     static let happyFactor: Float = 0.75
     /// Household-wide: at most one signature move started anywhere (home or park) per this many seconds.
@@ -63,6 +73,7 @@ extension BlobBrain {
 
     /// Counted down every tick while it would be allowed (flapHopTick's sibling): the idle seconds between two signature moves.
     func sigAutoCount(_ dt: Float) {
+        hoverGatherTick(dt)
         guard sigAutoAwake else { return }
         if sigUrge == .greatestFiniteMagnitude {
             sigUrge = rand(SigMoves.autoFirst.lowerBound, SigMoves.autoFirst.upperBound) + Float(steerID % 5) * 7
@@ -79,10 +90,34 @@ extension BlobBrain {
         guard !kinds.isEmpty else { sigUrge = 30; return false }
         if socialOthers().contains(where: { $0 !== self && $0.idleState.kind.map { SigMoves.allSig.contains($0) } == true }) || fastOthers() >= 2 { sigUrge = rand(8, 20); return false }          // (the crowd rule: one at a time)
         if SigMoves.clock() - SigMoves.lastHouseholdStart < SigMoves.householdGap { sigUrge = rand(10, 25); return false }          // (the household cap: one signature move per 90 s anywhere)
-        let k = kinds[Int(rand() * Float(kinds.count)) % kinds.count]
+        var pool = kinds
+        let forceHover = DevArgs.enabled && UserDefaults.standard.integer(forKey: "HoverForce") > 0          // (capture aid: `-HoverForce 1` = Matcha's own move is the Hover; `-HoverForce 2` = and the group, when 2+ Matcha are free)
+        let matchaMates = socialOthers().filter { $0 !== self && $0.species >= 0 && JellyRoster.species($0.species) == 2 }
+        if pool.contains(.alienHover) {          // (Matcha's Hover is rare: about one in four of its own moves, never twice within 25 minutes anywhere in the household; the Spring's row still plays it on demand)
+            let recent = ([hoverLast] + matchaMates.map(\.hoverLast)).max() ?? hoverLast
+            if SigMoves.clock() - recent < SigMoves.hoverGap || (!forceHover && rand() >= SigMoves.hoverShare) || !pool.contains(.antennaShake) { pool.removeAll { $0 == .alienHover } }
+            else { pool = [.alienHover] }
+            if pool.isEmpty { sigUrge = 30; return false }
+        }
+        let k = pool[Int(rand() * Float(pool.count)) % pool.count]
+        // Easter egg: two or three Matcha at home, all free: about one Hover in two is done by all of them together (never in the park, never dragging a busy one in)
+        var group: [BlobBrain] = []
+        if k == .alienHover, homeRoom, !outingPlay, !matchaMates.isEmpty { hoverLog("hover decided; mates free: \(matchaMates.map { $0.hoverMateFree })") }
+        if k == .alienHover, homeRoom, !outingPlay, !matchaMates.isEmpty, (DevArgs.enabled && UserDefaults.standard.integer(forKey: "HoverForce") > 1) || rand() < SigMoves.hoverGroupShare,
+           matchaMates.allSatisfy({ $0.hoverMateFree }) { group = matchaMates }
+        if k == .alienHover, group.isEmpty, !matchaMates.isEmpty, DevArgs.enabled, UserDefaults.standard.integer(forKey: "HoverForce") > 1 { sigUrge = 0.5; return false }          // (capture aid: `-HoverForce 2` waits until every Matcha is free rather than hovering alone)
         sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? SigMoves.happyFactor : 1.0)
-        guard idleStart(k, sim) else { sigUrge = 20; return false }          // (a refused start tries again soon, not after a whole gap)
+        if group.isEmpty { guard idleStart(k, sim) else { sigUrge = 20; return false } }          // (a refused start tries again soon, not after a whole gap)
+        if !group.isEmpty {
+            // (the gather first: nobody hovers yet. Every free Matcha walks to its place on a small circle, then `hoverGatherTick` starts them all together. The Hover gap, the household cap and
+            //  everyone's next urge are only stamped once the unison Hover really starts: a gather that cancels costs nobody their turn.)
+            sigUrge = 5
+            hoverGatherBegin([self] + group)
+            hoverLog("gather begin: \(group.count + 1) Matcha")
+            return true
+        }
         SigMoves.lastHouseholdStart = SigMoves.clock()
+        if k == .alienHover { hoverLast = SigMoves.clock() }
         if anticsEnabled { kindCooldownStart(k) }
         return true
     }
@@ -226,4 +261,81 @@ extension BlobBrain {
     }
 
     private func sigBand2(_ t: Float, _ a: Float, _ b: Float) -> Float { t > a && t < b ? min(0.999, (t - a) / (b - a)) : 0 }
+}
+
+/// The Matcha trio's gather: who, where each stands on the circle, how long it has taken (per member: any of them can end a gather whose leader has stopped ticking).
+final class HoverGather {
+    let members: [BlobBrain], slots: [SIMD2<Float>], centre: SIMD2<Float>
+    var elapsed: Float = 0
+    var ages: [ObjectIdentifier: Float] = [:]
+    init(members: [BlobBrain], slots: [SIMD2<Float>], centre: SIMD2<Float>) { self.members = members; self.slots = slots; self.centre = centre }
+}
+
+extension BlobBrain {
+    /// Capture / debug aid: `-HoverForce n` also logs the gather's decisions ("[hover] ...", read with `simctl spawn ... log show`).
+    func hoverLog(_ s: @autoclosure () -> String) { if DevArgs.enabled, UserDefaults.standard.integer(forKey: "HoverForce") > 0 { NSLog("[hover] %@", s()) } }
+
+    /// Free enough to be called to the circle: at home, awake and well, idle or on an ordinary wander (a meal, a command, a friend's session, a chat all say no).
+    var hoverMateFree: Bool {
+        guard homeRoom, !outingPlay, simRef != nil, sigAutoAwake, !hoverHold else { return false }
+        return socialFree || socialWandering          // (idle, or out on an ordinary wander leg: the social system's own "nothing else owns him")
+    }
+
+    /// Standing at its place: no script, or only the little step-in-place that squares a body up after a walk (it can keep re-arming next to a friend; the Hover takes the body over anyway).
+    var settledForHover: Bool { if case .stepInPlace = script { return true }; return scriptIsNone }
+
+    /// Two or three free Matcha at home: walk to evenly spaced places on a small circle round their middle (the ordinary walk, with its own room avoidance).
+    func hoverGatherBegin(_ ms: [BlobBrain]) {
+        let n = ms.count
+        let c = ms.reduce(SIMD2<Float>.zero) { $0 + $1.position } / Float(n)
+        let R = SigMoves.gatherRadius
+        // (places by angle: the Matcha nearest each place takes it, so nobody crosses the circle)
+        let a0 = atan2f(ms[0].position.y - c.y, ms[0].position.x - c.x)
+        let slots = (0..<n).map { c + R * SIMD2(cosf(a0 + 2 * .pi * Float($0) / Float(n)), sinf(a0 + 2 * .pi * Float($0) / Float(n))) }
+        var free = Array(0..<n), order: [BlobBrain] = []
+        for sl in slots { let j = free.min { simd_distance(ms[$0].position, sl) < simd_distance(ms[$1].position, sl) }!; free.removeAll { $0 == j }; order.append(ms[j]) }
+        SigMoves.gather = HoverGather(members: order, slots: slots, centre: c)
+        for (i, m) in order.enumerated() {
+            m.hoverHold = true
+            if m.idleState.kind != nil, let sk = m.skinnerRef { m.idleFinish(sk) }          // (a Matcha in the middle of a look stops it)
+            m.requestNow(.goTo(slots[i]))          // (now: a mate in the middle of a wander leg drops it and goes)
+        }
+    }
+
+    /// Ends the gather quietly: nobody hovers, everyone is released and waits a short while before its next urge.
+    private func hoverGatherCancel(_ g: HoverGather, _ why: String) {
+        hoverLog("gather cancelled after \(g.elapsed) s: \(why)")
+        for m in g.members { m.hoverHold = false; if case .none = m.script {} else { m.requestNow(.goTo(m.position)) }; m.pending = nil; m.sigUrge = max(m.sigUrge, m.rand(60, 120)) }
+        SigMoves.gather = nil
+    }
+
+    /// Run by every brain every tick. Any member ends a gather whose clock has run out (the leader may have stopped ticking); the first member does the rest: cancels quietly when anyone is
+    /// blocked or it takes too long (6 s), starts the unison Hover once all stand on the circle.
+    func hoverGatherTick(_ dt: Float) {
+        guard let g = SigMoves.gather, g.members.contains(where: { $0 === self }) else { return }
+        let me = ObjectIdentifier(self)
+        g.ages[me, default: 0] += dt
+        if g.ages[me]! > SigMoves.gatherTimeout + 1.5 { hoverGatherCancel(g, "no tick from the leader"); return }
+        guard g.members.first === self else { return }
+        g.elapsed += dt
+        if g.elapsed > SigMoves.gatherTimeout { hoverGatherCancel(g, "took too long: " + g.members.enumerated().map { "\($0.offset): dist \(simd_distance($0.element.position, g.slots[$0.offset])) script \($0.element.script) kind \(String(describing: $0.element.idleState.kind))" }.joined(separator: "; ")); return }
+        if let bad = g.members.firstIndex(where: { !$0.sigAutoAwake || $0.idleState.kind != nil || $0.simRef == nil }) { hoverGatherCancel(g, "member \(bad) blocked (awake \(g.members[bad].sigAutoAwake), kind \(String(describing: g.members[bad].idleState.kind)))"); return }
+        let arrived = zip(g.members, g.slots).allSatisfy { m, sl in m.settledForHover && m.pending == nil && !m.feet.active && simd_distance(m.position, sl) < SigMoves.gatherArrive }
+        guard arrived else { return }
+        SigMoves.gather = nil
+        for m in g.members { m.hoverHold = false }
+        SigMoves.hoverGroupMembers = []; SigMoves.hoverGroupReady = []; SigMoves.hoverGroupGo = false
+        let now = SigMoves.clock()
+        for m in g.members {
+            guard m.idleStart(.alienHover, m.simRef!) else { continue }
+            m.idleState.goalYaw = atan2f(g.centre.x - m.position.x, g.centre.y - m.position.y)          // (facing the middle of the circle, not the camera)
+            SigMoves.hoverGroupMembers.insert(ObjectIdentifier(m))
+            m.hoverLast = now
+            m.sigUrge = m.rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (m.idleMood == .happy ? SigMoves.happyFactor : 1.0)
+            if m.anticsEnabled { m.kindCooldownStart(.alienHover) }
+        }
+        SigMoves.lastHouseholdStart = now
+        SigMoves.hoverGroupLeader = ObjectIdentifier(self); SigMoves.hoverGroupBeat = SigMoves.gatherBeat
+        hoverLog("unison hover starts: \(SigMoves.hoverGroupMembers.count) Matcha after \(g.elapsed) s")
+    }
 }

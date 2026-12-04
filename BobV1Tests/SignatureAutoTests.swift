@@ -124,4 +124,113 @@ final class SignatureAutoTests: XCTestCase {
         for _ in 0..<600 { r.tick(); if r.brain.idleState.kind == .berryBloom { started = true; break } }
         XCTAssertTrue(started, "pickAutonomous -> idleMaybeStart -> sigAutoMaybeStart")
     }
+
+    // MARK: Matcha's Hover is rare, and the trio does it together
+
+    /// Three simulated idle hours, Matcha alone: its own move fires every 8-12 minutes, about one in four is the Hover, never two within 25 minutes.
+    func testMatchaHoverIsRareAndSpacedOut() {
+        var totals: [Int] = [], minGapAll = Double.infinity, antennas = 0
+        for seed in 0..<6 {
+            let r = rig(2); SigMoves.lastHouseholdStart = -1e9
+            for _ in 0..<seed { _ = r.brain.rand() }
+            var hovers: [Double] = []
+            for t in 0..<(3 * 3600) {
+                simNow = Double(t)
+                r.brain.sigAutoCount(1)
+                if r.brain.sigAutoMaybeStart(r.sim), let k = r.brain.idleState.kind {
+                    if k == .alienHover { hovers.append(Double(t)) } else { antennas += 1 }
+                    r.brain.idleFinish(r.skinner)
+                }
+            }
+            totals.append(hovers.count); minGapAll = min(minGapAll, zip(hovers, hovers.dropFirst()).map { $1 - $0 }.min() ?? .infinity)
+        }
+        print("[auto] Matcha Hovers in 3 idle hours over 6 seeds: \(totals), antenna shakes \(antennas), min Hover gap \(minGapAll) s")
+        for n in totals { XCTAssertLessThanOrEqual(n, 6); }
+        XCTAssertGreaterThanOrEqual(totals.reduce(0, +), 6, "it does happen"); XCTAssertGreaterThan(antennas, totals.reduce(0, +), "the Antenna shake stays the usual one")
+        XCTAssertGreaterThanOrEqual(minGapAll, 25 * 60, "never two Hovers within 25 minutes")
+    }
+
+    /// Two or three Matcha at home: when a Hover fires and all are free, about half the time they first walk into a small circle (facing the middle, spaced out), pause a beat and all hover on the same tick;
+    /// never in the park, never with one busy, and a gather that cannot finish cancels quietly.
+    private func matchaGroup(_ n: Int, park: Bool = false) -> [MotionRig] {
+        let all = (0..<n).map { _ in rig(2, home: !park, park: park) }
+        for (i, r) in all.enumerated() { r.brain.socialOthers = { all.map(\.brain) }; r.brain.simRef = r.sim; r.brain.px = Float(i) * 2.4 - 2.4; r.brain.pz = Float(i % 2) * 0.5 }
+        return all
+    }
+    /// Force the group branch: nothing recent, the Hover and the group both rolled in the Matcha's favour (tries until the dice agree, each try a fresh household).
+    private func startGroupHover(_ g: [MotionRig]) -> Bool {
+        for k in 0..<400 {
+            simNow = 500_000 + Double(k) * 3000; SigMoves.lastHouseholdStart = -1e9; SigMoves.gather = nil
+            for r in g { r.brain.hoverLast = -1e9; r.brain.sigUrge = 0; if r.brain.idleState.kind != nil { r.brain.idleFinish(r.skinner) } }
+            if g[0].brain.sigAutoMaybeStart(g[0].sim), SigMoves.gather != nil { return true }
+            for r in g where r.brain.idleState.kind != nil { r.brain.idleFinish(r.skinner) }
+        }
+        return false
+    }
+
+    func testTheMatchaGroupGathersInACircleThenHoversInUnison() {
+        for n in [2, 3] {
+            let g = matchaGroup(n)
+            XCTAssertTrue(startGroupHover(g), "\(n) Matcha: a group Hover begins (the gather)")
+            XCTAssertTrue(g.allSatisfy { $0.brain.idleState.kind == nil }, "nobody hovers before the circle")
+            var f = 0, riseFrame: [Int: Int] = [:], startFrame: [Int: Int] = [:], minSep = Float.infinity, minSepBeforeHover = Float.infinity
+            var circleFormed = false, facing: [Float] = []
+            while f < 60 * 14 {
+                for r in g { r.tick() }; f += 1
+                let ps = g.map(\.brain.position)
+                for a in 0..<n { for b in (a + 1)..<n { minSep = min(minSep, simd_distance(ps[a], ps[b])) } }
+                for (i, r) in g.enumerated() {
+                    if r.brain.idleState.kind == .alienHover, startFrame[i] == nil { startFrame[i] = f }
+                    if r.brain.runAir > 0.005, riseFrame[i] == nil { riseFrame[i] = f }
+                }
+                if !circleFormed, startFrame.count == n {
+                    circleFormed = true
+                    let c = ps.reduce(SIMD2<Float>.zero, +) / Float(n)
+                    let radii = ps.map { simd_distance($0, c) }
+                    XCTAssertEqual(radii.min()!, SigMoves.gatherRadius, accuracy: 0.25, "\(n) Matcha: on the circle (radii \(radii))")
+                    XCTAssertEqual(radii.max()! - radii.min()!, 0, accuracy: 0.25, "evenly on one circle")
+                    for a in 0..<n { for b in (a + 1)..<n { minSepBeforeHover = min(minSepBeforeHover, simd_distance(ps[a], ps[b])) } }
+                    for (i, r) in g.enumerated() { var d = r.brain.idleState.goalYaw - atan2f(c.x - ps[i].x, c.y - ps[i].y); d = atan2f(sinf(d), cosf(d)); facing.append(abs(d)) }
+                }
+                if riseFrame.count == n && g.allSatisfy({ $0.brain.idleState.kind == nil }) { break }
+                if f > 60 * 14 { break }
+            }
+            print("[auto] \(n) Matcha gather: start frames \(startFrame.sorted { $0.key < $1.key }.map(\.value)), rise frames \(riseFrame.sorted { $0.key < $1.key }.map(\.value)), min separation \(minSepBeforeHover) (whole run \(minSep)), facing error \(facing)")
+            XCTAssertEqual(startFrame.count, n, "\(n) Matcha: all start the Hover"); XCTAssertEqual(riseFrame.count, n, "\(n) Matcha: all rise")
+            XCTAssertLessThanOrEqual((startFrame.values.max() ?? 0) - (startFrame.values.min() ?? 0), 1, "the starts are on the same tick")
+            XCTAssertLessThanOrEqual((riseFrame.values.max() ?? 0) - (riseFrame.values.min() ?? 0), 3, "they rise together")
+            XCTAssertGreaterThan(minSepBeforeHover, 0.9, "in the circle nobody touches or overlaps (\(minSepBeforeHover) m)")
+            XCTAssertLessThan(facing.max() ?? 9, 0.1, "each is set to face the middle")
+            XCTAssertTrue(g.allSatisfy { $0.brain.idleState.kind == nil }, "all landed and are free to wander")
+            XCTAssertTrue(g.allSatisfy { $0.brain.hoverLast == simNow }, "the 25-minute Hover gap is stamped on ALL \(n) Matcha"); XCTAssertEqual(SigMoves.lastHouseholdStart, simNow, "the group counts as one start for the 90 s household cap")
+            XCTAssertTrue(g.allSatisfy { $0.brain.sigUrge > 300 && !$0.brain.hoverHold }, "every Matcha waits a full gap for its next urge and is released")
+        }
+    }
+
+    func testTheMatchaGroupNeverFormsWithABlockedOneOrInTheParkAndCancelsQuietly() {
+        for block in 0..<3 {
+            let b = matchaGroup(3, park: block == 2); SigMoves.gather = nil
+            if block == 0 { b[2].brain.sleepLocked = true }
+            if block == 1 { b[2].brain.reserved = true }
+            var grouped = false
+            for k in 0..<80 {
+                simNow = 200_000 + Double(k) * 3000; SigMoves.lastHouseholdStart = -1e9
+                for r in b { r.brain.hoverLast = -1e9; r.brain.sigUrge = 0 }
+                for r in b where r.brain.idleState.kind == nil { _ = r.brain.sigAutoMaybeStart(r.sim) }
+                if SigMoves.gather != nil || b.filter({ $0.brain.idleState.kind == .alienHover }).count >= 2 { grouped = true }
+                SigMoves.gather = nil
+                for r in b where r.brain.idleState.kind != nil { r.brain.idleFinish(r.skinner) }
+            }
+            XCTAssertFalse(grouped, "blocker \(block): no group while one Matcha is asleep / held / in the park")
+        }
+        // a gather that is interrupted (one Matcha picked up half way) cancels with no Hover
+        let g = matchaGroup(3)
+        XCTAssertTrue(startGroupHover(g))
+        for _ in 0..<30 { for r in g { r.tick() } }
+        g[1].brain.reserved = true
+        var hovered = false
+        for _ in 0..<(60 * 9) { for r in g { r.tick() }; if g.contains(where: { $0.brain.idleState.kind == .alienHover }) { hovered = true } }
+        XCTAssertFalse(hovered, "one got blocked: the gather is dropped, nobody hovers"); XCTAssertNil(SigMoves.gather)
+        XCTAssertTrue(g.allSatisfy { $0.brain.hoverLast == -1e9 && !$0.brain.hoverHold }, "a cancelled gather stamps no Hover gap and releases everyone"); XCTAssertEqual(SigMoves.lastHouseholdStart, -1e9, "nor the household cap")
+    }
 }
