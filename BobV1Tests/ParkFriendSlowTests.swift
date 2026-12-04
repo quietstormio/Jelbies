@@ -5,7 +5,7 @@ import XCTest
 final class ParkFriendSlowTests: XCTestCase {
     private struct Rates { var pps, social, friendly, bonus, home: Float }
     private let before = Rates(pps: 0.36, social: 4, friendly: 8, bonus: 2.5, home: 0.7)
-    /// The 11-06 numbers (before the 12-02 "a little faster" x1.2).
+    /// The 11-06 numbers (before the 12-02 x1.2, trimmed to x1.08 on 12-03).
     private let slowed = Rates(pps: 0.216, social: 4, friendly: 11.3, bonus: 2.1, home: 0.5)
     private let after = Rates(pps: ParkTuning.pointsPerSecond, social: ParkTuning.socialMul, friendly: ParkTuning.friendlyMul,
                               bonus: ParkTuning.friendlyStartBonus, home: ParkTuning.homeMul)
@@ -23,7 +23,7 @@ final class ParkFriendSlowTests: XCTestCase {
         let a = points(after, plain: 86, social: 10, friendlyCount: 3, home: false)
         XCTAssertEqual(b, 0.36 * 86 + 14.4 + 69.12 + 7.5, accuracy: 0.5)
         let s = points(slowed, plain: 86, social: 10, friendlyCount: 3, home: false)
-        XCTAssertEqual(s / a, 1.0 / 1.2, accuracy: 0.03, "12-02: the rate is 1.2x the 11-06 numbers: \(s) -> \(a)")
+        XCTAssertEqual(s / a, 1.0 / 1.08, accuracy: 0.03, "12-03: the rate is 1.08x the 11-06 numbers: \(s) -> \(a)")
         XCTAssertLessThan(a, b, "still slower than the original 11-04 rates (\(b) -> \(a))")
     }
 
