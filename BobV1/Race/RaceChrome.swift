@@ -93,19 +93,13 @@ private struct RaceChromeLayout: View {
     private var hasAssistButtons: Bool { !race.ui.pull || race.assist == .oneButton || race.assist == .auto }
 
     private var topBar: some View {
-        VStack(spacing: 10) {
-            // the header row, like the Show's round header: the Home pill (drawn above the pull surface, in the overlay; a hidden copy keeps its place here) then the title, centred on the pill
-            HStack(spacing: 12) {
-                ForfeitHomePill(care: care).hidden()
-                Text(race.ui.course == .puddle ? "Jelly Race" : "Jelly Race · \(race.ui.course.title)")
-                    .playFont(17, .bold)
-                    .foregroundStyle(CareMenu.brown)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 16).padding(.vertical, 7)
-                    .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
-                    .frame(maxWidth: .infinity)          // (centred on the screen: a hidden Home pill on each side)
-                ForfeitHomePill(care: care).hidden()
-            }
+        VStack(spacing: 6) {
+            // the Home pill is drawn above the pull surface (in the overlay); a hidden copy keeps its row here. No title pill: VoiceOver still gets "Jelly Race" as a heading.
+            ForfeitHomePill(care: care).hidden().frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    Color.clear.frame(width: 1, height: 1)
+                        .accessibilityElement().accessibilityLabel(race.ui.course == .puddle ? "Jelly Race" : "Jelly Race, \(race.ui.course.title)").accessibilityAddTraits(.isHeader)
+                }
             // the hint has its own row, centred under the header
             Group {
             if race.ui.pull {
