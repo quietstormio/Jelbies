@@ -108,6 +108,8 @@ struct CoursePicker: View {
 nonisolated enum RaceHelp {
     /// The tip card body (16 words or fewer).
     static let tip = "Pull down and let go in the green to hop. Tap ? to learn more."
+    /// The streak line under the tip card's demo (12 words or fewer; not in the card body, which the lint holds to 16). Exact rule: RacePullTuning.shot, a perfect hop's speed is x1.28 plus 0.025 per perfect in a row before it, up to 5.
+    static let streak = "Perfect hops in a row make each hop faster, up to five."
     /// The lobby's one line for a course (12 words or fewer after the course's own description).
     static func blurb(_ c: CourseTier) -> String {
         switch c {
@@ -121,7 +123,7 @@ nonisolated enum RaceHelp {
     /// The "How to play" rows of the race lobby.
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
         (.feet, "Pull and let go", "Pull down anywhere, then let go in the green to hop."),
-        (.bend, "Hop again at once", "Hop again as soon as you land. Green hops build a streak."),
+        (.bend, "Hop again at once", "Hop again as you land. Perfect hops in a row each go faster, up to five."),
         (.flag, "Clear the bars", "On hurdle courses, let go in the green as a bar comes up."),
         (.run, "Speed and Focus", "Speed: longer steps, quicker feet. Focus: fewer look-arounds. Spend race points in Upgrade."),
         (.trophy, "Win to open the next course", "Win the course below to open the next."),

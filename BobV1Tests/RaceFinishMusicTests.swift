@@ -103,4 +103,24 @@ final class RaceFinishMusicTests: XCTestCase {
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         XCTAssertFalse(f.tutorialPending, "the card teaches the pull")
     }
+
+    // MARK: the tip card's demo + streak line
+
+    func testTipDemoLoopsInRealTimeAndStreakLineMatchesTheMechanic() {
+        let c = RaceTipDemoClock.self
+        XCTAssertEqual(c.length, 3.2, "one real-time loop")
+        XCTAssertEqual(c.frame(at: 0), c.frame(at: c.length), "it loops")
+        XCTAssertEqual(c.frame(at: 0.6 + c.length).pull, c.frame(at: 0.6).pull, accuracy: 1e-9)
+        let top = c.frame(at: c.pullEnd + 0.1)
+        XCTAssertTrue(top.letGo); XCTAssertTrue(top.pull >= c.greenLo && top.pull <= c.greenHi, "let go inside the green")
+        XCTAssertEqual(c.frame(at: c.hopEnd + 0.1).hop, 1)
+        // the streak line is the real rule: perfect x1.28 + 0.025 per perfect before it, five at most
+        let t = RacePullTuning()
+        func v0(_ streak: Int) -> Float { t.shot(pull: RacePullGesture.demoPull, streak: streak, widen: 0).v0 }
+        XCTAssertGreaterThan(v0(1), v0(0)); XCTAssertGreaterThan(v0(5), v0(4)); XCTAssertEqual(v0(5), v0(9), accuracy: 1e-5, "capped at five")
+        XCTAssertEqual(v0(5) / v0(0), (1.28 + 0.025 * 5) / 1.28, accuracy: 1e-4)
+        XCTAssertLessThanOrEqual(RaceHelp.streak.split(separator: " ").count, 12)
+        XCTAssertLessThanOrEqual(RaceHelp.tip.split(separator: " ").count, 16)
+        XCTAssertTrue(RaceHelp.rows.contains { $0.2.contains("in a row") }, "the ? help explains it")
+    }
 }

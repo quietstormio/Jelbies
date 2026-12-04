@@ -66,7 +66,7 @@ private struct RaceChromeLayout: View {
                 if race.tutorialPending, race.wipe == 0, let card = TipBook.card("race") {          // (first race: the tip card waits for Got it; the countdown does not start before)
                     Color.black.opacity(0.28).ignoresSafeArea()
                     GeometryReader { g in
-                        TipCardView(card: card, width: TipPlacement.width(g.size)) { race.dismissTutorial() }
+                        TipCardView(card: card, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 32, 160), accessory: AnyView(RaceTipDemo()), caption: RaceHelp.streak) { race.dismissTutorial() }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }

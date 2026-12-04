@@ -39,13 +39,17 @@ struct CoachCard: View {
     /// The room the card was given; the top part scrolls when the card would be taller.
     var maxHeight: CGFloat? = nil
     var identifier = "coach-card"
+    /// A picture between the header and the text (the race tip's looping demo); a caption line may follow the text.
+    var accessory: AnyView? = nil
+    var caption: String? = nil
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false) {
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", accessory: AnyView? = nil, caption: String? = nil, measuring: Bool = false) {
+        self.accessory = accessory; self.caption = caption
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
         self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring
     }
@@ -87,10 +91,16 @@ struct CoachCard: View {
     private var top: some View {
         VStack(alignment: .leading, spacing: Coach.spacing) {
             if title != nil || symbol != nil { header }
+            if let accessory { accessory }
             if let text {
                 Text(text).font(Coach.body()).foregroundStyle(Coach.muted)
                     .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(measuring ? "" : "coach-text")
+            }
+            if let caption {
+                Text(caption).font(Coach.body()).foregroundStyle(Coach.ink).fontWeight(.semibold)
+                    .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(measuring ? "" : "coach-caption")
             }
             if !rows.isEmpty { rowsView }
         }
