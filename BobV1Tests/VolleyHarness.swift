@@ -174,7 +174,7 @@ struct VolleyScript {
         let now = s.clock
         if s.phase == .serveWait {
             if lastKey != -2 { lastKey = -2; serveAt = now + rng.range(p.serveDelay.lowerBound, p.serveDelay.upperBound); tapped = false }
-            s.setStick(s.servingPlayer == c && !s.serverBehindLine ? SIMD2(-1, 0) : .zero)          // (a server walks out behind his back line first)
+            s.setStick(.zero)          // (a server walks out behind his back line by himself; the tap waits for it)
             if let a = p.aim { s.setAim(a) }
             if s.servingPlayer == c, !tapped, now >= serveAt, s.serverBehindLine { s.tap(); tapped = true; taps += 1 }
             return

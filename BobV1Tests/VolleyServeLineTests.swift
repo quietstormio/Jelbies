@@ -37,19 +37,42 @@ final class VolleyServeLineTests: XCTestCase {
         XCTAssertEqual(s.phase, .rally, "behind the line the toss goes")
     }
 
-    func testHumanCanStandBehindTheLine() {
+    /// Kinematic body stand-in: steps `i` toward its wish at a walking pace.
+    private func walk(_ s: inout VolleySim, _ i: Int, speed: Float = 1.2) {
+        let p = s.players[i]
+        let d = p.wantX - p.x, step = max(-speed / 60, min(speed / 60, d))
+        s.setBody(i, x: p.x + step, z: p.z, lift: 0, top: 1.35, grounded: true); s.setCrown(i, SIMD3(p.x + step, 1.35, p.z))
+    }
+
+    func testHumanServerWalksBehindTheLineByHimself() {
         var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0)
-        toServeWait(&s)
-        s.setStick(SIMD2(-1, 0))
-        var k = 0
-        while !s.serverBehindLine, k < 600 {
-            let p = s.players[0]
-            let step = min(abs(p.wantX - p.x), 0.02) * (p.wantX < p.x ? -1 : 1)
-            s.setBody(0, x: p.x + step, z: p.z, lift: 0, top: 1.35, grounded: true); s.setCrown(0, SIMD3(p.x + step, 1.35, p.z))
+        var k = 0, reachedAt: Float?, tossedWhileInside = false
+        var waitStart: Float?
+        while k < 60 * 6 {
+            for i in 0..<4 { walk(&s, i) }
+            if s.phase == .serveWait, waitStart == nil { waitStart = s.clock }
+            let wasInside = !s.serverBehindLine
+            if s.phase == .serveWait {
+                s.tap()          // (spamming the button the whole time: refused until he is out)
+                if s.phase == .rally, wasInside { tossedWhileInside = true }
+                if s.phase == .rally { break }
+            }
             s.tick(dt: 1.0 / 60); _ = s.takeEvents(); k += 1
+            if s.serverBehindLine, reachedAt == nil { reachedAt = s.clock }
         }
-        XCTAssertTrue(s.serverBehindLine, "the stick walks him out behind the line (wish \(s.players[0].wantX))")
-        XCTAssertGreaterThanOrEqual(abs(s.players[0].wantX), T.serveBehind)
+        XCTAssertFalse(tossedWhileInside, "no toss from inside the court")
+        guard let t = reachedAt else { return XCTFail("he never reached the line with no stick input") }
+        XCTAssertLessThanOrEqual(t - (waitStart ?? 0), 2.0, "within 2 s of the serve wait (reached at \(t))")
+        XCTAssertEqual(s.phase, .rally, "and then the toss went")
+    }
+
+    func testStickStillOverridesTheAutoWalkButNoTossBeforeTheLine() {
+        var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0)
+        for _ in 0..<150 { for i in 0..<4 { walk(&s, i) }; s.setStick(SIMD2(1, 0)); s.tick(dt: 1.0 / 60); _ = s.takeEvents() }          // (thumb toward the net the whole time)
+        XCTAssertEqual(s.phase, .serveWait)
+        XCTAssertFalse(s.serverBehindLine)
+        s.tap()
+        XCTAssertEqual(s.phase, .serveWait)
     }
 
     func testComputerServesFromBehindItsBackLine() {

@@ -1194,6 +1194,16 @@ nonisolated struct VolleySim: Sendable {
 
     // MARK: computer players (and the helper for the human when assists are on)
 
+    /// The human is (about to be) the server and is not yet behind his line: he walks there on his own, from the point pause on.
+    private func walksToServeLine(_ i: Int) -> Bool {
+        guard players[i].team == 0, abs(players[i].x) < T.serveBehind else { return false }
+        switch phase {
+        case .intro, .serveWait: return i == serverIndex
+        case .pointPause: return winner == nil && i == server * 2 + serveRot[server]
+        default: return false
+        }
+    }
+
     private mutating func runAI(dt: Float) {
         for i in players.indices {
             let p = players[i]
@@ -1201,7 +1211,9 @@ nonisolated struct VolleySim: Sendable {
             let helped = human && (autoMove || autoJump)
             if human && !helped {
                 let m = simd_length(stick)
-                if m > 0.12 { players[i].wantX = p.x + stick.x * 0.9; players[i].wantZ = p.z + stick.y * 0.9 } else { players[i].wantX = p.x; players[i].wantZ = p.z }
+                if m > 0.12 { players[i].wantX = p.x + stick.x * 0.9; players[i].wantZ = p.z + stick.y * 0.9 }
+                else if walksToServeLine(i) { players[i].wantX = Self.side(p.team) * T.serveX; players[i].wantZ = p.z }          // (his serve: he walks out behind his back line by himself; the stick still overrides)
+                else { players[i].wantX = p.x; players[i].wantZ = p.z }
                 continue
             }
             ai(i, dt: dt, moveToo: !human || autoMove, hitToo: !human || autoJump)
