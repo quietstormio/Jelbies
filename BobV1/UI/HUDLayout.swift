@@ -22,6 +22,24 @@ enum HUDTuning {
     static let goOutSize: CGFloat = 56, goOutSizeTight: CGFloat = 46
 }
 
+/// The universal spacing tokens (points) for screens that adopt them (pilot: the two Jelly Show screens). Sections 24 apart, a section header 12 above its content, rows 12 (8 when tight),
+/// cards padded 16 inside and 16 from the screen edge, chips 36 tall (44 to tap), the one big button 56 tall.
+enum Space {
+    static let gutter: CGFloat = 16          // screen edge -> content
+    static let card: CGFloat = 16            // a card's inner padding
+    static let section: CGFloat = 24         // between sections / groups
+    static let headerGap: CGFloat = 12       // section header -> its content
+    static let row: CGFloat = 12             // between rows inside a section
+    static let rowTight: CGFloat = 8         // between closely related lines (chips -> description, ball -> name)
+    static let chipH: CGFloat = 36           // chip (pill button) visual height
+    static let chipPadH: CGFloat = 16        // chip horizontal padding
+    static let chipGap: CGFloat = 8          // between chips
+    static let fieldH: CGFloat = 44
+    static let buttonH: CGFloat = 56         // the primary button
+    static let tapMin: CGFloat = 44          // smallest tap target
+    static let cardRadius: CGFloat = 24
+}
+
 enum HUDLayout {
     /// True on iPad. Every iPad-only adaptation is gated on this (or on a measured size), so the iPhone path is untouched.
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }

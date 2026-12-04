@@ -482,6 +482,9 @@ struct LobbyStatsCard<Trailing: View, Footer: View>: View {
     var id: String
     let trailing: Trailing
     let footer: Footer
+    /// The card's inner padding (the Jelly Show passes `Space.card` all round; the default is every other lobby's).
+    var pad = EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+    func padded(_ all: CGFloat) -> Self { var c = self; c.pad = EdgeInsets(top: all, leading: all, bottom: all, trailing: all); return c }
     init(title: String, groups: [LobbyStatGroup], id: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }, @ViewBuilder footer: () -> Footer = { EmptyView() }) {
         self.title = title; self.groups = groups; self.id = id; self.trailing = trailing(); self.footer = footer()
     }
@@ -512,7 +515,7 @@ struct LobbyStatsCard<Trailing: View, Footer: View>: View {
             }
             footer
         }
-        .lobbyCard()
+        .lobbyCard(padding: pad)
         .accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
 }
