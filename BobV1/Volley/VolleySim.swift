@@ -308,6 +308,8 @@ nonisolated struct VolleySim: Sendable {
     mutating func takeEvents() -> [VolleyEvent] { let e = events; events.removeAll(keepingCapacity: true); return e }
     var servingPlayer: Int { serverIndex }
     var waitingToServe: Bool { phase == .serveWait }
+    /// The server stands outside the court past his own back line (the only place a serve may start).
+    var serverBehindLine: Bool { players.indices.contains(serverIndex) && abs(players[serverIndex].x) >= T.serveBehind }
     var humanTeamWon: Bool { winner == 0 }
     /// Enough real input that the match counts as played (an idle loss pays nothing, gives no points and no close-loss credit).
     static let minInputsToCount = 3
@@ -354,7 +356,7 @@ nonisolated struct VolleySim: Sendable {
         humanInputs += 1
         tapLag = max(-0.1, min(0.1, lag)); defer { tapLag = 0 }
         if phase == .serveWait {
-            if serverIndex == controlled, carry == nil { toss(controlled) }
+            if serverIndex == controlled, carry == nil, serverBehindLine { toss(controlled) }
             return
         }
         if phase == .rally, servePending, serverIndex == controlled, lastHit < 0 {
@@ -555,7 +557,9 @@ nonisolated struct VolleySim: Sendable {
             hover(dt: dt)
             if !isHuman(serverIndex), carry == nil, players[serverIndex].wait > 0 {
                 players[serverIndex].wait -= dt
-                if players[serverIndex].wait <= 0 { toss(serverIndex) }
+                if players[serverIndex].wait <= 0 {
+                    if serverBehindLine || phaseT > 8 { toss(serverIndex) } else { players[serverIndex].wait = 0.05 }          // (he walks out behind the line first)
+                }
             }
             runAI(dt: dt)
         case .rally:
@@ -956,6 +960,8 @@ nonisolated struct VolleySim: Sendable {
             case .serve:
                 tgt = chooseTarget(i)
                 tf = T.flightTime(power: p.stats.power, over: true) + 0.1 - (q == .perfect ? 0.3 : 0) + (q == .early || q == .late ? 0.2 : 0)
+                let back = max(0, abs(c.x) - T.backX), run = abs(tgt.x - c.x)          // (served from behind the line: a longer way, so a longer flight: the ball is as quick as from the old spot)
+                if back > 0, run > back + 0.5 { tf *= run / (run - back) }
             case .spike:
                 tgt = p.plan == .tip ? SIMD2(opp * rng.range(0.5, 0.85), rng.range(-0.8, 0.8)) : chooseTarget(i)
                 tf = p.plan == .tip ? 1.4 : T.spikeTime(power: p.stats.power) * (q == .perfect ? 0.88 : slow) * (combo ? 0.72 : 1)
@@ -1203,7 +1209,7 @@ nonisolated struct VolleySim: Sendable {
         }
         // the wishes stay on the court, then teammates are kept apart: the human on the stick (else the one whose wish is nearer the ball) keeps his spot and the other steps aside,
         // clear of both his wish and his body (a body is ~1.1 wide: they never merge)
-        for i in players.indices { players[i].wantX = clampX(players[i].wantX, team: players[i].team); players[i].wantZ = min(max(players[i].wantZ, -T.zLimit), T.zLimit) }
+        for i in players.indices { players[i].wantX = clampX(players[i].wantX, team: players[i].team, server: i == serverIndex); players[i].wantZ = min(max(players[i].wantZ, -T.zLimit), T.zLimit) }
         for team in 0..<2 where players.count >= 4 && !T.keepApart {          // (the old rule, for the A/B: the wishes alone, and the court's walls could undo it)
             let a = team * 2, b = a + 1
             let wa = SIMD2(players[a].wantX, players[a].wantZ), wb = SIMD2(players[b].wantX, players[b].wantZ)
@@ -1218,7 +1224,7 @@ nonisolated struct VolleySim: Sendable {
                     players[b].wantX += dir.x * push; players[b].wantZ += dir.y * push
                 }
             }
-            players[a].wantX = clampX(players[a].wantX, team: team); players[b].wantX = clampX(players[b].wantX, team: team)
+            players[a].wantX = clampX(players[a].wantX, team: team, server: a == serverIndex); players[b].wantX = clampX(players[b].wantX, team: team, server: b == serverIndex)
             players[a].wantZ = min(max(players[a].wantZ, -T.zLimit), T.zLimit); players[b].wantZ = min(max(players[b].wantZ, -T.zLimit), T.zLimit)
         }
         for team in 0..<2 where players.count >= 4 && T.keepApart {
@@ -1237,9 +1243,10 @@ nonisolated struct VolleySim: Sendable {
         }
     }
 
-    private func clampX(_ x: Float, team: Int) -> Float {
+    private func clampX(_ x: Float, team: Int, server: Bool = false) -> Float {
         let s = Self.side(team)
-        return min(max(x, s < 0 ? -T.halfCourt - 0.2 : T.netMargin), s < 0 ? -T.netMargin : T.halfCourt + 0.2)
+        let lim = server && (phase != .rally || lastHit < 0) ? T.standLimit : T.halfCourt + 0.2          // (room behind the line only for the server, for his serve: everyone else, and the play, keep the old walls)
+        return min(max(x, s < 0 ? -lim : T.netMargin), s < 0 ? -T.netMargin : lim)
     }
 
     /// `w` moved to the nearest point at least `gap` from `centre` that is still on the team's half of the court (it keeps `w` when it is clear already).
@@ -1283,12 +1290,15 @@ nonisolated struct VolleySim: Sendable {
         let homeZ = T.startZ[min(i, 3)]
         let pr = params[team]
         if phase == .serveWait || phase == .intro {
-            if moveToo { p.wantX = (i == serverIndex) ? backX : frontX; p.wantZ = (i == serverIndex) ? 0 : homeZ }
+            if moveToo { p.wantX = (i == serverIndex) ? s * T.serveX : frontX; p.wantZ = (i == serverIndex) ? 0 : homeZ }
             players[i] = p
             return
         }
         guard phase == .rally else {
-            if moveToo, phase != .rally { p.wantX = homeX; p.wantZ = homeZ }
+            if moveToo, phase != .rally {
+                p.wantX = homeX; p.wantZ = homeZ
+                if phase == .pointPause, winner == nil, team == 0, i == server * 2 + serveRot[server] { p.wantX = backX }          // (our next server, when the partner, heads for his line: near it when he gets the ball)
+            }
             players[i] = p
             return
         }

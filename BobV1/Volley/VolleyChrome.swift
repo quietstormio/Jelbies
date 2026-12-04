@@ -119,7 +119,7 @@ struct VolleyChrome: View {
     private var hint: String? {
         let u = volley.ui
         guard volley.live else { return nil }
-        if u.humanServes { return "Your serve. Tap to toss, tap again at the top" }
+        if u.humanServes { return u.serveBehind ? "Your serve. Tap to toss, tap again at the top" : "Your serve. Move behind the line" }
         if u.waitingToServe { return doubleTapHintSeen ? "Their serve" : Self.doubleTapHint }
         return nil
     }
@@ -281,7 +281,7 @@ struct VolleyChrome: View {
             }
             .frame(width: size, height: size)
             .scaleEffect(hitDown ? 0.96 : 1)
-            .opacity(volley.live ? 1 : 0.55)
+            .opacity(!volley.live ? 0.55 : (volley.ui.humanServes && !volley.ui.serveBehind) ? 0.45 : 1)
             .animation(.easeOut(duration: 0.08), value: hitDown)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0)

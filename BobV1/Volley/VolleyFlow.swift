@@ -16,6 +16,8 @@ struct VolleyUI: Equatable {
     var serveTeam = 0
     var waitingToServe = false
     var humanServes = false
+    /// The human server stands behind his back line (the toss is allowed).
+    var serveBehind = false
     var rally = 0
     var airborne = false
     /// The touch counter: 0 empty, 1 filled, 2 filled by a Perfect touch (your side's possession only).
@@ -161,6 +163,7 @@ final class VolleyFlow {
         var u = VolleyUI()
         u.phase = s.phase; u.score = s.score; u.serveTeam = s.server
         u.waitingToServe = s.waitingToServe; u.humanServes = s.waitingToServe && s.servingPlayer == s.controlled
+        u.serveBehind = s.serverBehindLine
         u.rally = s.rallyHits
         u.airborne = s.players.indices.contains(s.controlled) ? !s.players[s.controlled].grounded : false
         u.controlled = s.controlled
