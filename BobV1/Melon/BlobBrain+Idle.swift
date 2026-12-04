@@ -1149,6 +1149,7 @@ extension BlobBrain {
         activity = .playing
         mouthOpen = 0
         idleState.phaseT += dt
+        if kind == .bounce, idleState.steps & SigMoveSound.armedBit != 0 { sigClipTick(.zestyBounce, idleState.phaseT) }          // (Fizzy's own bounce only: zestyBegin armed it)
         let hopGoal: Float = kind != .slide ? -hopTipBack * attentionPitch * amplitude : 0
         pitchBase += max(-1.2 * dt, min(1.2 * dt, hopGoal - pitchBase))
         gait.basePitch = pitchBase

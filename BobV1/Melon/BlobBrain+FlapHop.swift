@@ -66,7 +66,7 @@ extension BlobBrain {
         flapHop.began()
         script = .idle; activity = .playing
         idleState.phase = 1; idleState.phaseT = 0
-        AudioHub.shared.play(.jump, jelly: steerID, x: px, volume: 0.5)
+        if sigClip(.flapHop) == nil { AudioHub.shared.play(.jump, jelly: steerID, x: px, volume: 0.5) }          // (Taro plays its own flutter-hop clip from the tick instead; Pearl and the rest keep this)
         return true
     }
 
@@ -113,6 +113,7 @@ extension BlobBrain {
         mouthOpen = 0
         flapHop.t += dt
         idleState.phaseT += dt
+        sigClipTick(.flapHop, idleState.phaseT)
         let t = flapHop.t
         var k = Self.flapHopSample(hop, t: t)
         // the hover bobs a little
@@ -140,7 +141,7 @@ extension BlobBrain {
         armWalkWant = 0; armDirW = 0; armDirOut = 0
         driveArms(sim, skinner, dt)
         // beats: the plop and the settle wobble
-        if flapHop.kicks == 0, t >= 3.33 { flapHop.kicks = 1; jellyKick = max(jellyKick, 2.4); AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.6) }
+        if flapHop.kicks == 0, t >= 3.33 { flapHop.kicks = 1; jellyKick = max(jellyKick, 2.4); if sigClip(.flapHop) == nil { AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.6) } else { AudioHub.shared.hapticOnly(.squish, volume: 0.6) } }
         if t >= hop.total {
             sim.attractor.strength = 0
             sim.targets = []

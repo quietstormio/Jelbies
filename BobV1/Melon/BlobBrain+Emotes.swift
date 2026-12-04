@@ -257,6 +257,7 @@ extension BlobBrain {
         let total: Float = idleState.kind == .tailWag ? 3.2 : 2.5          // (Pip's slow tail sway runs a little longer: ~5 sways)
         let env = smooth01(t / 0.25) * (1 - smooth01((t - (total - 0.45)) / 0.4))
         sig.active = true; sig.env = env
+        if idleState.kind == .tailWag { sigClipTick(.tailWag, t) }
         // the happy bounce all of them share: squash pulses at 3 Hz and a little sway
         let beat = 0.5 - 0.5 * cosf(2 * .pi * 3 * t)
         squash *= 1 - 0.04 * env * beat * a
@@ -265,7 +266,7 @@ extension BlobBrain {
             face(kind == .bob ? .joyArc : .happy, hold: total); blushBump(hold: 2.4, peak: 0.6)
             emoteHaptic(.flourish)
             switch kind {
-            case .tail: AudioHub.shared.play(.emoteTail, x: px, volume: 1)
+            case .tail: if !(idleState.kind == .tailWag && sigClip(.tailWag) != nil) { AudioHub.shared.play(.emoteTail, x: px, volume: 1) }          // (Pip's plain Tail wag plays its own clip instead)
             case .wings: AudioHub.shared.play(.emoteFlutter, x: px, volume: 1)
             case .daisy: AudioHub.shared.play(.emoteSpin, x: px, volume: 1)
             case .ears: AudioHub.shared.play(.emoteWiggle, x: px, volume: 1)
