@@ -252,6 +252,7 @@ final class TipBookTests: XCTestCase {
         XCTAssertEqual(Set(TipBook.cards.map(\.id)), Set(TipBook.ids))
         XCTAssertEqual(TipBook.allKeys.count, TipBook.cards.count)
         XCTAssertEqual(TipBook.key("feed"), "Jelbies.tip.feed.v1")
+        XCTAssertEqual(TipBook.key("show"), "Jelbies.tip.show.v2")
     }
 
     func testAWipeTakesTheTipFlagsWithTheRestOfTheDomain() {

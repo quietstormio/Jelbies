@@ -48,7 +48,7 @@ final class TipBook {
     /// Seconds between a card going and the next one coming.
     static let gap: TimeInterval = 1.5
 
-    nonisolated static func key(_ id: String) -> String { "Jelbies.tip.\(id).v1" }
+    nonisolated static func key(_ id: String) -> String { id == "show" ? "Jelbies.tip.show.v2" : "Jelbies.tip.\(id).v1" }          // (show: v2 12-04: the owner never saw the Jelly Show card; any stale v1 flag left on a device by an earlier build no longer hides it)
     nonisolated static let ids = ["feed", "clean", "tricks", "book", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
 
