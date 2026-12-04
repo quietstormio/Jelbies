@@ -47,8 +47,8 @@ struct SpeciesInfo {
     /// Capture aid (simulator / dev builds only, `-SpringAllSpecials 1`): every look that could be sold is a Spring page, so the held-back species' moves can be filmed from the Special Moves tab.
     static let captureAll: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SpringAllSpecials") != 0
     static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : storeSpecials.union([JellyRoster.tigerID]) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
-    /// Every look that could be sold, in page order; `special` is this list cut to `launchSpecials`.
-    static var allSpecialCandidates: [Int] { [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.tigerID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs + (captureAll || TestAllSpecies.enabled ? [JellyRoster.berryID] : []) }
+    /// Every look that could be sold, in page order (the tab-grouped `springLayout`, minus the four starters); `special` is this list cut to `launchSpecials`.
+    static var allSpecialCandidates: [Int] { springLayout.map(\.id).filter { $0 >= JellyRoster.characterCount && ($0 != JellyRoster.berryID || captureAll || TestAllSpecies.enabled) } }          // (SpringTabs.springLayout order: grouped by tab)
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
     static var special: [Int] {
         #if targetEnvironment(simulator)

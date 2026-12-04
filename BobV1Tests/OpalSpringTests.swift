@@ -58,8 +58,8 @@ final class OpalSpringTests: XCTestCase {
 
     func testOpalIsOnTheSpringListWithTheSpecialsPriceAndRules() {
         XCTAssertEqual(opal, 12)
-        XCTAssertEqual(SpeciesInfo.special, [4, 5, 6, 7, 12, 13, 19, 10, 18], "the launch eight plus Tiger (coins only), in page order")
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page after Panda")
+        XCTAssertEqual(SpeciesInfo.special, [4, 6, 7, 13, 10, 5, 18, 12, 19], "the launch eight plus Tiger (coins only), in page order (grouped by Spring tab: Animals, Metals, Gradients)")
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page in the Gradients group")
         XCTAssertTrue(SpeciesInfo.of(opal).isSpecial)
         XCTAssertEqual(SpeciesInfo.of(opal).name, "Opal")
         // never a starter / free first gift

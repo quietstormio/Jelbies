@@ -1,6 +1,7 @@
 //
 //  SpringTabsTests.swift
-//  The Spring's New / Originals / Specials / Seasons tabs: every one of the 27 is in exactly one tab with the test flag on; the release state (flag off) hides what is empty.
+//  The Spring's Originals / Animals / Metals / Gradients tabs: every one of the 27 is in exactly one tab with the exact membership below, the page list is grouped by tab
+//  (no bouncing), and the release state (flag off) hides what is empty.
 //
 
 import XCTest
@@ -11,44 +12,70 @@ final class SpringTabsTests: XCTestCase {
     override func setUp() { saved = TestAllSpecies.enabled }
     override func tearDown() { TestAllSpecies.enabled = saved }
 
-    func testFlagOnEveryOf27IsInExactlyOneTab() {
+    private static let expected: [SpringTab: [Int]] = [
+        .originals: [0, 1, 3, 2, 8],
+        .animals: [4, 6, 7, 13, 14, 15],
+        .metals: [10, 11, 26, 5, 17, 23, 24, 25, 18],
+        .gradients: [12, 16, 19, 20, 22, 21, 9],
+    ]
+
+    func testTitlesAndOrder() {
+        XCTAssertEqual(SpringTab.allCases.map(\.title), ["Originals", "Animals", "Metals", "Gradients"])
+    }
+
+    func testTableIsTotalWithExactlyOneTabPerSpecies() {
+        XCTAssertEqual(SpeciesInfo.springLayout.count, JellyRoster.knownCount)
+        XCTAssertEqual(Set(SpeciesInfo.springLayout.map(\.id)), Set(0..<JellyRoster.knownCount), "no id twice, none missing")
+        for s in 0..<JellyRoster.knownCount { XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.id == s }.count, 1, "species \(s)") }
+    }
+
+    func testExactMembershipInPageOrder() {
+        for t in SpringTab.allCases {
+            XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == t }.map(\.id), Self.expected[t], "\(t.title)")
+            for id in Self.expected[t]! { XCTAssertEqual(SpeciesInfo.springTab(of: id), t, "species \(id)") }
+        }
+        XCTAssertEqual(Self.expected.values.map(\.count).reduce(0, +), 27)
+        XCTAssertEqual(SpeciesInfo.of(4).name, "Teddy"); XCTAssertEqual(SpeciesInfo.of(21).name, "Fizzy Pop"); XCTAssertEqual(SpeciesInfo.of(26).name, "Penny")
+    }
+
+    private func checkGrouped(_ pages: [Int], file: StaticString = #filePath, line: UInt = #line) {
+        let tabIdx = pages.map { SpeciesInfo.springTab(of: $0).rawValue }
+        XCTAssertEqual(tabIdx, tabIdx.sorted(), "tab index never decreases along the pages (no bouncing)", file: file, line: line)
+        XCTAssertEqual(Array(pages.prefix(4)), SpeciesInfo.order, "starters first in the existing order", file: file, line: line)
+        XCTAssertEqual(Set(pages).count, pages.count, "no duplicates", file: file, line: line)
+        let tabs = SpeciesInfo.springTabs(pages: pages)
+        XCTAssertEqual(tabs.map(\.tab), SpringTab.allCases.filter { t in pages.contains { SpeciesInfo.springTab(of: $0) == t } }, "empty tabs are hidden", file: file, line: line)
+        XCTAssertEqual(tabs.flatMap(\.pages), Array(pages.indices), "each tab's page indices are contiguous and in order", file: file, line: line)
+        for t in tabs { XCTAssertEqual(t.pages.map { pages[$0] }, (Self.expected[t.tab] ?? []).filter { pages.contains($0) }, t.tab.title, file: file, line: line) }
+    }
+
+    func testEverySpeciesOnOfferIsGroupedAndAllFourTabsShow() {
         TestAllSpecies.enabled = true
         let pages = SpeciesInfo.pages(includingSpecial: true)
         XCTAssertEqual(pages.count, JellyRoster.knownCount)
-        let tabs = SpeciesInfo.springTabs(pages: pages)
-        XCTAssertEqual(tabs.map(\.tab), SpringTab.allCases, "all four tabs have something with everything on offer")
-        var seen: [Int: Int] = [:]
-        for t in tabs { for i in t.pages { seen[pages[i], default: 0] += 1; XCTAssertEqual(SpeciesInfo.springTab(of: pages[i]), t.tab) } }
-        for s in 0..<JellyRoster.knownCount { XCTAssertEqual(seen[s], 1, "species \(s) must sit in exactly one tab") }
-        for t in tabs { XCTAssertLessThanOrEqual(t.pages.count, 16, "\(t.tab.title) is a short row, not the 27 grid") }
+        XCTAssertEqual(Set(pages), Set(0..<JellyRoster.knownCount))
+        checkGrouped(pages)
+        XCTAssertEqual(SpeciesInfo.springTabs(pages: pages).map(\.tab), SpringTab.allCases)
+        XCTAssertEqual(pages, SpeciesInfo.springLayout.map(\.id), "the page list is the table order")
+        for t in SpeciesInfo.springTabs(pages: pages) { XCTAssertLessThanOrEqual(t.pages.count, 9, "\(t.tab.title) fits one row of 9 dots") }
     }
 
-    func testTabMeaning() {
-        XCTAssertEqual(Set((0..<4).map { SpeciesInfo.springTab(of: $0) }), [.originals])
-        for s in SpeciesInfo.launchSpecialSet where !SpeciesInfo.newlyReleased.contains(s) { XCTAssertEqual(SpeciesInfo.springTab(of: s), .specials) }
-        for s in SpeciesInfo.newlyReleased { XCTAssertEqual(SpeciesInfo.springTab(of: s), .new) }
-        XCTAssertEqual(SpeciesInfo.springTab(of: JellyRoster.cocoaID), .seasons)
-        XCTAssertEqual(SpeciesInfo.springTab(of: JellyRoster.berryID), .seasons)
-    }
-
-    func testReleaseStateHidesSeasonsAndShowsTheRest() {
+    func testLaunchListIsGroupedAndHidesNothingItNeeds() {
         TestAllSpecies.enabled = false
-        let tabs = SpeciesInfo.springTabs(pages: SpeciesInfo.pages(includingSpecial: true))
-        XCTAssertFalse(tabs.contains { $0.tab == .seasons })
-        XCTAssertEqual(tabs.map(\.tab), [.new, .originals, .specials])
-        let all = tabs.flatMap { $0.pages }
-        XCTAssertEqual(Set(all).count, all.count)
-        XCTAssertEqual(all.count, SpeciesInfo.pages(includingSpecial: true).count)
+        let pages = SpeciesInfo.pages(includingSpecial: true)
+        XCTAssertEqual(pages, [0, 1, 3, 2, 4, 6, 7, 13, 10, 5, 18, 12, 19])
+        checkGrouped(pages)
+        XCTAssertEqual(SpeciesInfo.springTabs(pages: pages).map(\.tab), SpringTab.allCases)
     }
 
-    func testReleasingAHeldBackLookMakesSeasonsAppearWithoutAnEmptyTab() {
-        // A page list with Cocoa released: Seasons shows with just that one.
+    func testAHeldBackLookAloneShowsOnlyItsTabAndEmptyTabsAreHidden() {
         let tabs = SpeciesInfo.springTabs(pages: SpeciesInfo.order + [JellyRoster.cocoaID])
-        XCTAssertEqual(tabs.map(\.tab), [.originals, .seasons])
+        XCTAssertEqual(tabs.map(\.tab), [.originals, .animals])
     }
 
     func testWelcomePickHasNoTabsJustFourStarters() {
         let first = SpeciesInfo.pages(includingSpecial: false)
+        XCTAssertEqual(first, [0, 1, 3, 2])
         XCTAssertEqual(first, SpeciesInfo.order)
         XCTAssertEqual(SpeciesInfo.springTabs(pages: first).map(\.tab), [.originals])          // (one tab: the strip is not drawn; mode .first never draws it either)
     }
