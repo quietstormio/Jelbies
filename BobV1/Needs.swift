@@ -116,6 +116,14 @@ final class BlobNeeds {
         if persists { save() }
     }
 
+    /// Flow-neutral meal credit: `pieces` of the `remaining` pieces this diner is still to eat close that share of the gap to 1, so a whole meal from any level ends at exactly 100% on its LAST piece (and a Call mid-meal keeps the share eaten). The level never jumps early, so no tier / bubble / refuse check mid-meal sees a different need.
+    func fill(_ k: NeedKind, pieces: Int, remaining: Int) {
+        guard pieces > 0 else { return }
+        let share = pieces >= remaining ? Float(1) : Float(pieces) / Float(max(remaining, 1))
+        let amount = max(0, 1 - level(k)) * share
+        if amount > 0 { gain(k, amount) }
+    }
+
     /// A bite or sip adds `amount` (clamped to 1); the meal pays per piece eaten.
     func gain(_ k: NeedKind, _ amount: Float) {
         raw[k.rawValue] += amount

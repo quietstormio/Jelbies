@@ -228,14 +228,14 @@ final class CafeTests: XCTestCase {
     func testFoodForEveryoneRaisesHungerAndLosesNothing() {
         let (_, b, a) = trip(CafeOrder(forTable: .pancakes), label: "food")
         for i in 0..<3 {
-            XCTAssertGreaterThanOrEqual(a[i][0], min(1, b[i][0] + 3 * MealAppetite.gainPerPiece) - 0.001, "as much as a home meal of 3 pieces")
-            XCTAssertGreaterThanOrEqual(a[i][1], b[i][1] - 0.0001, "thirst did not drop")
+            XCTAssertGreaterThanOrEqual(a[i][0], 0.97, "a café meal fills hunger like a home meal (was \(b[i][0]))")
+            XCTAssertGreaterThanOrEqual(a[i][1], 0.97, "and the table's cup fills thirst: home is not thirsty (was \(b[i][1]))")
         }
     }
     func testDrinkForEveryoneRaisesThirstLikeHome() {
         let (_, b, a) = trip(CafeOrder(forTable: .juice), label: "drink")
         for i in 0..<3 {
-            XCTAssertGreaterThanOrEqual(a[i][1], min(1, b[i][1] + 3 * MealAppetite.gainPerPiece) - 0.001, "thirst rose like a home drink")
+            XCTAssertGreaterThanOrEqual(a[i][1], 0.97, "a café drink fills thirst like a home drink (was \(b[i][1]))")
             XCTAssertGreaterThanOrEqual(a[i][0], b[i][0] - 0.0001, "hunger did not drop")
         }
     }

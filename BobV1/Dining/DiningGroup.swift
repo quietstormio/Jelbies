@@ -537,6 +537,12 @@ final class DiningGroup {
         }
     }
 
+    /// Pieces the diner with roster id `id` is still to eat of this sitting (the planned pieces minus what is paid), for the flow-neutral need credit; read just BEFORE `pay`.
+    func piecesLeft(id: Int) -> Int {
+        guard let i = memberIDs.firstIndex(of: id), piecesFor.indices.contains(i), paid.indices.contains(i) else { return 1 }
+        return max(piecesFor[i] - paid[i], 1)
+    }
+
     private var trayOut: Bool { dining.phase == .popping || dining.phase == .present }
     private func isIdle(_ b: BlobBrain) -> Bool { !b.mealWaking && (b.activity == .idle || b.activity == .lookingAround || b.activity == .steppingInPlace) }
     /// He is at (or behind) his place's line and close to his approach point.
