@@ -478,7 +478,19 @@ final class VoiceCoordinator {
         liveWatch?.cancel(); micLive = false
     }
 
-    func enqueue(_ r: VoiceReaction, _ kind: VoiceFeedback.Kind?, ids: [Int] = [], target: VoiceTarget = .selected) { queue.append((r, kind, ids, target)) }
+    func enqueue(_ r: VoiceReaction, _ kind: VoiceFeedback.Kind?, ids: [Int] = [], target: VoiceTarget = .selected) {
+        queue.append((r, kind, ids, target))
+        if typedPending != 0 {          // the command typed in the trick book has its answer: nothing matched (shrug / "?" / a trick he does not have), or it ran
+            switch r { case .ignore, .puzzled, .dontKnow: resolveTyped(ran: false); default: resolveTyped(ran: true) }
+        }
+    }
+
+    /// What the trick book's "Type a command" box learns about its last send (`id` counts the sends): `ran` false = nothing matched.
+    struct TypedResult: Equatable { let id: Int; let ran: Bool }
+    private(set) var typedResult: TypedResult?
+    @ObservationIgnored private var typedSeq = 0
+    @ObservationIgnored private var typedPending = 0
+    private func resolveTyped(ran: Bool) { typedResult = TypedResult(id: typedPending, ran: ran); typedPending = 0 }
 
     /// The HUD's understood line ("Pip: go to sleep"; `ok` false = why it could not be done).
     func showUnderstood(_ text: String, ok: Bool) {
@@ -707,7 +719,9 @@ final class VoiceCoordinator {
         session = training.newSession()
         subjectAtOpen = subjectID
         runningAtOpen = brainRef.map { subjectBrain($0) }.flatMap(Self.running)
+        typedSeq += 1; typedPending = typedSeq
         process(text)
+        if typedPending != 0, intentTask == nil { resolveTyped(ran: true) }          // handled in the room (a learned word) with no reaction of its own
     }
 
     /// Debug / capture: a listen that "hears" `words` after `hold` seconds.

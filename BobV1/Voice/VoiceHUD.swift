@@ -183,6 +183,11 @@ struct VoiceTrickBook: View {
     var close: () -> Void
     @State private var drafts: [Int: String] = [:]
     @State private var typedWord = ""
+    private enum Field: Hashable { case typed, nick(Int) }
+    @FocusState private var focus: Field?
+    @State private var sentLine: (text: String, ran: Bool)?
+    @State private var awaitingResult = false
+    @State private var sentTask: Task<Void, Never>?
 
     static func symbol(_ t: VoiceTrick) -> String {
         let s: String
@@ -196,84 +201,155 @@ struct VoiceTrickBook: View {
         }
         return UIImage(systemName: s) != nil ? s : "star.fill"
     }
-    private var typedSection: some View {
-        HStack(spacing: 8) {
-            TextField("Type a command, like sit or spin", text: $typedWord, prompt: Text("Type a command, like sit or spin").foregroundStyle(FocusStyle.brown.opacity(0.6)))
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .playFont(15, .medium)
-                .foregroundStyle(FocusStyle.brown).tint(SK.pinkStrong)          // explicit inks: the cream field never turns white-on-cream in Dark Mode
-                .padding(.horizontal, 12).frame(minHeight: 44)
-                .background(Capsule().fill(FocusStyle.cream))
-                .submitLabel(.send).onSubmit { sendTyped() }
-                .accessibilityIdentifier("voice-typed-field")
-            Button { sendTyped() } label: {
-                Image(systemName: "paperplane.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(Circle().fill(SK.pinkStrong))
-            }
-            .buttonStyle(.plain).disabled(VoiceMatcher.normalise(typedWord).isEmpty)
-            .accessibilityIdentifier("voice-typed-send").accessibilityLabel("Send this command")
+
+    // MARK: layout tokens (the app-wide spacing set)
+    private static let margin: CGFloat = 16, pad: CGFloat = 16, sectionGap: CGFloat = 24, headGap: CGFloat = 12, rowGap: CGFloat = 12, tight: CGFloat = 8
+    private static let radius: CGFloat = 24, chipH: CGFloat = 36, fieldH: CGFloat = 44, tap: CGFloat = 44
+    private static let ok = Color(red: 0.36, green: 0.68, blue: 0.45)
+
+    private func card<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        c().padding(Self.pad).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Self.radius, style: .continuous).fill(Color.white.opacity(0.75)))
+    }
+    /// A small caps label (like the Profile's "Housemates") with an optional one-line helper under it.
+    private func sectionHeader(_ title: String, _ helper: String? = nil, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(SK.font(11, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase).lineLimit(1)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier(id)
+            if let helper { Text(helper).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85)).fixedSize(horizontal: false, vertical: true) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.75)))
+        .padding(.horizontal, 4)
+    }
+    private func field(_ title: String, text: Binding<String>, focus f: Field, submit: SubmitLabel, id: String, onSubmit: @escaping () -> Void) -> some View {
+        TextField(title, text: text, prompt: Text(title).foregroundStyle(FocusStyle.brown.opacity(0.6)))
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            .font(.system(size: 15, weight: .medium, design: .rounded))
+            .foregroundStyle(FocusStyle.brown).tint(SK.pinkStrong)          // explicit inks: the cream field never turns white-on-cream in Dark Mode
+            .focused($focus, equals: f)
+            .padding(.horizontal, 16).frame(minHeight: Self.fieldH)
+            .background(Capsule().fill(FocusStyle.cream))
+            .submitLabel(submit).onSubmit(onSubmit)
+            .accessibilityIdentifier(id)
+    }
+
+    private var typedSection: some View {
+        VStack(alignment: .leading, spacing: Self.headGap) {
+            sectionHeader("Type a command", "Type what you'd say. It works like the mic.", id: "voice-typed-header")
+            card {
+                VStack(alignment: .leading, spacing: Self.tight) {
+                    HStack(spacing: Self.tight) {
+                        field("Type a command, like sit or spin", text: $typedWord, focus: .typed, submit: .send, id: "voice-typed-field") { sendTyped() }
+                        Button { sendTyped() } label: {
+                            Image(systemName: "paperplane.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: Self.tap, height: Self.tap).background(Circle().fill(SK.pinkStrong))
+                        }
+                        .buttonStyle(.plain).disabled(VoiceMatcher.normalise(typedWord).isEmpty).opacity(VoiceMatcher.normalise(typedWord).isEmpty ? 0.5 : 1)
+                        .accessibilityIdentifier("voice-typed-send").accessibilityLabel("Send this command")
+                    }
+                    Text(sentLine?.text ?? " ")          // (always there, so the card never jumps)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(sentLine?.ran == false ? FocusStyle.brown : Self.ok)
+                        .opacity(sentLine == nil ? 0 : 1).padding(.horizontal, 8)
+                        .accessibilityIdentifier("voice-typed-result").accessibilityHidden(sentLine == nil)
+                }
+            }
+            .id("typed")
+        }
     }
     private func sendTyped() {
         let w = typedWord
-        typedWord = ""
+        guard !VoiceMatcher.normalise(w).isEmpty else { return }
+        typedWord = ""; focus = nil          // the box empties and the keyboard goes: nothing left covering the list
+        awaitingResult = true; sentTask?.cancel()
         voice.typed(w)          // the same path a spoken command takes
+        sentTask = Task { @MainActor in          // no answer at all (he was busy): the line stays quiet
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if !Task.isCancelled { awaitingResult = false }
+        }
+    }
+    private func showSent(_ r: VoiceCoordinator.TypedResult) {
+        guard awaitingResult else { return }
+        awaitingResult = false; sentTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { sentLine = (r.ran ? "Sent!" : "No trick called that. Try one below.", r.ran) }
+        sentTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { sentLine = nil } }
+        }
     }
 
     var body: some View {
         let tr = voice.book          // (W2: the book of the Jelly the teaching is about: the close-up's Jelly)
         let subject = voice.subjectID
         let who = tr.names.displayName(subject)
-        return VStack(alignment: .leading, spacing: 10) {
+        let nameIDs = voice.care?.focus.isActive == true ? [subject] : voice.presentIDs
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("\(who)'s tricks")
                     .font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
                 Spacer()
                 Button { close() } label: {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(FocusStyle.brown)
-                        .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.75)))
+                        .frame(width: Self.tap, height: Self.tap).background(Circle().fill(Color.white.opacity(0.75)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("voice-book-close").accessibilityLabel("Close tricks")
             }
-            .padding(.leading, 6)
-            ScrollView {
-                VStack(spacing: 10) {
-                    smartVoiceRow
-                    ForEach(voice.care?.focus.isActive == true ? [subject] : voice.presentIDs, id: \.self) { nameRow(tr, id: $0) }
-                    typedSection
-                    ForEach(VoiceTrick.allCases.filter { tr.knows($0) }, id: \.rawValue) { t in trickRow(t, tr) }
+            .padding(.horizontal, Self.margin).padding(.top, Self.tight).padding(.bottom, Self.tight)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Self.sectionGap) {
+                        VStack(spacing: Self.rowGap) { ForEach(nameIDs, id: \.self) { nameRow(tr, id: $0).id("name-\($0)") } }
+                        typedSection
+                        VStack(alignment: .leading, spacing: Self.headGap) {
+                            sectionHeader("Tricks", "Tap one to see it, or say the word.", id: "voice-tricks-header")
+                            VStack(spacing: Self.rowGap) { ForEach(VoiceTrick.allCases.filter { tr.knows($0) }, id: \.rawValue) { t in trickRow(t, tr) } }
+                        }
+                        smartVoiceRow
+                    }
+                    .padding(.horizontal, Self.margin).padding(.top, Self.tight).padding(.bottom, Self.sectionGap)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded { focus = nil })          // a tap outside a field puts the keyboard away
                 }
-                .padding(.bottom, 6)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .scrollClipDisabled(false)
+                .onChange(of: focus) { _, f in          // the focused field scrolls clear of the keyboard
+                    guard let f else { return }
+                    let target: String
+                    switch f { case .typed: target = "typed"; case .nick(let id): target = "name-\(id)" }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(target, anchor: .center) }
+                    }
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .padding(16)
         .background(FocusStyle.cream.ignoresSafeArea())
         .accessibilityIdentifier("voice-trickbook")
         .accessibilityValue("\(subject)")
+        .onChange(of: voice.typedResult) { _, r in if let r { showSent(r) } }
+        .tipScreen("book", delay: 0.6)          // the first-time tip: the first time the book opens (book button or the mic's fallback)
     }
 
     /// Settings: "Smart voice: On (Apple Intelligence)" when the phone understands free phrasing on device, else "Basic" (the rule parser), with why.
     private var smartVoiceRow: some View {
         let state = voice.ai.router.state
         let on = voice.ai.router.smartVoiceOn
-        return HStack(spacing: 10) {
-            Image(systemName: on ? "sparkles" : "waveform").font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(on ? FocusStyle.pink : FocusStyle.brown).frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Smart voice: \(on ? "On (Apple Intelligence)" : "Basic")")
-                    .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
-                Text(on ? state.detail : state.detail)
-                    .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
+        return card {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "sparkles" : "waveform").font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(on ? FocusStyle.pink : FocusStyle.brown).frame(width: 30)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Smart voice: \(on ? "On (Apple Intelligence)" : "Basic")")
+                        .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
+                    Text(state.detail)
+                        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer()
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.75)))
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("smart-voice")
         .accessibilityLabel("Smart voice: \(on ? "On, Apple Intelligence" : "Basic")")
@@ -283,64 +359,55 @@ struct VoiceTrickBook: View {
     private func nameRow(_ tr: VoiceTraining, id: Int) -> some View {
         let name = tr.names.displayName(id)
         let nicks = tr.names.nicknames(for: id)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "heart.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(SK.pinkStrong)
-                    .frame(width: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Name: \(name)").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
-                    Text("\(name) knows it")
-                        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85))
+        return card {
+            VStack(alignment: .leading, spacing: Self.rowGap) {
+                HStack(spacing: 12) {
+                    Image(systemName: "heart.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(SK.pinkStrong).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Name: \(name)").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
+                        Text("\(name) knows it").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Self.ok)
                 }
-                Spacer()
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Color(red: 0.36, green: 0.68, blue: 0.45))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityIdentifier("voice-name")
-            .accessibilityLabel("Name: \(name). \(name) knows it")
-            if !nicks.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(nicks, id: \.self) { n in
-                            Button { tr.names.removeNickname(n, for: id) } label: {
-                                HStack(spacing: 4) {
-                                    Text(n).jFont(13, .semibold)
-                                    Image(systemName: "xmark.circle.fill").font(.system(size: 12))
+                .accessibilityElement(children: .ignore)
+                .accessibilityIdentifier("voice-name")
+                .accessibilityLabel("Name: \(name). \(name) knows it")
+                if !nicks.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Self.tight) {
+                            ForEach(nicks, id: \.self) { n in
+                                Button { tr.names.removeNickname(n, for: id) } label: {
+                                    HStack(spacing: 4) {
+                                        Text(n).font(.system(size: 13, weight: .semibold, design: .rounded))
+                                        Image(systemName: "xmark.circle.fill").font(.system(size: 12))
+                                    }
+                                    .foregroundStyle(FocusStyle.brown)
+                                    .padding(.horizontal, 16).frame(minHeight: Self.chipH)
+                                    .background(Capsule().fill(FocusStyle.cream))
+                                    .padding(.vertical, 4).contentShape(Rectangle())          // (a 44 pt touch box around the 36 pt chip)
                                 }
-                                .foregroundStyle(FocusStyle.brown)
-                                .padding(.horizontal, 12).frame(minHeight: 44)
-                                .background(Capsule().fill(FocusStyle.cream))
-                                .contentShape(Capsule())
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("voice-nickname-\(n)").accessibilityLabel("Nickname \(n). Remove")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("voice-nickname-\(n)").accessibilityLabel("Nickname \(n). Remove")
                         }
                     }
                 }
-            }
-            HStack(spacing: 8) {
-                TextField("Add nickname", text: Binding(get: { drafts[id] ?? "" }, set: { drafts[id] = $0 }),
-                          prompt: Text("Add nickname").foregroundStyle(FocusStyle.brown.opacity(0.6)))
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .jFont(14, .medium)
-                    .foregroundStyle(FocusStyle.brown).tint(SK.pinkStrong)
-                    .padding(.horizontal, 10).frame(minHeight: 44)
-                    .background(Capsule().fill(FocusStyle.cream))
-                    .submitLabel(.done).onSubmit { addDraft(tr, id) }
-                    .accessibilityIdentifier("voice-nickname-field")
-                Button { addDraft(tr, id) } label: {
-                    Image(systemName: "plus.circle.fill").font(.system(size: 24)).foregroundStyle(SK.pinkStrong)
+                HStack(spacing: Self.tight) {
+                    field("Add nickname", text: Binding(get: { drafts[id] ?? "" }, set: { drafts[id] = $0 }), focus: .nick(id), submit: .done, id: "voice-nickname-field") { addDraft(tr, id) }
+                    Button { addDraft(tr, id) } label: {
+                        Image(systemName: "plus.circle.fill").font(.system(size: 28)).foregroundStyle(SK.pinkStrong)
+                            .frame(width: Self.tap, height: Self.tap)
+                    }
+                    .buttonStyle(.plain).disabled(VoiceMatcher.normalise(drafts[id] ?? "").isEmpty).opacity(VoiceMatcher.normalise(drafts[id] ?? "").isEmpty ? 0.5 : 1)
+                    .accessibilityIdentifier("voice-nickname-add").accessibilityLabel("Add nickname")
                 }
-                .buttonStyle(.plain).disabled(VoiceMatcher.normalise(drafts[id] ?? "").isEmpty)
-                .accessibilityIdentifier("voice-nickname-add").accessibilityLabel("Add nickname")
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.75)))
     }
 
     private func addDraft(_ tr: VoiceTraining, _ id: Int) {
-        if tr.names.addNickname(drafts[id] ?? "", for: id) { drafts[id] = "" }
+        if tr.names.addNickname(drafts[id] ?? "", for: id) { drafts[id] = ""; focus = nil }
     }
 
     private func trickRow(_ t: VoiceTrick, _ tr: VoiceTraining) -> some View {
@@ -353,10 +420,10 @@ struct VoiceTrickBook: View {
             voice.show(t)          // he does it now
             close()
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: Self.symbol(t)).font(.system(size: 18, weight: .semibold)).foregroundStyle(FocusStyle.brown)
                     .frame(width: 30)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(t.title).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
                     HStack(spacing: 8) {
                         if t != .come {
@@ -367,14 +434,14 @@ struct VoiceTrickBook: View {
                         if let scope { Text(scope == .everyone ? "Everyone" : "\(who)'s own").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.8)) }
                     }
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 Text("\u{201C}\(word)\u{201D}")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(FocusStyle.brown)
-                    .padding(.horizontal, 9).padding(.vertical, 2)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(FocusStyle.brown).lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 12).frame(minHeight: 28)
                     .background(Capsule().fill(FocusStyle.brown.opacity(0.12)))
             }
-            .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.75)))
+            .padding(.horizontal, Self.pad).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: Self.tap)
+            .background(RoundedRectangle(cornerRadius: Self.radius, style: .continuous).fill(Color.white.opacity(0.75)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -383,6 +450,7 @@ struct VoiceTrickBook: View {
         .accessibilityHint("\(who) does it now.")
     }
 }
+
 
 /// The mic's input and accessibility (hold, or tap-to-talk; VoiceOver / Switch Control activate; Space on a keyboard).
 private struct MicInput: ViewModifier {
