@@ -347,7 +347,7 @@ def heart_gloss(**k):
 HB_RED = hx('#E21F45'); HB_HI = hx('#FF6A84'); HB_BAND = hx('#FF8FB0'); HB_SPRING = hx('#F3B9CC')
 def heart_boppers(**k):
     reset()
-    pts = headband_curve(zoff=-0.030, y_start=0.985, off=0.034)
+    pts = headband_curve(zoff=-0.030, y_start=0.985, off=0.018)
     path = pts[:11] + pts[11:][::-1]
     tube_curve('band', path, 0.0125, 6, lambda p, n: mix(deep(HB_BAND, 0.14), mix(HB_BAND, hx('#FFD4E2'), 0.8), 0.4 + 0.5 * n[1]), cap=True, flat=1.0)
     for s in (-1, 1):
@@ -454,7 +454,7 @@ def bucket_navy(main=hx('#2C3C60'), **k):
     return dict(anchor='head_top', slot='head', tags=['cool', 'cute'], price=55, title='Navy bucket hat', batch=5, fit_shift=round(sh, 4),
                 desc='Navy bucket hat: a soft crown with a slightly lighter band, a wide down-sloping brim with a rolled edge and three rows of white top-stitching, and two metal side eyelets. Lowest brim edge ~1.0, above the brows.')
 
-# ---------- C2. DC SNAPBACK (worn backwards: the front panel faces the back of the head)
+# ---------- C2. DC SNAPBACK (worn FORWARDS since pack-fit-r1: brim and the DC front panel face the front of the head; it was authored backwards)
 def snapback_dc(**k):
     reset(); segs = 24
     NAVY_ = hx('#222B47'); NAVY_HI = hx('#34406A'); RED_ = hx('#C8283C'); WHITE_ = hx('#F6F2E8'); STRAP = hx('#C9CED8')
@@ -475,7 +475,7 @@ def snapback_dc(**k):
     shell('crown', segs, y0, rows, col)
     ico_part('button', (0, TOP + 0.040, 0), (0.034, 0.026, 0.034), RED_, sub=2)
     # flat curved brim (stiff), navy top, red underside
-    yb = 1.088; droop = 0.075; A = 0.285; D = 0.215; d0 = 0.080
+    yb = 1.088; droop = 0.17; A = 0.285; D = 0.215; d0 = 0.080
     prof = [(0.0, 0.012), (0.5, 0.013), (0.88, 0.012), (1.0, 0.007), (1.0, -0.007), (0.88, -0.012), (0.5, -0.013), (0.0, -0.012)]
     ac = float(B.halfWidth((yb - B.lift) / B.bodyH)); cc = float(B.halfDepth((yb - B.lift) / B.bodyH))
     def vp(i, j):
@@ -485,7 +485,7 @@ def snapback_dc(**k):
         return np.array([x, yb + h - math.sin(droop) * dd - 0.55 * x * x, zf + math.cos(droop) * dd])
     grid_surface('visor', vp, 20, len(prof), lambda p, n: _shade(NAVY_, n, 0.08, 0.14) if n[1] > -0.5 else deep(RED_, 0.10), hint=lambda p: (p - np.array([0, yb - 0.02, 0.5])))
     # front panel "DC": chunky raised block letters swept along the panel surface (white on a red outline), wrapped round the head
-    yc = 1.178; R_ = 0.34
+    yc = 1.215; R_ = 0.34
     def surf(px, py, off):
         ph = math.pi / 2 - px / R_
         e = B.egg_point(yc + py, ph); return e + egg_n(e) * off
@@ -512,17 +512,16 @@ def snapback_dc(**k):
     slab_part('patch', patch, 0.008, RED_, lambda px, py, pz: tuple(cc_ + xx * px + yy * py + nn2 * pz), cuts=0, sharp=40)
     ob = [(-0.022, -0.072), (0.022, -0.072), (0.016, -0.060), (0.011, 0.045), (0.0, 0.080), (-0.011, 0.045), (-0.016, -0.060)]
     slab_part('obelisk', ob, 0.012, WHITE_, lambda px, py, pz: tuple(cc_ + xx * px + yy * py + nn2 * (pz + 0.008)), cuts=0, sharp=35)
-    # snap strap across the BACK panel (ends up at the front of the head, worn backwards): a band with a tab and a snap button
+    # snap strap across the BACK panel (the back of the head): a band with a tab and a snap button
     pts = []
     for ph in np.linspace(-math.pi / 2 - 0.55, -math.pi / 2 + 0.55, 9):
         e = B.egg_point(y0(ph) + 0.085, ph); pts.append(e + egg_n(e) * 0.053)
     tube_curve('strap', pts, 0.015, 5, lambda p, n: _shade(STRAP, n, 0.12, 0.10), cap=True, flat=0.55)
     e = B.egg_point(y0(-math.pi / 2) + 0.085, -math.pi / 2); nb = egg_n(e)
     ico_part('snap', tuple(e + nb * 0.066), (0.016, 0.016, 0.010), RED_, sub=1, rot=basis_to(nb).tolist())
-    post_transform(np.array(rot_y(math.pi)), pivot=(0, TOP, 0))
     sh = autofit(0.004, 0.002, (0, 1, 0), skip=('visor',))
     return dict(anchor='head_top', slot='head', tags=['cool', 'sporty'], price=65, title='DC snapback', batch=5, fit_shift=round(sh, 4),
-                desc='Structured navy six-panel snapback worn BACKWARDS: red button, a stiff curved brim (red underside) at the back of the head, and the front panel facing the back with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the panel that ends up over the forehead. Generic block letters only, no team logo.')
+                desc='Structured navy six-panel snapback worn FORWARDS: red button, a stiff curved brim (red underside) over the brow, and the front panel with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the back panel. Generic block letters only, no team logo.')
 
 def _crown(name, yh, ytop, k_top, rr, colfn, domed=False, segs=26):
     """A rigid crown on a lathe: an ellipse that matches the head at the hem (head half-width + 0.05) rising to ytop (flat top with a rounded corner, or a dome)."""
@@ -725,7 +724,7 @@ def _cap_core(crown_col, btn_col, top_col, under_col, segs=26, yaw_brim=0.0):
         return crown_col(p, n, ph, (d < 1.6 or d > 58.4))
     shell('crown', segs, y0, rows, col)
     ico_part('button', (0, TOP + 0.040, 0), (0.034, 0.026, 0.034), btn_col, sub=2)
-    yb = 1.088; droop = 0.075; A = 0.285; D = 0.215; d0 = 0.080
+    yb = 1.088; droop = 0.17; A = 0.285; D = 0.215; d0 = 0.080
     prof = [(0.0, 0.012), (0.5, 0.013), (0.88, 0.012), (1.0, 0.007), (1.0, -0.007), (0.88, -0.012), (0.5, -0.013), (0.0, -0.012)]
     ac = float(B.halfWidth((yb - B.lift) / B.bodyH)); cc = float(B.halfDepth((yb - B.lift) / B.bodyH))
     def vp(i, j):
@@ -736,7 +735,7 @@ def _cap_core(crown_col, btn_col, top_col, under_col, segs=26, yaw_brim=0.0):
     grid_surface('visor', vp, 20, len(prof), lambda p, n: top_col(p, n) if n[1] > -0.5 else under_col, hint=lambda p: (p - np.array([0, yb - 0.02, 0.5])))
     return y0
 
-def _panel_surf(phc_deg, yc=1.178, R=0.34):
+def _panel_surf(phc_deg, yc=1.215, R=0.34):
     phc = math.radians(phc_deg)
     def surf(px, py, off):
         e = B.egg_point(yc + py, phc - px / R); return e + egg_n(e) * off
