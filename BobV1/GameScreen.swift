@@ -542,7 +542,8 @@ struct GameScreen: View {
                 .presentationBackground(SK.cream)
         }
         .fullScreenCover(isPresented: Binding(get: { model.care.wallAlbumOpen }, set: { model.care.wallAlbumOpen = $0 })) {          // the album, asked for by the Bag / the Shop / the wall editor: pick a photo to hang
-            PhotoAlbumView(close: { model.care.wallAlbumOpen = false }, wall: model.care.wallHangContext(close: { model.care.wallAlbumOpen = false }))
+            PhotoAlbumView(close: { model.care.wallAlbumOpen = false }, wall: model.care.wallHangContext(close: { model.care.wallAlbumOpen = false }),
+                           openCamera: { model.care.openCameraForFrame() })
         }
         .onChange(of: model.care.wallShopRequest) { _, on in          // the album's "Get a frame": the Shop on the Rooms tab, scrolled to the frames
             guard on else { return }

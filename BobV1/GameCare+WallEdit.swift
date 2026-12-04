@@ -233,6 +233,24 @@ extension GameCare {
                             self?.wallShopRequest = true
                         })
     }
+    /// The empty album's "Open camera" (frame flow): close the album, open the room camera (as Settings' camera button does); its Done then hangs the new photo.
+    func openCameraForFrame() {
+        wallAlbumOpen = false
+        wallPickAfterShot = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self else { return }
+            if PhotoMode.shared.active { return }
+            PhotoMode.shared.open(care: self)
+        }
+    }
+    /// Done on the photo preview: with the frame flow pending the new photo goes to the wall editor, else just back to the camera.
+    func finishShot(_ url: URL?) {
+        PhotoMode.shared.shot = nil
+        guard wallPickAfterShot, let url else { return }
+        wallPickAfterShot = false
+        PhotoMode.shared.close()
+        hangFromAlbum(url)
+    }
     func hangFromAlbum(_ url: URL) {
         if wallEdit != nil { wallEditChangePhoto(url); return }
         if let why = beginWallEdit(photo: url) { GameMessageCenter.shared.post(why, identifier: "wall-edit-refused") }

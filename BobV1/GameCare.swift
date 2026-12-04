@@ -137,6 +137,8 @@ final class GameCare {
     /// The frame's camera and screen size while a trophy is looked at (written by the stage; the gold outline projects through it).
     @ObservationIgnored var trophyProj: (vp: simd_float4x4, size: CGSize)?
     var wallAlbumOpen = false
+    /// The empty album's "Open camera" was used for a picture frame: the next kept photo goes straight to the wall editor.
+    var wallPickAfterShot = false
     var wallShopRequest = false
     /// Arrange mode (drag the room's decor): set from the Bag's Place, ended by Done. The Jellies' touch is off meanwhile.
     var arranging = false
