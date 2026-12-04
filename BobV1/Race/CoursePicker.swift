@@ -107,7 +107,7 @@ struct CoursePicker: View {
 /// the hurdle courses (Splash, Wave, Tsunami) add "the green clears each bar". Pure: tests read it.
 nonisolated enum RaceHelp {
     /// The tip card body (16 words or fewer).
-    static let tip = "Pull down and let go in the green to hop. Tap ? to learn more."
+    static let tip = "Pull down and let go in the green to hop."
     /// The streak line under the tip card's demo (12 words or fewer; not in the card body, which the lint holds to 16). Exact rule: RacePullTuning.shot, a perfect hop's speed is x1.28 plus 0.025 per perfect in a row before it, up to 5.
     static let streak = "Perfect hops in a row make each hop faster, up to five."
     /// The lobby's one line for a course (12 words or fewer after the course's own description).
