@@ -11,7 +11,7 @@ import Foundation
 
 extension StoreBook {
     /// The toys retired on 2026-11-15, and the play tunnel on 2026-11-16. The refund is the price each was sold at (`DecorKind.retiredPrices`).
-    static let retiredToys: [DecorKind] = [.toycar, .kickscooter, .frisbee, .bubblemachine, .playtunnel]
+    static let retiredToys: [DecorKind] = [.toycar, .kickscooter, .frisbee, .bubblemachine, .playtunnel, .skateboard]
 
     /// The save without the retired toys, the JellyCoins to refund, and whether anything was removed (false = the save comes back untouched).
     static func dropRetiredToys(_ s: Saved) -> (saved: Saved, refund: Int, changed: Bool) {

@@ -555,6 +555,12 @@ struct DecorAnim: Equatable, Sendable {
     /// The block tower: nil = stacked. Time since it was knocked over.
     var blocks: [TumbleBlock] = []
     var tumbleT: Float = -1
+    /// toy-sweep-r1: the tower coming back (-1 = not yet): 0...0.5 the lying blocks shrink where they lie, 0.5...1 the stack grows at its home spot. Only when no Jelmiko is near the spot.
+    var restackT: Float = -1
+    /// toy-sweep-r1: someone stepped to the spot while the stack was growing: it shrinks away again (then waits for a clear spot once more).
+    var restackBack = false
+    /// The blocks are drawn in the world's frame (a tumble: no quarter turn is put on them afterwards); the growing stack is drawn as the piece itself.
+    var blocksWorld: Bool { tumbleT >= 0 && restackT < 0.5 }
     /// Soccer ball: who kicked it last (steer id, -1 none) and seconds since; the kicker is not bumped by his own ball as it leaves his toe.
     var kicker = -1
     var kickAge: Float = 99
@@ -578,6 +584,60 @@ struct TumbleBlock: Equatable, Sendable {
     var rest = false
 }
 
+extension DecorField {
+    /// Where tumbling block `i` is DRAWN (centre of its pivot, its turn and its size, about the piece's origin): the renderer and the audits read this one function.
+    static func blockDrawn(_ a: DecorAnim, _ i: Int, pivot pv: SIMD3<Float>) -> (c: SIMD3<Float>, q: simd_quatf, s: Float) {
+        if a.restackT >= 0.5 { return (pv, simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)), smooth(0, 1, 2 * (a.restackT - 0.5))) }          // the stack growing at home
+        let blk = a.blocks[i]
+        let q = simd_quatf(angle: blk.yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: blk.roll, axis: SIMD3(1, 0, 0))
+        return (blk.pos, q, a.restackT >= 0 ? smooth(0, 1, 1 - 2 * a.restackT) : 1)
+    }
+    /// The bounding radius of each block about its pivot (the sphere that holds it however it turns).
+    static let blockRadii: [Float] = {
+        guard let art = DecorMeshes.loaded[.blocks] else { return [0.34, 0.32, 0.30, 0.28, 0.26] }
+        return art.parts.map { p in p.positions.map { simd_length($0 - p.pivot) }.max() ?? 0.3 }
+    }()
+    /// Each block's box about its pivot: where its centre sits relative to the pivot, and its half extents.
+    static let blockShapes: [(off: SIMD3<Float>, h: SIMD3<Float>)] = {
+        guard let art = DecorMeshes.loaded[.blocks] else { return (0..<5).map { _ in (SIMD3<Float>.zero, SIMD3<Float>(0.25, 0.17, 0.25)) } }
+        return art.parts.map { p in
+            var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+            for v in p.positions { lo = simd_min(lo, v); hi = simd_max(hi, v) }
+            return ((lo + hi) * 0.5 - p.pivot, (hi - lo) * 0.5)
+        }
+    }()
+    /// Do two tumbling blocks' boxes overlap (separating-axis test over their real turns)? The axis (from `a` toward `b`) and the depth along it to push them apart.
+    static func blockOverlap(_ a: TumbleBlock, _ i: Int, _ b: TumbleBlock, _ j: Int) -> (n: SIMD3<Float>, pen: Float)? {
+        let sa = blockShapes[min(i, blockShapes.count - 1)], sb = blockShapes[min(j, blockShapes.count - 1)]
+        func frame(_ k: TumbleBlock) -> simd_quatf { simd_quatf(angle: k.yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: k.roll, axis: SIMD3(1, 0, 0)) }
+        let qa = frame(a), qb = frame(b)
+        let axa = [qa.act(SIMD3(1, 0, 0)), qa.act(SIMD3(0, 1, 0)), qa.act(SIMD3(0, 0, 1))], axb = [qb.act(SIMD3(1, 0, 0)), qb.act(SIMD3(0, 1, 0)), qb.act(SIMD3(0, 0, 1))]
+        let d = (b.pos + qb.act(sb.off)) - (a.pos + qa.act(sa.off))
+        var axes = axa + axb
+        for x in 0..<3 { for y in 0..<3 { let c = simd_cross(axa[x], axb[y]); if simd_length(c) > 1e-3 { axes.append(simd_normalize(c)) } } }
+        var bestSep = -Float.infinity, bestN = SIMD3<Float>(0, 1, 0)
+        for ax in axes {
+            let ra = abs(simd_dot(axa[0], ax)) * sa.h.x + abs(simd_dot(axa[1], ax)) * sa.h.y + abs(simd_dot(axa[2], ax)) * sa.h.z
+            let rb = abs(simd_dot(axb[0], ax)) * sb.h.x + abs(simd_dot(axb[1], ax)) * sb.h.y + abs(simd_dot(axb[2], ax)) * sb.h.z
+            let dd = simd_dot(d, ax), sep = abs(dd) - ra - rb
+            if sep > bestSep { bestSep = sep; bestN = dd >= 0 ? ax : -ax }
+        }
+        return bestSep < 0.004 ? (bestN, 0.004 - bestSep) : nil          // (a hair of air: never touching on screen)
+    }
+    /// A Jelmiko's floor circle for the blocks (the walk's own contact reach).
+    static let blockBodyR: Float = 0.45
+    /// How long the blocks lie before the stack may come back, and how far clear of every Jelmiko the spot must be (beyond the body and the stack).
+    static let restackWait: Float = 20, restackMargin: Float = 0.9
+}
+
+/// toy-sweep-r1: the puff where a toy was put away (floor point, its height, seconds since).
+struct DecorPoof: Equatable, Sendable {
+    static let life: Float = 0.7
+    var at: SIMD2<Float>
+    var height: Float
+    var age: Float = 0
+}
+
 /// The room's decor as the sim reads it (main-thread, like `RoomLayout.dynamicBoxes`).
 final class DecorField {
     static let shared = DecorField()
@@ -585,6 +645,14 @@ final class DecorField {
     private(set) var placed: [PlacedDecor] = []
     private(set) var feet: [DecorFoot] = []
     private(set) var anim: [Int: DecorAnim] = [:]
+    /// toy-sweep-r1: the puffs of toys just put away (aged by `tickPoofs`; `DecorModels.build(poofs: true)` draws them).
+    private(set) var poofs: [DecorPoof] = []
+    func poof(at: SIMD2<Float>, height: Float) { poofs.append(DecorPoof(at: at, height: height)); version &+= 1 }
+    func tickPoofs(dt: Float) {
+        guard !poofs.isEmpty else { return }
+        for i in poofs.indices { poofs[i].age += dt }
+        poofs.removeAll { $0.age > DecorPoof.life }
+    }
     /// Which Jelly (steer id) is using a piece.
     var occupant: [Int: Int] = [:]
     /// Seat by seat for the multi-seat pieces (loveseat, swing, dining stools): uid -> seat -> steer id. `occupant` also holds one of them.
@@ -678,7 +746,7 @@ final class DecorField {
         spheres.removeAll(keepingCapacity: true); RoomLayout.ballSpheres = []; bodyPrev = [:]; bodyVel = [:]          // (the circles are rebuilt by the next tick)
         version &+= 1
     }
-    func clear() { set([]) }
+    func clear() { set([]); poofs = [] }
 
     func foot(_ uid: Int) -> DecorFoot? { feet.first { $0.uid == uid } }
 
@@ -732,13 +800,14 @@ final class DecorField {
         var seed = UInt32(truncatingIfNeeded: uid &* 2654435761 &+ 12345)
         func r() -> Float { seed = seed &* 1664525 &+ 1013904223; return Float(seed >> 8) / Float(1 << 24) }
         var out: [TumbleBlock] = []
+        let sn = sinf(f.yaw), cs = cosf(f.yaw)          // (a placed piece's quarter turn: the blocks are tumbled in the world's frame from the first step, so no turn is put on them later)
         for (i, v) in piv.enumerated() {
             let sp = 1.5 + 0.6 * Float(i)
             let a = atan2f(d.x, d.y) + (r() - 0.5) * 0.9
-            out.append(TumbleBlock(pos: v, vel: SIMD3(sinf(a) * sp * (0.7 + 0.5 * r()), 2.0 + 0.5 * Float(i), cosf(a) * sp * (0.7 + 0.5 * r())),
-                                   yaw: 0, yawV: (r() - 0.5) * 9, roll: 0, rollV: (r() - 0.5) * 12))
+            out.append(TumbleBlock(pos: SIMD3(v.x * cs + v.z * sn, v.y, -v.x * sn + v.z * cs), vel: SIMD3(sinf(a) * sp * (0.7 + 0.5 * r()), 2.0 + 0.5 * Float(i), cosf(a) * sp * (0.7 + 0.5 * r())),
+                                   yaw: f.yaw, yawV: (r() - 0.5) * 9, roll: 0, rollV: (r() - 0.5) * 12))
         }
-        anim[uid]!.blocks = out; anim[uid]!.tumbleT = 0
+        anim[uid]!.blocks = out; anim[uid]!.tumbleT = 0; anim[uid]!.restackT = -1; anim[uid]!.restackBack = false
         onTopple?(f.centre)
     }
     /// The reaction bus hook (SocialRoster.link): the block tower was knocked over, at this floor spot.
@@ -779,9 +848,9 @@ final class DecorField {
                 a.rockWant = 0
                 if f.kind == .spintop { Self.tickTop(&a, dt: dt) }
                 if f.kind == .pinwheel { a.spinAngle += a.spin * dt; a.spin *= expf(-0.7 * dt); if a.spin < 0.4 { a.spin = 0 } }          // (batch 3: it spins down; a boop sets `spin`)
-                if f.kind == .blocks { Self.tickBlocks(&a, dt: dt, uid: uid, held: held == uid) }
+                if f.kind == .blocks { tickBlocks(&a, dt: dt, f: f) }
                 if f.kind == .soccerball, a.moving { Self.rollSoccer(&a, dt: dt, uid: uid, feet: feet, bodies: bodies) }
-                else if f.kind.rolls, a.moving { Self.roll(&a, dt: dt, ignoring: uid, feet: feet, kind: f.kind) }
+                else if f.kind.rolls, a.moving { Self.roll(&a, dt: dt, ignoring: uid, feet: feet, kind: f.kind, standing: feet.filter { ($0.kind == .blocks && anim[$0.uid]?.tumbling != true) || $0.kind == .spintop }) }          // (toy-sweep-r1: a ball bounces off the standing block stack and the top, it no longer rolls through them)
                 if f.kind == .frisbee, a.moving { a.spinAngle += min(simd_length(a.vel), 6) * dt * 2.5 }          // (batch 5: the disc spins flat as it skids)
                 if f.kind.carLike, a.moving {
                     let want = atan2f(-a.vel.x, -a.vel.y)
@@ -834,21 +903,36 @@ final class DecorField {
         return (0.07 * (1 + 2 * (1 - min(a.spin, 18) / 18)), a.spinAngle * 0.15)
     }
 
-    /// The tower: gravity, a floor, friction; at rest for ~20 s, then it eases back into a stack.
+    /// The tower: gravity, a floor, friction; the blocks bump each other, the walls, the furniture and every Jelmiko (they are pushed out of him, never through him); at rest for
+    /// ~20 s, then, once the spot is clear of every Jelmiko, the lying blocks shrink away and the stack grows back at its home (toy-sweep-r1: it used to ease back on a timer
+    /// through whoever stood there, and the blocks passed through each other and through him).
     static let blockRest: [Float] = [0.18, 0.165, 0.15, 0.135, 0.115]
-    static func tickBlocks(_ a: inout DecorAnim, dt: Float, uid: Int, held: Bool) {
+    func tickBlocks(_ a: inout DecorAnim, dt: Float, f: DecorFoot) {
         guard a.tumbleT >= 0 else { return }
-        if held { a.blocks = []; a.tumbleT = -1; return }
-        a.tumbleT += dt
-        if a.tumbleT > 21.6 { a.blocks = []; a.tumbleT = -1; return }
-        guard a.tumbleT < 20 else { return }
-        for i in a.blocks.indices {
+        if held == f.uid { a.blocks = []; a.tumbleT = -1; a.restackT = -1; return }
+        let home = f.centre
+        let n = a.blocks.count
+        // the stack coming back
+        if a.restackT >= 0 {
+            if !a.restackBack, a.restackT >= 0.5, !homeClear(home, uid: f.uid, margin: 0.1) { a.restackBack = true; a.restackT = 1 - a.restackT }          // (someone stepped in: the stack shrinks away again)
+            if a.restackBack {
+                a.restackT -= dt / 0.5
+                if a.restackT <= 0 { a.restackT = -1; a.restackBack = false; a.tumbleT = Self.restackWait }
+            } else {
+                a.restackT += dt / 0.5
+                if a.restackT >= 1 { a.blocks = []; a.tumbleT = -1; a.restackT = -1; a.kick = max(a.kick, 0.5); a.kickT = 0; return }
+            }
+            if a.restackT >= 0.5 { return }          // (the stack is growing: nothing lies about any more)
+        } else { a.tumbleT += dt }
+        let ramp = smooth(0, 0.4, a.tumbleT)          // (they leave the stack before they spin: no corner turns into its neighbour)
+        let R = Self.blockRadii
+        for i in 0..<n {
             var b = a.blocks[i]
-            if b.rest { continue }
+            if b.rest || a.restackT >= 0 { continue }
             b.vel.y -= 9 * dt
             b.pos += b.vel * dt
-            b.yaw += b.yawV * dt; b.roll += b.rollV * dt
-            let rest = blockRest[min(i, 4)]
+            b.yaw += b.yawV * dt * ramp; b.roll += b.rollV * dt * ramp
+            let rest = Self.blockRest[min(i, 4)]
             if b.pos.y <= rest {
                 b.pos.y = rest
                 if b.vel.y < -0.8 { b.vel.y *= -0.3 } else { b.vel.y = 0 }
@@ -861,8 +945,81 @@ final class DecorField {
             }
             a.blocks[i] = b
         }
+        // contacts: block <-> block, the room, then the Jelmiko last (what is drawn never overlaps a body)
+        for _ in 0..<2 {
+            for i in 0..<n { for j in (i + 1)..<n {
+                guard let hit = Self.blockOverlap(a.blocks[i], i, a.blocks[j], j) else { continue }
+                let nrm = hit.n, pen = hit.pen
+                let ri = a.blocks[i].rest, rj = a.blocks[j].rest
+                var wi: Float = ri ? 0 : (rj ? 1 : 0.5), wj: Float = rj ? 0 : (ri ? 1 : 0.5)
+                if ri && rj { wi = 0.5; wj = 0.5 }
+                if abs(nrm.y) > 0.7 { if nrm.y > 0 { wi = 0; wj = 1 } else { wi = 1; wj = 0 } }          // (one lands on the other: the upper one is lifted, the lower stays on the floor)
+                a.blocks[i].pos -= nrm * (pen * wi); a.blocks[j].pos += nrm * (pen * wj)
+                let rel = simd_dot(a.blocks[i].vel - a.blocks[j].vel, nrm)          // > 0: closing
+                if rel > 0 {
+                    let share: Float = (ri || rj) ? 1.4 : 0.7          // (a block that meets a lying one takes the whole bounce)
+                    if !ri { a.blocks[i].vel -= nrm * rel * share }
+                    if !rj { a.blocks[j].vel += nrm * rel * share }
+                }
+                for k in [i, j] { a.blocks[k].pos.y = max(a.blocks[k].pos.y, Self.blockRest[min(k, 4)]) }
+            } }
+            for i in 0..<n {
+                var w = home + SIMD2(a.blocks[i].pos.x, a.blocks[i].pos.z), v = SIMD2(a.blocks[i].vel.x, a.blocks[i].vel.z)
+                blockStatics(&w, &v, r: R[min(i, 4)], uid: f.uid)
+                a.blocks[i].pos.x = w.x - home.x; a.blocks[i].pos.z = w.y - home.y; a.blocks[i].vel.x = v.x; a.blocks[i].vel.z = v.y
+            }
+            for i in 0..<n {
+                for body in bodies {
+                    let w = home + SIMD2(a.blocks[i].pos.x, a.blocks[i].pos.z), d = w - body.pos, L = simd_length(d), need = Self.blockBodyR + R[min(i, 4)]
+                    guard L < need else { continue }
+                    let nrm = L > 1e-4 ? d / L : SIMD2<Float>(0, 1)
+                    a.blocks[i].pos.x += nrm.x * (need - L); a.blocks[i].pos.z += nrm.y * (need - L)
+                    let vn = a.blocks[i].vel.x * nrm.x + a.blocks[i].vel.z * nrm.y
+                    if vn < 0 { a.blocks[i].vel.x -= nrm.x * vn * 1.5; a.blocks[i].vel.z -= nrm.y * vn * 1.5 }
+                }
+            }
+        }
+        // back into a stack: the spot is clear of every Jelmiko (and the blocks have stopped)
+        if a.restackT < 0, a.tumbleT >= Self.restackWait, a.blocks.allSatisfy({ $0.rest }), homeClear(home, uid: f.uid, margin: Self.restackMargin) { a.restackT = 0 }
     }
-    static func roll(_ a: inout DecorAnim, dt: Float, ignoring uid: Int, feet: [DecorFoot], kind: DecorKind = .ball) {
+    /// Nobody stands within (body + stack + margin) of the stack's spot, and no ball lies on it.
+    func homeClear(_ home: SIMD2<Float>, uid: Int, margin: Float) -> Bool {
+        let stackR: Float = 0.45
+        for b in bodies where simd_distance(b.pos, home) < Self.blockBodyR + stackR + margin { return false }
+        for o in feet where o.uid != uid && o.kind.rolls && simd_distance(position(o), home) < o.kind.rollRadius + stackR + 0.1 { return false }
+        return true
+    }
+    /// Pushes a block's floor circle (world xz `p`, radius `r`) out of the floor's edges, the sofa, the room's cylinders and every solid piece (it bounces off: `v`).
+    func blockStatics(_ p: inout SIMD2<Float>, _ v: inout SIMD2<Float>, r: Float, uid: Int) {
+        let zlo: Float = -2.4, zhi: Float = max(3.0, GameCamera.roamFloor?.maxZ ?? 3.0)
+        if p.y < zlo + r { p.y = zlo + r; if v.y < 0 { v.y = -v.y * 0.4 } }
+        if p.y > zhi - r { p.y = zhi - r; if v.y > 0 { v.y = -v.y * 0.4 } }
+        let lim = max(DecorPlacement.visibleHalf(z: p.y) - r, 0)
+        if p.x < -lim { p.x = -lim; if v.x < 0 { v.x = -v.x * 0.4 } }
+        if p.x > lim { p.x = lim; if v.x > 0 { v.x = -v.x * 0.4 } }
+        func bounce(_ sd: Float, _ n: SIMD2<Float>) {
+            guard sd < r else { return }
+            p += n * (r - sd)
+            let vn = simd_dot(v, n)
+            if vn < 0 { v -= n * vn * 1.4 }
+        }
+        let e: Float = 1e-3
+        func normal(_ g: (SIMD2<Float>) -> Float) -> SIMD2<Float> {
+            let gr = SIMD2(g(p + SIMD2(e, 0)) - g(p - SIMD2(e, 0)), g(p + SIMD2(0, e)) - g(p - SIMD2(0, e)))
+            return simd_length(gr) > 1e-6 ? simd_normalize(gr) : SIMD2(0, 1)
+        }
+        bounce(RoomLayout.sofaDistanceXZ(p), normal(RoomLayout.sofaDistanceXZ))
+        for c in feet where c.uid != uid && c.spec.solid { bounce(c.distance(p), normal { c.distance($0) }) }
+        for c in RoomLayout.cylinders {
+            let d = p - c.centre, len = simd_length(d)
+            bounce(len - c.radius, len > 1e-6 ? d / len : SIMD2(0, 1))
+        }
+        for o in feet where o.kind.isBallLike && o.uid != uid {          // (a rolling ball nudges the lying blocks aside)
+            let q = position(o), d = p - q, len = simd_length(d)
+            bounce(len - o.kind.rollRadius, len > 1e-6 ? d / len : SIMD2(0, 1))
+        }
+    }
+    static func roll(_ a: inout DecorAnim, dt: Float, ignoring uid: Int, feet: [DecorFoot], kind: DecorKind = .ball, standing: [DecorFoot] = []) {
         let r = kind.rollRadius
         a.vel *= expf(kind.carLike ? -1.4 * dt : -1.15 * dt)
         if simd_length(a.vel) < 0.06 { a.vel = .zero; return }
@@ -888,6 +1045,7 @@ final class DecorField {
         for c in feet where c.uid != uid && c.spec.solid {
             bounce(c.distance(p), grad { c.distance($0) })
         }
+        for c in standing where c.uid != uid { bounce(c.distance(p), grad { c.distance($0) }) }
         for c in RoomLayout.cylinders {
             let d = p - c.centre, len = simd_length(d)
             bounce(len - c.radius, len > 1e-6 ? d / len : SIMD2(0, 1))

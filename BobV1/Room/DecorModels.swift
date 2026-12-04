@@ -20,7 +20,7 @@ enum DecorModels {
     private static let leafDark = hex(0x4E9A5E), leafLight = hex(0x9FD9B0)
 
     /// The whole room's decor in one mesh.
-    static func build(feet: [DecorFoot], field: DecorField, time: Float) -> RoomMesh {
+    static func build(feet: [DecorFoot], field: DecorField, time: Float, poofs: Bool = false) -> RoomMesh {
         let b = RoomMeshBuilder(); b.material = .plain
         for f in feet {
             let c = field.position(f), v0 = b.mesh.vertices.count
@@ -28,9 +28,27 @@ enum DecorModels {
             if f.scale != 1 {          // (play-net-r1: the play net's per-piece size, about its centre on the floor)
                 for i in v0..<b.mesh.vertices.count { let p = b.mesh.vertices[i].pos; b.mesh.vertices[i].pos = SIMD4(c.x + (p.x - c.x) * f.scale, p.y * f.scale, c.y + (p.z - c.y) * f.scale, p.w) }
             }
-            if f.quarter != 0 { turnVertices(&b.mesh, from: v0, about: c, yaw: f.yaw) }
+            if f.quarter != 0, field.anim[f.uid]?.blocksWorld != true { turnVertices(&b.mesh, from: v0, about: c, yaw: f.yaw) }          // (tumbling blocks are already in the world's frame)
         }
+        if poofs { for p in field.poofs { addPoof(p, into: b) } }
         return b.mesh
+    }
+
+    /// toy-sweep-r1: the little puff of sparkles where a toy was put away: a ring of diamonds drifting out and up, shrinking to nothing in `DecorPoof.life` seconds.
+    static func addPoof(_ p: DecorPoof, into b: RoomMeshBuilder) {
+        let k = min(max(p.age / DecorPoof.life, 0), 1)
+        let cols: [SIMD3<Float>] = [SIMD3(1, 0.93, 0.6), SIMD3(1, 1, 1), SIMD3(1, 0.78, 0.86), SIMD3(0.75, 0.92, 1)].map { c in c * c }          // (linear, pastel)
+        for i in 0..<12 {
+            let ang = Float(i) / 12 * 2 * .pi + Float(i % 3) * 0.3
+            let out = (0.12 + 0.55 * (1 - (1 - k) * (1 - k))) * (0.8 + 0.4 * Float(i % 2))
+            let c = SIMD3(p.at.x + cosf(ang) * out, 0.1 + p.height * (0.25 + 0.5 * Float(i % 4) / 3) * (0.6 + 0.8 * k) , p.at.y + sinf(ang) * out)
+            let r = 0.07 * (1 - k) * (0.7 + 0.5 * Float(i % 3) / 2) + 0.004
+            let col = cols[i % cols.count]
+            let ids = [SIMD3<Float>(1, 0, 0), SIMD3(-1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, -1, 0), SIMD3(0, 0, 1), SIMD3(0, 0, -1)].map { d in
+                b.vertex(c + d * r * (d.y != 0 ? 1.5 : 1), d, ao: 1, color: col)
+            }
+            for (a, bb, cc) in [(0, 2, 4), (4, 2, 1), (1, 2, 5), (5, 2, 0), (0, 4, 3), (4, 1, 3), (1, 5, 3), (5, 0, 3)] { b.triangle(ids[a], ids[bb], ids[cc]) }
+        }
     }
 
     /// Turns the vertices added since `from` about the vertical through `c` (a placed piece's quarter turns; positions and normals).
@@ -291,13 +309,9 @@ enum DecorModels {
             else { DecorMeshes.emit(net, into: b, offset: o, pose: { v, n, w in (SIMD3(v.x, v.y, v.z - SoccerTuning.netPush * puff * w), n) }) }
         case .blocks:
             if a.tumbleT < 0 || a.blocks.isEmpty { all(); return true }
-            let back: Float = a.tumbleT > 20 ? smooth(20, 21.5, a.tumbleT) : 0           // eases back into the stack
             for (i, part) in art.parts.enumerated() where i < a.blocks.count {
-                let blk = a.blocks[i], pv = part.pivot
-                let q = simd_quatf(angle: blk.yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: blk.roll, axis: SIMD3(1, 0, 0))
-                let c = blk.pos + (pv - blk.pos) * back
-                let qq = simd_slerp(q, simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)), back)
-                DecorMeshes.emit(part, into: b, offset: o, pose: { v, n, _ in (c + qq.act(v - pv), qq.act(n)) })
+                let pv = part.pivot, d = DecorField.blockDrawn(a, i, pivot: pv)
+                DecorMeshes.emit(part, into: b, offset: o, pose: { v, n, _ in (d.c + d.q.act((v - pv) * d.s), d.q.act(n)) })
             }
         default:
             return addBatch3(kind, art, o: o, anim: a, time: time, uid: uid, into: b)          // (the third batch; any other kind: all parts as exported)

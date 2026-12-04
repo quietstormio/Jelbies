@@ -19,6 +19,8 @@ extension DecorKind {
         .toycar: 50, .kickscooter: 55, .frisbee: 35, .bubblemachine: 60,
         // 2026-11-16 (the user's ask: "The tunnel too small remove this toy"): cleared and refunded by the same pass (StoreBook+RetiredToys.swift)
         .playtunnel: 70,
+        // 2026-12-03 (the user's ask: "Remove the skateboard"): cleared and refunded by the same pass (StoreBook+RetiredToys.swift)
+        .skateboard: 60,
     ]
     static let retired: Set<DecorKind> = Set(retiredPrices.keys)
     var isRetired: Bool { Self.retired.contains(self) }

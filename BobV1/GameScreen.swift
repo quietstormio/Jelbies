@@ -692,7 +692,7 @@ struct GameScreen: View {
             for _ in 0..<400 where LaunchGate.shared.visible || care.playJellies().isEmpty { await sleep(0.1) }
             await sleep(2.5)
             NSLog("[placetoys] before %@", "\(care.store.placedDecor.map { "\($0.kind.rawValue)@\($0.x),\($0.z)" })")
-            for name in list.split(separator: ",") {
+            for name in list.split(separator: list.contains(";") ? ";" : ",") {          // (toy-sweep-r1: ";" between toys lets "kind@x,z" carry its comma)
                 // "kind" or "kind@x,z" (the second puts it there when the spot is valid)
                 let parts = name.split(separator: "@"); let nm = parts[0].trimmingCharacters(in: .whitespaces)
                 guard let k = DecorKind(rawValue: nm) else { NSLog("[placetoys] unknown %@", String(name)); continue }
@@ -706,6 +706,19 @@ struct GameScreen: View {
             }
             care.syncDecor()
             NSLog("[placetoys] placed %@", "\(care.store.placedDecor.map { "\($0.kind.rawValue)#\($0.uid)@\($0.x),\($0.z)" })")
+            // capture aid (toy-sweep-r1): -ToyKick "<kind>" -ToyKickAfter <s>: the Jelmiko nearest the toy goes and plays with it (kick / boop), as a voice command would
+            if let nm = d.string(forKey: "ToyKick"), let k = DecorKind(rawValue: nm), let move = k.activeInteraction {
+                await sleep(d.double(forKey: "ToyKickAfter") > 0 ? d.double(forKey: "ToyKickAfter") : 3)
+                if let uid = care.store.placedDecor.first(where: { $0.kind == k })?.uid, let at = DecorField.shared.foot(uid).map({ DecorField.shared.position($0) }) {
+                    let a = care.raceBook.actors.compactMap { a in a.brain.map { (a, $0) } }.min { simd_distance($0.1.position, at) < simd_distance($1.1.position, at) }
+                    if let (act, b) = a { NSLog("[placetoys] kick %@ %@", nm, b.startCommandedDecor(move, only: k, act.sim, act.skinner) ? "ok" : "REFUSED") }
+                }
+            }
+            // capture aid (toy-sweep-r1): -ToyPutAway "<kind>" -ToyPutAwayAfter <seconds>: the double tap's put-away (the same call the gesture makes) on that toy after the delay
+            if let nm = d.string(forKey: "ToyPutAway"), let k = DecorKind(rawValue: nm) {
+                await sleep(d.double(forKey: "ToyPutAwayAfter") > 0 ? d.double(forKey: "ToyPutAwayAfter") : 8)
+                if let uid = care.store.placedDecor.first(where: { $0.kind == k })?.uid { NSLog("[placetoys] put away %@ %@", nm, care.putAwayToyByDoubleTap(uid) ? "ok" : "REFUSED") }
+            }
         }
         // capture aid: -PlayDemo 1 (grant the balls, open Play mode and flick at the middle Jelbie over and over) | 2 (the toy picker, toys owned) | 3 (the picker, nothing owned) | 4 (Play mode, no auto flick)
         if d.integer(forKey: "PlayDemo") > 0 {

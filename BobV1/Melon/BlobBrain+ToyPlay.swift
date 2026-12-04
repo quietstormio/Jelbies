@@ -377,12 +377,7 @@ extension BlobBrain {
             guard arrived else { return true }
             // the drummer keeps the beat going a little longer for his audience (once, +3 s on his own hold) and thumps it every 0.8 s: the same thump + sound as his own
             if !toy.audReacted { toy.audReacted = true; toy.audBeat = clock + 0.4 }
-            if let user, clock >= toy.audBeat, user.idleState.kind == .decorBoop, user.idleState.decorBooped {
-                toy.audBeat = clock + 0.8
-                user.jellyKick = max(user.jellyKick, 1.2)
-                f.kick(uid, 0.8)
-                AudioHub.shared.play(.boop, jelly: user.steerID, x: user.px, volume: 0.8, rate: Float(0.5 + 0.08 * Double(Int(rand() * 4))))
-            }
+            // (the drummer's own beat is `toyBeat`: one beat source, the audience dances to it)
             guard clock >= toy.audNext else { return true }
             toy.audNext = clock + 0.5
             if !grump { face(.excited, hold: 1.4) }

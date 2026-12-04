@@ -13,9 +13,9 @@ import XCTest
 final class ShopTidyTests: XCTestCase {
     nonisolated(unsafe) static var keep: [AnyObject] = []
 
-    /// The fifteen toys the Shop still sells (the play tunnel was retired on 2026-11-16).
+    /// The fourteen toys the Shop still sells (the play tunnel was retired on 2026-11-16, the skateboard on 2026-12-03).
     private static let soldToys: Set<DecorKind> = [.ball, .bouncymat, .blocks, .spintop, .yarnball, .drum, .soccerball, .minigoal, .plushbear, .pinwheel,
-                                                   .beachball, .plushdino, .footbag, .skateboard, .hoop]
+                                                   .beachball, .plushdino, .footbag, .hoop]
 
     // the game's room and camera (the placement rules read them), as DecorTests sets them
     override func setUp() { DecorField.shared.clear(); GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
@@ -29,8 +29,8 @@ final class ShopTidyTests: XCTestCase {
     }
 
     func testTheFourToysAreRetiredAtTheirShopPrices() {
-        XCTAssertEqual(StoreBook.retiredToys, [.toycar, .kickscooter, .frisbee, .bubblemachine, .playtunnel])
-        let prices: [DecorKind: Int] = [.toycar: 50, .kickscooter: 55, .frisbee: 35, .bubblemachine: 60, .playtunnel: 70]
+        XCTAssertEqual(StoreBook.retiredToys, [.toycar, .kickscooter, .frisbee, .bubblemachine, .playtunnel, .skateboard])
+        let prices: [DecorKind: Int] = [.toycar: 50, .kickscooter: 55, .frisbee: 35, .bubblemachine: 60, .playtunnel: 70, .skateboard: 60]
         for (k, price) in prices {
             XCTAssertTrue(k.isRetired, "\(k) is retired")
             XCTAssertNil(StoreCatalog.item(k.storeID), "\(k) is no longer sold")

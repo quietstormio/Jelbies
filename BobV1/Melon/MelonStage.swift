@@ -1712,7 +1712,11 @@ final class MelonController: NSObject, MTKViewDelegate {
             model.care.tapJelly(id); return
         }
         if trophyCaseTap(p).face { model.care.openTrophyCard(); return }          // the trophy case on the wall: its settings card
-        if let uid = decorUnderFinger(p) { model.care.pickUpDecor(uid) }          // a placed piece (and no Jelly in front of it): pick it up to move it
+        if let uid = decorUnderFinger(p) {          // a placed piece (and no Jelly in front of it)
+            let toy = model.care.store.placedDecor.first { $0.uid == uid }.map { GameCare.isFloorToy($0.kind) } ?? false
+            if toy { model.care.putAwayToyByDoubleTap(uid) }          // a floor toy: back into the Bag with a poof (toy-sweep-r1) - the move-it screen is for furniture
+            else { model.care.pickUpDecor(uid) }          // furniture: pick it up to move it
+        }
     }
 
     /// The placed decor piece under a screen point, unless a Jelly drawn there is nearer the camera (he wins: his tap / pet / select is unchanged).
