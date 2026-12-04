@@ -33,13 +33,15 @@ final class SignatureMoveTests: XCTestCase {
         (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Fizzy bounce", 0, 16),
         (.cloverLuck, JellyRoster.emeraldID, "Clover glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream glow", 16, 14),
         (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18), (.blueFlash, 0, "Blue flash", 18, 0)]
+    /// Matcha's second row (owner 2026-12-03: "the big stretch is boring"): not a first-row signature, so it is kept out of `everything` (whose rows are checked as row 1).
+    static let hoverMove: (kind: IdleKind, species: Int, title: String) = (.alienHover, 2, "Hover")
     static var everything: [(kind: IdleKind, species: Int, title: String)] { all + wave2.map { ($0.kind, $0.species, $0.title) } }
     /// The kind that actually runs: Fizzy's zesty bounce is the existing happy bounce under the species guard.
     static func runKind(_ k: IdleKind) -> IdleKind { k == .zestyBounce ? .bounce : k }
 
     func testOnlyTheOwnerCanPlayEachMove() {
-        XCTAssertEqual(SigMoves.owner.count, 22)
-        for m in Self.everything {
+        XCTAssertEqual(SigMoves.owner.count, 23)
+        for m in Self.everything + [Self.hoverMove] {
             XCTAssertEqual(SigMoves.owner[m.kind], m.species)
             for sp in [0, 1, 3, 4, 5, 7, 8, 12, m.species, (m.species + 1) % JellyRoster.knownCount] {          // (a spread of species: the starters, the bears, Pearl and all the wave-1 six, a few more specials)
                 let r = rig(sp)
@@ -75,7 +77,7 @@ final class SignatureMoveTests: XCTestCase {
         }
         XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue flash", "Side-eye", "Shrug-hop"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.lemonLimeID).moves[0].title, "Fizzy bounce")
-        XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Big stretch", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "A big sleepy stretch")
+        XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Hover", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "Lifts off for a moment"); XCTAssertEqual(SpeciesInfo.of(2).moves[1].move, .idle(.alienHover))
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Happy hop"])
         // Pearl's old shared row stays below, plain: Flutter hop is Taro's signature alone now
         XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(3).moves[0].subtitle, "Signature move")
@@ -85,21 +87,21 @@ final class SignatureMoveTests: XCTestCase {
         for m in Self.everything { XCTAssertFalse(shopKinds.contains(m.kind.rawValue), "\(m.kind) is a shop trick") }
     }
 
-    struct Seen { var seconds: Float = 0, maxFX: Float = 0, minSquash: Float = 9, maxSquash: Float = 0, maxArm: Float = 0, maxGap: Float = 0, minFlap: Float = 99, maxFlap: Float = 0, maxTwist: Float = 0, sparkle = 0, maxMove: Float = 0, turned: Float = 0, fxModes = Set<Int>() }
+    struct Seen { var seconds: Float = 0, maxFX: Float = 0, minSquash: Float = 9, maxSquash: Float = 0, maxArm: Float = 0, maxGap: Float = 0, minFlap: Float = 99, maxFlap: Float = 0, maxTwist: Float = 0, sparkle = 0, maxMove: Float = 0, turned: Float = 0, fxModes = Set<Int>(), maxAir: Float = 0, maxRise: Float = 0 }
 
     private func runMove(_ m: (kind: IdleKind, species: Int, title: String)) -> (Seen, MotionRig) {
         let r = rig(m.species)
         r.brain.idleForced = true
         XCTAssertTrue(r.brain.idleStart(m.kind, r.sim), "\(m.kind) starts")
         let rk = Self.runKind(m.kind)
-        let p0 = SIMD2(r.brain.px, r.brain.pz)
+        let p0 = SIMD2(r.brain.px, r.brain.pz), y0 = r.sim.centroid().y
         var s = Seen(), frames = 0
         while r.brain.idleState.kind == rk && frames < 60 * 12 {
             r.tick(); frames += 1
             s.maxFX = max(s.maxFX, r.brain.sigFX.body); if r.brain.sigFX.body > 0.5 { s.fxModes.insert(Int(r.brain.sigFX.body / 10)) }
             s.minSquash = min(s.minSquash, r.brain.squash); s.maxSquash = max(s.maxSquash, r.brain.squash)
             s.maxArm = max(s.maxArm, r.brain.armDirW)
-            s.maxGap = max(s.maxGap, r.groundGap)
+            s.maxGap = max(s.maxGap, r.groundGap); s.maxAir = max(s.maxAir, r.brain.runAir); s.maxRise = max(s.maxRise, r.sim.centroid().y - y0)
             if r.brain.sig.active { s.minFlap = min(s.minFlap, r.brain.sig.wingFlap) }; s.maxFlap = max(s.maxFlap, r.brain.sig.wingFlap)
             s.maxTwist = max(s.maxTwist, abs(r.brain.twist))
             if r.brain.sigFX.style > 0 && (r.brain.sigFX.age >= 0 || r.brain.sigFX.style == 16) { s.sparkle += 1 }
@@ -170,6 +172,19 @@ final class SignatureMoveTests: XCTestCase {
         XCTAssertGreaterThan(maxA, 0.3); XCTAssertGreaterThan(maxB, 0.3); XCTAssertLessThan(maxA, 0.6, "subtle: the owner found the first version too much"); XCTAssertGreaterThan(signFlipsA, 6, "a smooth wiggle, then a couple of bobs")
         XCTAssertLessThan(lateMax, 0.2, "settled")
         for sp in [0, 1, 3, 4, 5, 12] { let o = rig(sp); o.brain.idleForced = true; XCTAssertFalse(o.brain.idleStart(.antennaShake, o.sim), "species \(sp)") }
+    }
+
+    func testMatchaHoverBeepsRisesAboutSixCmAndLandsOnItsFeet() {
+        let (s, r) = runMove(Self.hoverMove)
+        print("[signature] alienHover: \(s.seconds) s, max ground gap \(s.maxGap), max air \(s.maxAir), centroid rise \(s.maxRise), fx \(s.fxModes), sparkle frames \(s.sparkle), squash \(s.minSquash)...\(s.maxSquash), moved \(s.maxMove)")
+        XCTAssertEqual(s.fxModes, [19], "mode 19 = the glowing antenna tips"); XCTAssertGreaterThan(s.sparkle, 150, "rings and light cone for ~3 s")
+        XCTAssertGreaterThan(s.seconds, 3.0); XCTAssertLessThan(s.seconds, 4.4)
+        XCTAssertGreaterThan(s.maxAir, 0.055, "the drawn body and feet rise ~6 cm (\(s.maxAir))"); XCTAssertLessThan(s.maxAir, 0.075, "a few cm, not a jump (\(s.maxAir))")
+        XCTAssertGreaterThan(s.maxRise, 0.03, "the soft body itself comes up (\(s.maxRise))"); XCTAssertLessThan(s.maxGap, 0.04, "the feet never open a gap under the body (the sim sole is capped at 3 cm)")
+        XCTAssertLessThan(r.groundGap, 0.02, "soft landing on its feet"); XCTAssertLessThan(s.maxMove, 0.35, "on the spot (a turn to the camera only)")
+        XCTAssertLessThan(s.minSquash, 0.97, "a little squash (gather / landing)")
+        XCTAssertEqual(SpeciesInfo.of(2).moves[1].move, .idle(.alienHover)); XCTAssertEqual(SpeciesInfo.of(2).moves[1].title, "Hover")
+        XCTAssertTrue(SpeciesInfo.all.filter { $0.character != 2 }.allSatisfy { !$0.moves.contains { $0.move == .idle(.alienHover) } })
     }
 
     func testEveryMovePlaysAnExistingSound() {

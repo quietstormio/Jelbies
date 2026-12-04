@@ -79,6 +79,8 @@ struct SigSparkleView: View {
         g.fill(Path(ellipseIn: CGRect(x: -r * 0.22, y: -r * 0.22, width: r * 0.44, height: r * 0.44)), with: .color(.white.opacity(alpha)))
     }
 
+    static func smoothstep01(_ x: CGFloat) -> CGFloat { let u = min(1, max(0, x)); return u * u * (3 - 2 * u) }
+
     static func puff(_ ctx: inout GraphicsContext, at c: CGPoint, r: CGFloat, color: Color, alpha: CGFloat) {
         guard r > 0.5, alpha > 0.01 else { return }
         for (dx, dy, k) in [(CGFloat(-0.5), CGFloat(0.1), CGFloat(0.7)), (0.5, 0.1, 0.7), (0, -0.35, 0.8), (0, 0, 1)] {
@@ -294,6 +296,45 @@ struct SigSparkleView: View {
                 guard u > 0, u < 1 else { continue }
                 let dir: CGFloat = i % 2 == 0 ? 1 : -1, v = 0.25 + 0.4 * h(i, 21)
                 bubble(&ctx, at: at(dir * v * u * 1.6, 0.05 + 0.9 * u - 0.7 * u * u), r: 0.05 * pu, color: Color(red: 1, green: 0.96, blue: 0.72), alpha: 1 - u * u, solid: true)
+            }
+        case SigMoves.styleHover:          // Matcha's Hover: glowing antenna tips with radio rings, then a pale-green light cone on the floor under the floating body
+            let green = Color(red: 0.62, green: 1.0, blue: 0.72), pale = Color(red: 0.86, green: 1.0, blue: 0.90)
+            let tipX: CGFloat = 0.27, tipY: CGFloat = 0.34
+            func blink(_ c: CGFloat) -> CGFloat { let u = (age - (c - 0.21)) / 0.42; return u > 0 && u < 1 ? pow(abs(sin(u * .pi)), 1.1) : 0 }
+            let hold = smoothstep01((age - 1.1) / 0.3) * (1 - smoothstep01((age - 2.6) / 0.4))
+            let glow = max(blink(0.41), blink(0.83), 0.5 * hold)
+            if glow > 0.01 {
+                for sd in [CGFloat(-1), 1] {
+                    let c = at(sd * tipX, tipY), r = 0.075 * pu
+                    for (k, a) in [(CGFloat(3.0), 0.16), (2.0, 0.26), (1.35, 0.42)] { ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * k, y: c.y - r * k, width: 2 * r * k, height: 2 * r * k)), with: .color(green.opacity(a * glow))) }
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.8, y: c.y - r * 0.8, width: r * 1.6, height: r * 1.6)), with: .color(pale.opacity(0.95 * glow)))
+                }
+            }
+            for (n, c0) in [CGFloat(0.41), 0.83].enumerated() {          // two rings off each tip with each beep, widening and fading
+                for j in 0..<2 {
+                    let u = (age - c0 - 0.13 * CGFloat(j)) / 0.75
+                    guard u > 0, u < 1 else { continue }
+                    for sd in [CGFloat(-1), 1] {
+                        let c = at(sd * tipX, tipY), r = (0.09 + 0.40 * u) * pu, al = pow(1 - u, 1.3) * (j == 0 ? 0.95 : 0.65)
+                        let rect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+                        ctx.stroke(Path(ellipseIn: rect), with: .color(green.opacity(0.5 * al)), lineWidth: max(3, 0.05 * pu))
+                        ctx.stroke(Path(ellipseIn: rect), with: .color(Color.white.opacity(al)), lineWidth: max(1.4, 0.02 * pu))
+                    }
+                    _ = n
+                }
+            }
+            let up = CGFloat(SigMoves.hoverBase(Float(age)))
+            if up > 0.02, let fl = ThoughtBubbleView.project(SIMD3(hw.x, 0, hw.z), size: size, focus: focus) {
+                // the light cone: from the body's underside down to a glowing pool on the floor
+                let top = at(0, -0.60 - 0.0), pw = 0.62 * pu * (0.8 + 0.2 * up), ph = 0.17 * pu * (0.8 + 0.2 * up)
+                var cone = Path()
+                cone.move(to: CGPoint(x: top.x - 0.30 * pu, y: top.y)); cone.addLine(to: CGPoint(x: top.x + 0.30 * pu, y: top.y))
+                cone.addLine(to: CGPoint(x: fl.x + pw * 0.9, y: fl.y)); cone.addLine(to: CGPoint(x: fl.x - pw * 0.9, y: fl.y)); cone.closeSubpath()
+                ctx.fill(cone, with: .linearGradient(Gradient(colors: [green.opacity(0.0), green.opacity(0.30 * up)]), startPoint: top, endPoint: fl))
+                for (k, a) in [(CGFloat(1.0), 0.20), (0.74, 0.26), (0.48, 0.34)] {
+                    ctx.fill(Path(ellipseIn: CGRect(x: fl.x - pw * k, y: fl.y - ph * k, width: 2 * pw * k, height: 2 * ph * k)), with: .color(green.opacity(a * up)))
+                }
+                ctx.fill(Path(ellipseIn: CGRect(x: fl.x - pw * 0.25, y: fl.y - ph * 0.25, width: pw * 0.5, height: ph * 0.5)), with: .color(pale.opacity(0.55 * up)))
             }
         default:          // candy swirl: two turns of a helix of tiny pastel sparkles winding round the body
             guard age > 0.15, age < 3.4 else { return }

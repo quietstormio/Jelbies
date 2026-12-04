@@ -18,7 +18,7 @@ static float3 fxHue(float h) {
 // Modes 5...17 (wave 2 + Berry): all SOFT and pulled toward the skin's own colour (the owner's note on Opal: gentle, pastel, never a hard stripe).
 //  5 sunset (a warm orange-to-pink band sweeping top-down)   6 tide (a light wave band travelling side to side)   7 lagoon (soft water caustics)   8 marble (pale turning ribbons)
 //  9 silver (a mirror flash band)   10 ruby (a slow heartbeat glow)   11 sapphire (a faceted blue-white sweep)   12 penny (Silver's mirror shine in copper)   13 rosy (a pink bloom)   14 cocoa (a warm glow)
-//  15 clover (a mint glow)   16 daydream (a lilac haze)   17 berry (a green spring glow on the leafy top)   18 blue (soft waves of blues)
+//  15 clover (a mint glow)   16 daydream (a lilac haze)   17 berry (a green spring glow on the leafy top)   18 blue (soft waves of blues)   19 alien hover (Matcha's glowing antenna tips)
 static float4 sweepFX2(float3 col, float mode, float p, float3 Q) {
     float lum = dot(col, float3(0.299, 0.587, 0.114));
     float env = smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.86, 1.0, p));
@@ -98,6 +98,16 @@ static float4 sweepFX2(float3 col, float mode, float p, float3 Q) {
         k = top * env * pulse;
         tint = float3(0.55, 0.95, 0.50);
         amt = 0.70;
+    } else if (mode > 18.5) {               // alien hover (Matcha): the antenna tips glow pale green and blink twice (p 0.05 ... 0.33), a soft steady glow while it floats, and a faint mint wash on the body
+        float tips = smoothstep(1.26, 1.38, Q.y);
+        float x = (p - 0.05) / 0.28;
+        float b = (x > 0.0 && x < 1.0) ? pow(abs(sin(x * 6.2831853)), 1.2) : 0.0;
+        float hold = smoothstep(0.30, 0.38, p) * (1.0 - smoothstep(0.84, 0.96, p));
+        float glow = max(b, 0.55 * hold);
+        float wash = hold * 0.5 * smoothstep(0.35, 0.65, p + 0.0);
+        k = max(tips * glow, wash * (1.0 - tips));
+        tint = float3(0.80, 1.0, 0.84);
+        amt = mix(0.20, 0.95, tips);
     } else {                                // blue flash: smooth waves of blues (own, sky, ocean, navy, teal, own) rolling up the whole body, never a strobe
         float s = clamp(p * 5.0 - (Q.y - 0.4) * 0.9 + 0.45, 0.0, 5.0);
         float i0 = min(floor(s), 4.0);

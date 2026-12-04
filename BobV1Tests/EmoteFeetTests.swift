@@ -182,6 +182,7 @@ final class EmoteFeetTests: XCTestCase {
     func testMoonlitSway() throws { try emote("moonlitSway", "idle moonlitSway") }          // (Stargazer's signature: the standing sway)
     func testCandySwirl() throws { try emote("candySwirl", "idle candySwirl") }          // (Sugar Cloud's signature: one slow stepped turn)
     func testAntennaShake() throws { try emote("antennaShake", "idle antennaShake") }          // (Matcha's signature: the antennas shake, feet planted)
+    func testAlienHover() throws { try emote("alienHover", "idle alienHover") }          // (Matcha's Hover: the whole body floats ~6 cm with the feet riding up attached, then lands)
     func testWave2Moves() throws {          // (the held-back signature moves + Berry: one test, every kind, planted; Fizzy's bounce is the one hop)
         for n in ["cosySnuggle", "rosyBlush", "sunsetGlow", "tideSway", "lagoonGlow", "ribbonSwirl", "mirrorShine", "rubyGlow", "zestyBounce", "cloverLuck", "sapphireGlow", "daydreamFloat", "pennyShine", "berryBloom", "blueFlash"] { _ = try emote(n, "idle \(n)") }
     }

@@ -43,6 +43,12 @@ final class RosterCoverageTests: XCTestCase {
     }()
 
     /// Wear / hat fit: decided by the species' feature (FeatureCompat.solve): each feature has its rule or the explicit default (a plain body).
+    /// Matcha (species 2): row 1 is the Antenna shake signature, row 2 the Hover (owner 2026-12-03); the Big stretch stays in the general idle pool, just not listed.
+    func testMatchaRowsAreAntennaShakeAndHover() {
+        XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.move), [.idle(.antennaShake), .idle(.alienHover), .idle(.sway)])
+        XCTAssertTrue(IdleTable.anticWeights(.okay, base: [], music: false).contains { $0.kind == .stretch }, "the Big stretch idle is still in the pool")
+    }
+
     static let fitByFeature: [JellyFeature: String] = [.none: "default: plain body, every hat sits on the crown", .spines: "Pip: spikes + tail rule", .daisy: "Matcha: antennas poke through hats",
                                                       .wings: "wings fold under back items", .ears: "bear ears: the ears hat rule"]
 

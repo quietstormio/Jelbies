@@ -32,7 +32,7 @@ enum SigMoves {
     /// The species that can play each move (JellyRoster ids: Pearl 5, Opal 12, Moomoo 13, Goldie 10, Stargazer 18, Sugar Cloud 19).
     static let owner: [IdleKind: Int] = [.pearlyWings: JellyRoster.pearlID, .rainbowGlow: JellyRoster.opalID, .puddingJiggle: JellyRoster.mooID,
                                          .goldenGleam: JellyRoster.goldID, .moonlitSway: JellyRoster.midnightID, .candySwirl: JellyRoster.cottonCandyID,
-                                         .antennaShake: 2,
+                                         .antennaShake: 2, .alienHover: 2,
                                          .cosySnuggle: JellyRoster.cocoaID, .rosyBlush: JellyRoster.blushID, .sunsetGlow: JellyRoster.sunsetID, .tideSway: JellyRoster.oceanID,
                                          .lagoonGlow: JellyRoster.lagoonID, .ribbonSwirl: JellyRoster.marbleID, .mirrorShine: JellyRoster.silverID, .rubyGlow: JellyRoster.rubyID,
                                          .zestyBounce: JellyRoster.lemonLimeID, .cloverLuck: JellyRoster.emeraldID, .sapphireGlow: JellyRoster.sapphireID, .daydreamFloat: JellyRoster.amethystID,
@@ -49,6 +49,7 @@ enum SigMoves {
         case .antennaShake: return 2.7
         case .zestyBounce: return 2.6
         case .blueFlash: return 3.2
+        case .alienHover: return 3.2
         case .cosySnuggle, .daydreamFloat, .lagoonGlow, .ribbonSwirl: return 3.2
         case .sapphireGlow: return 3.2
         default: return 2.9          // candySwirl, the rest of wave 2
@@ -59,7 +60,14 @@ enum SigMoves {
     static func k(_ name: String, _ d: Float) -> Float { tune[name] ?? d }
     static func kinds(of species: Int) -> [IdleKind] { owner.filter { $0.value == species }.map(\.key) }
     /// Sparkle styles (SigSparkleView).
-    static let stylePearl = 1, styleGleam = 2, styleStars = 3, styleSwirl = 4
+    static let stylePearl = 1, styleGleam = 2, styleStars = 3, styleSwirl = 4, styleHover = 19
+    /// Matcha's Hover: how far up the body is (0...1) at `t` seconds: eases up 1.05...1.50 s, holds, eases down 2.45...2.95 s. The overlay reads the same curve for its floor light.
+    static func hoverBase(_ t: Float) -> Float {
+        let up = min(1, max(0, (t - 1.05) / 0.45)), dn = min(1, max(0, (t - 2.45) / 0.50))
+        return up * up * (3 - 2 * up) * (1 - dn * dn * (3 - 2 * dn))
+    }
+    /// How high the body floats (world units; 1 u = 100 cm in the game's own measure: about 6 cm).
+    static let hoverHeight: Float = 0.06
 }
 
 extension BlobBrain {
@@ -98,6 +106,19 @@ extension BlobBrain {
             let turning = turnSteps(goal: idleState.goalYaw, tol: 0.1)
             gaitPose(sway: 0.04, bob: 0, rock: 0.2)
             if turning || feet.active { idleState.phaseT = 0; return }
+            if kind == .alienHover, SigMoves.hoverGroupMembers.contains(ObjectIdentifier(self)) {          // (the unison Hover: wait here, facing the camera, until every Matcha is ready; at most 4 s)
+                let me = ObjectIdentifier(self)
+                SigMoves.hoverGroupReady.insert(me)
+                if SigMoves.hoverGroupReady.count >= SigMoves.hoverGroupMembers.count, me == SigMoves.hoverGroupLeader || SigMoves.hoverGroupLeader == nil || !SigMoves.hoverGroupMembers.contains(SigMoves.hoverGroupLeader!) {
+                    SigMoves.hoverGroupBeat -= dt          // (a beat of stillness, in a circle, before they rise: counted by the leader alone)
+                    if SigMoves.hoverGroupBeat <= 0 { SigMoves.hoverGroupGo = true }
+                }
+                sigFX.turned += dt
+                if !SigMoves.hoverGroupGo && sigFX.turned < 4 { idleState.phaseT = 0; return }
+                SigMoves.hoverGroupMembers.remove(me)
+                if SigMoves.hoverGroupMembers.isEmpty { SigMoves.hoverGroupGo = false; SigMoves.hoverGroupReady = [] }
+                sigFX.turned = 0
+            }
             idleState.phase = 1; idleState.phaseT = 0
             idleState.baseYaw = yaw; sigFX.lastYaw = yaw; sigFX.turned = 0
         }
@@ -113,6 +134,7 @@ extension BlobBrain {
         case .goldenGleam: runGoldie(t, env, a)
         case .moonlitSway: runStargazer(t, env, a)
         case .antennaShake: runAntennas(t, env, a)
+        case .alienHover: runHover(t, env, a)
         case .candySwirl: runSugar(sim, t, env, a, T)
         default: runWave2(kind, t, env, a)
         }
@@ -227,6 +249,40 @@ extension BlobBrain {
         if sigOnce(0, t, at: 0) { face(.happy, hold: 2.8); blushBump(hold: 2.2, peak: 0.4) }
         if sigOnce(1, t, at: 0.45) { AudioHub.shared.play(.wobble, jelly: steerID, x: px, volume: 0.7, rate: 1.1) }
         if sigOnce(2, t, at: 1.55) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.5, rate: 1.3) }
+    }
+
+    // MARK: Matcha: Hover (the alien one)
+
+    /// 0 ... 0.95 s the antenna tips light up pale green and blink twice (beep-boop, two soft chirps, a ring of radio waves off each tip each time); 1.05 ... 1.5 s a small crouch and the whole body
+    /// floats up `hoverHeight` (the planted feet ride up with it, one piece: `runAir`, as the run's flight and the hiccup); a slow bob in the air with a pale-green light cone on the floor; 2.45 ... 2.95 s
+    /// it settles back, a small squash on touch-down. Idle only: the walk never runs this.
+    private func runHover(_ t: Float, _ env: Float, _ a: Float) {
+        sigFX.style = SigMoves.styleHover
+        sigFX.body = 190 + min(0.999, max(0, (t - 0.05) / 3.0))                       // (FxSweep.h mode 19: the tips' glow and a faint mint wash while floating)
+        let base = SigMoves.hoverBase(t)
+        let bob = smooth01((t - 1.4) / 0.3) * (1 - smooth01((t - 2.4) / 0.3)) * sinf(2 * .pi * 0.9 * (t - 1.4))
+        let h = (SigMoves.hoverHeight * base + 0.008 * bob) * a
+        lift += h; runAir = h
+        let crouch = smooth01((t - 0.80) / 0.2) * (1 - smooth01((t - 1.05) / 0.15))          // (a tiny gather before lift-off)
+        let rise = sinf(.pi * min(1, max(0, (t - 1.05) / 0.5)))                         // (stretches a touch on the way up)
+        let land = t > 2.95 ? expf(-(t - 2.95) / 0.13) * smooth01((t - 2.95) / 0.03) : 0
+        squash *= 1 - 0.05 * crouch * a + 0.03 * rise * a - 0.07 * land * a
+        roll += 0.02 * base * sinf(2 * .pi * 0.45 * t) * a
+        // the stalks flick out a little with each blink
+        func beep(_ t0: Float) -> Float { let u = (t - t0) / 0.42; return u > 0 && u < 1 ? sinf(.pi * u) : 0 }
+        let flick = max(beep(0.2), beep(0.62))
+        let aa = SIMD2<Float>(0.10 * flick, -0.03 * flick) * a
+        sigFX.antennaA = aa; sigFX.antennaB = aa
+        let arms = smooth01((t - 1.0) / 0.4) * (1 - smooth01((t - 2.5) / 0.4))
+        armDirW = arms * 0.55; armDirOut = 0.08
+        for s in 0..<2 { armDirEl[s] = 0.30; armDirSa[s] = s == 0 ? 0.9 : -0.9 }          // (arms drift out to the sides as it floats)
+        armWalkWant = (t > 0.1 && t < 3.2) ? 1 : 0
+        if sigOnce(0, t, at: 0) { face(.excited, hold: 1.2); blushBump(hold: 2.0, peak: 0.3) }
+        if sigOnce(3, t, at: 1.2) { face(.happy, hold: 2.0) }
+        if sigOnce(1, t, at: 0.30) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.6) }          // (beep)
+        if sigOnce(2, t, at: 0.72) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.2) }          // (boop)
+        if sigOnce(4, t, at: 1.15) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.4, rate: 0.9) }
+        if sigOnce(5, t, at: 2.95) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.4, rate: 0.9); jellyKick = max(jellyKick, 0.6) }
     }
 
     // MARK: Sugar Cloud: one slow soft turn, a pastel swirl and a helix of sparkles

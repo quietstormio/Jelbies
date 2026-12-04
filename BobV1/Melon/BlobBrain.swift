@@ -327,6 +327,7 @@ final class BlobBrain {
     var species = -1
     /// Seconds of idle until this Jelmiko's own signature move happens on its own (BlobBrain+SigMoves2.swift; greatestFiniteMagnitude = not started yet).
     var sigUrge: Float = .greatestFiniteMagnitude
+    var hoverLast: Double = -1e9          // (SigMoves.clock second of Matcha's last on-its-own Hover: the rare move waits 25 minutes between two)
     var sigTouchedNow = false
     /// The signature move's picture state: `bodyFX` rides to the body shaders (FxSweep.h), `sparkle` is read by SigSparkleView.
     var sigFX = SigFXState()
