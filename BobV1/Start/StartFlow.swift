@@ -511,6 +511,7 @@ enum AdoptionPrice {
     static let laterMidSpecies: Set<Int> = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID,
                                             JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
     static func special(for species: Int) -> Int {
+        if TestAllSpecies.enabled { return 0 }          // REMOVE BEFORE APP STORE (phone test unlock)
         if rareSpecialSpecies.contains(species) || laterTopSpecies.contains(species) { return rareSpecial }
         return midSpecialSpecies.contains(species) || laterMidSpecies.contains(species) ? midSpecial : special
     }
@@ -523,9 +524,11 @@ enum AdoptionPrice {
     static func next(home: Int, camp: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
         if home < JellyRoster.maxCount { return next(home: home, rare: rare, special: special, species: species) }
         guard camp < JellyCamp.cap else { return nil }
+        if TestAllSpecies.enabled { return rare && !special ? rareSurcharge : 0 }          // REMOVE BEFORE APP STORE (phone test unlock; rare colours still cost their surcharge)
         return special ? species.map(Self.special(for:)) ?? Self.special : original + (rare ? rareSurcharge : 0)
     }
     static func next(home: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
+        if TestAllSpecies.enabled { return home < JellyRoster.maxCount ? (rare && !special ? rareSurcharge : 0) : nil }          // REMOVE BEFORE APP STORE (phone test unlock)
         if special { return home < 1 ? 0 : (home < JellyRoster.maxCount ? (species.map(Self.special(for:)) ?? Self.special) : nil) }
         switch home { case ..<1: return 0; case 1, 2: return original + (rare ? rareSurcharge : 0); default: return nil }
     }

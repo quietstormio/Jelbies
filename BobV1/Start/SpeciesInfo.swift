@@ -46,16 +46,16 @@ struct SpeciesInfo {
     /// Back to the launch eight (12-02). To release held-back looks in an update, add their ids (e.g. `storeSpecials.union([9, 11])`): the page dots lay themselves out in one or two rows (AdoptionCenter.dotRows).
     /// Capture aid (simulator / dev builds only, `-SpringAllSpecials 1`): every look that could be sold is a Spring page, so the held-back species' moves can be filmed from the Special Moves tab.
     static let captureAll: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SpringAllSpecials") != 0
-    static let launchSpecials: Set<Int> = captureAll ? Set(allSpecialCandidates) : storeSpecials.union([JellyRoster.tigerID])          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
+    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : storeSpecials.union([JellyRoster.tigerID]) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
     /// Every look that could be sold, in page order; `special` is this list cut to `launchSpecials`.
-    static let allSpecialCandidates = [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.tigerID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs + (captureAll ? [JellyRoster.berryID] : [])
+    static var allSpecialCandidates: [Int] { [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID, JellyRoster.tigerID, JellyRoster.opalID] + cowIDs + gradientIDs + lineupRestIDs + (captureAll || TestAllSpecies.enabled ? [JellyRoster.berryID] : []) }
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
-    static let special: [Int] = {
+    static var special: [Int] {
         #if targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "SpringAllLooks") { return allSpecialCandidates }          // capture aid (simulator only): every look on a page, to see the two-row dots
         #endif
         return allSpecialCandidates.filter { launchSpecials.contains($0) }
-    }()
+    }
     static let cowIDs = [JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID]
     static let lineupRestIDs = [JellyRoster.marbleID, JellyRoster.goldID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.midnightID,
                                 JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID]

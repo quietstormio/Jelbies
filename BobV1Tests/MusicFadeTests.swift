@@ -236,6 +236,6 @@ final class MusicFadeTests: XCTestCase {
         for n in 6...8 { XCTAssertTrue(Track.lofiPool.contains(Track(rawValue: "night_\(n)")!)) }
         // 2026-11-16: the lofi R&B picks (day_13 Sun Nap, evening_7 Porch Light, night_9 Moon Pillow)
         XCTAssertTrue(Track.dayPool.contains(.day13)); XCTAssertTrue(Track.eveningPool.contains(.evening7)); XCTAssertTrue(Track.lofiPool.contains(.night9))
-        XCTAssertEqual([Track.dayPool.count, Track.eveningPool.count, Track.lofiPool.count], [13, 7, 9])
+        XCTAssertEqual([Track.dayPool.count, Track.eveningPool.count, Track.lofiPool.count], [13, 8, 10])          // (2026-12-04: + evening_8 Golden Porch, night_10 Sleep Soul)
     }
 }
