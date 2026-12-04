@@ -46,7 +46,7 @@ extension SigMoves {
     nonisolated(unsafe) static var hoverGroupLeader: ObjectIdentifier?
     nonisolated(unsafe) static var hoverGroupBeat: Float = 0
     /// The gather: the circle's radius (m), the pause once everyone has arrived and faces the centre, and the give-up time.
-    static let gatherRadius: Float = 0.80, gatherArrive: Float = 0.40, gatherBeat: Float = 0.7, gatherTimeout: Float = 6
+    static let gatherRadius: Float = 0.90, gatherArrive: Float = 0.40, gatherBeat: Float = 0.7, gatherTimeout: Float = 8
     nonisolated(unsafe) static var gather: HoverGather?
     /// A happy Jelmiko is a little more eager (x0.75: 6-9 minutes, never shorter); every other mood waits the full 8-12.
     static let happyFactor: Float = 0.75
@@ -281,6 +281,9 @@ extension BlobBrain {
         return socialFree || socialWandering          // (idle, or out on an ordinary wander leg: the social system's own "nothing else owns him")
     }
 
+    /// Standing at its place: no script, or only the little step-in-place that squares a body up after a walk (it can keep re-arming next to a friend; the Hover takes the body over anyway).
+    var settledForHover: Bool { if case .stepInPlace = script { return true }; return scriptIsNone }
+
     /// Two or three free Matcha at home: walk to evenly spaced places on a small circle round their middle (the ordinary walk, with its own room avoidance).
     func hoverGatherBegin(_ ms: [BlobBrain]) {
         let n = ms.count
@@ -295,7 +298,7 @@ extension BlobBrain {
         for (i, m) in order.enumerated() {
             m.hoverHold = true
             if m.idleState.kind != nil, let sk = m.skinnerRef { m.idleFinish(sk) }          // (a Matcha in the middle of a look stops it)
-            m.request(.goTo(slots[i]))
+            m.requestNow(.goTo(slots[i]))          // (now: a mate in the middle of a wander leg drops it and goes)
         }
     }
 
@@ -317,7 +320,7 @@ extension BlobBrain {
         g.elapsed += dt
         if g.elapsed > SigMoves.gatherTimeout { hoverGatherCancel(g, "took too long: " + g.members.enumerated().map { "\($0.offset): dist \(simd_distance($0.element.position, g.slots[$0.offset])) script \($0.element.script) kind \(String(describing: $0.element.idleState.kind))" }.joined(separator: "; ")); return }
         if let bad = g.members.firstIndex(where: { !$0.sigAutoAwake || $0.idleState.kind != nil || $0.simRef == nil }) { hoverGatherCancel(g, "member \(bad) blocked (awake \(g.members[bad].sigAutoAwake), kind \(String(describing: g.members[bad].idleState.kind)))"); return }
-        let arrived = zip(g.members, g.slots).allSatisfy { m, sl in m.scriptIsNone && m.pending == nil && !m.feet.active && simd_distance(m.position, sl) < SigMoves.gatherArrive }
+        let arrived = zip(g.members, g.slots).allSatisfy { m, sl in m.settledForHover && m.pending == nil && !m.feet.active && simd_distance(m.position, sl) < SigMoves.gatherArrive }
         guard arrived else { return }
         SigMoves.gather = nil
         for m in g.members { m.hoverHold = false }
