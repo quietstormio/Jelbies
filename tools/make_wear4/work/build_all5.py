@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wl import *
 import items5
 mods = [items5]
-for name in ("items6", "items7", "items8", "items9"):
+for name in ("items6", "items7", "items8", "items9", "items10"):
     try:
         mods.append(__import__(name))
     except ImportError as e:
@@ -30,7 +30,7 @@ for iid, fn, kw, anchor in REG:
         o = OLD[iid]
         meta.update(title=o['title'], price=o['price'], tags=o['tags'], batch=o['batch'])
     else:
-        meta['batch'] = 4
+        meta.setdefault('batch', 4)
     info = export(iid, a, meta); print("EXPORT", iid, info['tris'], info['verts'], flush=True)
 
 # species variants (art/variants/*.obj -> Features/Resources/wear_<id>.bin by the converter): same look, another mesh

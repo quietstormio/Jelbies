@@ -1,0 +1,83 @@
+{
+ "id": "nerd_glasses",
+ "tris": 884,
+ "verts": 740,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 288,
+   "verts": 246
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "frame+1",
+   "tris": 288,
+   "verts": 246
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "tape0",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "tape1",
+   "tris": 12,
+   "verts": 24
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3994,
+  -0.0659,
+  -0.13
+ ],
+ "bounds_local_max": [
+  0.3994,
+  0.1018,
+  0.0698
+ ],
+ "size": [
+  0.7989,
+  0.1678,
+  0.1998
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 45,
+ "title": "Nerd glasses",
+ "batch": 5,
+ "desc": "Thick rectangular black-frame glasses with softly rounded corners, a taped bridge, a pale glint on each clear lens (frames only, so the eyes stay readable) and temples that wrap back along the head. Bottom edge y>=0.76.",
+ "colourway": "nerd_glasses"
+}

@@ -1,0 +1,63 @@
+{
+ "id": "boater_straw",
+ "tris": 1342,
+ "verts": 796,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 390,
+   "verts": 225
+  },
+  {
+   "name": "brim",
+   "tris": 336,
+   "verts": 252
+  },
+  {
+   "name": "rib1",
+   "tris": 224,
+   "verts": 116
+  },
+  {
+   "name": "rib2",
+   "tris": 224,
+   "verts": 116
+  },
+  {
+   "name": "edge",
+   "tris": 168,
+   "verts": 87
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6556,
+  -0.2958,
+  -0.5896
+ ],
+ "bounds_local_max": [
+  0.6556,
+  0.0292,
+  0.5896
+ ],
+ "size": [
+  1.3111,
+  0.325,
+  1.1792
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 60,
+ "title": "Straw boater",
+ "batch": 5,
+ "desc": "Straw boater: a flat-topped woven crown, a flat stiff brim with a rolled edge and a navy ribbon band edged with two red stripes. Front brim edge y~1.04, above the brows.",
+ "colourway": "boater_straw"
+}

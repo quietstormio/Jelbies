@@ -1,0 +1,149 @@
+{
+ "id": "md_cap",
+ "tris": 1302,
+ "verts": 947,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 442,
+   "verts": 235
+  },
+  {
+   "name": "button",
+   "tris": 80,
+   "verts": 42
+  },
+  {
+   "name": "visor",
+   "tris": 240,
+   "verts": 122
+  },
+  {
+   "name": "Mr",
+   "tris": 60,
+   "verts": 32
+  },
+  {
+   "name": "Mg",
+   "tris": 60,
+   "verts": 32
+  },
+  {
+   "name": "Dr",
+   "tris": 120,
+   "verts": 62
+  },
+  {
+   "name": "Dg",
+   "tris": 120,
+   "verts": 62
+  },
+  {
+   "name": "frame",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "q1",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "q2",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "q3",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "q4",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "bar0",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "bar1",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "bar2",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "xa",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "xb",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "xc",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "xd",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "kb0",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "kb1",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "kb2",
+   "tris": 12,
+   "verts": 24
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5568,
+  -0.3935,
+  -0.5068
+ ],
+ "bounds_local_max": [
+  0.5568,
+  0.066,
+  0.7395
+ ],
+ "size": [
+  1.1137,
+  0.4595,
+  1.2463
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 65,
+ "title": "Maryland cap",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Structured charcoal six-panel cap worn forwards: a gold button, raised gold block letters MD on a red outline on the front panel, a gold-edged red under-brim, and the Maryland flag used only as a small quartered patch on the side (black and gold paly, red and white bottony crosses). Plain letters and the public-domain flag pattern only, no team logo.",
+ "colourway": "md_cap"
+}

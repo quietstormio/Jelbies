@@ -1,0 +1,334 @@
+{
+ "id": "laurel_gold",
+ "tris": 1400,
+ "verts": 1749,
+ "parts": [
+  {
+   "name": "vine",
+   "tris": 240,
+   "verts": 125
+  },
+  {
+   "name": "leaf0_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf0_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf1_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf1_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf1_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf2_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf2_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf2_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf2_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf3_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf3_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf3_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf4_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf4_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf4_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf4_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf5_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf5_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf5_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf6_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf6_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf6_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf6_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf7_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf7_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf7_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf8_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf8_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf8_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf8_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf9_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf9_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf9_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf10_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf10_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf10_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf10_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf11_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf11_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf11_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf12_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf12_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf12_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf12_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf13_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf13_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf13_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf14_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf14_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf14_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf14_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf15_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf15_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf15_-1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf16_1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf16_1_1",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf16_-1_0",
+   "tris": 20,
+   "verts": 28
+  },
+  {
+   "name": "leaf16_-1_1",
+   "tris": 20,
+   "verts": 28
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.534,
+  -0.3268,
+  -0.4896
+ ],
+ "bounds_local_max": [
+  0.534,
+  -0.1583,
+  0.4479
+ ],
+ "size": [
+  1.0679,
+  0.1685,
+  0.9375
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "sparkly",
+  "cool"
+ ],
+ "price": 60,
+ "title": "Gold laurel wreath",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Open-top gold laurel wreath: a thin gold vine hugging the head at brow height (front ~1.12) with pairs of pointed leaves sweeping back from the front round each side and angled up and out. Clear of the eyes and brows; the crown stays open.",
+ "colourway": "laurel_gold"
+}

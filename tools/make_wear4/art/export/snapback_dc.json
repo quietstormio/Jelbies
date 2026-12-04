@@ -1,0 +1,109 @@
+{
+ "id": "snapback_dc",
+ "tris": 1454,
+ "verts": 938,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 408,
+   "verts": 217
+  },
+  {
+   "name": "button",
+   "tris": 80,
+   "verts": 42
+  },
+  {
+   "name": "visor",
+   "tris": 240,
+   "verts": 122
+  },
+  {
+   "name": "Dr",
+   "tris": 120,
+   "verts": 62
+  },
+  {
+   "name": "Cr",
+   "tris": 108,
+   "verts": 56
+  },
+  {
+   "name": "Dw",
+   "tris": 120,
+   "verts": 62
+  },
+  {
+   "name": "Cw",
+   "tris": 108,
+   "verts": 56
+  },
+  {
+   "name": "star0",
+   "tris": 36,
+   "verts": 60
+  },
+  {
+   "name": "star1",
+   "tris": 36,
+   "verts": 60
+  },
+  {
+   "name": "star2",
+   "tris": 36,
+   "verts": 60
+  },
+  {
+   "name": "patch",
+   "tris": 28,
+   "verts": 48
+  },
+  {
+   "name": "obelisk",
+   "tris": 24,
+   "verts": 34
+  },
+  {
+   "name": "strap",
+   "tris": 90,
+   "verts": 47
+  },
+  {
+   "name": "snap",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5568,
+  -0.394,
+  -0.7395
+ ],
+ "bounds_local_max": [
+  0.5568,
+  0.066,
+  0.5188
+ ],
+ "size": [
+  1.1137,
+  0.46,
+  1.2582
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 65,
+ "title": "DC snapback",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Structured navy six-panel snapback worn BACKWARDS: red button, a stiff curved brim (red underside) at the back of the head, and the front panel facing the back with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the panel that ends up over the forehead. Generic block letters only, no team logo.",
+ "colourway": "snapback_dc"
+}

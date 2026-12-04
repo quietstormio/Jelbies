@@ -87,7 +87,7 @@ final class ShoeTests: XCTestCase {
         }
         XCTAssertEqual(seen.count, WearLook.shoes.count)
         XCTAssertEqual(Set(WearSlot.allCases), [.head, .face, .feet, .neck, .hands, .body], "the wardrobe's six slots")
-        XCTAssertEqual(WearLook.shoes.count, 9, "five original shoes and the four of batch two")
+        XCTAssertEqual(WearLook.shoes.count, 11, "five original shoes, the four of batch two, the Comfy clogs and the Fuzzy slippers (pack 2 pilots)")
     }
 
     func testShoesHaveNoSpeedEffect() {
@@ -206,7 +206,7 @@ final class ShoeTests: XCTestCase {
             XCTAssertLessThan(v.map(\.y).min()!, bean.map(\.y).min()! + 1e-4, "\(look): a sole at the bottom of the foot")
             XCTAssertGreaterThan(v.map(\.y).min()!, -0.016, "\(look): the sole is not buried deeper than a dish under the floor")
         }
-        XCTAssertEqual(Set(WearLook.shoes.map { ShoeArt.art($0)!.verts.count }).count, WearLook.shoes.count, "nine different models")
+        XCTAssertEqual(Set(WearLook.shoes.map { ShoeArt.art($0)!.verts.count }).count, WearLook.shoes.count, "ten different models")
     }
 
     /// A shoe follows its foot exactly: the same shoe on a rotated + moved bean is the rest shoe rotated + moved (the binding is rigid-equivariant).
@@ -283,7 +283,7 @@ final class ShoeTests: XCTestCase {
 
     /// No foot poking through: from every bean vertex of the sole, and of the toe box on the closed shoes, a ray along the bean's normal meets the shoe.
     func testTheShoeCoversTheSoleAndToeOfTheFootAtRestAndSquashed() {
-        let open: Set<WearLook> = [.sneakerSun, .balletPink]
+        let open: Set<WearLook> = [.sneakerSun, .balletPink, .clogsComfy]          // (open shoes: the toe is bare by design)
         let rest = Self.restBean
         // a squashed + sheared foot too (a bean under a hard landing): y x0.8, x x1.1, a shear along z
         let squashed = rest.map { SIMD3($0.x * 1.1, $0.y * 0.8, $0.z + $0.y * 0.15) }

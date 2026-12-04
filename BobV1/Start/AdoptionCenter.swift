@@ -79,6 +79,8 @@ struct AdoptionCenter: View {
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var bundleSheet = false
+    /// The premium store (PremiumEntry.swift) is up over the Spring.
+    @State private var premiumOpen = false
     @State private var gateBuy = false
     @State private var gateTarget: BuyTarget = .species
     private enum BuyTarget { case species, bundle }
@@ -252,6 +254,7 @@ struct AdoptionCenter: View {
                 .accessibilityHidden(coverUp)
                 if mode == .more, step == .species, !coverUp, !celebrating { TipAnchor("spring", delay: 0.5) }          // the first-time tip (the Jelly Spring, never the new game's first pick)
                 if coverUp { springCover(geo.size, landscape: landscape, insets: geo.safeAreaInsets).transition(.opacity).zIndex(5) }
+                if mode == .more, !coverUp, !celebrating, step != .naming { PremiumEntryHost(home: home, isOpen: $premiumOpen, stagePaused: { stageModel?.paused = $0 }).zIndex(6) }          // the glowing way into the premium packs (own file)
                 if celebrating { Celebration(name: name, toCamp: mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count)).transition(.opacity) }
             }
             .contentShape(Rectangle())
@@ -1441,7 +1444,7 @@ struct AdoptionCenter: View {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 30).onEnded { v in
-            guard step == .species, !coverUp, abs(v.translation.width) > abs(v.translation.height) else { return }
+            guard step == .species, !coverUp, !premiumOpen, abs(v.translation.width) > abs(v.translation.height) else { return }
             step(v.translation.width < 0 ? 1 : -1)
         }
     }

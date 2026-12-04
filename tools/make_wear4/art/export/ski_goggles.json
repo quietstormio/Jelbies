@@ -1,0 +1,69 @@
+{
+ "id": "ski_goggles",
+ "tris": 1472,
+ "verts": 1242,
+ "parts": [
+  {
+   "name": "strap",
+   "tris": 588,
+   "verts": 658
+  },
+  {
+   "name": "frame",
+   "tris": 260,
+   "verts": 196
+  },
+  {
+   "name": "lens",
+   "tris": 260,
+   "verts": 196
+  },
+  {
+   "name": "foam",
+   "tris": 324,
+   "verts": 168
+  },
+  {
+   "name": "tab-1",
+   "tris": 20,
+   "verts": 12
+  },
+  {
+   "name": "tab+1",
+   "tris": 20,
+   "verts": 12
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5212,
+  -0.3637,
+  -0.4979
+ ],
+ "bounds_local_max": [
+  0.5212,
+  0.0684,
+  0.4668
+ ],
+ "size": [
+  1.0424,
+  0.4321,
+  0.9647
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "sporty",
+  "cool"
+ ],
+ "price": 65,
+ "title": "Ski goggles",
+ "batch": 5,
+ "fit_shift": 0.012,
+ "desc": "Ski goggles pushed up on the top-front of the head: a thick black curved frame (5.6 cm) following the crown so it faces up and forward, a fat white foam rim, one big convex orange-to-blue mirrored lens, orange side tabs, and a wide elastic strap with an orange / white / navy diagonal pattern round the head. Lowest edge y~1.115, well above the brows and eyes.",
+ "colourway": "ski_goggles"
+}

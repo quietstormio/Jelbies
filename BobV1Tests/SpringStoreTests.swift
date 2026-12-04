@@ -20,6 +20,7 @@ final class SpringStoreTests: XCTestCase {
     override func setUp() async throws {
         session = try SKTestSession(contentsOf: Self.configURL)
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true; session.askToBuyEnabled = false
+        await StoreKitTestWarmup.waitForProducts(SpringProducts.allIDs)          // (a cold simulator answers the first product request empty: 5 of 12 tests failed that way)
     }
     override func tearDown() async throws {
         session.clearTransactions(); session = nil

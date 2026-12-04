@@ -1,0 +1,79 @@
+{
+ "id": "beanie_earflap",
+ "tris": 1372,
+ "verts": 819,
+ "parts": [
+  {
+   "name": "beanie",
+   "tris": 504,
+   "verts": 267
+  },
+  {
+   "name": "pom",
+   "tris": 144,
+   "verts": 74
+  },
+  {
+   "name": "flap+1",
+   "tris": 192,
+   "verts": 150
+  },
+  {
+   "name": "tie+1",
+   "tris": 50,
+   "verts": 27
+  },
+  {
+   "name": "tp+1",
+   "tris": 120,
+   "verts": 62
+  },
+  {
+   "name": "flap-1",
+   "tris": 192,
+   "verts": 150
+  },
+  {
+   "name": "tie-1",
+   "tris": 50,
+   "verts": 27
+  },
+  {
+   "name": "tp-1",
+   "tris": 120,
+   "verts": 62
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6609,
+  -0.6472,
+  -0.5116
+ ],
+ "bounds_local_max": [
+  0.6609,
+  0.238,
+  0.4699
+ ],
+ "size": [
+  1.3218,
+  0.8852,
+  0.9815
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 65,
+ "title": "Ear-flap beanie",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Cosy oatmeal knit beanie with a fair-isle stripe band, a small terracotta pom, and thick terracotta ear flaps hugging each side of the head down to ear height, each with a short tie and a tiny pom. Brow edge ~1.04, above the brows.",
+ "colourway": "beanie_earflap"
+}

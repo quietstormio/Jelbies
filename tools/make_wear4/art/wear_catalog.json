@@ -2255,6 +2255,531 @@
     "scarf_plum.obj",
     "scarf_plum.json"
    ]
+  },
+  "star_bangle": {
+   "title": "Star bangle",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 45,
+   "tris": 1264,
+   "verts": 1040,
+   "files": [
+    "star_bangle.obj",
+    "star_bangle.json"
+   ]
+  },
+  "aviators_gold": {
+   "title": "Gold aviators",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 60,
+   "tris": 1440,
+   "verts": 1152,
+   "files": [
+    "aviators_gold.obj",
+    "aviators_gold.json"
+   ]
+  },
+  "cap_baker": {
+   "title": "Baker-boy cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1272,
+   "verts": 669,
+   "files": [
+    "cap_baker.obj",
+    "cap_baker.json"
+   ]
+  },
+  "watch_sport": {
+   "title": "Sport watch",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 45,
+   "tris": 1204,
+   "verts": 918,
+   "files": [
+    "watch_sport.obj",
+    "watch_sport.json"
+   ]
+  },
+  "headphones_studio": {
+   "title": "Studio headphones",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 80,
+   "tris": 1204,
+   "verts": 834,
+   "files": [
+    "headphones_studio.obj",
+    "headphones_studio.json"
+   ]
+  },
+  "cat_pastel": {
+   "title": "Pastel cat-eye shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 65,
+   "tris": 1416,
+   "verts": 909,
+   "files": [
+    "cat_pastel.obj",
+    "cat_pastel.json"
+   ]
+  },
+  "heart_boppers": {
+   "title": "Heart boppers",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 50,
+   "tris": 1036,
+   "verts": 664,
+   "files": [
+    "heart_boppers.obj",
+    "heart_boppers.json"
+   ]
+  },
+  "heart_bracelet": {
+   "title": "Heart charm bracelet",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sweet",
+    "sparkly"
+   ],
+   "price": 45,
+   "tris": 1240,
+   "verts": 750,
+   "files": [
+    "heart_bracelet.obj",
+    "heart_bracelet.json"
+   ]
+  },
+  "heart_gloss": {
+   "title": "Glossy heart shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1396,
+   "verts": 912,
+   "files": [
+    "heart_gloss.obj",
+    "heart_gloss.json"
+   ]
+  },
+  "pixel_shades": {
+   "title": "Pixel shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 50,
+   "tris": 344,
+   "verts": 402,
+   "files": [
+    "pixel_shades.obj",
+    "pixel_shades.json"
+   ]
+  },
+  "retro_round": {
+   "title": "Retro round shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 55,
+   "tris": 1356,
+   "verts": 832,
+   "files": [
+    "retro_round.obj",
+    "retro_round.json"
+   ]
+  },
+  "shield_shades": {
+   "title": "Shield shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 70,
+   "tris": 1156,
+   "verts": 698,
+   "files": [
+    "shield_shades.obj",
+    "shield_shades.json"
+   ]
+  },
+  "beanie_chunky": {
+   "title": "Chunky rib beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 55,
+   "tris": 1182,
+   "verts": 615,
+   "files": [
+    "beanie_chunky.obj",
+    "beanie_chunky.json"
+   ]
+  },
+  "beanie_earflap": {
+   "title": "Ear-flap beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 65,
+   "tris": 1372,
+   "verts": 819,
+   "files": [
+    "beanie_earflap.obj",
+    "beanie_earflap.json"
+   ]
+  },
+  "boater_straw": {
+   "title": "Straw boater",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1342,
+   "verts": 796,
+   "files": [
+    "boater_straw.obj",
+    "boater_straw.json"
+   ]
+  },
+  "bowler_hat": {
+   "title": "Bowler hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 70,
+   "tris": 802,
+   "verts": 539,
+   "files": [
+    "bowler_hat.obj",
+    "bowler_hat.json"
+   ]
+  },
+  "bucket_navy": {
+   "title": "Navy bucket hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 55,
+   "tris": 1412,
+   "verts": 846,
+   "files": [
+    "bucket_navy.obj",
+    "bucket_navy.json"
+   ]
+  },
+  "laurel_gold": {
+   "title": "Gold laurel wreath",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1400,
+   "verts": 1749,
+   "files": [
+    "laurel_gold.obj",
+    "laurel_gold.json"
+   ]
+  },
+  "snapback_dc": {
+   "title": "DC snapback",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1454,
+   "verts": 938,
+   "files": [
+    "snapback_dc.obj",
+    "snapback_dc.json"
+   ]
+  },
+  "porkpie_camel": {
+   "title": "Camel porkpie hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 70,
+   "tris": 1174,
+   "verts": 726,
+   "files": [
+    "porkpie_camel.obj",
+    "porkpie_camel.json"
+   ]
+  },
+  "md_cap": {
+   "title": "Maryland cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1302,
+   "verts": 947,
+   "files": [
+    "md_cap.obj",
+    "md_cap.json"
+   ]
+  },
+  "va_cap": {
+   "title": "Virginia cap",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 65,
+   "tris": 1106,
+   "verts": 765,
+   "files": [
+    "va_cap.obj",
+    "va_cap.json"
+   ]
+  },
+  "bucket_camo": {
+   "title": "Camo bucket hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 55,
+   "tris": 1224,
+   "verts": 764,
+   "files": [
+    "bucket_camo.obj",
+    "bucket_camo.json"
+   ]
+  },
+  "nerd_glasses": {
+   "title": "Nerd glasses",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 45,
+   "tris": 884,
+   "verts": 740,
+   "files": [
+    "nerd_glasses.obj",
+    "nerd_glasses.json"
+   ]
+  },
+  "ski_goggles": {
+   "title": "Ski goggles",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sporty",
+    "cool"
+   ],
+   "price": 65,
+   "tris": 1472,
+   "verts": 1242,
+   "files": [
+    "ski_goggles.obj",
+    "ski_goggles.json"
+   ]
   }
  },
  "digits": {
@@ -2377,6 +2902,26 @@
      "cool"
     ],
     "price": 90,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_clogs_comfy": {
+    "title": "Comfy clogs",
+    "slot": "feet",
+    "tags": [
+     "sporty",
+     "cute"
+    ],
+    "price": 45,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_boots_fuzzy": {
+    "title": "Fuzzy boots",
+    "slot": "feet",
+    "tags": [
+     "cute",
+     "sweet"
+    ],
+    "price": 50,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

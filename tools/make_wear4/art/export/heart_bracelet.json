@@ -1,0 +1,143 @@
+{
+ "id": "heart_bracelet",
+ "tris": 1240,
+ "verts": 750,
+ "parts": [
+  {
+   "name": "link0",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link1",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link2",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link3",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link4",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link5",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link6",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link7",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link8",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link9",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link10",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link11",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link12",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "link13",
+   "tris": 80,
+   "verts": 45
+  },
+  {
+   "name": "ring1",
+   "tris": 20,
+   "verts": 12
+  },
+  {
+   "name": "heart",
+   "tris": 100,
+   "verts": 108
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.1283,
+  -0.1118,
+  -0.1141
+ ],
+ "bounds_local_max": [
+  0.1581,
+  0.0897,
+  0.1454
+ ],
+ "size": [
+  0.2864,
+  0.2015,
+  0.2596
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sweet",
+  "sparkly"
+ ],
+ "price": 45,
+ "title": "Heart charm bracelet",
+ "batch": 5,
+ "desc": "Chunky pink chain bracelet: fourteen interlocking oval links (alternately flat to the arm and on edge, rose and deep rose) round the wrist (ring radius 0.108, width 5.5 cm), with a gold jump ring dangling a puffy red heart (6 cm) off the hand-side edge. Authored for the +x arm in arm-local frame; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "heart_bracelet"
+}

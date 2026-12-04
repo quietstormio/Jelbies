@@ -374,8 +374,8 @@ def offset2d(P, d):
 class Sole:
     """A solid sole slab: rings (y, outward inset, colour) from the bottom up, rounded; a flat bottom cap; the top ledge is where the upper stands."""
 
-    def __init__(self, skin, top=0.034, flare=0.016, centre=(0.0, 0.02), n=56, bottom=-0.005):
-        self.skin, self.top, self.flare, self.centre, self.n, self.bottom = skin, top, flare, centre, n, bottom
+    def __init__(self, skin, top=0.034, flare=0.016, centre=(0.0, 0.02), n=56, bottom=-0.005, dome=0.010):
+        self.skin, self.top, self.flare, self.centre, self.n, self.bottom, self.dome = skin, top, flare, centre, n, bottom, dome
         o = outline_at(skin, top, n, centre)
         self.base2d = o[:, :2]
 
@@ -416,14 +416,14 @@ class Sole:
                     F += [(a + i, b + i2, b + i), (a + i, a + i2, b + i2)]
         # bottom cap: concentric rings (so the sole keeps following the foot's round bottom when the bean morphs to a ball), then a fan
         bi = rings_idx[0][0]
-        cb = len(V); V.append(np.array([0.0, self.bottom - 0.010, 0.0])); C.append(bands[0][2]); FL.append(0)
+        cb = len(V); V.append(np.array([0.0, self.bottom - self.dome, 0.0])); C.append(bands[0][2]); FL.append(0)
         prev = None
         cap_rings = []
         for f in (0.2, 0.4, 0.6, 0.8):
             s0 = len(V)
             for i in range(n):
                 q = V[bi + i]
-                V.append(np.array([c[0] + (q[0] - c[0]) * f, self.bottom - 0.010 * (1 - f) ** 2, c[1] + (q[2] - c[1]) * f])); C.append(bands[0][2]); FL.append(0)
+                V.append(np.array([c[0] + (q[0] - c[0]) * f, self.bottom - self.dome * (1 - f) ** 2, c[1] + (q[2] - c[1]) * f])); C.append(bands[0][2]); FL.append(0)
             cap_rings.append(s0)
         first = cap_rings[0]
         for i in range(n): F.append((cb, first + i, first + (i + 1) % n))

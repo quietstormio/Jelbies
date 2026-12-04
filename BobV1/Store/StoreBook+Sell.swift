@@ -20,7 +20,7 @@ extension StoreBook {
     static func sellPrice(_ item: StoreItem) -> Int { item.price <= 0 ? 0 : max(item.price / 2, 1) }
 
     func sellState(_ item: StoreItem) -> SellState {
-        guard !item.awarded, Self.sellPrice(item) > 0 else { return .no }
+        guard !item.awarded, !(item.wear.map(Packs.isPackLook) ?? false), Self.sellPrice(item) > 0 else { return .no }          // (pack pieces are never sold back: sell + Restore would mint coins)
         let pay = Self.sellPrice(item)
         switch item.kind {
         case .food, .treat, .drink, .supply:

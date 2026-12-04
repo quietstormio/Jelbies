@@ -1,0 +1,124 @@
+{
+ "id": "va_cap",
+ "tris": 1106,
+ "verts": 765,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 442,
+   "verts": 235
+  },
+  {
+   "name": "button",
+   "tris": 80,
+   "verts": 42
+  },
+  {
+   "name": "visor",
+   "tris": 240,
+   "verts": 122
+  },
+  {
+   "name": "Vo",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "Vw",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "Ao",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "Aw",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "Abo",
+   "tris": 24,
+   "verts": 14
+  },
+  {
+   "name": "Abw",
+   "tris": 24,
+   "verts": 14
+  },
+  {
+   "name": "patch",
+   "tris": 28,
+   "verts": 48
+  },
+  {
+   "name": "body",
+   "tris": 36,
+   "verts": 44
+  },
+  {
+   "name": "head",
+   "tris": 28,
+   "verts": 48
+  },
+  {
+   "name": "crest",
+   "tris": 8,
+   "verts": 18
+  },
+  {
+   "name": "tail",
+   "tris": 12,
+   "verts": 22
+  },
+  {
+   "name": "beak",
+   "tris": 8,
+   "verts": 18
+  },
+  {
+   "name": "eye",
+   "tris": 20,
+   "verts": 36
+  },
+  {
+   "name": "leg",
+   "tris": 12,
+   "verts": 24
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5568,
+  -0.3935,
+  -0.5068
+ ],
+ "bounds_local_max": [
+  0.5568,
+  0.066,
+  0.7395
+ ],
+ "size": [
+  1.1137,
+  0.4595,
+  1.2463
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sporty"
+ ],
+ "price": 65,
+ "title": "Virginia cap",
+ "batch": 5,
+ "fit_shift": 0,
+ "desc": "Structured royal-blue six-panel cap worn forwards: a white button, raised white block letters VA on a navy outline on the front panel, and a red cardinal (the state bird) on a cream side patch. Plain letters and a bird only, no seal or team logo.",
+ "colourway": "va_cap"
+}
