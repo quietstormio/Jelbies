@@ -145,7 +145,7 @@ extension GameCare {
         case .hug:
             g.hugWait = ArrivalTuning.hugWait
             if let a = g.actor, let b = a.brain { guestArrivalCheer(actors, a, b) }
-            g.party.begin()          // after the hug: everybody in a group emote, a few staggered hops, then back to normal (Park/GuestParty.swift)
+            g.party.begin(celebrate: true)          // after the hug: everybody in a group emote, a few staggered hops, then back to normal (Park/GuestParty.swift)
         case .finished:
             g.arrivalCard = .hidden; g.arrivalDim = false
             if let b = g.actor?.brain { b.autonomy = true; b.hurry = false }
@@ -185,7 +185,12 @@ extension GameCare {
     func guestPartyStep(_ actors: [JellyActor], _ guest: JellyActor, dt: Float) {
         let cast = actors + [guest]
         let pairs = cast.compactMap { a in a.brain.map { (a, $0) } }
-        guestBook.party.step(brains: pairs.map(\.1), sims: pairs.map { $0.0.sim }, dt: dt) { i, v in
+        guestBook.party.step(brains: pairs.map(\.1), sims: pairs.map { $0.0.sim }, dt: dt, burst: {
+            let now = CACurrentMediaTime()          // a burst of hearts over everybody (the spin, and the start of the play)
+            self.touchPlay?.spawnHeart(now: now, big: true)
+            for p in pairs where p.0.id != 0 { self.bubbleHub.spawnHeart(for: p.0.id, now: now, big: true) }
+            AudioHub.shared.chirp(jelly: guest.id, .happy)
+        }) { i, v in
             guard pairs.indices.contains(i) else { return }
             let id = pairs[i].0.id
             if v.isContext { AudioHub.shared.contextVoice(jelly: id, v) } else { AudioHub.shared.chirp(jelly: id, v) }

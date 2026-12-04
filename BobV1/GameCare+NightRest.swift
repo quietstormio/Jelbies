@@ -81,6 +81,7 @@ extension GameCare {
         guard canBedtime else { return false }
         registerBedtime(ids)
         if let f = voice.onGoodnight { f(ids) } else { for id in ids { selectBrain(id)?.commandedGoodnight = true } }
+        guestGoesToBed()          // (sleepover-fix-r1: the friend over goes down with the household, whichever path asked)
         return true
     }
 

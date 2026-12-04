@@ -12,8 +12,10 @@ extension GameCare {
     /// Play may start: roaming in the room, nothing else going on, and somebody awake to play with.
     var canPlay: Bool {
         focus.phase == .roaming && !bath.active && (!tripActive || parkPlayOpen) && !raceBusy && !trayOut && !cafe.active && !arranging && (!park.inScene || parkPlayOpen) && !volley.inScene && !groom.inScene
-            && !guestBook.present && !nightSkip.active && !play.active && !playJellies().isEmpty
+            && !guestMovingIn && !nightSkip.active && !play.active && !playJellies().isEmpty
     }
+    /// sleepover-fix-r1: a friend over no longer blocks the ball and the bubble wand (he plays too, `playJellies`); only his arrival moment and his goodbye (his body is driven) hold them back.
+    var guestMovingIn: Bool { guestBook.arrival.active || guestBook.party.active || guestBook.hugWait != nil || (guestBook.present && guestBook.phase == .leaving) }
     /// The park is up and playing: the ball and the bubble wand work there too (never while it fades in or out; the other trips still block Play).
     var parkPlayOpen: Bool { park.phase == .playing }
     /// Why Play is not available (VoiceOver), nil = it is.
@@ -23,7 +25,7 @@ extension GameCare {
         if bath.active { return "Not while cleaning" }
         if trayOut { return "Food is already out" }
         if (tripActive && !parkPlayOpen) || raceBusy || cafe.active { return "Not while away" }
-        if guestBook.present { return "Not while a friend is over" }
+        if guestMovingIn { return "Your friend is just arriving" }
         if playJellies().isEmpty { return "Everybody is asleep" }
         return nil
     }
@@ -34,7 +36,11 @@ extension GameCare {
             guard let b = a.brain, !parkHides(a.id), !b.isSleeping, !b.isNapping else { return nil }
             return PlayJelly(id: a.id, brain: b, sim: a.sim, skinner: a.skinner)
         }
-        guard park.inScene else { return own }
+        guard park.inScene else {
+            // a friend over joins in like a park visitor: he heads and kicks the ball back (and watches the bubbles) but keeps roaming
+            if let a = guestBook.actor, guestBook.phase == .here, let b = a.brain, !b.isSleeping, !b.isNapping { return own + [PlayJelly(id: a.id, brain: b, sim: a.sim, skinner: a.skinner, free: true)] }
+            return own
+        }
         // the park's visitors head and kick the ball back too, but keep roaming (they are not set on the play line)
         return own + parkBook.actors.compactMap { a in
             guard let b = a.brain, !b.isSleeping, !b.isNapping else { return nil }
@@ -85,7 +91,7 @@ extension GameCare {
     func tickPlay(_ actors: [JellyActor], dt: Float) {
         playActors = actors
         guard play.active || play.camBlend > 0 || GameCamera.playBlend != 0 else { return }
-        if play.active, focus.isActive || bath.active || (tripActive && !parkPlayOpen) || (park.active && !parkPlayOpen) || guestBook.present { endPlay() }          // (Go home / the bedtime call ends the park's play first)
+        if play.active, focus.isActive || bath.active || (tripActive && !parkPlayOpen) || (park.active && !parkPlayOpen) || guestBook.phase == .leaving { endPlay() }          // (Go home / the bedtime call ends the park's play first)
         play.tick(dt: dt, world: tossWorld(), jellies: play.active ? playJellies() : [])
         #if targetEnvironment(simulator)
         if play.active, DevArgs.enabled, UserDefaults.standard.integer(forKey: "PlayDemo") > 0 || UserDefaults.standard.integer(forKey: "BubbleDemo") != 0, Int(play.clock * 60) % 30 == 0 {          // (capture aid: how far each body sticks out of the screen, for the take's cut count)

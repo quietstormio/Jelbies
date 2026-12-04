@@ -16,7 +16,7 @@ final class GuestPartyTests: XCTestCase {
     struct Run {
         var hugSeconds: Float = 0, partySeconds: Float = 0, freeAfter: Float = 0
         var kind: SocialKind?, crew = 0, hops: [Int] = [], voices: [Int] = [], sawKind = Set<Int>(), finished = false, allFree = false
-        var hugOnly: Float = 0
+        var hugOnly: Float = 0, play: SocialKind?, spun = 0
     }
 
     private func run(n: Int, seed: UInt64 = 31) -> Run {
@@ -28,7 +28,7 @@ final class GuestPartyTests: XCTestCase {
         // the hug, as the arrival starts it
         XCTAssertTrue(brains[0].socialStartGroup(.groupHug, with: Array(brains.dropFirst()), sims[0]), "the hug starts")
         var party = GuestParty()
-        party.begin()
+        party.begin(celebrate: true)
         var voices = [Int](repeating: 0, count: n)
         var frame = 0, hugEnd = -1
         let dt: Float = 1.0 / 60
@@ -44,7 +44,7 @@ final class GuestPartyTests: XCTestCase {
         res.allFree = lab.rigs.allSatisfy { $0.brain.fxFree && $0.brain.social == nil && !$0.brain.commanded && !$0.brain.held }
         res.partySeconds = Float(frame) / 60
         res.hugSeconds = Float(max(hugEnd, 1)) / 60
-        res.kind = party.kind; res.crew = party.crew.count; res.hops = party.hops; res.voices = voices
+        res.play = party.playKind; res.spun = party.spun.filter { $0 }.count; res.kind = party.kind; res.crew = party.crew.count; res.hops = party.hops; res.voices = voices
         return res
     }
 
@@ -55,11 +55,13 @@ final class GuestPartyTests: XCTestCase {
         XCTAssertEqual(r.hops.count, n)
         for (i, h) in r.hops.enumerated() { XCTAssertGreaterThanOrEqual(h, 2, "\(line): rig \(i) did >= 2 happy hops (\(h))") }
         for (i, v) in r.voices.enumerated() { XCTAssertGreaterThanOrEqual(v, 2, "\(line): rig \(i) made >= 2 voice requests (\(v))") }
+        XCTAssertEqual(r.spun, n, "\(line): everybody spun")
+        XCTAssertNotNil(r.play, "\(line): the guest and a host played tag / chase")
         XCTAssertTrue(r.finished, "\(line): the party ends")
         XCTAssertTrue(r.allFree, "\(line): everybody is free and idle again")
         // longer than the hug alone, but bounded: the new length (hug + dance + finale) is what the tuning allows, plus 2 s
         XCTAssertGreaterThanOrEqual(r.partySeconds, r.hugSeconds * 1.5, "\(line): 1.5x the hug at least (\(r.partySeconds) vs \(r.hugSeconds))")
-        let bound = PartyTuning.hugMax + PartyTuning.danceMax + PartyTuning.finaleMax + 2
+        let bound = PartyTuning.hugMax + PartyTuning.danceMax + PartyTuning.spinMax + PartyTuning.finaleMax + PartyTuning.playMax + PartyTuning.playStop + 2
         XCTAssertLessThanOrEqual(r.partySeconds, bound, "\(line): ends within the tuned length + 2 s")
         MotionLog.write(String(format: "GUESTPARTY %@ | hug ends %.1f s | all free %.1f s | ratio %.2f | hops %@ | voices %@", line, r.hugSeconds, r.freeAfter, r.freeAfter / max(r.hugSeconds, 0.1), r.hops.description, r.voices.description))
     }
