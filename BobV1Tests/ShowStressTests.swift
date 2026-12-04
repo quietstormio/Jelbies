@@ -295,7 +295,7 @@ final class ShowStressTests: XCTestCase {
                     else if let a = cheapest(slot, { _ in true }) { bestSum += 0.15; bestCost += a.price }
                 }
                 let reach = mainHoles.isEmpty
-                let fits = reach ? (mainCost <= StoreTuning.starterDrops ? "fits 350" : "OVER 350") : "n/a"
+                let fits = reach ? (mainCost <= StoreTuning.starterDrops ? "fits \(StoreTuning.starterDrops)" : "OVER \(StoreTuning.starterDrops)") : "n/a"
                 log("\(rank.title.padding(toLength: 6, withPad: " ", startingAt: 0)) slots \(rank.slotOrder.map(\.rawValue).joined(separator: "+")): full-main outfit=1.0 \(reach ? "reachable, cheapest \(mainCost) (\(fits))" : "NOT reachable, no main-tag item in: \(mainHoles.joined(separator: ","))")"
                     + " | cheapest main-or-friend set \(friendHoles.isEmpty ? "\(friendCost)" : "holes \(friendHoles)")"
                     + " | best-affordable-by-slot outfit \(String(format: "%.2f", min(1, bestSum / Float(rank.slots)))) for \(bestCost)")
@@ -305,11 +305,11 @@ final class ShowStressTests: XCTestCase {
         }
         log("---- themes that cannot be fully matched (outfit 1.0 unreachable)")
         if holes.isEmpty { log("none") } else { for h in holes { log(h) } }
-        log("---- Puddle (head+feet) full-main set vs the 350 starter purse")
+        log("---- Puddle (head+feet) full-main set vs the \(StoreTuning.starterDrops) starter purse")
         for theme in ShowTheme.allCases {
             let h = cheapest(.head, { $0.tags.contains(theme.main) }), f = cheapest(.feet, { $0.tags.contains(theme.main) })
             let cost = (h?.price ?? 0) + (f?.price ?? 0)
-            log("\(theme.title): head \(h.map { "\($0.title) \($0.price)" } ?? "NONE") + feet \(f.map { "\($0.title) \($0.price)" } ?? "NONE") = \(cost) -> \(cost <= 350 ? "fits" : "does not fit")")
+            log("\(theme.title): head \(h.map { "\($0.title) \($0.price)" } ?? "NONE") + feet \(f.map { "\($0.title) \($0.price)" } ?? "NONE") = \(cost) -> \(cost <= StoreTuning.starterDrops ? "fits" : "does not fit")")
         }
         if let dir = ProcessInfo.processInfo.environment["SCRATCH"] {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
