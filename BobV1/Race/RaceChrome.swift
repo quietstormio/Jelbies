@@ -57,6 +57,13 @@ private struct RaceChromeLayout: View {
                 if race.canForfeit {          // the Home pill sits outside the top bar and above the pull surface (the pull surface owns every touch under it)
                     ForfeitHomePill(care: care).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 14).padding(.top, 8)          // (the same corner as the hidden copy in the top bar)
                 }
+                if race.tutorialPending, race.wipe == 0, let card = TipBook.card("race") {          // (first race: the tip card waits for Got it; the countdown does not start before)
+                    Color.black.opacity(0.28).ignoresSafeArea()
+                    GeometryReader { g in
+                        TipCardView(card: card, width: TipPlacement.width(g.size)) { race.dismissTutorial() }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
                 ForfeitHomeCard(care: care)
             }
             Color.white.opacity(Double(race.wipe)).ignoresSafeArea().allowsHitTesting(false)
@@ -70,7 +77,7 @@ private struct RaceChromeLayout: View {
 
     /// Pull control with no assist button: the whole screen is the control (the pull surface), no buttons at all.
     private var pullSurfaceOn: Bool {
-        race.ui.pull && race.ui.phase != .results && (race.assist == .off || race.assist == .forgiving)
+        race.ui.pull && race.ui.phase != .results && !race.tutorialPending && (race.assist == .off || race.assist == .forgiving)
     }
     /// The foot buttons (taps) or the Hop / Cheer button of an assist (pull); none when the pull surface is the control.
     private var hasAssistButtons: Bool { !race.ui.pull || race.assist == .oneButton || race.assist == .auto }
@@ -86,7 +93,8 @@ private struct RaceChromeLayout: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 16).padding(.vertical, 7)
                     .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity)          // (centred on the screen: a hidden Home pill on each side)
+                ForfeitHomePill(care: care).hidden()
             }
             // the hint has its own row, centred under the header
             Group {
