@@ -114,6 +114,9 @@ final class GroomTrip {
     func closePicker() { if phase == .picking { phase = .off; refusal = nil } }
     /// A tap during the visit: straight to the door.
     func skip() { if phase == .arriveIn || phase == .shop { skipRequested = true } }
+    /// "Skip" while they hop out and cheer at the door (bath-skip-r1): straight to the fade home, exactly where `.reveal` goes when `cheerSeconds` runs out
+    /// (the swap home, the line-up, `onEnd` all run in the normal `leaveOut` / `leaveIn` path, so nothing is lost and nothing runs twice). Only during the reveal; a second tap does nothing.
+    func skipLeave() { if phase == .reveal { phase = .leaveOut } }
     func say(_ s: String) { toast = s; toastT = 0; GameMessageCenter.shared.post(s, identifier: "groom-toast") }          // (drawn by the one message bar)
     func finish() { phase = .off; wipe = 0; shopT = 0; cheerT = 0; skipRequested = false; onEnd() }
 

@@ -37,6 +37,7 @@ struct GroomChrome: View {
                     .padding(.top, vsc == .compact ? 10 : 64).allowsHitTesting(false).transition(.opacity)
                 }
             }
+            if groom.celebrating { leaveSkipButton }
             if groom.wipe > 0.001 {
                 Color.white.opacity(Double(groom.wipe)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -58,6 +59,28 @@ struct GroomChrome: View {
         }
         .animation(.easeInOut(duration: 0.2), value: groom.picking)
         .allowsHitTesting(groom.picking || groom.inScene)
+    }
+
+    /// "Skip" while they cheer at the door (bath-skip-r1): the small pill at the bottom, the same look as the other Skip pills; the fade home follows at once.
+    private var leaveSkipButton: some View {
+        VStack {
+            Spacer()
+            Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); groom.skipLeave() } label: {
+                HStack(spacing: 5) {
+                    Text("Skip").font(SK.font(17, .heavy))
+                    Image(systemName: "forward.fill").font(.system(size: 12, weight: .bold))
+                }
+                .foregroundStyle(SK.ink)
+                .padding(.horizontal, 16).frame(minWidth: 72, minHeight: 44)
+                .background(Capsule().fill(Color.white.opacity(0.8)).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 2))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.2))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Skip").accessibilityHint("Goes straight home").accessibilityIdentifier("groom-leave-skip")
+        }
+        .padding(.bottom, vsc == .compact ? 12 : 28)
+        .transition(.opacity)
     }
 
     // MARK: the picker
