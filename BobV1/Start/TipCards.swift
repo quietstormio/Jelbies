@@ -93,6 +93,7 @@ struct TipCardView: View {
 final class TipWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let b = TipBook.shared
+        MainActor.assumeIsolated { TipWindowHost.refreshCardFrame() }
         guard b.swallows(point) else { return nil }          // only the card answers; everything else falls through to the game
         if b.shown == nil { return self }          // just dismissed: the spot eats the touch, nothing under it receives it
         return super.hitTest(point, with: event) ?? self
@@ -146,6 +147,7 @@ struct TipOverlay: View {
             let room = place.kind == .bottom ? origin.y + h - safe.top - 8 : size.height - origin.y - max(safe.bottom, 8) - 12
             let view = TipCardView(card: card, width: w, pointerX: landscape ? nil : pointer, maxHeight: max(room, 160)) { TipBook.shared.dismiss() }
                 .background(GeometryReader { g in Color.clear.preference(key: TipFrameKey.self, value: g.frame(in: .global)) })
+                .background(TipFrameProbe())
                 .onPreferenceChange(TipFrameKey.self) { TipBook.shared.cardFrame = $0 }
                 .onPreferenceChange(CoachButtonFrameKey.self) { TipBook.shared.gotItFrame = $0 }
                 .onAppear { TipBook.shared.passThrough = landscape && card.id == "town" }
@@ -163,6 +165,20 @@ struct TipOverlay: View {
     }
 }
 
+/// The card's live frame in window points, read from the real view when asked. The SwiftUI preference above only reports on a CHANGE and can report a stale or zero frame (the window is made the first time a
+/// screen asks for a card, and over a sheet the first report was zero): a zero card frame made the tip window pass the "Got it" touch to the sheet beneath, which then dismissed itself. Every touch decision
+/// (TipWindow.hitTest, the tap-outside recognizer) calls `TipWindowHost.refreshCardFrame()` first, so it never depends on a cached value.
+private struct TipFrameProbe: UIViewRepresentable {
+    func makeUIView(context: Context) -> TipProbeView { let v = TipProbeView(); TipWindowHost.probe = v; return v }
+    func updateUIView(_ v: TipProbeView, context: Context) { TipWindowHost.probe = v }
+    static func dismantleUIView(_ v: TipProbeView, coordinator: ()) { if TipWindowHost.probe === v { TipWindowHost.probe = nil } }
+}
+final class TipProbeView: UIView {
+    override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; backgroundColor = .clear }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    var windowFrame: CGRect { window == nil ? .zero : convert(bounds, to: nil) }
+}
+
 private struct TipFrameKey: PreferenceKey {
     static let defaultValue: CGRect = .zero
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
@@ -175,6 +191,13 @@ enum TipWindowHost {
     private static var recognizer: TipTapRecognizerTarget?
     /// The game (set by GameScreen): where the Jelmiko's heads are, for the keep-off check.
     static weak var care: GameCare?
+    /// The probe behind the card on screen (nil when no card is drawn).
+    static weak var probe: TipProbeView?
+    /// Brings `TipBook.cardFrame` up to the card's real frame (see TipFrameProbe).
+    @MainActor static func refreshCardFrame() {
+        guard TipBook.shared.current != nil, let f = probe?.windowFrame, f.width > 0, f.height > 0, f != TipBook.shared.cardFrame else { return }
+        TipBook.shared.cardFrame = f
+    }
     /// Town-screen buttons a landscape card must not cover (set by the Town screens; empty elsewhere).
     static var landscapeMapButtons: [String: [CGRect]] = [:]
     /// The Profile's Styles row in window points (published by the row; the "styles" card stands on it).
@@ -216,6 +239,7 @@ final class TipTapRecognizerTarget: NSObject, UIGestureRecognizerDelegate {
     @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
         guard g.state == .ended, TipBook.shared.shown != nil else { return }
         let p = g.location(in: nil)
+        TipWindowHost.refreshCardFrame()
         let b = TipBook.shared
         if (b.passThrough ? b.gotItFrame : b.cardFrame).insetBy(dx: -2, dy: -2).contains(p) { return }
         TipBook.shared.dismiss()
