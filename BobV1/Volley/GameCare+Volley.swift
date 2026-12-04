@@ -571,6 +571,9 @@ extension GameCare {
             if s.phase == .rally, p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03, s.hitLabel == "Serve!" { s.tap() }
         case "servewalk":          // walks out behind the line and waits there with the ball (capture mode)
             break          // (nothing to do: the player walks out behind the line by himself and waits there with the ball)
+        case "sideout":          // `-VolleyDemo sideout`: they win the first point, we win the second: the serve comes back to us and our partner walks out to the line (capture mode)
+            if s.waitingToServe, s.servingPlayer == s.controlled, s.serverBehindLine { s.tap() }
+            if s.phase == .rally, s.clock - w.demoT > 1.5 { w.demoT = s.clock; if s.score == [0, 0] { s.forcePoint(team: 1) } else if s.score == [0, 1] { s.forcePoint(team: 0) } }
         case "serveblock":          // the player stays inside his court: the toss is refused (capture mode)
             if Int(s.clock * 4) != w.demoStage { w.demoStage = Int(s.clock * 4); volleyAidLog(String(format: "SERVEBLOCK t=%.2f phase=%@ controlled=%d server=%d x=%.2f behind=%d assisted=%d/%d\n", s.clock, "\(s.phase)", s.controlled, s.servingPlayer, s.players[s.servingPlayer].x, s.serverBehindLine ? 1 : 0, s.autoMove ? 1 : 0, s.autoJump ? 1 : 0)) }
             if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
