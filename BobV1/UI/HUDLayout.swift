@@ -27,7 +27,8 @@ enum HUDTuning {
 enum Space {
     static let gutter: CGFloat = 16          // screen edge -> content
     static let card: CGFloat = 16            // a card's inner padding
-    static let section: CGFloat = 24         // between sections / groups
+    static let section: CGFloat = 24         // between major sections / groups
+    static let groupTight: CGFloat = 16      // between related groups inside one section (stage card -> chips, prize pills -> the next block)
     static let headerGap: CGFloat = 12       // section header -> its content
     static let row: CGFloat = 12             // between rows inside a section
     static let rowTight: CGFloat = 8         // between closely related lines (chips -> description, ball -> name)

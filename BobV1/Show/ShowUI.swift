@@ -622,24 +622,22 @@ struct StudioScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "Stage", trailing: "\(ShowUI.dayName(day))'s theme: \(theme.title)").accessibilityIdentifier("studio-theme")
             stageCard
-            rankRow.padding(.top, Space.row)
+            rankRow.padding(.top, Space.groupTight)
             placeInfo.padding(.top, Space.rowTight).padding(.horizontal, 2)
         }
     }
-    /// The rank's one-line blurb (8 under the chips; the room of the longest blurb is kept, so nothing below moves when the rank changes) and, 12 under it, the prize pills.
+    /// The rank's one-line blurb (8 under the chips, its natural height) and, 12 under it, the prize pills.
     private var placeInfo: some View {
         VStack(alignment: .leading, spacing: Space.row) {
-            ZStack(alignment: .topLeading) {
-                ForEach(ShowRank.allCases, id: \.rawValue) { r in Text(r.lobbyBlurb).hidden().accessibilityHidden(true) }
-                Text(rank.lobbyBlurb).accessibilityIdentifier("studio-blurb")
-            }
-            .font(SK.font(13, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(rank.lobbyBlurb).accessibilityIdentifier("studio-blurb")
+                .font(SK.font(13, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             FlowLayout(spacing: Space.rowTight) {
                 ForEach(LobbyPrize.places((1...3).map { rank.drops(place: $0) })) { LobbyPill(label: $0.label, amount: $0.amount, gold: $0.gold) }
             }
         }
         .accessibilityIdentifier("studio-prizes")
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: rank)          // (a longer blurb eases the rows below down; no blank room is reserved)
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -684,11 +682,11 @@ struct StudioScreen: View {
         LobbyScreen(header: lobbyHeader, why: blocker, whyID: "studio-why") {
             leftColumn
         } right: {
-            rightColumn.padding(.top, compact ? 0 : Space.headerGap)
+            rightColumn
         } bar: {
             enterBar
         }
-        .spaced(bottom: Space.gutter + 18, gap: Space.section - Space.headerGap, landscapeInset: Space.gutter)          // (the last card clears the 18 pt fade over the pinned bar; sections 24 apart)
+        .spaced(bottom: Space.gutter + 18, gap: Space.groupTight, landscapeInset: Space.gutter)          // (the last card clears the 18 pt fade over the pinned bar; pills -> Contestant 16)
     }
 
     var body: some View {
