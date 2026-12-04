@@ -14,6 +14,8 @@ struct PremiumBanner: View {
     /// iPad: the Shop's scale factor for sizes and fonts (1 on iPhone).
     var sc: CGFloat = 1
     var onOpen: (CGPoint) -> Void
+    /// Tucks the banner away (the small round badge on its top-right corner).
+    var onClose: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var frame: CGRect = .zero
@@ -35,10 +37,25 @@ struct PremiumBanner: View {
         .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in frame = f } })
         .contentShape(shape)
         .onTapGesture(coordinateSpace: .global) { p in onOpen(p) }
-        .padding(.horizontal, 16).padding(.top, 12)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Premium packs. Clothes and tricks that cost real money.")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits and new tricks. Premium packs. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
+        .overlay(alignment: .topTrailing) { closeBadge.offset(x: 8 + 9, y: -8 - 9) }
+        .padding(.horizontal, 16).padding(.top, 20)
+    }
+
+    /// A 26 pt cream badge half outside the corner, inside a 44 pt tap area.
+    private var closeBadge: some View {
+        Button(action: onClose) {
+            Image(systemName: "xmark").font(.system(size: 11 * sc, weight: .bold)).foregroundStyle(SK.ink)
+                .frame(width: 26 * sc, height: 26 * sc)
+                .background(Circle().fill(SK.cream))
+                .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
+                .frame(width: 44 * sc, height: 44 * sc)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hide this banner").accessibilityIdentifier("premium-banner-close")
     }
 
     private var row: some View {
@@ -48,8 +65,9 @@ struct PremiumBanner: View {
                 .background(Circle().fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)))
                 .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
             VStack(alignment: .leading, spacing: 2 * sc) {
-                Text("Premium packs").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
-                Text("Clothes and tricks \u{00B7} Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
+                Text("Fresh fits and new tricks").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Premium packs \u{00B7} Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

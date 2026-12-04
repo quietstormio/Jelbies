@@ -68,6 +68,16 @@ struct ShopScreen: View {
     /// The premium banner's tap point (the host takes it and opens the store) and whether the store is up.
     @State private var premiumRequest: CGPoint?
     @State private var premiumOpen = false
+    /// The big banner (true) or the small pill at the bottom (false): the rule is in Start/PremiumBannerDock.swift.
+    @State private var bannerShown: Bool = { PremiumBannerStore.applyCaptureReset(); return PremiumBannerStore().bannerVisible(current: PremiumBannerStore.liveSlugs) }()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var shopScenePhase
+
+    private func closePremiumBanner() {
+        PremiumBannerStore().close(current: PremiumBannerStore.liveSlugs)
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { bannerShown = false }
+        GameMessageCenter.shared.post("You can always find Premium packs at the bottom of the Shop.", identifier: "premium-banner-closed-toast")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -97,7 +107,10 @@ struct ShopScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        PremiumBanner(sc: sc) { premiumRequest = $0 }          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab
+                        if bannerShown {
+                            PremiumBanner(sc: sc, onOpen: { premiumRequest = $0 }, onClose: closePremiumBanner)          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab, until closed
+                                .transition(.opacity)
+                        }
                         if tab == .rooms {          // the rooms, then the "Picture frames" group (Room/WallPicture.swift)
                             VStack(alignment: .leading, spacing: 4) {
                                 grid(shown.filter { $0.kind == .room })
@@ -110,6 +123,7 @@ struct ShopScreen: View {
                         } else {
                             grid(shown)
                         }
+                        PremiumSmallEntry(sc: sc) { premiumRequest = $0 }          // the small way back in, last on every tab
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -123,6 +137,7 @@ struct ShopScreen: View {
         }
         .background(SK.cream.ignoresSafeArea())
         .accessibilityHidden(premiumOpen)
+        .onChange(of: shopScenePhase) { _, p in if p == .active { bannerShown = PremiumBannerStore().bannerVisible(current: PremiumBannerStore.liveSlugs) } }          // (re-read on a return to the foreground, never while browsing)
         .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
         .accessibilityIdentifier("shop-screen")
         .sheet(item: $selected) { item in
