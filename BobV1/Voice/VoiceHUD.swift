@@ -253,6 +253,7 @@ struct VoiceTrickBook: View {
         .padding(16)
         .background(FocusStyle.cream.ignoresSafeArea())
         .accessibilityIdentifier("voice-trickbook")
+        .tipScreen("book", delay: 0.6)          // the first-time tip: the first time the book opens (book button or the mic's fallback)
         .accessibilityValue("\(subject)")
     }
 

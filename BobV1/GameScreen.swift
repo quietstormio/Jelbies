@@ -597,6 +597,7 @@ struct GameScreen: View {
                 switch id {
                 case "feed": menuOpen = true; openPicker = .food
                 case "play": menuOpen = true; openPicker = .toy
+                case "book": bookOpen = true
                 case "dress": bagTab = .wear; bagWho = 0; bagOpen = true
                 case "spring": StartFlow.shared.openAdoption()
                 case "clean": model.care.bath.grime.dirt = 0.5; model.care.clean()
