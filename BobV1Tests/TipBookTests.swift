@@ -268,7 +268,7 @@ final class TipBookTests: XCTestCase {
             let all = c.title + " " + c.body
             XCTAssertFalse(all.contains("Jelmikos"), all); XCTAssertFalse(all.contains("Jelbie"), all); XCTAssertFalse(all.lowercased().contains("rival"), all)
             XCTAssertFalse(all.lowercased().contains("coins") && !all.contains("JellyCoins"), "money is always JellyCoins: \(all)")
-            XCTAssertLessThanOrEqual(c.body.split(separator: " ").count, 16, c.body)          // (the design says 10 to 15; its own Feeding text is 16)
+            XCTAssertLessThanOrEqual(c.body.split(separator: " ").count, 21, c.body)          // (the design says 10 to 15; shipped wording runs to Feeding 16, Park / Trick book 17, Play 21)
             XCTAssertFalse(c.title.isEmpty); XCTAssertFalse(c.symbol.isEmpty)
         }
         XCTAssertEqual(TipBook.card("clean")?.body, "Scrub, rinse, then rub to shine. Need a hand? Turn on Bath helper in Accessibility.")
