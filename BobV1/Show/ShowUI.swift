@@ -620,21 +620,35 @@ struct StudioScreen: View {
     private var lobbyHeader: AnyView { AnyView(LobbyHeader(title: "Jelly Show", wallet: care.bath.wallet, backID: "studio-back", helpID: "studio-help", back: back, help: { setHow(true) })) }
     private var leftColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LobbyLabelRow(title: "Stage", trailing: "\(ShowUI.dayName(day))'s theme: \(theme.title)").accessibilityIdentifier("studio-theme")
+            SectionHeader(title: "Stage", trailing: "\(ShowUI.dayName(day))'s theme: \(theme.title)").accessibilityIdentifier("studio-theme")
             stageCard
-            rankRow.padding(.top, 6)
-            LobbyPlaceInfo(text: rank.lobbyBlurb, textID: "studio-blurb", prizes: LobbyPrize.places((1...3).map { rank.drops(place: $0) }), prizeID: "studio-prizes")
+            rankRow.padding(.top, Space.row)
+            placeInfo.padding(.top, Space.rowTight).padding(.horizontal, 2)
         }
+    }
+    /// The rank's one-line blurb (8 under the chips; the room of the longest blurb is kept, so nothing below moves when the rank changes) and, 12 under it, the prize pills.
+    private var placeInfo: some View {
+        VStack(alignment: .leading, spacing: Space.row) {
+            ZStack(alignment: .topLeading) {
+                ForEach(ShowRank.allCases, id: \.rawValue) { r in Text(r.lobbyBlurb).hidden().accessibilityHidden(true) }
+                Text(rank.lobbyBlurb).accessibilityIdentifier("studio-blurb")
+            }
+            .font(SK.font(13, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            FlowLayout(spacing: Space.rowTight) {
+                ForEach(LobbyPrize.places((1...3).map { rank.drops(place: $0) })) { LobbyPill(label: $0.label, amount: $0.amount, gold: $0.gold) }
+            }
+        }
+        .accessibilityIdentifier("studio-prizes")
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }) { who = $0 }
-                .padding(.bottom, 6)
             readyCard
         }
     }
     private var enterBar: some View {
-        LobbyBottomBar(playID: "studio-show", playTitle: "Enter Jelly Show", playIcon: .star, blocked: blocker != nil, why: blocker, play: { show() })
+        LobbyBottomBar(playID: "studio-show", playTitle: "Enter Jelly Show", playIcon: .star, blocked: blocker != nil, why: blocker, play: { show() }, height: Space.buttonH)
     }
 
     /// iPad landscape only: the stage, ranks and prizes on the left, the contestant picker and the Show-ready card on the right, the Enter bar right under them
@@ -670,10 +684,11 @@ struct StudioScreen: View {
         LobbyScreen(header: lobbyHeader, why: blocker, whyID: "studio-why") {
             leftColumn
         } right: {
-            rightColumn.padding(.top, compact ? 0 : 12)
+            rightColumn.padding(.top, compact ? 0 : Space.headerGap)
         } bar: {
             enterBar
         }
+        .spaced(bottom: Space.gutter + 18, gap: Space.section - Space.headerGap, landscapeInset: Space.gutter)          // (the last card clears the 18 pt fade over the pinned bar; sections 24 apart)
     }
 
     var body: some View {
@@ -730,9 +745,9 @@ struct StudioScreen: View {
                 Spacer(minLength: 0)
                 VStack(spacing: 10) { ForEach(right, id: \.rawValue) { s in SlotChip(slot: s, look: outfit[s], theme: theme, caption: false) { wardrobeOpen = true } } }.frame(width: 56)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Space.card)
             VStack {
-                HStack(spacing: 0) { themeChip(theme.main, ""); Spacer(minLength: 0); themeChip(theme.friend, "+ ") }.padding(.horizontal, 10).padding(.top, 4)          // (a chip in each top corner: nothing over his head, antennae, ears or a tall hat)
+                HStack(spacing: 0) { themeChip(theme.main, ""); Spacer(minLength: 0); themeChip(theme.friend, "+ ") }.padding(.top, 4)          // (a chip in each top corner: nothing over his head, antennae, ears or a tall hat)
                 Spacer()
                 HStack(alignment: .bottom) {
                     if dressed {
@@ -754,12 +769,11 @@ struct StudioScreen: View {
                     .accessibilityHint(dressed ? "" : "Dress for \(theme.main.title) and \(theme.friend.title) before the Jelly Show")
                     .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } } else { pulse = true } }
                 }
-                .padding(.horizontal, 10)
             }
-            .padding(.vertical, 8)
+            .padding(.horizontal, Space.card).padding(.top, Space.rowTight).padding(.bottom, Space.row)          // (caption + Dress up sit inside the corner arcs)
         }
         .frame(maxWidth: .infinity, minHeight: Self.stageHeight(compact), maxHeight: Self.stageHeight(compact))          // tall: the contestant is a big action shot
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage")
     }
 
@@ -770,8 +784,8 @@ struct StudioScreen: View {
     /// The rank to enter: one pill per rank (locked ones say what opens them).
     private var rankRow: some View {
         let prog = care.show.progress
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: Space.rowTight) {
+            ChipRow(bleed: !compact, scrollTo: "rank-\(rank.rawValue)") {
                 ForEach(ShowRank.allCases, id: \.rawValue) { r in
                     let open = prog.unlocked(r), picked = r == rank
                     Button {
@@ -779,22 +793,21 @@ struct StudioScreen: View {
                         if open { _ = care.chooseShowRank(r); rankHint = nil }
                         else { rankHint = prog.requirement(r) ?? "Win at \(r.below?.title ?? "")" }
                     } label: {
-                        HStack(spacing: 3) {
-                            if !open { Image(systemName: "lock.fill").font(.system(size: 10, weight: .black)) }
-                            Text(r.title).font(SK.font(13.5, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                        ChipRow<EmptyView>.chip(fill: picked && open ? ShowUI.gold : Color.white.opacity(open ? 0.14 : 0.06)) {
+                            HStack(spacing: 3) {
+                                if !open { Image(systemName: "lock.fill").font(.system(size: 10, weight: .black)) }
+                                Text(r.title).font(SK.font(13.5, .black)).lineLimit(1)
+                            }
+                            .foregroundStyle(picked && open ? SK.ink : open ? ShowUI.light : ShowUI.lilac)
                         }
-                        .foregroundStyle(picked && open ? SK.ink : open ? ShowUI.light : ShowUI.lilac)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(Capsule().fill(picked && open ? ShowUI.gold : Color.white.opacity(open ? 0.14 : 0.06)))
-                        .frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).id("rank-\(r.rawValue)")
                     .accessibilityLabel(open ? "\(r.title) rank" : "\(r.title) rank, locked. \(prog.requirement(r) ?? "Win at \(r.below?.title ?? "")")")
                     .accessibilityAddTraits(picked ? .isSelected : [])
                     .accessibilityIdentifier("rank-\(r.rawValue)")
                 }
             }
-            .padding(.vertical, -6)
+            .padding(.vertical, -((Space.tapMin - Space.chipH) / 2))
             if let rankHint { Text(rankHint).font(SK.font(12, .bold)).foregroundStyle(ShowUI.lilacPale).lineLimit(2).accessibilityIdentifier("studio-rank-hint") }
         }
         .padding(.horizontal, 2)
@@ -811,7 +824,7 @@ struct StudioScreen: View {
         let glow = p?.grime.sparkle ?? 0
         let main = p?.stats.condition(theme.main.condition) ?? 0, friend = p?.stats.condition(theme.friend.condition) ?? 0
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
-        return LobbyStatsCard(title: "Show ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
+        let card = LobbyStatsCard(title: "Show ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
             LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: "about \(fc.total) of 300\nentrants about \(fc.rivals)"),
             LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
             LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
@@ -826,6 +839,7 @@ struct StudioScreen: View {
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("studio-tip")
         })
+        return card.padded(Space.card)
     }
 }
 

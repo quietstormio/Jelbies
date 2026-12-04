@@ -41,6 +41,12 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
     let left: Left
     let right: Right
     let bar: Bar
+    /// Spacing a screen may ask for (defaults = every other lobby's values): extra scroll-content bottom padding (so the last card clears the fade over the pinned bar), the gap
+    /// between the left and right content blocks, and a side inset for the landscape layout.
+    var contentBottom: CGFloat = 0
+    var sectionGap: CGFloat = 0
+    var landscapeInset: CGFloat = 0
+    func spaced(bottom: CGFloat, gap: CGFloat, landscapeInset: CGFloat) -> Self { var c = self; c.contentBottom = bottom; c.sectionGap = gap; c.landscapeInset = landscapeInset; return c }
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.lobbyTheme) private var theme
     /// The portrait height of the place picker (a carousel with its info line, or the Studio's stage).
@@ -66,13 +72,14 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     header.padding(.top, 10).padding(.bottom, 8)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 0) {
-                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
                             VStack(spacing: 0) { whyLine; bar }.padding(.top, 6).modifier(BarBand())
                         }
-                        ScrollView { VStack(spacing: 10) { right }.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
                     }
                     .padding(.bottom, 2)
                 }
+                .padding(.horizontal, landscapeInset)
             } else if PadLayout.isPad {
                 VStack(spacing: 0) {
                     header.padding(.top, 8).padding(.horizontal, 16)
@@ -81,6 +88,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                         VStack(spacing: 0) {
                             VStack(alignment: .leading, spacing: 0) {
                                 left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
+                                if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
                                 right
                             }
                             .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 20)
@@ -92,9 +100,10 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 0) {
                                     left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
+                                    if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
                                     right
                                 }
-                                .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8)
+                                .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8 + contentBottom)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .scrollBounceBehavior(.basedOnSize)
@@ -110,9 +119,10 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)          // the place picker has the same height on every lobby, so the Jelbie picker below sits at the same y
+                            if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
                             right
                         }
-                        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8)
+                        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8 + contentBottom)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -487,6 +497,8 @@ struct LobbyBottomBar: View {
     var upgradePoints = 0
     var upgrade: (() -> Void)? = nil
     var play: () -> Void
+    /// The main button's height (the Jelly Show passes `Space.buttonH`; every other lobby keeps 58).
+    var height: CGFloat = 58
     @Environment(\.lobbyTheme) private var theme
 
     /// The main button's tap: a blocked start says why (and nothing starts); an open one goes.
@@ -502,7 +514,7 @@ struct LobbyBottomBar: View {
                 Text(playTitle).font(SK.font(19, .black)).lineLimit(1).minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 12)
-            .foregroundStyle(theme.primaryText).frame(maxWidth: .infinity, minHeight: 58)
+            .foregroundStyle(theme.primaryText).frame(maxWidth: .infinity, minHeight: height)
             .background(Capsule().fill(blocked ? SK.muted.opacity(0.5) : theme.primary))
         }
         .buttonStyle(.plain).accessibilityAddTraits(blocked ? .isButton : []).accessibilityHint(blocked ? (why ?? "") : "").accessibilityIdentifier(playID)
@@ -529,7 +541,7 @@ struct LobbyBottomBar: View {
                 Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); upgrade() } label: {
                     ViewThatFits(in: .horizontal) { upgradeContent(icon: true); upgradeContent(icon: false) }
                         .foregroundStyle(theme.secondaryText)
-                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .frame(maxWidth: .infinity, minHeight: height)
                         .background(Capsule().fill(theme.secondaryFill))
                         .overlay(Capsule().strokeBorder(theme.secondaryStroke, lineWidth: 3))
                 }
