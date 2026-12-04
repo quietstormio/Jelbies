@@ -46,7 +46,7 @@ extension SigMoves {
     nonisolated(unsafe) static var hoverGroupLeader: ObjectIdentifier?
     nonisolated(unsafe) static var hoverGroupBeat: Float = 0
     /// The gather: the circle's radius (m), the pause once everyone has arrived and faces the centre, and the give-up time.
-    static let gatherRadius: Float = 0.90, gatherArrive: Float = 0.40, gatherBeat: Float = 0.7, gatherTimeout: Float = 8
+    static let gatherRadius: Float = 1.05, gatherArrive: Float = 0.40, gatherBeat: Float = 0.7, gatherTimeout: Float = 8
     nonisolated(unsafe) static var gather: HoverGather?
     /// A happy Jelmiko is a little more eager (x0.75: 6-9 minutes, never shorter); every other mood waits the full 8-12.
     static let happyFactor: Float = 0.75
