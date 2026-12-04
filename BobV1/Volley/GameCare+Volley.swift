@@ -569,6 +569,12 @@ extension GameCare {
             s.autoMove = true; s.autoJump = true
             if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }          // (his own serve: toss, then the serve at the top)
             if s.phase == .rally, p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03, s.hitLabel == "Serve!" { s.tap() }
+        case "servewalk":          // walks out behind the line and waits there with the ball (capture mode)
+            if s.phase == .intro || s.waitingToServe { s.setStick(s.serverBehindLine ? .zero : SIMD2(-1, 0)) }
+        case "serveblock":          // the player stays inside his court: the toss is refused (capture mode)
+            if Int(s.clock * 4) != w.demoStage { w.demoStage = Int(s.clock * 4); volleyAidLog(String(format: "SERVEBLOCK t=%.2f phase=%@ controlled=%d server=%d x=%.2f behind=%d assisted=%d/%d\n", s.clock, "\(s.phase)", s.controlled, s.servingPlayer, s.players[s.servingPlayer].x, s.serverBehindLine ? 1 : 0, s.autoMove ? 1 : 0, s.autoJump ? 1 : 0)) }
+            if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
+            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
         case "bonk", "spike":
             guard s.phase == .rally else { return }
             let b = s.ball
@@ -580,13 +586,13 @@ extension GameCare {
             if w.demoStage == 0, p.act == .stand, s.clock - w.demoT > 0.2 { s.debugBall(pos: SIMD2(p.x + 0.9, 1.5), vel: SIMD2(-0.1, -0.5), z: p.z); w.demoStage = 1 }
             if w.demoStage == 1, s.ball.pos.y < 1.2, p.act == .stand { s.tap(); w.demoStage = 2 }
         case "serve":
-            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+            if s.waitingToServe, s.servingPlayer == s.controlled { if s.serverBehindLine { s.setStick(.zero); s.tap() } else { s.setStick(SIMD2(-1, 0)) } }
             if s.phase == .rally, p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03 { s.tap() }
         case "win", "lose":          // `-VolleyDemo win|lose`: the player's team (or the other) takes every point at once, so the match ends within seconds
-            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+            if s.waitingToServe, s.servingPlayer == s.controlled { if s.serverBehindLine { s.setStick(.zero); s.tap() } else { s.setStick(SIMD2(-1, 0)) } }
             if s.phase == .rally, s.clock - w.demoT > 1.2 { w.demoT = s.clock; s.forcePoint(team: k == "win" ? 0 : 1) }
         case "cheer":
-            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+            if s.waitingToServe, s.servingPlayer == s.controlled { if s.serverBehindLine { s.setStick(.zero); s.tap() } else { s.setStick(SIMD2(-1, 0)) } }
             if s.phase == .rally, s.clock - w.demoT > 3 { w.demoT = s.clock; s.forcePoint(team: 0) }
         default: break
         }

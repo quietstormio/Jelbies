@@ -61,7 +61,7 @@ final class VolleySeparationTests: XCTestCase {
                 }
                 if done { s.bodyDone(i) }
             }
-            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap(); tossed = true }
+            if s.waitingToServe, s.servingPlayer == s.controlled { if s.serverBehindLine { s.tap(); tossed = true } else { s.setStick(SIMD2(-1, 0)) } }
             if s.phase == .rally, tossed, let r = s.ring, abs(r.tau - r.lead) < 0.03, s.hitLabel == "Serve!" { s.tap(); tossed = false }
             if s.players.count == 4 {
                 for team in 0..<2 {

@@ -36,6 +36,9 @@ nonisolated enum VolleyTuning {
     /// The nearest a body's centre may come to the net plane (the half width of the body plus a margin), and the two zones: back and front.
     static let netMargin: Float = 0.9
     static let backX: Float = 2.5, frontX: Float = 1.1
+    /// The drawn back line (VolleyScene.lx). A server tosses only from behind it: his centre at least `serveBehind` out (a body is ~1.1 wide, so he reads as standing behind the line), and he walks to `serveX`; `standLimit` is how far out a server may stand.
+    static let drawnLine: Float = 2.95
+    static let serveBehind: Float = drawnLine + 0.1, serveX: Float = drawnLine + 0.25, standLimit: Float = drawnLine + 0.45
     static let netDepth: Float = 1.5             // the net runs from z = -netDepth to +netDepth
     static let ballR: Float = 0.34
     static let gravity: Float = 2.7              // floaty
