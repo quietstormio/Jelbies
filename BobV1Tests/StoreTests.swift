@@ -29,7 +29,7 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(w.count, 0)
         XCTAssertTrue(b.grantStarterIfNeeded())
         XCTAssertEqual(w.count, StoreTuning.starterDrops)
-        XCTAssertEqual(StoreTuning.starterDrops, 350)
+        XCTAssertEqual(StoreTuning.starterDrops, 500)
         XCTAssertFalse(b.grantStarterIfNeeded(), "never twice")
         XCTAssertTrue(w.spend(w.count))
         XCTAssertFalse(b.grantStarterIfNeeded(), "not even at zero")

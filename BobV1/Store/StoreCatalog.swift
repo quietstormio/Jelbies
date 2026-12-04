@@ -49,7 +49,8 @@ nonisolated enum WearSlot: String, CaseIterable, Codable, Sendable {
 
 nonisolated enum StoreTuning {
     /// First open: one time, so the store is never empty-handed.
-    static let starterDrops = 350
+    /// Owner 12-03: new players start with 500 JellyCoins (was 350) "so they can afford starting clothes and a trick for the Jelly Show". Existing players get nothing extra.
+    static let starterDrops = 500
     /// Decor: how many room spots the placed decor may use (a big piece takes 2).
     static let roomCapacity = 10
     /// The beanbag's modest room perk ("Cozy-lite"): while one is placed, attention (love) drains at this fraction. Like every slowing perk the strongest

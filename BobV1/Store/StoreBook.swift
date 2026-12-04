@@ -183,7 +183,7 @@ final class StoreBook {
 
     // MARK: starter
 
-    /// First open: 350 Drops, once (never again, even at 0).
+    /// First open: 500 Drops, once (never again, even at 0).
     @discardableResult
     func grantStarterIfNeeded() -> Bool {
         guard !saved.starterGiven else { return false }
