@@ -228,6 +228,8 @@ private struct RacePullOutlinedText: View {
 
 struct RacePullSurface: View {
     let race: RaceFlow
+    /// The first-race tip card is up: only the thumb demo is drawn (no touches, no keyboard hop); the card sits clear of it.
+    var demoOnly = false
 
     private struct Touch: Equatable { var start: CGPoint; var cur: CGPoint }
     @GestureState private var touch: Touch? = nil
@@ -315,11 +317,11 @@ struct RacePullSurface: View {
             }
             .allowsHitTesting(false)
             // keyboard: space and the up arrow hop (hidden buttons, the way FootButton does it)
-            Group {
+            if !demoOnly { Group {
                 Button("") { keyHop() }.keyboardShortcut(.space, modifiers: [])
                 Button("") { keyHop() }.keyboardShortcut(.upArrow, modifiers: [])
             }
-            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }
         }
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = Self.windowSize ?? $0 }          // (the whole screen: the measured size left out the safe areas and put the rest anchor 96 pt too high)
@@ -349,7 +351,7 @@ struct RacePullSurface: View {
 
     // MARK: the thumb demo's schedule
 
-    private var demoMayShow: Bool { race.pullDemoThisRace || stalledAt != nil }
+    private var demoMayShow: Bool { race.pullDemoThisRace || race.tutorialPending || stalledAt != nil }
 
     /// During the countdown and until the first touch or 10 s after GO, in the first three pull races; and after the player has stood still for 4 s, until his next touch.
     private func demoShows(at now: Date) -> Bool {
@@ -357,6 +359,7 @@ struct RacePullSurface: View {
         #if targetEnvironment(simulator)
         if Self.demoGauge { return false }          // (the capture gauge sits at the same place: they would lie on each other)
         #endif
+        if race.tutorialPending { return true }          // (the first race's tip card is up: the demo loops at its normal speed beside it until Next)
         if race.pullDemoThisRace, lastTouchAt == nil, ui.phase == .countdown || goAt.map({ now.timeIntervalSince($0) < 10 }) ?? true { return true }
         if let s = stalledAt, now.timeIntervalSince(s) >= 4, lastTouchAt.map({ $0 < s }) ?? true { return true }
         return false

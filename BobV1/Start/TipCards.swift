@@ -78,14 +78,12 @@ struct TipCardView: View {
     let width: CGFloat
     var pointerX: CGFloat? = nil
     var maxHeight: CGFloat? = nil
-    var accessory: AnyView? = nil
-    var caption: String? = nil
     var onGotIt: () -> Void
 
     var body: some View {
         CoachCard(symbol: card.symbol, title: card.title, text: card.body, button: "Got it", buttonID: "tip-got-it", buttonHint: "Hides this tip",
                   onButton: { AudioHub.shared.uiTap(); onGotIt() },
-                  pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)", accessory: accessory, caption: caption)
+                  pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)")
     }
 }
 

@@ -104,17 +104,7 @@ final class RaceFinishMusicTests: XCTestCase {
         XCTAssertFalse(f.tutorialPending, "the card teaches the pull")
     }
 
-    // MARK: the tip card's demo + streak line
-
-    func testTipDemoLoopsInRealTimeAndStreakLineMatchesTheMechanic() {
-        let c = RaceTipDemoClock.self
-        XCTAssertEqual(c.length, 3.2, "one real-time loop")
-        XCTAssertEqual(c.frame(at: 0), c.frame(at: c.length), "it loops")
-        XCTAssertEqual(c.frame(at: 0.6 + c.length).pull, c.frame(at: 0.6).pull, accuracy: 1e-9)
-        let top = c.frame(at: c.pullEnd + 0.1)
-        XCTAssertTrue(top.letGo); XCTAssertTrue(top.pull >= c.greenLo && top.pull <= c.greenHi, "let go inside the green")
-        XCTAssertEqual(c.frame(at: c.hopEnd + 0.1).hop, 1)
-        // the streak line is the real rule: perfect x1.28 + 0.025 per perfect before it, five at most
+    func testStreakLineMatchesTheMechanic() {
         let t = RacePullTuning()
         func v0(_ streak: Int) -> Float { t.shot(pull: RacePullGesture.demoPull, streak: streak, widen: 0).v0 }
         XCTAssertGreaterThan(v0(1), v0(0)); XCTAssertGreaterThan(v0(5), v0(4)); XCTAssertEqual(v0(5), v0(9), accuracy: 1e-5, "capped at five")
