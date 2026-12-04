@@ -59,6 +59,10 @@ struct GameScreen: View {
         let c = model.care
         return town != nil || c.race.active || c.show.active || c.volley.active || c.cafe.active || c.park.active || c.groom.active
     }
+    /// Back home from a race / show / volleyball / the park: the game clock moves ahead `returnHomeAdvanceHours` with a short light sweep (DayClock.advance; no sweep under Reduce Motion).
+    private func cameHomeNudge() {
+        DayClock.shared.advance(sweep: !a11yMotionReduced)
+    }
     /// Town / Shop / Track, the gear's Settings and the Studio cover the whole game (the sheets leave part of it visible, so they do not count).
     private var covered: Bool {
         #if DEBUG
@@ -462,6 +466,11 @@ struct GameScreen: View {
             model.paused = t != nil; AudioHub.shared.setTownScene(GameScreen.townMusic(t))
         }
         .onChange(of: outing) { _, on in DayClock.shared.setOutingRate(on) }
+        // home from a competition or the park: the day moves on a little (one nudge per return; each place has its own flag)
+        .onChange(of: model.care.race.active) { was, on in if was && !on { cameHomeNudge() } }
+        .onChange(of: model.care.show.active) { was, on in if was && !on { cameHomeNudge() } }
+        .onChange(of: model.care.volley.active) { was, on in if was && !on { cameHomeNudge() } }
+        .onChange(of: model.care.park.active) { was, on in if was && !on { cameHomeNudge() } }
         .onChange(of: covered) { _, c in model.coverUp = c; model.care.roomCovered = c }          // a full-screen screen hides the room: the stage renders at 5 fps until it closes (MelonController.applyFrameRate)
         .onAppear { model.coverUp = covered; model.care.roomCovered = covered; DayClock.shared.setOutingRate(outing) }
         .onChange(of: bagOpen) { _, on in model.care.select.sheetOpen = on || rosterOpen || bookOpen; if !on { bagTab = nil; bagWho = nil } }
