@@ -41,7 +41,6 @@ private struct RaceChromeLayout: View {
                 VStack(spacing: 0) {
                     topBar.allowsHitTesting(!race.ui.pull)          // (a pull may start on the title pill)
                     Spacer()
-                    if race.showsCard { RacePlacingsCard(race: race, maxHeight: ResultCardMetrics.maxHeight(screenH: padH)) { race.goHome() }.resultCardSlot().transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity)) }
                     Spacer()
                     if race.ui.phase != .results, !compact, hasAssistButtons { footButtons }
                 }
@@ -50,6 +49,13 @@ private struct RaceChromeLayout: View {
                 .padding(.bottom, 14)
                 .overlay(alignment: .bottom) {
                     if compact, race.ui.phase != .results, hasAssistButtons { sideButtons.padding(.horizontal, padLandscape ? 26 : 14).padding(.bottom, padLandscape ? 28 : 12) }
+                }
+                ZStack {          // (the results card: centred in the screen, not in what the title leaves)
+                    if race.showsCard {
+                        RacePlacingsCard(race: race, care: care, maxHeight: max(160, (padH - (compact ? 96 : 140)) / (PadLayout.isPad ? 1.45 : 1))) { race.goHome() }.resultCardSlot()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+                    }
                 }
                 .animation(CareMenu.spring, value: race.showsCard)
                 if race.showsCountdown { numeral(race.ui.countdown == 0 ? "" : "\(race.ui.countdown)") }
@@ -266,89 +272,206 @@ struct FootButton: View {
     }
 }
 
-/// 1st / 2nd / 3rd with names and times, the JellyCoins earned and "Back home".
+/// The race results card (owner 12-03: "better spacing and higher quality but fitting"): a title with the course under it, the placings (place badge, round head picture, name, time),
+/// then ONE rewards group under a thin divider (coins, race points, ribbon, trophy, a course opened: all the same kind of row), and "Back home" at the card's full width.
+/// An 8-pt rhythm, 24 pt inside the card, at most 380 pt wide (two columns on a phone on its side).
 struct RacePlacingsCard: View {
     let race: RaceFlow
+    /// The game, for the heads (nil: a plain tinted circle instead).
+    var care: GameCare? = nil
     /// The tallest the card may be (the chrome measures the screen); taller content scrolls inside it with "Back home" kept in view.
     var maxHeight: CGFloat = .infinity
     let home: () -> Void
 
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.dynamicTypeSize) private var dts
+    @State private var appeared = false
     private var tight: Bool { vsc == .compact }
+    private var reduceMotion: Bool { A11ySettings.shared.reduceMotion }
     private func ordinal(_ p: Int) -> String { p == 1 ? "1st" : p == 2 ? "2nd" : p == 3 ? "3rd" : "\(p)th" }
     private func medal(_ p: Int) -> Color {
         p == 1 ? Color(red: 0.98, green: 0.80, blue: 0.35) : p == 2 ? Color(red: 0.80, green: 0.84, blue: 0.90) : Color(red: 0.90, green: 0.68, blue: 0.52)
     }
+    private var pad: CGFloat { 16 }
 
-    private var hasSecondary: Bool { true }
+    // MARK: pieces
 
-    var body: some View {
-        ResultCardFrame(buttonColor: SK.pinkStrong, homeID: "race-home", maxHeight: maxHeight, hasSecondary: hasSecondary, home: home) {
+    private var header: some View {
+        VStack(spacing: 4) {
             Text(race.ui.playerPlace == 1 ? "You won!" : "Finish!")
                 .playFont(tight ? 26 : 30, .heavy)
                 .foregroundStyle(CareMenu.brown)
                 .resultText("title").accessibilityAddTraits(.isHeader)
-            VStack(spacing: tight ? 3 : 4) {
-                ForEach(race.ui.placings, id: \.racer) { p in
-                    let place = Text(ordinal(p.place))
-                        .playFont(17, .heavy)
-                        .foregroundStyle(CareMenu.brown)
-                        .fixedSize().resultProbe("place\(p.place)")
-                        .frame(minWidth: 52, minHeight: 34)
-                        .background(Capsule().fill(medal(p.place)))
-                    let name = Text(p.name)
-                        .playFont(20, p.isPlayer ? .heavy : .semibold)
-                        .foregroundStyle(CareMenu.brown)
-                        .multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).resultProbe("name\(p.place)")
-                    let time = Text(p.time.map { String(format: "%.1f s", $0) } ?? "-")
-                        .playFont(18, .semibold).monospacedDigit()
-                        .foregroundStyle(CareMenu.brown.opacity(0.85))
-                        .fixedSize().resultProbe("time\(p.place)")
-                    Group {
-                        if dts.isAccessibilitySize {
-                            // the largest text sizes: the place and the time on one line, the name under them (nothing side by side to squeeze)
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack { place; Spacer(minLength: 6); time }
-                                name
-                            }
-                        } else {
-                            HStack(spacing: 12) { place; name.layoutPriority(1); Spacer(minLength: 6); time }
-                        }
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, tight ? 2 : 3)
-                    .frame(maxWidth: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.isPlayer ? FocusStyle.pink.opacity(0.28) : Color.clear))
-                    .accessibilityElement(children: .combine)
+            Text("\(race.ui.course.title) course")
+                .playFont(15, .semibold)
+                .foregroundStyle(CareMenu.brown.opacity(0.7))
+                .resultText("course")
+        }
+    }
+
+    private func head(_ p: RacePlacing) -> some View {
+        let tint: Color = {
+            let t = p.racer >= 1 && race.rivals.indices.contains(p.racer - 1) ? race.rivals[p.racer - 1].tint : JellyRoster.tint(0)
+            return Color(red: Double(t.x), green: Double(t.y), blue: Double(t.z))
+        }()
+        return ZStack {
+            Circle().fill(Color.white.opacity(0.75))
+            if let care {
+                let r = p.racer >= 1 && race.rivals.indices.contains(p.racer - 1) ? race.rivals[p.racer - 1] : nil
+                JelbiePortrait(care: care, who: race.playerID, size: 34, head: true, tint: r?.tint, tintName: r?.name, frameless: true)
+            } else {
+                Circle().fill(tint).padding(8)
+            }
+        }
+        .frame(width: 36, height: 36).clipShape(Circle())
+        .overlay(Circle().strokeBorder(CareMenu.brown.opacity(0.12), lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+
+    private func row(_ p: RacePlacing) -> some View {
+        let place = Text(ordinal(p.place))
+            .playFont(16, .heavy)
+            .foregroundStyle(CareMenu.brown)
+            .fixedSize().resultProbe("place\(p.place)")
+            .frame(width: 56, height: 36)
+            .background(Capsule().fill(medal(p.place)))
+        let name = Text(p.name)
+            .playFont(18, p.isPlayer ? .heavy : .semibold)
+            .foregroundStyle(CareMenu.brown)
+            .multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).resultProbe("name\(p.place)")
+        let time = Text(p.time.map { String(format: "%.1f s", $0) } ?? "-")
+            .playFont(16, .semibold).monospacedDigit()
+            .foregroundStyle(CareMenu.brown.opacity(0.85))
+            .fixedSize().resultProbe("time\(p.place)")
+        return Group {
+            if dts.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { place; head(p); Spacer(minLength: 8); time }
+                    name
+                }
+            } else {
+                HStack(spacing: 8) { place; head(p); name.layoutPriority(1); Spacer(minLength: 8); time.frame(alignment: .trailing) }
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, tight ? 2 : 4)
+        .frame(maxWidth: .infinity, minHeight: tight ? 40 : 44)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.isPlayer ? FocusStyle.pink.opacity(0.28) : Color.clear))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var placings: some View {
+        VStack(spacing: 8) { ForEach(race.ui.placings, id: \.racer) { row($0) } }
+    }
+
+    private var rewards: some View {
+        VStack(spacing: tight ? 8 : 12) {
+            RaceRewardRow(fill: Color.white.opacity(0.62), id: "race-coins", title: "+\(race.ui.earned.coinText) JellyCoins", probe: "coins", detail: race.assist == .auto ? "Auto run pays half the JellyCoins" : nil, detailID: "race-auto-note", detailProbe: "assist") {
+                JellyCoinIcon(size: 24)
+            }
+            if race.ui.pointsEarned > 0 {
+                RaceRewardRow(fill: Color.white.opacity(0.62), id: "race-points", title: "Jelly Race points  +\(race.ui.pointsEarned)", probe: "points", detail: "\(race.ui.playerName) now has \(race.ui.pointsAfter) to spend", detailProbe: "pointsDetail") {
+                    Image(systemName: "star.fill").playFont(18, .black).foregroundStyle(ResultCardMetrics.gold)
                 }
             }
-        } secondary: {
-            VStack(spacing: 8) {
-                ResultCoinsLine(coinText: race.ui.earned.coinText)
-                if race.assist == .auto {
-                    Text("Auto run pays half the JellyCoins")
-                        .playFont(14, .medium)
-                        .foregroundStyle(CareMenu.brown.opacity(0.85))
-                        .resultText("assist")
-                        .accessibilityIdentifier("race-auto-note")
+            if race.awards.showsRibbonRow {
+                RaceRewardRow(fill: ResultCardMetrics.gold.opacity(0.4), id: "race-new-ribbon", title: "New ribbon!", probe: "ribbon") {
+                    Image(systemName: "rosette").playFont(18, .black).foregroundStyle(CareMenu.brown)
                 }
             }
-            VStack(spacing: 8) {
-                if race.ui.pointsEarned > 0 { ResultPointsRow(title: "Jelly Race points  +\(race.ui.pointsEarned)", detail: "\(race.ui.playerName) now has \(race.ui.pointsAfter) to spend", id: "race-points") }
-                if race.awards.showsRibbonRow { ResultRewardRow(symbol: "rosette", text: "New ribbon!", id: "race-new-ribbon", probe: "ribbon") }
-                if let t = race.awards.trophies.first {
-                    ResultRewardRow(symbol: "trophy.fill", text: race.awards.trophies.count > 1 ? "Trophy! \(t.title) +\(race.awards.trophies.count - 1)" : "Trophy! \(t.title)", id: "race-trophy", probe: "trophy")
+            if let t = race.awards.trophies.first {
+                RaceRewardRow(fill: ResultCardMetrics.gold.opacity(0.5), id: "race-trophy", title: race.awards.trophies.count > 1 ? "Trophy! \(t.title) +\(race.awards.trophies.count - 1)" : "Trophy! \(t.title)", probe: "trophy") {
+                    Image(systemName: "trophy.fill").playFont(18, .black).foregroundStyle(CareMenu.brown)
                 }
             }
             if let t = race.unlockedNow {
-                Text("\(t.title) course unlocked!")
-                    .playFont(15, .heavy)
-                    .foregroundStyle(SK.pinkStrong)
-                    .resultText("unlocked")
-                    .accessibilityIdentifier("race-unlocked")
+                RaceRewardRow(fill: FocusStyle.pink.opacity(0.2), id: "race-unlocked", title: "\(t.title) course unlocked!", probe: "unlocked") {
+                    Image(systemName: "lock.open.fill").playFont(17, .black).foregroundStyle(SK.pinkStrong)
+                }
             }
         }
+    }
+
+    private var divider: some View { Rectangle().fill(CareMenu.brown.opacity(0.12)).frame(height: 1) }
+
+    @ViewBuilder private var content: some View {
+        if tight && !dts.isAccessibilitySize {
+            HStack(alignment: .center, spacing: 24) {          // (a phone on its side: the result left, the rewards and the button right)
+                VStack(spacing: 12) { header; placings }.frame(maxWidth: .infinity)
+                VStack(spacing: 8) { rewards; button }.frame(maxWidth: .infinity)
+            }
+        } else {
+            VStack(spacing: 24) {
+                VStack(spacing: 12) { header; placings }
+                VStack(spacing: 12) { divider; rewards }
+            }.frame(maxWidth: .infinity)
+        }
+    }
+
+    private var button: some View {
+        Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); home() } label: {
+            Text("Back home").playFont(20, .bold).foregroundStyle(.white).resultText("home")
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(Capsule().fill(SK.pinkStrong).shadow(color: FocusStyle.shadow.opacity(0.25), radius: 6, y: 3))
+        }.buttonStyle(.plain).accessibilityIdentifier("race-home")
+    }
+
+    private var buttonInside: Bool { tight && !dts.isAccessibilitySize }
+
+    private func card(scrolling: Bool) -> some View {
+        VStack(spacing: 24) {
+            Group {
+                if scrolling { ScrollView(.vertical, showsIndicators: false) { content }.scrollBounceBehavior(.basedOnSize) } else { content }
+            }
+            .opacity(appeared || reduceMotion ? 1 : 0).scaleEffect(appeared || reduceMotion ? 1 : 0.97)
+            if !buttonInside { button }
+        }
+        .padding(pad)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.3), radius: 6, y: 3))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            card(scrolling: false)
+            card(scrolling: true).frame(height: maxHeight.isFinite ? maxHeight : nil)
+        }
+        .frame(maxWidth: tight ? 640 : 380, maxHeight: maxHeight)
+        .onAppear { if reduceMotion { appeared = true } else { withAnimation(.easeOut(duration: 0.35)) { appeared = true } } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("race-card")
+    }
+}
+
+/// One reward of the card: an icon, a bold line and an optional small second line, on a soft tint.
+private struct RaceRewardRow<Lead: View>: View {
+    let fill: Color
+    let id: String
+    let title: String
+    let probe: String
+    var detail: String? = nil
+    var detailID: String? = nil
+    var detailProbe: String = "detail"
+    @ViewBuilder let lead: () -> Lead
+    @Environment(\.verticalSizeClass) private var vsc
+    private var tight: Bool { vsc == .compact }
+    var body: some View {
+        HStack(spacing: 12) {
+            lead().frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).playFont(16, .bold).foregroundStyle(CareMenu.brown).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe(probe)
+                if let detail {
+                    Text(detail).playFont(13, .medium).foregroundStyle(CareMenu.brown.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe(detailProbe)
+                        .accessibilityIdentifier(detailID ?? "\(id)-detail")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16).padding(.vertical, tight ? 4 : 8)
+        .frame(maxWidth: .infinity, minHeight: tight ? 36 : 44, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(fill))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+        .transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
     }
 }

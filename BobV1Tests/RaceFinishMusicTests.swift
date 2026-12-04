@@ -1,0 +1,106 @@
+//
+//  RaceFinishMusicTests.swift
+//  The race's result song starts when the player crosses the line (1st: the win song, 2nd / 3rd: its chill version, never again at the results),
+//  and the first-race tip card holds the countdown until the player closes it.
+//
+
+import XCTest
+import simd
+@testable import BobV1
+
+@MainActor
+final class RaceFinishMusicTests: XCTestCase {
+    /// `strong` unbeatable rivals ahead of the player, the rest standing still.
+    private struct Rivals: RivalSource {
+        var strong: Int
+        func rivals(count: Int, player: RacerStats, playerTint: SIMD3<Float>, seed: UInt64) -> [Rival] {
+            (0..<count).map { Rival(name: "R\($0)", tint: .one, stats: $0 < strong ? RacerStats(waddle: 1, focus: 1) : RacerStats(waddle: 0.05, focus: 0)) }
+        }
+    }
+
+    private struct Run { var songs: [Jingle]; var atSongPhase: [SimPhaseSnapshot]; var place: Int?; var f: RaceFlow }
+    private struct SimPhaseSnapshot { var results: Bool; var settled: Bool; var finished: Bool }
+
+    private func run(strong: Int, playerWaddle: Float) -> Run {
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: strong); f.cue = { _ in }; f.recentRivals = nil; f.autoRate = 6
+        f.wallet = DropsWallet(persists: false); f.onSwap = { _ in }
+        var songs: [Jingle] = [], snaps: [SimPhaseSnapshot] = []
+        f.jingle = { [unowned f] j in songs.append(j); snaps.append(SimPhaseSnapshot(results: f.sim?.phase == .results, settled: f.settled, finished: f.sim?.playerFinished ?? false)) }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: playerWaddle, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 3, seed: 5, course: .puddle)
+        for _ in 0..<(60 * 200) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
+        XCTAssertTrue(f.hasResults)
+        return Run(songs: songs, atSongPhase: snaps, place: f.sim?.playerPlace, f: f)
+    }
+
+    func testFirstPlaceWinSongAtTheLineOnce() {
+        let r = run(strong: 0, playerWaddle: 0.9)
+        XCTAssertEqual(r.place, 1)
+        XCTAssertEqual(r.songs, [.win], "one song, the win song")
+        XCTAssertEqual(r.atSongPhase.first?.finished, true, "he had crossed the line")
+        XCTAssertEqual(r.atSongPhase.first?.settled, false, "it started before the settlement")
+        XCTAssertTrue(r.f.finishJingleFired)
+    }
+
+    func testSecondAndThirdPlaceChillSongAtTheLineOnce() {
+        for strong in [1, 2] {
+            let r = run(strong: strong, playerWaddle: 0.5)
+            XCTAssertEqual(r.place, strong + 1, "the player's place")
+            XCTAssertEqual(r.songs, [.winChill], "place \(strong + 1): one chill song, nothing again at the results")
+            XCTAssertEqual(r.atSongPhase.first?.settled, false)
+            XCTAssertEqual(r.atSongPhase.first?.finished, true)
+        }
+    }
+
+    func testIdlePlayerKeepsTodaysResultsJingle() {
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.recentRivals = nil
+        var songs: [Jingle] = []; f.jingle = { songs.append($0) }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
+        for _ in 0..<(60 * 300) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
+        XCTAssertTrue(f.hasResults)
+        XCTAssertFalse(f.sim?.playerFinished ?? true)
+        XCTAssertTrue(songs.isEmpty, "no finish, no line song, and a player who never crossed gets no jingle at the results either (as before)")
+    }
+
+    func testSongByPlace() {
+        XCTAssertEqual(RaceFlow.finishJingle(place: 1), .win)
+        XCTAssertEqual(RaceFlow.finishJingle(place: 2), .winChill)
+        XCTAssertEqual(RaceFlow.finishJingle(place: 3), .winChill)
+        XCTAssertNil(RaceFlow.finishJingle(place: 4))
+        XCTAssertEqual(Jingle.winChill.rawValue, "results_win_chill_1")
+        XCTAssertNotNil(Bundle.main.url(forResource: "results_win_chill_1", withExtension: "m4a"), "the file ships")
+    }
+
+    // MARK: the tip card
+
+    func testTipCardHoldsTheCountdownUntilGotIt() {
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.jingle = { _ in }; f.recentRivals = nil
+        f.control = .pull
+        var seen = 0
+        f.tutorialNeeded = { true }; f.tutorialSeen = { seen += 1 }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
+        XCTAssertTrue(f.tutorialPending)
+        for _ in 0..<(60 * 30) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }) }          // 30 s on the track
+        XCTAssertEqual(f.phase, .racing)
+        XCTAssertEqual(f.ui.phase, .countdown, "still waiting: the countdown never started")
+        XCTAssertEqual(f.sim?.clock ?? 1, 0, accuracy: 0.0001)
+        XCTAssertEqual(seen, 0)
+        f.dismissTutorial()
+        XCTAssertEqual(seen, 1)
+        XCTAssertFalse(f.tutorialPending)
+        for _ in 0..<(60 * 8) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }) }
+        XCTAssertNotEqual(f.ui.phase, .countdown, "after Got it the countdown ran")
+        f.dismissTutorial()
+        XCTAssertEqual(seen, 1, "once")
+    }
+
+    func testNoTipCardWhenSeenOrTapsControl() {
+        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _ in }; f.recentRivals = nil
+        f.tutorialNeeded = { false }; f.control = .pull
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
+        XCTAssertFalse(f.tutorialPending)
+        f.abort()
+        f.tutorialNeeded = { true }; f.control = .taps
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
+        XCTAssertFalse(f.tutorialPending, "the card teaches the pull")
+    }
+}

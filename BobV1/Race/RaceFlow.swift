@@ -186,8 +186,9 @@ final class RaceFlow {
 
     /// "Race": player `id` goes to the track with `rivals` (made by the rival source) on `course` (the chosen one by default; a locked one falls back
     /// to the highest open course: the runner's own since 2026-11-16, see CourseProgress). Ignored while a trip is running.
-    func begin(playerID id: Int, name: String, player: RacerStats, playerTint: SIMD3<Float>, rivalCount: Int, seed: UInt64, boost: RaceBoost = .none, course tier: CourseTier? = nil) {
+    func begin(playerID id: Int, name: String, player playerStats: RacerStats, playerTint: SIMD3<Float>, rivalCount: Int, seed: UInt64, boost: RaceBoost = .none, course tier: CourseTier? = nil) {
         guard phase == .off else { return }
+        var player = playerStats
         var t = tier ?? courseTier
         if !progress.unlocked(t) { t = progress.highestOpen }          // (the lobby's CoursePicker has bound the runner: one he has not opened falls back to his highest open course)
         // a short memory of the last rivals met: the stock source skips them, and this race's rivals join the list (other sources are used as they are)
@@ -197,6 +198,7 @@ final class RaceFlow {
         // capture aid (developer arguments only): -RaceForcePlace n makes the first n-1 rivals unbeatable and the rest standing still, so the player's place is n (simulator proof of the 2nd / 3rd place strips)
         if DevArgs.enabled, UserDefaults.standard.object(forKey: "RaceForcePlace") != nil {
             let p = UserDefaults.standard.integer(forKey: "RaceForcePlace")
+            if p > 1 { player = RacerStats(waddle: 0.3, focus: 0.3) }          // (the player is slow too, so the first n-1 rivals really beat him)
             for k in rs.indices { rs[k].stats = k < p - 1 ? RacerStats(waddle: 1, focus: 1) : RacerStats(waddle: 0, focus: 0) }
         }
         if source is LocalRivalSource, let d = recentRivals { RivalMemory.remember(rs.map(\.name), in: d) }

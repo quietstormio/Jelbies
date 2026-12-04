@@ -77,13 +77,16 @@ struct JelbiePortrait: View {
     var friend: ParkVisitor? = nil
     /// A Show rival drawn as the stage draws her: this body in her pastel colour, her hat and glasses, no feature.
     var rival: ShowRival? = nil
+    /// A Jelly Race rival (the results card): this body in her pastel colour (the same palette the track paints), no outfit.
+    var tint: SIMD3<Float>? = nil
+    var tintName: String? = nil
     /// The lobby picker's picture: just the head (the render has a clear background), no circle, ring or shadow, so nothing crops it.
     var frameless = false
     /// The Bag / Shop picker at compact height: nudge the picture so its visible (non-transparent) box is centred in the square, whatever the head's ears, antennas or feet add above or below.
     var centreVisible = false
     @State private var image: UIImage?
     @State private var tried = false
-    private var key: HeadPortraitKey { HeadPortraitKey(jelly: who, colour: friend?.colour, wear: friend?.wear, rivalTint: rival?.tint, rivalName: rival?.name, feature: friend?.signature, rivalWear: rival?.outfit ?? [:]) }
+    private var key: HeadPortraitKey { HeadPortraitKey(jelly: who, colour: friend?.colour, wear: friend?.wear, rivalTint: rival?.tint ?? tint, rivalName: rival?.name ?? tintName, feature: friend?.signature, rivalWear: rival?.outfit ?? [:]) }
     var body: some View {
         if frameless { framelessBody } else { framedBody }
     }
@@ -97,7 +100,7 @@ struct JelbiePortrait: View {
         .frame(width: size, height: size)
         .accessibilityLabel(friend.map { "\($0.name), a Park friend" } ?? "\(care.jelly(who)?.name ?? "Jelmiko")")
         .accessibilityIdentifier("jelbie-portrait")
-        .task(id: "\(who)-\(care.store.revision)-\(friend?.id ?? -1)") { await loadHead() }
+        .task(id: "\(who)-\(care.store.revision)-\(friend?.id ?? -1)-\(tintName ?? "")") { await loadHead() }
     }
     private static let visibleCache = NSCache<UIImage, NSValue>()
     /// Vertical offset (pt) that centres the image's body box (head and feet; antennas and other thin top features do not count) in a `size` square it is scaled to fit. The alpha scan runs once per image (cached).
