@@ -99,6 +99,8 @@ final class StoreBook {
         /// When each look (raw value) was last bought / put on (seconds): the Bag's "New" and "Worn lately" rows and what folds into "More". Optional; an older save is seeded from `wornAt` on load.
         var boughtAt: [String: Double]? = nil
         var wornLookAt: [String: Double]? = nil
+        /// pickers-tricks-spring-r1: the Trick book's starred tricks (VoiceTrick raw values, at most 6; TrickFavourites). Optional: an older save decodes without it.
+        var favouriteTricks: [String]? = nil
     }
     static let key = "StoreBook.v1"
 
@@ -586,6 +588,7 @@ extension StoreBook.Saved {
         case wallPictures, showHome, showHomeAt
         case showWho, lastShow          // (listed since wardrobe-redesign-r1: they were declared but never written, so a relaunch lost the last Show outfit)
         case looks, boughtAt, wornLookAt          // wardrobe-redesign-r1: saved looks and the wardrobe history
+        case favouriteTricks
     }
     init(from decoder: Decoder) throws {
         self.init()
@@ -603,6 +606,7 @@ extension StoreBook.Saved {
         showHome = c.value(.showHome, showHome); showHomeAt = c.value(.showHomeAt, showHomeAt)
         showWho = c.value(.showWho, showWho); lastShow = c.value(.lastShow, lastShow)
         looks = c.value(.looks, looks); boughtAt = c.value(.boughtAt, boughtAt); wornLookAt = c.value(.wornLookAt, wornLookAt)
+        favouriteTricks = c.value(.favouriteTricks, favouriteTricks)
         // a play-only piece (the soccer net) is never in a room: one placed by an older save is put away (still owned, nothing else touched)
         if let l = placedAt, l.contains(where: { $0.kind.isPlayOnly }) { placedAt = l.filter { !$0.kind.isPlayOnly } }
         if let st = stash, st.values.contains(where: { $0.contains { $0.kind.isPlayOnly } }) { stash = st.mapValues { $0.filter { !$0.kind.isPlayOnly } } }
