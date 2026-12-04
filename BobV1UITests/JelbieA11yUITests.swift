@@ -154,20 +154,22 @@ final class TrickBookTypingUITests: XCTestCase {
     @MainActor
     private func capture(_ name: String, orientation: String, ax: Bool) {
         let app = XCUIApplication()
-        app.launchArguments += ["-VoiceFakeMic", "1", "-VoiceReset", "1", "-VoiceLearned", "1", "-ForceOrientation", orientation]
+        app.launchArguments += ["-NewGame", "bob", "-MainMenu", "0", "-VoiceFakeMic", "1", "-VoiceReset", "1", "-VoiceLearned", "1", "-ForceOrientation", orientation]
         if ax { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         let bookBtn = app.buttons["voice-tricks"]
         XCTAssertTrue(bookBtn.waitForExistence(timeout: 150))
         sleep(2)
         bookBtn.tap()
+        let gotIt = app.buttons["tip-got-it"]          // the first-time tip card (shows 0.6 s after the book opens): close it first
+        if gotIt.waitForExistence(timeout: 4) { gotIt.tap(); sleep(1) }
         let row = app.descendants(matching: .any).matching(identifier: "voice-trick-jacks").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the trick book opens")
         let win = app.windows.firstMatch.frame
         if orientation != "portrait" { XCTAssertGreaterThan(win.width, win.height, "landscape") }
-        let learnedBtn = app.descendants(matching: .any).matching(identifier: "voice-teach-typing-jacks").firstMatch
-        XCTAssertTrue(learnedBtn.waitForExistence(timeout: 10), "a learned trick still offers a typed command")
-        XCTAssertEqual(learnedBtn.label, "Type a command")
+        let learnedBtn = app.descendants(matching: .any).matching(identifier: "voice-typed-send").firstMatch
+        XCTAssertTrue(learnedBtn.waitForExistence(timeout: 10), "the book offers a typed command")
+        XCTAssertEqual(learnedBtn.label, "Send this command")
         XCTAssertGreaterThanOrEqual(learnedBtn.frame.height, 40, "44 pt target")
         // (XCUIScreenshot is a cropped portrait framebuffer in landscape: the picture is taken from outside with `simctl io screenshot`)
         try? FileManager.default.createDirectory(atPath: Self.out, withIntermediateDirectories: true)
@@ -178,4 +180,26 @@ final class TrickBookTypingUITests: XCTestCase {
     @MainActor func testTrickBookPortrait() { capture("trickbook_portrait", orientation: "portrait", ax: false) }
     @MainActor func testTrickBookLandscape() { capture("trickbook_landscape", orientation: "left", ax: false) }
     @MainActor func testTrickBookAX5Landscape() { capture("trickbook_ax5_landscape", orientation: "left", ax: true) }
+
+    /// "Got it" on the tip card over the trick book sheet closes the card only: the book stays open.
+    @MainActor func testGotItKeepsBookOpen() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-NewGame", "bob", "-MainMenu", "0", "-TipsReset", "1", "-VoiceFakeMic", "1", "-VoiceLearned", "1"]
+        app.launch()
+        let bookBtn = app.buttons["voice-tricks"]
+        XCTAssertTrue(bookBtn.waitForExistence(timeout: 150))
+        sleep(2)
+        bookBtn.tap()
+        let book = app.descendants(matching: .any).matching(identifier: "voice-trickbook").firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 20), "the trick book opens")
+        let gotIt = app.buttons["tip-got-it"]
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 10), "the first-time card shows over the book")
+        gotIt.tap()
+        XCTAssertTrue(gotIt.waitForNonExistence(timeout: 5), "the card closes")
+        sleep(2)
+        XCTAssertTrue(book.exists, "the trick book is still open after Got it")
+        let shot = XCUIScreen.main.screenshot()
+        try? FileManager.default.createDirectory(atPath: "/Users/dmarshall94/Desktop/BobV1/.claude/worktrees/verify-14w-out", withIntermediateDirectories: true)
+        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/Users/dmarshall94/Desktop/BobV1/.claude/worktrees/verify-14w-out/trickbook_after_gotit_fixed.png"))
+    }
 }
