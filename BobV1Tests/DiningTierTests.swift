@@ -48,6 +48,33 @@ final class DiningTierTests: XCTestCase {
         }
     }
 
+    /// Flow-neutral fill (coordinator 12-03): a Famished diner's meal plays out exactly as before: the same 3 bites at the same times, the tray leaves at the same time;
+    /// the level climbs bite by bite and is exactly full only on the LAST bite (nothing mid-meal sees a Full tier). The FLOWSEQ line is identical on the pre-change code.
+    func testFamishedMealSequenceUnchangedAndFillsOnLastBite() {
+        let m = setup(hunger: 0.05, thirst: 1)
+        let c = Consumables.with(id: "berries")!
+        if c.stored { m.care.store.grant("berries", 1) }
+        m.care.feed("berries")
+        let t0 = m.rig.t
+        var left = m.tray.bitesLeft.first ?? 3
+        var events: [(Float, Float)] = []          // (seconds since the tap, hunger after the bite)
+        var gone: Float?
+        for _ in 0..<(40 * 60) {
+            m.run(1.0 / 60)
+            let now = m.tray.bitesLeft.first ?? left
+            if m.tray.phase != .absent, now < left { events.append((m.rig.t - t0, m.care.needs.level(.hunger))); left = now }
+            if m.tray.phase == .absent, !m.care.trayOut, m.rig.t - t0 > 2 { gone = m.rig.t - t0; break }
+        }
+        let seq = events.map { String(format: "%.1f", $0.0) }.joined(separator: ",")
+        MotionLog.write("FLOWSEQ famished bites=\(events.count) at=[\(seq)] gone=\(String(format: "%.1f", gone ?? -1))")
+        XCTAssertEqual(m.runs { $0.holding }, 3, "all three bites eaten")
+        XCTAssertNotNil(gone, "the tray left")
+        let levels = events.map(\.1)
+        XCTAssertTrue(zip(levels, levels.dropFirst()).allSatisfy { $0 < $1 }, "the need climbs bite by bite \(levels)")
+        XCTAssertEqual(m.care.needs.level(.hunger), 1, accuracy: 0.02, "full after the last bite")
+        XCTAssertLessThan(levels.first ?? 1, 0.5, "not full after the first bite")
+    }
+
     func testDrinkGulpsPerTier() {
         for (name, level, pieces) in cases {
             let m = setup(hunger: 1, thirst: level)
@@ -143,6 +170,6 @@ final class DiningTierTests: XCTestCase {
         m.care.feed("berries")
         m.run(40) { m.tray.bitesLeft[0] <= 2 && m.tray.phase == .present }
         m.run(0.2)
-        XCTAssertEqual(m.care.needs.level(.hunger), min(1, 0.05 + MealAppetite.gainPerPiece), accuracy: 0.02, "one bite eaten so far fills it")
+        XCTAssertEqual(m.care.needs.level(.hunger), 0.05 + 0.95 / 3, accuracy: 0.03, "one of three bites eaten: a third of the gap closed")
     }
 }

@@ -806,7 +806,7 @@ final class GameCare {
         guard meal != nil, mealPieces > 0 else { return }
         let n = min(piecesEaten, mealPieces)
         guard n > mealPaid else { return }
-        needs(for: mealJelly).gain(meal!.kind == .food ? .hunger : .thirst, Float(n - mealPaid) * MealAppetite.gainPerPiece)
+        needs(for: mealJelly).fill(meal!.kind == .food ? .hunger : .thirst, pieces: n - mealPaid, remaining: mealPieces - mealPaid)
         ate(jelly: mealJelly, meal!, pieces: n - mealPaid)
         mealPaid = n
     }

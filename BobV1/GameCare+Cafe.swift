@@ -345,7 +345,7 @@ extension GameCare {
                 guard let self else { return }
                 let t = o.treat(for: id)
                 let drink = t.map { CafeMenu.treat($0).category == .drink } ?? false
-                self.needs(for: id).gain(drink ? .thirst : .hunger, Float(k) * MealAppetite.gainPerPiece)          // (the same amount per piece as at home: food fills hunger, a drink thirst)
+                self.needs(for: id).fill(drink ? .thirst : .hunger, pieces: k, remaining: max(CafeTuning.piecesPerTreat - self.cafeBook.ate[id, default: 0], 1))          // (the same amount per piece as at home: food fills hunger, a drink thirst)
                 if let t { self.cafeAte(jelly: id, treat: t, pieces: k) }
             },
             seated: { ids, placeOf in
@@ -372,7 +372,7 @@ extension GameCare {
         cafeBook.ate[id, default: 0] += pieces
         if cafeBook.ate[id, default: 0] >= CafeTuning.piecesPerTreat {
             cafe.served.insert(id)
-            if t.category == .food { needs(for: id).gain(.thirst, MealAppetite.gainPerPiece) }          // (a finished food order also had the table's cup, so he is not thirsty at home: once per treat, the same full amount as a home drink)
+            if t.category == .food { needs(for: id).fill(.thirst, pieces: 1, remaining: 1) }          // (a finished food order also had the table's cup, so he is not thirsty at home: once per treat, the same full amount as a home drink)
         }
         let share = Float(pieces) / Float(CafeTuning.piecesPerTreat)
         prof.stats.nudge(t.condition.mapValues { $0 * share }, food: t.name)
