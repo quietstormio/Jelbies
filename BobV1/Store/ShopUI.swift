@@ -65,6 +65,9 @@ struct ShopScreen: View {
     @State private var selected: StoreItem? = UserDefaults.standard.string(forKey: "StoreOpen") == "item" ? StoreCatalog.item(UserDefaults.standard.string(forKey: "StoreItem") ?? "sushi") : nil
 
     private var book: StoreBook { care.store }
+    /// The premium banner's tap point (the host takes it and opens the store) and whether the store is up.
+    @State private var premiumRequest: CGPoint?
+    @State private var premiumOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,17 +96,20 @@ struct ShopScreen: View {
             }
             ScrollViewReader { proxy in
                 ScrollView {
-                    if tab == .rooms {          // the rooms, then the "Picture frames" group (Room/WallPicture.swift)
-                        VStack(alignment: .leading, spacing: 4) {
-                            grid(shown.filter { $0.kind == .room })
-                            Text("Picture frames").font(SK.font(22 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 16).padding(.top, 6)
-                                .accessibilityAddTraits(.isHeader).id("shop-frames").accessibilityIdentifier("shop-frames-header")
-                            Text("Frame a photo from your Jelmiko album and hang it on the wall.").font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
-                                .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
-                            grid(shown.filter { $0.kind == .wallFrame })
+                    VStack(spacing: 0) {
+                        PremiumBanner(sc: sc) { premiumRequest = $0 }          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab
+                        if tab == .rooms {          // the rooms, then the "Picture frames" group (Room/WallPicture.swift)
+                            VStack(alignment: .leading, spacing: 4) {
+                                grid(shown.filter { $0.kind == .room })
+                                Text("Picture frames").font(SK.font(22 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 16).padding(.top, 6)
+                                    .accessibilityAddTraits(.isHeader).id("shop-frames").accessibilityIdentifier("shop-frames-header")
+                                Text("Frame a photo from your Jelmiko album and hang it on the wall.").font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
+                                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
+                                grid(shown.filter { $0.kind == .wallFrame })
+                            }
+                        } else {
+                            grid(shown)
                         }
-                    } else {
-                        grid(shown)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -116,6 +122,8 @@ struct ShopScreen: View {
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
         }
         .background(SK.cream.ignoresSafeArea())
+        .accessibilityHidden(premiumOpen)
+        .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
         .accessibilityIdentifier("shop-screen")
         .sheet(item: $selected) { item in
             ItemSheet(care: care, item: item, who: who, goHome: goHome, close: { selected = nil }, onBought: { msg in
