@@ -10,7 +10,7 @@ import Foundation
 nonisolated enum TrickFavourites {
     static let cap = 6
     /// The one short line shown when a 7th star is tried.
-    static let fullMessage = "Six favourites already. Unstar one first."
+    static let fullMessage = "Six favorites already. Unstar one first."
 
     enum Toggle: Equatable, Sendable { case added, removed, full }
 

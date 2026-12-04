@@ -173,6 +173,8 @@ struct AdoptionCenter: View {
     private var info: SpeciesInfo { SpeciesInfo.of(order[page]) }
     /// The tabs on offer (Jelly Spring only; the Welcome first pick has none) and whether the strip shows (two or more tabs).
     private var springTabList: [(tab: SpringTab, pages: [Int])] { mode == .more ? SpeciesInfo.springTabs(pages: order) : [] }
+    /// A tab with more than 9 pages keeps its dots on ONE sideways-scrolling row.
+    private var dotsScroll: Bool { tabsOn && dotPages.count > 9 }
     private var tabsOn: Bool { springTabList.count > 1 }
     /// The page indices the dots show: the current tab's pages (Jelly Spring), or every page (Welcome pick: unchanged).
     private var dotPages: [Int] { tabsOn ? (springTabList.first { $0.tab == spTab }?.pages ?? Array(order.indices)) : Array(order.indices) }
@@ -409,7 +411,7 @@ struct AdoptionCenter: View {
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
-        let landH = Self.headerHeight(more: mode == .more, rows: Self.dotRows(dotPages.count).count, tabs: tabsOn)
+        let landH = Self.headerHeight(more: mode == .more, rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn)
         let ur = min((half - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
@@ -721,29 +723,25 @@ struct AdoptionCenter: View {
             TimelineView(.periodic(from: .now, by: 15)) { ctx in          // (re-asks every 15 s, so the glow ends on its own when the offer does)
                 let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
                 let dp = dotPages
+                if dotsScroll {          // more than 9 in a tab: ONE sideways-scrolling row (never a second row), the current dot kept in view
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Self.dotGap) { ForEach(dp, id: \.self) { i in dotCell(i, glowing: glowing).id(i) } }.padding(.horizontal, 4)
+                        }
+                        .frame(width: Self.dotUsableWidth, height: Self.dotCell)
+                        .onAppear { proxy.scrollTo(page, anchor: .center) }
+                        .onChange(of: page) { _, p in withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(p, anchor: .center) } }
+                        .onChange(of: spTab) { _, _ in proxy.scrollTo(page, anchor: .center) }
+                    }
+                } else {
                 VStack(spacing: 0) {
                     ForEach(Array(Self.dotRows(dp.count).enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: Self.dotGap) {
-                            ForEach(row, id: \.self) { k in
-                                let i = dp[k]
-                                let s = SpeciesInfo.of(order[i])
-                                let on = i == page
-                                let rare = glowing.contains(order[i])
-                                ZStack {
-                                    if rare { RareDotGlow(reduce: reduce, phase: Double(i), current: on) }
-                                    Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
-                                    if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
-                                    Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
-                                }
-                                .frame(width: Self.dotCell, height: Self.dotCell).contentShape(Circle())
-                                .zIndex(rare ? 1 : 0)
-                                .onTapGesture { jump(to: i) }
-                            }
-                        }
+                        HStack(spacing: Self.dotGap) { ForEach(row, id: \.self) { k in dotCell(dp[k], glowing: glowing) } }
                     }
                 }
+                }
             }
-            .position(x: 221, y: Self.dotsCenterY(rows: Self.dotRows(dotPages.count).count, tabs: tabsOn))
+            .position(x: 221, y: Self.dotsCenterY(rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
         }
@@ -759,6 +757,22 @@ struct AdoptionCenter: View {
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
             if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 330, height: Self.tabH).offset(x: 55, y: Self.tabsTop).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
+    }
+
+    /// One page dot (design canvas): white ring, the colour, a rare glow, tap to jump.
+    private func dotCell(_ i: Int, glowing: Set<Int>) -> some View {
+        let s = SpeciesInfo.of(order[i])
+        let on = i == page
+        let rare = glowing.contains(order[i])
+        return ZStack {
+            if rare { RareDotGlow(reduce: reduce, phase: Double(i), current: on) }
+            Circle().fill(Color.white).frame(width: on ? 24 : 17, height: on ? 24 : 17)
+            if on { Circle().strokeBorder(s.look.dot.opacity(0.85), lineWidth: 1.5).frame(width: 24, height: 24) }
+            Circle().fill(s.look.dot).frame(width: on ? 15 : 11, height: on ? 15 : 11)
+        }
+        .frame(width: Self.dotCell, height: Self.dotCell).contentShape(Circle())
+        .zIndex(rare ? 1 : 0)
+        .onTapGesture { jump(to: i) }
     }
 
     /// The small tab strip: New / Originals / Specials / Seasons (only those with a page), the current page's tab filled.

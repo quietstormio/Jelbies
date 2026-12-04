@@ -419,12 +419,12 @@ struct VoiceTrickBook: View {
         return VStack(alignment: .leading, spacing: Self.sectionGap) {
             if !favs.isEmpty || favNote != nil {
                 VStack(alignment: .leading, spacing: Self.headGap) {
-                    sectionHeader("Favourites", favNote ?? "Your starred tricks, up to \(TrickFavourites.cap).", id: "voice-favourites-header")
+                    sectionHeader("Favorites", favNote ?? "Your starred tricks, up to \(TrickFavourites.cap).", id: "voice-favourites-header")
                     VStack(spacing: Self.rowGap) { ForEach(favs, id: \.rawValue) { t in trickRow(t, tr, starred: true) } }
                 }
             }
             VStack(alignment: .leading, spacing: Self.headGap) {
-                sectionHeader(favs.isEmpty ? "Tricks" : "All tricks", "Tap one to see it, or say the word. Tap the star to pin a favourite.", id: "voice-tricks-header")
+                sectionHeader(favs.isEmpty ? "Tricks" : "All tricks", "Tap one to see it, or say the word. Tap the star to pin a favorite.", id: "voice-tricks-header")
                 VStack(spacing: Self.rowGap) { ForEach(rest, id: \.rawValue) { t in trickRow(t, tr, starred: false) } }
             }
         }
@@ -453,7 +453,7 @@ struct VoiceTrickBook: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("voice-fav-\(t.rawValue)")
         .accessibilityLabel(on ? "Unstar \(t.title)" : "Star \(t.title)")
-        .accessibilityHint(on ? "Removes it from Favourites" : "Pins it to Favourites, up to \(TrickFavourites.cap)")
+        .accessibilityHint(on ? "Removes it from Favorites" : "Pins it to Favorites, up to \(TrickFavourites.cap)")
     }
 
     private func trickRow(_ t: VoiceTrick, _ tr: VoiceTraining, starred: Bool) -> some View {
