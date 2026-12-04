@@ -89,6 +89,10 @@ extension GameCare {
         guestBook.card.toggle()
         if let b = guestBook.actor?.brain { b.face(.happy, hold: 1.5) }
     }
+    /// The X on a visitor's card. The park's card is `park.card`; the guest's card AT HOME is `guestBook.card` (the X used to clear only `park.card`, so at home it did nothing).
+    func closeVisitorCard(home: Bool) {
+        if home { guestBook.card = false } else { park.card = nil }
+    }
     /// "Say goodbye": the visit is over now (he wakes if asleep, waves and walks out).
     func guestSayGoodbye() {
         guestBook.card = false
@@ -97,6 +101,16 @@ extension GameCare {
 
     // MARK: per fixed step
 
+    /// sleepover-fix-r1: a SLEEPOVER friend who is here gets the goodnight with the household (the Bedtime button, "Sleep until morning", a goodnight): the same brain path as the hosts' (`startGoodnight`).
+    func guestGoesToBed() {
+        guard let v = guestBook.visit, v.kind == .sleepover, v.arrived, guestBook.phase == .here, let b = guestBook.actor?.brain, !b.isSleeping, b.sleepEnabled else { return }
+        guestBook.bedT = min(guestBook.bedT, 1.5)
+        b.commandedGoodnight = true
+    }
+    /// True when the household is in bed (or on its way) at night: a friend restored by a relaunch, or made behind the curtain, is put down at once.
+    func guestHouseholdInBed(_ actors: [JellyActor]) -> Bool {
+        isBedtimeHours && (actors.contains { $0.brain?.isSleeping == true } || nightRest.arrivalAsleep || !nightRest.wanted.isEmpty)
+    }
     /// The room is free for the body to be there: no outing, no veil, no curtain.
     private var guestOuting: Bool {
         if race.active || raceWait != nil || showBook.wait != nil || show.active || cafe.active || volley.active || volleyWork.wait != nil || groom.active { return true }          // (the beach: the guest's body is put away, 4 bodies at most; he walks in again after)
@@ -141,6 +155,11 @@ extension GameCare {
             g.phase = .away
             if newcomerWelcome != nil { g.knockT = 0; return }          // a bought Jelbie's arrival and welcome is on: the friend knocks when it is over
             if g.arrival.active { guestArrivalStep(actors, v, visit, dt: dt); return }          // the arrival moment (Park/GuestArrival.swift): the body is made behind the card
+            if g.restorePending, visit.arrived {          // a relaunch in the middle of the visit: he is already in the room (no knock, no walk-in, no party)
+                guard parkBook.spawn != nil, g.spawnFailT <= 0 else { g.spawnFailT = max(0, g.spawnFailT - dt); return }
+                guestSpawn(actors, v, visit, overdue: GuestRules.isOver(visit, now: now, gameNow: gameNow), restore: true)
+                return
+            }
             guard guestRoomQuiet, parkBook.spawn != nil else { g.knockT = 0; return }
             if !visit.arrived, !GuestRules.canArrive(visit.kind, hour: DayClock.shared.hour) { g.knockT = 0; return }          // a sleepover friend only comes in the evening (and the knock waits for the player to be home: the room-quiet guard above)
             g.knockT += dt
@@ -184,22 +203,21 @@ extension GameCare {
 
     /// True = he comes in through the door (not already inside because the visit is over / the Jelbies are asleep).
     func guestWalksIn(_ actors: [JellyActor], _ visit: GuestVisit, overdue: Bool) -> Bool {
-        let rosterAsleep = actors.contains { $0.brain?.isSleeping == true }
-        let sleepingIn = visit.kind == .sleepover && visit.arrived && !overdue && rosterAsleep && actors.first?.brain?.bedtimeHours == true
+        let sleepingIn = visit.kind == .sleepover && visit.arrived && !overdue && guestHouseholdInBed(actors)
         return !(overdue || sleepingIn)
     }
 
     /// `arrival`: the arrival moment's body (Park/GuestArrival.swift): made off the left edge of the room, held still until the run-in.
-    func guestSpawn(_ actors: [JellyActor], _ v: ParkVisitor, _ visit: GuestVisit, overdue: Bool, arrival: Bool = false) {
+    func guestSpawn(_ actors: [JellyActor], _ v: ParkVisitor, _ visit: GuestVisit, overdue: Bool, arrival: Bool = false, restore: Bool = false) {
         let g = guestBook
         let now = Date().timeIntervalSince1970
-        let rosterAsleep = actors.contains { $0.brain?.isSleeping == true }
-        let sleepingIn = visit.kind == .sleepover && visit.arrived && !overdue && rosterAsleep && actors.first?.brain?.bedtimeHours == true
-        var spot: SIMD2<Float> = (overdue || sleepingIn) ? guestSpotNear(actors) : GuestEdge.offLeft(z: 0.5, aspect: GameCamera.aspect)          // (a walk-in after an outing: from the left edge of the screen too)
+        let sleepingIn = visit.kind == .sleepover && visit.arrived && !overdue && guestHouseholdInBed(actors)
+        var spot: SIMD2<Float> = (overdue || sleepingIn || restore) ? guestSpotNear(actors) : GuestEdge.offLeft(z: 0.5, aspect: GameCamera.aspect)          // (a walk-in after an outing: from the left edge of the screen too)
         if arrival { let t = guestSpotNear(actors); g.arrivalTarget = t; spot = guestArrivalEntry(toward: t, offScreen: true) }          // (really off the left edge of the screen, whatever the window)
         guard let a = (parkBook.spawn?([v], [spot]) ?? []).first(where: { $0.id == actors.count }), let b = a.brain else { g.spawnFailT = 3; return }
         g.actor = a
-        g.greeted = false; g.settleT = 0; g.stage = 0; g.phaseT = 0; g.bedT = 1.5; g.wakeT = 0; g.friendSession = [:]
+        if restore { g.restoreDone(); g.greeted = true }
+        g.greeted = restore; g.settleT = 0; g.stage = 0; g.phaseT = 0; g.bedT = 1.5; g.wakeT = 0; g.friendSession = [:]
         b.sleepLocked = false
         b.hurry = false
         b.idleMood = .happy
@@ -211,6 +229,18 @@ extension GameCare {
             a.sim.arenaRadius = .infinity; g.arenaLifted = true          // (the round wall is lifted while he is out there; `guestRestoreArena`)
             b.autonomy = false
             g.phase = .walkingIn
+            return
+        }
+        if sleepingIn {
+            g.phase = .here
+            b.abortAll(a.sim, a.skinner)
+            b.sleepInstant(a.sim, a.skinner)
+            return
+        }
+        if restore, !overdue {          // relaunched during the visit: standing in the room already, a normal housemate (no entrance, no party)
+            g.phase = .here
+            b.autonomy = true
+            rehome(a, at: spot)
             return
         }
         if overdue {          // the app is back just after the end: he is still here, ready to go home
@@ -292,7 +322,7 @@ extension GameCare {
         g.snack = serving
         guard visit.kind == .sleepover else { return }
         let rosterSleeping = actors.contains { $0.brain?.isSleeping == true }
-        if b.bedtimeHours, rosterSleeping, !b.isSleeping, !b.sleepLocked {
+        if b.bedtimeHours || isBedtimeHours, rosterSleeping, !b.isSleeping, !b.sleepLocked {
             // he goes to bed a little after the Jelbies do (the usual goodnight: beside a sleeper), retried until he lies down
             g.bedT -= dt
             if g.bedT <= 0 { b.commandedGoodnight = true; g.bedT = NightRestTuning.retry }

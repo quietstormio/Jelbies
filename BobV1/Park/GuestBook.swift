@@ -145,6 +145,10 @@ final class GuestBook {
     /// The hug waits this long (seconds) for a guest still running.
     @ObservationIgnored var hugWait: Float?
     @ObservationIgnored private let defaults: UserDefaults
+    /// sleepover-fix-r1: the app opened with a visit that had already ARRIVED (a relaunch in the middle of a sleepover / play date): the guest is put in the room at a free floor
+    /// spot at once, with no doorbell, no run-in and no welcome party. Cleared once his body is made (or the visit ends). Not saved: it is true only for the book a launch decodes.
+    @ObservationIgnored private(set) var restorePending = false
+    func restoreDone() { restorePending = false }
 
     // the body and the run (GameCare+Guest.swift); none of it is saved
     @ObservationIgnored var actor: JellyActor?
@@ -174,7 +178,7 @@ final class GuestBook {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let v = SaveRecovery.decode(GuestVisit.self, key: Self.key, defaults: defaults) { visit = v }
+        if let v = SaveRecovery.decode(GuestVisit.self, key: Self.key, defaults: defaults) { visit = v; restorePending = v.arrived }
     }
 
     var present: Bool { actor != nil }
@@ -219,6 +223,6 @@ final class GuestBook {
     }
     /// The visit is over (he has gone).
     func finish() {
-        visit = nil; card = false; party.cancel(); arrival.cancel(); arrivalCard = .hidden; arrivalDim = false; hugWait = nil; phase = .away; stage = 0; phaseT = 0; greeted = false; friendSession = [:]; save()
+        visit = nil; restorePending = false; card = false; party.cancel(); arrival.cancel(); arrivalCard = .hidden; arrivalDim = false; hugWait = nil; phase = .away; stage = 0; phaseT = 0; greeted = false; friendSession = [:]; save()
     }
 }

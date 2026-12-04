@@ -266,7 +266,7 @@ struct VisitorCard: View {
                     Text("\(visitor.style.word)").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
                 }
                 Spacer(minLength: 0)
-                Button { AudioHub.shared.uiTap(); care.park.card = nil } label: {
+                Button { AudioHub.shared.uiTap(); care.closeVisitorCard(home: home) } label: {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.85)))
                 }
                 .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("park-card-close")
