@@ -99,7 +99,7 @@ final class DiningJellyTests: XCTestCase {
         XCTAssertFalse(r.care.trayOut, "the meal ended")
         XCTAssertTrue(r.sawEating[1], "Pip ate")
         XCTAssertFalse(r.sawEating[0] || r.sawEating[2], "nobody else ate")
-        XCTAssertGreaterThan(r.level(1), before[1] + 2.5 * MealAppetite.gainPerPiece, "famished Pip: ~3 pieces paid, was \(before[1]) now \(r.level(1))")
+        XCTAssertGreaterThanOrEqual(r.level(1), 0.97, "famished Pip: ~3 pieces paid, was \(before[1]) now \(r.level(1))")
         XCTAssertEqual(r.level(0), before[0], accuracy: 0.02, "Bob's hunger is unchanged")
         XCTAssertEqual(r.level(2), before[2], accuracy: 0.02, "Moss's hunger is unchanged")
         XCTAssertEqual(r.level(1, .thirst), 0.9, accuracy: 0.03)
@@ -113,7 +113,7 @@ final class DiningJellyTests: XCTestCase {
         r.care.drink(jelly: 1)
         r.run(40) { r.t > 2 && !r.care.trayOut }
         XCTAssertTrue(r.sawEating[1]); XCTAssertFalse(r.sawEating[0] || r.sawEating[2])
-        XCTAssertGreaterThan(r.level(1, .thirst), before[1] + 2.5 * MealAppetite.gainPerPiece)
+        XCTAssertGreaterThanOrEqual(r.level(1, .thirst), 0.97)
         XCTAssertEqual(r.level(0, .thirst), before[0], accuracy: 0.02)
         XCTAssertEqual(r.level(2, .thirst), before[2], accuracy: 0.02)
     }

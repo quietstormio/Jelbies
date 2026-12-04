@@ -50,8 +50,8 @@ nonisolated enum MealAppetite {
     }
     /// Speed of the bite / gulp beats: 1 = the shared rate, eager = a shorter beat between bites.
     static func pace(_ t: NeedTier) -> Float { t == .famished ? 1.3 : 1 }
-    /// Each piece eaten adds this to the need: a whole serving from Famished (< 0.2) ends at Full (>= 0.85 for sure), Normal + 1 bite lands 0.8...1.
-    static let gainPerPiece: Float = 0.3
+    /// Each piece eaten adds this to the need (clamped to 1): any meal or drink, from any level (Normal 1 piece, Hungry 2, Famished 3), ends at 100% (owner 12-03: "fill the hunger and thirst").
+    static let gainPerPiece: Float = 1.0
     static func refusalText(_ k: NeedKind) -> String { k == .thirst ? "Not thirsty" : "Not hungry" }
 }
 

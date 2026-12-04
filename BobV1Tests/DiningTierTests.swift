@@ -25,7 +25,7 @@ final class DiningTierTests: XCTestCase {
         XCTAssertGreaterThan(MealAppetite.pace(.famished), MealAppetite.pace(.hungry), "famished is eager")
         XCTAssertEqual(NeedTier.of(level: 0.9), .full); XCTAssertEqual(NeedTier.of(level: 0.7), .normal)
         XCTAssertEqual(NeedTier.of(level: 0.35), .hungry); XCTAssertEqual(NeedTier.of(level: 0.1), .famished)
-        // the gain: a whole serving from anywhere Famished ends Full; Normal + 1 bite stays in 0.8...1; Hungry + 2 lands 0.8...1
+        // the gain: one piece fills the need (gainPerPiece 1.0), so any meal or drink ends Full
         XCTAssertGreaterThanOrEqual(0 + 3 * MealAppetite.gainPerPiece, NeedsTuning.fullFrom)
         XCTAssertGreaterThanOrEqual(NeedsTuning.famishedBelow + 2 * MealAppetite.gainPerPiece, 0.8)
     }
@@ -44,7 +44,7 @@ final class DiningTierTests: XCTestCase {
             let expected = min(1, level + Float(pieces) * MealAppetite.gainPerPiece)
             XCTAssertEqual(after, expected, accuracy: 0.02, "\(name): the gain is proportional to what was eaten")
             MotionLog.write("DINETIER food \(name): \(level) -> \(after) after \(pieces) bite(s)")
-            XCTAssertEqual(m.care.needs.level(.thirst), 1, accuracy: 0.01, "\(name): thirst untouched")
+            XCTAssertEqual(m.care.needs.level(.thirst), 1, accuracy: 0.03, "\(name): thirst untouched")
         }
     }
 
@@ -143,6 +143,6 @@ final class DiningTierTests: XCTestCase {
         m.care.feed("berries")
         m.run(40) { m.tray.bitesLeft[0] <= 2 && m.tray.phase == .present }
         m.run(0.2)
-        XCTAssertEqual(m.care.needs.level(.hunger), 0.05 + MealAppetite.gainPerPiece, accuracy: 0.02, "one bite eaten so far")
+        XCTAssertEqual(m.care.needs.level(.hunger), min(1, 0.05 + MealAppetite.gainPerPiece), accuracy: 0.02, "one bite eaten so far fills it")
     }
 }

@@ -370,7 +370,10 @@ extension GameCare {
         let t = CafeMenu.treat(treat)
         let first = cafeBook.ate[id, default: 0] == 0
         cafeBook.ate[id, default: 0] += pieces
-        if cafeBook.ate[id, default: 0] >= CafeTuning.piecesPerTreat { cafe.served.insert(id) }
+        if cafeBook.ate[id, default: 0] >= CafeTuning.piecesPerTreat {
+            cafe.served.insert(id)
+            if t.category == .food { needs(for: id).gain(.thirst, MealAppetite.gainPerPiece) }          // (a finished food order also had the table's cup, so he is not thirsty at home: once per treat, the same full amount as a home drink)
+        }
         let share = Float(pieces) / Float(CafeTuning.piecesPerTreat)
         prof.stats.nudge(t.condition.mapValues { $0 * share }, food: t.name)
         if first {
