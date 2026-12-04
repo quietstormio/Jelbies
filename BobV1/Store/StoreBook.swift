@@ -93,6 +93,8 @@ final class StoreBook {
         /// the lobby opens (only pieces still owned). Optional: an older save decodes without them.
         var showWho: String? = nil
         var lastShow: [String: [String: String]]? = nil
+        /// pickers-tricks-spring-r1: the Trick book's starred tricks (VoiceTrick raw values, at most 6; TrickFavourites). Optional: an older save decodes without it.
+        var favouriteTricks: [String]? = nil
     }
     static let key = "StoreBook.v1"
 
@@ -575,7 +577,7 @@ extension StoreBook.Saved {
     enum CodingKeys: String, CodingKey {
         case counts, pages, wearables, worn, starterGiven, newItems, placed, placedAt, nextDecorUID, awarded, unlistedRefunded, rooms, room, stash
         case gardenRefunded, staplesGiven, retiredDecorRefunded, glovesRefunded, headbandsRefunded, bodiesRefunded, wornAt, ownedTricks, everyone, tricksMigrated, earsChecked
-        case wallPictures, showHome, showHomeAt
+        case wallPictures, showHome, showHomeAt, favouriteTricks
     }
     init(from decoder: Decoder) throws {
         self.init()
@@ -591,6 +593,7 @@ extension StoreBook.Saved {
         earsChecked = c.value(.earsChecked, earsChecked)
         wallPictures = c.value(.wallPictures, wallPictures)
         showHome = c.value(.showHome, showHome); showHomeAt = c.value(.showHomeAt, showHomeAt)
+        favouriteTricks = c.value(.favouriteTricks, favouriteTricks)
         // a play-only piece (the soccer net) is never in a room: one placed by an older save is put away (still owned, nothing else touched)
         if let l = placedAt, l.contains(where: { $0.kind.isPlayOnly }) { placedAt = l.filter { !$0.kind.isPlayOnly } }
         if let st = stash, st.values.contains(where: { $0.contains { $0.kind.isPlayOnly } }) { stash = st.mapValues { $0.filter { !$0.kind.isPlayOnly } } }

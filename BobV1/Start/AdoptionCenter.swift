@@ -68,6 +68,8 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    /// The Spring's page-dot tab (New / Originals / Specials / Seasons; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
+    @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
     @State private var selectedMove = 0
     @State private var musicTask: Task<Void, Never>?
@@ -136,6 +138,7 @@ struct AdoptionCenter: View {
         if d.object(forKey: "PickerCandidate") != nil { pick0 = min(max(d.integer(forKey: "PickerCandidate"), 0), 2) }
         #endif
         _page = State(initialValue: start); _tab = State(initialValue: t)
+        _spTab = State(initialValue: SpeciesInfo.springTab(of: SpeciesInfo.pages(includingSpecial: mode == .more)[start]))
         let species = SpeciesInfo.pages(includingSpecial: mode == .more)[start]
         let cands = step0 == .species ? [] : Self.makeCandidates(mode: mode, species: species, dayKey: day, home: h, camp: c)
         _step = State(initialValue: step0)
@@ -168,6 +171,11 @@ struct AdoptionCenter: View {
     /// The species pages of this screen: the four starters, plus Teddy, Pearl, Panda and Opal when adopting more (not the free first gift).
     private var order: [Int] { SpeciesInfo.pages(includingSpecial: mode == .more) }
     private var info: SpeciesInfo { SpeciesInfo.of(order[page]) }
+    /// The tabs on offer (Jelly Spring only; the Welcome first pick has none) and whether the strip shows (two or more tabs).
+    private var springTabList: [(tab: SpringTab, pages: [Int])] { mode == .more ? SpeciesInfo.springTabs(pages: order) : [] }
+    private var tabsOn: Bool { springTabList.count > 1 }
+    /// The page indices the dots show: the current tab's pages (Jelly Spring), or every page (Welcome pick: unchanged).
+    private var dotPages: [Int] { tabsOn ? (springTabList.first { $0.tab == spTab }?.pages ?? Array(order.indices)) : Array(order.indices) }
     private var look: SpeciesLook { info.look }
     private var pick: Int { info.character }
     /// The picked candidate of the pick / naming step.
@@ -401,7 +409,7 @@ struct AdoptionCenter: View {
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
         let us = min(half / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
-        let landH = Self.headerHeight(more: mode == .more, rows: Self.dotRows(order.count).count)
+        let landH = Self.headerHeight(more: mode == .more, rows: Self.dotRows(dotPages.count).count, tabs: tabsOn)
         let ur = min((half - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
@@ -501,10 +509,13 @@ struct AdoptionCenter: View {
             if mode == .more { roomLine }
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
+            let dp = dotPages
             VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
-                ForEach(Array(Self.dotRows(order.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
+                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 360).padding(.bottom, 2) }
+                ForEach(Array(Self.dotRows(dp.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {
-                        ForEach(row, id: \.self) { i in
+                        ForEach(row, id: \.self) { k in
+                            let i = dp[k]
                             Circle().fill(SpeciesInfo.of(order[i]).look.dot).frame(width: i == page ? 15 : 11, height: i == page ? 15 : 11)
                                 .padding(3).background(Circle().fill(Color.white))
                                 .background { if glowing.contains(order[i]) { RareDotGlow(reduce: reduce, phase: Double(i), current: i == page) } }
@@ -709,10 +720,12 @@ struct AdoptionCenter: View {
             .offset(x: slideX * 0.4).opacity(slideO)
             TimelineView(.periodic(from: .now, by: 15)) { ctx in          // (re-asks every 15 s, so the glow ends on its own when the offer does)
                 let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
+                let dp = dotPages
                 VStack(spacing: 0) {
-                    ForEach(Array(Self.dotRows(order.count).enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(Self.dotRows(dp.count).enumerated()), id: \.offset) { _, row in
                         HStack(spacing: Self.dotGap) {
-                            ForEach(row, id: \.self) { i in
+                            ForEach(row, id: \.self) { k in
+                                let i = dp[k]
                                 let s = SpeciesInfo.of(order[i])
                                 let on = i == page
                                 let rare = glowing.contains(order[i])
@@ -730,7 +743,7 @@ struct AdoptionCenter: View {
                     }
                 }
             }
-            .position(x: 221, y: Self.dotsCenterY(rows: Self.dotRows(order.count).count))
+            .position(x: 221, y: Self.dotsCenterY(rows: Self.dotRows(dotPages.count).count, tabs: tabsOn))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
         }
@@ -743,15 +756,47 @@ struct AdoptionCenter: View {
             guard step == .species else { return }
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
+        .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 330, height: Self.tabH).offset(x: 55, y: Self.tabsTop).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+        }
+    }
+
+    /// The small tab strip: New / Originals / Specials / Seasons (only those with a page), the current page's tab filled.
+    private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            ForEach(springTabList, id: \.tab.rawValue) { entry in
+                let on = entry.tab == spTab
+                Button { selectSpringTab(entry.tab) } label: {
+                    Text(entry.tab.title).font(SK.font(font, on ? .heavy : .bold)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
+                        .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: height)
+                        .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.38)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(entry.tab.title), \(entry.pages.count) Jelmiko").accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("spring-tab-\(entry.tab.title.lowercased())")
+            }
+        }
+    }
+
+    /// Tapping a tab shows its dots and opens its first Jelmiko (the current one when it already lives there).
+    private func selectSpringTab(_ t: SpringTab) {
+        guard step == .species, t != spTab, let pages = springTabList.first(where: { $0.tab == t })?.pages else { return }
+        AudioHub.shared.uiTap()
+        withAnimation(.easeOut(duration: 0.18)) { spTab = t }
+        if let first = pages.first { jump(to: first) }
     }
 
     /// Page dot geometry in the 440 pt design canvas (the canvas itself is scaled to the screen or half-screen, so rows that fit the canvas fit every iPhone, portrait and landscape).
     static let dotCell: CGFloat = 26, dotGap: CGFloat = 4, dotUsableWidth: CGFloat = 392
     /// The epithet line ends at y 118 in the header block (centre 104, 28 high); the dots start at least 7 pt under it, one row or two (the rows grow downward, never up into the text).
     static let epithetBottom: CGFloat = 118, dotsTop: CGFloat = 125
-    static func dotsCenterY(rows: Int) -> CGFloat { dotsTop + CGFloat(max(rows, 1)) * dotCell / 2 }
+    /// The Spring's tab strip sits where the dots start (125), 28 high; the dots drop 34 to make room (only when the strip shows).
+    static let tabsTop: CGFloat = 122, tabH: CGFloat = 28, tabsExtra: CGFloat = 34
+    static func dotsCenterY(rows: Int, tabs: Bool = false) -> CGFloat { dotsTop + (tabs ? tabsExtra : 0) + CGFloat(max(rows, 1)) * dotCell / 2 }
     /// The header's design height: 150 for one row of dots, taller for a second (landscape stacks it in a column of this height).
-    static func headerHeight(more: Bool, rows: Int) -> CGFloat { more ? (rows > 1 ? 184 : 172) : 150 }
+    static func headerHeight(more: Bool, rows: Int, tabs: Bool = false) -> CGFloat { (more ? (rows > 1 ? 184 : 172) : 150) + (tabs ? tabsExtra : 0) }
     /// Does `species`' page dot glow? Only while its rare colour is on offer in the real Jelly Spring (RareOffers, the source the Spring's "Rare" candidate and the notice use); the free first gift never sells one.
     static func dotGlows(species: Int, mode: StartFlow.AdoptMode, now: Date = Date(), calendar: Calendar = .current, _ d: UserDefaults = .standard) -> Bool {
         mode == .more && RareOffers.offer(species: species, now: now, calendar: calendar, d) != nil
@@ -1389,8 +1434,10 @@ struct AdoptionCenter: View {
 
     private func step(_ d: Int) {
         guard step == .species else { return }
-        let n = order.count
-        move(to: (page + d + n) % n, dir: d)
+        let dp = dotPages          // arrows and swipe stay inside the current tab (wrapping at its ends); the Welcome pick's list is every page, as before
+        guard dp.count > 1 else { return }
+        let at = dp.firstIndex(of: page) ?? 0
+        move(to: dp[(at + d + dp.count) % dp.count], dir: d)
     }
 
     private func jump(to i: Int) {
