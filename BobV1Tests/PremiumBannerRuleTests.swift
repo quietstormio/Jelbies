@@ -58,8 +58,13 @@ final class PremiumBannerRuleTests: XCTestCase {
         pt.becameActive(now: day1); pt.leftForeground(now: day1.addingTimeInterval(600))
         let pt2 = PlayTime(defaults: d); pt2.becameActive(now: day1.addingTimeInterval(1000))
         XCTAssertEqual(pt2.totalSeconds(now: day1.addingTimeInterval(1600)), 1200, accuracy: 0.01)
-        let old = PlayTime(defaults: suite()); old.bootstrap(now: day1, hasSave: true)
-        XCTAssertTrue(played(0, first: old.firstPlayed, now: day1), "an existing save counts as played a while at once")
+        let od = suite(); od.set(day1.addingTimeInterval(-60).timeIntervalSince1970, forKey: StartFlow.lastOnScreenKey)
+        let old = PlayTime(defaults: od); old.bootstrap(now: day1, hasSave: true)
+        XCTAssertTrue(played(0, first: old.firstPlayed, now: day1), "an existing save (last on screen a minute ago) counts as played a while at once")
+        let fresh = PlayTime(defaults: suite()); fresh.bootstrap(now: day1, hasSave: false)
+        XCTAssertFalse(played(0, first: fresh.firstPlayed, now: day1), "a brand-new install does not")
+        old.bootstrap(now: day1.addingTimeInterval(9999), hasSave: false)
+        XCTAssertEqual(old.firstPlayed, .distantPast, "written only once")
     }
     func testLivePackListIsNotEmpty() { XCTAssertFalse(PremiumBannerStore.liveSlugs.isEmpty) }
 }

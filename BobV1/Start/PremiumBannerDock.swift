@@ -40,15 +40,11 @@ nonisolated final class PlayTime: @unchecked Sendable {
     private var activeSince: Date?
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// Once per launch, early: the first-played date. A save that already exists (an older build's) takes its last-on-screen date, or "long ago" when it has none.
+    /// Once per launch, early: the first-played date, written only the first time. A save that already exists then (an older build's) is "long ago" whatever its last-on-screen
+    /// date says, so a long-time player sees the banner on the first Shop visit after the update; a launch with no save yet records "now".
     func bootstrap(now: Date = Date(), hasSave: Bool) {
         guard defaults.object(forKey: Self.firstKey) == nil else { return }
-        let when: Date
-        if hasSave {
-            let last = defaults.object(forKey: StartFlow.lastOnScreenKey) != nil ? Date(timeIntervalSince1970: defaults.double(forKey: StartFlow.lastOnScreenKey)) : Date.distantPast
-            when = last
-        } else { when = now }
-        defaults.set(when.timeIntervalSince1970, forKey: Self.firstKey)
+        defaults.set((hasSave ? Date.distantPast : now).timeIntervalSince1970, forKey: Self.firstKey)
     }
     var firstPlayed: Date? { defaults.object(forKey: Self.firstKey) == nil ? nil : Date(timeIntervalSince1970: defaults.double(forKey: Self.firstKey)) }
     func becameActive(now: Date = Date()) { if activeSince == nil { activeSince = now } }

@@ -34,7 +34,7 @@ struct ContentView: View {
                 if let w = flow.welcome, flow.phase == .game, JellyRoster.savedIDs().count < 2 { WelcomeBanner(name: w) { flow.welcome = nil } }          // (with others at home the arrival moment says it: GameCare+Newcomer.swift)
             }
             .onOpenURL { url in _ = GameRouter.shared.handle(url) }          // widget / Live Activity tap: jelbies://jelly|feed|water|bed|race|pet. Here at the root (not on GameScreen) so a tap that COLD-launches into the menu is heard; the route waits in `pending` until the room is up
-            .onAppear { OrientationForce.apply(); PlayTime.shared.bootstrap(hasSave: StartFlow.hasSave()); PlayTime.shared.becameActive() }
+            .onAppear { OrientationForce.apply(); PlayTime.shared.becameActive() }
             .onChange(of: scenePhase) { _, p in
                 if p == .background { StartFlow.noteLeft() }
                 if p == .active { PlayTime.shared.becameActive() } else { PlayTime.shared.leftForeground() }          // foreground seconds, summed across sessions (the Shop's big premium banner waits for 30 minutes or a second day)

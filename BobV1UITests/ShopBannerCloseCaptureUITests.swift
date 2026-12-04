@@ -33,6 +33,16 @@ final class ShopBannerCloseCaptureUITests: XCTestCase {
         el(app, "shop-tab-\(t)").tap(); sleep(1)
     }
 
+    /// "Old save, new build": a save exists (started flag), the new keys are absent, NO banner flags.
+    func testOldSaveBanner() {
+        let app = XCUIApplication()
+        app.launchArguments += base + tipsSeen
+        app.launch()
+        XCTAssertTrue(el(app, "shop-screen").waitForExistence(timeout: 180)); sleep(2)
+        XCTAssertTrue(el(app, "premium-entry").exists)
+        shot("fix_oldsave_banner")
+    }
+
     func testNewPlayer() {
         let app = launch(played: 0, reset: true)
         XCTAssertFalse(el(app, "premium-entry").exists)
