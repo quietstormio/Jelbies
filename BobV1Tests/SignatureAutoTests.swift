@@ -154,7 +154,7 @@ final class SignatureAutoTests: XCTestCase {
     /// never in the park, never with one busy, and a gather that cannot finish cancels quietly.
     private func matchaGroup(_ n: Int, park: Bool = false) -> [MotionRig] {
         let all = (0..<n).map { _ in rig(2, home: !park, park: park) }
-        for (i, r) in all.enumerated() { r.brain.socialOthers = { all.map(\.brain) }; r.brain.simRef = r.sim; r.brain.px = Float(i) * 0.9 - 0.9; r.brain.pz = Float(i % 2) * 0.5 }
+        for (i, r) in all.enumerated() { r.brain.socialOthers = { all.map(\.brain) }; r.brain.simRef = r.sim; r.brain.px = Float(i) * 2.4 - 2.4; r.brain.pz = Float(i % 2) * 0.5 }
         return all
     }
     /// Force the group branch: nothing recent, the Hover and the group both rolled in the Matcha's favour (tries until the dice agree, each try a fresh household).
@@ -202,6 +202,8 @@ final class SignatureAutoTests: XCTestCase {
             XCTAssertGreaterThan(minSepBeforeHover, 0.9, "in the circle nobody touches or overlaps (\(minSepBeforeHover) m)")
             XCTAssertLessThan(facing.max() ?? 9, 0.1, "each is set to face the middle")
             XCTAssertTrue(g.allSatisfy { $0.brain.idleState.kind == nil }, "all landed and are free to wander")
+            XCTAssertTrue(g.allSatisfy { $0.brain.hoverLast == simNow }, "the 25-minute Hover gap is stamped on ALL \(n) Matcha"); XCTAssertEqual(SigMoves.lastHouseholdStart, simNow, "the group counts as one start for the 90 s household cap")
+            XCTAssertTrue(g.allSatisfy { $0.brain.sigUrge > 300 && !$0.brain.hoverHold }, "every Matcha waits a full gap for its next urge and is released")
         }
     }
 
@@ -229,5 +231,6 @@ final class SignatureAutoTests: XCTestCase {
         var hovered = false
         for _ in 0..<(60 * 9) { for r in g { r.tick() }; if g.contains(where: { $0.brain.idleState.kind == .alienHover }) { hovered = true } }
         XCTAssertFalse(hovered, "one got blocked: the gather is dropped, nobody hovers"); XCTAssertNil(SigMoves.gather)
+        XCTAssertTrue(g.allSatisfy { $0.brain.hoverLast == -1e9 && !$0.brain.hoverHold }, "a cancelled gather stamps no Hover gap and releases everyone"); XCTAssertEqual(SigMoves.lastHouseholdStart, -1e9, "nor the household cap")
     }
 }

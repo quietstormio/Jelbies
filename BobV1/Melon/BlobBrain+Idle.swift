@@ -330,6 +330,7 @@ extension BlobBrain {
     /// Called from `pickAutonomous` (a pick is due, script .none): starts a special when the cooldown is over. True = a behaviour started.
     func idleMaybeStart(_ sim: SoftBody) -> Bool {
         let probe = PerfProbe.begin(); defer { PerfProbe.end("idleMaybeStart", probe) }
+        if hoverHold { return false }
         if sleepEnabled, runMoveDemo == nil, idleState.kind == nil, !held, attached, sleepWanted(), idleStart(.sleep, sim) { return true }
         if hmphMaybeStart(sim) { return true }
         if treat2MaybeStart(sim) { return true }          // (batch-2 treats: BlobBrain+Emotes2.swift; EmoteTreats.selfSchedule = false hands them to the treat slot)

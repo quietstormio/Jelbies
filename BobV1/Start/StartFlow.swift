@@ -219,10 +219,14 @@ final class StartFlow {
     @discardableResult
     static func applyNewGame(text: String?, coins: Int, defaults d: UserDefaults = .standard, wipe: (() -> Void)? = nil) -> Bool {
         if text?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "first" { return applyNewGameFirst(coins: coins, defaults: d, wipe: wipe) }
-        guard let text, let ids = JellyRoster.parseRoster(text) else { return false }
-        let value = "\(ids.map(String.init).joined(separator: ","))|\(coins)"
+        guard let text, var ids = JellyRoster.parseRoster(text) else { return false }
+        // (a name given again is a DUPLICATE of that species, e.g. `-NewGame matcha,matcha,matcha` = three Matcha: the capture aid for the household's same-species moves)
+        var seen = Set<Int>(), repeats: [Int] = []
+        for seg in text.split(whereSeparator: { $0 == "," || $0 == ";" }) { if let c = JellyRoster.characterID(named: String(seg)) { if seen.contains(c) { repeats.append(c) } else { seen.insert(c) } } }
+        let value = "\(ids.map(String.init).joined(separator: ","))|\(coins)" + (repeats.isEmpty ? "" : "|dup\(repeats.map(String.init).joined(separator: ","))")
         guard d.string(forKey: newGameAppliedKey) != value else { return false }
         if let wipe { wipe() } else { wipeAll() }
+        for c in repeats where ids.count < JellyRoster.maxCount { ids.append(JellyRoster.allocateInstance(species: JellyRoster.species(c), roster: ids, d)) }
         JellyRoster.save(ids, to: d)
         d.set(max(coins, 0), forKey: DropsWallet.key)
         var store = StoreBook.Saved()

@@ -100,7 +100,7 @@ struct SpeciesInfo {
                     moves: [SpeciesMoveInfo(title: "Antenna shake", subtitle: "Signature move", icon: "camera.macro", move: .idle(.antennaShake)),
                             SpeciesMoveInfo(title: "Hover", subtitle: "Lifts off for a moment", icon: "sparkles", move: .idle(.alienHover)),
                             SpeciesMoveInfo(title: "Sleepy sway", subtitle: "When it's nap time", icon: "moon.zzz.fill", move: .idle(.sway))],
-                    emotes: [.idle(.antennaShake), .face(.sleepy), .blink, .idle(.alienHover), .idle(.sway), .blink]),
+                    emotes: [.idle(.antennaShake), .face(.sleepy), .blink, .idle(.stretch), .idle(.sway), .blink]),
         SpeciesInfo(character: JellyRoster.teddyID, name: "Teddy", epithet: "The cuddly one",
                     signature: "Bear ears", signatureIcon: "heart.fill",
                     lore: "Woke up in a pile of warm blankets. Teddies are always ready for a cuddle, and they hum when they are happy.",
