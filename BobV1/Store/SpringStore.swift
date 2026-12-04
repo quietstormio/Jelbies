@@ -11,13 +11,19 @@ import Observation
 
 @MainActor @Observable
 final class SpringStore {
-    static let shared = SpringStore()
+    static let shared = SpringStore(seedsPackAccess: true)
 
     enum Availability: Equatable { case loading, available, unavailable }
     enum Outcome: Equatable { case success, pending, cancelled, failed, alreadyOwned, unavailable }
 
     var availability: Availability = .loading
     var products: [String: Product] = [:]
+    /// The premium packs' products (Store/Packs.swift), kept apart from the specials. A pack with no entry here is "Not available right now": no price, no buy button.
+    var packProducts: [String: Product] = [:]
+    /// Product ids of the packs the player owns by a verified, un-refunded entitlement.
+    private(set) var ownedPackIDs: Set<String> = []
+    /// False until the first product request has finished (the store screen shows a loading state, never a price).
+    private(set) var packsLoaded = false
     /// Species ids unlocked by a verified, un-refunded entitlement (a species product or the bundle).
     private(set) var owned: Set<Int> = []
     /// Product ids whose purchase is waiting (Ask to Buy) for a grown-up's approval. In memory only: a declined request sends no transaction, so a saved flag could never clear.
@@ -35,10 +41,15 @@ final class SpringStore {
     private let defaults: UserDefaults
     private var listener: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
+
+    init(defaults: UserDefaults = .standard, seedsPackAccess: Bool = false) {
         self.defaults = defaults
-        owned = SpringProducts.ownedFromCache(defaults.stringArray(forKey: Self.cacheKey) ?? [])
+        let cached = defaults.stringArray(forKey: Self.cacheKey) ?? []
+        owned = SpringProducts.ownedFromCache(cached)
+        ownedPackIDs = Set(cached).intersection(Packs.allProductIDs)
+        if seedsPackAccess { PackAccess.set(ownedPackIDs, fromStoreKit: false) }          // (the last-known packs fill the first moments; nothing is taken away until StoreKit has answered)
     }
+
 
     // MARK: launch
 
@@ -59,12 +70,15 @@ final class SpringStore {
 
     func loadProducts() async {
         do {
-            let found = try await Product.products(for: SpringProducts.allIDs)
-            products = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
+            let found = try await Product.products(for: SpringProducts.allIDs + Packs.allProductIDs)
+            let specials = Set(SpringProducts.allIDs)
+            products = Dictionary(uniqueKeysWithValues: found.filter { specials.contains($0.id) }.map { ($0.id, $0) })
+            packProducts = Dictionary(uniqueKeysWithValues: found.filter { !specials.contains($0.id) }.map { ($0.id, $0) })
             availability = products.isEmpty ? .unavailable : .available
         } catch {
-            products = [:]; availability = .unavailable
+            products = [:]; packProducts = [:]; availability = .unavailable
         }
+        packsLoaded = true
     }
 
     // MARK: entitlements
@@ -81,7 +95,9 @@ final class SpringStore {
 
     private func apply(entitled ids: Set<String>) {
         owned = SpringProducts.ownedSpecies(entitled: ids)
+        ownedPackIDs = ids.intersection(Packs.allProductIDs)
         defaults.set(ids.sorted(), forKey: Self.cacheKey)
+        PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces and tricks go with it, worn ones come off)
         pendingIDs.subtract(ids)
     }
 
@@ -106,7 +122,23 @@ final class SpringStore {
     /// Nothing is for sale (products did not load): the Spring looks exactly as it did before money.
     var moneyAvailable: Bool { availability == .available }
 
+
+    // MARK: premium packs
+
+    func owns(pack: Pack) -> Bool { ownedPackIDs.contains(pack.productID) }
+    /// The App Store's own price text for the pack (`Product.displayPrice`); nil = the pack cannot be bought now (never a made-up price).
+    func price(for pack: Pack) -> String? { packProducts[pack.productID]?.displayPrice }
+    func isPending(pack: Pack) -> Bool { pendingIDs.contains(pack.productID) }
+    func isBusy(pack: Pack) -> Bool { busyIDs.contains(pack.productID) }
+    /// Buys one pack. Never charges for one already owned.
+    @discardableResult
+    func buy(pack: Pack) async -> Outcome {
+        if owns(pack: pack) { return .alreadyOwned }
+        return await purchase(pack.productID)
+    }
+
     // MARK: buy / restore
+
 
     /// Buys the product of one special. Never charges for one already owned.
     @discardableResult
@@ -123,7 +155,7 @@ final class SpringStore {
     }
 
     private func purchase(_ id: String) async -> Outcome {
-        guard let product = products[id] else { return .unavailable }
+        guard let product = products[id] ?? packProducts[id] else { return .unavailable }
         guard !busyIDs.contains(id), !pendingIDs.contains(id) else { return .pending }
         busyIDs.insert(id); defer { busyIDs.remove(id) }
         notice = nil

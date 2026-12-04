@@ -99,11 +99,13 @@ final class StoreBook {
     var saved = Saved()
     let wallet: DropsWallet
     /// Bumped on every change (views and the shoe set read it).
-    private(set) var revision = 0
+    var revision = 0          // (bumped by save() and by a pack entitlement change)
 
     @ObservationIgnored private let persists: Bool
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storeKey: String
+    /// Listens for pack entitlement changes (StoreBook+Packs.swift) so a revoked piece comes off at once.
+    @ObservationIgnored var packObserver: NSObjectProtocol?
 
     nonisolated deinit {}
 
@@ -139,6 +141,7 @@ final class StoreBook {
             if saved.pages.contains("roll") { saved.pages.removeAll { $0 == "roll" }; wallet.add(55, silent: true); save() } }
         if migrateGarden() { save() }
         if persists { defaults.removeObject(forKey: "Garden.v1") }          // the removed Garden's plots
+        watchPackAccess()
         if saved.showHome != nil { restoreEveryday() }          // show-wardrobe-r1: the last run ended in the Show lobby or on the stage: the everyday outfits come back, once
     }
 
@@ -169,6 +172,7 @@ final class StoreBook {
         var out = worn, seen: [String: Int] = [:]
         for k in worn.keys.sorted() {
             for (slot, look) in (worn[k] ?? [:]).sorted(by: { $0.key < $1.key }) {
+                if WearLook(rawValue: look).map(Packs.isPackLook) == true { continue }          // (a pack piece is entitlement-owned: every Jelmiko may wear it)
                 if seen[look, default: 0] >= max(copies[look] ?? 1, 1) { out[k]?[slot] = nil } else { seen[look, default: 0] += 1 }
             }
         }
@@ -223,12 +227,13 @@ final class StoreBook {
     @ObservationIgnored var rosterCharacters: () -> [Int] = { [0] }
     /// Does this CHARACTER know `t`? Defaults, plus owned by him, plus owned for everyone (so a newly adopted Jelbie is covered at once).
     func knows(_ t: VoiceTrick, character: Int) -> Bool {
-        if t == .hug { return BestHug.isUnlocked(for: character) }          // (the best-friends hug: not bought, not a default)
+        if t == .hug { return BestHug.isUnlocked(for: character) }
+        if PackAccess.grants(t) { return true }          // (a premium pack's trick: the entitlement, for every Jelmiko)          // (the best-friends hug: not bought, not a default)
         return TrickCatalog.isDefault(t) || (saved.everyone ?? []).contains(t.rawValue) || (saved.ownedTricks?["\(character)"] ?? []).contains(t.rawValue)
     }
     /// Where a trick comes from for this character (nil = a default or not known): the show menu's tag.
     func trickScope(_ t: VoiceTrick, character: Int) -> TrickScope? {
-        if (saved.everyone ?? []).contains(t.rawValue) { return .everyone }
+        if (saved.everyone ?? []).contains(t.rawValue) || PackAccess.grants(t) { return .everyone }
         if (saved.ownedTricks?["\(character)"] ?? []).contains(t.rawValue) { return .perJelbie }
         return nil
     }
@@ -284,7 +289,7 @@ final class StoreBook {
         saved.tricksMigrated = true
         save()
     }
-    func ownsLook(_ l: WearLook) -> Bool { copies(l) > 0 }
+    func ownsLook(_ l: WearLook) -> Bool { copies(l) > 0 || PackAccess.grants(l) }          // (a pack piece is owned by the entitlement, never by a copy)
     /// How many copies of a wearable the player owns.
     func copies(_ l: WearLook) -> Int { saved.wearables.reduce(0) { $0 + ($1 == l.rawValue ? 1 : 0) } }
     /// Foods the player can feed now (count > 0), in catalogue order.
@@ -387,10 +392,10 @@ final class StoreBook {
             .sorted { (saved.wornAt?["\($0)|\(slot)"] ?? 0, $0) < (saved.wornAt?["\($1)|\(slot)"] ?? 0, $1) }
     }
     /// Copies nobody is wearing.
-    func freeCopies(_ look: WearLook) -> Int { max(copies(look) - wearerKeys(look).count, 0) }
+    func freeCopies(_ look: WearLook) -> Int { Packs.isPackLook(look) ? (PackAccess.grants(look) ? 1 : 0) : max(copies(look) - wearerKeys(look).count, 0) }          // (a pack piece is never "all worn": any Jelmiko can wear it)
     /// The CHARACTER (JellyRoster id) who would lose `look` if it went on `jelly` now: nil when `jelly` already wears it or a copy is free.
     func wearVictim(_ look: WearLook, for jelly: Int) -> Int? {
-        guard ownsLook(look), saved.worn[wornKey(jelly)]?[look.slot.rawValue] != look.rawValue, freeCopies(look) == 0 else { return nil }
+        guard !Packs.isPackLook(look), ownsLook(look), saved.worn[wornKey(jelly)]?[look.slot.rawValue] != look.rawValue, freeCopies(look) == 0 else { return nil }
         return wearerKeys(look).first { $0 != wornKey(jelly) }.flatMap { Int($0) }
     }
     /// Puts a look on a Jelly (must be owned). Replaces whatever he wore in that slot. Each copy is worn by one Jelly: with none free, the copy worn longest
@@ -401,7 +406,7 @@ final class StoreBook {
         let me = wornKey(jelly), slot = look.slot.rawValue
         if saved.worn[me]?[slot] == look.rawValue { return true }
         var others = wearerKeys(look).filter { $0 != me }
-        while others.count >= copies(look), !others.isEmpty {
+        while !Packs.isPackLook(look), others.count >= copies(look), !others.isEmpty {
             let k = others.removeFirst()
             saved.worn[k]?[slot] = nil; saved.wornAt?["\(k)|\(slot)"] = nil
         }
