@@ -540,27 +540,35 @@ struct ItemPicture: View {
     let item: StoreItem
     var who: Int
     var size: CGFloat
+    /// The picture drawn, and the key it was drawn for: it is shown only while the key still matches (a Jelmiko, piece or outfit change under a retained sheet never keeps the old picture).
     @State private var fitted: UIImage?
+    @State private var fittedKey: TryOnKey?
     @State private var tried = false
 
     init(care: GameCare, item: StoreItem, who: Int, size: CGFloat) {
         self.care = care; self.item = item; self.who = who; self.size = size
-        _fitted = State(initialValue: item.wear.flatMap { WearFittingCache.shared.cached($0, who: who, care: care) })          // a hit is in the first frame
+        let hit = item.wear.flatMap { l in WearFittingCache.shared.cached(l, who: who, care: care).map { (WearFittingCache.key(l, who: who, care: care), $0) } }
+        _fitted = State(initialValue: hit?.1); _fittedKey = State(initialValue: hit?.0)          // a hit is in the first frame
     }
+
+    /// The picture to show for `key`: the one drawn for exactly that key, else none.
+    static func shown(_ fitted: UIImage?, drawnFor: TryOnKey?, key: TryOnKey) -> UIImage? { drawnFor == key ? fitted : nil }
 
     var body: some View {
         if let look = item.wear {
+            let key = WearFittingCache.key(look, who: who, care: care)
+            let picture = Self.shown(fitted, drawnFor: fittedKey, key: key)
             ZStack(alignment: .bottomTrailing) {
                 RoundedRectangle(cornerRadius: size * 0.1, style: .continuous).fill(SK.sky.opacity(0.22))
-                if let fitted {
-                    Image(uiImage: fitted).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: size * 0.1, style: .continuous))
+                if let picture {
+                    Image(uiImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: size * 0.1, style: .continuous))
                         .accessibilityIdentifier("fitting-image")
                 } else if tried {
                     ItemArt(item: item, size: size * 0.8).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                if fitted != nil { ItemArt(item: item, size: size * 0.3).padding(8) }
+                if picture != nil { ItemArt(item: item, size: size * 0.3).padding(8) }
                 VStack {
                     HStack {
                         Text("On \(care.jelly(who)?.name ?? "your Jelmiko")").font(SK.font(12, .heavy)).foregroundStyle(SK.ink)
@@ -572,11 +580,12 @@ struct ItemPicture: View {
             }
             .frame(width: size, height: size)
             .accessibilityIdentifier("fitting-room")
-            .task(id: look) {
-                let tOpen = CACurrentMediaTime(), hit = fitted != nil
-                defer { WearPreviewLog.write("preview-ready look=\(look.rawValue) ms=\(Int((CACurrentMediaTime() - tOpen) * 1000)) cached=\(hit) shown=\(fitted != nil)") }
-                if hit { return }
+            .task(id: key) {
+                let tOpen = CACurrentMediaTime()
+                tried = false
                 let cache = WearFittingCache.shared
+                if let hit = cache.cached(look, who: who, care: care) { fitted = hit; fittedKey = key; return }
+                defer { WearPreviewLog.write("preview-ready look=\(look.rawValue) ms=\(Int((CACurrentMediaTime() - tOpen) * 1000)) shown=\(fittedKey == key)") }
                 // Draws on the main actor (the renderer's rule), so Buy waits only for the render itself (~25 ms in the simulator); a short settle lets the sheet's slide-up finish first.
                 // The stage may not be up yet (a shop opened at launch): ask again every 100 ms, and after 1 s show the item's own art in place of the spinner (the picture still swaps in when it comes).
                 let enabled = WearFittingCache.enabled
@@ -584,7 +593,7 @@ struct ItemPicture: View {
                 for _ in 0..<(enabled ? 120 : 40) {
                     await Task.yield()
                     if Task.isCancelled { return }
-                    if let img = cache.render(look, who: who, care: care) { fitted = img; return }
+                    if let img = cache.render(look, who: who, care: care) { fitted = img; fittedKey = WearFittingCache.key(look, who: who, care: care); return }
                     if enabled, CACurrentMediaTime() - tOpen > 1.0 { tried = true }
                     try? await Task.sleep(nanoseconds: enabled ? 100_000_000 : 300_000_000)
                 }

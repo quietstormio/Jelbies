@@ -93,6 +93,12 @@ final class StoreBook {
         /// the lobby opens (only pieces still owned). Optional: an older save decodes without them.
         var showWho: String? = nil
         var lastShow: [String: [String: String]]? = nil
+        /// wardrobe-redesign-r1: the player's saved looks (a name and a slot -> look map each; StoreBook+Looks.swift). Optional: an older save decodes without them. Pieces are kept as raw strings, so a look that
+        /// names a piece since removed from the game still decodes (it is just "missing" when the look is worn).
+        var looks: [SavedLook]? = nil
+        /// When each look (raw value) was last bought / put on (seconds): the Bag's "New" and "Worn lately" rows and what folds into "More". Optional; an older save is seeded from `wornAt` on load.
+        var boughtAt: [String: Double]? = nil
+        var wornLookAt: [String: Double]? = nil
     }
     static let key = "StoreBook.v1"
 
@@ -139,6 +145,7 @@ final class StoreBook {
             if saved.pages.contains("roll") { saved.pages.removeAll { $0 == "roll" }; wallet.add(55, silent: true); save() } }
         if migrateGarden() { save() }
         if persists { defaults.removeObject(forKey: "Garden.v1") }          // the removed Garden's plots
+        seedWardrobeHistory()
         if saved.showHome != nil { restoreEveryday() }          // show-wardrobe-r1: the last run ended in the Show lobby or on the stage: the everyday outfits come back, once
     }
 
@@ -310,7 +317,7 @@ final class StoreBook {
         guard wallet.spend(item.price) else { return .notEnough }
         switch item.kind {
         case .trickPage: break
-        case .shoes, .wear: if let w = item.wear { saved.wearables.append(w.rawValue) }
+        case .shoes, .wear: if let w = item.wear { saved.wearables.append(w.rawValue); saved.boughtAt = (saved.boughtAt ?? [:]).merging([w.rawValue: Date().timeIntervalSince1970]) { $1 } }
         case .room: if let r = item.room { saved.rooms = (saved.rooms ?? []) + [r.rawValue] }
         default: saved.counts[id, default: 0] += 1
         }
@@ -333,7 +340,7 @@ final class StoreBook {
         guard let item = StoreCatalog.item(id) else { return }
         switch item.kind {
         case .trickPage: if item.trick == nil { grantEveryone(item.id) } else if let t = item.trick { if TrickCatalog.def(t)?.scope == .perJelbie { for c in rosterCharacters() { grantTrick(t, to: c) } } else { grantTrickToEveryone(t) } }
-        case .shoes, .wear: if let w = item.wear { while copies(w) < max(n, 1) { saved.wearables.append(w.rawValue) } }          // (at least n copies)
+        case .shoes, .wear: if let w = item.wear { while copies(w) < max(n, 1) { saved.wearables.append(w.rawValue); saved.boughtAt = (saved.boughtAt ?? [:]).merging([w.rawValue: Date().timeIntervalSince1970]) { $1 } } }          // (at least n copies)
         case .room: if let r = item.room, !ownsRoom(r) { saved.rooms = (saved.rooms ?? []) + [r.rawValue] }
         default: saved.counts[id, default: 0] += n
         }
@@ -409,6 +416,7 @@ final class StoreBook {
         var at = saved.wornAt ?? [:]
         at["\(me)|\(slot)"] = max(Date().timeIntervalSince1970, (at.values.max() ?? 0) + 0.001)
         saved.wornAt = at
+        saved.wornLookAt = (saved.wornLookAt ?? [:]).merging([look.rawValue: Date().timeIntervalSince1970]) { $1 }
         save()
         return true
     }
@@ -576,6 +584,8 @@ extension StoreBook.Saved {
         case counts, pages, wearables, worn, starterGiven, newItems, placed, placedAt, nextDecorUID, awarded, unlistedRefunded, rooms, room, stash
         case gardenRefunded, staplesGiven, retiredDecorRefunded, glovesRefunded, headbandsRefunded, bodiesRefunded, wornAt, ownedTricks, everyone, tricksMigrated, earsChecked
         case wallPictures, showHome, showHomeAt
+        case showWho, lastShow          // (listed since wardrobe-redesign-r1: they were declared but never written, so a relaunch lost the last Show outfit)
+        case looks, boughtAt, wornLookAt          // wardrobe-redesign-r1: saved looks and the wardrobe history
     }
     init(from decoder: Decoder) throws {
         self.init()
@@ -591,6 +601,8 @@ extension StoreBook.Saved {
         earsChecked = c.value(.earsChecked, earsChecked)
         wallPictures = c.value(.wallPictures, wallPictures)
         showHome = c.value(.showHome, showHome); showHomeAt = c.value(.showHomeAt, showHomeAt)
+        showWho = c.value(.showWho, showWho); lastShow = c.value(.lastShow, lastShow)
+        looks = c.value(.looks, looks); boughtAt = c.value(.boughtAt, boughtAt); wornLookAt = c.value(.wornLookAt, wornLookAt)
         // a play-only piece (the soccer net) is never in a room: one placed by an older save is put away (still owned, nothing else touched)
         if let l = placedAt, l.contains(where: { $0.kind.isPlayOnly }) { placedAt = l.filter { !$0.kind.isPlayOnly } }
         if let st = stash, st.values.contains(where: { $0.contains { $0.kind.isPlayOnly } }) { stash = st.mapValues { $0.filter { !$0.kind.isPlayOnly } } }

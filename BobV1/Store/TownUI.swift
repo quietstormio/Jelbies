@@ -598,14 +598,16 @@ struct BagSheet: View {
     private func entries(_ t: BagTab) -> [StoreItem] {
         switch t {
         case .food: return StoreCatalog.items.filter { $0.food != nil && book.count($0.id) > 0 }
-        case .wear: return StoreCatalog.items.filter { $0.isWearable && book.owns($0) && (wearSlot == nil || $0.wear?.slot == wearSlot) }
+        case .wear: return StoreCatalog.items.filter { item in item.isWearable && book.owns(item) && (item.wear.map { wearFilter.includes($0) } ?? false) }
         case .furniture: return StoreCatalog.decorItems(.furniture).filter { book.count($0.id) > 0 }
         case .toys: return StoreCatalog.decorItems(.toys).filter { book.count($0.id) > 0 }
         case .care: return StoreCatalog.items(.supply).filter { book.count($0.id) > 0 }
         case .rooms: return []
         }
     }
-    @State private var wearSlot: WearSlot?
+    /// The Wear tab's filter chip, and whether its closed "More" fold is open (wardrobe-redesign-r1).
+    @State private var wearFilter: WardrobeFilter = .all
+    @State private var wearMoreOpen = false
     private var ownedRooms: [RoomDef] { RoomCatalog.all.filter { book.ownsRoom($0.id) || care.roomID == $0.id } }
     @State private var roomRefusal: String?
     private func count(_ t: BagTab) -> Int { t == .rooms ? ownedRooms.count : t == .wear ? StoreCatalog.items.filter { $0.isWearable && book.owns($0) }.count : entries(t).reduce(0) { $0 + book.count($1.id) } }
@@ -646,22 +648,18 @@ struct BagSheet: View {
                 }.onAppear { proxy.scrollTo(tab, anchor: .center) } } }
                 }
                 let list = entries(tab)
-                if tab == .wear { SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in StoreCatalog.items.contains { $0.wear?.slot == s && book.owns($0) } }, idPrefix: "bag-slot-") }
-                if tab == .wear, let note = wearNote {
-                    Text(note).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(SK.honey.opacity(0.9))).accessibilityIdentifier("bag-wear-note")
-                }
+                if tab == .wear { wearTab }
                 if Self.offersArrange(tab: tab, book: book) {
                     Button { AudioHub.shared.uiTap(); close(); care.beginArrange() } label: {
                         HStack(spacing: 8) { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 15, weight: .heavy)); Text("Arrange the room").font(SK.font(15, .black)) }
                             .foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(SK.honey))
                     }.buttonStyle(.plain).accessibilityIdentifier("bag-arrange")
                 }
-                if list.isEmpty, tab != .rooms {
+                if list.isEmpty, tab != .rooms, tab != .wear {
                     Text(tab == .food ? "No food yet. The Shop has plenty." : tab == .furniture ? "No furniture here." : tab == .toys ? "No toys yet. Balls, drums and more are in the Shop." : "Nothing here yet.").font(SK.font(14, .bold)).foregroundStyle(SK.muted)
                         .frame(maxWidth: .infinity, minHeight: 80)
                 }
-                if tab == .rooms { roomsList } else {
+                if tab == .rooms { roomsList } else if tab == .wear { roomMeter } else {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: vsc == .compact ? 2 : 1), spacing: 10) {
                         ForEach(list) { row($0) }
                     }
@@ -750,6 +748,42 @@ struct BagSheet: View {
                 }
             }
         }
+    }
+
+    /// The Wear tab (wardrobe-redesign-r1): filter chips, the saved looks, then rows (New / Worn lately, one per style, a closed "More"). A piece is in one row; Wear and Sell are on its tile.
+    private var wearOwned: [WearLook] { StoreCatalog.items.filter { $0.isWearable && book.owns($0) }.compactMap(\.wear) }
+    @ViewBuilder private var wearTab: some View {
+        let owned = wearOwned
+        let layout = WardrobeLayout.sections(owned: owned, filter: wearFilter, theme: nil, history: book.wardrobeHistory(), now: Date().timeIntervalSince1970)
+        VStack(alignment: .leading, spacing: Space.groupTight) {
+            if owned.isEmpty {
+                Text("Nothing here yet.").font(SK.font(14, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, minHeight: 80)
+            } else {
+                WardrobeFilterBar(filter: $wearFilter, available: WardrobeFilter.available(owned: owned), idPrefix: "bag-slot-")
+                if let note = wearNote {
+                    Text(note).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(SK.honey.opacity(0.9))).accessibilityIdentifier("bag-wear-note")
+                }
+                SavedLooksRow(care: care, who: who, headingColor: SK.ink, idPrefix: "bag-") { wearNote = nil }
+                WardrobeRows(sections: layout.rows, more: layout.more, moreOpen: $wearMoreOpen, headingColor: SK.ink, idPrefix: "bag-wear-") { look in
+                    if let item = StoreCatalog.item(wearing: look) { wearTile(item) }
+                }
+            }
+        }
+        .onChange(of: who) { _, _ in wearNote = nil }
+    }
+    private func wearTile(_ item: StoreItem) -> some View {
+        VStack(spacing: 6) {
+            ItemArt(item: item, size: 64)
+            Text(item.name).font(SK.font(14, .black)).foregroundStyle(SK.ink).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.85)
+            if let w = item.wear { Text(wearStatus(w)).font(SK.font(11, .bold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("bag-wear-status-\(item.id)") }
+            Spacer(minLength: 0)
+            actionButton(item)
+            sellButton(item)
+        }
+        .padding(10).frame(width: 148).frame(maxHeight: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(SK.card))
+        .accessibilityIdentifier("bag-row-\(item.id)")
     }
 
     /// The Wear row's second line: wearing it, a free copy ("Owned", with "x2" when there are several), or who has every copy.
