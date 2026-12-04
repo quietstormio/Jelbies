@@ -95,7 +95,7 @@ enum ProfileWords {
 }
 
 /// One trophy chip on the Profile. `entry` = the same real mini render the Trophy Shelf card draws (TrophyEntry.picture); the symbol is only the fallback.
-private struct ProfileTrophyChip: Identifiable {
+struct ProfileTrophyChip: Identifiable {
     let id: String
     let icon: String
     let color: Color
@@ -596,7 +596,10 @@ struct ProfileScreen: View {
     // MARK: 4. trophies
 
     /// The pictures are the Trophy Shelf card's own (`TrophyEntry.make(...).picture`: the trophy's mesh through StoreThumb, in its real metal, cached); the coloured symbol stays as the fallback.
-    private func trophyChips() -> (chips: [ProfileTrophyChip], total: Int, ribbons: Int) {
+    private func trophyChips() -> (chips: [ProfileTrophyChip], total: Int, ribbons: Int) { Self.trophyChips(care: care, who: who) }
+
+    /// One chip per distinct trophy. A court's first volleyball win IS the "<court> Jelly Volleyball winner" trophy, so its win count (×2...) rides on that one chip, never a second "Volleyball <court> ×1" chip.
+    static func trophyChips(care: GameCare, who: Int) -> (chips: [ProfileTrophyChip], total: Int, ribbons: Int) {
         let c = care.jelly(who)?.character ?? who
         let shelf = care.race.trophies.shelf(character: c)
         let show = care.show.progress.trophies(character: c)
@@ -612,7 +615,9 @@ struct ProfileScreen: View {
             }
             if t.id.hasPrefix("vfirst.") { id = "volley.\(t.id.dropFirst(7))" }          // the first volleyball win: the volleyball cup
             let pic: TrophyEntry? = TrophyShelfGeometry.singleMesh(id: id) == nil ? nil : entry(id, caption: t.title, spec: spec)          // (a trophy the wall has no model for keeps its symbol)
-            out.append(ProfileTrophyChip(id: "t-\(t.id)", icon: "trophy.fill", color: Color(hex: 0xF2B530), caption: t.title, date: date("trophy.\(t.id)"), entry: pic))
+            var caption = t.title
+            if t.id.hasPrefix("vfirst."), let vt = VolleyTier(rawValue: String(t.id.dropFirst(7))), shelf.volleyWon(vt) > 1 { caption += " \u{00D7}\(shelf.volleyWon(vt))" }
+            out.append(ProfileTrophyChip(id: "t-\(t.id)", icon: "trophy.fill", color: Color(hex: 0xF2B530), caption: caption, date: date("trophy.\(t.id)"), entry: pic))
         }
         for r in ShowRank.allCases { if let p = show.cup(r) {
             let key = "show.\(r.rawValue).\(p)"
@@ -622,8 +627,8 @@ struct ProfileScreen: View {
         for tag in WearTag.jarOrder where show.hasRosette(tag) {
             out.append(ProfileTrophyChip(id: "ros-\(tag.rawValue)", icon: "seal.fill", color: ShowUI.tag(tag), caption: "\(tag.title) rosette", date: nil))
         }
-        for t in VolleyTier.allCases where shelf.volleyWon(t) > 0 {
-            out.append(ProfileTrophyChip(id: "vol-\(t.rawValue)", icon: "figure.volleyball", color: SK.sky, caption: "Volleyball \(t.title) \u{00D7}\(shelf.volleyWon(t))", date: date("volley.\(t.rawValue)"), entry: entry("volley.\(t.rawValue)", caption: t.title, spec: TrophyShelfSpec())))
+        for t in VolleyTier.allCases where shelf.volleyWon(t) > 0 && !shelf.has(.volleyFirst(t)) {          // (only a win with no winner trophy saved: it still shows, once)
+            out.append(ProfileTrophyChip(id: "vol-\(t.rawValue)", icon: "figure.volleyball", color: SK.sky, caption: "\(t.title) Jelly Volleyball winner" + (shelf.volleyWon(t) > 1 ? " \u{00D7}\(shelf.volleyWon(t))" : ""), date: date("volley.\(t.rawValue)"), entry: entry("volley.\(t.rawValue)", caption: t.title, spec: TrophyShelfSpec())))
         }
         return (out, out.count, shelf.raceRibbonCount)
     }
@@ -720,10 +725,7 @@ struct ProfileScreen: View {
             care.race.trophies.recordRace(character: c, tier: tiers[0], place: 1)
             care.race.trophies.recordRace(character: c, tier: tiers[1], place: 1)
             care.race.trophies.recordRace(character: c, tier: tiers[1], place: 2)
-            var s = care.race.trophies.shelf(character: c)
-            s.volleyWins = [VolleyTier.allCases[0].rawValue: 2]
-            s.stamp("volley.\(VolleyTier.allCases[0].rawValue)", Date())
-            care.race.trophies.setShelf(s, character: c)
+            care.race.trophies.recordVolleyWin(character: c, tier: VolleyTier.allCases[0])          // one real win (the trophy and the count together), as in play
             if let theme = Optional(ShowSchedule.theme(dayKey: GameCare.showDay)) {
                 _ = care.show.progress.record(rank: .puddle, place: 1, theme: theme, character: c, burst: false, perfectDance: false, hatTrick: false)
                 care.race.trophies.recordShowCup(character: c, rank: .puddle, place: 1)
