@@ -172,11 +172,11 @@ nonisolated enum ParkTuning {
     // so standing about earns clearly less than doing things together. The thresholds (palAt...) are NOT touched: levels are live, so raising them would demote saved friendships.
     // Home visits: homeMul 0.7 -> 0.5, so a sleepover evening of play stays under "best friend" (ParkFriendSlowTests).
     static let nearRadius: Float = 3.2
-    static let pointsPerSecond: Float = 0.2592          // 0.216 x 1.2 (owner 12-02: "become friend a little faster"; the thresholds and lines are untouched)
+    static let pointsPerSecond: Float = 0.2333          // 0.216 x 1.08 (owner 12-03: "They made friends too fast at park. Make it slightly slower." - was x1.2 on 12-02; thresholds and lines untouched)
     static let socialMul: Float = 4.0
     /// While the two do one of the friendly socials (chest bump, high five, hum, cheek squish, twirl, hop along): the rate multiplier (instead of `socialMul`) and a lump when one starts.
     static let friendlyMul: Float = 11.3
-    static let friendlyStartBonus: Float = 2.52          // 2.1 x 1.2
+    static let friendlyStartBonus: Float = 2.27          // 2.1 x 1.08 (owner 12-03, see pointsPerSecond)
     static let palAt: Float = 20, friendAt: Float = 45, bestAt: Float = 75
     /// A home visit (a guest over to play): friendship points per second near a housemate, and the same friendly-social boost.
     static let homeMul: Float = 0.5

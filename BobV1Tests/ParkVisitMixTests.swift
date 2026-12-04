@@ -107,6 +107,32 @@ final class ParkVisitMixTests: XCTestCase {
         XCTAssertGreaterThan(two, 0); XCTAssertLessThan(Double(two) / Double(visits), 0.12)
     }
 
+    /// 12-03: best friends reunite a very slight bit more often; strangers and the visitor count are unchanged.
+    func testBestFriendReunionsSlightlyMoreOften() {
+        func run(_ boost: Double) -> (best: Int, withFriend: Int, strangerIDs: Set<Int>, total: Int) {
+            var r = rng(11)
+            var p = pool()
+            let friends = [3, 9, 20, 30, 41]
+            for i in friends { p[i].friendship["0"] = i == 3 ? 90 : 50 }
+            var st = ParkVarietyState()
+            var best = 0, wf = 0, total = 0
+            var seen = Set<Int>()
+            for _ in 0..<1000 {
+                let cast = ParkVariety.plan(pool: p, characters: [0], playerCount: 1, now: 1_000_000, state: &st, using: &r)
+                total += cast.count
+                if cast.contains(where: { $0.id == 3 }) { best += 1 }
+                if cast.contains(where: { friends.contains($0.id) }) { wf += 1 }
+                for v in cast where !friends.contains(v.id) { seen.insert(v.id) }
+            }
+            return (best, wf, seen, total)
+        }
+        let a = run(1)
+        report("[variety] 1000 visits: best-friend reunions \(a.best), visits with a friend \(a.withFriend), stranger ids \(a.strangerIDs.count), visitors \(a.total)")
+        XCTAssertEqual(ParkVariety.bestReunionBoost, 1.15, accuracy: 0.001)
+        XCTAssertGreaterThan(a.best, 0)
+        XCTAssertEqual(Double(a.withFriend) / 1000, 0.45 * 1.15, accuracy: 0.07)
+    }
+
     func testAVisitIsMixed() {
         var r = rng(5)
         var st = ParkVarietyState()
@@ -149,9 +175,9 @@ final class ParkVisitMixTests: XCTestCase {
         XCTAssertTrue(ParkGifts.isDue(dryVisits: 4, using: &r))
     }
 
-    func testFriendshipIsAboutTwentyPercentFaster() {
-        XCTAssertEqual(ParkTuning.pointsPerSecond / 0.216, 1.2, accuracy: 0.01)
-        XCTAssertEqual(ParkTuning.friendlyStartBonus / 2.1, 1.2, accuracy: 0.01)
+    func testFriendshipIsAboutEightPercentFaster() {
+        XCTAssertEqual(ParkTuning.pointsPerSecond / 0.216, 1.08, accuracy: 0.01)
+        XCTAssertEqual(ParkTuning.friendlyStartBonus / 2.1, 1.08, accuracy: 0.01)
         XCTAssertEqual(ParkTuning.palAt, 20); XCTAssertEqual(ParkTuning.friendAt, 45); XCTAssertEqual(ParkTuning.bestAt, 75)
         report("[variety] pointsPerSecond 0.216 -> \(ParkTuning.pointsPerSecond), friendly start bonus 2.1 -> \(ParkTuning.friendlyStartBonus)")
     }

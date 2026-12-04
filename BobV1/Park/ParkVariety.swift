@@ -26,6 +26,9 @@ nonisolated struct ParkVarietyState: Codable, Equatable, Sendable {
 nonisolated enum ParkVariety {
     /// Chance that a visit includes existing friends at all, and (given that, with two friends available and room) that it brings two.
     static let friendChance = 0.45, twoFriendsChance = 0.12
+    /// Best-friend reunions (owner 12-03: "a very slight bit more often"): x1.15 on a best friend's weight in the returning pick, and x1.15 on the chance that a visit
+    /// brings friends at all while a best friend is among them. Strangers, the bag and the visitor count are untouched.
+    static let bestReunionBoost = 1.15
 
     /// The whole plan for one visit. `playerCount` = the Jelmiko that came along (the visitor count is trimmed to the park's room).
     static func plan(pool: [ParkVisitor], characters: [Int], playerCount: Int, now: Double, unlocked: Set<Int> = [], state: inout ParkVarietyState,
@@ -46,7 +49,7 @@ nonisolated enum ParkVariety {
 
         // friends: they come back so friendships can grow (and are the one kind of repeat that is allowed)
         let friends = classic.filter { $0.bestLevel(among: characters) != .stranger }
-        if n > 0, !friends.isEmpty, Double.random(in: 0..<1, using: &rng) < friendChance {
+        if n > 0, !friends.isEmpty, Double.random(in: 0..<1, using: &rng) < (friends.contains { $0.bestLevel(among: characters) == .best } ? friendChance * bestReunionBoost : friendChance) {
             var want = (friends.count >= 2 && n >= 3 && Double.random(in: 0..<1, using: &rng) < twoFriendsChance) ? 2 : 1
             var left = friends
             while want > 0, n > 0, !left.isEmpty {
@@ -93,5 +96,7 @@ nonisolated enum ParkVariety {
     }
 
     /// Friend weighting (the same as the old draw: best friends and ones not seen for a while come back more).
-    static func weight(_ v: ParkVisitor, characters: [Int], now: Double) -> Double { ParkPool.weight(v, characters: characters, now: now) }
+    static func weight(_ v: ParkVisitor, characters: [Int], now: Double) -> Double {
+        ParkPool.weight(v, characters: characters, now: now) * (v.bestLevel(among: characters) == .best ? bestReunionBoost : 1)
+    }
 }
