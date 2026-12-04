@@ -332,6 +332,10 @@ struct SpeciesLook {
                                    card: Color(hex: 0xFAF6FC), rowHi: Color(hex: 0xEBD9FA), padTop: Color(hex: 0xF2ECF7), glow: Color(hex: 0x6A2FA0))
         case JellyRoster.bronzeID: return SpeciesLook(top: Color(hex: 0xF0C79A), bottom: Color(hex: 0xC27A3A), dot: Color(hex: 0xB86F2F), tabFill: Color(hex: 0xF8E2CB), tabLine: Color(hex: 0xDDAE80),
                                    card: Color(hex: 0xFCF6EF), rowHi: Color(hex: 0xF8E2CB), padTop: Color(hex: 0xF4EBE2), glow: Color(hex: 0x8A4F1E))
+        case JellyRoster.tigerID: return SpeciesLook(top: Color(hex: 0xFFD3A8), bottom: Color(hex: 0xF9A25E), dot: Color(hex: 0xE97A12), tabFill: Color(hex: 0xFFE4C8), tabLine: Color(hex: 0xF2B07A),
+                                   card: Color(hex: 0xFFF6EC), rowHi: Color(hex: 0xFFE4C8), padTop: Color(hex: 0xF8EDE3), glow: Color(hex: 0xC4561F))          // (TigerLook: bright orange; the dot is a deeper, fuller orange than Sunset's salmon)
+        case JellyRoster.berryID: return SpeciesLook(top: Color(hex: 0xFFC2CF), bottom: Color(hex: 0xF27C98), dot: Color(hex: 0xE5567A), tabFill: Color(hex: 0xFFE0E8), tabLine: Color(hex: 0xF29BB0),
+                                   card: Color(hex: 0xFFF5F5), rowHi: Color(hex: 0xFFE0E8), padTop: Color(hex: 0xF8ECEF), glow: Color(hex: 0xB8506B))          // (BerryLook: strawberry pink; the dot is stronger than Rosie's pale pink, lighter than Ruby's red)
         default: return SpeciesLook(top: Color(hex: 0x9DD0F2), bottom: Color(hex: 0x6DADE0), dot: Color(hex: 0x79B7E6), tabFill: Color(hex: 0xD4EAFA), tabLine: Color(hex: 0x8DC1EA),
                                     card: Color(hex: 0xF8F6F1), rowHi: Color(hex: 0xD4EAFA), padTop: Color(hex: 0xEAF0F5), glow: Color(hex: 0x4F83B5))
         }

@@ -79,4 +79,13 @@ final class SpringTabsTests: XCTestCase {
         XCTAssertEqual(first, SpeciesInfo.order)
         XCTAssertEqual(SpeciesInfo.springTabs(pages: first).map(\.tab), [.originals])          // (one tab: the strip is not drawn; mode .first never draws it either)
     }
+
+    func testEverySpeciesHasItsOwnLookAndDotsAreUniquePerTab() {
+        let blue = SpeciesLook.of(0).dot
+        for s in 1..<JellyRoster.knownCount { XCTAssertNotEqual(SpeciesLook.of(s).dot, blue, "species \(s) falls back to Blue's page") }
+        for t in SpringTab.allCases {
+            let ids = SpeciesInfo.springLayout.filter { $0.tab == t }.map(\.id)
+            for (i, a) in ids.enumerated() { for b in ids.dropFirst(i + 1) { XCTAssertNotEqual(SpeciesLook.of(a).dot, SpeciesLook.of(b).dot, "\(t.title): \(a) and \(b) share a dot colour") } }
+        }
+    }
 }
