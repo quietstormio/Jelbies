@@ -143,10 +143,11 @@ struct PhotoModeView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 .transition(.opacity)
             }
-            if let s = mode.shot { PhotoPreview(image: s.image, url: s.url, landscape: landscape) { withAnimation(.easeInOut(duration: 0.25)) { mode.shot = nil } } }
+            if let s = mode.shot { PhotoPreview(image: s.image, url: s.url, landscape: landscape) { withAnimation(.easeInOut(duration: 0.25)) { care.finishShot(mode.shot?.url) } } }
             Color.white.ignoresSafeArea().opacity(mode.flash ? 0.9 : 0).allowsHitTesting(false)
         }
         .onAppear { Task { try? await Task.sleep(nanoseconds: 4_500_000_000); withAnimation { hint = false } } }
+        .onDisappear { care.wallPickAfterShot = false }
         .fullScreenCover(isPresented: $mode.albumOpen) { PhotoAlbumView(close: { mode.albumOpen = false }, wall: care.wallHangContext(close: { mode.albumOpen = false })) }
         .accessibilityElement(children: .contain)
     }

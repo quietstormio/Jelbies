@@ -91,9 +91,13 @@ struct PhotoAlbumView: View {
     var close: (() -> Void)?
     /// In the game (not the main menu): the viewer offers "Hang on wall" / "Get a frame" (GameCare+WallEdit.swift).
     var wall: WallHangContext? = nil
+    /// Empty album, opened from the game's picture-frame flow: "Open camera" closes the album and opens the room camera (nil: no button).
+    var openCamera: (() -> Void)? = nil
     @State private var album = PhotoAlbum.shared
     @State private var viewing: URL?
     @Environment(\.verticalSizeClass) private var vsc
+
+    static func emptyMessage(forFrame: Bool) -> String { forFrame ? "Take a photo to put in your frame." : "Use the camera button in the room to take one." }
 
     var body: some View {
         ZStack {
@@ -110,7 +114,20 @@ struct PhotoAlbumView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "camera").font(.system(size: 40, weight: .semibold)).foregroundStyle(SK.muted).accessibilityHidden(true)
                         Text("No photos yet").font(SK.font(20, .heavy)).foregroundStyle(SK.ink)
-                        Text("Use the camera button in the room to take one.").font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center)
+                        Text(PhotoAlbumView.emptyMessage(forFrame: openCamera != nil)).font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center)
+                        if let openCamera {
+                            Button { AudioHub.shared.uiTap(); openCamera() } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "camera.fill").font(.system(size: 18, weight: .heavy))
+                                    Text("Open camera").font(SK.font(20, .heavy))
+                                }
+                                .foregroundStyle(.white).padding(.horizontal, 32).frame(minHeight: 52)
+                                .background(Capsule().fill(SK.pinkStrong).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+                            }
+                            .buttonStyle(.plain).padding(.top, 10)
+                            .accessibilityIdentifier("photo-open-camera")
+                            .accessibilityHint("Closes the album and opens the camera in the room.")
+                        }
                     }
                     .padding(30)
                     .accessibilityElement(children: .combine)
