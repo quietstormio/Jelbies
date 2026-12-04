@@ -47,8 +47,9 @@ extension GameCare {
         tickTrophyFocus(dt: dt)
         syncDecor()
         let f = DecorField.shared
+        f.tickPoofs(dt: dt)
         guard !f.feet.isEmpty else { return }
-        f.bodies = raceBook.actors.compactMap { a in a.brain.map { (id: $0.steerID, pos: $0.position) } }          // (the soccer ball bumps off them gently)
+        f.bodies = (raceBook.actors + (guestBook.actor.map { [$0] } ?? [])).compactMap { a in a.brain.map { (id: $0.steerID, pos: $0.position) } }          // (+ the guest, a friend over: nothing of the toys' goes through him either)          // (the soccer ball bumps off them gently)
         f.tick(dt: dt)
         if var w = arrangeWait {                 // a double tap on a piece in use: wait for the Jelly to hop off (at most ~4 s), then pick it up
             w.left -= dt
@@ -74,8 +75,8 @@ extension GameCare {
         if refreshGroomFx(room) { return }          // the Jelly Spa street: the door, the glow, bubbles and steam (Groomer/GameCare+Groom.swift); the room's toys are gone from the static mesh above first
         if refreshTossBall(room, active: active, time: time) { return }          // Play mode: the thrown ball and its shadow (Play/GameCare+Play.swift)
         if refreshVolleyBall(room) { return }          // the beach: the ball and its shadow are the animating decor (Volley/GameCare+Volley.swift); the room's toys are gone from the static mesh above first
-        if !active.isEmpty {
-            room.setDecorActive(DecorModels.build(feet: f.feet.filter { active.contains($0.uid) }, field: f, time: time))
+        if !active.isEmpty || !f.poofs.isEmpty {
+            room.setDecorActive(DecorModels.build(feet: f.feet.filter { active.contains($0.uid) }, field: f, time: time, poofs: true))
             decorDrawn.activeShown = true
         } else if decorDrawn.activeShown {
             room.setDecorActive(RoomMesh()); decorDrawn.activeShown = false
@@ -113,6 +114,25 @@ extension GameCare {
         }
         arrangeWait = (uid, 4)
     }
+    /// toy-sweep-r1 ("let me double tap when they're on the ground to put back in inventory"): a double tap on a placed floor TOY puts it back in the Bag (the same `putAwayDecor` the
+    /// arrange screen's Put away button runs), with a small poof. A Jelmiko mid-play with it stops and steps off first. Furniture is not a toy: it keeps the pick-up-to-move.
+    /// The soccer net (Play only, never in the Bag), a toy while Play / a trip / the bath / a close-up is on, and the arrange screen are left alone. True when it was put away.
+    @discardableResult
+    func putAwayToyByDoubleTap(_ uid: Int) -> Bool {
+        guard !arranging, !play.active, !tripActive, !bath.active, !focus.isActive, uid != PlayNetTuning.uid,
+              let p = store.placedDecor.first(where: { $0.uid == uid }), Self.isFloorToy(p.kind) else { return false }
+        let field = DecorField.shared
+        let foot = field.foot(uid)
+        if let foot { releaseDecor(uid, foot: foot) }          // (whoever is using / heading to it ends gracefully: he stops and steps off)
+        field.poof(at: foot.map { field.position($0) } ?? p.at, height: (foot?.spec.height ?? 0.6))
+        putAwayDecor(uid)
+        AudioHub.shared.play(.sparkle, volume: 0.3, rate: 1.2)
+        Haptic.impact(.light)
+        return true
+    }
+    /// A toy that is put away by a double tap (every Shop toy but the play-only goal).
+    static func isFloorToy(_ k: DecorKind) -> Bool { k.category == .toys && !k.isPlayOnly }
+
     /// Every Jelly using or heading to the piece stops and steps off it (the player's hand wins over a Jelly's use).
     func releaseDecor(_ uid: Int, foot f: DecorFoot? = nil) {
         guard let f = f ?? DecorField.shared.foot(uid) else { return }

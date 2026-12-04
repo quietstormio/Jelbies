@@ -153,8 +153,18 @@ extension BlobBrain {
             var t: Float = 0.2
             var g = f; g.centre = c
             while t < 4, g.distance(c + u * t) < gap { t += 0.05 }
-            let p = c + u * t
-            let q = fixed(p)
+            var p = c + u * t
+            var q = fixed(p)
+            if simd_distance(p, q) >= 0.06 {
+                // toy-sweep-r1 ("They just stared at the drums"): the floor rules keep a body a hair further off a ROUND solid piece than `gap` (the drum: 0.07), so no spot at exactly
+                // `gap` was ever accepted and nobody could walk up to it to play it. Step out to the nearest spot the floor rules leave alone.
+                var t2 = t
+                while t2 < t + 0.4 {
+                    t2 += 0.03
+                    let p2 = c + u * t2, q2 = fixed(p2)
+                    if simd_distance(p2, q2) < 0.06 { p = p2; q = q2; break }
+                }
+            }
             if simd_distance(p, q) < 0.06, peerFree(q) { return q }
         }
         return nil
@@ -201,10 +211,10 @@ extension BlobBrain {
             return nil
         case .soccerKick: return soccerStand(f, from: here)
         case .decorHopscotch: return hopscotchStand(f)
-        case .decorKick where f.kind.isBallLike:
+        case .decorKick where f.kind.isBallLike || f.kind == .blocks:          // (toy-sweep-r1: the block stack too: he stands just off it, not at its middle)
             // balls are solid: he stands just outside its contact circle on the side he comes from (the toe reaches from there: the kick lands inside 1.12)
             let base = simd_length(here - c) > 1e-3 ? simd_normalize(here - c) : SIMD2<Float>(0, 1)
-            let gap = f.kind.rollRadius + RoomLayout.ballBodyGap(footprint) + 0.12
+            let gap = (f.kind == .blocks ? max(f.spec.radius - 0.06, 0.1) + 0.23 : f.kind.rollRadius) + RoomLayout.ballBodyGap(footprint) + 0.12          // (the stack: 1.0 from its middle, inside the 1.12 reach and clear of the blocks that fly out)
             for k in 0..<9 {
                 let a = atan2f(base.x, base.y) + Float((k + 1) / 2) * 0.5 * (k % 2 == 0 ? 1 : -1)
                 let p = c + SIMD2(sinf(a), cosf(a)) * gap
@@ -445,6 +455,34 @@ extension BlobBrain {
         }
     }
 
+    /// toy-sweep-r1 ("They just stared at the drums"): a drum is PLAYED, not looked at. Facing it from where he stands he hits it in time, a thump every half second for the whole go
+    /// (the body dips and nods into each hit, the head of the drum dips and the thump sounds); a hoop gets three shots a beat apart. No arm goes near the piece: the body does the playing.
+    func toyBeat(_ uid: Int, _ kind: DecorKind, _ k: Float) {
+        guard idleState.phase == 1 else { return }
+        let drum = kind == .drum
+        let gap: Float = drum ? 0.5 : 0.9, first: Float = drum ? 0.3 : 0.6, limit = drum ? 99 : 3
+        idleState.slideS += runDt
+        let since = idleState.slideS          // (seconds since his last hit)
+        // each hit: a quick dip and nod, then back up
+        let hit = idleState.decorBooped ? max(0, 1 - since / 0.28) : 0
+        squash *= 1 - 0.07 * k * hit
+        pitch += 0.07 * k * hit
+        let due = idleState.decorBooped ? since >= gap : idleState.phaseT >= first
+        guard due, idleState.reps < limit, idleState.phaseT < idleState.hold - 0.35 else { return }
+        if !idleState.decorBooped { postEvent(.booped, piece: kind) }
+        idleState.decorBooped = true; idleState.slideS = 0; idleState.reps += 1
+        jellyKick = max(jellyKick, drum ? 1.5 : 1.2)
+        DecorField.shared.kick(uid, drum ? 1 : 0.9)
+        let n = idleState.reps
+        if drum {
+            AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.9, rate: [0.5, 0.58, 0.5, 0.66][n % 4])
+            AudioHub.shared.play(.wobble, jelly: steerID, x: px, volume: 0.4, rate: 0.6)
+        } else {
+            AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.6, rate: 1.3)
+            if n == 3 { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.45, rate: 1.1) }
+        }
+    }
+
     /// How far from his stand the walk to a seat may end and still count as arriving (a step's worth).
     static let slideStandingFriendDrop: Float = 1.0       // r13: a standing friend nearer than this drops the slide attempt; farther gets the side-step re-plan (was 1.6)
     static let standTolerance: Float = 0.6
@@ -517,7 +555,8 @@ extension BlobBrain {
         case .decorSlide: slideArrived(sim, skinner, f)
         case .soccerKick: soccerArrived(sim, skinner, f)
         case .decorBoop:
-            idleState.hold = f.kind.plushHug ? vDur(rand(4.2, 6.0)) : vDur(2.6)
+            idleState.hold = f.kind.plushHug ? vDur(rand(4.2, 6.0)) : (f.kind == .drum ? vDur(3.8) : (f.kind == .hoop ? vDur(3.4) : vDur(2.6)))          // (toy-sweep-r1: a drummer keeps a beat going, a hoop gets a few shots)
+            idleState.reps = 0
             idleState.slideS = 0
             let d = c - position
             idleState.goalYaw = atan2f(d.x, d.y)
@@ -576,6 +615,7 @@ extension BlobBrain {
             squash *= 1 - 0.10 * k          // lower in the bag
             pitch -= 0.13 * k               // and leaning back into it
         case .decorBoop:
+            if let bk = DecorField.shared.foot(uid)?.kind, bk == .drum || bk == .hoop { toyBeat(uid, bk, k); break }
             if idleState.phase == 1, idleState.phaseT > 0.7, !idleState.decorBooped {
                 idleState.decorBooped = true
                 jellyKick = max(jellyKick, 1.6)

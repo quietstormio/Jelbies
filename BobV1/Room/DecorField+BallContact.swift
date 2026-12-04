@@ -55,7 +55,7 @@ extension DecorField {
     static let ballRestitution: Float = 0.6
 
     /// Can this ball be pushed right now (not in a hand, a goal, or under a rider)?
-    private func free(_ f: DecorFoot) -> Bool { f.uid != held && occupant[f.uid] == nil && anim[f.uid]?.inGoal ?? -1 < 0 && anim[f.uid]?.carried != true }
+    private func free(_ f: DecorFoot) -> Bool { f.uid != held && (f.kind != .soccerball || occupant[f.uid] == nil) && anim[f.uid]?.inGoal ?? -1 < 0 && anim[f.uid]?.carried != true }          // (toy-sweep-r1: a ball somebody is going to kick is solid for every body, the kicker included - it was a ghost the moment he set off for it, and he walked through it; the soccer ball keeps its own rules)
 
     /// Once per step before the pieces animate: refreshes the resolver's ball circles, lets moving bodies push balls and balls push each other.
     func ballContactStep(dt: Float) {
@@ -77,7 +77,8 @@ extension DecorField {
             }
             bodyPrev[b.id] = b.pos
         }
-        guard !spheres.isEmpty else { RoomLayout.ballSpheres = spheres; return }
+        let standing = standingCircles()
+        guard !spheres.isEmpty else { RoomLayout.ballSpheres = standing; return }
         for s in spheres {
             guard var a = anim[s.uid] else { continue }
             var changed = false
@@ -100,7 +101,26 @@ extension DecorField {
                 a.kicker = -1
                 changed = true
             }
-            if changed { setAnim(s.uid, a) }
+            if changed {
+                // toy-sweep-r1: a ball pinned between a wall and a body used to stay inside him: it slides round him along the wall instead
+                var p = a.pos, v = a.vel
+                blockStatics(&p, &v, r: s.r, uid: s.uid)
+                let need = s.r + RoomLayout.ballBodyGap(0.7) - 0.01
+                for b in bodies where simd_distance(p, b.pos) < need {
+                    let d0 = p - b.pos, base = atan2f(d0.y, d0.x)
+                    var found: SIMD2<Float>?
+                    search: for k in 1...12 { for sgn: Float in [1, -1] {
+                        let ang = base + sgn * Float(k) * 0.26
+                        let cand = b.pos + SIMD2(cosf(ang), sinf(ang)) * (need + 0.02)
+                        var q = cand, vv = v
+                        blockStatics(&q, &vv, r: s.r, uid: s.uid)
+                        if simd_distance(q, cand) < 0.02, bodies.allSatisfy({ simd_distance(q, $0.pos) >= need }) { found = q; break search }
+                    } }
+                    if let found { p = found }
+                }
+                a.pos = p; a.vel = v
+                setAnim(s.uid, a)
+            }
         }
         // ball <-> ball
         if spheres.count > 1 {
@@ -126,6 +146,18 @@ extension DecorField {
                 }
             }
         }
-        RoomLayout.ballSpheres = spheres
+        RoomLayout.ballSpheres = spheres + standing
+    }
+
+    /// toy-sweep-r1: the toys that stand on the floor without being solid walls (the block stack, the spinning top): a Jelmiko keeps off them like off a lying ball (the same soft circle
+    /// in the one floor resolver), so none of them is ever drawn inside a body. The tumbling blocks are not here: they are pushed off the bodies themselves (`tickBlocks`).
+    func standingCircles() -> [BallSphere] {
+        var out: [BallSphere] = []
+        for f in feet where f.kind == .blocks || f.kind == .spintop {
+            if f.kind == .blocks, anim[f.uid]?.tumbling == true { continue }
+            if f.uid == held { continue }
+            out.append(BallSphere(c: f.centre, r: max(f.spec.radius - 0.06, 0.1), uid: f.uid))          // (the meal's own clearance is `radius + 0.4`: this keeps a body no further off than that)
+        }
+        return out
     }
 }
