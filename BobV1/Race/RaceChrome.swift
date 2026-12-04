@@ -63,11 +63,15 @@ private struct RaceChromeLayout: View {
                 if race.canForfeit {          // the Home pill sits outside the top bar and above the pull surface (the pull surface owns every touch under it)
                     ForfeitHomePill(care: care).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 14).padding(.top, 8)          // (the same corner as the hidden copy in the top bar)
                 }
-                if race.tutorialPending, race.wipe == 0, let card = TipBook.card("race") {          // (first race: the tip card waits for Got it; the countdown does not start before)
-                    Color.black.opacity(0.28).ignoresSafeArea()
+                if race.tutorialPending, race.wipe == 0, let card = TipBook.card("race") {          // (first race: the thumb demo loops on the track and a small card explains it; nothing starts before Next)
+                    Color.black.opacity(0.18).ignoresSafeArea().allowsHitTesting(true)
+                    RacePullSurface(race: race, demoOnly: true).allowsHitTesting(false).accessibilityHidden(true)          // (the demo is drawn above the dim, in its usual place)
                     GeometryReader { g in
-                        TipCardView(card: card, width: TipPlacement.width(g.size)) { race.dismissTutorial() }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        let land = g.size.width > g.size.height * 1.2
+                        CoachCard(symbol: card.symbol, title: card.title, text: card.body + "\n\n" + RaceHelp.streak, button: "Next", buttonID: "tip-got-it", buttonHint: "Starts the race",
+                                  onButton: { AudioHub.shared.uiTap(); race.dismissTutorial() }, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-\(card.id)")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .leading : .top)
+                            .padding(.top, land ? 24 : 150).padding(.leading, land ? 40 : 0)
                     }
                 }
                 ForfeitHomeCard(care: care)

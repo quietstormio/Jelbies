@@ -103,4 +103,14 @@ final class RaceFinishMusicTests: XCTestCase {
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         XCTAssertFalse(f.tutorialPending, "the card teaches the pull")
     }
+
+    func testStreakLineMatchesTheMechanic() {
+        let t = RacePullTuning()
+        func v0(_ streak: Int) -> Float { t.shot(pull: RacePullGesture.demoPull, streak: streak, widen: 0).v0 }
+        XCTAssertGreaterThan(v0(1), v0(0)); XCTAssertGreaterThan(v0(5), v0(4)); XCTAssertEqual(v0(5), v0(9), accuracy: 1e-5, "capped at five")
+        XCTAssertEqual(v0(5) / v0(0), (1.28 + 0.025 * 5) / 1.28, accuracy: 1e-4)
+        XCTAssertLessThanOrEqual(RaceHelp.streak.split(separator: " ").count, 12)
+        XCTAssertLessThanOrEqual(RaceHelp.tip.split(separator: " ").count, 16)
+        XCTAssertTrue(RaceHelp.rows.contains { $0.2.contains("in a row") }, "the ? help explains it")
+    }
 }
