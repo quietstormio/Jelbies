@@ -71,12 +71,16 @@ struct LuxSparkles: View {
 
 struct PremiumStoreView: View {
     let home: [Int]
+    /// The LIVE save book (the Shop's `care.store`): what is worn is read and changed here, so the room sees it at once and the live book's next save keeps it.
+    let book: StoreBook
+    /// The room's roster as it was when the store opened: put back when this view goes away (the 3D preview overwrites the process-wide `JellyRoster.current`).
+    let restoreRoster: [Int]
     var lit: Double = 1
     var close: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var scenePhase
     private let store = SpringStore.shared
-    @State private var book = StoreBook(wallet: DropsWallet())
     @State private var who = 0
     @State private var route: String?          // nil = front page, else a pack slug
     @State private var tab = 0                 // 0 Clothes, 1 Tricks
@@ -86,7 +90,6 @@ struct PremiumStoreView: View {
     @State private var model: MelonModel?
     @State private var restoring = false
     @State private var message: String?
-    @State private var savedRoster: [Int]?
     @State private var playing: VoiceTrick?
 
     /// The window's safe area (the Spring ignores it, so the geometry reads 0): keeps the buttons clear of the status bar and the notch.
@@ -111,13 +114,15 @@ struct PremiumStoreView: View {
         .background(LuxBackdrop(lit: lit, reduce: reduce))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
-            savedRoster = JellyRoster.current
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "PackCaptureNoRetry") { return }          // (capture aid: keep the forced not-available state)
             #endif
             Task { if !store.packsLoaded || store.packProducts.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
         }
-        .onDisappear { if let r = savedRoster { JellyRoster.current = r } }
+        .onDisappear { JellyRoster.current = restoreRoster }
+        .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole while it is gone, and the preview's comes back with it
+            if p == .background { JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer] }
+        }
         .task(id: route) { shown = (pack ?? Packs.featured).defaultTryOn; tab = 0; message = nil }
         .accessibilityIdentifier("premium-store")
         #if targetEnvironment(simulator)
@@ -327,7 +332,6 @@ struct PremiumStoreView: View {
                 else { ForEach(p.tricks, id: \.self) { trickRow($0) } }
             }
             .padding(12).background(cardBackground)
-            Text("PILOT \u{2013} owner to confirm what is in this pack.").font(Lux.font(11, .medium)).foregroundStyle(Lux.cream.opacity(0.5))
         }
         let buy = VStack(spacing: 8) { buyArea(p) }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, max(inset.bottom, 12))
             .frame(maxWidth: .infinity).background(Lux.midnight.opacity(0.985).overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 0.5) })
@@ -362,7 +366,7 @@ struct PremiumStoreView: View {
     }
 
     private func clothingRow(_ l: WearLook, owned: Bool) -> some View {
-        let on = shown.contains(l), wearing = book.worn(wearer, l.slot) == l
+        let on = shown.contains(l), wearing = book.wornPack(wearer, l.slot) == l
         return HStack(spacing: 12) {
             Image(systemName: l.slot.symbol).foregroundStyle(Lux.goldDeep).frame(width: 30)
             Text(l.title).font(Lux.font(16, .bold)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, alignment: .leading)
@@ -444,7 +448,7 @@ struct PremiumStoreView: View {
     }
 
     private func toggleWear(_ l: WearLook) {
-        if book.worn(wearer, l.slot) == l { book.takeOff(l.slot, from: wearer) } else { _ = book.wear(l, on: wearer) }
+        if book.wornPack(wearer, l.slot) == l { book.takeOffPack(l.slot, character: wearer) } else { _ = book.wearPack(l, character: wearer) }
         refreshDress()
     }
 
@@ -466,8 +470,7 @@ struct PremiumStoreView: View {
 
     private func refreshDress() {
         guard let m = model else { return }
-        let key = String(m.care.store.characterOf(0))
-        let base = book.saved.worn[key] ?? book.saved.worn[String(wearer)] ?? [:]
+        let base = book.saved.worn[String(wearer)] ?? [:]          // (the live book: what he really wears, an owned pack piece included)
         let looks = pack.map { p in store.owns(pack: p) ? [] : p.clothing.filter { shown.contains($0) } } ?? Array(Packs.featured.defaultTryOn)
         PremiumDress.apply(m, base: base, looks: looks)
     }
