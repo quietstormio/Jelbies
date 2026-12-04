@@ -82,7 +82,9 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
 /// A one-shot result jingle, trimmed to `trim` seconds with a short fade at its end.
 nonisolated enum Jingle: String, Sendable {
     case win = "results_win_2", lose = "results_lose_2"
-    var trim: Double { self == .win ? 6.0 : 5.0 }
+    /// 2nd / 3rd place: the win song slowed, softened and lowered (results_win_chill_1), played the moment the line is crossed.
+    case winChill = "results_win_chill_1"
+    var trim: Double { switch self { case .win: return 6.0; case .lose: return 5.0; case .winChill: return 8.6 } }
 }
 
 /// What a screen wants to hear (the director picks the files). `results` = the screen's music stops (a jingle plays) and the room music stays out.

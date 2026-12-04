@@ -119,7 +119,7 @@ struct TownFlow: View {
             switch screen ?? .town {
             case .town: TownView(care: care, go: { screen = $0 }, cafe: chooseCafe, park: choosePark, groom: chooseGroom, adopt: adopt, camp: chooseCamp, home: goHome).tipScreen("town")
             case .shop: ShopScreen(care: care, who: who, back: { if let r = shopReturn { shopReturn = nil; screen = r } else { up(.town) } }, goHome: goHome).tipScreen("shop")
-            case .track: TrackPanel(care: care, who: $who, back: { up(.town) }, shop: { screen = .shop }, race: { goHome(); care.startRace(jelly: who) }).tipScreen("race")
+            case .track: TrackPanel(care: care, who: $who, back: { up(.town) }, shop: { screen = .shop }, race: { goHome(); care.startRace(jelly: who) })
             case .studio: StudioScreen(care: care, who: $who, back: { up(.town) }, card: { screen = .condition }, show: { goHome(); care.startShow(jelly: who, rank: care.show.progress.chosen) }, shop: { ShopTab.pending = .wear; shopReturn = .studio; screen = .shop }).tipScreen("show")
             // Back: from the close-up (focus) or from the room (roster card / name header: the flow's root is .condition) it leaves the flow and the room is as it was; from the Jelly Show lobby it goes back there.
             case .condition: ProfileScreen(care: care, who: $who, back: { if TownFlow.profileBackLeaves(focusActive: care.focus.isActive, root: root) { goHome() } else { up(.studio) } }, show: { screen = .studio }, bath: { goHome(); care.requestClean(jelly: who) }, feed: chooseFeed, drink: chooseDrink).tipScreen("trophies")

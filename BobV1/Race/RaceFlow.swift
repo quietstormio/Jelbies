@@ -62,8 +62,24 @@ final class RaceFlow {
     private(set) var playerID = 0
     /// How many races have been started (tests).
     private(set) var started = 0
-    /// The win / lose jingle at the results.
-    @ObservationIgnored var jingle: (Bool) -> Void = { AudioHub.shared.playJingle($0 ? .win : .lose) }
+    /// The result song. 1st: `.win` the moment the player crosses the line; 2nd / 3rd: `.winChill` the same moment (no confetti); a later place or no finish: the lose / win jingle at the results (settle).
+    @ObservationIgnored var jingle: (Jingle) -> Void = { AudioHub.shared.playJingle($0) }
+    /// The result song already started at the finish line (settle never plays a second one).
+    @ObservationIgnored private(set) var finishJingleFired = false
+    /// The first-time race tip card is up and holds the countdown until the player closes it (Got it). Only a pull race the player has not seen the card of (TipBook "race").
+    private(set) var tutorialPending = false
+    /// Whether this race shows the card (tests set it; the app: not a unit-test host, the "race" tip not seen).
+    @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") }
+    @ObservationIgnored var tutorialSeen: () -> Void = { TipBook.shared.markSeen("race") }
+    /// "Got it": the card goes, the flag is written, the countdown starts.
+    func dismissTutorial() {
+        guard tutorialPending else { return }
+        tutorialPending = false; tutorialSeen(); introT = 0; refreshUI()
+    }
+    @ObservationIgnored private var finishedThisStep = false
+
+    /// Which song the player's finish place gets at the line (nil = none at the line: 4th or later keep today's jingle at the results).
+    nonisolated static func finishJingle(place: Int) -> Jingle? { place == 1 ? .win : (place == 2 || place == 3 ? .winChill : nil) }
 
     @ObservationIgnored private(set) var fadeDest: Dest = .track
     @ObservationIgnored private(set) var fadeStage: FadeStage = .out
@@ -170,8 +186,9 @@ final class RaceFlow {
 
     /// "Race": player `id` goes to the track with `rivals` (made by the rival source) on `course` (the chosen one by default; a locked one falls back
     /// to the highest open course: the runner's own since 2026-11-16, see CourseProgress). Ignored while a trip is running.
-    func begin(playerID id: Int, name: String, player: RacerStats, playerTint: SIMD3<Float>, rivalCount: Int, seed: UInt64, boost: RaceBoost = .none, course tier: CourseTier? = nil) {
+    func begin(playerID id: Int, name: String, player playerStats: RacerStats, playerTint: SIMD3<Float>, rivalCount: Int, seed: UInt64, boost: RaceBoost = .none, course tier: CourseTier? = nil) {
         guard phase == .off else { return }
+        var player = playerStats
         var t = tier ?? courseTier
         if !progress.unlocked(t) { t = progress.highestOpen }          // (the lobby's CoursePicker has bound the runner: one he has not opened falls back to his highest open course)
         // a short memory of the last rivals met: the stock source skips them, and this race's rivals join the list (other sources are used as they are)
@@ -181,6 +198,7 @@ final class RaceFlow {
         // capture aid (developer arguments only): -RaceForcePlace n makes the first n-1 rivals unbeatable and the rest standing still, so the player's place is n (simulator proof of the 2nd / 3rd place strips)
         if DevArgs.enabled, UserDefaults.standard.object(forKey: "RaceForcePlace") != nil {
             let p = UserDefaults.standard.integer(forKey: "RaceForcePlace")
+            if p > 1 { player = RacerStats(waddle: 0.3, focus: 0.3) }          // (the player is slow too, so the first n-1 rivals really beat him)
             for k in rs.indices { rs[k].stats = k < p - 1 ? RacerStats(waddle: 1, focus: 1) : RacerStats(waddle: 0, focus: 0) }
         }
         if source is LocalRivalSource, let d = recentRivals { RivalMemory.remember(rs.map(\.name), in: d) }
@@ -189,7 +207,7 @@ final class RaceFlow {
         ui = RaceUI()
         phase = .fade; fadeDest = .track; fadeStage = .out; holdT = 0; swapped = false; leaving = false
         winHoldT = nil; winMoveSeen = false; winMoveEnded = false
-        settled = false; forfeited = false; earned = 0; pointsEarned = 0; pointsAfter = 0; cardAge = 0; introT = 0; cueSerial = 0; autoT = 0; autoFoot = 0; unlockedNow = nil; awards = TrophyAwards()
+        settled = false; forfeited = false; finishJingleFired = false; finishedThisStep = false; earned = 0; pointsEarned = 0; pointsAfter = 0; cardAge = 0; introT = 0; cueSerial = 0; autoT = 0; autoFoot = 0; unlockedNow = nil; awards = TrophyAwards()
         applyAssistAtStart()
         sim?.autoJumpPlayer = assist == .auto || A11ySettings.shared.autoJump          // (the hands-free run clears the hurdles for him)
         hopCount = 0; bonkCount = 0; lastHopGrade = nil; pullDemoThisRace = false
@@ -203,6 +221,7 @@ final class RaceFlow {
             if assist == .auto { sim?.autoHopPlayer = true }          // (he hops by himself; the Cheer button as today)
         }
         if control == .pull, autoRate != nil { sim?.autoHopPlayer = true }          // (capture aid: with -RaceAuto the model plays the pull player)
+        tutorialPending = control == .pull && tutorialNeeded()
         if control == .pull { refreshUI() }          // (so the pull chrome, not the foot buttons, is up from the first frame of the fade-in)
         started += 1
     }
@@ -269,6 +288,7 @@ final class RaceFlow {
         }
         guard sim != nil, wipe == 0 else { return [] }
         if winHoldT != nil { winHoldT! += dt }
+        if tutorialPending { refreshUI(); return [] }          // (the card waits for the player: no countdown, no clock)
         if sim!.phase == .countdown, introT < Self.introPause { introT += dt; return [] }
         if control == .taps, let r = autoRate ?? autoAssistRate, buttonsLive {
             autoT += dt
@@ -279,7 +299,9 @@ final class RaceFlow {
         if control == .taps, every > 0, buttonsLive, sim!.phase == .running { jumpAidT += dt; if jumpAidT >= Float(every) { jumpAidT = 0; _ = jump() } }
         sim!.tick(dt: dt, bodyFree: bodyFree, bodyReady: bodyReady, bodyBetween: bodyBetween)
         let ev = sim!.takeEvents()
+        finishedThisStep = false
         for e in ev { handle(e) }
+        if finishedThisStep { playFinishJingle() }
         if sim!.phase == .results {
             cardAge += dt
             if let a = autoReturnAfter, cardAge >= a { goHome() }
@@ -342,10 +364,19 @@ final class RaceFlow {
         switch e {
         case .countdown: cueSerial += 1; cue(.countdownBeep)
         case .go: cueSerial += 1; cue(.go)
-        case .finished(let r, _): if r == RaceSim.playerIndex { cue(.finish) }
+        case .finished(let r, _): if r == RaceSim.playerIndex { cue(.finish); finishedThisStep = true }
         case .results: settle()
         default: break
         }
+    }
+
+    /// The player crossed the line this step: his result song starts NOW (after the step's events, so a rival over the line in the same tick is counted: the same rule as the win celebration).
+    private func playFinishJingle() {
+        guard !finishJingleFired, !forfeited, !leaving, let s = sim, s.playerFinished, var place = s.racers[RaceSim.playerIndex].place else { return }
+        if place == 1, !s.playerLeadsAtFinish { place = 2 }
+        guard let j = Self.finishJingle(place: place) else { return }
+        finishJingleFired = true
+        jingle(j)
     }
 
     /// The placings are in: Drops and Upgrade points by place, once.
@@ -367,7 +398,7 @@ final class RaceFlow {
             progress.record(tier: s.course.tier, place: place)
             awards = trophies.recordRace(character: playerCharacter, tier: s.course.tier, place: place)
             unlockedNow = progress.unlockedTiers.first { !open.contains($0) }
-            jingle(place <= 2 || !awards.trophies.isEmpty)
+            if !finishJingleFired { jingle(place <= 2 || !awards.trophies.isEmpty ? .win : .lose) }          // (1st / 2nd / 3rd already had theirs at the line)
             if awards.completesSet { onSetComplete() }
         }
         announceRaceResult()
@@ -415,7 +446,7 @@ final class RaceFlow {
     func abort() {
         guard phase != .off else { return }
         if cameraBlend > 0 || swapped && fadeDest == .track { onSwap(.room) }
-        cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; winHoldT = nil
+        tutorialPending = false; cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; winHoldT = nil
     }
 }
 
