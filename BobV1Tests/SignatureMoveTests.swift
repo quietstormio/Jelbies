@@ -61,6 +61,21 @@ final class SignatureMoveTests: XCTestCase {
         }
     }
 
+    /// Owner 2026-12-04: "why do they all have happy hops ... some two moves, some three, some one." No species lists the generic hop; the counts vary; the idle scheduler draws from the same page.
+    func testSpecialMovesVaryAndNoHappyHop() {
+        var counts = Set<Int>()
+        for id in 0..<JellyRoster.knownCount {
+            let info = SpeciesInfo.of(id); XCTAssertEqual(info.character, id)
+            XCTAssertFalse(info.moves.isEmpty, info.name); XCTAssertLessThanOrEqual(info.moves.count, 3, info.name)
+            XCTAssertFalse(info.moves.contains { $0.move == .hop || $0.title.lowercased().contains("happy hop") }, "\(info.name) lists the generic hop")
+            counts.insert(info.moves.count)
+            let listed = info.moves.compactMap { m -> IdleKind? in if case .idle(let k) = m.move, SigMoves.allSig.contains(k) { return k }; return nil }
+            XCTAssertEqual(Set(SigMoves.autoKinds(species: id, canRoar: true)), Set(listed), "\(info.name): the scheduler and the tab agree")
+            if id != 3 { XCTAssertFalse(listed.isEmpty, "\(info.name): a signature move to play on its own") }          // (Taro's Flutter hop has its own urge clock, BlobBrain+FlapHop.swift)
+        }
+        XCTAssertEqual(counts, [1, 2, 3])
+    }
+
     func testRowsFirstWithSignatureSubtitleAndOldRowBelow() {
         for m in Self.everything {
             let info = SpeciesInfo.of(m.species)
@@ -70,15 +85,15 @@ final class SignatureMoveTests: XCTestCase {
             for other in SpeciesInfo.all where other.character != m.species { XCTAssertFalse(other.moves.contains { $0.move == .idle(m.kind) }, "\(other.name) has \(m.kind)") }
             for row in info.moves.dropFirst() { XCTAssertNotEqual(row.subtitle, "Signature move", "\(info.name): \(row.title) is not a signature row") }
         }
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.mooID).moves.map(\.title), ["Patchy jiggle", "Sway", "Happy hop"]); XCTAssertEqual(SpeciesInfo.of(JellyRoster.mooID).moves[1].subtitle, "A cosy little sway")
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.midnightID).moves.map(\.title), ["Moonlit sway", "Sway", "Happy hop"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.mooID).moves.map(\.title), ["Patchy jiggle"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.midnightID).moves.map(\.title), ["Moonlit sway"])
         for id in [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.cottonCandyID] {
             let mv = SpeciesInfo.of(id).moves; XCTAssertEqual(mv[1].title, "Twirl"); XCTAssertEqual(mv[1].subtitle, "A dreamy spin")
         }
-        XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue flash", "Side-eye", "Shrug-hop"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
+        XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue flash", "Side-eye"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.lemonLimeID).moves[0].title, "Fizzy bounce")
         XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Hover", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "Lifts off for a moment"); XCTAssertEqual(SpeciesInfo.of(2).moves[1].move, .idle(.alienHover))
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Happy hop"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Twirl"])
         // Pearl's old shared row stays below, plain: Flutter hop is Taro's signature alone now
         XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(3).moves[0].subtitle, "Signature move")
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].subtitle, "A fluttery little hop")
