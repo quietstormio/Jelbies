@@ -330,7 +330,7 @@ struct SigSparkleView: View {
                 var cone = Path()
                 cone.move(to: CGPoint(x: top.x - 0.30 * pu, y: top.y)); cone.addLine(to: CGPoint(x: top.x + 0.30 * pu, y: top.y))
                 cone.addLine(to: CGPoint(x: fl.x + pw * 0.9, y: fl.y)); cone.addLine(to: CGPoint(x: fl.x - pw * 0.9, y: fl.y)); cone.closeSubpath()
-                ctx.fill(cone, with: .linearGradient(Gradient(colors: [green.opacity(0.0), green.opacity(0.30 * up)]), startPoint: top, endPoint: fl))
+                ctx.fill(cone, with: .linearGradient(Gradient(colors: [green.opacity(0.0), green.opacity(0.42 * up)]), startPoint: top, endPoint: fl))
                 for (k, a) in [(CGFloat(1.0), 0.20), (0.74, 0.26), (0.48, 0.34)] {
                     ctx.fill(Path(ellipseIn: CGRect(x: fl.x - pw * k, y: fl.y - ph * k, width: 2 * pw * k, height: 2 * ph * k)), with: .color(green.opacity(a * up)))
                 }

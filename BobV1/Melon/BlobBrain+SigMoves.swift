@@ -66,8 +66,8 @@ enum SigMoves {
         let up = min(1, max(0, (t - 1.05) / 0.45)), dn = min(1, max(0, (t - 2.45) / 0.50))
         return up * up * (3 - 2 * up) * (1 - dn * dn * (3 - 2 * dn))
     }
-    /// How high the body floats (world units; 1 u = 100 cm in the game's own measure: about 6 cm).
-    static let hoverHeight: Float = 0.06
+    /// How high the body floats (the drawn body / feet rise, world units: 0.09, the run's own bound; the soft body's centroid follows to about 5 cm, the owner's 4-6 cm).
+    static let hoverHeight: Float = 0.09
 }
 
 extension BlobBrain {
