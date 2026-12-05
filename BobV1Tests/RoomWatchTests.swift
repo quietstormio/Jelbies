@@ -488,6 +488,7 @@ final class RoomWatchTests: XCTestCase {
         var sum: [String] = []
         sum.append("tag \(tagName) seconds \(seconds) n \(n) watching \(watching) wall \(Int(Date().timeIntervalSince(wallStart))) s gapNilFallbacks \(gapNil)")
         sum.append("movelog counts per name: " + zip(MoveLog.names, mt.n).map { "\($0)=\($1)" }.joined(separator: " ") + " bump(standing/one walking/both walking)=\(mt.bump) gameSec \(mt.gameSec)")
+        sum.append("groupfix circle=\(GroupFix.circleOn) leave=\(GroupFix.leaveOn)")          // (group-emotes-r1: proves which switches this run had)
         sum.append("movelog summary: " + MoveLog.shared.summary)
         sum.append("floor \(MoveLog.floorText)")
         sum.append("walkSec \(mt.walkSec) walkN \(mt.walkN) picks \(lab.rigs.map { "\($0.brain.pickCount)/\($0.brain.pickTimeoutCount)" }) music \(musicOn) flags budgetDefault \(defaultBudget) rails \(rails) mood \(moodName) sleep \(sleepOn)")
