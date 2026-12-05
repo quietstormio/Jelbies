@@ -116,6 +116,11 @@ final class MoveLog {
     }
     /// room-watch-r1: one `ev` line per counted moment (wall epoch + game clock + body + place) so a screen recording can be cut around it. Off unless `-MoveLogEvents 1` with `-MoveLog 1`; the harness leaves it off.
     nonisolated(unsafe) static var eventLines = false
+    /// travel-goals-r1: one `ev travel` line when a slide / zoomies / run / trot / scoot / stumble begins (a look-check aid; only with -MoveLogEvents 1).
+    static func travelStart(id: Int, at p: SIMD2<Float>, kind: String) {
+        guard eventLines else { return }
+        shared.line("ev travel wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) id \(id) at \(String(format: "%.2f %.2f", p.x, p.y)) kind \(kind)")
+    }
     /// room-watch-r1 (measuring only): the last look-ahead hit of each walker: who, the game time the streak began, the centre distance then, the last time seen.
     var lookSeen: [Int: (peer: Int, first: Float, dist0: Float, last: Float)] = [:]
     var now: Float { clock }

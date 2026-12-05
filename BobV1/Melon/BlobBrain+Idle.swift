@@ -609,6 +609,7 @@ extension BlobBrain {
         varietyNote(kind)
         if Self.idleLog { NSLog("[melon] idle begin %@ (commanded %@, dizzyEnd %@)", kind.rawValue, commanded ? "yes" : "no", idleState.dizzyEnd ? "yes" : "no") }          // capture aid: -VoiceLog 1
         if !voiceMuted, let c = JellyVoiceSet.contextVoice(forIdle: kind, mood: idleMood) { AudioHub.shared.contextVoice(jelly: steerID, c.voice, chance: c.chance, x: px) }          // (the home room's context voices: add variety on top of the chirps)
+        if MoveLog.eventLines, Self.travelKinds.contains(kind) { MoveLog.travelStart(id: steerID, at: position, kind: kind.rawValue) }          // (-MoveLogEvents 1 only: the look-check's list of travel moves)
         if kind != .wander { roomCue(.idle(kind)) }          // (its own haptic: Haptics+Emotes.swift)
         idleState.kind = kind; walkBoostK = 1
         idleState.t = 0; idleState.phase = 0; idleState.phaseT = 0; idleState.k = 0; idleState.yielding = false; idleState.yieldT = 0
