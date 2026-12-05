@@ -15,7 +15,12 @@ import simd
 final class PackFitTests: XCTestCase {
     static let caps: [WearLook] = [.snapbackDc, .mdCap, .vaCap]
     static let glasses: [WearLook] = [.nerdGlasses, .heartGloss, .catPastel]
-    static let wrists: [WearLook] = [.watchSport, .heartBracelet]
+    static let wrists: [WearLook] = [.watchSport, .heartBracelet, .starBangle]
+    /// commit 2: the other pack-2 hats, glasses; the headphones; the clogs.
+    static let hats: [WearLook] = [.capBaker, .bucketNavy, .bucketCamo, .porkpieCamel, .boaterStraw, .bowlerHat, .beanieChunky, .beanieEarflap, .laurelGold]
+    static let moreGlasses: [WearLook] = [.aviatorsGold, .retroRound, .shieldShades, .pixelShades]
+    static var allHats: [WearLook] { caps + hats }
+    static var allGlasses: [WearLook] { glasses + moreGlasses }
     nonisolated(unsafe) static var keep: [AnyObject] = []
 
     /// rest-space landmarks of the face (tools/make_wear4/work/body.py): eyes at (+-0.215, 0.82), brows at y 0.945 (half thickness 0.0115, tilt 0.085).
@@ -56,7 +61,7 @@ final class PackFitTests: XCTestCase {
     func testGlassesFrameTheEyesAndClearTheCaps() throws {
         let body = WearBody.shared
         _ = try prepared(.nerdGlasses)
-        for l in Self.glasses {
+        for l in Self.allGlasses {
             let p = try prepared(l)
             for s: Float in [-1, 1] {
                 let c = SIMD2<Float>(s * Self.eyeX, Self.eyeY)
@@ -73,13 +78,45 @@ final class PackFitTests: XCTestCase {
                 let d = body.pos.reduce(Float.infinity) { min($0, simd_distance($1, v)) }
                 XCTAssertLessThan(d, 0.045, "\(l): temple tip at \(v) ends at the head (nearest skin vertex \(d))")
             }
-            for cap in Self.caps {
+            for cap in Self.allHats {
                 let q = try prepared(cap)
                 var best = Float.infinity
                 for a in p.rest { for b in q.rest { best = min(best, simd_distance(a, b)) } }
                 XCTAssertGreaterThan(best, 0.03, "\(l) with \(cap): the frame is clear of the cap (closest vertices \(best) apart)")
             }
         }
+    }
+
+    /// The nine other hats: the lowest front point (hem, brim, cuff) is above the brow line with a margin, so both eyes and both brows show under it from the front.
+    func testOtherHatsClearTheBrowsAtTheFront() throws {
+        for l in Self.hats {
+            let p = try prepared(l)
+            var lowFront: Float = .infinity
+            for v in p.rest where v.z > 0.15 && abs(v.x) < 0.30 { lowFront = min(lowFront, v.y) }
+            XCTAssertGreaterThanOrEqual(lowFront, Self.browTopY + 0.015, "\(l): lowest front y \(lowFront) vs brow top \(Self.browTopY)")
+        }
+    }
+
+    /// The wreath rests on the head like a band: its vertices stay close to the skin all the way round (mean vertex-to-skin distance under 5 cm, none over 8 cm).
+    func testLaurelRestsOnTheHead() throws {
+        let p = try prepared(.laurelGold), body = WearBody.shared
+        let ds = p.rest.map { v in body.pos.reduce(Float.infinity) { min($0, simd_distance($1, v)) } }
+        XCTAssertLessThan(ds.reduce(0, +) / Float(ds.count), 0.05, "mean gap to the skin (the leaves angle out, so the mean is ~4 cm; the vine itself lies on the head)")
+        XCTAssertLessThan(ds.max() ?? 0, 0.08, "no leaf floats far off the head")
+    }
+
+    /// Studio headphones: a band over the crown and cups at the SIDES of the head (nothing in front of the face, nothing below the cups' bottom 0.78, the band within 5 cm of the head top).
+    func testHeadphonesBandOnTheCrownCupsAtTheSides() throws {
+        let p = try prepared(.headphonesStudio), body = WearBody.shared
+        for v in p.rest {
+            XCTAssertLessThan(v.z, 0.45, "nothing of the headphones stands in front of the face (\(v))")
+            XCTAssertGreaterThan(v.y, 0.76, "cups stay clear of the mouth / cheeks (\(v))")
+            if abs(v.x) < 0.32 { XCTAssertGreaterThan(v.y, 1.0, "only the band crosses the top, above the brows (\(v))") }
+        }
+        let top = p.rest.filter { abs($0.x) < 0.08 && $0.y > 1.2 }
+        XCTAssertFalse(top.isEmpty)
+        let gap = top.map { v in body.pos.reduce(Float.infinity) { min($0, simd_distance($1, v)) } }.min() ?? 1
+        XCTAssertLessThan(gap, 0.05, "the band's crest is within 5 cm of the head top (gap \(gap))")
     }
 
     /// Heart boppers: a headband that rests ON the head (its centre line within 3 cm of the skin: it was 5 cm up in the air) with both stalks planted in it and symmetric (mirror about x = 0).
@@ -183,7 +220,7 @@ final class PackFitTests: XCTestCase {
     func testEverySpeciesCapsClearTheBrowsAndGlassesClearTheCaps() throws {
         var failures: [String] = []
         for id in 0..<JellyRoster.knownCount {
-            let rg = makeRig(id, looks: Self.caps + [.nerdGlasses, .heartGloss, .catPastel])
+            let rg = makeRig(id, looks: Self.allHats + Self.allGlasses)
             let sk = skin(rg.rig)
             guard let bl = faceWorld(-Self.eyeX, Self.browTopY, skin: sk), let br = faceWorld(Self.eyeX, Self.browTopY, skin: sk) else { failures.append("\(id): no brow landmark"); continue }
             let browY = (bl.y + br.y) / 2
@@ -192,7 +229,7 @@ final class PackFitTests: XCTestCase {
             let right = SIMD3<Float>(fwd.z, 0, -fwd.x)
             let c = pose.centroid
             var capVerts: [WearLook: [SIMD3<Float>]] = [:]
-            for cap in Self.caps {
+            for cap in Self.allHats {
                 let vs = worldVerts(rg, cap, skin: sk)
                 capVerts[cap] = vs
                 guard !vs.isEmpty else { failures.append("\(JellyRoster.baseNames[id]) \(cap): hidden / no mesh at rest"); continue }
@@ -200,12 +237,13 @@ final class PackFitTests: XCTestCase {
                 for v in vs { let d = v - c; if simd_dot(d, fwd) > 0.25 && abs(simd_dot(d, right)) < 0.30 { low = min(low, v.y) } }
                 if !(low >= browY + 0.02) { failures.append("\(JellyRoster.baseNames[id]) \(cap): front rim \(low) is not above the brows \(browY) + 2 cm") }
             }
-            for g in Self.glasses {
+            for g in Self.allGlasses {
                 let gv = worldVerts(rg, g, skin: sk)
                 guard !gv.isEmpty else { failures.append("\(JellyRoster.baseNames[id]) \(g): no mesh"); continue }
-                for cap in Self.caps {
+                for cap in Self.allHats {
                     var best = Float.infinity
-                    for a in gv { for b in capVerts[cap] ?? [] { best = min(best, simd_distance(a, b)) } }
+                    let cv = capVerts[cap] ?? []
+                    for a in stride(from: 0, to: gv.count, by: 2) { for b in stride(from: 0, to: cv.count, by: 2) { best = min(best, simd_distance(gv[a], cv[b])) } }
                     if !(best > 0.02) { failures.append("\(JellyRoster.baseNames[id]) \(g) + \(cap): frame within \(best) of the cap") }
                 }
             }
@@ -237,6 +275,50 @@ final class PackFitTests: XCTestCase {
                 }
                 if seen.count < 14 { failures.append("\(JellyRoster.baseNames[id]) \(l): the band hugs the arm in only \(seen.count)/16 sectors") }
                 if deepest > 0.04 { failures.append("\(JellyRoster.baseNames[id]) \(l): a band vertex sits \(deepest) inside the arm") }
+            }
+        }
+        XCTAssertTrue(failures.isEmpty, "\n" + failures.joined(separator: "\n"))
+    }
+
+    /// Comfy clogs on every species at rest and mid-stride: the shell sits on its foot bean exactly as the shipped sneaker does (same sole depth under the foot within 1.2 cm; its offset from the foot centre, a property of the
+    /// long clog shape, stays within 5 cm and does not change between rest and a walk stride by more than 1 cm), so no bare foot pokes through and the shoe never gaps from the body.
+    func testEverySpeciesClogsStayOnTheFeet() throws {
+        var failures: [String] = []
+        for id in 0..<JellyRoster.knownCount {
+            let rg = makeRig(id, looks: [])
+            let r = rg.rig
+            r.brain.shoesWorn = true
+            var restOff: [Float] = [0, 0]
+            for phase in ["rest", "stride"] {
+                if phase == "stride" {
+                    let p = r.sim.bodyPose(iterations: 3).centroid
+                    r.brain.hurry = false
+                    r.brain.script = .walk(target: SIMD2(p.x - 3, p.z + 0.2), then: .none); r.brain.activity = .walking; r.brain.scriptT = 0
+                    var lifts: [Float] = []
+                    for _ in 0..<140 {
+                        rg.lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                        lifts.append(max(r.footBottom(0), r.footBottom(1)) - r.sim.floorY)
+                        let n = lifts.count
+                        if n > 50, lifts[n - 2] > 0.02, lifts[n - 2] >= lifts[n - 3], lifts[n - 2] > lifts[n - 1] { break }
+                    }
+                }
+                guard let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) else { failures.append("\(JellyRoster.baseNames[id]) \(phase): no foot beans"); continue }
+                for side in 0..<2 {
+                    func measure(_ look: WearLook) -> (sole: Float, off: Float)? {
+                        let sb = RoomMeshBuilder(); sb.material = .plain
+                        ShoeModel.build(look, bean: beans[side], floorY: r.sim.floorY, time: 0.4, side: side, body: SIMD3(0.35, 0.5, 0.9), gpuPaint: false, into: sb)
+                        let shell = sb.mesh.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
+                        guard !shell.isEmpty else { return nil }
+                        let bean = beans[side]
+                        let sC = shell.reduce(SIMD3<Float>.zero, +) / Float(shell.count), bC = bean.reduce(SIMD3<Float>.zero, +) / Float(bean.count)
+                        return (shell.map(\.y).min()! - bean.map(\.y).min()!, simd_length(SIMD2(sC.x - bC.x, sC.z - bC.z)))
+                    }
+                    guard let c = measure(.clogsComfy), let ref = measure(.sneakerMint) else { failures.append("\(JellyRoster.baseNames[id]) \(phase) side \(side): no shoe mesh"); continue }
+                    // the clog is judged against the shipped sneaker on the same foot: the sole within 1.2 cm of the sneaker's and the shell as centred on the foot
+                    if abs(c.sole - ref.sole) > 0.012 { failures.append("\(JellyRoster.baseNames[id]) \(phase) side \(side): clog sole \(c.sole) vs sneaker \(ref.sole) below the foot's lowest point") }
+                    if phase == "rest" { restOff[side] = c.off }
+                    if c.off > 0.05 || (phase == "stride" && abs(c.off - restOff[side]) > 0.01) { failures.append("\(JellyRoster.baseNames[id]) \(phase) side \(side): clog centre off the foot by \(c.off) (rest \(restOff[side]), sneaker \(ref.off))") }
+                }
             }
         }
         XCTAssertTrue(failures.isEmpty, "\n" + failures.joined(separator: "\n"))

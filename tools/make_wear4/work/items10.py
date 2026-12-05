@@ -161,8 +161,8 @@ HP_SILVER = hx('#D4D9E3'); HP_SILVER_HI = hx('#F2F5FA'); HP_STEEL = hx('#A9B1C0'
 def headphones_studio(**k):
     reset()
     # thin smooth steel headband high over the crown, and a soft knit mesh canopy slung just under it (lower and wider)
-    for nm, off, rad, flat, col in (('band', 0.066, 0.0115, 1.0, lambda p, n: mix(HP_STEEL, HP_SILVER_HI, 0.5 + 0.5 * n[1])),
-                                    ('mesh', 0.040, 0.034, 0.34, lambda p, n: mix(HP_PINK, HP_MESH_DK, 0.30 + 0.30 * math.sin(120 * p[2] + 60 * p[0])))):
+    for nm, off, rad, flat, col in (('band', 0.044, 0.0115, 1.0, lambda p, n: mix(HP_STEEL, HP_SILVER_HI, 0.5 + 0.5 * n[1])),
+                                    ('mesh', 0.026, 0.034, 0.34, lambda p, n: mix(HP_PINK, HP_MESH_DK, 0.30 + 0.30 * math.sin(120 * p[2] + 60 * p[0])))):
         pts = headband_curve(zoff=0.0, y_start=1.0, off=off)
         path = pts[:11] + pts[11:][::-1]
         tube_curve(nm, path, rad, 6 if nm == 'band' else 8, col, cap=True, flat=flat)
@@ -177,7 +177,7 @@ def headphones_studio(**k):
         plate = lib.poly_pts_rounded([(-0.060, -0.088), (0.060, -0.088), (0.060, 0.088), (-0.060, 0.088)], 0.046, arc=3)
         slab_part('plate%+d' % s, plate, 0.010, lambda p, nn: mix(HP_SILVER, HP_SILVER_HI, 0.55), lambda px, py, pz: xf(px, py, pz + 0.048), cuts=0, sharp=60)
         # telescoping stems where the band joins the cup top: a thick sleeve and a slimmer slider
-        top = c + np.array([0, 0.108, 0.0]) + n * 0.024
+        top = c + np.array([0, 0.108, 0.0]) + n * 0.006
         tube_curve('sleeve%+d' % s, [top + np.array([0, -0.010, 0]), top + np.array([0, 0.040, 0])], 0.0185, 10, lambda p, nn: mix(HP_STEEL, HP_SILVER, 0.6), cap=True)
         tube_curve('slide%+d' % s, [top + np.array([0, 0.034, 0]), top + np.array([0, 0.080, 0])], 0.0125, 8, lambda p, nn: mix(HP_SILVER_HI, HP_SILVER, 0.4), cap=True)
     # a small digital-crown knob on top of the right cup (the +x side), ridged by a ring
