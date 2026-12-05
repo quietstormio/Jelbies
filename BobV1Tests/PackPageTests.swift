@@ -169,4 +169,31 @@ final class PackPageTests: XCTestCase {
         // the store front's cover: the pack's default look, none of his own clothes
         XCTAssertEqual(Set(PackOutfit.looks(pack: nil, owned: false, shown: [])), Packs.featured.defaultTryOn)
     }
+
+    // MARK: the pictures fill their discs
+
+    func testEveryPiecePictureFillsItsDiscCentredAndInsideTheRoundEdge() {
+        for l in Packs.all.flatMap(\.clothing) {
+            guard let img = PackArt.image(l), let f = PackArtFill.fill(of: img) else { XCTFail("\(l) has no picture"); continue }
+            XCTAssertGreaterThanOrEqual(max(f.w, f.h), 0.66, "\(l) is too small in its disc: \(f)")
+            XCTAssertLessThanOrEqual(max(f.w, f.h), 0.80, "\(l) is too big: \(f)")
+            XCTAssertLessThanOrEqual(hypot(f.w, f.h), 0.94, "\(l) reaches the disc's edge: \(f)")
+            XCTAssertLessThanOrEqual(abs(f.dx), 0.03, "\(l) is off-centre: \(f)"); XCTAssertLessThanOrEqual(abs(f.dy), 0.03, "\(l) is off-centre: \(f)")
+        }
+    }
+
+    func testTilesAreWideEnoughForTheirWidestWordAtEveryTextSizeAndNeverNarrowerThanBefore() {
+        for p in Packs.all {
+            for sc: CGFloat in [1, 1.35] {
+                let w = PackTileMetrics.width(for: p, scale: sc)
+                XCTAssertGreaterThanOrEqual(w, 104 * sc, p.slug)
+                var f = UIFont.systemFont(ofSize: PackTileMetrics.labelSize(scale: sc), weight: .heavy)
+                if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: f.pointSize) }
+                for t in p.clothing.map(\.title) + p.tricks.map(\.title) {
+                    for word in t.split(separator: " ") { XCTAssertLessThanOrEqual((String(word) as NSString).size(withAttributes: [.font: f]).width + 16 * sc, w, "\(t): \(word)") }
+                }
+            }
+        }
+        XCTAssertEqual(PackTileMetrics.width(for: Packs.featured, scale: 1), 104, "at the normal text size the tile is the mockup's 104")
+    }
 }

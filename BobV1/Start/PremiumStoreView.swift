@@ -119,6 +119,8 @@ struct PremiumStoreView: View {
     @State private var spun = false
     @State private var lastDrag: CGSize = .zero
     @State private var chipsW: CGFloat = 0
+    @State private var frontScroll = ScrollPosition()
+    @State private var rowW: CGFloat = 0
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
     private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
@@ -140,11 +142,14 @@ struct PremiumStoreView: View {
                 }
                 .transition(.opacity)
             }
-            .overlay(alignment: .top) {          // the front scrolls under a soft plum cap, so nothing ever runs under the status bar or the close button
+            .overlay(alignment: .top) {          // the front scrolls under a solid plum band, so nothing ever runs under the status bar or the close button
                 if pack == nil {
                     ZStack(alignment: .topTrailing) {
-                        LinearGradient(stops: [.init(color: Color(hex: 0x2B0F47), location: 0), .init(color: Color(hex: 0x2B0F47), location: 0.7), .init(color: Color(hex: 0x2B0F47).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: inset.top + 52).allowsHitTesting(false)
+                        VStack(spacing: 0) {          // a solid band in the page's own plum, as tall as the button row (nothing readable passes under the X), then a short fade
+                            Rectangle().fill(Lux.plum).frame(height: inset.top + 52)
+                            LinearGradient(colors: [Lux.plum, Lux.plum.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                        }
+                        .allowsHitTesting(false)
                         closeButton
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
@@ -157,6 +162,7 @@ struct PremiumStoreView: View {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)
             camera.engage()
+            captureLaunch()
             #if targetEnvironment(simulator)
             if UserDefaults.standard.string(forKey: "PackCaptureBar") == "owned" { PackAccess.set(Set(Packs.allProductIDs), fromStoreKit: false) }
             #endif
@@ -274,6 +280,7 @@ struct PremiumStoreView: View {
             if interactive {
                 Color.clear.contentShape(Rectangle()).frame(width: w, height: hs)
                     .gesture(DragGesture(minimumDistance: 3).onChanged { v in
+                        guard playing == nil else { return }          // (a trick is on: the view holds still so he stays over the pedestal)
                         let dx = v.translation.width - lastDrag.width, dy = v.translation.height - lastDrag.height
                         lastDrag = v.translation; camera.drag(dx: Float(dx), dy: Float(dy))
                         if !spun { withAnimation(.easeOut(duration: 0.25)) { spun = true } }
@@ -321,7 +328,7 @@ struct PremiumStoreView: View {
         }
         // The stage takes what is left, never less than 220 (a tall head piece or antenna is handled by a wider camera: PackStageGeometry.zoom). When that
         // does not leave room for the info and the tiles (small phones, big text), the part between the stage and the bar scrolls and the stage keeps its minimum.
-        let hsMin: CGFloat = dts.isAccessibilitySize ? 380 : 220
+        let hsMin: CGFloat = 220
         let stageView = GeometryReader { g in
             stage(width: g.size.width, height: g.size.height, u: max(0.55, min(g.size.height / 412, g.size.width / 390)), interactive: true, label: name)
                 .overlay(alignment: .top) {
@@ -343,23 +350,36 @@ struct PremiumStoreView: View {
         })
     }
 
-    /// Info, the Clothes / Tricks switch and the row of tiles: one column (at most 560 on an iPad), measured so the stage takes whatever height is left.
+    /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
+    /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
     private func lowerBlocks(_ p: Pack, compact: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
-            let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
-            Group {
-                if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
-                else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
+        let big = dts.isAccessibilitySize && !compact
+        let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
+        let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+        let eyebrowRow = Group {
+            if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
+            else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
+        }
+        .padding(.horizontal, 16)
+        let title = Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+        let line = Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
+        let switchRow = segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16)
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                if big {
+                    title; if p.hasTricks { switchRow }
+                } else {
+                    eyebrowRow; title; line; if p.hasTricks { switchRow }
+                }
             }
-            .padding(.horizontal, 16)
-            Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
-            if p.hasTricks { segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16) }
+            .frame(maxWidth: column).frame(maxWidth: .infinity)
             tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16))
+            if big {
+                VStack(alignment: .leading, spacing: 0) { eyebrowRow.padding(.top, 16); line }
+                    .frame(maxWidth: column).frame(maxWidth: .infinity)
+            }
         }
         .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
-        .frame(maxWidth: column).frame(maxWidth: .infinity)
     }
 
     private var segmented: some View {
@@ -380,7 +400,7 @@ struct PremiumStoreView: View {
     private func tiles(_ p: Pack) -> some View {
         let owned = PackBarState.isOwned(p, store: store)
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+            HStack(spacing: 12) {          // (fixed to the tallest tile: every tile stretches to it)
                 if tab == 0 || !p.hasTricks {
                     ForEach(PackTiles.clothingOrder(p), id: \.self) { l in
                         let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
@@ -395,27 +415,27 @@ struct PremiumStoreView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .contentMargins(.horizontal, tileMargin, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
     }
+
+    /// Where the first tile starts: the page's side margin, or the column's own edge (plus the margin) on an iPad, so the row lines up with the words above it.
+    private var tileMargin: CGFloat { column.isFinite ? max(0, (rowW - column) / 2) + 16 : 16 }
 
     private enum Badge { case check, play }
 
     private func tile(title: String, picture: UIImage?, symbol: String?, on: Bool, badge: Badge, label: String, id: String, action: @escaping () -> Void) -> some View {
         Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
-                ZStack {
-                    Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 40 * sc))
-                    if let picture { Image(uiImage: picture).resizable().scaledToFit().padding(6 * sc) }
-                    else if let symbol { Image(systemName: symbol).font(.system(size: 28 * sc, weight: .bold)).foregroundStyle(Lux.ink) }
-                }
-                .frame(width: 66 * sc, height: 66 * sc)
-                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .fixedSize(horizontal: false, vertical: true)
+                PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .fixedSize(horizontal: false, vertical: true)          // (one size for every label: it wraps between words, never shrinks; the tiles are as wide as the widest word needs (PackTileMetrics))
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
-            .frame(width: 104 * sc, alignment: .top).frame(minHeight: 124 * sc, alignment: .top)
+            .frame(width: PackTileMetrics.width(for: pack ?? Packs.featured, scale: sc), alignment: .top).frame(minHeight: 124 * sc, maxHeight: .infinity, alignment: .top)          // (every tile as tall as the tallest in the row)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
             .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
@@ -499,20 +519,29 @@ struct PremiumStoreView: View {
                         VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
                         VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 52)
+                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64)
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         featured(p, width: cw)
                         moreAndYours
                     }
-                    .padding(.horizontal, 16).padding(.top, inset.top + 56)
+                    .padding(.horizontal, 16).padding(.top, inset.top + 64)
                     .frame(maxWidth: column)
                 }
             }
             .padding(.bottom, max(inset.bottom, 16) + 16).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($frontScroll)
+        .onAppear {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.object(forKey: "PackFrontScroll") != nil {          // capture aid: `-PackFrontScroll <points>` scrolls the store front that far
+                let y = CGFloat(UserDefaults.standard.double(forKey: "PackFrontScroll"))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { frontScroll.scrollTo(y: y) }
+            }
+            #endif
+        }
     }
 
     private var header: some View {
@@ -612,11 +641,7 @@ struct PremiumStoreView: View {
     }
 
     private func disc(_ l: WearLook) -> some View {
-        ZStack {
-            Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 24))
-            if let img = PackArt.image(l) { Image(uiImage: img).resizable().scaledToFit().padding(4) }
-        }
-        .frame(width: 36, height: 36)
+        PackDiscArt(picture: PackArt.image(l), size: 36)
     }
 
     private var yours: some View {
@@ -673,6 +698,8 @@ struct PremiumStoreView: View {
     private func play(_ t: VoiceTrick) {
         guard let m = model, !m.paused, let b = m.care.brainFor(0), let k = VoiceCoordinator.idleKind(for: t) else { return }
         playing = t
+        camera.returnToStart()          // the trick is seen from the start view (a sideways trick then travels across the picture), and the follow below keeps him over the pedestal
+        follow(b, trick: t, model: m)
         b.commandedDizzyEnd = t == .dizzySpin
         b.previewMoveReq = .idle(k)
         Task { @MainActor in
@@ -686,6 +713,39 @@ struct PremiumStoreView: View {
         }
     }
 
+    /// A trick that travels (the moonwalk glides about a body-and-a-quarter backward, then walks back): the camera's target follows his root sideways, so on the stage he stays over the pedestal and the
+    /// trick plays in place (what a moonwalk is). Only the page's own camera moves (`PhotoCam.pan`); the trick itself plays exactly as everywhere else.
+    private func follow(_ b: BlobBrain, trick t: VoiceTrick, model m: MelonModel) {
+        let mark = b.previewMark ?? SIMD2(b.px, b.pz)
+        let base = GameCamera.focusPose(aspect: 1)
+        let v = base.eye - base.target, y0 = atan2f(v.x, v.z)
+        Task { @MainActor in
+            while playing == t, model === m, !m.paused {
+                let y = y0 + PhotoCam.yaw
+                let d = SIMD2(b.px, b.pz) - mark
+                PhotoCam.pan.x = max(-PhotoCam.panX, min(PhotoCam.panX, d.x * cosf(y) - d.y * sinf(y)))
+                try? await Task.sleep(nanoseconds: 16_000_000)
+            }
+            PhotoCam.pan = .zero
+        }
+    }
+
+    /// Capture aid (simulator only): `-PackOpen <slug>` (read by the host too, which opens the store at launch) opens that pack's page; `-PackTab tricks` the Tricks tab; `-PackTry a,b` tries those pieces on;
+    /// `-PackPlay <index>` plays that trick once the Jelmiko stands. One launch, one picture.
+    private func captureLaunch() {
+        #if targetEnvironment(simulator)
+        let d = UserDefaults.standard
+        guard let slug = d.string(forKey: "PackOpen"), route == nil, Packs.pack(slug: slug) != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            route = slug
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if d.string(forKey: "PackTab") == "tricks" { tab = 1 }
+            if let list = d.string(forKey: "PackTry"), let p = Packs.pack(slug: slug) { shown = Set(list.split(separator: ",").compactMap { WearLook(rawValue: String($0)) }.filter { p.clothing.contains($0) }) }
+        }
+        #endif
+    }
+
     /// Capture aid (simulator only): `-PackCaptureYaw <radians>` / `-PackCapturePitch <radians>` set the camera once the Jelmiko is up.
     private func captureView() {
         #if targetEnvironment(simulator)
@@ -693,6 +753,13 @@ struct PremiumStoreView: View {
         if d.object(forKey: "PackCaptureYaw") != nil { PhotoCam.yaw = PackCamera.startYaw + d.float(forKey: "PackCaptureYaw") }
         if d.object(forKey: "PackCapturePitch") != nil { PhotoCam.pitch = d.float(forKey: "PackCapturePitch") }
         if d.object(forKey: "PackCaptureZoom") != nil { PhotoCam.zoom = d.float(forKey: "PackCaptureZoom") }
+        if d.object(forKey: "PackPlay") != nil, let p = pack {
+            let i = d.integer(forKey: "PackPlay")
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                if p.tricks.indices.contains(i) { play(p.tricks[i]) }
+            }
+        }
         #endif
     }
 
@@ -732,7 +799,7 @@ enum PackStageGeometry {
     /// The camera's start zoom: the mockup's size, further back for a Jelmiko with antennae (Matcha) and for a pack with a tall head piece (the heart boppers) so nothing reaches the top row.
     static func zoom(for p: Pack?, wearer: Int, crowded: Bool = false) -> Float {
         let base = zoomBase(for: p, wearer: wearer)
-        return crowded ? base * 1.25 : base          // (big text: the stage is short, so the Jelmiko stands smaller and clear of the top row)
+        return crowded ? base * 1.7 : base          // (big text: the stage is short, so the Jelmiko stands smaller and clear of the top row)
     }
     private static func zoomBase(for p: Pack?, wearer: Int) -> Float {
         let tall = p?.clothing.contains(.heartBoppers) == true, antennae = JellyRoster.species(wearer) == 2

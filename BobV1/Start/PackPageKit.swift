@@ -76,14 +76,96 @@ enum PackBarState: Equatable {
     static func item(_ look: WearLook) -> StoreItem {
         StoreItem(id: look.row.storeID, name: look.title, kind: .wear, price: 0, perk: nil, description: "", symbol: look.slot.symbol, wear: look)
     }
-    /// The piece on its own, filling the disc (its rest mesh, drawn by the Shop's thumbnail renderer); a shoe is a pair on stubs, and anything without a rest mesh falls back to the Shop's own picture.
+    private static var cropped: [WearLook: UIImage] = [:]
+    /// The piece on its own (its rest mesh, drawn by the Shop's thumbnail renderer; a shoe is a pair on stubs, and anything without a rest mesh falls back to the Shop's own picture),
+    /// cut to the piece's own bounds: the disc then fits the piece, so a small pair of glasses and a tall hat both fill it the same way (`PackDiscArt`).
     static func image(_ look: WearLook) -> UIImage? {
+        if let c = cropped[look] { return c }
         let it = item(look)
+        var raw: UIImage?
         if !look.isShoe, let m = WearMeshes.restMesh(look), !m.vertices.isEmpty {
             let a = StoreThumb.angles(for: it)
-            if let img = StoreThumb.image("pack-\(look.rawValue)", mesh: m, yaw: a.yaw, pitch: a.pitch, tight: true) { return img }
+            raw = StoreThumb.image("pack-hi-\(look.rawValue)", mesh: m, size: 360, yaw: a.yaw, pitch: a.pitch, tight: true)
         }
-        return StoreThumb.image(for: it)
+        guard let img = raw ?? StoreThumb.image(for: it) else { return nil }
+        let out = PackArtFill.cut(img) ?? img
+        cropped[look] = out
+        return out
+    }
+}
+
+/// How wide a tile must be so its label wraps only between words, at the one label size every tile uses: the widest single word of the pack's titles, measured at the real (scaled) font.
+enum PackTileMetrics {
+    static func labelSize(scale sc: CGFloat) -> CGFloat { JFont.scaledSize(13 * sc) }
+    static func width(for p: Pack, scale sc: CGFloat) -> CGFloat {
+        let base = 104 * sc
+        let size = labelSize(scale: sc)
+        var f = UIFont.systemFont(ofSize: size, weight: .heavy)
+        if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: size) }
+        let titles = p.clothing.map(\.title) + p.tricks.map(\.title)
+        let widest = titles.flatMap { $0.split(separator: " ").map(String.init) }.map { ($0 as NSString).size(withAttributes: [.font: f]).width }.max() ?? 0
+        return max(base, ceil(widest) + 16 * sc + 6)          // (8 pt of padding each side, and a little room)
+    }
+}
+
+/// A piece's picture in its round cream disc (the tile's and the store card's): one place, so the picture's size in the disc is one number.
+struct PackDiscArt: View {
+    let picture: UIImage?
+    var symbol: String?
+    var size: CGFloat
+    /// The longest side of a picture (cut to its own bounds) as a fraction of the disc's diameter, and the most its diagonal may take (a squarish piece must stay inside the round edge).
+    static let longest: CGFloat = 0.76, diagonal: CGFloat = 0.92
+    /// How big a picture of this shape is drawn, as fractions of the disc's diameter.
+    static func drawn(_ aspect: CGSize) -> CGSize {
+        let long = max(aspect.width, aspect.height), short = min(aspect.width, aspect.height)
+        guard long > 0 else { return .zero }
+        let k = min(longest, diagonal / hypot(1, short / long)) / long
+        return CGSize(width: aspect.width * k, height: aspect.height * k)
+    }
+    var body: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: size * 0.6))
+            if let picture {
+                let d = Self.drawn(picture.size)
+                Image(uiImage: picture).resizable().frame(width: d.width * size, height: d.height * size)
+            }
+            else if let symbol { Image(systemName: symbol).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(Lux.ink) }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// Measures a picture's own bounds (its non-clear pixels) and how much of a disc it fills.
+enum PackArtFill {
+    /// The box of the pixels that are not clear, as fractions of the picture (top left origin), or nil when the picture is empty.
+    static func bounds(of img: UIImage) -> CGRect? {
+        guard let cg = img.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var x0 = w, x1 = -1, y0 = h, y1 = -1
+        for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4 + 3] > 12 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+        guard x1 >= x0, y1 >= y0 else { return nil }
+        return CGRect(x: CGFloat(x0) / CGFloat(w), y: CGFloat(y0) / CGFloat(h), width: CGFloat(x1 - x0 + 1) / CGFloat(w), height: CGFloat(y1 - y0 + 1) / CGFloat(h))
+    }
+    /// The picture cut to its own bounds (a pixel of margin kept), or nil when it is empty.
+    static func cut(_ img: UIImage) -> UIImage? {
+        guard let cg = img.cgImage, let b = bounds(of: img) else { return nil }
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        let r = CGRect(x: b.minX * w - 1, y: b.minY * h - 1, width: b.width * w + 2, height: b.height * h + 2).intersection(CGRect(x: 0, y: 0, width: w, height: h)).integral
+        guard let c = cg.cropping(to: r) else { return nil }
+        return UIImage(cgImage: c, scale: img.scale, orientation: .up)
+    }
+    /// What the picture covers of the disc once drawn in a `PackDiscArt`: its own bounds' width and height as fractions of the disc's diameter, and its centre's offset from the disc's centre (same unit).
+    static func fill(of img: UIImage) -> (w: CGFloat, h: CGFloat, dx: CGFloat, dy: CGFloat)? {
+        guard let b = bounds(of: img) else { return nil }
+        let d = PackDiscArt.drawn(img.size)
+        return (b.width * d.width, b.height * d.height, (b.midX - 0.5) * d.width, (b.midY - 0.5) * d.height)
+    }
+    static func describe(_ img: UIImage) -> String {
+        guard let f = fill(of: img) else { return "empty" }
+        return String(format: "w %.2f h %.2f of the disc, off-centre %+.3f %+.3f", f.w, f.h, f.dx, f.dy)
     }
 }
 
