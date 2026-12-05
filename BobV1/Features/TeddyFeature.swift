@@ -239,6 +239,26 @@ nonisolated enum TeddyFit {
     nonisolated(unsafe) private static var cache: [String: TeddyFitResult] = [:]
     static func clearCache() { lock.lock(); cache = [:]; lock.unlock() }
 
+    /// `surfacePoints` of the piece as it is DRAWN at rest: a levelled / tilted vertex stands at its target height (`lvY0`) rather than its authored one.
+    static func drawnSurfacePoints(_ p: WearPrepared) -> [SIMD3<Float>] {
+        guard p.levelPiece, p.lvY0.count == p.rest.count, p.level.count == p.rest.count else { return surfacePoints(p) }
+        var q = p.rest
+        for i in q.indices where p.level[i] { q[i].y = p.lvY0[i] }
+        var out: [SIMD3<Float>] = q
+        var t = 0
+        while t + 2 < p.idx.count {
+            let a = q[Int(p.idx[t])], b = q[Int(p.idx[t + 1])], c = q[Int(p.idx[t + 2])]
+            let ext = max(simd_distance(a, b), simd_distance(b, c), simd_distance(a, c))
+            let n = Int((ext / 0.02).rounded(.up))
+            if n > 1 { for i in 0...n { for j in 0...(n - i) {
+                let u = Float(i) / Float(n), v = Float(j) / Float(n)
+                out.append(a * (1 - u - v) + b * u + c * v)
+            } } }
+            t += 3
+        }
+        return out
+    }
+
     /// Points on the surface of a worn piece (rest space), dense enough (about 2 cm) for a clearance test.
     static func surfacePoints(_ p: WearPrepared) -> [SIMD3<Float>] {
         var out: [SIMD3<Float>] = p.rest
@@ -303,10 +323,12 @@ nonisolated enum TeddyFit {
         }
         // the pom: any worn piece with a back surface point within the pom's reach (centre + radius + a margin) tucks it
         let (pp, pn) = TeddyMesh.pomSpot()
-        let pc = pp + pn * (TeddyMesh.pomEmbed * TeddyMesh.pomRadius), reach = TeddyMesh.pomRadius + 0.03
-        for (look, piece) in backLooks {
-            _ = look
-            if surfacePoints(piece).contains(where: { simd_distance_squared($0, pc) < reach * reach }) { r.pomHidden = true; break }
+        // neck-fit-r1: a piece tucks the pom only where it really COVERS it: a drawn point inside the pom's own sphere. It is judged where the piece is DRAWN (a levelled loop - a bandana's string, a scarf's wrap -
+        // is lifted to its tilted height, `lvY0`), not where it was authored: the authored bandana band is 3 cm from the pom's centre, the drawn one 15 cm (above it). The old reach (+ 3 cm, authored points) hid the
+        // pom under every scarf, bandana and medal ribbon.
+        let pc = pp + pn * (TeddyMesh.pomEmbed * TeddyMesh.pomRadius), reach = TeddyMesh.pomRadius
+        for (_, piece) in backLooks {
+            if drawnSurfacePoints(piece).contains(where: { simd_distance_squared($0, pc) < reach * reach }) { r.pomHidden = true; break }
         }
         lock.lock(); cache[key] = r; lock.unlock()
         return r
