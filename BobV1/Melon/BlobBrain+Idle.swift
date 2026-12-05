@@ -467,9 +467,6 @@ extension BlobBrain {
             else if kind == .legSpin { mine = true; mouthOpen = 0; flourishEnd(skinner); return }
         default: mine = false
         }
-        if mine, MoveCrowd.travelOn, social == nil, kind == .run || kind == .zoomies || (kind == .slide && idleState.phase == 0) || kind == .scoot, case .walk = script, stuckT > MoveCrowd.travelStallEnd {          // (travel-goals-r1: a travel move that has lost its path ends at once into the normal idle pick; it never stands in its run pose waiting for the stuck rule)
-            MoveCrowd.travelAborts.append((MoveLog.shared.now, steerID, kind.rawValue)); abortScript(sim, skinner); idleReset(skinner); return
-        }
         if !mine { idleReset(skinner); return }
         if kind == .trot { trotCheck(skinner); if idleState.kind == nil { return } }
         // woken (a tap / the selection / a request) before he lay down: the walk to bed or the yawn just ends (nothing else read `yielding` for stages 0 / 1: he used to lie down anyway)
