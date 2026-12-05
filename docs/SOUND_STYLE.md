@@ -59,7 +59,7 @@ The owner's approved "take 2" review set (`~/BobV1_sounds/2026-12-04-sigmoves-ta
 |---|---|---|---|
 | Bob | Blue flash | sigmove_blue_blue_flash | 0.35 |
 | Pip | Tail wag | sigmove_lemondrop_tail_wag | 0.20 |
-| Moss | Antenna shake | sigmove_matcha_antenna_shake | 0.65 |
+| Moss | Antenna shake | sigmove_matcha_antenna_shake | 0.55 |
 | Moss | Hover | sigmove_matcha_hover | 0.38 |
 | Lavender | Flutter hop | sigmove_taro_flutter_hop | 0.35 |
 | Teddy | Roar | sigmove_teddy_roar | 0.75 |
@@ -69,7 +69,7 @@ The owner's approved "take 2" review set (`~/BobV1_sounds/2026-12-04-sigmoves-ta
 | Berry | Berry bloom | sigmove_berry_berry_bloom | 0.20 |
 | Marble | Ribbon swirl | sigmove_marble_ribbon_swirl | 0.40 |
 | Goldie | Golden gleam | sigmove_goldie_golden_gleam | 1.05 |
-| Silver | Mirror shine | sigmove_silver_mirror_shine | 0.95 |
+| Silver | Mirror shine | sigmove_silver_mirror_shine | 1.25 |
 | Opal | Rainbow glow | sigmove_opal_rainbow_glow | 0.10 |
 | Moomoo | Patchy jiggle | sigmove_moomoo_patchy_jiggle | 0.00 |
 | Cocoa | Cosy snuggle | sigmove_cocoa_cosy_snuggle | 0.50 |
@@ -77,7 +77,7 @@ The owner's approved "take 2" review set (`~/BobV1_sounds/2026-12-04-sigmoves-ta
 | Sunset | Sunset glow | sigmove_sunset_sunset_glow | 1.10 |
 | Ruby | Ruby glow | sigmove_ruby_ruby_glow | 0.55 |
 | Stargazer | Moonlit sway | sigmove_stargazer_moonlit_sway | 0.45 |
-| Sugar Cloud | Candy swirl | sigmove_sugarcloud_candy_swirl | 0.25 |
+| Sugar Cloud | Candy swirl | sigmove_sugarcloud_candy_swirl | 0.35 |
 | Ocean | Tide sway | sigmove_ocean_tide_sway | 0.40 |
 | Fizzy Pop | Fizzy bounce | sigmove_fizzy_fizzy_bounce | 0.10 |
 | Lagoon | Lagoon glow | sigmove_lagoon_lagoon_glow | 0.20 |
@@ -85,5 +85,7 @@ The owner's approved "take 2" review set (`~/BobV1_sounds/2026-12-04-sigmoves-ta
 | Sapphire | Sapphire glow | sigmove_sapphire_sapphire_glow | 1.75 |
 | Daydream | Daydream glow | sigmove_daydream_daydream_glow | 0.50 |
 | Penny | Penny shine | sigmove_penny_penny_shine | 0.80 |
+
+The start times come from the review recordings' beat sheets against each move's own timeline in code; those recordings are 4 s windows (some begin mid-move, some hold two taps), so the starts are good to about +-0.2 s, least certain for Opal, Rosie, Lagoon, Clover, Berry, Lemon Drop, Sunset and Taro.
 
 A new species needs a clip for its signature move (`SigMoveSoundTests.testEverySpeciesHasAClipForItsSignatureMove` fails otherwise). No giggle, laugh or sneeze sounds.
