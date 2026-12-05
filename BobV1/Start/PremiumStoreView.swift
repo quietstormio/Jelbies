@@ -141,11 +141,14 @@ struct PremiumStoreView: View {
                 }
                 .transition(.opacity)
             }
-            .overlay(alignment: .top) {          // the front scrolls under a soft plum cap, so nothing ever runs under the status bar or the close button
+            .overlay(alignment: .top) {          // the front scrolls under a solid plum band, so nothing ever runs under the status bar or the close button
                 if pack == nil {
                     ZStack(alignment: .topTrailing) {
-                        LinearGradient(stops: [.init(color: Color(hex: 0x2B0F47), location: 0), .init(color: Color(hex: 0x2B0F47), location: 0.7), .init(color: Color(hex: 0x2B0F47).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: inset.top + 52).allowsHitTesting(false)
+                        VStack(spacing: 0) {          // a solid band in the page's own plum, as tall as the button row (nothing readable passes under the X), then a short fade
+                            Rectangle().fill(Lux.plum).frame(height: inset.top + 52)
+                            LinearGradient(colors: [Lux.plum, Lux.plum.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                        }
+                        .allowsHitTesting(false)
                         closeButton
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
