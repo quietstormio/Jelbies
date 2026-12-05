@@ -155,7 +155,7 @@ struct PremiumStoreView: View {
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
             camera.reduceMotion = reduce
-            PackCamera.startZoom = PackStageGeometry.zoom(for: pack)
+            PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer)
             camera.engage()
             #if targetEnvironment(simulator)
             if UserDefaults.standard.string(forKey: "PackCaptureBar") == "owned" { PackAccess.set(Set(Packs.allProductIDs), fromStoreKit: false) }
@@ -170,8 +170,8 @@ struct PremiumStoreView: View {
             if p == .background { camera.release(); JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer]; camera.engage() }
         }
         .onChange(of: shown) { _, _ in refreshDress() }
-        .onChange(of: who) { _, _ in model = nil; camera.release(); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
-        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack); camera.engage() }
+        .onChange(of: who) { _, _ in model = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
+        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer); camera.engage() }
         .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
         .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("premium-store").allowsHitTesting(false) }          // (a marker: an identifier on the whole page would replace every button's own)
         #if targetEnvironment(simulator)
@@ -246,7 +246,7 @@ struct PremiumStoreView: View {
         let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u
         func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
         func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
-        let feetY = Y(322), S = PackStageGeometry.frame * u, feetF = PackStageGeometry.feetFraction(zoom: PackStageGeometry.zoom(for: pack))
+        let feetY = Y(322), S = PackStageGeometry.frame * u, feetF = PackStageGeometry.feetFraction(zoom: PackStageGeometry.zoom(for: pack, wearer: wearer))
         return ZStack(alignment: .topLeading) {
             Circle().fill(RadialGradient(stops: [.init(color: Lux.gold.opacity(0.26), location: 0), .init(color: Lux.gold.opacity(0.07), location: 0.66), .init(color: Lux.gold.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: 162 * u))
                 .frame(width: 320 * u, height: 320 * u).offset(x: X(35), y: Y(60) + 0.05 * 320 * u)
@@ -318,9 +318,9 @@ struct PremiumStoreView: View {
                 .frame(maxWidth: .infinity)
             })
         }
-        // The stage takes what is left: never less than 220, and never so little that the tallest head piece would reach the top row (the mockup's headroom). When even that
+        // The stage takes what is left, never less than 220 (a tall head piece or antenna is handled by a wider camera: PackStageGeometry.zoom). When that
         // does not leave room for the info and the tiles (small phones, big text), the part between the stage and the bar scrolls and the stage keeps its minimum.
-        let hsMin = max(220, (inset.top + 55) / 0.245)
+        let hsMin: CGFloat = 220
         let stageView = GeometryReader { g in
             stage(width: g.size.width, height: g.size.height, u: max(0.55, min(g.size.height / 412, g.size.width / 390)), interactive: true, label: name)
                 .overlay(alignment: .top) {
@@ -728,8 +728,11 @@ private struct PackDust: View {
 /// Where the 3D Jelmiko sits in its square frame (calibrated on captures): the frame's side in mockup points, and where the feet stand in it.
 enum PackStageGeometry {
     static let frame: CGFloat = 420
-    /// The camera's start zoom: the mockup's size, a little smaller for a pack with a tall head piece (the heart boppers) so it clears the top row.
-    static func zoom(for p: Pack?) -> Float { p?.clothing.contains(.heartBoppers) == true ? 2.0 : 1.65 }
+    /// The camera's start zoom: the mockup's size, further back for a Jelmiko with antennae (Matcha) and for a pack with a tall head piece (the heart boppers) so nothing reaches the top row.
+    static func zoom(for p: Pack?, wearer: Int) -> Float {
+        let tall = p?.clothing.contains(.heartBoppers) == true, antennae = JellyRoster.species(wearer) == 2
+        return tall && antennae ? 2.2 : (tall ? 2.0 : (antennae ? 1.85 : 1.65))
+    }
     /// At a zoom the feet stand at this fraction of the frame's height (the camera looks at the Jelmiko's middle, so the feet's distance below it shrinks with the zoom).
     static func feetFraction(zoom: Float) -> CGFloat { 0.5 + 0.3835 / CGFloat(zoom) }
 }
