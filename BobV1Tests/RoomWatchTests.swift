@@ -21,6 +21,7 @@ final class RoomWatchTests: XCTestCase {
         BlobBrain.pickBudgetSeconds = BlobBrain.defaultPickBudgetSeconds
         DecorField.shared.clear(); HopscotchLine.shared.prune(keeping: [])
         GameCamera.endPark(count: 3); _ = GameCamera.camera(aspect: 440.0 / 956.0)
+        GameCamera.homeRailCutouts = false
         GameCamera.configureRoom(count: 1); GameCamera.clearRoam(); RoomLayout.apply(RoomCatalog.home)
     }
 
@@ -41,6 +42,7 @@ final class RoomWatchTests: XCTestCase {
         var frames = 0, planted = 0, slipFrames = 0, slipMax: Float = 0, sinkMin: Float = 9, maxLift: Float = 0, airFrames = 0, bothUpT: Float = 0, bothUpMax: Float = 0
         var engaged = false, frozenT: Float = 0, frozenMax: Float = 0, firstContact: Float?, contactGaps: [Float] = [], facing: Float?, gapMin: Float = 9
         var gapAtContact: Float?
+        var slotInfo = "-", ucInfo = "-", endPhase = -1, endT: Float = 0, endPhaseT: Float = 0, rounds = 0, crew = 0, minWall: Float = 9
         init(rig: Int, scope: String, kind: String, t0: Float, sid: Int, closeOK: Bool) { self.rig = rig; self.scope = scope; self.kind = kind; self.t0 = t0; self.sid = sid; self.closeOK = closeOK }
     }
     final class T {
@@ -56,8 +58,10 @@ final class RoomWatchTests: XCTestCase {
         var evIdx = 0; var lastEnd = "?"; var lastEndT: Float = -9
         var starts: [(t: Float, kind: String)] = []
         var epEndedAt: Float = -9
+        var ring: [Snap] = []; var lastLabel = ""; var labelSince: Float = 0; var hadSocial = false; var lastSocialEnd: Float = -99
     }
-    struct Over { var t0: Float; var depth: Float; var intended: Bool; var tag: String; var x: Float; var z: Float }
+    struct Over { var t0: Float; var depth: Float; var intended: Bool; var tag: String; var x: Float; var z: Float; var ctxA = "", ctxB = "", lift: [Float] = [0, 0], startDist: Float = 0, startGap: Float = 0 }
+    struct Snap { var t: Float; var pos: SIMD2<Float>; var yaw: Float; var speed: Float; var cat: Int; var label: String; var lift: Float }
     final class Meet {
         let t0: Float, mode: String, p0: [SIMD2<Float>]
         var minGap: Float = 9, push = 0, hard = 0, speed0: [Float], minSpeed: [Float], dev: [Float] = [0, 0], dir0: [SIMD2<Float>], onset: Float = -1, quiet = 0
@@ -76,7 +80,16 @@ final class RoomWatchTests: XCTestCase {
         let watching = (env["RW_WATCHING"] ?? "1") == "1"
         let speciesIDs = [0, 1, 3]
         try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
-        let tagName = "c\(n)_s\(seed)"
+        let defaultBudget = env["RW_BUDGET"] == "1", rails = env["RW_RAILS"] == "1", sleepOn = env["RW_SLEEP"] == "1"
+        let moodName = env["RW_MOOD"] ?? "happy"
+        let musicOn = env["RW_MUSIC"] == "1"
+        let forceKind = env["RW_FORCE"].flatMap { SocialKind(rawValue: $0) }
+        var forceAt = Float(env["RW_FORCE_AT"].flatMap { Float($0) } ?? 4)
+        var forced = false, forceTries = 0
+        let mood: IdleMood = moodName == "grumpy" ? .grumpy : (moodName == "okay" ? .okay : .happy)
+        let tagName = "c\(n)_s\(seed)" + (env["RW_TAG"].map { "_" + $0 } ?? "")
+        if defaultBudget { BlobBrain.pickBudgetSeconds = BlobBrain.defaultPickBudgetSeconds }
+        GameCamera.homeRailCutouts = rails
 
         GameCamera.configureRoom(count: n, option: .A, wide: 2); _ = GameCamera.camera(aspect: 440 / 956)
         _ = GameCamera.refreshRoam(aspect: 440 / 956)
@@ -90,8 +103,8 @@ final class RoomWatchTests: XCTestCase {
             let sp = speciesIDs[i]
             b.species = JellyRoster.species(sp); b.feature = JellyRoster.feature(sp)
             r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = b.feature == .spines; b.skinnerRef = r.skinner
-            b.sleepEnabled = false; b.anticsEnabled = true; b.watching = watching; b.homeRoom = true
-            b.idleMood = .happy; b.idleNight = 0; b.idleDeepNight = 0; b.idleMorning = 0
+            b.sleepEnabled = sleepOn; b.anticsEnabled = true; b.watching = watching; b.homeRoom = true; b.musicPlaying = musicOn
+            b.idleMood = mood; b.idleNight = 0; b.idleDeepNight = 0; b.idleMorning = 0
             b.socialBook.cooldown = 6 + Float(i) * 3; b.idleState.cooldown = 8 + Float(i) * 2; b.restTimer = 0.5 + Float(i)
             r.sim.arenaCenter = GameCamera.arenaCenter; r.sim.arenaRadius = GameCamera.arenaRadius
         }
@@ -122,6 +135,29 @@ final class RoomWatchTests: XCTestCase {
         var minuteRows: [String] = []
         func ev(_ t: Float, _ kind: String, _ ids: String, _ p: SIMD2<Float>, _ v: Float, _ thr: Float, _ note: String) { events.append("\(tagName)\t\(f(t, 2))\t\(kind)\t\(ids)\t\(f(p.x))\t\(f(p.y))\t\(f(v, 3))\t\(f(v / thr, 2))\t\(note)") }
         func actName(_ b: BlobBrain) -> String { "\(b.activity)" }
+        func snapAgo(_ i: Int, _ sec: Float) -> Snap? { let r = tr[i].ring; let k = r.count - 1 - Int(sec * 60); return k >= 0 ? r[k] : nil }
+        func stillSecs(_ i: Int) -> Float { var c = 0; for q in tr[i].ring.reversed() { if q.speed < 0.1 { c += 1 } else { break } }; return Float(c) / 60 }
+        func ctxFor(_ i: Int, _ j: Int, _ t: Float) -> String {
+            let b = lab.rigs[i].brain, s = tr[i], o = lab.rigs[j].brain
+            var kv: [String] = []
+            guard let now = s.ring.last else { return "none" }
+            kv.append("label=\(now.label)"); kv.append("cat=\(now.cat)"); kv.append("speed=\(f(now.speed))"); kv.append("yaw=\(f(now.yaw * 180 / .pi, 0))")
+            if let a = snapAgo(i, 0.1) { let v = (now.pos - a.pos) / 0.1; kv.append("vhead=\(simd_length(v) > 0.3 ? f(atan2f(v.x, v.y) * 180 / .pi, 0) : "nan")") }
+            kv.append("stillS=\(f(stillSecs(i)))"); kv.append("labelAge=\(f(t - s.labelSince))")
+            if let a = snapAgo(i, 2) { kv.append("label2=\(a.label)"); kv.append("speed2=\(f(a.speed))") }
+            if let a = snapAgo(i, 1) { kv.append("label1=\(a.label)"); kv.append("speed1=\(f(a.speed))") }
+            kv.append("lift=\(f(now.lift * 100, 1))")
+            kv.append("inClose=\(b.inCloseSocial ? 1 : 0)"); kv.append("closePending=\(b.socialBook.closePending ? 1 : 0)"); kv.append("pass=\(b.socialBook.passThrough ? 1 : 0)")
+            kv.append("partner=\(b.contactPartnerIDs().contains(o.steerID) ? 1 : 0)")
+            kv.append("sameSess=\(b.social != nil && b.social === o.social ? (b.social!.kind.rawValue + "/ph" + String(b.social!.phase)) : "0")")
+            kv.append("sinceSocial=\(f(t - s.lastSocialEnd, 1))")
+            if let l = MoveLog.shared.lookSeen[b.steerID] { kv.append("look=\(l.peer == o.steerID ? "other" : "p\(l.peer)"),lead\(f(MoveLog.shared.now - l.first, 2)),d0\(f(l.dist0 * 100, 0)),age\(f(MoveLog.shared.now - l.last, 2))") } else { kv.append("look=none") }
+            let pk = MoveLog.shared.noteLog.suffix(40).filter { $0.who == b.steerID && $0.kind == .push && $0.t >= MoveLog.shared.now - 2 }.count
+            if case .walk(let g, _) = b.script { kv.append("goalD=\(f(simd_distance(b.position, g) * 100, 0))"); kv.append("goalOther=\(f(simd_distance(g, o.position) * 100, 0))") }
+            if case .walk = o.script { if case .walk(let g2, _) = o.script { kv.append("hisGoalD=\(f(simd_distance(o.position, g2) * 100, 0))"); kv.append("hisGoalMe=\(f(simd_distance(g2, b.position) * 100, 0))") } }
+            kv.append("push2s=\(pk)"); kv.append("wallCm=\(f(wallClear(now.pos, 0) * 100, 0))")
+            return kv.joined(separator: ";")
+        }
 
         var overState: [Int: Over] = [:], nearState: [Int: (t0: Float, minG: Float)] = [:], meetState: [Int: Meet] = [:]
         var bunchedTicks = 0, totalTicks = 0, rugTicks = [Int](repeating: 0, count: 4), bodyTicks = 0
@@ -129,6 +165,7 @@ final class RoomWatchTests: XCTestCase {
         var sideTicks = [[Int]](repeating: [0, 0, 0, 0], count: n)          // front, back, left, right halves of the floor
         var prevN = [Int](repeating: 0, count: 6)
         var pushT: Float = -9; var pushAt = 0
+        var overCtx: [String] = []
 
         MoveLog.shared.reset(); MoveLog.shared.tag = "roomwatch \(tagName)"; MoveLog.writeFile = false; MoveLog.on = true
         let dt: Float = 1.0 / 60
@@ -154,6 +191,7 @@ final class RoomWatchTests: XCTestCase {
             row += [f(med * 100, 1), f(e.gapMin * 100, 1)]
             row.append(e.facing.map { f($0, 0) } ?? "nan")
             row.append(f(e.frozenMax))
+            row += [e.ucInfo, String(e.endPhase), f(e.endT, 1), f(e.endPhaseT, 1), String(e.rounds), String(e.crew), f(e.minWall * 100, 0), e.slotInfo]
             emotes.append(row.joined(separator: "\t"))
             if e.frozenMax > 1.5 { ev(e.t0 + e.dur, "frozen-wait", "\(i)", lab.rigs[i].brain.position, e.frozenMax, 1.5, "\(e.kind) \(e.scope)") }
             if e.unT > 0 && e.unDepth > 0.005 { ev(e.t0, "emote-contact", "\(i)", lab.rigs[i].brain.position, e.unDepth * 100, 3, "\(e.kind) \(e.scope) with \(e.unWho.sorted()) \(f(e.unT))s") }
@@ -167,6 +205,14 @@ final class RoomWatchTests: XCTestCase {
             prevN = nowN
             if dPush > 0 { pushT = t; pushAt += dPush }
             if dPinned > 0 { ev(t, "pinned-walk", "?", SIMD2<Float>(0, 0), Float(dPinned), 1, "stuck / timeout rule (MoveLog.note(.pinned)); body not attributed") }
+            if let fk = forceKind, !forced, t >= forceAt {          // (the real app's `-ContactDemo <kind>`: the cast leaves autonomy, rig 0 starts the group with the others)
+                forceTries += 1
+                for r in lab.rigs { r.brain.autonomy = false; r.brain.idleForced = true; r.brain.abortScript(r.sim, r.skinner); r.brain.pending = nil; r.brain.idleReset(r.skinner) }          // (the cast leaves whatever it was doing, as the demo does)
+                let a = lab.rigs[0]
+                let ok = a.brain.socialStartGroup(fk, with: lab.rigs.dropFirst().map { $0.brain }, a.sim)
+                if ok || forceTries >= 20 { forced = true; ev(t, "forced-start", "0", a.brain.position, ok ? 1 : 0, 1, "\(fk.rawValue) started=\(ok) after \(forceTries) tries") }
+                forceAt = t + 0.5
+            }
             // 1. per body
             var cats = [Int](repeating: 9, count: n)
             for i in 0..<n {
@@ -279,6 +325,8 @@ final class RoomWatchTests: XCTestCase {
                     do { s.starts.append((t, scope == "pair" || scope == "group" ? "social:\(kindName)" : "\(scope):\(kindName)")) }
                 }
                 if let e = s.ep {
+                    e.minWall = min(e.minWall, wc)
+                    if let sn = b.social { e.endPhase = sn.phase; e.endT = sn.t; e.endPhaseT = sn.phaseT; e.rounds = sn.round; e.crew = sn.crewIDs.count; if sn.kind.isGroup { e.slotInfo = "slotD=\(f(simd_distance(b.position, b.slot(sn)) * 100, 0)) hop=\(b.socialBook.hopStarted ? 1 : 0) fx=\(b.fxFree ? 1 : 0) script=\(b.isWalkScript ? "walk" : "none") act=\(b.activity) pass=\(b.socialBook.passThrough ? 1 : 0) wait=\(f(sn.phaseT))" } }
                     e.dur += dt; e.frames += 1; e.path += dpos; e.maxSpeed = max(e.maxSpeed, speed); e.maxDisp = max(e.maxDisp, simd_distance(p, e.start))
                     if let sn = b.social {
                         // partner gaps
@@ -306,7 +354,16 @@ final class RoomWatchTests: XCTestCase {
                         if same && b.social!.closeOK { continue }
                         if b.isPerched || o.isPerched { continue }
                         let g = gap(i, j)
-                        if g < 0 { e.unT += dt; e.unDepth = max(e.unDepth, -g); e.unWho.insert(j) }
+                        if g < 0 {
+                            if e.unT == 0 {
+                                var info: [String] = ["other=\(j)", "epAge=\(f(t - e.t0))", "gapStartCm=\(f(e.clearBody * 100, 0))", "me=\(s.ring.last?.label ?? "-")", "him=\(tr[j].ring.last?.label ?? "-")"]
+                                info.append("spdMe=\(f(speed))"); info.append("spdHim=\(f(tr[j].speed))")
+                                if let a = snapAgo(i, 1), let c = snapAgo(j, 1) { info.append("spdMe1=\(f(a.speed))"); info.append("spdHim1=\(f(c.speed))"); info.append("movedMe1=\(f(simd_distance(a.pos, root) * 100, 0))"); info.append("movedHim1=\(f(simd_distance(c.pos, lab.rigs[j].root) * 100, 0))") }
+                                info.append("himStill=\(f(stillSecs(j)))")
+                                e.ucInfo = info.joined(separator: ";")
+                            }
+                            e.unT += dt; e.unDepth = max(e.unDepth, -g); e.unWho.insert(j)
+                        }
                     }
                 }
                 // feet (stance foot slip, floating, sinking), every tick, on the DRAWN feet
@@ -328,6 +385,14 @@ final class RoomWatchTests: XCTestCase {
                 if let e = s.ep {
                     if gaps[0] > 0.03 && gaps[1] > 0.03 { e.airFrames += 1; e.bothUpT += dt; e.bothUpMax = max(e.bothUpMax, e.bothUpT) } else { e.bothUpT = 0 }
                 }
+                var label = "idle:\(b.activity)"
+                if let sn = b.social { label = "social:\(sn.kind.rawValue)/ph\(sn.phase)" }
+                else if let k2 = kidle, k2 != .wander { label = (BlobBrain.travelKinds.contains(k2) ? "travel:" : "solo:") + k2.rawValue + (b.isWalkScript ? "+walk" : "") }
+                else if walkingAct && isWS { label = cat == 1 ? "walk->task" : (cat == 8 ? "walk-waiting" : "walk") }
+                if label != s.lastLabel { s.lastLabel = label; s.labelSince = t }
+                if b.social != nil { s.hadSocial = true } else if s.hadSocial { s.hadSocial = false; s.lastSocialEnd = t }
+                s.ring.append(Snap(t: t, pos: root, yaw: yaw, speed: speed, cat: cat, label: label, lift: min(gaps[0], gaps[1])))
+                if s.ring.count > 140 { s.ring.removeFirst() }
             }
             // 4. pairs
             var allClose = n >= 2
@@ -340,11 +405,19 @@ final class RoomWatchTests: XCTestCase {
                 let perched = bi.isPerched || bj.isPerched
                 let mid = (bi.position + bj.position) / 2
                 if g < 0 && !perched {
-                    if overState[key] == nil { overState[key] = Over(t0: t, depth: -g, intended: intended, tag: same ? "same-session:\(bi.social!.kind.rawValue)" : "\(cats[i])/\(cats[j])", x: mid.x, z: mid.y) }
-                    else { overState[key]!.depth = max(overState[key]!.depth, -g) }
+                    if overState[key] == nil {
+                        var ov = Over(t0: t, depth: -g, intended: intended, tag: same ? "same-session:\(bi.social!.kind.rawValue)" : "\(cats[i])/\(cats[j])", x: mid.x, z: mid.y)
+                        ov.ctxA = ctxFor(i, j, t); ov.ctxB = ctxFor(j, i, t); ov.startDist = simd_distance(lab.rigs[i].root, lab.rigs[j].root); ov.startGap = g
+                        overState[key] = ov
+                    } else { overState[key]!.depth = max(overState[key]!.depth, -g) }
+                    if let a = tr[i].ring.last, let c = tr[j].ring.last { overState[key]!.lift[0] = max(overState[key]!.lift[0], a.lift); overState[key]!.lift[1] = max(overState[key]!.lift[1], c.lift) }
                 } else if g > 0.01, let o = overState[key] {
                     overState[key] = nil
                     overs.append("\(tagName)\t\(i)-\(j)\t\(f(o.t0))\t\(f(t - o.t0))\t\(f(o.depth * 100, 1))\t\(o.intended ? 1 : 0)\t\(o.tag)")
+                    let pushes = MoveLog.shared.noteLog.filter { $0.kind == .push && ($0.who == i || $0.who == j) && $0.t >= o.t0 - 2.1 && $0.t <= t }.map { "\($0.who)@\(f($0.t - o.t0, 2))" }.joined(separator: ",")
+                    var orow: [String] = [tagName, "\(i)-\(j)", f(o.t0), f(t - o.t0), f(o.depth * 100, 1), o.intended ? "1" : "0", o.tag, f(o.x), f(o.z), f(o.startDist * 100, 0), f(o.startGap * 100, 1)]
+                    orow += [f(o.lift[0] * 100, 1), f(o.lift[1] * 100, 1), pushes.isEmpty ? "-" : pushes, o.ctxA, o.ctxB]
+                    overCtx.append(orow.joined(separator: "\t"))
                     if !o.intended { ev(o.t0, "overlap", "\(i)-\(j)", SIMD2(o.x, o.z), o.depth * 100, 3, "\(f(t - o.t0, 2)) s, \(o.tag) (activity classes)") }
                 }
                 // near misses: both walking, gap in 0...5 cm
@@ -403,16 +476,21 @@ final class RoomWatchTests: XCTestCase {
         // 6. write
         func w(_ name: String, _ header: String, _ rows: [String]) throws { try ([header] + rows).joined(separator: "\n").write(toFile: "\(out)/\(tagName)_\(name).tsv", atomically: true, encoding: .utf8) }
         try w("walks", "tag\trig\tt0\tdur\tpath\tstraight\tgoalDist\tturnDegPerS\thard\tbackS\tsideS\thesMax\tendDist\tarrived\ttimedOut\tendWhy  (rows with SLIDE: tag rig SLIDE t0 cm)", walks)
-        try w("emotes", "tag\trig\tsid\tscope\tkind\tt0\tdur\tend\tcloseOK\tpartners\tclearBodyCm\tclearWallCm\tclearFurnCm\tunT\tunDepthCm\tunWho\tpath\tmaxSpeed\tmaxDisp\tframes\tplanted\tslipFrames\tslipMax\tsinkMinCm\tliftMaxCm\tairFrames\tbothUpMax\tfirstContact\tgapAtContactCm\tgapMedCm\tgapMinCm\tfacingDeg\tfrozenMax", emotes)
+        try w("emotes", "tag\trig\tsid\tscope\tkind\tt0\tdur\tend\tcloseOK\tpartners\tclearBodyCm\tclearWallCm\tclearFurnCm\tunT\tunDepthCm\tunWho\tpath\tmaxSpeed\tmaxDisp\tframes\tplanted\tslipFrames\tslipMax\tsinkMinCm\tliftMaxCm\tairFrames\tbothUpMax\tfirstContact\tgapAtContactCm\tgapMedCm\tgapMinCm\tfacingDeg\tfrozenMax\tucInfo\tendPhase\tendT\tendPhaseT\trounds\tcrew\tminWallCm\tslotInfo", emotes)
         try w("events", "tag\tt\tkind\tids\tx\tz\tvalue\tsev\tnote", events)
         try w("overlaps", "tag\tpair\tt0\tdur\tdepthCm\tintended\ttag2", overs)
         try w("meets", "tag\tpair\tt0\tmode\tminGapCm\tpush\thard\tspeed0a\tminSpeedA\tspeed0b\tminSpeedB\tdevACm\tdevBCm\tveerOnsetGapCm\tdur", meets)
+        try w("overctx", "tag\tpair\tt0\tdur\tdepthCm\tintended\ttag2\tx\tz\tcentreDistCm\tgapStartCm\tliftMaxA\tliftMaxB\tpushes(who@sec rel start)\tctxA\tctxB", overCtx)
+        try w("frozen", "tag\tt\tid\tkind\tsecs", MoveLog.shared.frozenLog.map { "\(tagName)\t\(f($0.t, 2))\t\($0.id)\t\($0.kind)\t\(f($0.secs, 1))" })
+        try w("sessions", "tag\tgameT kind how phase phaseT t round crew", MoveLog.shared.sessionLog.map { "\(tagName)\t\($0)" })
         try w("sec", "tag\tt\t(x z cat kind speed) per rig", secs)
         let mt = MoveLog.shared.total
         var sum: [String] = []
         sum.append("tag \(tagName) seconds \(seconds) n \(n) watching \(watching) wall \(Int(Date().timeIntervalSince(wallStart))) s gapNilFallbacks \(gapNil)")
         sum.append("movelog counts per name: " + zip(MoveLog.names, mt.n).map { "\($0)=\($1)" }.joined(separator: " ") + " bump(standing/one walking/both walking)=\(mt.bump) gameSec \(mt.gameSec)")
         sum.append("movelog summary: " + MoveLog.shared.summary)
+        sum.append("floor \(MoveLog.floorText)")
+        sum.append("walkSec \(mt.walkSec) walkN \(mt.walkN) picks \(lab.rigs.map { "\($0.brain.pickCount)/\($0.brain.pickTimeoutCount)" }) music \(musicOn) flags budgetDefault \(defaultBudget) rails \(rails) mood \(moodName) sleep \(sleepOn)")
         sum.append("pushEpisodeTicks \(pushAt) bunched(all pairs skin gap < 60 cm) ticks \(bunchedTicks) of \(totalTicks)")
         sum.append("cells (rig: 9 cells back-left .. front-right in ticks): " + cellTicks.enumerated().map { "r\($0.offset) \($0.element)" }.joined(separator: " | "))
         sum.append("floor halves per rig [front, back, left, right] ticks: \(sideTicks) ; ticks on the rug \(rugTicks[0]) of \(bodyTicks)")

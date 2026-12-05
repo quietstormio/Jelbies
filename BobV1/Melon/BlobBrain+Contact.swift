@@ -93,6 +93,7 @@ extension BlobBrain {
             if hit == nil || tc < hit!.tc { hit = Hit(tc: tc, pos: p.pos, vel: moving ? vel : .zero, id: p.id, walking: moving, dmin: dmin) }
         }
         guard let h = hit else { yieldT = max(0, yieldT - runDt); return .clear }
+        if MoveLog.on { MoveLog.noteLook(steerID, h.id, simd_distance(root, h.pos)) }          // (room-watch-r1: the log remembers when this walker's look-ahead first saw whom)
         let speed = simd_length(h.vel)
         var share: Float = 1.0          // how much of the gap I swing out by
         var behind: Float?          // (T2: the side that takes me behind a crossing walker I give way to)

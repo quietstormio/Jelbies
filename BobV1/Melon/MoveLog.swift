@@ -89,6 +89,7 @@ final class MoveLog {
         var hist: [SIMD2<Float>] = []
         var sideT: Float = 0, backT: Float = 0, sideDone = false, backDone = false, hardCool: Float = 0
         var overlapping: Set<Int> = []
+        var edgeCool: Float = 0, frozenT: Float = 0, frozenKind = "", mood = "", ovl: [Int: (t0: Float, depth: Float)] = [:]
         var prevP = SIMD2<Float>.zero, speed: Float = 0, slowT: Float = 0, cat = -1, catT: Float = 0, touching: Set<Int> = []
         var napping = false, inPlace = false, emoting = false, lastGoal: SIMD2<Float>?, walkStart = SIMD2<Float>.zero, walkT: Float = 0, lastP = SIMD2<Float>.zero
     }
@@ -105,15 +106,43 @@ final class MoveLog {
         if v { shared.reset(); shared.line("start \(RoomTraffic.switchesText)") }
     }
 
-    func reset() { total = Totals(); window = Totals(); bodies = [:]; actBody = [:]; cellBody = [:]; sess = [:]; chains = [:]; lastVisit3 = [Float](repeating: 0, count: 9); lastVisit6 = [Float](repeating: 0, count: 36); maskKey = ""; clock = 0; lastFlush = 0; minute = 0; windowWall = CACurrentMediaTime() }
+    func reset() { floorLogged = false; sessionLog = []; frozenLog = []; noteLog = []; lookSeen = [:]; total = Totals(); window = Totals(); bodies = [:]; actBody = [:]; cellBody = [:]; sess = [:]; chains = [:]; lastVisit3 = [Float](repeating: 0, count: 9); lastVisit6 = [Float](repeating: 0, count: 36); maskKey = ""; clock = 0; lastFlush = 0; minute = 0; windowWall = CACurrentMediaTime() }
 
     /// A counted moment from the walk code (a push, a pinned walk).
-    static func note(_ k: Kind, who: Int = -1, at: SIMD2<Float>? = nil) {
+    static func note(_ k: Kind, who: Int = -1, at: SIMD2<Float>? = nil, extra: String = "") {
         guard on else { return }; shared.total.n[k.rawValue] += 1; shared.window.n[k.rawValue] += 1
-        if eventLines { shared.line("ev \(names[k.rawValue]) wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) id \(who) at \(at.map { String(format: "%.2f %.2f", $0.x, $0.y) } ?? "-")") }
+        if k == .push || k == .pinned { shared.noteLog.append((shared.clock, k, who)) }
+        if eventLines { shared.line("ev \(names[k.rawValue]) wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) id \(who) at \(at.map { String(format: "%.2f %.2f", $0.x, $0.y) } ?? "-") \(extra)") }
     }
     /// room-watch-r1: one `ev` line per counted moment (wall epoch + game clock + body + place) so a screen recording can be cut around it. Off unless `-MoveLogEvents 1` with `-MoveLog 1`; the harness leaves it off.
     nonisolated(unsafe) static var eventLines = false
+    /// room-watch-r1 (measuring only): the last look-ahead hit of each walker: who, the game time the streak began, the centre distance then, the last time seen.
+    var lookSeen: [Int: (peer: Int, first: Float, dist0: Float, last: Float)] = [:]
+    var now: Float { clock }
+    var noteLog: [(t: Float, kind: Kind, who: Int)] = []
+    var floorLogged = false
+    /// The roaming floor the bodies see (measuring only): bounds, area, rows, the HUD-measured flag, the camera option.
+    static var floorText: String {
+        guard let f = GameCamera.roamFloor else { return "roamFloor nil" }
+        let b = f.bounds
+        return String(format: "roamFloor x %.2f..%.2f z %.2f..%.2f area %.2f rows %d aspect %.4f phoneMeasured %d homeRailCutouts %d crowd %@ traffic %@", b.min.x, b.max.x, b.min.y, b.max.y, f.area, f.zs.count, f.aspect, HUDLayout.phoneMeasured ? 1 : 0, GameCamera.homeRailCutouts ? 1 : 0, MoveCrowd.text, RoomTraffic.switchesText)
+    }
+    /// A session ended (logged once, by the initiator): kind, how, the phase and seconds it reached, the crew.
+    var sessionLog: [String] = []
+    static func sessionEnded(_ s: SocialSession, me: Int) {
+        guard on, me == s.idA else { return }
+        let how = s.end.map { "\($0)" } ?? "nil"
+        let t = "\(s.kind.rawValue) how \(how) phase \(s.phase) phaseT \(String(format: "%.1f", s.phaseT)) t \(String(format: "%.1f", s.t)) round \(s.round) crew \(s.crewIDs.count > 0 ? s.crewIDs.map(String.init).joined(separator: ",") : "\(s.idA),\(s.idB)")"
+        shared.sessionLog.append("\(String(format: "%.2f", shared.clock)) \(t)")
+        if eventLines { shared.line("ev session wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) \(t)") }
+    }
+    static func noteLook(_ me: Int, _ peer: Int, _ dist: Float) {
+        guard on else { return }
+        let c = shared.clock
+        if let o = shared.lookSeen[me], o.peer == peer, c - o.last < 0.4 { shared.lookSeen[me] = (peer, o.first, o.dist0, c) } else { shared.lookSeen[me] = (peer, c, dist, c) }
+    }
+    /// Pair / group sessions where a body stood still (< 0.05 u/s) in phase 0 (the walk-up / gather) for more than 1.5 s: (game time of the end, body, kind, seconds).
+    var frozenLog: [(t: Float, id: Int, kind: String, secs: Float)] = []
 
     private func cell(_ p: SIMD2<Float>) -> Int {
         var lo = SIMD2<Float>(-3, -3), hi = SIMD2<Float>(3, 3)
@@ -125,6 +154,7 @@ final class MoveLog {
     /// Once per brain tick (the end of `BlobBrain.tick`).
     func sample(_ b: BlobBrain, dt: Float) {
         guard b.enabled else { return }
+        if !floorLogged { floorLogged = true; line("floor \(Self.floorText)") }
         if b.held { total.act[8] += dt; window.act[8] += dt; actBody[b.steerID, default: [Float](repeating: 0, count: 11)][8] += dt; return }
         var s = bodies[b.steerID] ?? Body()
         s.clock += dt
@@ -167,15 +197,32 @@ final class MoveLog {
             s.hardCool -= dt
             if h.count >= 25, s.hardCool <= 0, simd_distance(p, g) > 0.5 {
                 let v1 = simd_distance(h[24], h[12]) / 0.2, v0 = simd_distance(h[12], h[0]) / 0.2
-                if v0 > 0.5, v1 < 0.3 * v0 { Self.note(.hard, who: b.steerID, at: p); s.hardCool = 0.5; let why = Self.hardCause(b, p: p, goal: g); total.hardWhy[why, default: 0] += 1; window.hardWhy[why, default: 0] += 1; if EmoteSpot.logOn { NSLog("[hardstop] t=%.1f id=%d x=%.2f z=%.2f cause=%@", b.variety.now, b.steerID, p.x, p.y, why) } }
+                if v0 > 0.5, v1 < 0.3 * v0 { let why = Self.hardCause(b, p: p, goal: g); Self.note(.hard, who: b.steerID, at: p, extra: "cause \(why) speed \(String(format: "%.2f", v0)) -> \(String(format: "%.2f", v1))"); s.hardCool = 0.5; total.hardWhy[why, default: 0] += 1; window.hardWhy[why, default: 0] += 1; if EmoteSpot.logOn { NSLog("[hardstop] t=%.1f id=%d x=%.2f z=%.2f cause=%@", b.variety.now, b.steerID, p.x, p.y, why) } }
             }
         } else { s.hist.removeAll(keepingCapacity: true); s.sideT = 0; s.backT = 0; s.sideDone = false; s.backDone = false }
+        s.mood = "\(b.idleMood)"
+        if let sn = b.social, sn.phase == 0, s.speed < 0.05 { s.frozenT += dt; s.frozenKind = sn.kind.rawValue }
+        else {
+            if s.frozenT > 1.5 { frozenLog.append((clock, b.steerID, s.frozenKind, s.frozenT)); if Self.eventLines { line("ev frozen wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", clock)) id \(b.steerID) at \(String(format: "%.2f %.2f", p.x, p.y)) kind \(s.frozenKind) secs \(String(format: "%.1f", s.frozenT))") }
+            }
+            s.frozenT = 0
+        }
+        if Self.eventLines, let rf = GameCamera.roamFloor {
+            let out = -min(rf.halfWidth(at: p.y) - abs(p.x), p.y - rf.minZ, rf.maxZ - p.y)
+            s.edgeCool -= dt
+            if out > 0.05, s.edgeCool <= 0 { s.edgeCool = 1.0; line("ev edge wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", clock)) id \(b.steerID) at \(String(format: "%.2f %.2f", p.x, p.y)) outsideCm \(String(format: "%.0f", out * 100)) state \(b.social?.kind.rawValue ?? b.idleState.kind?.rawValue ?? "walk")") }
+        }
         // overlaps: this body against the higher ids (each pair once)
         for o in b.socialOthers() where o !== b && o.steerID > b.steerID && o.enabled {
             if b.social != nil && b.social === o.social { s.overlapping.remove(o.steerID); continue }
             if b.isPerched || o.isPerched { s.overlapping.remove(o.steerID); continue }
             let g: Float = ContactField.gap(b.steerID, o.steerID, features: false) ?? (simd_distance(b.position, o.position) - 0.5 * b.peerGap)
-            if g < 0 { if s.overlapping.insert(o.steerID).inserted { Self.note(.overlap, who: b.steerID * 10 + o.steerID, at: (b.position + o.position) / 2) } } else { s.overlapping.remove(o.steerID) }
+            if g < 0 {
+                if s.overlapping.insert(o.steerID).inserted { Self.note(.overlap, who: b.steerID * 10 + o.steerID, at: (b.position + o.position) / 2); s.ovl[o.steerID] = (clock, -g) }
+                else if let q = s.ovl[o.steerID], -g > q.depth { s.ovl[o.steerID] = (q.t0, -g) }
+            } else {
+                if s.overlapping.remove(o.steerID) != nil, let q = s.ovl.removeValue(forKey: o.steerID), Self.eventLines { line("ev overlapend wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", clock)) pair \(b.steerID)-\(o.steerID) depthcm \(String(format: "%.1f", q.depth * 100)) secs \(String(format: "%.2f", clock - q.t0)) at \(String(format: "%.2f %.2f", (b.position.x + o.position.x) / 2, (b.position.y + o.position.y) / 2)) kinds \(b.social?.kind.rawValue ?? b.idleState.kind?.rawValue ?? "-")/\(o.social?.kind.rawValue ?? o.idleState.kind?.rawValue ?? "-")") }
+            }
             if g <= 0, !(b.social != nil && b.social === o.social) {          // (bumps: bodies NOT in one session)
                 if s.touching.insert(o.steerID).inserted {
                     let me = s.speed > 0.15, he = (bodies[o.steerID]?.speed ?? 0) > 0.15
@@ -377,7 +424,7 @@ final class MoveLog {
     private func flush() {
         minute += 1
         let wall = Float(CACurrentMediaTime() - windowWall)
-        line("min \(minute) | \(rates(window, minutes: window.gameSec / 60)) | walk \(String(format: "%.0f", window.walkSec)) s | pace \(String(format: "%.2f", window.gameSec / max(wall, 0.01))) | \(gridText(window)) | \(Self.extra(window))")
+        line("min \(minute) | moods \(bodies.keys.sorted().map { bodies[$0]!.mood }.joined(separator: "/")) | \(rates(window, minutes: window.gameSec / 60)) | walk \(String(format: "%.0f", window.walkSec)) s | pace \(String(format: "%.2f", window.gameSec / max(wall, 0.01))) | \(gridText(window)) | \(Self.extra(window))")
         window = Totals(); window.idleCells3 = total.idleCells3; window.idleCells6 = total.idleCells6; windowWall = CACurrentMediaTime(); lastFlush = clock
     }
 

@@ -702,6 +702,7 @@ extension BlobBrain {
         mixSessionEnded(s, hard: hard || s.end == .aborted || s.end == .stopped)          // (MoveMix.swift: quiet period + a stroll away)
         if s.kind == .squabble { wantHmph() }          // a huff after a squabble
         if s.end != .aborted, s.end != .stopped, s.kind != .squabble, rand() < 0.35 { wantJoy(); blushBump(hold: 2.2, peak: 0.5) }          // a social ended happily
+        if MoveLog.on { MoveLog.sessionEnded(s, me: steerID) }          // (room-watch-r1: the log notes how a session ended)
         onSocial?(.ended(s.kind, partner: pid, s.end ?? .aborted))
     }
 
