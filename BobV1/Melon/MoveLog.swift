@@ -100,6 +100,7 @@ final class MoveLog {
         let v = defaults.object(forKey: "MoveLog") != nil && defaults.bool(forKey: "MoveLog")
         defaults.set(v, forKey: "MoveLog")
         on = v
+        eventLines = v && defaults.bool(forKey: "MoveLogEvents")
         if v, defaults.object(forKey: "MoveLogSeconds") != nil { windowSeconds = max(5, Float(defaults.double(forKey: "MoveLogSeconds"))) }
         if v { shared.reset(); shared.line("start \(RoomTraffic.switchesText)") }
     }
@@ -107,7 +108,12 @@ final class MoveLog {
     func reset() { total = Totals(); window = Totals(); bodies = [:]; actBody = [:]; cellBody = [:]; sess = [:]; chains = [:]; lastVisit3 = [Float](repeating: 0, count: 9); lastVisit6 = [Float](repeating: 0, count: 36); maskKey = ""; clock = 0; lastFlush = 0; minute = 0; windowWall = CACurrentMediaTime() }
 
     /// A counted moment from the walk code (a push, a pinned walk).
-    static func note(_ k: Kind) { guard on else { return }; shared.total.n[k.rawValue] += 1; shared.window.n[k.rawValue] += 1 }
+    static func note(_ k: Kind, who: Int = -1, at: SIMD2<Float>? = nil) {
+        guard on else { return }; shared.total.n[k.rawValue] += 1; shared.window.n[k.rawValue] += 1
+        if eventLines { shared.line("ev \(names[k.rawValue]) wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) id \(who) at \(at.map { String(format: "%.2f %.2f", $0.x, $0.y) } ?? "-")") }
+    }
+    /// room-watch-r1: one `ev` line per counted moment (wall epoch + game clock + body + place) so a screen recording can be cut around it. Off unless `-MoveLogEvents 1` with `-MoveLog 1`; the harness leaves it off.
+    nonisolated(unsafe) static var eventLines = false
 
     private func cell(_ p: SIMD2<Float>) -> Int {
         var lo = SIMD2<Float>(-3, -3), hi = SIMD2<Float>(3, 3)
@@ -156,12 +162,12 @@ final class MoveLog {
                     sideNow = ang >= 60 && ang <= 120; backNow = ang > 120
                 }
             }
-            if sideNow { s.sideT += dt; if s.sideT > 0.2, !s.sideDone { s.sideDone = true; Self.note(.side) } } else { s.sideT = 0; s.sideDone = false }
-            if backNow { s.backT += dt; if s.backT > 0.2, !s.backDone { s.backDone = true; Self.note(.back) } } else { s.backT = 0; s.backDone = false }
+            if sideNow { s.sideT += dt; if s.sideT > 0.2, !s.sideDone { s.sideDone = true; Self.note(.side, who: b.steerID, at: p) } } else { s.sideT = 0; s.sideDone = false }
+            if backNow { s.backT += dt; if s.backT > 0.2, !s.backDone { s.backDone = true; Self.note(.back, who: b.steerID, at: p) } } else { s.backT = 0; s.backDone = false }
             s.hardCool -= dt
             if h.count >= 25, s.hardCool <= 0, simd_distance(p, g) > 0.5 {
                 let v1 = simd_distance(h[24], h[12]) / 0.2, v0 = simd_distance(h[12], h[0]) / 0.2
-                if v0 > 0.5, v1 < 0.3 * v0 { Self.note(.hard); s.hardCool = 0.5; let why = Self.hardCause(b, p: p, goal: g); total.hardWhy[why, default: 0] += 1; window.hardWhy[why, default: 0] += 1; if EmoteSpot.logOn { NSLog("[hardstop] t=%.1f id=%d x=%.2f z=%.2f cause=%@", b.variety.now, b.steerID, p.x, p.y, why) } }
+                if v0 > 0.5, v1 < 0.3 * v0 { Self.note(.hard, who: b.steerID, at: p); s.hardCool = 0.5; let why = Self.hardCause(b, p: p, goal: g); total.hardWhy[why, default: 0] += 1; window.hardWhy[why, default: 0] += 1; if EmoteSpot.logOn { NSLog("[hardstop] t=%.1f id=%d x=%.2f z=%.2f cause=%@", b.variety.now, b.steerID, p.x, p.y, why) } }
             }
         } else { s.hist.removeAll(keepingCapacity: true); s.sideT = 0; s.backT = 0; s.sideDone = false; s.backDone = false }
         // overlaps: this body against the higher ids (each pair once)
@@ -169,7 +175,7 @@ final class MoveLog {
             if b.social != nil && b.social === o.social { s.overlapping.remove(o.steerID); continue }
             if b.isPerched || o.isPerched { s.overlapping.remove(o.steerID); continue }
             let g: Float = ContactField.gap(b.steerID, o.steerID, features: false) ?? (simd_distance(b.position, o.position) - 0.5 * b.peerGap)
-            if g < 0 { if s.overlapping.insert(o.steerID).inserted { Self.note(.overlap) } } else { s.overlapping.remove(o.steerID) }
+            if g < 0 { if s.overlapping.insert(o.steerID).inserted { Self.note(.overlap, who: b.steerID * 10 + o.steerID, at: (b.position + o.position) / 2) } } else { s.overlapping.remove(o.steerID) }
             if g <= 0, !(b.social != nil && b.social === o.social) {          // (bumps: bodies NOT in one session)
                 if s.touching.insert(o.steerID).inserted {
                     let me = s.speed > 0.15, he = (bodies[o.steerID]?.speed ?? 0) > 0.15
