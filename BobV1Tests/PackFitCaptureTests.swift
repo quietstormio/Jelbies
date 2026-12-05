@@ -38,7 +38,7 @@ final class PackFitCaptureTests: XCTestCase {
     /// The sixteen pieces added in commit 2 (the rest of WearLook.pack2Pilot but .bootsFuzzy and .skiGoggles).
     static let sixteen: [WearLook] = [.capBaker, .bucketNavy, .bucketCamo, .porkpieCamel, .boaterStraw, .bowlerHat, .beanieChunky, .beanieEarflap, .laurelGold,
                                       .aviatorsGold, .retroRound, .shieldShades, .pixelShades, .starBangle, .headphonesStudio, .clogsComfy]
-    var pieceSet: [WearLook] { env("PACKFIT_SET") == "sixteen" ? Self.sixteen : Self.nine }
+    var pieceSet: [WearLook] { switch env("PACKFIT_SET") { case "sixteen": return Self.sixteen; case "r2": return [.shieldShades, .beanieEarflap]; default: return Self.nine } }
     /// Shipped reference pieces from the coin Shop (they sit well): a team cap, round glasses, the sky wristbands.
     static let refCap = WearLook.capTeamPink, refGlasses = WearLook.glassesRound, refWrist = WearLook.wristbandsSky
 
@@ -341,11 +341,12 @@ final class PackFitCaptureTests: XCTestCase {
         let sweepTile = Int(env("PACKFIT_TILE") ?? "") ?? 480
         for (name, outfit) in sets where (only == nil && !name.hasPrefix("s16")) || (only?.contains(name) ?? false) {
             let T = sweepTile
+            let compact = env("PACKFIT_COMPACT") != nil
             var tiles: [UIImage] = []
             var page = 0
             func flush() throws {
                 guard !tiles.isEmpty else { return }
-                try write(sheet(tiles, cols: 4, header: "\(name) (\(tag)) - per species: front at eye level | 3/4 from 20 deg above"), "\(d)/sweep-\(name)-\(page)-\(tag).png")
+                try write(sheet(tiles, cols: compact ? 7 : 4, header: "\(name) (\(tag)) - per species: front at eye level | 3/4 from 20 deg above"), "\(d)/sweep-\(name)-\(page)-\(tag).png")
                 tiles = []; page += 1
             }
             for id in 0..<JellyRoster.knownCount {
@@ -353,7 +354,7 @@ final class PackFitCaptureTests: XCTestCase {
                 var f = View(yaw: 0, dist: 3.1, target: SIMD3(0, 0.85, 0), eyeLevel: true); f.label = "front"
                 var q = View(yaw: 0.65, dist: 3.1, elev: 20 * .pi / 180, target: SIMD3(0, 0.85, 0)); q.label = "3/4 above"
                 for v in [f, q] { tiles.append(label(try draw(st, v, size: T), "\(id) \(JellyRoster.baseNames[id])  \(v.label)")) }
-                if tiles.count == (T <= 400 ? 16 : 8) { try flush() }
+                if tiles.count == (compact ? 28 : (T <= 400 ? 16 : 8)) { try flush() }
             }
             try flush()
             print("PACKFIT sweep \(name) ok")
@@ -387,6 +388,68 @@ final class PackFitCaptureTests: XCTestCase {
         }
     }
 
+    /// Item 2: the shield shades on species 0 (six tiles) and front views on 3, 4 (Teddy), 2 (Matcha), 6 (Panda), at eye level, close.
+    func testShieldSpecies() throws {
+        let d = try dir()
+        let T = Int(env("PACKFIT_TILE") ?? "") ?? 520
+        var tiles: [UIImage] = []
+        for sp in [3, 4, 2, 6] {
+            let st = makeStage(sp, [.face: .shieldShades])
+            var v = View(yaw: 0, dist: 2.6, target: SIMD3(0, 0.88, 0), eyeLevel: true); v.label = "front"
+            tiles.append(label(try draw(st, v, size: T), "\(JellyRoster.baseNames[sp]) shieldShades front, eye level"))
+            var q = View(yaw: 1.1, dist: 2.2, elev: 6 * .pi / 180, target: SIMD3(0, 0.88, 0)); q.label = "side-front"
+            tiles.append(label(try draw(st, q, size: T), "\(JellyRoster.baseNames[sp]) side-front"))
+        }
+        try write(sheet(tiles, cols: 4, header: "shieldShades on Lavender, Teddy, Matcha, Panda (\(tag))"), "\(d)/shield-species-\(tag).png")
+    }
+
+    /// Item 4: heartBoppers next to the shipped catEars on Matcha (2): front, 3/4 above, side.
+    func testBoppersMatcha() throws {
+        let d = try dir()
+        let T = Int(env("PACKFIT_TILE") ?? "") ?? 480
+        var tiles: [UIImage] = []
+        for (name, look) in [("heartBoppers", WearLook.heartBoppers), ("catEars (shipped)", WearLook.catEars)] {
+            let st = makeStage(2, [.head: look])
+            let views3: [(Float, String, Float)] = [(0, "front", 0), (0.65, "3/4 above", 0.349), (1.5708, "side", 0)]
+            for (yaw, vl, el) in views3 {
+                let v = View(yaw: yaw, dist: 2.8, elev: el, target: SIMD3(0, 1.1, 0), eyeLevel: el == 0)
+                tiles.append(label(try draw(st, v, size: T), "Matcha \(name) \(vl)"))
+            }
+        }
+        try write(sheet(tiles, cols: 3, header: "Matcha (2): heart boppers vs shipped cat ears (\(tag))"), "\(d)/boppers-matcha-\(tag).png")
+    }
+
+    /// Item 5: the wrist pieces at rest and at the top of the hello wave, close on the arm (two angles each).
+    func testWave() throws {
+        let d = try dir()
+        let T = Int(env("PACKFIT_TILE") ?? "") ?? 520
+        for l in [WearLook.watchSport, .heartBracelet, .starBangle] {
+            var tiles: [UIImage] = []
+            for phase in ["rest", "wave"] {
+                let st = makeStage(0, [.hands: l])
+                let r = st.rig
+                if phase == "wave" {
+                    r.brain.script = .wave(t: 0, side: 1, then: .none); r.brain.activity = .waving
+                    var best: Float = -1e9, bestTick = 0, ticks = 0
+                    for t in 0..<260 {
+                        step(st)
+                        let fr = GameCare.armFrames(brain: r.brain, sim: r.sim)
+                        let h = max(fr[1].a.y, fr[1].b.y)
+                        if h > best { best = h; bestTick = t }
+                        ticks = t
+                        if t > bestTick + 6 && t > 60 { break }
+                    }
+                    print("PACKFIT wave \(l.rawValue) top tick \(bestTick) of \(ticks), arm top y \(best)")
+                }
+                for (yaw, vl) in [(Float(0.9), "front-right"), (Float(-0.4), "front-left"), (Float(1.8), "from behind-right")] {
+                    let v = View(yaw: yaw, dist: phase == "wave" ? 1.3 : 0.9, elev: 8 * .pi / 180, arm: true)
+                    tiles.append(label(try draw(st, v, size: T), "\(l.rawValue) \(phase) \(vl)"))
+                }
+            }
+            try write(sheet(tiles, cols: 3, header: "\(l.title): rest (top row) and top of the hello wave (bottom row) (\(tag))"), "\(d)/wave-\(l.rawValue)-\(tag).png")
+        }
+    }
+
     func testPoses() throws {
         let d = try dir()
         let T = Int(env("PACKFIT_TILE") ?? "") ?? 420
@@ -398,6 +461,7 @@ final class PackFitCaptureTests: XCTestCase {
             ("heartBracelet", [.hands: .heartBracelet], [.hands: Self.refWrist]),
             ("heartGloss", [.face: .heartGloss], [.face: Self.refGlasses]),
             ("bucketNavy", [.head: .bucketNavy], [.head: Self.refCap]),
+            ("beanieEarflap", [.head: .beanieEarflap], [.head: WearLook.beanieHoney]),
             ("beanieChunky", [.head: .beanieChunky], [.head: WearLook.beanieHoney]),
             ("headphonesStudio", [.head: .headphonesStudio], [.head: WearLook.headphones]),
             ("clogsComfy", [.feet: .clogsComfy], [.feet: WearLook.sneakerMint]),

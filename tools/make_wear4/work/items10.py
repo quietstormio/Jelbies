@@ -230,7 +230,7 @@ def retro_round(**k):
 SH_FRAME = hx('#222735'); SH_BLUE = hx('#2F6BFF'); SH_VIOLET = hx('#9A4DFF'); SH_CYAN = hx('#6FE0FF'); SH_PINK = hx('#D96CFF')
 def shield_shades(**k):
     reset(); off = 0.050
-    dphi = math.radians(56); nu, nv = 22, 5
+    dphi = math.radians(50); nu, nv = 22, 5
     def edge(u):
         a = abs(u)
         lo = 0.732 + 0.040 * math.exp(-(a / 0.16) ** 2) + 0.060 * max(0.0, a - 0.55) ** 1.4 * 1.4
@@ -242,7 +242,7 @@ def shield_shades(**k):
         phi = math.pi / 2 - u * dphi
         e = B.egg_point(y, phi); en = egg_n(e)
         # a shallow wrap: ends curve in toward the temples
-        o = off - 0.010 * (1 - abs(u)) ** 1.0 * 0 + 0.012 * (abs(u) ** 2)
+        o = 0.022 + 0.030 * (1 - abs(u) ** 2)          # pack-fit-r2: the ends close in to the skin at the temples (was off + 0.012 u^2 = 5-6 cm out)
         return e + en * (o + 0.014 * (1 - (2 * v - 1) ** 2) * (1 - 0.5 * abs(u))), en
     def lcol(p, n):
         u = p[0] / 0.30; t = min(1.0, max(0.0, (p[1] - 0.77) / 0.16))
@@ -265,11 +265,11 @@ def shield_shades(**k):
         pe, en = sfn(i_end, 3)
         ph0 = math.atan2(pe[2], pe[0] * 1.0)
         y0 = pe[1]; pts = []
-        end = math.radians(35) if s > 0 else math.radians(145)
+        end = math.radians(24) if s > 0 else math.radians(156)          # pack-fit-r2: longer arms (was 35 / 145 degrees), back toward the ear
         a0 = math.atan2(pe[2] / float(B.halfDepth((y0 - B.lift) / B.bodyH)), pe[0] / float(B.halfWidth((y0 - B.lift) / B.bodyH)))
         for kk in range(6):
             u = kk / 5.0; ph = a0 + (end - a0) * u; yy = y0 - 0.030 * u ** 1.5
-            e = B.egg_point(yy, ph); pts.append(e + egg_n(e) * (0.020 * (1 - 0.35 * u) + 0.018 * (1 - u) ** 2))
+            e = B.egg_point(yy, ph); pts.append(e + egg_n(e) * (0.011 * (1 - 0.30 * u) + 0.009 * (1 - u) ** 2))          # pack-fit-r2: lie on the skin (was 0.020 / 0.018 off it, a 2 cm stub past the head outline from the front)
         I5.sweep('temple%+d' % s, pts, lambda p: UP, 0.021, 0.011, lambda p, nn: mix(SH_FRAME, SH_BLUE, 0.35 + 0.25 * nn[1]), e=3.0, sides=6, cap=True, radfn=lambda t_: 1.0 - 0.38 * t_)
     _check_mouth('shield')
     return dict(anchor='face', slot='face', tags=['sporty', 'cool'], price=70, title='Shield shades', batch=5,
@@ -345,16 +345,16 @@ def heart_gloss(**k):
 
 # ---------- 7. HEART BOPPERS
 HB_RED = hx('#E21F45'); HB_HI = hx('#FF6A84'); HB_BAND = hx('#FF8FB0'); HB_SPRING = hx('#F3B9CC')
-def heart_boppers(**k):
+def heart_boppers(spread=0.150, lean=0.20, hs=1.0, L=0.21, **k):          # pack-fit-r2: the wide variant (spread 0.30, lean 0.35) is worn instead on the antenna species (FeatureSpec .daisy)
     reset()
     pts = headband_curve(zoff=-0.030, y_start=0.985, off=0.018)
     path = pts[:11] + pts[11:][::-1]
     tube_curve('band', path, 0.0125, 6, lambda p, n: mix(deep(HB_BAND, 0.14), mix(HB_BAND, hx('#FFD4E2'), 0.8), 0.4 + 0.5 * n[1]), cap=True, flat=1.0)
     for s in (-1, 1):
-        j = min(range(len(path)), key=lambda q: abs(path[q][0] - s * 0.150) + (0 if path[q][1] > 1.22 else 5))
-        p0 = np.array(path[j]); d = np.array([s * 0.20, 1.0, 0.10]); d /= np.linalg.norm(d)
+        j = min(range(len(path)), key=lambda q: abs(path[q][0] - s * spread) + (0 if path[q][1] > 1.22 else 5))
+        p0 = np.array(path[j]); d = np.array([s * lean, 1.0, 0.10]); d /= np.linalg.norm(d)
         e1 = np.cross(d, np.array([0, 0, 1.0])); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
-        L = 0.21; N = 26; sp = []
+        N = 26; sp = []
         for kk in range(N + 1):
             t = kk / N; a = 2 * math.pi * 3.0 * t
             rr = 0.026 * min(1.0, t * 6)
@@ -362,7 +362,7 @@ def heart_boppers(**k):
         tube_curve('spring%+d' % s, sp, 0.0095, 5, lambda p, n: mix(deep(HB_SPRING, 0.20), mix(HB_SPRING, (1, 1, 1), 0.4), 0.5 + 0.5 * n[1]), cap=True)
         tipc = p0 + d * (0.010 + L)
         # puffy glossy heart: domed on both faces, facing the front, leaning out a little
-        R = 0.098; th = 0.056; roll = math.radians(-14 * s)
+        R = 0.098 * hs; th = 0.056 * hs; roll = math.radians(-14 * s)
         cen = tipc + np.array([0, 0.074, 0.010])
         poly = heart_poly(R, 30)
         def xf(px, py, pz, cen=cen, roll=roll):
@@ -402,8 +402,8 @@ def heart_bracelet(hang=-1.0, th_deg=50.0, **k):
         q = n0 * r + np.array([0, y, 0]); return np.array([q[0], q[1], q[2] * sq])
     ye = 0.0325 if hang < 0 else 0.0875; d = -1.0 if hang < 0 else 1.0
     ico_part('ring1', tuple(at(0.124, ye + d * 0.016)), (0.0085, 0.0150, 0.0070), GOLD, sub=1)
-    R = 0.058; thk = 0.034
-    cen = at(0.150, ye + d * (0.034 + 0.058))
+    R = 0.052; thk = 0.032          # pack-fit-r2: a little smaller (R 0.058) and closer in (r 0.150 -> 0.140, centre 9.2 -> 7.2 cm off the band) so the charm hangs against the arm instead of standing off its end in a wave
+    cen = at(0.140, ye + d * (0.020 + 0.052))
     yv = np.array([0, d * -1.0 if False else 1.0, 0])
     def xf(px, py, pz):
         r2 = (px / R) ** 2 + (py / R) ** 2
@@ -673,11 +673,12 @@ def laurel_gold(**k):
 # ---------- C8. EAR-FLAP BEANIE
 def beanie_earflap(main=hx('#E8DCC4'), flap=hx('#B5573A'), **k):
     reset(); segs = 28
-    y0 = lambda phi: 1.012 + 0.045 * math.sin(phi)
+    y0 = lambda phi: 0.940 + 0.040 * math.sin(phi)          # pack-fit-r2: a deeper cap, front hem 1.015 (was 1.057), down to ear height at the sides
     ribs = lambda base, amp, n: (lambda phi: base + amp * math.cos(n * phi))
-    rows = [('a', 0.010, 0.010), ('a', -0.004, 0.034), ('a', 0.012, 0.050), ('a', 0.050, ribs(0.054, 0.004, 14)), ('a', 0.090, ribs(0.052, 0.004, 14))]
-    for f, o in ((0.0, 0.050), (0.25, 0.052), (0.5, 0.050), (0.75, 0.045), (0.92, 0.040)): rows.append(('k', f, ribs(o, 0.006, 14), 0.095 * f ** 1.3))
-    rows.append(('pole', 0, 0.110))
+    # pack-fit-r2: a snug knit cap (3 cm of knit, not a 5 cm flared lampshade with a 9.5 cm peak)
+    rows = [('a', 0.008, 0.030), ('a', -0.004, 0.044), ('a', 0.020, 0.050), ('a', 0.055, ribs(0.044, 0.003, 14)), ('a', 0.080, ribs(0.048, 0.004, 14))]
+    for f, o in ((0.0, 0.052), (0.25, 0.062), (0.5, 0.066), (0.75, 0.060), (0.92, 0.048)): rows.append(('k', f, ribs(o, 0.004, 14), 0.0))
+    rows.append(('pole', 0, 0.046))
     def col(p, n):
         ph = math.atan2(p[2], p[0]); dy = p[1] - y0(ph)
         if 0.020 < dy < 0.056:                       # a fair-isle stripe band
@@ -685,24 +686,27 @@ def beanie_earflap(main=hx('#E8DCC4'), flap=hx('#B5573A'), **k):
             return _shade(flap if z else hx('#3B4F6B'), n, 0.14, 0.18)
         return _shade(main, n, 0.14, 0.14)
     shell('beanie', segs, y0, rows, col)
-    _pom('pom', (0.0, TOP + 0.150, -0.010), 0.088, lambda p, n: mix(deep(flap, 0.10), tint(flap, 0.1), 0.5 + 0.5 * n[1]), segs=12, fluff=0.06)
+    _pom('pom', (0.0, TOP + 0.112, -0.010), 0.088, lambda p, n: mix(deep(flap, 0.10), tint(flap, 0.1), 0.5 + 0.5 * n[1]), segs=12, fluff=0.06)
     # ear flaps: a thick knit patch hugging each side of the head, from the hem down to ear height, rounded at the bottom
     for s in (1, -1):
         ph0 = 0.0 if s > 0 else math.pi
         def fn(i, j, s=s, ph0=ph0):
             u = i / 6.0 - 0.5; v = j / 6.0 * 0.98
-            top = y0(ph0) - 0.005; bot = 0.80
+            top = y0(ph0) - 0.005; bot = 0.72
             y = top + (bot - top) * v
-            wd = 0.56 * (1.0 - v ** 3.0) ** 0.5
+            wd = 0.62 * (1.0 - v ** 3.0) ** 0.5
             ph = ph0 + s * u * wd * (1 if True else 1)
             p = B.egg_point(y, ph); n = egg_n(p)
-            return p + n * 0.044, n
-        thick_sheet('flap%+d' % s, fn, 7, 7, 0.034, lambda p, nn: _shade(flap, nn, 0.16, 0.14), deep(flap, 0.18), sharp=65)
-        e = B.egg_point(0.80, ph0); nf = egg_n(e)
-        pts = [e + nf * 0.050 + np.array([0, -0.045 * t, 0.0]) for t in np.linspace(0, 1, 5)]
-        tube_curve('tie%+d' % s, pts, 0.012, 5, lambda p, nn: _shade(flap, nn, 0.2, 0.14), cap=True)
-        _pom('tp%+d' % s, tuple(pts[-1] + np.array([0, -0.030, 0])), 0.032, lambda p, nn: mix(deep(main, 0.08), main, 0.5 + 0.5 * nn[1]), segs=10, fluff=0.06)
-    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('pom',))
+            return p + n * 0.034, n
+        thick_sheet('flap%+d' % s, fn, 7, 7, 0.030, lambda p, nn: _shade(flap, nn, 0.16, 0.14), deep(flap, 0.18), sharp=65)
+        # the string lies ON the body from the flap tip, and the pom rests on the skin at its end (pack-fit-r2: they hung straight down in the air). Parts tie* / tp* ride the skin (WearRules).
+        pts = []
+        for t in np.linspace(0, 1, 7):
+            yy = 0.72 - 0.085 * t; e = B.egg_point(yy, ph0); pts.append(e + egg_n(e) * (0.030 - 0.014 * t))
+        tube_curve('tie%+d' % s, pts, 0.011, 5, lambda p, nn: _shade(flap, nn, 0.2, 0.14), cap=True)
+        yp = 0.72 - 0.085 - 0.020; e = B.egg_point(yp, ph0)
+        _pom('tp%+d' % s, tuple(e + egg_n(e) * 0.033), 0.032, lambda p, nn: mix(deep(main, 0.08), main, 0.5 + 0.5 * nn[1]), segs=10, fluff=0.06)
+    sh = autofit(0.004, 0.002, (0, 1, 0), skip=('pom', 'tie+1', 'tie-1', 'tp+1', 'tp-1'))          # (the strings and poms lie ON the body: they must not push the whole piece up, 12 cm in the first r2 build)
     return dict(anchor='head_top', slot='head', tags=['cute', 'sweet'], price=65, title='Ear-flap beanie', batch=5, fit_shift=round(sh, 4),
                 desc='Cosy oatmeal knit beanie with a fair-isle stripe band, a small terracotta pom, and thick terracotta ear flaps hugging each side of the head down to ear height, each with a short tie and a tiny pom. Brow edge ~1.04, above the brows.')
 
@@ -994,4 +998,4 @@ REG = [
     ('ski_goggles', ski_goggles, dict(), (0.0, TOP, 0.0)),
     ('nerd_glasses', nerd_glasses, dict(), I5.FA),
 ]
-VARIANTS = []
+VARIANTS = [('heart_boppers_wide', heart_boppers, dict(spread=0.31, lean=0.45, hs=0.82, L=0.34), (0.0, TOP, 0.0))]

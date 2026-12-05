@@ -235,6 +235,7 @@ final class PackFitTests: XCTestCase {
                 guard !vs.isEmpty else { failures.append("\(JellyRoster.baseNames[id]) \(cap): hidden / no mesh at rest"); continue }
                 var low = Float.infinity
                 for v in vs { let d = v - c; if simd_dot(d, fwd) > 0.25 && abs(simd_dot(d, right)) < 0.30 { low = min(low, v.y) } }
+                if id == 0 { print("PACKFIT rim \(cap) front rim above the brow top: \(low - browY)") }
                 if !(low >= browY + 0.02) { failures.append("\(JellyRoster.baseNames[id]) \(cap): front rim \(low) is not above the brows \(browY) + 2 cm") }
             }
             for g in Self.allGlasses {
@@ -320,6 +321,82 @@ final class PackFitTests: XCTestCase {
                     if c.off > 0.05 || (phase == "stride" && abs(c.off - restOff[side]) > 0.01) { failures.append("\(JellyRoster.baseNames[id]) \(phase) side \(side): clog centre off the foot by \(c.off) (rest \(restOff[side]), sneaker \(ref.off))") }
                 }
             }
+        }
+        XCTAssertTrue(failures.isEmpty, "\n" + failures.joined(separator: "\n"))
+    }
+
+    /// Ear-flap beanie (pack-fit-r2): the two poms at the ends of the strings rest on the body (closest vertex of each pom within 1.5 cm of the drawn skin) on every species, at rest and at the
+    /// peak of a walk stride; the cap's front rim is no more than 6 cm above the brow line (it came down to "just above the brows"; the first build was lifted 15 cm by its own fit shift).
+    func testEarflapPomsRestOnTheBodyAndTheCapComesDownToTheBrows() throws {
+        var failures: [String] = []
+        for id in 0..<JellyRoster.knownCount {
+            let rg = makeRig(id, looks: [.beanieEarflap])
+            let r = rg.rig
+            for phase in ["rest", "stride"] {
+                if phase == "stride" {
+                    let p = r.sim.bodyPose(iterations: 3).centroid
+                    r.brain.hurry = false
+                    r.brain.script = .walk(target: SIMD2(p.x - 3, p.z + 0.2), then: .none); r.brain.activity = .walking; r.brain.scriptT = 0
+                    var lifts: [Float] = []
+                    for _ in 0..<140 {
+                        step(rg)
+                        lifts.append(max(r.footBottom(0), r.footBottom(1)) - r.sim.floorY)
+                        let n = lifts.count
+                        if n > 50, lifts[n - 2] > 0.02, lifts[n - 2] >= lifts[n - 3], lifts[n - 2] > lifts[n - 1] { break }
+                    }
+                }
+                let sk = skin(r)
+                let vs = worldVerts(rg, .beanieEarflap, skin: sk)
+                guard !vs.isEmpty else { failures.append("\(JellyRoster.baseNames[id]) \(phase): hidden / no mesh"); continue }
+                let skinPts = stride(from: 0, to: sk.count - 5, by: 6).map { SIMD3(sk[$0], sk[$0 + 1], sk[$0 + 2]) }
+                let pose0 = r.sim.bodyPose(iterations: 3)
+                var fwd0 = pose0.rotation.act(SIMD3<Float>(0, 0, 1)); fwd0.y = 0; fwd0 = simd_normalize(fwd0)
+                let right0 = SIMD3<Float>(fwd0.z, 0, -fwd0.x)
+                let ymin = vs.map(\.y).min()!
+                for side in [-1, 1] as [Float] {
+                    let mine = vs.filter { simd_dot($0 - pose0.centroid, right0) * side > 0 }
+                    let yminSide = mine.map(\.y).min() ?? ymin
+                    let low = mine.filter { $0.y < yminSide + 0.045 }
+                    guard !low.isEmpty else { failures.append("\(JellyRoster.baseNames[id]) \(phase): no pom vertices on side \(side)"); continue }
+                    var best = Float.infinity
+                    for v in low { for q in skinPts { best = min(best, simd_distance(v, q)) } }
+                    if best > 0.015 { failures.append("\(JellyRoster.baseNames[id]) \(phase) side \(side): pom \(best) from the skin") }
+                }
+                if phase == "rest", let bl = faceWorld(-Self.eyeX, Self.browTopY, skin: sk), let br = faceWorld(Self.eyeX, Self.browTopY, skin: sk) {
+                    let pose = r.sim.bodyPose(iterations: 3)
+                    var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0; fwd = simd_normalize(fwd)
+                    let right = SIMD3<Float>(fwd.z, 0, -fwd.x)
+                    var lowFront = Float.infinity
+                    for v in vs { let d = v - pose.centroid; if simd_dot(d, fwd) > 0.25 && abs(simd_dot(d, right)) < 0.30 { lowFront = min(lowFront, v.y) } }
+                    let gap = lowFront - (bl.y + br.y) / 2
+                    if gap > 0.06 || gap < 0.02 { failures.append("\(JellyRoster.baseNames[id]): front rim \(gap) above the brow top (want 0.02...0.06)") }
+                }
+            }
+        }
+        XCTAssertTrue(failures.isEmpty, "\n" + failures.joined(separator: "\n"))
+    }
+
+    /// Shield shades (pack-fit-r2): seen from the front at eye level nothing of the visor, rim or arms stands out past the head outline by more than 1.2 cm (the ends stood out ~2 cm at both temples),
+    /// on every species.
+    func testShieldShadesDoNotOverhangTheHeadOutline() throws {
+        var failures: [String] = []
+        for id in 0..<JellyRoster.knownCount {
+            let rg = makeRig(id, looks: [.shieldShades])
+            let r = rg.rig
+            let sk = skin(r)
+            let vs = worldVerts(rg, .shieldShades, skin: sk)
+            guard !vs.isEmpty, let eye = faceWorld(0, Self.eyeY, skin: sk) else { failures.append("\(JellyRoster.baseNames[id]): no mesh / landmark"); continue }
+            let pose = r.sim.bodyPose(iterations: 3)
+            var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0; fwd = simd_normalize(fwd)
+            let right = SIMD3<Float>(fwd.z, 0, -fwd.x)
+            var headLat: Float = 0, shieldLat: Float = 0
+            for i in stride(from: 0, to: sk.count - 5, by: 6) {
+                let q = SIMD3(sk[i], sk[i + 1], sk[i + 2])
+                if abs(q.y - eye.y) < 0.10 { headLat = max(headLat, abs(simd_dot(q - pose.centroid, right))) }
+            }
+            for v in vs where abs(v.y - eye.y) < 0.14 { shieldLat = max(shieldLat, abs(simd_dot(v - pose.centroid, right))) }
+            if shieldLat > headLat + 0.012 { failures.append("\(JellyRoster.baseNames[id]): shield reaches \(shieldLat) from the axis, the head outline \(headLat) (overhang \(shieldLat - headLat))") }
+            if id == 0 { print("PACKFIT shield overhang on Bob: \(shieldLat - headLat)") }
         }
         XCTAssertTrue(failures.isEmpty, "\n" + failures.joined(separator: "\n"))
     }

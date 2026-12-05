@@ -220,6 +220,8 @@ nonisolated enum WearRules {
         // batch 3 (2026-10-24): the hoodie's and raincoat's hoods rest rigid behind the shoulders; the rest hugs the belly, cords and the slicker's hem hang a little
         case .hoodie: return part == "hood" || part == "hoodrim" ? rigid : part.hasPrefix("cord") || part.hasPrefix("aglet") ? PartRule(w0: 1, w1: 0.5, h0: 0, h1: 1) : surface
         case .raincoat: return part.hasPrefix("hood") ? rigid : part == "coat" ? PartRule(w0: 1, w1: 1, h0: 0, h1: 0.3) : surface
+        // pack-fit-r2: the ear-flap beanie's strings lie on the body from the flap tip (rigid at the top, on the skin at the bottom) and its poms rest on the skin; the cap and the flaps ride the head
+        case .beanieEarflap: return part.hasPrefix("tie") ? PartRule(w0: 0, w1: 1) : part.hasPrefix("tp") ? surface : rigid
         case .propellerBeanie: return part.hasPrefix("blade") || part == "hub" ? PartRule(spin: true) : rigid
         default: return isSurface(l) ? surface : rigid
         }
