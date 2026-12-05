@@ -24,7 +24,11 @@ struct SnapshotArmPose {
         SnapshotArmPose(el: [1.05, 1.05], sa: [0.12, 0.12], out: 0.07, yaw: 0.22, leanDeg: 0, title: "ta-da"),
         SnapshotArmPose(el: [1.15, 0.15], sa: [0.10, 0.45], out: 0.06, yaw: 0.28, leanDeg: 5, title: "proud"),
         SnapshotArmPose(el: [0.62, 0.62], sa: [0.55, 0.55], out: 0.06, yaw: -0.28, leanDeg: -4, title: "cheer"),
+        // neck-fit-r1: index 3 = the three-quarter BACK view (Dress up turns him round when a cape / backpack goes on); only the camera yaw is used by the picture
+        SnapshotArmPose(el: [0.0, 0.0], sa: [0.0, 0.0], out: 0, yaw: 2.65, leanDeg: 0, title: "back"),
     ]
+    /// The pose index of the three-quarter back view.
+    static let backIndex = 3
     static func pose(_ i: Int) -> SnapshotArmPose { all[min(max(i, 0), all.count - 1)] }
 }
 
