@@ -234,6 +234,9 @@ extension MoveCrowd {
     nonisolated(unsafe) static var travelStartPad = num("MOVECROWD_TRAVEL_START_PAD", 0.1)
     /// Counters for the room-watch summary (calls to the pick, picks that gave up, tries spent).
     nonisolated(unsafe) static var travelStats = (picks: 0, refusedStart: 0, noGoal: 0, tries: 0)
+    /// A travel move whose walk has made no progress for this long (stuckT, s) ends at once; every such end is listed here (clock, body, kind) for the room-watch summary.
+    nonisolated(unsafe) static var travelStallEnd = num("MOVECROWD_TRAVEL_STALL", 1.0)
+    nonisolated(unsafe) static var travelAborts: [(Float, Int, String)] = []
 }
 
 extension BlobBrain {
