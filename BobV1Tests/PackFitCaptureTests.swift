@@ -1,0 +1,424 @@
+//
+//  PackFitCaptureTests.swift
+//  Capture aid for the nine premium-pack pieces (pack-fit-r1), not a regression test: when PACKFIT_DIR is set (TEST_RUNNER_PACKFIT_DIR) it renders the pieces with the REAL renderer on the
+//  species stages of the wear sweep (FeatureSet, wings, ears, tail ticked and drawn) and writes labelled, large contact sheets. PACKFIT_TAG = "before" / "after" is the file name suffix.
+//    testPieces   piece-<look>-<tag>.png     the nine pieces on Bob: front at eye level | 3/4 from 20 degrees above | side | close-up
+//    testCombos   combo-taro-<tag>.png, combo-hearts-<tag>.png, diag-*.png   (the outfits worn together)
+//    testSweeps   sweep-<set>-<n>.png        every species 0..<knownCount: front at eye level and 3/4 from above, labelled
+//    testPoses    poses-<look>.png           rest | walk | sit | asleep | hop, the pack piece next to a shipped reference
+//
+
+import XCTest
+import Metal
+import simd
+import UIKit
+@testable import BobV1
+
+@MainActor
+final class PackFitCaptureTests: XCTestCase {
+    typealias Outfit = [WearSlot: WearLook]
+    nonisolated(unsafe) static var keep: [AnyObject] = []
+    nonisolated(unsafe) static var rend: [Int: (MelonRenderer, MTLTexture)] = [:]
+
+    override func setUp() { GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 1) }
+    override func tearDown() { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0); DayClock.shared.forcedHour = 12 }
+
+    private func env(_ k: String) -> String? { ProcessInfo.processInfo.environment[k].flatMap { $0.isEmpty ? nil : $0 } }
+    private func dir() throws -> String {
+        guard let d = env("PACKFIT_DIR") else { throw XCTSkip("PACKFIT_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        return d
+    }
+    private var tag: String { env("PACKFIT_TAG") ?? "after" }
+    private var tile: Int { Int(env("PACKFIT_TILE") ?? "") ?? 640 }
+
+    static let capital: [WearLook] = [.snapbackDc, .mdCap, .vaCap, .nerdGlasses, .watchSport]
+    static let hearts: [WearLook] = [.heartGloss, .catPastel, .heartBoppers, .heartBracelet]
+    static let nine: [WearLook] = capital + hearts
+    /// The sixteen pieces added in commit 2 (the rest of WearLook.pack2Pilot but .bootsFuzzy and .skiGoggles).
+    static let sixteen: [WearLook] = [.capBaker, .bucketNavy, .bucketCamo, .porkpieCamel, .boaterStraw, .bowlerHat, .beanieChunky, .beanieEarflap, .laurelGold,
+                                      .aviatorsGold, .retroRound, .shieldShades, .pixelShades, .starBangle, .headphonesStudio, .clogsComfy]
+    var pieceSet: [WearLook] { env("PACKFIT_SET") == "sixteen" ? Self.sixteen : Self.nine }
+    /// Shipped reference pieces from the coin Shop (they sit well): a team cap, round glasses, the sky wristbands.
+    static let refCap = WearLook.capTeamPink, refGlasses = WearLook.glassesRound, refWrist = WearLook.wristbandsSky
+
+    // MARK: stage
+
+    @MainActor final class Stage {
+        let id: Int, lab: SocialTests.Lab
+        var worn = WornSet(), feat = FeatureSet(), mask = SleepMaskSet()
+        var outfit: Outfit = [:]
+        init(id: Int, lab: SocialTests.Lab) { self.id = id; self.lab = lab }
+        var rig: MotionRig { lab.rigs[0] }
+    }
+
+    private func renderer(_ lab: SocialTests.Lab, size: Int) throws -> (MelonRenderer, MTLTexture) {
+        if let s = Self.rend[size] { return s }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("no Metal") }
+        let r = lab.rigs[0]
+        guard let ren = MelonRenderer(device: device, colorPixelFormat: .bgra8Unorm, mesh: MotionRig.renderMesh, simEdges: r.sim.edges, particleCount: r.sim.n, game: true), ren.room != nil else { throw XCTSkip("no renderer") }
+        ren.resize(width: size, height: size)
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false)
+        td.usage = [.renderTarget, .shaderRead]; td.storageMode = .shared
+        ren.roomCacheEnabled = false
+        Self.rend[size] = (ren, device.makeTexture(descriptor: td)!)
+        return Self.rend[size]!
+    }
+
+    func makeStage(_ id: Int, _ outfit: Outfit, warm: Int = 40) -> Stage {
+        DayClock.shared.forcedHour = 12
+        let lab = SocialTests.Lab(n: 1, positions: [SIMD2(0.2, 0.6)], quiet: true, seed: 3)
+        SocialTests.keep.append(lab)
+        let r = lab.rigs[0]
+        r.skinner.autoBlink = false; r.brain.feature = JellyRoster.feature(id)
+        r.skinner.configureTail(MotionRig.renderMesh); r.skinner.tailOn = r.brain.feature == .spines; r.brain.skinnerRef = r.skinner
+        r.brain.autonomy = false; r.brain.expr.enabled = false
+        WearBody.install(MotionRig.renderMesh); SkinField.prepare(MotionRig.renderMesh)
+        let st = Stage(id: id, lab: lab)
+        st.outfit = outfit
+        let w = WornSet(); w.body = WearBody.shared; w.soundOn = false
+        let f = FeatureSet(); f.body = WearBody.shared
+        let m = SleepMaskSet(); m.soundOn = false
+        Self.keep.append(contentsOf: [w, f, m] as [AnyObject])
+        st.worn = w; st.feat = f; st.mask = m
+        if outfit[.feet] != nil { r.brain.shoesWorn = true }
+        for _ in 0..<warm { step(st) }
+        for _ in 0..<30 { _ = skin(r) }
+        return st
+    }
+
+    private func tickWear(_ st: Stage, dt: Float = 1.0 / 60) {
+        let r = st.rig
+        st.worn.tick(id: 0, brain: r.brain, sim: r.sim, outfit: st.outfit, role: .none, hideAll: false, dt: dt)
+        var art: [String] = []
+        for s in WearSlot.allCases where s != .feet { if let l = st.worn.shown(0, s), !l.art.isEmpty { art.append(l.art) } }
+        st.feat.tick(id: 0, brain: r.brain, sim: r.sim, feature: JellyRoster.feature(st.id), worn: art, hideAll: false, dt: dt)
+        if let s = st.feat.slot(0) { st.worn.setArtOverride(0, s.fit.hatVariant); r.brain.wingsFolded = s.fit.folded; r.brain.wingFlapLimit = s.fit.flapMax }
+    }
+    private func step(_ st: Stage) {
+        let r = st.rig
+        st.lab.tick(watching: false)
+        r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+        st.mask.tick(id: 0, brain: r.brain, sim: r.sim, dt: r.sim.stepDt); st.mask.stepPuffs(dt: 1.0 / 60)
+        tickWear(st)
+        st.worn.stepPuffs(dt: 1.0 / 60)
+    }
+    private func skin(_ r: MotionRig) -> [Float] {
+        var d = [Float](repeating: 0, count: MotionRig.renderMesh.vertexCount * 6)
+        r.skinner.update(x: r.sim.x, index: MotionRig.renderMesh.index, into: &d)
+        return d
+    }
+
+    // MARK: poses
+
+    enum Motion: String { case rest, walk, hop, sit, sleep }
+    /// Runs the motion to its key frame (walk: first foot-lift peak; hop: first apex; sit: tick 150; sleep: 60 ticks into the nap).
+    func reach(_ m: Motion, _ st: Stage) {
+        let r = st.rig
+        switch m {
+        case .rest: return
+        case .walk:
+            let p = r.sim.bodyPose(iterations: 3).centroid
+            r.brain.hurry = false
+            r.brain.script = .walk(target: SIMD2(p.x - 3, p.z + 0.2), then: .none); r.brain.activity = .walking; r.brain.scriptT = 0
+        case .hop: r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim)
+        case .sit: r.brain.idleForced = true; _ = r.brain.idleStart(.sit, r.sim)
+        case .sleep: r.brain.sleepEnabled = false; r.brain.idleForced = true; if r.brain.idleStart(.sleep, r.sim) { r.brain.sleep.hold = 5000 }
+        }
+        let base = r.sim.centroid().y
+        var ys: [Float] = [], lifts: [Float] = []
+        var napTicks = 0
+        let maxTicks = m == .sleep ? 60 * 45 : (m == .hop ? 420 : 260)
+        for _ in 0..<maxTicks {
+            step(st)
+            ys.append(r.sim.centroid().y)
+            lifts.append(max(r.footBottom(0), r.footBottom(1)) - r.sim.floorY)
+            let n = ys.count
+            switch m {
+            case .walk: if (n > 50 && lifts[n - 2] > 0.02 && lifts[n - 2] >= lifts[n - 3] && lifts[n - 2] > lifts[n - 1]) || n == 90 { return }
+            case .hop: if n > 6, ys[n - 2] > base + 0.07, ys[n - 2] >= ys[n - 3], ys[n - 2] > ys[n - 1] { return }
+            case .sit: if n == 150 { return }
+            case .sleep: if r.brain.isNapping { napTicks += 1 }; if napTicks == 60 { return }
+            case .rest: return
+            }
+        }
+    }
+
+    // MARK: render
+
+    /// Where to point the camera: `target` in rest space (y up, +z the face), `eyeLevel` puts the camera at the eyes' height (rest y 0.82), else `elev` degrees above the target.
+    struct View { var yaw: Float; var dist: Float; var elev: Float = 0; var target = SIMD3<Float>(0, 0.9, 0); var eyeLevel = false; var arm = false; var label = "" }
+
+    private func facing(_ r: MotionRig) -> (c: SIMD3<Float>, fwd: SIMD3<Float>) {
+        let pose = r.sim.bodyPose(iterations: 3)
+        var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0
+        if simd_length(fwd) < 0.2 { fwd = SIMD3(0, 0, 1) }
+        return (pose.centroid, simd_normalize(fwd))
+    }
+
+    func camera(_ st: Stage, _ v: View) -> CameraState {
+        let r = st.rig
+        let (c, fwd) = facing(r)
+        let rc = r.sim.restCentroid
+        let sq = r.sim.attractor.squash
+        var tgt = SIMD3(c.x, c.y + (v.target.y - rc.y) * sq, c.z)
+        let dir = SIMD3<Float>(fwd.x * cosf(v.yaw) + fwd.z * sinf(v.yaw), 0, -fwd.x * sinf(v.yaw) + fwd.z * cosf(v.yaw))
+        if v.arm {
+            let fr = GameCare.armFrames(brain: r.brain, sim: r.sim)
+            tgt = fr[1].b + (fr[1].a - fr[1].b) * 0.35
+        }
+        var eye = tgt + dir * (v.dist * cosf(v.elev)) + SIMD3(0, v.dist * sinf(v.elev), 0)
+        if v.eyeLevel { eye.y = c.y + (0.82 - rc.y) * sq }
+        var cam = CameraState()
+        cam.view = M4.lookAt(eye: eye, at: tgt, up: SIMD3(0, 1, 0))
+        cam.viewProj = M4.mul(M4.perspective(fovy: GameCamera.fovY, aspect: 1, near: 0.1, far: 60), cam.view)
+        cam.invViewProj = M4.invert(cam.viewProj)
+        cam.pos = eye; cam.fwd = simd_normalize(tgt - eye)
+        return cam
+    }
+
+    func draw(_ st: Stage, _ v: View, size: Int, masks: Bool = false) throws -> UIImage {
+        let (ren, target) = try renderer(st.lab, size: size)
+        let r = st.rig
+        let cam = camera(st, v)
+        ren.dayHourOverride = masks ? 15 : 12
+        let light = GameCamera.light(centroids: [r.sim.centroid()])
+        ren.beginFrame()
+        r.skinner.update(x: r.sim.x, index: MotionRig.renderMesh.index, into: ren.dynPointer)
+        let sk = skin(r)
+        if st.worn.shown(0, .hands) != nil { st.worn.setArms(0, GameCare.armFrames(brain: r.brain, sim: r.sim)) }
+        var f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: ren.room!.theme, time: 0.4) { _ in p.baseAddress } }
+        let ff = sk.withUnsafeBufferPointer { p in st.feat.frame { _ in p.baseAddress } }
+        let base = UInt32(f.opaque.vertices.count)
+        f.opaque.vertices += ff.vertices; f.opaque.indices += ff.indices.map { $0 + base }
+        ren.room!.setWear(opaque: f.opaque, translucent: f.translucent, bounds: [])
+        let sb = RoomMeshBuilder(); sb.material = .plain
+        if let look = st.outfit[.feet], let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) {
+            let flesh = JellyRoster.palette(st.id)?.flesh ?? SIMD3(0.35, 0.5, 0.9)
+            for sd in 0..<2 { ShoeModel.build(look, bean: beans[sd], floorY: r.sim.floorY, time: 0.4, side: sd, body: flesh, gpuPaint: false, into: sb) }
+        }
+        ren.room!.setShoes(sb.mesh)
+        if masks { let m = st.mask.frame(theme: ren.room!.theme); ren.room!.setMasks(opaque: m.opaque, translucent: m.translucent) }
+        else { ren.room!.setMasks(opaque: RoomMesh(), translucent: RoomMesh()) }
+        ren.setJersey(st.worn.jersey(0), body: 0)
+        ren.setMouth(0, body: 0)
+        var fp = FrameParams()
+        fp.shape = SIMD4<Float>(Shape.T, Shape.Ro, Shape.skin, Shape.pale)
+        fp.exposure = 1; fp.meshAlpha = 0
+        let pal = JellyRoster.palette(st.id) ?? PaletteKey.blue.palette
+        fp.bg = pal.matte ? melonCreamLinear : melonBackgroundLinear
+        ren.setUniforms(camera: cam, light: light, palette: pal, params: fp, viewSize: SIMD2<Float>(Float(size), Float(size)))
+        let cmd = ren.queue.makeCommandBuffer()!
+        ren.draw(to: target, commandBuffer: cmd, showMesh: false)
+        cmd.waitUntilCompleted()
+        var px = [UInt8](repeating: 0, count: size * size * 4)
+        px.withUnsafeMutableBytes { target.getBytes($0.baseAddress!, bytesPerRow: size * 4, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0) }
+        return LockImage(w: size, h: size, bgra: px).uiImage()!
+    }
+
+    // MARK: sheets
+
+    func label(_ img: UIImage, _ text: String) -> UIImage {
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        let fs = max(18, img.size.width / 26)
+        return UIGraphicsImageRenderer(size: img.size, format: fmt).image { _ in
+            img.draw(at: .zero)
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: fs), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.65)]
+            (" " + text + " " as NSString).draw(at: CGPoint(x: 8, y: 8), withAttributes: attrs)
+        }
+    }
+    func sheet(_ tiles: [UIImage], cols: Int, header: String) -> UIImage {
+        guard let t0 = tiles.first else { return UIImage() }
+        let w = t0.size.width, h = t0.size.height, hb: CGFloat = 46
+        let rows = (tiles.count + cols - 1) / cols
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: w * CGFloat(cols), height: h * CGFloat(rows) + hb), format: fmt).image { _ in
+            UIColor(white: 0.12, alpha: 1).setFill(); UIRectFill(CGRect(x: 0, y: 0, width: w * CGFloat(cols), height: h * CGFloat(rows) + hb))
+            (header as NSString).draw(at: CGPoint(x: 10, y: 8), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 26), .foregroundColor: UIColor.white])
+            for (i, t) in tiles.enumerated() { t.draw(in: CGRect(x: CGFloat(i % cols) * w, y: hb + CGFloat(i / cols) * h, width: w, height: h)) }
+        }
+    }
+    func write(_ img: UIImage, _ path: String) throws { try XCTUnwrap(img.pngData()).write(to: URL(fileURLWithPath: path)) }
+
+    // MARK: views
+
+    /// The four judging views of the acceptance list: front at eye level, 3/4 from 20 degrees above, side, and a close-up that fits the piece.
+    func judgeViews(for l: WearLook) -> [View] {
+        let tgt = SIMD3<Float>(0, l.slot == .head ? 1.0 : (l.slot == .face ? 0.88 : (l.slot == .feet ? 0.2 : 0.8)), 0)
+        let dist: Float = l.slot == .head ? 3.4 : (l.slot == .face ? 2.6 : (l.slot == .feet ? 2.4 : 3.4))
+        var front = View(yaw: 0, dist: dist, target: tgt, eyeLevel: true); front.label = "front, eye level"
+        var q = View(yaw: 0.65, dist: dist, elev: 20 * .pi / 180, target: tgt); q.label = "3/4 from 20 deg above"
+        var side = View(yaw: .pi / 2, dist: l.slot == .face ? 2.2 : dist, target: tgt, eyeLevel: true); side.label = "side"
+        if l.slot == .hands { side = View(yaw: .pi / 2, dist: 2.0, target: tgt, arm: true); side.label = "side" }
+        if l.slot == .feet { side = View(yaw: .pi / 2, dist: 2.4, target: tgt, eyeLevel: false); side.label = "side" }
+        var back = View(yaw: .pi, dist: dist, target: tgt, eyeLevel: true); back.label = "back"
+        if l.slot == .hands { back = View(yaw: .pi - 0.6, dist: 2.0, target: tgt, arm: true); back.label = "back 3/4" }
+        var close2: View
+        switch l.slot {
+        case .head: close2 = View(yaw: 0, dist: 1.9, target: SIMD3(0, 1.05, 0), eyeLevel: true)
+        case .face: close2 = View(yaw: 0, dist: 1.4, target: SIMD3(0, 0.88, 0), eyeLevel: true)
+        case .feet: close2 = View(yaw: 0, dist: 1.5, target: SIMD3(0, 0.12, 0))
+        default: close2 = View(yaw: -0.5, dist: 0.9, elev: 8 * .pi / 180, arm: true)
+        }
+        close2.label = "close-up, front"
+        return [front, q, side, back, closeView(l), close2]
+    }
+    func closeView(_ l: WearLook) -> View {
+        var v: View
+        switch l.slot {
+        case .head: v = View(yaw: 0.55, dist: 1.9, elev: 12 * .pi / 180, target: SIMD3(0, 1.1, 0))
+        case .face: v = View(yaw: 0.85, dist: 1.4, elev: 4 * .pi / 180, target: SIMD3(0, 0.88, 0))
+        case .feet: v = View(yaw: 0.7, dist: 1.5, elev: 12 * .pi / 180, target: SIMD3(0, 0.12, 0))
+        default: v = View(yaw: 0.9, dist: 0.9, elev: 8 * .pi / 180, arm: true)
+        }
+        v.label = "close-up"
+        return v
+    }
+
+    // MARK: tests
+
+    func testPieces() throws {
+        let d = try dir()
+        let T = tile
+        let only = env("PACKFIT_PIECES")?.split(separator: ",").map(String.init)
+        for l in pieceSet where only == nil || only!.contains(l.rawValue) {
+            let st = makeStage(0, [l.slot: l])
+            let tiles = try judgeViews(for: l).map { v in label(try draw(st, v, size: T), "\(l.rawValue)  \(v.label)") }
+            try write(sheet(tiles, cols: 3, header: "\(l.title) on Blue (\(tag))"), "\(d)/piece-\(l.rawValue)-\(tag).png")
+            print("PACKFIT piece \(l.rawValue) ok")
+        }
+    }
+
+    /// The same Jelmiko in the same views wearing the shipped reference pieces (they define "sits properly").
+    func testCombos() throws {
+        let d = try dir()
+        let T = tile
+        func views(_ target: SIMD3<Float> = SIMD3(0, 0.8, 0), dist: Float = 3.4) -> [View] {
+            let ys: [(Float, Bool, Float, String)] = [(0, true, 0, "front, eye level"), (.pi / 2, true, 0, "side"), (.pi, true, 0, "back")]
+            return ys.map { var v = View(yaw: $0.0, dist: dist, elev: $0.2, target: target, eyeLevel: $0.1); v.label = $0.3; return v }
+        }
+        let capital: Outfit = [.head: .snapbackDc, .face: .nerdGlasses, .hands: .watchSport]
+        let ref: Outfit = [.head: Self.refCap, .face: Self.refGlasses, .hands: Self.refWrist]
+        for (name, outfit) in [("taro-pack", capital), ("taro-ref", ref)] {
+            let st = makeStage(3, outfit)
+            let tiles = try views().map { v in label(try draw(st, v, size: T), "\(JellyRoster.baseNames[3]) \(name)  \(v.label)") }
+            try write(sheet(tiles, cols: 3, header: "\(JellyRoster.baseNames[3]) wearing \(outfit.values.map(\.rawValue).sorted().joined(separator: " + ")) (\(tag), normal wardrobe path)"), "\(d)/diag-lab-\(name)-\(tag).png")
+        }
+        let st = makeStage(3, capital)
+        let tiles = try views().map { v in label(try draw(st, v, size: T), "\(JellyRoster.baseNames[3]) \(v.label)") }
+        try write(sheet(tiles, cols: 3, header: "Capital pack on \(JellyRoster.baseNames[3]) (\(tag))"), "\(d)/combo-taro-\(tag).png")
+        let hearts: Outfit = [.head: .heartBoppers, .face: .heartGloss, .hands: .heartBracelet]
+        let sh = makeStage(0, hearts)
+        var vs = views()
+        var q = View(yaw: 0.65, dist: 3.4, elev: 20 * .pi / 180, target: SIMD3(0, 0.8, 0)); q.label = "3/4 from 20 deg above"
+        vs.insert(q, at: 1)
+        let ht = try vs.map { v in label(try draw(sh, v, size: T), "Blue hearts  \(v.label)") }
+        try write(sheet(ht, cols: 2, header: "Heart pack on Blue (\(tag))"), "\(d)/combo-hearts-\(tag).png")
+    }
+
+    /// Every species, front at eye level + 3/4 from 20 degrees above, 3 species per row-pair; sheets of 6 species.
+    func testSweeps() throws {
+        let d = try dir()
+        let only = env("PACKFIT_SETS")?.split(separator: ",").map(String.init)
+        let sets: [(String, Outfit)] = [
+            ("capital-snapback", [.head: .snapbackDc, .face: .nerdGlasses, .hands: .watchSport]),
+            ("capital-md", [.head: .mdCap, .face: .nerdGlasses, .hands: .watchSport]),
+            ("capital-va", [.head: .vaCap, .face: .nerdGlasses, .hands: .watchSport]),
+            ("hearts-gloss", [.head: .heartBoppers, .face: .heartGloss, .hands: .heartBracelet]),
+            ("hearts-cat", [.head: .heartBoppers, .face: .catPastel, .hands: .heartBracelet]),
+            // commit 2: the sixteen (each head piece with a face piece; the wrist / ears / feet pieces ride along)
+            ("s16-capBaker", [.head: .capBaker, .face: .aviatorsGold, .hands: .starBangle]),
+            ("s16-bucketNavy", [.head: .bucketNavy, .face: .retroRound]),
+            ("s16-bucketCamo", [.head: .bucketCamo, .face: .shieldShades]),
+            ("s16-porkpie", [.head: .porkpieCamel, .face: .pixelShades]),
+            ("s16-boater", [.head: .boaterStraw, .face: .nerdGlasses]),
+            ("s16-bowler", [.head: .bowlerHat, .face: .nerdGlasses]),
+            ("s16-beanieChunky", [.head: .beanieChunky, .face: .retroRound]),
+            ("s16-earflap-clogs", [.head: .beanieEarflap, .feet: .clogsComfy]),
+            ("s16-laurel-bangle", [.head: .laurelGold, .hands: .starBangle]),
+            ("s16-headphones-bangle", [.head: .headphonesStudio, .hands: .starBangle]),
+        ]
+        let sweepTile = Int(env("PACKFIT_TILE") ?? "") ?? 480
+        for (name, outfit) in sets where (only == nil && !name.hasPrefix("s16")) || (only?.contains(name) ?? false) {
+            let T = sweepTile
+            var tiles: [UIImage] = []
+            var page = 0
+            func flush() throws {
+                guard !tiles.isEmpty else { return }
+                try write(sheet(tiles, cols: 4, header: "\(name) (\(tag)) - per species: front at eye level | 3/4 from 20 deg above"), "\(d)/sweep-\(name)-\(page)-\(tag).png")
+                tiles = []; page += 1
+            }
+            for id in 0..<JellyRoster.knownCount {
+                let st = makeStage(id, outfit)
+                var f = View(yaw: 0, dist: 3.1, target: SIMD3(0, 0.85, 0), eyeLevel: true); f.label = "front"
+                var q = View(yaw: 0.65, dist: 3.1, elev: 20 * .pi / 180, target: SIMD3(0, 0.85, 0)); q.label = "3/4 above"
+                for v in [f, q] { tiles.append(label(try draw(st, v, size: T), "\(id) \(JellyRoster.baseNames[id])  \(v.label)")) }
+                if tiles.count == (T <= 400 ? 16 : 8) { try flush() }
+            }
+            try flush()
+            print("PACKFIT sweep \(name) ok")
+        }
+    }
+
+    /// Commit 2 pack combinations on Blue (0) and Lavender (3): front | side | back, one row per outfit.
+    func testCombos2() throws {
+        let d = try dir()
+        let T = Int(env("PACKFIT_TILE") ?? "") ?? 420
+        let groups: [(String, [(String, Outfit)])] = [
+            ("shades", [.aviatorsGold, .retroRound, .shieldShades, .pixelShades].map { ($0.rawValue, [.face: $0]) }),
+            ("dapper-alone", [.porkpieCamel, .boaterStraw, .bowlerHat, .bucketNavy, .bucketCamo, .capBaker].map { ($0.rawValue, [.head: $0]) }),
+            ("dapper-nerd", [.porkpieCamel, .boaterStraw, .bowlerHat, .bucketNavy, .bucketCamo, .capBaker].map { ($0.rawValue + "+nerd", [.head: $0, .face: .nerdGlasses]) }),
+            ("chill", [("earflap+clogs", [.head: .beanieEarflap, .feet: .clogsComfy])]),
+            ("showtime", [("laurel+bangle", [.head: .laurelGold, .hands: .starBangle]), ("headphones+bangle", [.head: .headphonesStudio, .hands: .starBangle])]),
+        ]
+        for (gname, outfits) in groups {
+            for sp in [0, 3] {
+                var tiles: [UIImage] = []
+                for (oname, outfit) in outfits {
+                    let st = makeStage(sp, outfit)
+                    for (yaw, vl) in [(Float(0), "front"), (Float.pi / 2, "side"), (Float.pi, "back")] {
+                        let v = View(yaw: yaw, dist: 3.4, target: SIMD3(0, 0.8, 0), eyeLevel: true)
+                        tiles.append(label(try draw(st, v, size: T), "\(JellyRoster.baseNames[sp]) \(oname) \(vl)"))
+                    }
+                }
+                try write(sheet(tiles, cols: 3, header: "\(gname) on \(JellyRoster.baseNames[sp]) (\(tag))"), "\(d)/combo-\(gname)-\(sp == 0 ? "blue" : "taro")-\(tag).png")
+            }
+            print("PACKFIT combos2 \(gname) ok")
+        }
+    }
+
+    func testPoses() throws {
+        let d = try dir()
+        let T = Int(env("PACKFIT_TILE") ?? "") ?? 420
+        let pairs: [(String, Outfit, Outfit)] = [
+            ("snapbackDc", [.head: .snapbackDc], [.head: Self.refCap]),
+            ("nerdGlasses", [.face: .nerdGlasses], [.face: Self.refGlasses]),
+            ("watchSport", [.hands: .watchSport], [.hands: Self.refWrist]),
+            ("heartBoppers", [.head: .heartBoppers], [.head: Self.refCap]),
+            ("heartBracelet", [.hands: .heartBracelet], [.hands: Self.refWrist]),
+            ("heartGloss", [.face: .heartGloss], [.face: Self.refGlasses]),
+            ("bucketNavy", [.head: .bucketNavy], [.head: Self.refCap]),
+            ("beanieChunky", [.head: .beanieChunky], [.head: WearLook.beanieHoney]),
+            ("headphonesStudio", [.head: .headphonesStudio], [.head: WearLook.headphones]),
+            ("clogsComfy", [.feet: .clogsComfy], [.feet: WearLook.sneakerMint]),
+            ("starBangle", [.hands: .starBangle], [.hands: Self.refWrist]),
+        ]
+        let only = env("PACKFIT_ONLY")?.split(separator: ",").map(String.init)
+        for (name, pack, ref) in pairs where only == nil || only!.contains(name) {
+            var rows: [UIImage] = []
+            for (who, outfit) in [("pack", pack), ("ref", ref)] {
+                for m in [Motion.rest, .walk, .sit, .sleep, .hop] {
+                    let st = makeStage(0, outfit)
+                    reach(m, st)
+                    let slot = outfit.keys.first!
+                    if slot == .feet { st.rig.brain.shoesWorn = true }
+                    var v = slot == .feet ? View(yaw: 0.6, dist: 2.2, elev: 12 * .pi / 180, target: SIMD3(0, 0.15, 0)) : slot == .hands ? View(yaw: 0.9, dist: 1.6, elev: 8 * .pi / 180, arm: true) : View(yaw: 0.45, dist: slot == .face ? 2.0 : 2.4, elev: 8 * .pi / 180, target: SIMD3(0, slot == .face ? 0.88 : 1.0, 0))
+                    if slot == .hands && m == .walk { v.dist = 2.0 }
+                    rows.append(label(try draw(st, v, size: T, masks: m == .sleep), "\(who) \(outfit.values.first!.rawValue)  \(m.rawValue)"))
+                }
+            }
+            try write(sheet(rows, cols: 5, header: "\(name) vs shipped reference (\(tag)) - row 1 pack piece, row 2 reference; rest | walk | sit | asleep | hop"), "\(d)/poses-\(name)-\(tag).png")
+            print("PACKFIT poses \(name) ok")
+        }
+    }
+}

@@ -1,7 +1,7 @@
 {
  "id": "snapback_dc",
  "tris": 1454,
- "verts": 938,
+ "verts": 926,
  "parts": [
   {
    "name": "crown",
@@ -41,17 +41,17 @@
   {
    "name": "star0",
    "tris": 36,
-   "verts": 60
+   "verts": 56
   },
   {
    "name": "star1",
    "tris": 36,
-   "verts": 60
+   "verts": 56
   },
   {
    "name": "star2",
    "tris": 36,
-   "verts": 60
+   "verts": 56
   },
   {
    "name": "patch",
@@ -82,17 +82,17 @@
  "bounds_local_min": [
   -0.5568,
   -0.394,
-  -0.7395
+  -0.5188
  ],
  "bounds_local_max": [
   0.5568,
   0.066,
-  0.5188
+  0.736
  ],
  "size": [
   1.1137,
   0.46,
-  1.2582
+  1.2548
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -104,6 +104,6 @@
  "title": "DC snapback",
  "batch": 5,
  "fit_shift": 0,
- "desc": "Structured navy six-panel snapback worn BACKWARDS: red button, a stiff curved brim (red underside) at the back of the head, and the front panel facing the back with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the panel that ends up over the forehead. Generic block letters only, no team logo.",
+ "desc": "Structured navy six-panel snapback worn FORWARDS: red button, a stiff curved brim (red underside) over the brow, and the front panel with chunky raised white block letters DC on a red outline, three small red flag stars above them, and a Washington Monument patch (white obelisk on red) on the side. A silver snap strap with a red snap across the back panel. Generic block letters only, no team logo.",
  "colourway": "snapback_dc"
 }
