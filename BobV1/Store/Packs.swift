@@ -1,6 +1,6 @@
 //
 //  Packs.swift
-//  Premium packs: a few pieces of clothing plus a few tricks, sold for real money as ONE non-consumable each (`io.mgsllc.BobV1.pack.<slug>`).
+//  Premium packs: a few pieces of clothing (and, in some, a few tricks), sold for real money as ONE non-consumable each (`io.mgsllc.BobV1.pack.<slug>`).
 //  Ownership is the StoreKit entitlement and nothing else: owning the product grants every item, a refund or revoke takes them all away again, and Restore grants them
 //  again. Pack pieces are never put in `StoreBook.saved.wearables` (so there are no per-copy counts, nothing to sell back, and no coins to mint by sell + Restore);
 //  any Jelmiko can wear one, each wears one piece per slot. The price is NEVER written here: it comes only from StoreKit's `Product.displayPrice`.
@@ -42,6 +42,14 @@ nonisolated enum Packs {
              clothing: [.snapbackDc, .mdCap, .vaCap, .nerdGlasses, .watchSport], tricks: [.moonwalk, .headstand]),
         Pack(slug: "hearts", title: "Heart Pack", line: "Sweet shades and a charm for your Jelmiko.",
              clothing: [.heartGloss, .heartBoppers, .heartBracelet, .catPastel], tricks: [.bow, .dizzySpin]),
+        Pack(slug: "shades", title: "Shades Pack", line: "Four pairs of shades for bright days.",
+             clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades], tricks: []),
+        Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats for a fancy day out.",
+             clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker], tricks: []),
+        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats and comfy clogs for lazy days.",
+             clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy], tricks: []),
+        Pack(slug: "showtime", title: "Showtime Pack", line: "A gold laurel, a star bangle and headphones for the big stage.",
+             clothing: [.laurelGold, .starBangle, .headphonesStudio], tricks: []),
     ]
     static var featured: Pack { all[0] }
     static var allProductIDs: [String] { all.map(\.productID) }

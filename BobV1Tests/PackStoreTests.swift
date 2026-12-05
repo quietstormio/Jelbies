@@ -49,10 +49,10 @@ final class PackStoreTests: XCTestCase {
     // MARK: pure content
 
     func testPackContentRules() {
-        XCTAssertGreaterThanOrEqual(Packs.all.count, 1); XCTAssertLessThanOrEqual(Packs.all.count, 2)
+        XCTAssertEqual(Packs.all.count, 6); XCTAssertEqual(Packs.featured.slug, "capital")
         for p in Packs.all {
             XCTAssertEqual(p.productID, "io.mgsllc.BobV1.pack." + p.slug)
-            XCTAssertFalse(p.title.isEmpty); XCTAssertFalse(p.line.isEmpty); XCTAssertFalse(p.clothing.isEmpty); XCTAssertFalse(p.tricks.isEmpty)
+            XCTAssertFalse(p.title.isEmpty); XCTAssertFalse(p.line.isEmpty); XCTAssertFalse(p.clothing.isEmpty)
             XCTAssertTrue(p.pilot, "pilot content is marked until the owner signs it off")
             for l in p.clothing { XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is an unlisted pack-2 pilot, so no coin shop sells it too") }
             for t in p.tricks { XCTAssertFalse(TrickCatalog.isDefault(t)); XCTAssertNotNil(VoiceCoordinator.idleKind(for: t), "\(t) can be played as a preview") }
@@ -71,7 +71,7 @@ final class PackStoreTests: XCTestCase {
 
     func testNoPriceIsHardcodedInPackUI() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1")
-        for f in ["Start/PremiumStoreView.swift", "Start/PremiumEntry.swift", "Store/Packs.swift"] {
+        for f in ["Start/PremiumStoreView.swift", "Start/PremiumEntry.swift", "Start/PackPageKit.swift", "Store/Packs.swift"] {
             let text = try String(contentsOf: root.appendingPathComponent(f), encoding: .utf8)
             let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
             XCTAssertNil(code.range(of: #"\$\s?\d+\.\d"#, options: .regularExpression), "\(f) must take every price from StoreKit")

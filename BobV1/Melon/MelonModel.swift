@@ -22,6 +22,8 @@ final class MelonModel {
     var hideJellies: Bool = false
     /// The species picker: no room is drawn and the view is transparent; only the Jelly (and what it wears / grows) renders, over the SwiftUI backdrop.
     var cutout: Bool = false
+    /// A cutout stage that still draws the worn shoes (the premium pack page: a feet piece must show on the pedestal).
+    var shoesInCutout: Bool = false
     /// A showcase stand-in (Start/ShowcaseStage.swift): the Jelbie starts at the close-up spot, always awake, noon light, no weather, and nothing of the real save is read or written.
     private(set) var preview: Bool = false
     /// Care actions of the game screen (feed / water / call); ticked by the stage controller.

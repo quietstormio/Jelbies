@@ -138,8 +138,8 @@ struct ShopScreen: View {
         .background(SK.cream.ignoresSafeArea())
         .accessibilityHidden(premiumOpen)
         .onChange(of: shopScenePhase) { _, p in if p == .active { bannerShown = PremiumBannerStore().bannerVisible(current: PremiumBannerStore.liveSlugs) } }          // (re-read on a return to the foreground, never while browsing)
+        .accessibilityIdentifier("shop-screen")          // (before the overlay: the identifier must not be pushed onto the store's own buttons)
         .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
-        .accessibilityIdentifier("shop-screen")
         .sheet(item: $selected) { item in
             ItemSheet(care: care, item: item, who: who, goHome: goHome, close: { selected = nil }, onBought: { msg in
                 if selected?.kind != .wallFrame, selected?.isWearable != true { selected = ShopSelection.afterBuy(selected, bought: true) }          // (a bought frame or wearable keeps its sheet up: its next step, "Hang a picture" / "Wear it", is on it)
