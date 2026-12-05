@@ -227,7 +227,7 @@ extension BlobBrain {
             }
             if scriptIsNone, idleState.kind == nil { faceCentre(s) }
             if isA {
-                let arrived = everyone(mem) { $0.socialBook.hopStarted && $0.fxFree && simd_distance($0.position, $0.slot(s)) < 0.45 }
+                let arrived = everyone(mem) { ($0.socialBook.hopStarted && $0.fxFree && simd_distance($0.position, $0.slot(s)) < 0.45) || $0.gatherSettledShort(s) }          // (group-emotes-r1: GroupFix.swift)
                 if arrived, s.phaseT > 0.3 { s.setPhase(1) }
                 else if s.phaseT > 16 { s.finish(.aborted) }
             }
