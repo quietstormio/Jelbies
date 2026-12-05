@@ -19,30 +19,52 @@ extension GameCare {
         if !b.geom.valid { b.geom = FootGeom(sim: sim) }
         guard b.geom.valid else { return nil }
         var rigid: [[SIMD3<Float>]] = [[SIMD3<Float>](repeating: .zero, count: FootBean.vertexCount), [SIMD3<Float>](repeating: .zero, count: FootBean.vertexCount)]
-        b.fillBeansRigid(sim, into: &rigid, tuck: 0)
+        b.fillBeansRigid(sim, into: &rigid, tuck: 0, recordBoot: false)
         guard sk.beansActive else { return rigid }
         if let d = drawn, sk.beanFirst.count == 2 {
             for s in 0..<2 { let f = sk.beanFirst[s]; for i in 0..<FootBean.vertexCount { let o = 6 * (f + i); rigid[s][i] = SIMD3(d[o], d[o + 1], d[o + 2]) } }
-            Self.poofShoes(&rigid, brain: b, time: sim.time)
+            let reading = Self.bootFoot(&rigid, brain: b, blend: sk.beanBlend)          // (the leg the tuck reads is the DRAWN one)
+            Self.poofShoes(&rigid, brain: b, time: sim.time, reading: reading)
             return rigid
         }
         // the SAME blend the skin draws (Skinner.update): beanStart -> beanPos by the bean blend, so the shell is grown from the foot that is on screen
         let bl = sk.beanBlend
         guard sk.beanStart.count == 2, sk.beanStart[0].count == FootBean.vertexCount, sk.beanPos.count == 2, sk.beanPos[0].count == FootBean.vertexCount else { return rigid }
         for s in 0..<2 { for i in 0..<FootBean.vertexCount { let a = sk.beanStart[s][i]; rigid[s][i] = a + (sk.beanPos[s][i] - a) * bl } }
-        Self.poofShoes(&rigid, brain: b, time: sim.time)
+        let reading = Self.bootFoot(&rigid, brain: b, blend: bl)
+        Self.poofShoes(&rigid, brain: b, time: sim.time, reading: reading)
         return rigid
     }
 
     /// (`-ShoeTuck today`, GameCare+ShoeTuck.swift: the per-frame formula this file always had; the default is now the time-based eased tuck there.)
+    /// shoe-look-r1 (`-ShoeFoot boot|drawn`, env SHOEFOOT; default boot): the shell is grown on the BOOT-shaped foot, not on the ball the lifted foot morphs into. `w` (the drawn bean's vertices) gets the
+    /// per-vertex offset the brain stored when it placed the bean (BlobBrain.shoeBootDelta, this tick's only), weighted by the skin's bean blend. Returns the DRAWN bean as it was (what ShoeTuck reads), or
+    /// nil when nothing changed (`drawn` mode, a planted foot, no fresh offset): then the shell input is exactly what it always was.
+    static func bootFoot(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain, blend: Float) -> [[SIMD3<Float>]]? {
+        guard BlobBrain.shoeFootBoot, b.shoeBootStep == b.stepCounter, b.shoeBootActive[0] || b.shoeBootActive[1] else { return nil }
+        let drawn = w
+        for s in 0..<2 where b.shoeBootActive[s] && b.shoeBootDelta[s].count == FootBean.vertexCount && w[s].count == FootBean.vertexCount {
+            for i in 0..<FootBean.vertexCount { w[s][i] += b.shoeBootDelta[s][i] * blend }
+            // the rounded foot bulges up to 1.5 cm past the boot at the rings where it blends back to the boot (rings 7-8): wherever the drawn bean stands outside the boot surface the shell goes out to it, so the
+            // bare foot never shows through the shoe's upper (measured: BlobBrain / testBallVersusBootByRing)
+            let n = ShoeModel.normals(w[s])
+            for i in 0..<FootBean.vertexCount {
+                let bulge = simd_dot(drawn[s][i] - w[s][i], n[i])
+                if bulge > 0 { w[s][i] += n[i] * bulge }
+            }
+        }
+        return drawn
+    }
+
     /// 2026-10-28 (legs stay legs): in a flip the body is upside down for most of the flight and the shoe soles would show as black discs on its side / two
     /// sneakers on top of the head. While the leg points more than ~30 degrees away from straight down the shoe shrinks into the top of the leg (the leg itself stays a leg), and
     /// grows back as the leg comes down to the floor (smooth in the angle, so no pop). Only while a spin move owns the body: the walk and every other move are untouched.
-    static func poofShoesToday(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain) {
+    static func poofShoesToday(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain, reading: [[SIMD3<Float>]]? = nil) {
         guard b.gait.isSpinMove, BlobBrain.forceLegsFix else { return }
+        let rd = reading ?? w          // (the angle is read off the drawn leg)
         for s in 0..<w.count where w[s].count == FootBean.vertexCount {
-            let hip = w[s][FootBean.vertexCount - 1], sole = w[s][0]
-            let d = sole - hip, l = simd_length(d)
+            let hip = w[s][FootBean.vertexCount - 1]
+            let d = rd[s][0] - rd[s][FootBean.vertexCount - 1], l = simd_length(d)
             guard l > 1e-4 else { continue }
             let down = -d.y / l
             let k = smooth01((down - 0.35) / 0.5)

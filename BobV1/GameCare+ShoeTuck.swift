@@ -95,13 +95,13 @@ extension GameCare {
     }
 
     /// Entry point of both footBeans paths: the old formula, the eased tuck, or nothing, by `shoeTuckMode`. Only while a spin move owns the body.
-    static func poofShoes(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain, time: Float) {
+    static func poofShoes(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain, time: Float, reading: [[SIMD3<Float>]]? = nil) {          // (`reading`: the legs the tuck looks at when `w` is not them: the shell's boot-shaped input, GameCare+Shoes bootFoot)
         guard BlobBrain.forceLegsFix else { return }
         switch shoeTuckMode {
         case .none: return
-        case .today: poofShoesToday(&w, brain: b)
+        case .today: poofShoesToday(&w, brain: b, reading: reading)
         case .eased:
-            let sc = shoeTuckScale(w, brain: b, time: time)
+            let sc = shoeTuckScale(reading ?? w, brain: b, time: time)
             for s in 0..<min(w.count, 2) where w[s].count == FootBean.vertexCount && sc[s] < 0.9999 {
                 let hip = w[s][FootBean.vertexCount - 1]
                 let centre = w[s].reduce(SIMD3<Float>.zero, +) / Float(w[s].count)
