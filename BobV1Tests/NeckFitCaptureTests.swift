@@ -83,6 +83,8 @@ final class NeckFitCaptureTests: XCTestCase {
             r.brain.script = .walk(target: SIMD2(p.x - (m == "run" ? 3.5 : 3), p.z + 0.2), then: .none); r.brain.activity = .walking; r.brain.scriptT = 0
         case "jacks": r.brain.idleForced = true; _ = r.brain.idleStart(.jacks, r.sim)
         case "spring": r.brain.idleForced = true; _ = r.brain.idleStart(.superSpring, r.sim)
+        case "sit": r.brain.idleForced = true; _ = r.brain.idleStart(.sit, r.sim)
+        case "cork": r.brain.idleForced = true; _ = r.brain.idleStart(.corkscrew, r.sim)
         case "hop": r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim)
         case "wave": r.brain.request(.wave)
         default: break
