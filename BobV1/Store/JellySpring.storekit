@@ -166,6 +166,66 @@
       "productID": "io.mgsllc.BobV1.pack.hearts",
       "referenceName": "Heart Pack",
       "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "453CC655-DC1F-42FA-9CA0-6627DF7BFF69",
+      "localizations": [
+        {
+          "description": "Four pieces of clothing for your Jelmiko.",
+          "displayName": "Shades Pack",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.pack.shades",
+      "referenceName": "Shades Pack",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "B8515EA5-7A53-4679-941F-FBE4373CCBAC",
+      "localizations": [
+        {
+          "description": "Four pieces of clothing for your Jelmiko.",
+          "displayName": "Dapper Pack",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.pack.dapper",
+      "referenceName": "Dapper Pack",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "10F3BBBA-99D5-4399-93DC-3635C1E4893C",
+      "localizations": [
+        {
+          "description": "Four pieces of clothing for your Jelmiko.",
+          "displayName": "Chill Pack",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.pack.chill",
+      "referenceName": "Chill Pack",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "DB023D02-1720-41B8-A2AB-4291505201BD",
+      "localizations": [
+        {
+          "description": "Three pieces of clothing for your Jelmiko.",
+          "displayName": "Showtime Pack",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.pack.showtime",
+      "referenceName": "Showtime Pack",
+      "type": "NonConsumable"
     }
   ],
   "settings": {

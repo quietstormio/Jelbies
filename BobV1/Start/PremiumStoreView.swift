@@ -1,10 +1,12 @@
 //
 //  PremiumStoreView.swift
-//  The premium store behind the Spring's glow: a plum / midnight room with warm gold light where the premium packs (Store/Packs.swift) are sold for real money.
-//  Front page: the featured pack on a lit pedestal worn by the player's own Jelmiko, one small card per other pack, "Yours" collapsed. A pack's page: try-on, a Clothes / Tricks
-//  switch, a play button per trick, and the buy button. Prices come ONLY from StoreKit (`SpringStore.price(for:)`); every buy goes through the grown-up gate (`always: true`).
-//  App Store rules kept: "Costs real money" beside the price, Buy and Not now the same size, Restore visible, Ask to Buy shows "Waiting for a grown-up to approve",
-//  no timers, no discounts, nothing random, and when the products did not load the card says "Not available right now" with no price and no buy button.
+//  The premium store behind the Shop's glowing banner: a plum / midnight room with warm gold light where the premium packs (Store/Packs.swift) are sold for real money.
+//  Front page: the featured pack on a lit pedestal worn by the player's own Jelmiko, dark glass cards for the other packs, "Yours" collapsed, Restore at the bottom.
+//  A pack's page (the mockup: Main.dc.html / NotAvailable.dc.html): a pinned stage (the Jelmiko on a drawn pedestal, drag to spin), the pack's name, a Clothes / Tricks
+//  switch, one sideways row of picture tiles, and a pinned bottom bar with the buy buttons. Prices come ONLY from StoreKit (`SpringStore.price(for:)`); every buy goes through the
+//  grown-up gate (`always: true`). App Store rules kept: "Costs real money" beside the price, Buy and Not now the same size, Restore visible, Ask to Buy shows "Waiting for a grown-up
+//  to approve", no timers, no discounts, nothing random, and when the products did not load the bar says "Not available right now" with no price and no buy button.
+//  The pure parts (count line, tile order, bar state, pictures, camera) are in PackPageKit.swift.
 //
 
 import SwiftUI
@@ -18,20 +20,21 @@ enum Lux {
     static let cream = Color(hex: 0xFFF6E2)
     static let ink = Color(hex: 0x2A1743)
     static let inkSoft = Color(hex: 0x2A1743).opacity(0.72)
+    static let goldTop = Color(hex: 0xF4C85C), goldBottom = Color(hex: 0xE2AE3E)
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font { SK.font(size, weight) }
     static func smooth(_ x: Double, _ a: Double, _ b: Double) -> Double { let t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
+    static var goldGradient: LinearGradient { LinearGradient(colors: [goldTop, goldBottom], startPoint: .top, endPoint: .bottom) }
 }
 
-/// Plum to midnight, warm gold light behind the pedestal, a soft vignette and a few gentle sparkles.
+/// Plum to midnight (the mockup's three stops), and optionally a few gentle sparkles. The pack page draws its dust inside the stage only, so it asks for none here.
 struct LuxBackdrop: View {
     var lit: Double = 1
     var reduce = false
+    var dust = true
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Lux.gold.opacity(0.34 * (0.4 + 0.6 * lit)), Lux.gold.opacity(0.08), .clear], center: UnitPoint(x: 0.5, y: 0.34), startRadius: 8, endRadius: 360)
-            RadialGradient(colors: [.clear, .black.opacity(0.55)], center: .center, startRadius: 220, endRadius: 640)
-            LuxSparkles(reduce: reduce)
+            LinearGradient(stops: [.init(color: Color(hex: 0x2B0F47), location: 0), .init(color: Color(hex: 0x160A34), location: 0.48), .init(color: Color(hex: 0x090720), location: 1)], startPoint: .top, endPoint: .bottom)
+            if dust { LuxSparkles(reduce: reduce) }
         }
         .ignoresSafeArea()
     }
@@ -69,6 +72,26 @@ struct LuxSparkles: View {
     }
 }
 
+/// The pedestal's bottom band: straight sides, a rounded (elliptical) underside.
+private struct PackPedestalSide: SwiftUI.Shape {
+    var ry: CGFloat
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.addRect(CGRect(x: r.minX, y: r.minY, width: r.width, height: max(r.height - ry, 0)))
+        p.addEllipse(in: CGRect(x: r.minX, y: r.maxY - 2 * ry, width: r.width, height: 2 * ry))
+        return p
+    }
+}
+
+private struct PackBeam: SwiftUI.Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + r.width * 0.4, y: r.minY)); p.addLine(to: CGPoint(x: r.minX + r.width * 0.6, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath()
+        return p
+    }
+}
+
 struct PremiumStoreView: View {
     let home: [Int]
     /// The LIVE save book (the Shop's `care.store`): what is worn is read and changed here, so the room sees it at once and the live book's next save keeps it.
@@ -86,18 +109,27 @@ struct PremiumStoreView: View {
     @State private var tab = 0                 // 0 Clothes, 1 Tricks
     @State private var yoursOpen = false
     @State private var gate = false
-    @State private var shown: Set<WearLook> = Packs.featured.defaultTryOn
+    @State private var shown: Set<WearLook> = []
     @State private var model: MelonModel?
     @State private var restoring = false
     @State private var message: String?
     @State private var playing: VoiceTrick?
+    @State private var camera = PackCamera()
+    @State private var spun = false
+    @State private var lastDrag: CGSize = .zero
+    @State private var lowerH: CGFloat = 282
+    @State private var barH: CGFloat = 129
+    @State private var chipsW: CGFloat = 0
 
-    /// The window's safe area (the Spring ignores it, so the geometry reads 0): keeps the buttons clear of the status bar and the notch.
+    /// iPad: the scale of the lower blocks (the Shop's factor).
+    private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
+    /// The window's safe area (the host ignores it, so the geometry reads 0): keeps the buttons clear of the status bar and the notch.
     private var inset: UIEdgeInsets {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets ?? .zero
     }
     private var pack: Pack? { route.flatMap(Packs.pack(slug:)) }
     private var wearer: Int { home.indices.contains(who) ? home[who] : (home.first ?? 0) }
+    private var column: CGFloat { PadLayout.isPad ? 560 : .infinity }
 
     var body: some View {
         GeometryReader { geo in
@@ -109,21 +141,29 @@ struct PremiumStoreView: View {
                 }
                 .transition(.opacity)
             }
-            .overlay(alignment: .topTrailing) { closeButton(geo.safeAreaInsets) }
+            .overlay(alignment: .topTrailing) { if pack == nil { closeButton } }
         }
-        .background(LuxBackdrop(lit: lit, reduce: reduce))
+        .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
+            camera.reduceMotion = reduce
+            camera.engage()
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.string(forKey: "PackCaptureBar") == "owned" { PackAccess.set(Set(Packs.allProductIDs), fromStoreKit: false) }
+            #endif
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "PackCaptureNoRetry") { return }          // (capture aid: keep the forced not-available state)
             #endif
             Task { if !store.packsLoaded || store.packProducts.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
         }
-        .onDisappear { JellyRoster.current = restoreRoster }
-        .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole while it is gone, and the preview's comes back with it
-            if p == .background { JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer] }
+        .onDisappear { camera.release(); JellyRoster.current = restoreRoster }
+        .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole and the camera is handed back while it is gone
+            if p == .background { camera.release(); JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer]; camera.engage() }
         }
-        .task(id: route) { shown = (pack ?? Packs.featured).defaultTryOn; tab = 0; message = nil }
+        .onChange(of: shown) { _, _ in refreshDress() }
+        .onChange(of: who) { _, _ in model = nil; camera.release(); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
+        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); camera.engage() }
+        .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
         .accessibilityIdentifier("premium-store")
         #if targetEnvironment(simulator)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PackCaptureTap"))) { n in
@@ -131,31 +171,336 @@ struct PremiumStoreView: View {
             withAnimation(.easeInOut(duration: 0.3)) {
                 if w.hasPrefix("open:") { route = String(w.dropFirst(5)) }
                 else if w == "back" { route = nil }
-                else if w == "tricks" { tab = 1 }
+                else if w == "tricks", pack?.hasTricks == true { tab = 1 }
                 else if w == "clothes" { tab = 0 }
                 else if w == "yours" { yoursOpen.toggle() }
                 else if w.hasPrefix("who:") { who = Int(w.dropFirst(4)) ?? 0 }
                 else if w.hasPrefix("play:"), let p = pack, let i = Int(w.dropFirst(5)), p.tricks.indices.contains(i) { play(p.tricks[i]) }
+                else if w.hasPrefix("yaw:"), let y = Float(w.dropFirst(4)) { PhotoCam.yaw = PackCamera.startYaw + y }
                 else if w == "buy" { gate = true }
             }
         }
         #endif
     }
 
-    // MARK: pieces
+    // MARK: shared pieces
 
-    private func closeButton(_ insets: EdgeInsets) -> some View {
-        Button { AudioHub.shared.uiTap(); if route != nil { withAnimation(.easeInOut(duration: 0.3)) { route = nil } } else { close() } } label: {
-            Image(systemName: route == nil ? "xmark" : "chevron.left").font(.system(size: 16, weight: .black)).foregroundStyle(Lux.cream)
+    private var closeButton: some View {
+        Button { AudioHub.shared.uiTap(); close() } label: {
+            Image(systemName: "xmark").font(.system(size: 16, weight: .black)).foregroundStyle(Lux.cream)
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.14))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 0.75))
         }
-        .buttonStyle(.plain).padding(.top, inset.top + 4).padding(.trailing, max(inset.right, 0) + 16)
-        .accessibilityLabel(route == nil ? "Close" : "Back to all packs").accessibilityIdentifier("premium-close")
+        .buttonStyle(.plain).padding(.top, inset.top + 3).padding(.trailing, max(inset.right, 0) + 16)
+        .accessibilityLabel("Close").accessibilityIdentifier("premium-close")
     }
 
-    private func header(_ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+    private var backButton: some View {
+        Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
+            Image(systemName: "chevron.left").font(.system(size: 17, weight: .heavy)).foregroundStyle(Lux.cream)
+                .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back to all packs").accessibilityIdentifier("premium-close")
+    }
+
+    /// The Jelmiko chips (only when more than one lives at home): 36 high, 16 side padding, 8 gap, 44 tap area; the row scrolls sideways and never pushes Back.
+    @ViewBuilder private var jellyChips: some View {
+        if home.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(home.enumerated()), id: \.offset) { i, id in
+                        let on = who == i
+                        Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { who = i } } label: {
+                            Text(JellyRoster.nameOf(id)).font(Lux.font(15, .heavy)).foregroundStyle(on ? Lux.ink : Lux.cream).lineLimit(1)
+                                .fixedSize().padding(.horizontal, 16).frame(height: 36)
+                                .background(Capsule().fill(on ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.white.opacity(0.08))))
+                                .overlay(Capsule().strokeBorder(on ? Lux.gold : Lux.gold.opacity(0.45), lineWidth: 1))
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("premium-who-\(i)")
+                    }
+                }
+                .frame(minWidth: chipsW, alignment: .trailing).padding(.trailing, 16)
+            }
+            .scrollBounceBehavior(.basedOnSize).padding(.trailing, -16)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsW = $0 }
+        } else {
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: the stage
+
+    /// The stage is drawn in the mockup's 390 x 412 space (pedestal, glow, beam, dust, pill) scaled by `u` and anchored at the bottom and the middle: a taller stage only adds headroom.
+    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String) -> some View {
+        let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u
+        func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
+        func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
+        let feetY = Y(322), S = PackStageGeometry.frame * u
+        return ZStack(alignment: .topLeading) {
+            Circle().fill(RadialGradient(stops: [.init(color: Lux.gold.opacity(0.26), location: 0), .init(color: Lux.gold.opacity(0.07), location: 0.66), .init(color: Lux.gold.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: 162 * u))
+                .frame(width: 320 * u, height: 320 * u).offset(x: X(35), y: Y(60) + 0.05 * 320 * u)
+            PackBeam().fill(LinearGradient(colors: [Color(hex: 0xFFF0B8).opacity(0.1), Color(hex: 0xFFF0B8).opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 180 * u, height: 322 * u).blur(radius: 14 * u).offset(x: X(105), y: Y(0))
+            PackDust(u: u, reduce: reduce).frame(width: 390 * u, height: 412 * u).offset(x: x0, y: y0)
+            Ellipse().fill(RadialGradient(colors: [Lux.gold.opacity(0.38), Lux.gold.opacity(0)], center: .center, startRadius: 0, endRadius: 160 * u))
+                .frame(width: 320 * u, height: 56 * u).blur(radius: 6 * u).offset(x: X(35), y: Y(338))
+            PackPedestalSide(ry: 25 * u).fill(LinearGradient(colors: [Color(hex: 0x2E1550), Color(hex: 0x130829)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 240 * u, height: 44 * u).offset(x: X(75), y: Y(322))
+            Ellipse().trim(from: 0, to: 0.5).stroke(Lux.gold.opacity(0.6), lineWidth: 1).frame(width: 240 * u, height: 50 * u).offset(x: X(75), y: Y(316))
+            Ellipse().fill(RadialGradient(stops: [.init(color: Color(hex: 0x56307E), location: 0), .init(color: Color(hex: 0x33175A), location: 0.55), .init(color: Color(hex: 0x1F0D3A), location: 1)], center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: 130 * u))
+                .overlay(Ellipse().strokeBorder(Color(hex: 0xFFF0B8).opacity(0.22), lineWidth: 5 * u).blur(radius: 5 * u).clipShape(Ellipse()))
+                .overlay(Ellipse().strokeBorder(Lux.gold, lineWidth: 1.5))
+                .shadow(color: Lux.gold.opacity(0.45), radius: 13 * u)
+                .frame(width: 240 * u, height: 50 * u).offset(x: X(75), y: Y(297))
+            if model == nil { PackStagePlaceholder(calm: reduce).scaleEffect(u, anchor: .bottom).position(x: w / 2, y: feetY - 64 * u) }
+            ShowcaseStage(roster: [wearer], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.shoesInCutout = true; model = m; m.care.previewFaceCamera(); refreshDress(); captureView() })
+                .id("\(wearer)-\(route ?? "front")")
+                .frame(width: S, height: S)
+                .opacity(model == nil ? 0 : 1).animation(reduce ? nil : .easeInOut(duration: 0.3), value: model == nil)
+                .offset(x: w / 2 - S / 2, y: feetY - PackStageGeometry.feetFraction * S)
+                .allowsHitTesting(false)
+            if interactive {
+                Color.clear.contentShape(Rectangle()).frame(width: w, height: hs)
+                    .gesture(DragGesture(minimumDistance: 3).onChanged { v in
+                        let dx = v.translation.width - lastDrag.width, dy = v.translation.height - lastDrag.height
+                        lastDrag = v.translation; camera.drag(dx: Float(dx), dy: Float(dy))
+                        if !spun { withAnimation(.easeOut(duration: 0.25)) { spun = true } }
+                    }.onEnded { _ in lastDrag = .zero; camera.endDrag() })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { camera.returnToStart() })
+                    .accessibilityElement().accessibilityLabel(label)
+                    .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
+                    .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
+                    .accessibilityIdentifier("premium-stage")
+                HStack(spacing: 7) {
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .heavy))
+                    Text("Drag to spin").font(Lux.font(13, .heavy))
+                }
+                .foregroundStyle(Lux.cream).padding(.horizontal, 14).frame(height: 30)
+                .background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
+                .scaleEffect(u).position(x: w / 2, y: Y(393))
+                .opacity(spun ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .frame(width: w, height: hs, alignment: .topLeading)
+        .clipped()
+    }
+
+    // MARK: pack page
+
+    private func packPage(_ p: Pack, size: CGSize, landscape: Bool) -> some View {
+        let name = "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)"
+        if landscape {
+            let leftW = size.width * 0.46
+            let u = max(0.55, min(size.height / 412, leftW / 390))
+            return AnyView(HStack(spacing: 0) {
+                stage(width: leftW, height: size.height, u: u, interactive: true, label: name)
+                    .overlay(alignment: .topLeading) { backButton.padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + 16) }
+                    .frame(width: leftW)
+                VStack(spacing: 0) {
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 0) { jellyChips }.frame(minHeight: home.count > 1 ? 44 : 0).padding(.top, max(inset.top, 8) + 3)
+                            lowerBlocks(p)
+                        }
+                        .padding(.leading, 8).padding(.trailing, max(inset.right, 0))
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0))
+                }
+                .frame(maxWidth: .infinity)
+            })
+        }
+        let avail = size.height - barH
+        let hs = max(220 + inset.top, avail - lowerH)
+        let u = max(0.55, min(hs / 412, size.width / 390 * (PadLayout.isPad ? 1.0 : 1)))
+        return AnyView(VStack(spacing: 0) {
+            stage(width: size.width, height: hs, u: u, interactive: true, label: name)
+                .overlay(alignment: .top) {
+                    HStack(spacing: 12) { backButton; jellyChips }
+                        .padding(.horizontal, 16).padding(.top, inset.top + 3).frame(maxWidth: .infinity)
+                }
+            ScrollView(.vertical) { lowerBlocks(p).frame(maxWidth: .infinity) }
+                .scrollBounceBehavior(.basedOnSize)
+            bar(p, bottomInset: max(inset.bottom, 16), trailingInset: 0)
+        })
+    }
+
+    /// Info, the Clothes / Tricks switch and the row of tiles: one column (at most 560 on an iPad), measured so the stage takes whatever height is left.
+    private func lowerBlocks(_ p: Pack) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
+                Spacer(minLength: 8)
+                Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+            }
+            .padding(.horizontal, 16)
+            Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+            Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
+            if p.hasTricks { segmented.padding(.top, 16).padding(.horizontal, 16) }
+            tiles(p).padding(.top, p.hasTricks ? 12 : 16)
+        }
+        .padding(.top, 8).padding(.bottom, 12)
+        .frame(maxWidth: column).frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(lowerH - $0) > 0.5 { lowerH = $0 } }
+    }
+
+    private var segmented: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(["Clothes", "Tricks"].enumerated()), id: \.offset) { i, name in
+                Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { tab = i } } label: {
+                    Text(name).font(Lux.font(16 * sc, .heavy)).foregroundStyle(tab == i ? Lux.ink : Lux.cream.opacity(0.88)).frame(maxWidth: .infinity).frame(minHeight: 38 * sc)
+                        .background(Capsule().fill(tab == i ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.clear)))
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(tab == i ? .isSelected : []).accessibilityIdentifier("premium-tab-\(i)")
+            }
+        }
+        .padding(3).frame(minHeight: 44 * sc)
+        .background(Capsule().fill(Color.white.opacity(0.07)))
+        .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
+    }
+
+    private func tiles(_ p: Pack) -> some View {
+        let owned = PackBarState.isOwned(p, store: store)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                if tab == 0 || !p.hasTricks {
+                    ForEach(PackTiles.clothingOrder(p), id: \.self) { l in
+                        let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
+                        tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
+                             id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)") {
+                            if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
+                        }
+                    }
+                } else {
+                    ForEach(p.tricks, id: \.self) { t in
+                        tile(title: t.title, picture: nil, symbol: ShowTrickInfo.symbol(t), on: playing == t, badge: .play, label: "\(t.title), play", id: "premium-play-\(t.rawValue)") { play(t) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private enum Badge { case check, play }
+
+    private func tile(title: String, picture: UIImage?, symbol: String?, on: Bool, badge: Badge, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button { AudioHub.shared.uiTap(); action() } label: {
+            VStack(spacing: 8 * sc) {
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 40 * sc))
+                    if let picture { Image(uiImage: picture).resizable().scaledToFit().padding(6 * sc) }
+                    else if let symbol { Image(systemName: symbol).font(.system(size: 28 * sc, weight: .bold)).foregroundStyle(Lux.ink) }
+                }
+                .frame(width: 66 * sc, height: 66 * sc)
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
+            .frame(width: 104 * sc, alignment: .top).frame(minHeight: 124 * sc, alignment: .top)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
+            .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
+            .overlay(alignment: .topTrailing) {
+                if on || badge == .play {
+                    Image(systemName: badge == .check ? "checkmark" : "play.fill").font(.system(size: (badge == .check ? 11 : 9) * sc, weight: .black)).foregroundStyle(Lux.ink)
+                        .frame(width: 20 * sc, height: 20 * sc).background(Circle().fill(Lux.gold)).padding(8 * sc)
+                } else {
+                    Image(systemName: "plus").font(.system(size: 10 * sc, weight: .black)).foregroundStyle(Lux.cream)
+                        .frame(width: 20 * sc, height: 20 * sc).overlay(Circle().strokeBorder(Lux.cream.opacity(0.85), lineWidth: 1.5)).padding(8 * sc)
+                }
+            }
+        }
+        .buttonStyle(.plain).accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
+    }
+
+    // MARK: the bar
+
+    /// Pinned, opaque, a 1 pt gold hairline on top. The buy buttons, the quiet capsules and the one line under them (the mockup's exact texts).
+    private func bar(_ p: Pack, bottomInset: CGFloat, trailingInset: CGFloat) -> some View {
+        let state = PackBarState.of(p, store: store)
+        return VStack(spacing: 8) {
+            if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
+            switch state {
+            case .buy(let price):
+                HStack(spacing: 12) {
+                    Button { AudioHub.shared.uiTap(); gate = true } label: {
+                        Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.goldGradient))
+                    }
+                    .buttonStyle(.plain).disabled(store.isBusy(pack: p)).accessibilityIdentifier("premium-buy")
+                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
+                        Text("Not now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).frame(maxWidth: .infinity, minHeight: 56 * sc)
+                            .background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("premium-cancel")
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "creditcard").font(.system(size: 13 * sc, weight: .bold)).foregroundStyle(Lux.gold)
+                    Text("Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream)
+                }
+                .frame(minHeight: 18)
+            case .loading:
+                quietCapsule("Loading\u{2026}", id: "premium-loading")
+            case .unavailable:
+                quietCapsule("Not available right now", id: "premium-unavailable")
+                Text("Packs can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+            case .pending:
+                Label("Waiting for a grown-up to approve", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
+                    .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                    .accessibilityIdentifier("premium-pending")
+            case .owned:
+                Label("You have this pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
+                    .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
+                    .accessibilityIdentifier("premium-owned")
+                Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+            }
+        }
+        .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
+        .frame(maxWidth: column).frame(maxWidth: .infinity)
+        .padding(.trailing, trailingInset)
+        .background(Lux.midnight.overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 1) })
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(barH - $0) > 0.5 { barH = $0 } }
+    }
+
+    private func quietCapsule(_ text: String, id: String) -> some View {
+        Text(text).font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.cream.opacity(0.86))
+            .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)).accessibilityIdentifier(id)
+    }
+
+    // MARK: front page
+
+    private func front(size: CGSize, landscape: Bool) -> some View {
+        let p = Packs.featured
+        let cw = landscape ? (size.width - max(inset.left, 0) - max(inset.right, 0)) * 0.44 : size.width - 32
+        return ScrollView(.vertical) {
+            Group {
+                if landscape {
+                    HStack(alignment: .top, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
+                        VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 12)
+                } else {
+                    VStack(alignment: .leading, spacing: 24) {
+                        header
+                        featured(p, width: cw)
+                        moreAndYours
+                    }
+                    .padding(.horizontal, 16).padding(.top, inset.top + 56)
+                    .frame(maxWidth: column)
+                }
+            }
+            .padding(.bottom, max(inset.bottom, 16) + 16).frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Premium packs").font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
             moneyNote
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 56)
@@ -171,31 +516,7 @@ struct PremiumStoreView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func front(size: CGSize, landscape: Bool) -> some View {
-        let p = Packs.featured
-        return Group {
-            if landscape {
-                HStack(alignment: .top, spacing: 24) {
-                    featured(p, stageH: min(size.height - 150, 330)).frame(width: size.width * 0.44)
-                    ScrollView { VStack(alignment: .leading, spacing: 16) { moreAndYours(landscape: true) }.padding(.bottom, 24) }.scrollIndicators(.hidden)
-                }
-                .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 52)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        header("Premium packs")
-                        featured(p, stageH: min(size.height * 0.36, 340))
-                        moreAndYours(landscape: false)
-                    }
-                    .padding(.horizontal, 16).padding(.top, inset.top + 56).padding(.bottom, 32)
-                }
-                .scrollIndicators(.hidden)
-            }
-        }
-    }
-
-    @ViewBuilder private func moreAndYours(landscape: Bool) -> some View {
-        if landscape { header("Premium packs") }
+    @ViewBuilder private var moreAndYours: some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
                 Text("More packs").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
@@ -206,65 +527,68 @@ struct PremiumStoreView: View {
         restoreRow
     }
 
-    private func featured(_ p: Pack, stageH: CGFloat) -> some View {
+    private func featured(_ p: Pack, width: CGFloat) -> some View {
         VStack(spacing: 12) {
-            stage(for: p, height: stageH)
+            stage(width: width, height: 240, u: 240 / 412, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
             VStack(spacing: 4) {
-                Text(p.title).font(Lux.font(24, .black)).foregroundStyle(Lux.ink)
-                Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.inkSoft).multilineTextAlignment(.center)
-                priceLine(p).padding(.top, 2)
+                Text(p.title).font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
+                Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center)
+                priceLine(p, onDark: true).padding(.top, 4)
             }
+            .padding(.horizontal, 16)
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-                Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(LinearGradient(colors: [Lux.gold, Color(hex: 0xE2AE3E)], startPoint: .top, endPoint: .bottom)))
+                Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
             }
-            .buttonStyle(.plain).accessibilityIdentifier("premium-featured-open")
+            .buttonStyle(.plain).padding(.horizontal, 16).accessibilityIdentifier("premium-featured-open")
         }
-        .padding(16).background(cardBackground)
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Lux.cream)
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Lux.gold, lineWidth: 0.75))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Lux.gold.opacity(0.35), lineWidth: 0.5).padding(4))
     }
 
     /// "$2.99 · Costs real money", or "Not available right now" when StoreKit has no such product. Never a made-up price.
-    @ViewBuilder private func priceLine(_ p: Pack) -> some View {
+    @ViewBuilder private func priceLine(_ p: Pack, onDark: Bool = false) -> some View {
+        let main = onDark ? Lux.cream : Lux.ink, soft = onDark ? Lux.cream.opacity(0.72) : Lux.inkSoft
         if store.owns(pack: p) {
-            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font(15, .heavy)).foregroundStyle(Lux.goldDeep)
+            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font(15, .heavy)).foregroundStyle(Lux.gold)
         } else if let price = store.price(for: p) {
             HStack(spacing: 6) {
-                Text(price).font(Lux.font(18, .black)).foregroundStyle(Lux.ink)
-                Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.inkSoft)
+                Text(price).font(Lux.font(18, .black)).foregroundStyle(main)
+                Text("\u{00B7} Costs real money").font(Lux.font(13, .bold)).foregroundStyle(soft)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("\(price). Costs real money.")
         } else if !store.packsLoaded {
-            Text("Loading\u{2026}").font(Lux.font(14, .bold)).foregroundStyle(Lux.inkSoft)
+            Text("Loading\u{2026}").font(Lux.font(14, .bold)).foregroundStyle(soft)
         } else {
-            Text("Not available right now").font(Lux.font(14, .bold)).foregroundStyle(Lux.inkSoft)
+            Text("Not available right now").font(Lux.font(14, .bold)).foregroundStyle(soft)
         }
+    }
+
+    private var glass: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.07))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
     }
 
     private func packCard(_ p: Pack) -> some View {
         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(p.title).font(Lux.font(18, .black)).foregroundStyle(Lux.ink)
-                    HStack(spacing: 8) { ForEach(Array(icons(p).enumerated()), id: \.offset) { _, s in iconChip(s) } }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(p.title).font(Lux.font(18, .black)).foregroundStyle(Lux.cream)
+                    Text(PackText.count(p)).font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                    HStack(spacing: 8) { ForEach(Array(PackTiles.clothingOrder(p).prefix(3)), id: \.self) { disc($0) } }
                 }
                 Spacer(minLength: 8)
-                priceLine(p).multilineTextAlignment(.trailing)
+                priceLine(p, onDark: true).multilineTextAlignment(.trailing)
             }
-            .padding(16).frame(maxWidth: .infinity, minHeight: 76).background(cardBackground)
+            .padding(16).frame(maxWidth: .infinity, minHeight: 76).background(glass)
         }
         .buttonStyle(.plain).accessibilityIdentifier("premium-card-\(p.slug)")
     }
 
-    private func icons(_ p: Pack) -> [String] { Array((p.clothing.prefix(2).map { $0.slot.symbol } + p.tricks.prefix(1).map { ShowTrickInfo.symbol($0) }).prefix(3)) }
-    private func iconChip(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(Lux.goldDeep).frame(width: 30, height: 30)
-            .background(Circle().fill(Lux.gold.opacity(0.2))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.6), lineWidth: 0.5))
+    private func disc(_ l: WearLook) -> some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 24))
+            if let img = PackArt.image(l) { Image(uiImage: img).resizable().scaledToFit().padding(4) }
+        }
+        .frame(width: 36, height: 36)
     }
 
     private var yours: some View {
@@ -277,162 +601,28 @@ struct PremiumStoreView: View {
                     Spacer()
                     Image(systemName: "chevron.down").rotationEffect(.degrees(yoursOpen ? 180 : 0)).foregroundStyle(Lux.gold)
                 }
-                .frame(minHeight: 44).contentShape(Rectangle())
+                .padding(.horizontal, 16).frame(minHeight: 56).background(glass).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityIdentifier("premium-yours")
             if yoursOpen {
-                if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)) }
+                if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)).padding(.horizontal, 16) }
                 ForEach(mine) { packCard($0) }
             }
         }
     }
 
     private var restoreRow: some View {
-        HStack {
+        VStack(spacing: 4) {
             Button {
                 AudioHub.shared.uiTap(); restoring = true
                 Task { let ok = await store.restore(); restoring = false; message = ok ? "Your packs are restored." : "Could not check right now. Please try again." }
             } label: {
-                Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(16, .bold)).foregroundStyle(Lux.gold).underline().frame(minWidth: 44, minHeight: 44)
+                Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("premium-restore")
-            if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)) }
+            if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
         }
-        .padding(.top, 4)
-    }
-
-    // MARK: pack page
-
-    private func packPage(_ p: Pack, size: CGSize, landscape: Bool) -> some View {
-        let stageH = landscape ? min(size.height - 140, 330) : min(size.height * 0.32, 300)
-        let left = VStack(spacing: 10) {
-            stage(for: p, height: stageH)
-            jellyPicker
-        }
-        let right = VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(p.title).font(Lux.font(26, .black)).foregroundStyle(Lux.cream)
-                Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.85))
-                moneyNote.padding(.top, 2)
-                restoreRow
-            }
-            .padding(.trailing, 56).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) {
-                ForEach(Array(["Clothes", "Tricks"].enumerated()), id: \.offset) { i, name in
-                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { tab = i } } label: {
-                        Text(name).font(Lux.font(16, .heavy)).foregroundStyle(tab == i ? Lux.ink : Lux.cream).frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Capsule().fill(tab == i ? Lux.gold : Color.white.opacity(0.12)))
-                            .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.6), lineWidth: 0.75))
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(tab == i ? .isSelected : []).accessibilityIdentifier("premium-tab-\(i)")
-                }
-            }
-            VStack(spacing: 8) {
-                if tab == 0 { ForEach(p.clothing, id: \.self) { clothingRow($0, owned: store.owns(pack: p)) } }
-                else { ForEach(p.tricks, id: \.self) { trickRow($0) } }
-            }
-            .padding(12).background(cardBackground)
-        }
-        let buy = VStack(spacing: 8) { buyArea(p) }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, max(inset.bottom, 12))
-            .frame(maxWidth: .infinity).background(Lux.midnight.opacity(0.985).overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 0.5) })
-        return Group {
-            if landscape {
-                HStack(alignment: .top, spacing: 24) {
-                    left.frame(width: size.width * 0.42)
-                    VStack(spacing: 0) { ScrollView { right.padding(.bottom, 12) }.scrollIndicators(.hidden); buy.padding(.horizontal, -16) }
-                }
-                .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 52)
-            } else {
-                ScrollView { VStack(spacing: 18) { left; right }.padding(.horizontal, 16).padding(.top, inset.top + 56).padding(.bottom, 16) }.scrollIndicators(.hidden)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { buy }
-            }
-        }
-    }
-
-    @ViewBuilder private var jellyPicker: some View {
-        if home.count > 1 {
-            HStack(spacing: 8) {
-                ForEach(Array(home.enumerated()), id: \.offset) { i, id in
-                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { who = i } } label: {
-                        Text(JellyRoster.nameOf(id)).font(Lux.font(15, .heavy)).foregroundStyle(who == i ? Lux.ink : Lux.cream).lineLimit(1).minimumScaleFactor(0.7)
-                            .padding(.horizontal, 16).frame(minHeight: 44)
-                            .background(Capsule().fill(who == i ? Lux.gold : Color.white.opacity(0.12)))
-                            .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.6), lineWidth: 0.75))
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(who == i ? .isSelected : [])
-                }
-            }
-        }
-    }
-
-    private func clothingRow(_ l: WearLook, owned: Bool) -> some View {
-        let on = shown.contains(l), wearing = book.wornPack(wearer, l.slot) == l
-        return HStack(spacing: 12) {
-            Image(systemName: l.slot.symbol).foregroundStyle(Lux.goldDeep).frame(width: 30)
-            Text(l.title).font(Lux.font(16, .bold)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, alignment: .leading)
-            if owned {
-                Button { AudioHub.shared.uiTap(); toggleWear(l) } label: {
-                    Text(wearing ? "Take off" : "Wear").font(Lux.font(14, .heavy)).foregroundStyle(Lux.ink).frame(width: 88, height: 44)
-                        .background(Capsule().fill(Lux.gold.opacity(wearing ? 0.35 : 0.9)))
-                }.buttonStyle(.plain).accessibilityIdentifier("premium-wear-\(l.rawValue)")
-            } else {
-                Button { AudioHub.shared.uiTap(); if on { shown.remove(l) } else { shown = shown.filter { $0.slot != l.slot }; shown.insert(l) } } label: {
-                    Text(on ? "Trying on" : "Try on").font(Lux.font(14, .heavy)).foregroundStyle(Lux.ink).frame(width: 88, height: 44)
-                        .background(Capsule().fill(Lux.gold.opacity(on ? 0.9 : 0.3)))
-                }.buttonStyle(.plain).accessibilityIdentifier("premium-try-\(l.rawValue)")
-            }
-        }
-        .frame(minHeight: 44)
-    }
-
-    private func trickRow(_ t: VoiceTrick) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: ShowTrickInfo.symbol(t)).foregroundStyle(Lux.goldDeep).frame(width: 30)
-            Text(t.title).font(Lux.font(16, .bold)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, alignment: .leading)
-            Button { AudioHub.shared.uiTap(); play(t) } label: {
-                Label("Play", systemImage: "play.fill").font(Lux.font(14, .heavy)).foregroundStyle(Lux.ink).frame(width: 88, height: 44)
-                    .background(Capsule().fill(Lux.gold.opacity(playing == t ? 0.5 : 0.9)))
-            }.buttonStyle(.plain).accessibilityIdentifier("premium-play-\(t.rawValue)")
-        }
-        .frame(minHeight: 44)
-    }
-
-    /// Buy and Not now are the same size. "Costs real money" sits right under Buy. Pending / owned / not loaded each get their own plain line.
-    @ViewBuilder private func buyArea(_ p: Pack) -> some View {
-        if store.owns(pack: p) {
-            Label("You have this pack. Any of your Jelmiko can wear it.", systemImage: "checkmark.seal.fill").font(Lux.font(15, .heavy)).foregroundStyle(Lux.gold)
-        } else if store.isPending(pack: p) {
-            Label("Waiting for a grown-up to approve", systemImage: "hourglass").font(Lux.font(16, .heavy)).foregroundStyle(Lux.cream)
-                .padding(14).frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.12)))
-                .accessibilityIdentifier("premium-pending")
-        } else if let price = store.price(for: p) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 6) {
-                    Button { AudioHub.shared.uiTap(); gate = true } label: {
-                        Text("Buy for \(price)").font(Lux.font(18, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(Capsule().fill(LinearGradient(colors: [Lux.gold, Color(hex: 0xE2AE3E)], startPoint: .top, endPoint: .bottom)))
-                    }
-                    .buttonStyle(.plain).disabled(store.isBusy(pack: p)).accessibilityIdentifier("premium-buy")
-                    Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream)
-                }
-                .frame(maxWidth: .infinity)
-                VStack(spacing: 6) {
-                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
-                        Text("Not now").font(Lux.font(18, .black)).foregroundStyle(Lux.cream).frame(maxWidth: .infinity, minHeight: 56)
-                            .background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("premium-cancel")
-                    Text(" ").font(Lux.font(13, .bold))
-                }
-                .frame(maxWidth: .infinity)
-            }
-            if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)) }
-        } else {
-            Text(store.packsLoaded ? "Not available right now" : "Loading\u{2026}").font(Lux.font(16, .heavy)).foregroundStyle(Lux.cream)
-                .padding(14).frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.12)))
-                .accessibilityIdentifier("premium-unavailable")
-        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: actions
@@ -462,34 +652,55 @@ struct PremiumStoreView: View {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard model === m, !m.paused else { return }
                 if let br = m.care.brainFor(0), br.idleState.kind != nil || { if case .none = br.script { return false }; return true }() { continue }
-                m.care.brainFor(0)?.previewSettle(); m.care.previewFaceCamera(); playing = nil; return
+                m.care.brainFor(0)?.previewSettle(); m.care.previewFaceCamera(); playing = nil; camera.returnToStart(); return
             }
             playing = nil
         }
     }
 
-    private func refreshDress() {
-        guard let m = model else { return }
-        let base = book.saved.worn[String(wearer)] ?? [:]          // (the live book: what he really wears, an owned pack piece included)
-        let looks = pack.map { p in store.owns(pack: p) ? [] : p.clothing.filter { shown.contains($0) } } ?? Array(Packs.featured.defaultTryOn)
-        PremiumDress.apply(m, base: base, looks: looks)
+    /// Capture aid (simulator only): `-PackCaptureYaw <radians>` / `-PackCapturePitch <radians>` set the camera once the Jelmiko is up.
+    private func captureView() {
+        #if targetEnvironment(simulator)
+        let d = UserDefaults.standard
+        if d.object(forKey: "PackCaptureYaw") != nil { PhotoCam.yaw = PackCamera.startYaw + d.float(forKey: "PackCaptureYaw") }
+        if d.object(forKey: "PackCapturePitch") != nil { PhotoCam.pitch = d.float(forKey: "PackCapturePitch") }
+        if d.object(forKey: "PackCaptureZoom") != nil { PhotoCam.zoom = d.float(forKey: "PackCaptureZoom") }
+        #endif
     }
 
-    private func stage(for p: Pack, height: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom))
-                .overlay(RadialGradient(colors: [Lux.gold.opacity(0.42 * lit), .clear], center: UnitPoint(x: 0.5, y: 0.78), startRadius: 4, endRadius: height * 0.7).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Lux.gold.opacity(0.5), lineWidth: 0.75))
-            Ellipse().fill(Lux.gold.opacity(0.4 * lit)).frame(width: 240, height: 54).blur(radius: 12).offset(y: -height * 0.17)
-            Ellipse().fill(LinearGradient(colors: [Color(hex: 0xFFE9B0).opacity(0.35 + 0.65 * lit), Lux.goldDeep.opacity(0.6 + 0.4 * lit)], startPoint: .top, endPoint: .bottom))
-                .overlay(Ellipse().strokeBorder(Lux.gold, lineWidth: 1.5)).frame(width: 190, height: 38).offset(y: -height * 0.17)
-            ShowcaseStage(roster: [wearer], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in model = m; m.care.previewFaceCamera(); refreshDress() })
-                .id("\(wearer)")
-                .frame(width: height * 1.05, height: height)
-                .opacity(model == nil ? 0.01 : 1)
-        }
-        .frame(maxWidth: .infinity).frame(height: height)
-        .onChange(of: shown) { _, _ in refreshDress() }
-        .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+    private func refreshDress() {
+        guard let m = model else { return }
+        let owned = pack.map { PackBarState.isOwned($0, store: store) } ?? false
+        let live = book.saved.worn[String(wearer)] ?? [:]          // (the live book: read only here; an owned pack shows what he really wears, a pack piece included)
+        let base = PackOutfit.base(owned: owned, live: live)
+        let looks = PackOutfit.looks(pack: pack, owned: owned, shown: shown)
+        PremiumDress.apply(m, base: base, looks: looks)
     }
+}
+
+/// The stage's few specks of gold dust, in the mockup's places (inside the stage only, never near text or buttons).
+private struct PackDust: View {
+    let u: CGFloat
+    let reduce: Bool
+    private static let dots: [(x: CGFloat, y: CGFloat, d: CGFloat, o: Double)] = [(46, 152, 4, 0.7), (338, 130, 3, 0.6), (58, 270, 3, 0.5), (330, 238, 5, 0.75), (300, 112, 2, 0.6)]
+    var body: some View {
+        TimelineView(.animation(paused: reduce)) { ctx in
+            let t = reduce ? 0 : ctx.date.timeIntervalSinceReferenceDate
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(Self.dots.enumerated()), id: \.offset) { i, d in
+                    Circle().fill(Lux.gold).frame(width: d.d * u, height: d.d * u)
+                        .opacity(d.o * (reduce ? 1 : 0.75 + 0.25 * sin(t * 0.9 + Double(i) * 1.7)))
+                        .offset(x: d.x * u, y: d.y * u)
+                }
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Where the 3D Jelmiko sits in its square frame (calibrated on captures): the frame's side in mockup points, and where the feet stand in it.
+enum PackStageGeometry {
+    static let frame: CGFloat = 420
+    /// At the start zoom the feet stand at this fraction of the frame's height (the camera looks at the Jelmiko's middle, so the feet's distance below it shrinks with the zoom).
+    static var feetFraction: CGFloat { 0.5 + 0.3835 / CGFloat(PackCamera.startZoom) }
 }

@@ -1378,6 +1378,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             renderer.raceCourse = model.care.race.course.tier
             renderer.trophyShelf = model.care.shownTrophySpec          // (empty when the player hid the case: Trophies/TrophyCase.swift)
             renderer.cutout = model.cutout
+            renderer.room?.shoesInCutout = model.shoesInCutout
             renderer.dayHourOverride = model.preview ? 12 : nil          // a showcase is always noon (the portrait path does the same, below)
             renderer.raceVisible = model.care.race.trackVisible
             renderer.showVisible = model.care.show.onStage
