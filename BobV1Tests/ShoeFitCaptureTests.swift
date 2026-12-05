@@ -328,4 +328,112 @@ final class ShoeFitCaptureTests: XCTestCase {
         Self.sheet(rows: rows, tile: 260, to: "\(dir)/lifted_all_shoes.png")
         print("SHOEFIT LIFTED DONE")
     }
+
+    // MARK: before / after of -ShoeFoot (shoes-look-r1)
+
+    /// SHOEFIT_BA = comma list of: lifted (side + from below, three moments of a hop), walk (8 frames of a step cycle), lying (sit + sleep), open (the three open shoes planted / lifted close).
+    /// Each sheet has the `drawn` rows (today's shell) above the `boot` rows.
+    func testBootBeforeAfter() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), let spec = Self.env("SHOEFIT_BA") else { throw XCTSkip("SHOEFIT_BA not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let look = WearLook.shoes.first { $0.rawValue == (Self.env("SHOEFIT_LOOK") ?? "glitterShoes") } ?? .glitterShoes
+        let (w, h) = (420, 420)
+        func footC(_ r: MotionRig, _ k: Int = 0) -> SIMD3<Float> { let b = ShoeFitMeasureTests.drawnBeans(r)![k]; return b.reduce(SIMD3<Float>.zero, +) / Float(b.count) }
+        func shot(_ r: MotionRig, _ look: WearLook, _ cam: CameraState, _ ren: MelonRenderer, _ tex: MTLTexture) -> UIImage? {
+            Self.image(frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: tex, cam: cam, w: w, h: h), w: w, h: h)
+        }
+        func ticks(_ lab: SocialTests.Lab, _ r: MotionRig, _ n: Int) { for _ in 0..<n { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) } }
+        let want = Set(spec.split(separator: ",").map(String.init))
+        for boot in [false, true] { _ = boot }
+        // --- lifted
+        if want.contains("lifted") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            var best = 44
+            do { let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab); var lift: Float = 0
+                for k in 0..<120 { ticks(lab, r, 1); r.render(); if let b = ShoeFitMeasureTests.drawnBeans(r) { let l = (b[0].map(\.y).min() ?? 0) - r.sim.floorY; if l > lift { lift = l; best = k } } } }
+            for cname in ["side", "below45"] {
+                for boot in [false, true] {
+                    BlobBrain.shoeFootBoot = boot
+                    var tiles: [(UIImage, String)] = []
+                    for off in [-10, 0, 10] {
+                        let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                        let (ren, tex) = try renderer(r, w: w, h: h)
+                        ticks(lab, r, best + off + 1); r.render()
+                        let c = footC(r), (_, fwd) = facing(r)
+                        let side = simd_normalize(SIMD3(fwd.z, 0, -fwd.x))
+                        let cam: CameraState
+                        if cname == "side" { cam = WearSweepR1Tests.lookCamera(target: c, dir: side, dist: 0.95, aspect: 1, lift: 0) }
+                        else { cam = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(side * 0.75 + fwd * 0.45), dist: 0.5, aspect: 1, lift: -0.8) }
+                        if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "s\(best + off)")) }
+                    }
+                    rows.append(("\(boot ? "boot" : "drawn")  \(cname)", tiles))
+                }
+            }
+            Self.sheet(rows: rows, tile: 520, to: "\(dir)/ba_lifted_side.png")
+        }
+        // --- walk in the room, one step cycle
+        if want.contains("walk") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                let (lab, r) = makeRig(move: "walk"); Self.keep.append(lab)
+                let (ren, tex) = try renderer(r, w: w, h: h)
+                ticks(lab, r, 90)
+                var tiles: [(UIImage, String)] = []
+                for k in 0..<8 {
+                    ticks(lab, r, 7); r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let q = simd_normalize(SIMD3(fwd.x * 0.8 + fwd.z * 0.6, 0, fwd.z * 0.8 - fwd.x * 0.6))
+                    let cam = WearSweepR1Tests.lookCamera(target: SIMD3(c.x, r.sim.floorY + 0.1, c.z), dir: q, dist: 1.0, aspect: 1, lift: 0.3)
+                    if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "w\(k)")) }
+                }
+                rows.append((boot ? "boot" : "drawn", Array(tiles.prefix(4)))); rows.append(("", Array(tiles.dropFirst(4))))
+            }
+            Self.sheet(rows: rows, tile: 400, to: "\(dir)/ba_walk_room.png")
+        }
+        // --- sitting and lying asleep (the sole seen face-on)
+        if want.contains("lying") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                var tiles: [(UIImage, String)] = []
+                for (move, skip) in [("sit", 150), ("idle:sleep", 420)] {
+                    let (lab, r) = makeRig(move: move); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    ticks(lab, r, skip); r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let front = WearSweepR1Tests.lookCamera(target: c, dir: fwd, dist: 1.0, aspect: 1, lift: 0.1)
+                    let sideC = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(SIMD3(fwd.z, 0, -fwd.x)), dist: 1.0, aspect: 1, lift: 0.2)
+                    let up = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(fwd * -0.5 + SIMD3(0, 0, 0)), dist: 1.0, aspect: 1, lift: 0.5)
+                    for (cn, cam) in [("front", front), ("side", sideC), ("back-high", up)] { if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "\(move) \(cn)")) } }
+                }
+                rows.append((boot ? "boot" : "drawn", Array(tiles.prefix(3)))); rows.append(("", Array(tiles.dropFirst(3))))
+            }
+            Self.sheet(rows: rows, tile: 420, to: "\(dir)/ba_lying_sitting.png")
+        }
+        // --- the three open shoes, planted and lifted, close (boot mode)
+        if want.contains("open") {
+            BlobBrain.shoeFootBoot = true
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            var planted: [(UIImage, String)] = [], lifted: [(UIImage, String)] = []
+            for l in [WearLook.sneakerSun, .balletPink, .clogsComfy] {
+                for moment in [0, 1] {
+                    let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    if moment == 1 { ticks(lab, r, 45) }; r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let q = simd_normalize(SIMD3(fwd.x * 0.7 + fwd.z * 0.7, 0, fwd.z * 0.7 - fwd.x * 0.7))
+                    let cam = WearSweepR1Tests.lookCamera(target: c, dir: q, dist: 0.6, aspect: 1, lift: 0.55)
+                    if let im = shot(r, l, cam, ren, tex) { (moment == 0 ? { planted.append((im, l.rawValue)) } : { lifted.append((im, l.rawValue)) })() }
+                }
+            }
+            rows = [("planted", planted), ("lifted (boot)", lifted)]
+            Self.sheet(rows: rows, tile: 520, to: "\(dir)/open_shoes_planted_lifted_after.png")
+        }
+        print("SHOEFIT BA DONE")
+    }
 }
