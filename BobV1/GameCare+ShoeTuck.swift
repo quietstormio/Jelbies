@@ -55,16 +55,26 @@ extension GameCare {
         if let s = shoeTucks.object(forKey: b) { st = s } else { st = ShoeTuckState(); shoeTucks.setObject(st, forKey: b) }
         let spin = b.gait.isSpinMove
         let dt = time - st.time
-        let fresh = !st.valid || dt < 0 || dt > 0.3
+        // The SAME sim time again (a second call in a frame, or a still picture drawn through RestStand with this brain while the live body is mid-move): READ-ONLY. A leg that points down shows
+        // its shoe whole (> 0.97 as the ramp's own guard, > 0.9 as before), any other leg the scale the live frame stored; `st` is never written, so the live ramp carries on undisturbed.
+        if st.valid && abs(dt) <= 1e-6 {
+            for s in 0..<min(w.count, 2) where w[s].count == FootBean.vertexCount {
+                let d = w[s][0] - w[s][FootBean.vertexCount - 1], l = simd_length(d)
+                guard l > 1e-4 else { continue }
+                out[s] = -d.y / l > 0.9 ? 1 : st.scale[s]
+            }
+            return out
+        }
+        let fresh = !st.valid || dt < 0 || dt > 0.3          // (first call, a clock that went backwards, a second sim, a long gap: no history, the angle alone decides)
         for s in 0..<min(w.count, 2) where w[s].count == FootBean.vertexCount {
             let d = w[s][0] - w[s][FootBean.vertexCount - 1], l = simd_length(d)
             guard l > 1e-4 else { continue }
             let down = -d.y / l
-            if down > 0.97 {          // (a leg that points straight down has nothing to tuck: no ramp left over from a swing, and a still picture of a Jelmiko caught mid-move shows his shoes whole)
+            if down > 0.97 {          // (a leg that points straight down has nothing to tuck: no ramp left over from a swing)
                 st.amount[s] = 0; st.down[s] = down; st.scale[s] = 1
                 continue
             }
-            if dt > 1e-6 && !fresh {
+            if !fresh {
                 let rate = (down - st.down[s]) / dt
                 let swinging = abs(b.gait.flipPitch) > 0.02 && down < shoeTuckArm && rate < -shoeTuckRate
                 let hide = abs(rate) > shoeTuckMoving ? shoeTuckHideMoving : shoeTuckHide
@@ -72,18 +82,15 @@ extension GameCare {
                 let step = dt / max(shoeTuckSeconds, 1e-3)
                 st.amount[s] = min(1, max(0, st.amount[s] + (want ? step : -step)))
                 st.down[s] = down
-            } else if fresh {
+            } else {
                 st.amount[s] = spin && down < shoeTuckHide ? 1 : 0          // (nothing to ease from: as the old formula, by the angle alone)
                 st.down[s] = down
-            } else if down > 0.9 {
-                // the same sim time again (a second call in a frame, a still picture of a Jelmiko that is mid-move): never tuck a leg that points down
-                out[s] = 1; continue
             }
             let k = st.amount[s]
             st.scale[s] = 1 - (1 - shoeTuckFloor) * powf(k * k * (3 - 2 * k), shoeTuckPower)
             out[s] = st.scale[s]
         }
-        if dt > 1e-6 || fresh { st.time = time; st.valid = true }
+        st.time = time; st.valid = true
         return out
     }
 
