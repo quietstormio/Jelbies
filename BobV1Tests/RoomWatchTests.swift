@@ -169,7 +169,7 @@ final class RoomWatchTests: XCTestCase {
 
         let perfOn = env["RW_PERF"] == "1"          // (travel-goals-r1: PerfProbe on for the run; the summary gets its pick / leg lines)
         if perfOn { PerfProbe.reset(); PerfProbe.on = true }
-        MoveCrowd.travelStats = (0, 0, 0, 0)
+        MoveCrowd.travelStats = (0, 0, 0, 0); MoveCrowd.travelAborts = []
         MoveLog.shared.reset(); MoveLog.shared.tag = "roomwatch \(tagName)"; MoveLog.writeFile = false; MoveLog.on = true
         // RW_PACE=<wall s per sim s> (e.g. 0.56) + RW_PACE_OFFSET (wall s the process had already run, 9): the check-in gate (`BlobBrain+Emotes2.swift`: 75 s on the WALL clock) is driven from the sim clock, so the run repeats
         let pace = Double(env["RW_PACE"] ?? "") ?? 0, paceOff = Double(env["RW_PACE_OFFSET"] ?? "") ?? 9
@@ -511,6 +511,7 @@ final class RoomWatchTests: XCTestCase {
         sum.append("longest 'nothing' stretch per rig (s): " + tr.enumerated().map { "r\($0.offset) \(f($0.element.nothingMax))" }.joined(separator: " "))
         sum.append("emote starts per rig: " + tr.enumerated().map { "r\($0.offset) " + $0.element.starts.map { "\(f($0.t, 1)):\($0.kind)" }.joined(separator: ",") }.joined(separator: " || "))
         sum.append("moveCrowd: \(MoveCrowd.text) travelStats picks \(MoveCrowd.travelStats.picks) refusedStart \(MoveCrowd.travelStats.refusedStart) noGoal \(MoveCrowd.travelStats.noGoal) tries \(MoveCrowd.travelStats.tries)")
+        sum.append("travelAborts \(MoveCrowd.travelAborts.count): " + MoveCrowd.travelAborts.map { "\(f($0.0, 1)):\($0.1):\($0.2)" }.joined(separator: ","))
         if perfOn { PerfProbe.on = false; sum.append("perf: " + PerfProbe.report.split(separator: "\n").filter { $0.hasPrefix("pickRunGoal") || $0.hasPrefix("legClear") || $0.hasPrefix("reachable") || $0.hasPrefix("idleMaybeStart") }.joined(separator: " || ")) }
         try sum.joined(separator: "\n").write(toFile: "\(out)/\(tagName)_summary.txt", atomically: true, encoding: .utf8)
         MotionLog.write("ROOMWATCH \(tagName) done: walks \(walks.count) emote rows \(emotes.count) events \(events.count) overlaps \(overs.count) meets \(meets.count) gapNil \(gapNil) wall \(Int(Date().timeIntervalSince(wallStart))) s")
