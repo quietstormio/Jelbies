@@ -246,7 +246,7 @@ extension BlobBrain {
         stepKey(key)
         if !socialBook.apartStarted, fxFree, s.phaseT >= Float(myIndex) * stagger {
             socialBook.apartStarted = true
-            hopJoy(sim, joy: f)
+            if GroupFix.leaveOn, s.kind == .groupHug || s.kind == .circleDance { outwardJoyHop(sim, centre: s.home0, joy: f) } else { hopJoy(sim, joy: f) }          // (group-emotes-r1: GroupLeave.swift, the break-apart hop lands outward)
             AudioHub.shared.chirp(jelly: steerID, myIndex % 2 == 0 ? .happy : .babble)
         }
         if !socialBook.apartStarted { faceCentre(s) }

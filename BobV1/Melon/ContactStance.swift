@@ -120,7 +120,7 @@ struct ContactStance: Sendable {
         .jumpTurns: ContactStance(facing: .camera, cls: .proximity, steps: [Step(from: 0, target: hopGap, onlySeparate: true, walks: true), Step(from: 2, target: nil)], features: true),
         .spinTogether: ContactStance(facing: .camera, cls: .proximity, steps: [Step(from: 0, target: 0.45, onlySeparate: true, walks: true), Step(from: 2, target: near, onlySeparate: true)], features: true),
     ]
-    static func entry(_ k: SocialKind) -> ContactStance? { if k == .circleDance, GroupFix.circleOn { return GroupFix.circleStance }; return table[k] }          // (group-emotes-r1: GroupFix.swift)
+    static func entry(_ k: SocialKind) -> ContactStance? { if k == .circleDance, GroupFix.circleOn { return GroupFix.circleStance }; if k == .groupHug, GroupFix.leaveOn { return GroupFix.hugStance }; return table[k] }          // (group-emotes-r1: GroupFix.swift)
 }
 
 extension BlobBrain {

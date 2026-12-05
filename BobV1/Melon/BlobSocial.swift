@@ -139,6 +139,8 @@ struct SocialBook {
     /// The last 3 pair kinds started with each partner (by steerID), oldest first: the pick drops them (no-repeat per pair).
     var recentWith: [Int: [SocialKind]] = [:]
     var roundSeen = -1
+    /// group-emotes-r1 (GroupFix.swift): the coming-apart state after a group hug / circle dance.
+    var leave = GroupLeaveBook()
     /// Seconds since this Jelly's last social (counts only while he is awake and free to join): the floor asks for one past `droughtLimit`.
     var drought: Float = 0
     var droughtLimit: Float = 43
@@ -628,6 +630,7 @@ extension BlobBrain {
             socialInviteTick(sim, dt)
             socialMeetTick(sim, dt)
             contactGlowTick(dt)
+            groupLeaveTick(dt)          // (group-emotes-r1: GroupLeave.swift)
             if social == nil { socialWakeGreetTick(sim, dt) }
             if social == nil { socialWatch(sim, dt) }
             if social == nil, !meetBusy { socialGroupWatch(sim, dt) }
@@ -704,6 +707,7 @@ extension BlobBrain {
         if s.end != .aborted, s.end != .stopped, s.kind != .squabble, rand() < 0.35 { wantJoy(); blushBump(hold: 2.2, peak: 0.5) }          // a social ended happily
         if MoveLog.on { MoveLog.sessionEnded(s, me: steerID) }          // (room-watch-r1: the log notes how a session ended)
         onSocial?(.ended(s.kind, partner: pid, s.end ?? .aborted))
+        groupLeaveBegin(s, hard: hard)          // (group-emotes-r1: GroupLeave.swift)
     }
 
     /// An invited partner (he was out on a wander leg): the social starts the moment his leg is over; dropped when he is taken or the wait runs out.
