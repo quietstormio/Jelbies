@@ -196,6 +196,8 @@ final class SocialSession {
     var crewIDs: [Int] = []
     var slotAng: [Int: Float] = [:], slotSpot: [Int: SIMD2<Float>] = [:], ringR: Float = 0
     var members: [BlobBrain] { crew.compactMap { $0.b } }
+    /// group-emotes-r1 (GroupFix.swift): the home-room fixes apply to this group session (every member at home when it began); false in the Park = exactly the old rows.
+    var groupFix = false
     let idA: Int, idB: Int
     var phase = 0
     var t: Float = 0, phaseT: Float = 0
@@ -675,7 +677,7 @@ extension BlobBrain {
             if DecorField.shared.occupant[s.uid] == s.idA || DecorField.shared.occupant[s.uid] == s.idB { DecorField.shared.occupant[s.uid] = nil }
         }
         let pid = s.idA == steerID ? s.idB : s.idA
-        if let st = ContactStance.entry(s.kind), st.cls != .none { for id in (s.kind.isGroup ? s.crewIDs : [pid]) where id != steerID { socialBook.glow[id] = 1.5 } }
+        if let st = ContactStance.entry(s.kind, s), st.cls != .none { for id in (s.kind.isGroup ? s.crewIDs : [pid]) where id != steerID { socialBook.glow[id] = 1.5 } }
         if s.kind == .look { socialBook.lookPair[pid] = SocialTuning.lookCooldown; socialBook.cooldown = max(socialBook.cooldown, 4) }
         else {
             let wait = (watching && !MoveMix.on ? SocialTuning.livelyWait : 1) * (perkFlags.social ? 0.6 : 1) * parkSocialWaitMul * morePairWaitMul          // (social-more-r1: the wait after a group is the short pair wait too, so a group adds on top of pairs; SocialMoreTuning.swift)

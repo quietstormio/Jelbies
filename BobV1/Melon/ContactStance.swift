@@ -120,13 +120,13 @@ struct ContactStance: Sendable {
         .jumpTurns: ContactStance(facing: .camera, cls: .proximity, steps: [Step(from: 0, target: hopGap, onlySeparate: true, walks: true), Step(from: 2, target: nil)], features: true),
         .spinTogether: ContactStance(facing: .camera, cls: .proximity, steps: [Step(from: 0, target: 0.45, onlySeparate: true, walks: true), Step(from: 2, target: near, onlySeparate: true)], features: true),
     ]
-    static func entry(_ k: SocialKind) -> ContactStance? { if k == .circleDance, GroupFix.circleOn { return GroupFix.circleStance }; if k == .groupHug, GroupFix.leaveOn { return GroupFix.hugStance }; return table[k] }          // (group-emotes-r1: GroupFix.swift)
+    static func entry(_ k: SocialKind, _ s: SocialSession? = nil) -> ContactStance? { if s?.groupFix == true { if k == .circleDance, GroupFix.circleOn { return GroupFix.circleStance }; if k == .groupHug, GroupFix.leaveOn { return GroupFix.hugStance } }; return table[k] }          // (group-emotes-r1: GroupFix.swift)
 }
 
 extension BlobBrain {
     /// The stance of the session `self` and `o` are both in (nil = not in the same session, or none for the kind).
     func contactStance(with o: BlobBrain) -> ContactStance? {
-        guard let s = social, o.social === s, s.end == nil, let st = ContactStance.entry(s.kind), st.cls != .none else { return nil }
+        guard let s = social, o.social === s, s.end == nil, let st = ContactStance.entry(s.kind, s), st.cls != .none else { return nil }
         return st
     }
 
@@ -134,7 +134,7 @@ extension BlobBrain {
     /// peer wall (`MelonStage.keepApart`): for these the skin wall replaces the circle spring.
     func contactPartnerIDs() -> Set<Int> {
         var r = Set<Int>()
-        if let s = social, s.end == nil, let st = ContactStance.entry(s.kind), st.cls == .touching { for id in (s.kind.isGroup ? s.crewIDs : [s.idA, s.idB, s.idC]) where id >= 0 && id != steerID { r.insert(id) } }
+        if let s = social, s.end == nil, let st = ContactStance.entry(s.kind, s), st.cls == .touching { for id in (s.kind.isGroup ? s.crewIDs : [s.idA, s.idB, s.idC]) where id >= 0 && id != steerID { r.insert(id) } }
         for id in socialBook.glow.keys { r.insert(id) }
         if stanceStepFree { for id in r where id >= 0 { r.insert(-(id + 1)) } }          // (the final step of a stance walk: MelonStage.keepApart skips these partners for this one call)
         return r
@@ -143,7 +143,7 @@ extension BlobBrain {
     /// Called from `socialDrive` by the session's initiator, every step: hold the pair(s) of the session at the skin gap the stance table asks for in the current phase.
     func contactStanceTick(_ s: SocialSession) {
         ContactTouchMemory.begin(s)
-        guard ContactField.enabled, let st = ContactStance.entry(s.kind), st.cls != .none, let step = st.step(at: s.phase), let target = step.target else { return }
+        guard ContactField.enabled, let st = ContactStance.entry(s.kind, s), st.cls != .none, let step = st.step(at: s.phase), let target = step.target else { return }
         if s.kind.isGroup {
             let mem = s.members
             guard mem.count >= 2 else { return }

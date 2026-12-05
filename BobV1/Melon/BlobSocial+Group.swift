@@ -172,6 +172,7 @@ extension BlobBrain {
 
     func newGroupSession(_ kind: SocialKind, crew: [BlobBrain], duration: Float) -> SocialSession {
         let s = SocialSession(kind: kind, a: crew[0], b: crew[1])
+        s.groupFix = crew.allSatisfy { $0.homeRoom }          // (group-emotes-r1: GroupFix.swift, home room only)
         s.duration = duration
         s.crew = crew.map { CrewBox(b: $0) }; s.crewIDs = crew.map { $0.steerID }
         if crew.count > 2 { s.c = crew[2]; s.idC = crew[2].steerID }
@@ -246,7 +247,7 @@ extension BlobBrain {
         stepKey(key)
         if !socialBook.apartStarted, fxFree, s.phaseT >= Float(myIndex) * stagger {
             socialBook.apartStarted = true
-            if GroupFix.leaveOn, s.kind == .groupHug || s.kind == .circleDance { outwardJoyHop(sim, centre: s.home0, joy: f) } else { hopJoy(sim, joy: f) }          // (group-emotes-r1: GroupLeave.swift, the break-apart hop lands outward)
+            if GroupFix.leaveOn, s.groupFix, s.kind == .groupHug || s.kind == .circleDance { outwardJoyHop(sim, centre: s.home0, joy: f) } else { hopJoy(sim, joy: f) }          // (group-emotes-r1: GroupLeave.swift, the break-apart hop lands outward)
             AudioHub.shared.chirp(jelly: steerID, myIndex % 2 == 0 ? .happy : .babble)
         }
         if !socialBook.apartStarted { faceCentre(s) }

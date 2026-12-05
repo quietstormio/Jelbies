@@ -237,7 +237,7 @@ extension BlobBrain {
     /// A stance that is walking up / pressing owns the squaring-up turn at its spot (the spot was chosen for the posture the pair ends in, ContactStance.facing): the turn happens in place, it does not back the body off (the
     /// parting retreat of BlobSocial+Part.swift is for walking AWAY - a part, a step apart - and keeps those).
     var contactStanceOwnsTurns: Bool {
-        guard ContactField.enabled, let s = social, s.end == nil, let st = ContactStance.entry(s.kind), st.cls == .touching, let step = st.step(at: s.phase) else { return false }
+        guard ContactField.enabled, let s = social, s.end == nil, let st = ContactStance.entry(s.kind, s), st.cls == .touching, let step = st.step(at: s.phase) else { return false }
         return step.retargets && socialBook.partFrom < 0
     }
 }

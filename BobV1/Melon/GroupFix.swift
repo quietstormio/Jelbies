@@ -30,6 +30,6 @@ nonisolated enum GroupFix {
 extension BlobBrain {
     /// Phase 0 of a circle dance: true = this member has done its walk and its short hop, stands still, and is near enough (0.9 m) to its place for the hop rounds to take it from here.
     func gatherSettledShort(_ s: SocialSession) -> Bool {
-        GroupFix.circleOn && s.kind == .circleDance && socialBook.hopStarted && socialBook.hopStarted2 && fxFree && s.phaseT > 5 && simd_distance(position, slot(s)) < 0.9
+        GroupFix.circleOn && s.groupFix && s.kind == .circleDance && socialBook.hopStarted && socialBook.hopStarted2 && fxFree && s.phaseT > 5 && simd_distance(position, slot(s)) < 0.9
     }
 }

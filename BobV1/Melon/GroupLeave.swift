@@ -36,7 +36,7 @@ extension BlobBrain {
 
     /// A group hug / circle dance of this body just ended (end of `socialRelease`, not a hard stop).
     func groupLeaveBegin(_ s: SocialSession, hard: Bool) {
-        guard GroupFix.leaveOn, !hard, s.end == .done || s.end == .aborted, s.kind == .groupHug || s.kind == .circleDance, homeRoom else { return }
+        guard GroupFix.leaveOn, s.groupFix, !hard, s.end == .done || s.end == .aborted, s.kind == .groupHug || s.kind == .circleDance, homeRoom else { return }
         let mates = s.crewIDs.filter { $0 != steerID }
         guard !mates.isEmpty else { return }
         socialBook.leave = GroupLeaveBook(until: variety.now + GroupFix.window, mates: mates)
