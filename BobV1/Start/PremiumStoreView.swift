@@ -275,6 +275,7 @@ struct PremiumStoreView: View {
             if interactive {
                 Color.clear.contentShape(Rectangle()).frame(width: w, height: hs)
                     .gesture(DragGesture(minimumDistance: 3).onChanged { v in
+                        guard playing == nil else { return }          // (a trick is on: the view holds still so he stays over the pedestal)
                         let dx = v.translation.width - lastDrag.width, dy = v.translation.height - lastDrag.height
                         lastDrag = v.translation; camera.drag(dx: Float(dx), dy: Float(dy))
                         if !spun { withAnimation(.easeOut(duration: 0.25)) { spun = true } }
@@ -665,6 +666,8 @@ struct PremiumStoreView: View {
     private func play(_ t: VoiceTrick) {
         guard let m = model, !m.paused, let b = m.care.brainFor(0), let k = VoiceCoordinator.idleKind(for: t) else { return }
         playing = t
+        camera.returnToStart()          // the trick is seen from the start view (a sideways trick then travels across the picture), and the follow below keeps him over the pedestal
+        follow(b, trick: t, model: m)
         b.commandedDizzyEnd = t == .dizzySpin
         b.previewMoveReq = .idle(k)
         Task { @MainActor in
@@ -675,6 +678,23 @@ struct PremiumStoreView: View {
                 m.care.brainFor(0)?.previewSettle(); m.care.previewFaceCamera(); playing = nil; camera.returnToStart(); return
             }
             playing = nil
+        }
+    }
+
+    /// A trick that travels (the moonwalk glides about a body-and-a-quarter backward, then walks back): the camera's target follows his root sideways, so on the stage he stays over the pedestal and the
+    /// trick plays in place (what a moonwalk is). Only the page's own camera moves (`PhotoCam.pan`); the trick itself plays exactly as everywhere else.
+    private func follow(_ b: BlobBrain, trick t: VoiceTrick, model m: MelonModel) {
+        let mark = b.previewMark ?? SIMD2(b.px, b.pz)
+        let base = GameCamera.focusPose(aspect: 1)
+        let v = base.eye - base.target, y0 = atan2f(v.x, v.z)
+        Task { @MainActor in
+            while playing == t, model === m, !m.paused {
+                let y = y0 + PhotoCam.yaw
+                let d = SIMD2(b.px, b.pz) - mark
+                PhotoCam.pan.x = max(-PhotoCam.panX, min(PhotoCam.panX, d.x * cosf(y) - d.y * sinf(y)))
+                try? await Task.sleep(nanoseconds: 16_000_000)
+            }
+            PhotoCam.pan = .zero
         }
     }
 
