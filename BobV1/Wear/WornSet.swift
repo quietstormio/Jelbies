@@ -91,7 +91,10 @@ final class WornSet {
         var follow: Float = 0
         /// Worn art id -> the variant art drawn instead (the hat Moss's daisy sits on; GameCare+Features sets it from the feature fit).
         var artOverride: [String: String] = [:]
+        /// neck-fit-r1: the arm-clearance bulge each levelled vertex / rigid part had at the last drawn frame, per piece (a reference, so the by-value `Slot` handed to `emit` keeps it): the bulge may change by `WearLevel.bulgeRate` per frame at most.
+        let bulgeMemory = BulgeMemory()
     }
+    final class BulgeMemory { var last: [WearLook: [Float]] = [:] }
     private(set) var slots: [Slot] = []
     /// One world box per Jelly that wears something, from the last `frame` (the room cache re-shades them).
     private(set) var lastBounds: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []
@@ -446,6 +449,9 @@ final class WornSet {
                     cellBest[key] = u
                 }
                 let src = Array(cellBest.values)
+                let prevBulge: [Float]? = { if let a = s.bulgeMemory.last[p.look], a.count == p.rest.count + p.clusterRep.count { return a }; return nil }()
+                var nextBulge = [Float](repeating: 0, count: p.rest.count + p.clusterRep.count)
+                defer { s.bulgeMemory.last[p.look] = nextBulge }
                 let cosW = cosf(WearLevel.window)
                 for u in units {
                     var e: Float = 0
@@ -457,6 +463,11 @@ final class WornSet {
                         if k <= 0 { continue }
                         let ky = WearLevel.bump(u.y - s.y, WearLevel.reachY)
                         e = max(e, s.e * k * ky)
+                    }
+                    if WearLevel.bulgeRate > 0 {
+                        let key = u.vertex >= 0 ? u.vertex : p.rest.count + u.cluster
+                        if let pv = prevBulge, key < pv.count { e = min(max(e, pv[key] - WearLevel.bulgeRate), pv[key] + WearLevel.bulgeRate) }
+                        if key < nextBulge.count { nextBulge[key] = e }
                     }
                     let d = u.dirW * e
                     if u.vertex >= 0 { lvDelta[u.vertex] = d } else { lvClusterDelta[u.cluster] = d }
