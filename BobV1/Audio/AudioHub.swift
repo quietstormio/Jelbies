@@ -901,7 +901,7 @@ final class AudioHub {
         let level = settings.sfxLevel * duck.gain
         let now = Self.clock()
         let key = jelly.map { "\(sfx.rawValue)#\($0)" } ?? sfx.rawValue
-        if let j = jelly, [.emoteHic, .emoteWoozy, .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn, .emoteRoar].contains(sfx) { lastEmoteVoice[min(max(j, 0), 2)] = now }
+        if let j = jelly, [.emoteHic, .emoteWoozy, .emoteSpinHug, .emoteStarSigh, .emoteTilt, .emoteWelcome, .emoteCheckIn, .emoteRoar].contains(sfx) || sfx.isSigRoar { lastEmoteVoice[min(max(j, 0), 2)] = now }
         if let l = lastPlay[key], now - l < sfx.minGap { diag("play:\(sfx.rawValue)", jelly, "minGap"); return }
         lastPlay[key] = now
         let n = variants(sfx)
@@ -912,6 +912,11 @@ final class AudioHub {
         _playLog.append(sfx.rawValue); if _playLog.count > 64 { _playLog.removeFirst() }
         let v = picker.pick(sfx.rawValue, count: n) + sfx.firstTake
         fire("\(sfx.rawValue)_\(v)", volume: vol, pan: panFor(x: x), rate: rate)
+    }
+
+    /// The haptic an effect carries (`SFXCue`: squish / boop / wobble ...) WITHOUT its sound: where a special move's own clip replaces an effect cue, the cue's haptic stays exactly as it was (same energy, same beat).
+    func hapticOnly(_ sfx: SFX, volume: Float) {
+        if !PlayHaptics.ownsTap, let c = SFXCue(rawValue: sfx.rawValue) { HapticDriver.room?.cue(.sfx(c), energy: volume) }
     }
 
     /// A sleeping Jelly's snore, in its own CHARACTER's voice (snore_jelly{c}_{1|2}, like the chirps; ~30% end in a bubble pop).

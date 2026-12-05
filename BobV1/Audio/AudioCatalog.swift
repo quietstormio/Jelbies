@@ -37,6 +37,36 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
     case highFiveBoop = "highfive_boop", congaTick = "conga_tick", ringChime = "ring_chime"
     /// Bubble wand (2026-11-02, ElevenLabs, soft): the stream's bloop, a Jelbie's pop (bubblewand_bloop_N / _pop_N). (The bubblewand_chirp clips were removed 2026-11-29 on the owner's word: no giggles.)
     case bubbleBloop = "bubblewand_bloop", bubblePop = "bubblewand_pop"
+    /// The 28 special-move clips (2026-12-04, the owner's approved take 2: one per species' signature move + Matcha's Hover; files sigmove_<species>_<move>_1.m4a, transcoded from the review mp3s unchanged).
+    /// Played once per performance by BlobBrain+SigMoveSound.swift at the move's key beat; each replaces the generic effect cues that move used to fire.
+    case sigBlueFlash = "sigmove_blue_blue_flash"
+    case sigTailWag = "sigmove_lemondrop_tail_wag"
+    case sigAntennaShake = "sigmove_matcha_antenna_shake"
+    case sigHover = "sigmove_matcha_hover"
+    case sigFlutterHop = "sigmove_taro_flutter_hop"
+    case sigRoarTeddy = "sigmove_teddy_roar"
+    case sigRoarPanda = "sigmove_panda_roar"
+    case sigRoarTiger = "sigmove_tiger_roar"
+    case sigRainbowGlow = "sigmove_opal_rainbow_glow"
+    case sigBerryBloom = "sigmove_berry_berry_bloom"
+    case sigCosySnuggle = "sigmove_cocoa_cosy_snuggle"
+    case sigRosyBlush = "sigmove_rosie_rosy_blush"
+    case sigSunsetGlow = "sigmove_sunset_sunset_glow"
+    case sigTideSway = "sigmove_ocean_tide_sway"
+    case sigLagoonGlow = "sigmove_lagoon_lagoon_glow"
+    case sigRibbonSwirl = "sigmove_marble_ribbon_swirl"
+    case sigMirrorShine = "sigmove_silver_mirror_shine"
+    case sigRubyGlow = "sigmove_ruby_ruby_glow"
+    case sigFizzyBounce = "sigmove_fizzy_fizzy_bounce"
+    case sigCloverGlow = "sigmove_clover_clover_glow"
+    case sigSapphireGlow = "sigmove_sapphire_sapphire_glow"
+    case sigDaydreamGlow = "sigmove_daydream_daydream_glow"
+    case sigPearlyWings = "sigmove_pearl_pearly_wings"
+    case sigPatchyJiggle = "sigmove_moomoo_patchy_jiggle"
+    case sigGoldenGleam = "sigmove_goldie_golden_gleam"
+    case sigMoonlitSway = "sigmove_stargazer_moonlit_sway"
+    case sigCandySwirl = "sigmove_sugarcloud_candy_swirl"
+    case sigPennyShine = "sigmove_penny_penny_shine"
     case whistle, tick, goodStep = "good_step", perfectStreak = "perfect_streak", statUp = "stat_up", tired
 
     /// Number of the first take that may play (files name_N; the pool scans N = firstTake, firstTake+1, ... until a gap).
@@ -45,6 +75,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
 
     /// Loudness of the clip in the mix (the files themselves are peak-normalised per category).
     var gain: Float {
+        if isSigMove { return AudioMix.sigMoveGain }          // (the special-move clips: one level for all 28, measured in docs/SOUND_STYLE.md)
         switch self {
         case .footstep: return 0.45
         case .snore: return 0.55            // 2026-11-05: the files are now -22 LUFS (were -32) and this was 0.12 (effective -51 LUFS: inaudible on the phone speaker): now about -28 LUFS at the speaker, under the chirps (-25)
@@ -87,6 +118,10 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         default: return 0.85
         }
     }
+    /// One of the 28 special-move clips (file prefix `sigmove_`).
+    var isSigMove: Bool { rawValue.hasPrefix("sigmove_") }
+    /// The three roar clips (Teddy, Panda, Tiger): they count as an emote voice like `emoteRoar` (the ambient chirp waits after them).
+    var isSigRoar: Bool { self == .sigRoarTeddy || self == .sigRoarPanda || self == .sigRoarTiger }
     /// Shortest gap between two plays of the same effect.
     var minGap: Double {
         switch self {
@@ -227,6 +262,8 @@ nonisolated enum AudioMix {
     static let music: Float = 0.5
     static let ambience: Float = 0.34
     static let sfxMaster: Float = 1
+    /// The 28 special-move clips (SFX.sigBlueFlash ...): one level for all, the file as approved (-20 LUFS) played at full file level; the call's volume is `sigMoveVolume`. Measured in docs/SOUND_STYLE.md.
+    static let sigMoveGain: Float = 1.0, sigMoveVolume: Float = 1.0
     static let crossfade: Double = 3
     /// The race crowd loop: level in the mix and the crossfade at the loop point (the file is not seamless).
     static let crowd: Float = 0.22

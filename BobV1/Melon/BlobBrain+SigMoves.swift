@@ -8,8 +8,8 @@
 //    moonlitSway    Stargazer looks up, reaches up and sways slowly standing while little stars twinkle round the head
 //    candySwirl     Sugar Cloud one slow soft turn on the spot, a pastel swirl painted round the body (mode 3) and a helix of tiny sparkles
 //  Each: turn to the camera first (Roar's phase 0), then 2.4...3.2 s, feet planted the whole time (squash / pitch / twist / roll about the feet; Sugar Cloud steps its turn round like the
-//  walk's turn), arms direction-only (ArmCap's lengths stay), no face contact. Sounds are the existing SFX (.sparkle, .squish). The body effect rides `sigFX.body` to the body shaders; the sparkles
-//  are drawn by Needs/SigSparkleView.swift from `sigFX.style` / `sigFX.age`.
+//  walk's turn), arms direction-only (ArmCap's lengths stay), no face contact. Sounds: the species' clip (BlobBrain+SigMoveSound.swift). The body effect rides `sigFX.body` to the body shaders; the sparkles
+//  are drawn by Needs/SigSparkleView.swift from `sigFX.style` / `sigFX.age`. (Sounds: since 2026-12-04 each species' own clip, BlobBrain+SigMoveSound.swift, instead of the generic effects.)
 //
 
 import Foundation
@@ -127,6 +127,7 @@ extension BlobBrain {
         runAir = 0
         let env = smooth01(t / 0.45) * (1 - smooth01((t - (T - 0.5)) / 0.45))
         sigFX.age = t
+        sigClipTick(kind, t)          // (the species' own clip, once: BlobBrain+SigMoveSound.swift; it replaces this move's generic effect cues below)
         switch kind {
         case .pearlyWings: runPearl(t, env, a)
         case .rainbowGlow: runOpal(t, env, a)
@@ -158,8 +159,7 @@ extension BlobBrain {
         //  FeatureSet clamps it to what the worn items allow, and adds its own 0.4 x flap of spread)
         sig.wingFlap = env * (47 + 25 * sinf(2 * .pi * 1.3 * t)) * a
         if sigOnce(0, t, at: 0) { face(.happy, hold: 3.0); blushBump(hold: 2.4, peak: 0.5) }
-        if sigOnce(1, t, at: 0.5) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.7, rate: 1.1) }
-        if sigOnce(2, t, at: 1.5) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.3); jellyKick = max(jellyKick, 0.8) }
+        if sigOnce(2, t, at: 1.5) { jellyKick = max(jellyKick, 0.8) }
     }
 
     // MARK: Opal: a rainbow band up through the body, a happy bounce-turn
@@ -173,8 +173,6 @@ extension BlobBrain {
         twist = 0.5 * env * sinf(2 * .pi * 0.85 * t) * a            // (the little turn: a swing to one side, then the other, the feet stay)
         roll += 0.05 * env * sinf(2 * .pi * 2.1 * t + 1.2) * a
         if sigOnce(0, t, at: 0) { face(.excited, hold: 3.0); blushBump(hold: 2.4, peak: 0.45) }
-        if sigOnce(1, t, at: 0.35) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.7, rate: 0.95) }
-        if sigOnce(2, t, at: 1.4) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.7, rate: 1.2) }
     }
 
     // MARK: Moomoo: a shaken pudding
@@ -187,8 +185,8 @@ extension BlobBrain {
         roll += SigMoves.k("mooRoll", 0.12) * e * sinf(w * t + 1.3) * a
         pitch += 0.03 * e * sinf(w * t + 0.4) * a
         for (i, tk) in [Float(0.15), 0.65, 1.2].enumerated() where sigOnce(1 + i, t, at: tk) { jellyKick = max(jellyKick, 2.6 - 0.4 * Float(i)) }
-        if sigOnce(0, t, at: 0) { face(.joyArc, hold: 3.0); blushBump(hold: 2.4, peak: 0.55); AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.7) }
-        if sigOnce(4, t, at: 1.0) { AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.5, rate: 1.2) }
+        if sigOnce(0, t, at: 0) { face(.joyArc, hold: 3.0); blushBump(hold: 2.4, peak: 0.55); AudioHub.shared.hapticOnly(.squish, volume: 0.7) }
+        if sigOnce(4, t, at: 1.0) { AudioHub.shared.hapticOnly(.squish, volume: 0.5) }
     }
 
     // MARK: Goldie: proud pose, a gleam sweeps across, a sparkle ting
@@ -205,8 +203,7 @@ extension BlobBrain {
         armWalkWant = (t > 0.1 && t < 3.2) ? 1 : 0
         roll += 0.012 * env * sinf(2 * .pi * 1.0 * t) * a
         if sigOnce(0, t, at: 0) { face(.happy, hold: 3.2); blushBump(hold: 2.4, peak: 0.4) }
-        if sigOnce(1, t, at: 0.7) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 0.9) }
-        if sigOnce(2, t, at: 1.9) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.9, rate: 1.5); jellyKick = max(jellyKick, 1.4) }          // (the "ting")
+        if sigOnce(2, t, at: 1.9) { jellyKick = max(jellyKick, 1.4) }          // (the "ting" beat)
     }
 
     // MARK: Stargazer: looks up, reaches up, a slow dreamy sway, stars twinkle
@@ -222,8 +219,6 @@ extension BlobBrain {
         for s in 0..<2 { armDirEl[s] = 1.15 + 0.06 * sinf(2 * .pi * 0.62 * t + (s == 0 ? 0 : .pi)); armDirSa[s] = s == 0 ? 0.55 : -0.55 }          // (reaching up to the sky)
         armWalkWant = (t > 0.1 && t < 3.4) ? 1 : 0
         if sigOnce(0, t, at: 0) { face(.starry, hold: 3.4) }
-        if sigOnce(1, t, at: 0.6) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.5, rate: 1.4) }
-        if sigOnce(2, t, at: 1.7) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.4, rate: 1.6) }
     }
 
     // MARK: Matcha: both antennas shake, fast and springy
@@ -247,8 +242,8 @@ extension BlobBrain {
         let shim = smooth01((t - 0.4) / 0.4) * (1 - smooth01((t - 1.6) / 0.5))
         roll += 0.014 * shim * sinf(2 * .pi * 2.3 * t) * a                              // (a tiny happy shimmy, slow enough not to shake the stalks' own springs)
         if sigOnce(0, t, at: 0) { face(.happy, hold: 2.8); blushBump(hold: 2.2, peak: 0.4) }
-        if sigOnce(1, t, at: 0.45) { AudioHub.shared.play(.wobble, jelly: steerID, x: px, volume: 0.7, rate: 1.1) }
-        if sigOnce(2, t, at: 1.55) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.5, rate: 1.3) }
+        if sigOnce(1, t, at: 0.45) { AudioHub.shared.hapticOnly(.wobble, volume: 0.7) }
+        if sigOnce(2, t, at: 1.55) { AudioHub.shared.hapticOnly(.boop, volume: 0.5) }
     }
 
     // MARK: Matcha: Hover (the alien one)
@@ -279,10 +274,7 @@ extension BlobBrain {
         armWalkWant = (t > 0.1 && t < 3.2) ? 1 : 0
         if sigOnce(0, t, at: 0) { face(.excited, hold: 1.2); blushBump(hold: 2.0, peak: 0.3) }
         if sigOnce(3, t, at: 1.2) { face(.happy, hold: 2.0) }
-        if sigOnce(1, t, at: 0.30) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.6) }          // (beep)
-        if sigOnce(2, t, at: 0.72) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.2) }          // (boop)
-        if sigOnce(4, t, at: 1.15) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.4, rate: 0.9) }
-        if sigOnce(5, t, at: 2.95) { AudioHub.shared.play(.boop, jelly: steerID, x: px, volume: 0.4, rate: 0.9); jellyKick = max(jellyKick, 0.6) }
+        if sigOnce(5, t, at: 2.95) { AudioHub.shared.hapticOnly(.boop, volume: 0.4); jellyKick = max(jellyKick, 0.6) }
     }
 
     // MARK: Sugar Cloud: one slow soft turn, a pastel swirl and a helix of sparkles
@@ -299,7 +291,5 @@ extension BlobBrain {
         for s in 0..<2 { armDirEl[s] = 0.5; armDirSa[s] = s == 0 ? 0.9 : -0.9 }
         armWalkWant = (t > 0.1 && t < T + 0.2) ? 1 : 0
         if sigOnce(0, t, at: 0) { face(.happy, hold: T); blushBump(hold: 2.4, peak: 0.5) }
-        if sigOnce(1, t, at: 0.3) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.6, rate: 1.0) }
-        if sigOnce(2, t, at: 1.5) { AudioHub.shared.play(.sparkle, jelly: steerID, x: px, volume: 0.5, rate: 1.25) }
     }
 }

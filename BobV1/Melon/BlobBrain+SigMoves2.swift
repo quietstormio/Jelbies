@@ -133,7 +133,7 @@ extension BlobBrain {
         sigFX = SigFXState(); sigFX.style = 16; sigFX.start = CACurrentMediaTime()
         SigBubbleHub.started()
         face(.excited, hold: 2.4)
-        AudioHub.shared.play(.bubblepop, jelly: steerID, x: px, volume: 0.6, rate: 1.1)
+        idleState.steps |= SigMoveSound.armedBit          // (the running .bounce is Fizzy's: its clip plays from idleBodyMoveTick, replacing the old bubble pop at the start)
         return true
     }
 
@@ -156,7 +156,7 @@ extension BlobBrain {
             for s in 0..<2 { armDirEl[s] = el; armDirSa[s] = s == 0 ? sa : -sa }
             armWalkWant = arms
         }
-        func play(_ bit: Int, _ at: Float, _ sfx: SFX, _ vol: Float, _ rate: Float = 1) { if w2Once(bit, t, at: at) { AudioHub.shared.play(sfx, jelly: steerID, x: px, volume: vol, rate: rate) } }
+        func play(_ bit: Int, _ at: Float, _ sfx: SFX, _ vol: Float, _ rate: Float = 1) { if w2Once(bit, t, at: at) { AudioHub.shared.hapticOnly(sfx, volume: vol) } }          // (the old effect cue's beat keeps its haptic; the sound is the species' clip, SigMoveSound)
         switch kind {
         case .cosySnuggle:
             sigFX.style = 5; w2Body(14, t, T)

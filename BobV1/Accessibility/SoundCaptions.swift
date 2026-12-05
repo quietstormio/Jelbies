@@ -63,6 +63,11 @@ nonisolated enum SoundCaptions {
         case .emoteTwinkle: return "Twinkle"
         case .emoteStrut: return "Proud marching"
         case .emoteSploot: return "Soft flop"
+        // the special-move clips: the caption of the sound each one replaced
+        case .sigRoarTeddy, .sigRoarPanda, .sigRoarTiger: return "Little rawr"
+        case .sigTailWag: return "Tail swish"
+        case .sigFlutterHop: return "Wing flutter"
+        case .sigBlueFlash, .sigAntennaShake, .sigHover, .sigRainbowGlow, .sigBerryBloom, .sigCosySnuggle, .sigRosyBlush, .sigSunsetGlow, .sigTideSway, .sigLagoonGlow, .sigRibbonSwirl, .sigMirrorShine, .sigRubyGlow, .sigFizzyBounce, .sigCloverGlow, .sigSapphireGlow, .sigDaydreamGlow, .sigPearlyWings, .sigPatchyJiggle, .sigGoldenGleam, .sigMoonlitSway, .sigCandySwirl, .sigPennyShine: return "Sparkle"
         // quiet or constant: no caption
         case .bubbleBloop, .bubblePop, .wobble, .footstep, .congaTick, .zoomies, .setdown, .bubblepop, .uitap, .uiconfirm, .select, .pageTurn, .shoeOn, .tick, .goodStep: return nil
         }

@@ -61,6 +61,7 @@ extension BlobBrain {
         let t = idleState.phaseT
         armWalkWant = (t > RoarTuning.crouch * 0.6 && t < RoarTuning.settleEnd + 0.1) ? 1 : 0          // (the arm layer only draws the stubby arms while something asks for them; the direction below does the claws)
         runAir = 0
+        sigClipTick(.roar, t)
         let T = RoarTuning.self
         // crouch (0 ... crouch), then the rear (crouch ... rear), the peak, the settle
         let down = smooth01(t / T.crouch) * (1 - smooth01((t - T.crouch) / 0.25))
@@ -88,7 +89,7 @@ extension BlobBrain {
         if roarOnce(0, t, at: 0) { face(.focused, hold: T.rear + 0.1) }
         if roarOnce(1, t, at: T.rear) {
             face(.joyArc, hold: T.peakEnd - T.rear + 0.25)
-            AudioHub.shared.play(.emoteRoar, jelly: steerID, x: px, volume: 1)
+            if sigClip(.roar) == nil { AudioHub.shared.play(.emoteRoar, jelly: steerID, x: px, volume: 1) }          // (Teddy, Panda and Tiger play their own roar clip from `sigClipTick` below instead)
             jellyKick = max(jellyKick, 1.6)
             blushBump(hold: 2.0, peak: 0.5)
         }
