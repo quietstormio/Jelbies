@@ -119,6 +119,7 @@ struct PremiumStoreView: View {
     @State private var spun = false
     @State private var lastDrag: CGSize = .zero
     @State private var chipsW: CGFloat = 0
+    @State private var frontScroll = ScrollPosition()
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
     private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
@@ -510,6 +511,15 @@ struct PremiumStoreView: View {
             .padding(.bottom, max(inset.bottom, 16) + 16).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($frontScroll)
+        .onAppear {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.object(forKey: "PackFrontScroll") != nil {          // capture aid: `-PackFrontScroll <points>` scrolls the store front that far
+                let y = CGFloat(UserDefaults.standard.double(forKey: "PackFrontScroll"))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { frontScroll.scrollTo(y: y) }
+            }
+            #endif
+        }
     }
 
     private var header: some View {
