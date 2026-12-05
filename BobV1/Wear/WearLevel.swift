@@ -23,6 +23,9 @@ nonisolated enum WearLevel {
     nonisolated(unsafe) static var bulge = ProcessInfo.processInfo.environment["WEARBAND_MODE"] != "pass"
     /// Half-width of the bulge (rad of azimuth) and its vertical reach (m): the smooth window every limb clearance is spread over.
     static let window: Float = 0.62, reachY: Float = 0.16
+    /// neck-fit-r1: the most (m) the arm-clearance bulge of one vertex / rigid part may change from one drawn frame to the next. A swinging arm used to switch a bandana's bulge between 7.5 cm and 0 in ONE frame (the string
+    /// jumped across the arm); now it moves in at most this step (neck pieces only: a hoodie's hem is a body-slot loop and keeps the old clearance). 0 = off (WEARBAND_BULGERATE=0, for before captures).
+    nonisolated(unsafe) static var bulgeRate: Float = envF("WEARBAND_BULGERATE", 0.0099)
     /// wear-audit-r1 2026-11-22: these two are env-overridable for sweeps (WEARBAND_BULGEFULL / WEARBAND_BULGENONE). 0.16 / 0.30 was tried: pearls 9.7 -> 3.2 cm inside an arm, Diamond J 11 -> 7, bandana 6 -> 1.3,
     /// but the bulge then flips by up to 17 cm in one frame (testBandsDoNotPop 7.7 -> 16.8 cm), chain links stretch to 1.9x and a hoodie sinks 9 cm into Pip's tail: REJECTED, shipped values unchanged.
     /// Radius (m) over which the skin radius is dilated and averaged; a clearance up to `bulgeFull` is bulged around fully, beyond `bulgeNone` the limb is left to pass (an arm

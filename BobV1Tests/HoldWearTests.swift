@@ -92,10 +92,13 @@ final class HoldWearTests: XCTestCase {
             let zc = WearBody.shared.axisZ
             for (i, look) in looks.enumerated() {
                 sets[i].syncCarry(0, sim: r.rig.sim)
-                guard sets[i].shown(0, look.slot) != nil, let p = WearMeshes.prepare(look, body: WearBody.shared), let c = sets[i].slot(0)?.carry else { out.drawn.append(false); out.offset.append(9); continue }
+                guard sets[i].shown(0, look.slot) != nil, let p = WearMeshes.prepare(look, body: WearBody.shared), let c0 = sets[i].slot(0)?.carry else { out.drawn.append(false); out.offset.append(9); continue }
                 let f = sk.withUnsafeBufferPointer { q in sets[i].frame(theme: RoomTheme(), time: 0.4) { _ in q.baseAddress } }
                 let verts = f.opaque.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
                 guard verts.count >= p.rest.count, p.rest.count > 0 else { out.drawn.append(false); out.offset.append(9); continue }
+                // neck-fit-r1: head and face pieces ride the HEAD frame fitted to the drawn skin (WornSet.emit: HeadFit.carry), not the whole-body carry: measured in the body carry a hat on a head that tilts in a sit
+                // (or a crouch / corkscrew) "left" the body by up to 0.35 m while it sat on the head in every frame (captured). Measure it in the frame it is drawn in.
+                let c = (look.slot == .head || look.slot == .face) ? sk.withUnsafeBufferPointer { HeadFit.carry(c0, skin: $0.baseAddress!, body: WearBody.shared, stretch: HeadFit.stretchFollow.contains(look)) } : c0
                 let sxz = 1 / c.squash.squareRoot()
                 let Minv = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * simd_float3x3(c.rotation).transpose
                 var mb = SIMD3<Float>.zero, mr = SIMD3<Float>.zero

@@ -178,6 +178,8 @@ struct JelbieActionShot: View {
     var floorAt: CGFloat = 0.80
     /// The Studio's card shows a spinner while its first picture loads; Dress up never does (it opens on the lobby's cached picture and keeps the old one while a new one is drawn).
     var spinner = true
+    /// neck-fit-r1: which view of him (HeadPortraitKey.pose): 0 = the Studio's front shot; `SnapshotArmPose.backIndex` = three-quarter back (Dress up, after a back piece goes on).
+    var pose = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The last picture drawn, and for WHOM: it may stand in while a new one of the SAME Jelmiko is drawn (a tapped item never flashes a spinner), never for another one.
     @State private var shown: (who: Int, image: UIImage)?
@@ -194,7 +196,7 @@ struct JelbieActionShot: View {
                 ActionPodium(width: discW, topH: discH, rim: rimH).position(x: x, y: floorY + rimH / 2)
                 Ellipse().fill(RadialGradient(colors: [.black.opacity(0.42), .black.opacity(0)], center: .center, startRadius: 0, endRadius: discW * 0.26))
                     .frame(width: discW * 0.58, height: discH * 0.62).position(x: x, y: floorY)
-                if let img = HeadPortraitCache.shared.cached(key(0), care: care) ?? (shown?.who == who ? shown?.image : nil) {
+                if let img = HeadPortraitCache.shared.cached(key(pose), care: care) ?? (shown?.who == who ? shown?.image : nil) {
                     Image(uiImage: img).resizable().scaledToFit().frame(width: S, height: S)
                         .scaleEffect(x: 1 + 0.008 * (breathe && !reduceMotion ? 1 : 0), y: 1 + 0.014 * (breathe && !reduceMotion ? 1 : 0), anchor: UnitPoint(x: 0.5, y: img.feetFraction ?? HeadPortraitKey.actionFloorFraction))
                         .position(x: x, y: floorY + discH * 0.08 - S * (img.feetFraction ?? HeadPortraitKey.actionFloorFraction) + S / 2)
@@ -204,7 +206,7 @@ struct JelbieActionShot: View {
         }
         .accessibilityLabel("\(care.jelly(who)?.name ?? "Jelmiko") on the stage")
         .accessibilityIdentifier("studio-action-shot")
-        .task(id: "\(who)-\(care.store.revision)") { await load() }
+        .task(id: "\(who)-\(pose)-\(care.store.revision)") { await load() }
         .task(id: reduceMotion) {
             guard !reduceMotion else { breathe = false; return }
             breathe = true
@@ -216,13 +218,13 @@ struct JelbieActionShot: View {
     private func load() async {
         let t0 = CACurrentMediaTime()
         let me = who
-        if let hit = HeadPortraitCache.shared.cached(key(0), care: care) { shown = (me, hit); return }
+        if let hit = HeadPortraitCache.shared.cached(key(pose), care: care) { shown = (me, hit); return }
         // a render that finds no stage / drawable yet (nil) is asked again, a few times, so the picture never stays on its spinner
         var got: UIImage?
         for attempt in 0..<4 where got == nil {
             if Task.isCancelled { return }
             if attempt > 0 { try? await Task.sleep(nanoseconds: 400_000_000) }
-            got = await HeadPortraitCache.shared.image(key(0), care: care)
+            got = await HeadPortraitCache.shared.image(key(pose), care: care)
         }
         guard let img = got, !Task.isCancelled else { return }
         shown = (me, img)
@@ -855,6 +857,15 @@ struct DressUpFigure: View {
     static let floorAt: CGFloat = 0.87
     /// The picture is this much of the area's height (a margin of about 3% above the tallest hat in the catalogue, the party cone, and the disc's front rim kept inside the area).
     static let fill: CGFloat = 0.94
+    /// neck-fit-r1: a cape or backpack goes on the BACK, which the front shot never shows: the picture turns to a three-quarter back view when one is put on, and back to the front when anything else is picked.
+    @State private var backView = false
+    static func isBackPiece(_ l: WearLook) -> Bool { l.row.anchor == .back }
+    static func turnsToBack(old: [WearSlot: WearLook], new: [WearSlot: WearLook]) -> Bool? {
+        let changed = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }
+        guard let last = changed.first, changed.count == 1 else { return nil }
+        if let l = new[last], isBackPiece(l) { return true }
+        return false
+    }
     private func chip(_ t: WearTag, _ prefix: String) -> some View {
         Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
@@ -871,7 +882,7 @@ struct DressUpFigure: View {
         let wearing = rank.slotOrder.compactMap { outfit[$0]?.title } + outfit.filter { !rank.slotOrder.contains($0.key) }.map { $0.value.title }
         ZStack {
             StageBackdrop()
-            JelbieActionShot(care: care, who: who, fill: Self.fill, floorAt: Self.floorAt, spinner: false)
+            JelbieActionShot(care: care, who: who, fill: Self.fill, floorAt: Self.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(care.rosterName(who))\(wearing.isEmpty ? ", wearing nothing" : ", wearing \(wearing.joined(separator: " and "))")")
             HStack(spacing: 0) {
@@ -885,6 +896,7 @@ struct DressUpFigure: View {
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .onChange(of: outfit) { old, new in if let b = Self.turnsToBack(old: old, new: new) { backView = b } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("dressup-figure")
     }
 }
