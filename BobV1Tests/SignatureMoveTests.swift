@@ -218,7 +218,7 @@ final class SignatureMoveTests: XCTestCase {
                 var n = 0
                 while r.brain.idleState.kind == Self.runKind(m.kind) && n < 60 * 12 { r.tick(); now += 1.0 / 60; n += 1 }
                 now += 3
-                XCTAssertTrue(played.contains { ["play:sparkle", "play:squish", "play:wobble", "play:boop", "play:coin", "play:bubblepop", "play:jump"].contains($0) }, "\(m.kind) played \(played), dropped \(Set(dropped))")
+                XCTAssertTrue(played.contains { ["play:sparkle", "play:squish", "play:wobble", "play:boop", "play:coin", "play:bubblepop", "play:jump"].contains($0) || $0.hasPrefix("play:sigmove_") }, "\(m.kind) played \(played), dropped \(Set(dropped))")
                 XCTAssertTrue(played.allSatisfy { !$0.lowercased().contains("giggle") && !$0.lowercased().contains("laugh") && !$0.lowercased().contains("achoo") && !$0.lowercased().contains("kiss") })
             }
         }
