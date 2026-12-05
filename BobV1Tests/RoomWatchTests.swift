@@ -171,6 +171,10 @@ final class RoomWatchTests: XCTestCase {
         if perfOn { PerfProbe.reset(); PerfProbe.on = true }
         MoveCrowd.travelStats = (0, 0, 0, 0)
         MoveLog.shared.reset(); MoveLog.shared.tag = "roomwatch \(tagName)"; MoveLog.writeFile = false; MoveLog.on = true
+        // RW_PACE=<wall s per sim s> (e.g. 0.56) + RW_PACE_OFFSET (wall s the process had already run, 9): the check-in gate (`BlobBrain+Emotes2.swift`: 75 s on the WALL clock) is driven from the sim clock, so the run repeats
+        let pace = Double(env["RW_PACE"] ?? "") ?? 0, paceOff = Double(env["RW_PACE_OFFSET"] ?? "") ?? 9
+        var ciWritten: Double = -1000, ciVirtual: Double?
+        if pace > 0 { PlayerPresence.lastCheckIn = -1000 }
         let dt: Float = 1.0 / 60
         let ticks = Int(seconds * 60)
         var lo = SIMD2<Float>(-3, -3), hi = SIMD2<Float>(3, 3)
@@ -203,6 +207,13 @@ final class RoomWatchTests: XCTestCase {
         for k in 0..<ticks {
             lab.tick(watching: false); buildProfiles()
             let t = Float(k + 1) * dt
+            if pace > 0 {
+                let real = CACurrentMediaTime(), V = Double(t) * pace + paceOff
+                PlayerPresence.last = real - V
+                if PlayerPresence.lastCheckIn != ciWritten { ciVirtual = V }          // (the brain set it: real now)
+                if let cv = ciVirtual { PlayerPresence.lastCheckIn = real - (V - cv) } else { PlayerPresence.lastCheckIn = -1000 }
+                ciWritten = PlayerPresence.lastCheckIn
+            }
             let nowN = MoveLog.shared.total.n
             let dPush = nowN[0] - prevN[0], dHard = nowN[1] - prevN[1], dPinned = nowN[5] - prevN[5]
             prevN = nowN
