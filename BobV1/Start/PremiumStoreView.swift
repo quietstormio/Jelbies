@@ -328,7 +328,7 @@ struct PremiumStoreView: View {
         }
         // The stage takes what is left, never less than 220 (a tall head piece or antenna is handled by a wider camera: PackStageGeometry.zoom). When that
         // does not leave room for the info and the tiles (small phones, big text), the part between the stage and the bar scrolls and the stage keeps its minimum.
-        let hsMin: CGFloat = dts.isAccessibilitySize ? 380 : 220
+        let hsMin: CGFloat = 220
         let stageView = GeometryReader { g in
             stage(width: g.size.width, height: g.size.height, u: max(0.55, min(g.size.height / 412, g.size.width / 390)), interactive: true, label: name)
                 .overlay(alignment: .top) {
@@ -351,8 +351,9 @@ struct PremiumStoreView: View {
     }
 
     /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
-    /// scrolls to the screen's edge instead of being cut at the column's. 
+    /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
     private func lowerBlocks(_ p: Pack, compact: Bool = false) -> some View {
+        let big = dts.isAccessibilitySize && !compact
         let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
         let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
         let eyebrowRow = Group {
@@ -365,10 +366,18 @@ struct PremiumStoreView: View {
         let switchRow = segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16)
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                eyebrowRow; title; line; if p.hasTricks { switchRow }
+                if big {
+                    title; if p.hasTricks { switchRow }
+                } else {
+                    eyebrowRow; title; line; if p.hasTricks { switchRow }
+                }
             }
             .frame(maxWidth: column).frame(maxWidth: .infinity)
             tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16))
+            if big {
+                VStack(alignment: .leading, spacing: 0) { eyebrowRow.padding(.top, 16); line }
+                    .frame(maxWidth: column).frame(maxWidth: .infinity)
+            }
         }
         .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
     }
@@ -789,7 +798,7 @@ enum PackStageGeometry {
     /// The camera's start zoom: the mockup's size, further back for a Jelmiko with antennae (Matcha) and for a pack with a tall head piece (the heart boppers) so nothing reaches the top row.
     static func zoom(for p: Pack?, wearer: Int, crowded: Bool = false) -> Float {
         let base = zoomBase(for: p, wearer: wearer)
-        return crowded ? base * 1.25 : base          // (big text: the stage is short, so the Jelmiko stands smaller and clear of the top row)
+        return crowded ? base * 1.7 : base          // (big text: the stage is short, so the Jelmiko stands smaller and clear of the top row)
     }
     private static func zoomBase(for p: Pack?, wearer: Int) -> Float {
         let tall = p?.clothing.contains(.heartBoppers) == true, antennae = JellyRoster.species(wearer) == 2
