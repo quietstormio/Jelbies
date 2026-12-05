@@ -1307,7 +1307,7 @@ struct AdoptionCenter: View {
             .padding(.horizontal, 14).frame(minHeight: max(56, hitMin(u)))
             .background(Capsule().fill(Color.white.opacity(0.9)))
             .overlay(Capsule().strokeBorder(look.tabLine, lineWidth: 3))
-            .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }
+            .onChange(of: name) { _, v in if v.count > JellyRoster.nameLimit { name = String(v.prefix(JellyRoster.nameLimit)) } }
             .onSubmit { bringHome() }
             .accessibilityIdentifier("adopt-name")
     }

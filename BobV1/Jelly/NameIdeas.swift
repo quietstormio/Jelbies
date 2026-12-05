@@ -8,7 +8,7 @@ import Foundation
 
 nonisolated enum NameIdeas {
     /// By species id: EVERY species 0..<JellyRoster.knownCount has a hand-written list here (entry 0 is its base name; NameIdeasTests fails for a species left out, and for a list under 10 names).
-    /// Every name is 12 letters or fewer (the name field's limit).
+    /// Every name is `JellyRoster.nameLimit` letters or fewer (the name field's limit).
     static let pool: [Int: [String]] = [
         0: ["Bob", "Bloop", "Drizzle", "Pebble", "Misty", "Dewdrop", "Skye", "Bubbles", "Marlin", "Indigo", "Puddle", "Waves"],
         1: ["Pip", "Sunny", "Butter", "Nugget", "Honey", "Daisy", "Sunbeam", "Biscuit", "Goldie", "Zest", "Muffin", "Peaches"],

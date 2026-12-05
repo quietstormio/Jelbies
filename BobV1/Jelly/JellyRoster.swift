@@ -75,6 +75,8 @@ nonisolated enum JellyRoster {
     static let baseNames = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda", "Tiger", "Berry",
                                     "Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon",
                                     "Clover", "Sapphire", "Daydream", "Penny"]
+    /// The most letters a Jelmiko's name can have (the naming field's limit). 13: "Sugar Cloud 2" (the 11-letter base name and a number) is the longest default.
+    static let nameLimit = 13
     /// The names the lineup species wore before the 11-30 rename: still accepted when said aloud or typed as a launch argument (display text only; nothing saved changed).
     static let legacyBaseNames: [Int: String] = [10: "Gold", 13: "Moo", 15: "Blush", 18: "Midnight", 19: "Cotton Candy", 21: "Lemon-Lime", 23: "Emerald", 25: "Amethyst", 26: "Bronze"]
     /// Teddy (character 4): a special species bought in the Jelly Spring with JellyCoins (AdoptionPrice.special); NOT in the intro, the free first gift or the
@@ -183,12 +185,13 @@ nonisolated enum JellyRoster {
     }
     /// A name chosen by the player, made different from the names already at home (case-insensitive): "Rex" taken -> "Rex 2".
     static func uniqueName(_ raw: String, taken: [String]) -> String {
-        let t = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+        let t = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(nameLimit))
         let used = Set(taken.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
         if !used.contains(t.lowercased()) { return t }
+        func numbered(_ n: Int) -> String { let tail = " \(n)"; return String(t.prefix(nameLimit - tail.count)) + tail }          // (the number always fits the limit)
         var n = 2
-        while used.contains("\(t) \(n)".lowercased()) { n += 1 }
-        return "\(t) \(n)"
+        while used.contains(numbered(n).lowercased()) { n += 1 }
+        return numbered(n)
     }
     /// The name of Jelbie `id` (instance id): the v1 names array below 27, the extra names from 100, a preview scratch id its species' base name.
     static func nameOf(_ id: Int) -> String {
