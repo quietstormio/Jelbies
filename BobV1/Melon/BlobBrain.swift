@@ -1619,8 +1619,8 @@ final class BlobBrain {
         let s = simd_dot(feet.pos[stance] - (root + rotXZ(geom.off[stance], yaw)), u)    // how far the stance foot leads
         let exact = !intermediate && social != nil && ContactTouchMemory.exact.contains(steerID)          // (a stance walk: the destination is the touch spot, 1 cm)
         if D < (exact ? 0.01 : 0.06) && abs(s) < 0.08 && !intermediate { return 1 }
-        if scriptT > 14 + D / 0.25 { MoveLog.note(.pinned); return 1 }          // (MoveLog: a walk that timed out)
-        if stuckT > 1.5 { MoveLog.note(.pinned); return 2 }
+        if scriptT > 14 + D / 0.25 { MoveLog.note(.pinned, who: steerID, at: position); return 1 }          // (MoveLog: a walk that timed out)
+        if stuckT > 1.5 { MoveLog.note(.pinned, who: steerID, at: position); return 2 }
         // A stance walk that ends in a posture other than 'facing the partner' (side by side, facing the camera) turns into it during the last steps - an arc into the pose - so nobody squares up in place at contact
         // (the turn on the spot at touching range sweeps the wide axis through the partner, and the wall / the parting retreat pushes the pair apart again).
         var errF: Float = 0, finalTurn = false
@@ -1664,7 +1664,7 @@ final class BlobBrain {
         stanceStepFree = false
         let got = SIMD2(rv.x, rv.z) - root
         if MoveLog.on, simd_distance(SIMD2(rv.x, rv.z), cand) > 0.01 {
-            MoveLog.note(.push)
+            MoveLog.note(.push, who: steerID, at: root)
             if EmoteSpot.logOn {          // (soccer-room-r1 log only: which body, which moment, what pushed it)
                 let pe = steerPeers().map { (id: $0.id, d: simd_distance($0.pos, cand)) }.min { $0.d < $1.d }
                 NSLog("[push] sess=%d t=%.1f id=%d at=(%.2f,%.2f) moved=%.2f nearestPeer=%d d=%.2f order=%@ st=%d script=%@ idle=%@ target=(%.2f,%.2f)", mix.sess ? 1 : 0, variety.now, steerID, root.x, root.y, simd_distance(SIMD2(rv.x, rv.z), cand), pe?.id ?? -1, pe?.d ?? -1, String(describing: mix.order.kind), mix.order.state, String(describing: script).prefix(14) as CVarArg, String(describing: idleState.kind) as CVarArg, target.x, target.y)
@@ -1722,7 +1722,7 @@ final class BlobBrain {
             // stuck detector: an autonomous walk whose root has not moved 0.12 u in 3 s (a half turn on the spot takes ~1.7 s) is dropped and re-picked
             if simd_distance(SIMD2(px, pz), walkStallRoot) > 0.12 { walkStallRoot = SIMD2(px, pz); walkStallT = 0 } else { walkStallT += dt }
             if walkStallT > 3.0, job == nil, !commanded, pending == nil {
-                walkStallT = 0; stuckRepicks += 1; MoveLog.note(.pinned)
+                walkStallT = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position)
                 step(after: .none, sim, giveUp: true); restTimer = 0.25
                 return
             }
@@ -1738,7 +1738,7 @@ final class BlobBrain {
                 if board != nil { publishToBoard(pos: position) }          // (the walk-board: once per step, after the route is settled; nothing reads it)
                 guard let eff = effOpt else {
                     steerWait += dt; gaitPose(sway: waddleRoll, bob: 0.12); if Self.walkPolish != 0 { walkPolishPose(amplitude) }; armWalkWant = 1
-                    if steerGiveUp { steerGiveUp = false; steerWait = 0; stuckRepicks += 1; MoveLog.note(.pinned); step(after: .none, sim, giveUp: true); restTimer = 0.25 }
+                    if steerGiveUp { steerGiveUp = false; steerWait = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position); step(after: .none, sim, giveUp: true); restTimer = 0.25 }
                     else if steerWait > 0.25, heldByPeer, slideFootHoldStands { steerWait = 0; slideFootStand(sim) }          // (park-slide-r4: held on the slide's foot, he stands and waits: no walk on the spot)
                     return
                 }

@@ -93,6 +93,7 @@ extension BlobBrain {
             if hit == nil || tc < hit!.tc { hit = Hit(tc: tc, pos: p.pos, vel: moving ? vel : .zero, id: p.id, walking: moving, dmin: dmin) }
         }
         guard let h = hit else { yieldT = max(0, yieldT - runDt); return .clear }
+        if MoveLog.on { MoveLog.noteLook(steerID, h.id, simd_distance(root, h.pos)) }          // (room-watch-r1: the log remembers when this walker's look-ahead first saw whom)
         let speed = simd_length(h.vel)
         var share: Float = 1.0          // how much of the gap I swing out by
         var behind: Float?          // (T2: the side that takes me behind a crossing walker I give way to)
@@ -236,7 +237,7 @@ extension BlobBrain {
     /// A stance that is walking up / pressing owns the squaring-up turn at its spot (the spot was chosen for the posture the pair ends in, ContactStance.facing): the turn happens in place, it does not back the body off (the
     /// parting retreat of BlobSocial+Part.swift is for walking AWAY - a part, a step apart - and keeps those).
     var contactStanceOwnsTurns: Bool {
-        guard ContactField.enabled, let s = social, s.end == nil, let st = ContactStance.entry(s.kind), st.cls == .touching, let step = st.step(at: s.phase) else { return false }
+        guard ContactField.enabled, let s = social, s.end == nil, let st = ContactStance.entry(s.kind, s), st.cls == .touching, let step = st.step(at: s.phase) else { return false }
         return step.retargets && socialBook.partFrom < 0
     }
 }

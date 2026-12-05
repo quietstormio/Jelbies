@@ -151,7 +151,7 @@ extension BlobBrain {
         switch kind {
         case .groupHug, .circleDance, .groupCheer:
             let packed = kind != .groupCheer
-            let chord = packed ? ringChord(crew) : peerGap * GroupTuning.loose
+            let chord = packed ? ringChord(crew, extra: kind == .circleDance && GroupFix.circleOn && crew.allSatisfy { $0.homeRoom } ? GroupFix.circleExtra : 0) : peerGap * GroupTuning.loose
             let cen0 = crew.reduce(SIMD2<Float>.zero) { $0 + $1.position } / Float(crew.count)
             guard let plan = emoteGroupCentre(crew, here: cen0).flatMap({ groupPlan(crew, chord: chord, packed: packed, centre: $0) }) ?? groupPlan(crew, chord: chord, packed: packed) else { return false }          // (EmoteSpot.swift: the ring centre is picked over the whole floor)
             s = newGroupSession(kind, crew: crew, duration: kind == .groupHug ? vDur(5.8) : 0)
@@ -172,6 +172,7 @@ extension BlobBrain {
 
     func newGroupSession(_ kind: SocialKind, crew: [BlobBrain], duration: Float) -> SocialSession {
         let s = SocialSession(kind: kind, a: crew[0], b: crew[1])
+        s.groupFix = crew.allSatisfy { $0.homeRoom }          // (group-emotes-r1: GroupFix.swift, home room only)
         s.duration = duration
         s.crew = crew.map { CrewBox(b: $0) }; s.crewIDs = crew.map { $0.steerID }
         if crew.count > 2 { s.c = crew[2]; s.idC = crew[2].steerID }
@@ -227,7 +228,7 @@ extension BlobBrain {
             }
             if scriptIsNone, idleState.kind == nil { faceCentre(s) }
             if isA {
-                let arrived = everyone(mem) { $0.socialBook.hopStarted && $0.fxFree && simd_distance($0.position, $0.slot(s)) < 0.45 }
+                let arrived = everyone(mem) { ($0.socialBook.hopStarted && $0.fxFree && simd_distance($0.position, $0.slot(s)) < 0.45) || $0.gatherSettledShort(s) }          // (group-emotes-r1: GroupFix.swift)
                 if arrived, s.phaseT > 0.3 { s.setPhase(1) }
                 else if s.phaseT > 16 { s.finish(.aborted) }
             }
@@ -246,7 +247,7 @@ extension BlobBrain {
         stepKey(key)
         if !socialBook.apartStarted, fxFree, s.phaseT >= Float(myIndex) * stagger {
             socialBook.apartStarted = true
-            hopJoy(sim, joy: f)
+            if GroupFix.leaveOn, s.groupFix, s.kind == .groupHug || s.kind == .circleDance { outwardJoyHop(sim, s, joy: f) } else { hopJoy(sim, joy: f) }          // (group-emotes-r1: GroupLeave.swift, the break-apart hop lands outward)
             AudioHub.shared.chirp(jelly: steerID, myIndex % 2 == 0 ? .happy : .babble)
         }
         if !socialBook.apartStarted { faceCentre(s) }
