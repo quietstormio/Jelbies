@@ -22,6 +22,8 @@ nonisolated enum GroupFix {
         return !["0", "no", "false", "old", "off"].contains(v.lowercased())
     }
     nonisolated(unsafe) static var circleOn: Bool = flag("GROUPFIX_CIRCLE", "GroupCircle")
+    /// Extra chord (m) for the circle dance's ring on top of the packed touch (0 = the packed ring, the design). env GROUPFIX_CIRCLE_EXTRA / `-GroupCircleExtra`; a measuring knob, home room only.
+    nonisolated(unsafe) static var circleExtra: Float = Float(env["GROUPFIX_CIRCLE_EXTRA"] ?? UserDefaults.standard.string(forKey: "GroupCircleExtra") ?? "") ?? 0
 
     /// The circle dance's stance with the fix: neighbours kept apart (gap >= near) from the first phase to the last; never a press, never a shuffle step.
     static let circleStance = ContactStance(cls: .touching, steps: [ContactStance.Step(from: 0, target: ContactStance.near, onlySeparate: true, walks: false)], features: true)

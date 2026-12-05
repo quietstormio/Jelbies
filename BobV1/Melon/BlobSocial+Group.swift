@@ -151,7 +151,7 @@ extension BlobBrain {
         switch kind {
         case .groupHug, .circleDance, .groupCheer:
             let packed = kind != .groupCheer
-            let chord = packed ? ringChord(crew) : peerGap * GroupTuning.loose
+            let chord = packed ? ringChord(crew, extra: kind == .circleDance && GroupFix.circleOn && crew.allSatisfy { $0.homeRoom } ? GroupFix.circleExtra : 0) : peerGap * GroupTuning.loose
             let cen0 = crew.reduce(SIMD2<Float>.zero) { $0 + $1.position } / Float(crew.count)
             guard let plan = emoteGroupCentre(crew, here: cen0).flatMap({ groupPlan(crew, chord: chord, packed: packed, centre: $0) }) ?? groupPlan(crew, chord: chord, packed: packed) else { return false }          // (EmoteSpot.swift: the ring centre is picked over the whole floor)
             s = newGroupSession(kind, crew: crew, duration: kind == .groupHug ? vDur(5.8) : 0)
