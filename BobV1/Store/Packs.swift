@@ -46,8 +46,8 @@ nonisolated enum Packs {
              clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades], tricks: []),
         Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker], tricks: []),
-        Pack(slug: "chill", title: "Chill Pack", line: "A beanie, bucket hats and comfy clogs for lazy days.",
-             clothing: [.beanieChunky, .bucketNavy, .bucketCamo, .clogsComfy], tricks: []),
+        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats and comfy clogs for lazy days.",
+             clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy], tricks: []),
         Pack(slug: "showtime", title: "Showtime Pack", line: "A gold laurel, a star bangle and headphones for the big stage.",
              clothing: [.laurelGold, .starBangle, .headphonesStudio], tricks: []),
     ]
@@ -55,8 +55,7 @@ nonisolated enum Packs {
     static var allProductIDs: [String] { all.map(\.productID) }
 
     /// Looks that must never be in a pack (the owner has not approved them).
-    static let excludedLooks: Set<WearLook> = [.bootsFuzzy, .skiGoggles,
-                                               .beanieEarflap]          // (needs an art rework: sits high, flaps and poms hang off the head)
+    static let excludedLooks: Set<WearLook> = [.bootsFuzzy, .skiGoggles]
 
     static func pack(slug: String) -> Pack? { all.first { $0.slug == slug } }
     static func pack(productID: String) -> Pack? { all.first { $0.productID == productID } }

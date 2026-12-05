@@ -14,11 +14,11 @@ final class PackPageTests: XCTestCase {
 
     // MARK: the pack table
 
-    func testThePacksAreExactlyThePilotBatchWithoutTheExcludedPieces() {
+    func testThePacksAreExactlyThePilotBatchWithoutTheTwoExcludedPieces() {
         XCTAssertEqual(Packs.all.map(\.slug), ["capital", "hearts", "shades", "dapper", "chill", "showtime"])
         XCTAssertEqual(Packs.featured.slug, "capital")
         let all = Packs.all.flatMap(\.clothing)
-        XCTAssertEqual(all.count, 24)
+        XCTAssertEqual(all.count, 25)
         XCTAssertEqual(Set(all).count, all.count, "no piece is in two packs")
         XCTAssertEqual(Set(all), WearLook.pack2Pilot.subtracting(Packs.excludedLooks), "every pilot piece except the excluded ones")
         XCTAssertTrue(Set(all).isDisjoint(with: Packs.excludedLooks))
@@ -34,8 +34,8 @@ final class PackPageTests: XCTestCase {
         }
         XCTAssertTrue(Packs.featured.hasTricks); XCTAssertTrue(Packs.pack(slug: "hearts")!.hasTricks)
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 4)
-        XCTAssertEqual(Packs.excludedLooks, [.bootsFuzzy, .skiGoggles, .beanieEarflap])
-        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .bucketNavy, .bucketCamo, .clogsComfy])
+        XCTAssertEqual(Packs.excludedLooks, [.bootsFuzzy, .skiGoggles])
+        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy])
     }
 
     // MARK: the page's words, order and try-on

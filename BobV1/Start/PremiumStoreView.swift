@@ -103,6 +103,7 @@ struct PremiumStoreView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dts
     private let store = SpringStore.shared
     @State private var who = 0
     @State private var route: String?          // nil = front page, else a pack slug
@@ -141,12 +142,22 @@ struct PremiumStoreView: View {
                 }
                 .transition(.opacity)
             }
-            .overlay(alignment: .topTrailing) { if pack == nil { closeButton } }
+            .overlay(alignment: .top) {          // the front scrolls under a soft plum cap, so nothing ever runs under the status bar or the close button
+                if pack == nil {
+                    ZStack(alignment: .topTrailing) {
+                        LinearGradient(stops: [.init(color: Color(hex: 0x2B0F47), location: 0), .init(color: Color(hex: 0x2B0F47), location: 0.7), .init(color: Color(hex: 0x2B0F47).opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: inset.top + 52).allowsHitTesting(false)
+                        closeButton
+                    }
+                    .frame(maxWidth: .infinity, alignment: .top)
+                }
+            }
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
             camera.reduceMotion = reduce
+            PackCamera.startZoom = PackStageGeometry.zoom(for: pack)
             camera.engage()
             #if targetEnvironment(simulator)
             if UserDefaults.standard.string(forKey: "PackCaptureBar") == "owned" { PackAccess.set(Set(Packs.allProductIDs), fromStoreKit: false) }
@@ -162,9 +173,9 @@ struct PremiumStoreView: View {
         }
         .onChange(of: shown) { _, _ in refreshDress() }
         .onChange(of: who) { _, _ in model = nil; camera.release(); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
-        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); camera.engage() }
+        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack); camera.engage() }
         .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
-        .accessibilityIdentifier("premium-store")
+        .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("premium-store").allowsHitTesting(false) }          // (a marker: an identifier on the whole page would replace every button's own)
         #if targetEnvironment(simulator)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PackCaptureTap"))) { n in
             let w = (n.userInfo?["what"] as? String) ?? ""
@@ -223,6 +234,7 @@ struct PremiumStoreView: View {
                 .frame(minWidth: chipsW, alignment: .trailing).padding(.trailing, 16)
             }
             .scrollBounceBehavior(.basedOnSize).padding(.trailing, -16)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsW = $0 }
         } else {
             Spacer(minLength: 0)
@@ -236,7 +248,7 @@ struct PremiumStoreView: View {
         let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u
         func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
         func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
-        let feetY = Y(322), S = PackStageGeometry.frame * u
+        let feetY = Y(322), S = PackStageGeometry.frame * u, feetF = PackStageGeometry.feetFraction(zoom: PackStageGeometry.zoom(for: pack))
         return ZStack(alignment: .topLeading) {
             Circle().fill(RadialGradient(stops: [.init(color: Lux.gold.opacity(0.26), location: 0), .init(color: Lux.gold.opacity(0.07), location: 0.66), .init(color: Lux.gold.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: 162 * u))
                 .frame(width: 320 * u, height: 320 * u).offset(x: X(35), y: Y(60) + 0.05 * 320 * u)
@@ -258,7 +270,7 @@ struct PremiumStoreView: View {
                 .id("\(wearer)-\(route ?? "front")")
                 .frame(width: S, height: S)
                 .opacity(model == nil ? 0 : 1).animation(reduce ? nil : .easeInOut(duration: 0.3), value: model == nil)
-                .offset(x: w / 2 - S / 2, y: feetY - PackStageGeometry.feetFraction * S)
+                .offset(x: w / 2 - S / 2, y: feetY - feetF * S)
                 .allowsHitTesting(false)
             if interactive {
                 Color.clear.contentShape(Rectangle()).frame(width: w, height: hs)
@@ -295,24 +307,22 @@ struct PremiumStoreView: View {
             let u = max(0.55, min(size.height / 412, leftW / 390))
             return AnyView(HStack(spacing: 0) {
                 stage(width: leftW, height: size.height, u: u, interactive: true, label: name)
-                    .overlay(alignment: .topLeading) { backButton.padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + 16) }
+                    .overlay(alignment: .top) {
+                        HStack(spacing: 12) { backButton; jellyChips }
+                            .padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + 16).padding(.trailing, 8)
+                    }
                     .frame(width: leftW)
                 VStack(spacing: 0) {
-                    ScrollView(.vertical) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 0) { jellyChips }.frame(minHeight: home.count > 1 ? 44 : 0).padding(.top, max(inset.top, 8) + 3)
-                            lowerBlocks(p)
-                        }
-                        .padding(.leading, 8).padding(.trailing, max(inset.right, 0))
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
+                    ScrollView(.vertical) { lowerBlocks(p, compact: true).padding(.trailing, max(inset.right, 0)) }
+                        .scrollBounceBehavior(.basedOnSize)
                     bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0))
                 }
                 .frame(maxWidth: .infinity)
             })
         }
         let avail = size.height - barH
-        let hs = max(220 + inset.top, avail - lowerH)
+        // the stage takes what is left, never less than 220 and never so little that the tallest head piece would reach the top row (the mockup's headroom)
+        let hs = max(220, (inset.top + 55) / 0.245, avail - lowerH)
         let u = max(0.55, min(hs / 412, size.width / 390 * (PadLayout.isPad ? 1.0 : 1)))
         return AnyView(VStack(spacing: 0) {
             stage(width: size.width, height: hs, u: u, interactive: true, label: name)
@@ -327,20 +337,21 @@ struct PremiumStoreView: View {
     }
 
     /// Info, the Clothes / Tricks switch and the row of tiles: one column (at most 560 on an iPad), measured so the stage takes whatever height is left.
-    private func lowerBlocks(_ p: Pack) -> some View {
+    private func lowerBlocks(_ p: Pack, compact: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
-                Spacer(minLength: 8)
-                Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+            let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
+            let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+            Group {
+                if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
+                else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
             }
             .padding(.horizontal, 16)
             Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
             Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
-            if p.hasTricks { segmented.padding(.top, 16).padding(.horizontal, 16) }
-            tiles(p).padding(.top, p.hasTricks ? 12 : 16)
+            if p.hasTricks { segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16) }
+            tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16))
         }
-        .padding(.top, 8).padding(.bottom, 12)
+        .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
         .frame(maxWidth: column).frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(lowerH - $0) > 0.5 { lowerH = $0 } }
     }
@@ -394,7 +405,7 @@ struct PremiumStoreView: View {
                     else if let symbol { Image(systemName: symbol).font(.system(size: 28 * sc, weight: .bold)).foregroundStyle(Lux.ink) }
                 }
                 .frame(width: 66 * sc, height: 66 * sc)
-                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
@@ -424,15 +435,16 @@ struct PremiumStoreView: View {
             if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
             switch state {
             case .buy(let price):
-                HStack(spacing: 12) {
+                let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Button { AudioHub.shared.uiTap(); gate = true } label: {
-                        Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.goldGradient))
+                        Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.goldGradient))
                     }
                     .buttonStyle(.plain).disabled(store.isBusy(pack: p)).accessibilityIdentifier("premium-buy")
                     Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
-                        Text("Not now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).frame(maxWidth: .infinity, minHeight: 56 * sc)
-                            .background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
+                        Text("Not now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("premium-cancel")
                 }
@@ -482,7 +494,7 @@ struct PremiumStoreView: View {
                         VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
                         VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 12)
+                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 52)
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         header
@@ -576,11 +588,22 @@ struct PremiumStoreView: View {
                     HStack(spacing: 8) { ForEach(Array(PackTiles.clothingOrder(p).prefix(3)), id: \.self) { disc($0) } }
                 }
                 Spacer(minLength: 8)
-                priceLine(p, onDark: true).multilineTextAlignment(.trailing)
+                cardPrice(p)
             }
             .padding(16).frame(maxWidth: .infinity, minHeight: 76).background(glass)
         }
         .buttonStyle(.plain).accessibilityIdentifier("premium-card-\(p.slug)")
+    }
+
+    /// The card's price, stacked at the right so "Costs real money" never wraps beside it.
+    @ViewBuilder private func cardPrice(_ p: Pack) -> some View {
+        if !store.owns(pack: p), let price = store.price(for: p) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(price).font(Lux.font(18, .black)).foregroundStyle(Lux.cream)
+                Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+            }
+            .accessibilityElement(children: .combine).accessibilityLabel("\(price). Costs real money.")
+        } else { priceLine(p, onDark: true).multilineTextAlignment(.trailing) }
     }
 
     private func disc(_ l: WearLook) -> some View {
@@ -701,6 +724,8 @@ private struct PackDust: View {
 /// Where the 3D Jelmiko sits in its square frame (calibrated on captures): the frame's side in mockup points, and where the feet stand in it.
 enum PackStageGeometry {
     static let frame: CGFloat = 420
-    /// At the start zoom the feet stand at this fraction of the frame's height (the camera looks at the Jelmiko's middle, so the feet's distance below it shrinks with the zoom).
-    static var feetFraction: CGFloat { 0.5 + 0.3835 / CGFloat(PackCamera.startZoom) }
+    /// The camera's start zoom: the mockup's size, a little smaller for a pack with a tall head piece (the heart boppers) so it clears the top row.
+    static func zoom(for p: Pack?) -> Float { p?.clothing.contains(.heartBoppers) == true ? 2.0 : 1.65 }
+    /// At a zoom the feet stand at this fraction of the frame's height (the camera looks at the Jelmiko's middle, so the feet's distance below it shrinks with the zoom).
+    static func feetFraction(zoom: Float) -> CGFloat { 0.5 + 0.3835 / CGFloat(zoom) }
 }

@@ -63,7 +63,10 @@ final class PackPageCaptureUITests: XCTestCase {
     func testRoomAfterTryOn() {
         run("03c_room_after_tryon_shows_own_outfit", bar: "buy", settle: 6) { app in
             for id in ["snapbackDc", "nerdGlasses", "watchSport"] { self.el(app, "premium-try-\(id)").tap() }; sleep(2)
-            for _ in 0..<3 { let c = self.el(app, "premium-close"); if c.waitForExistence(timeout: 3) { c.tap(); sleep(2) } }
+            let c = self.el(app, "premium-close"); NSLog("[packpage] close exists %d hittable %d frame %@", c.exists ? 1 : 0, c.isHittable ? 1 : 0, NSCoder.string(for: c.frame))
+            // back to the front (the button at the top left of the page), then the X at the top right of the front, then the Shop's back button
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.1)).tap(); sleep(2); self.shot("03c_debug_front")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.1)).tap(); sleep(3)
             self.shot("03c_debug_after_close"); sleep(1)
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.118)).tap(); sleep(6)
         }
