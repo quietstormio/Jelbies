@@ -133,10 +133,15 @@ final class ShoeTests: XCTestCase {
         XCTAssertNotNil(care.footBeans(actors[0]))
         // the track: the player's racer keeps them, the borrowed rival bodies do not (and no fourth body slot is used)
         care.race.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 3)
+        // (shoeLook(for:) only strips the rivals who are ON the track: raceBook.onTrack is filled by the swap to the track, GameCare+Race.swift `book.onTrack = Set(book.racers)`. Before that swap a housemate keeps his shoes.)
+        XCTAssertNotNil(care.shoeLook(for: actors[1]), "before the swap to the track a housemate still wears his own shoes")
+        care.raceBook.racers = [0, 1, 2]; care.raceBook.onTrack = Set([0, 1, 2])
         XCTAssertNotNil(care.shoeLook(for: actors[0]))
-        XCTAssertNil(care.shoeLook(for: actors[1]), "a rival wears none, whatever its owner has")
+        XCTAssertNil(care.shoeLook(for: actors[1]), "a rival on the track wears none, whatever its owner has")
         XCTAssertNil(care.shoeLook(for: actors[2]))
-        care.race.abort()
+        care.raceBook.onTrack = []          // (the swap back: the race's own end clears it)
+        XCTAssertNotNil(care.shoeLook(for: actors[1]), "off the track he wears them again, even before the race has fully ended")
+        care.race.abort(); care.raceBook.racers = []
         XCTAssertNotNil(care.shoeLook(for: actors[1]))
     }
 
