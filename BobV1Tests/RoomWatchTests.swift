@@ -167,6 +167,9 @@ final class RoomWatchTests: XCTestCase {
         var pushT: Float = -9; var pushAt = 0
         var overCtx: [String] = []
 
+        let perfOn = env["RW_PERF"] == "1"          // (travel-goals-r1: PerfProbe on for the run; the summary gets its pick / leg lines)
+        if perfOn { PerfProbe.reset(); PerfProbe.on = true }
+        MoveCrowd.travelStats = (0, 0, 0, 0)
         MoveLog.shared.reset(); MoveLog.shared.tag = "roomwatch \(tagName)"; MoveLog.writeFile = false; MoveLog.on = true
         let dt: Float = 1.0 / 60
         let ticks = Int(seconds * 60)
@@ -496,6 +499,8 @@ final class RoomWatchTests: XCTestCase {
         sum.append("floor halves per rig [front, back, left, right] ticks: \(sideTicks) ; ticks on the rug \(rugTicks[0]) of \(bodyTicks)")
         sum.append("longest 'nothing' stretch per rig (s): " + tr.enumerated().map { "r\($0.offset) \(f($0.element.nothingMax))" }.joined(separator: " "))
         sum.append("emote starts per rig: " + tr.enumerated().map { "r\($0.offset) " + $0.element.starts.map { "\(f($0.t, 1)):\($0.kind)" }.joined(separator: ",") }.joined(separator: " || "))
+        sum.append("moveCrowd: \(MoveCrowd.text) travelStats picks \(MoveCrowd.travelStats.picks) refusedStart \(MoveCrowd.travelStats.refusedStart) noGoal \(MoveCrowd.travelStats.noGoal) tries \(MoveCrowd.travelStats.tries)")
+        if perfOn { PerfProbe.on = false; sum.append("perf: " + PerfProbe.report.split(separator: "\n").filter { $0.hasPrefix("pickRunGoal") || $0.hasPrefix("legClear") || $0.hasPrefix("reachable") || $0.hasPrefix("idleMaybeStart") }.joined(separator: " || ")) }
         try sum.joined(separator: "\n").write(toFile: "\(out)/\(tagName)_summary.txt", atomically: true, encoding: .utf8)
         MotionLog.write("ROOMWATCH \(tagName) done: walks \(walks.count) emote rows \(emotes.count) events \(events.count) overlaps \(overs.count) meets \(meets.count) gapNil \(gapNil) wall \(Int(Date().timeIntervalSince(wallStart))) s")
     }
