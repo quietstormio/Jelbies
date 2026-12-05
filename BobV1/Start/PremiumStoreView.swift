@@ -118,8 +118,6 @@ struct PremiumStoreView: View {
     @State private var camera = PackCamera()
     @State private var spun = false
     @State private var lastDrag: CGSize = .zero
-    @State private var lowerH: CGFloat = 282
-    @State private var barH: CGFloat = 129
     @State private var chipsW: CGFloat = 0
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
@@ -320,19 +318,27 @@ struct PremiumStoreView: View {
                 .frame(maxWidth: .infinity)
             })
         }
-        let avail = size.height - barH
-        // the stage takes what is left, never less than 220 and never so little that the tallest head piece would reach the top row (the mockup's headroom)
-        let hs = max(220, (inset.top + 55) / 0.245, avail - lowerH)
-        let u = max(0.55, min(hs / 412, size.width / 390 * (PadLayout.isPad ? 1.0 : 1)))
-        return AnyView(VStack(spacing: 0) {
-            stage(width: size.width, height: hs, u: u, interactive: true, label: name)
+        // The stage takes what is left: never less than 220, and never so little that the tallest head piece would reach the top row (the mockup's headroom). When even that
+        // does not leave room for the info and the tiles (small phones, big text), the part between the stage and the bar scrolls and the stage keeps its minimum.
+        let hsMin = max(220, (inset.top + 55) / 0.245)
+        let stageView = GeometryReader { g in
+            stage(width: g.size.width, height: g.size.height, u: max(0.55, min(g.size.height / 412, g.size.width / 390)), interactive: true, label: name)
                 .overlay(alignment: .top) {
                     HStack(spacing: 12) { backButton; jellyChips }
                         .padding(.horizontal, 16).padding(.top, inset.top + 3).frame(maxWidth: .infinity)
                 }
-            ScrollView(.vertical) { lowerBlocks(p).frame(maxWidth: .infinity) }
-                .scrollBounceBehavior(.basedOnSize)
-            bar(p, bottomInset: max(inset.bottom, 16), trailingInset: 0)
+        }
+        return AnyView(ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                stageView.frame(minHeight: hsMin, maxHeight: .infinity)
+                lowerBlocks(p).frame(maxWidth: .infinity)
+                bar(p, bottomInset: max(inset.bottom, 16), trailingInset: 0)
+            }
+            VStack(spacing: 0) {
+                stageView.frame(height: hsMin)
+                ScrollView(.vertical) { lowerBlocks(p).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                bar(p, bottomInset: max(inset.bottom, 16), trailingInset: 0)
+            }
         })
     }
 
@@ -353,7 +359,6 @@ struct PremiumStoreView: View {
         }
         .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
         .frame(maxWidth: column).frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(lowerH - $0) > 0.5 { lowerH = $0 } }
     }
 
     private var segmented: some View {
@@ -473,7 +478,6 @@ struct PremiumStoreView: View {
         .frame(maxWidth: column).frame(maxWidth: .infinity)
         .padding(.trailing, trailingInset)
         .background(Lux.midnight.overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 1) })
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(barH - $0) > 0.5 { barH = $0 } }
     }
 
     private func quietCapsule(_ text: String, id: String) -> some View {

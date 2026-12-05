@@ -118,4 +118,19 @@ final class PackPageCaptureUITests: XCTestCase {
         let name = ProcessInfo.processInfo.environment["PACKPAGE_DEVICE"] ?? "device"
         run("\(name)_portrait", bar: "buy")
     }
+
+    /// Nothing a Jelmiko wears or grows may be cut off or hidden under the top row: Matcha with the heart boppers, Teddy with the porkpie hat, Taro with the DC snapback.
+    func testHeadroom() {
+        for (view, yaw) in [("start", "0"), ("side", "1.3")] {
+            run("16_matcha_boppers_\(view)", bar: "buy", roster: "moss", extra: ["-PackCaptureYaw", yaw], pack: "premium-card-hearts") { app in
+                let t = self.el(app, "premium-try-heartBoppers"); var n = 0; while !t.isHittable && n < 4 { app.swipeLeft(); n += 1 }; t.tap(); sleep(3)
+            }
+            run("16_teddy_porkpie_\(view)", bar: "buy", roster: "teddy", extra: ["-PackCaptureYaw", yaw], pack: "premium-card-dapper") { app in
+                self.el(app, "premium-try-porkpieCamel").tap(); sleep(3)
+            }
+            run("16_taro_snapback_\(view)", bar: "buy", roster: "lavender", extra: ["-PackCaptureYaw", yaw]) { app in
+                self.el(app, "premium-try-snapbackDc").tap(); sleep(3)
+            }
+        }
+    }
 }
