@@ -467,8 +467,8 @@ extension BlobBrain {
             else if kind == .legSpin { mine = true; mouthOpen = 0; flourishEnd(skinner); return }
         default: mine = false
         }
-        if mine, MoveCrowd.travelOn, social == nil, kind == .run || kind == .zoomies || (kind == .slide && idleState.phase == 0) || kind == .scoot, case .walk = script, scriptT > MoveCrowd.travelMaxWalkT {          // (travel-goals-r1: a dash walks for 3 s; one that is still walking after `travelMaxWalkT` s (a run begun inside a chase that ran on for 15 s) ends at once into the normal idle pick, not 3 s of timeout notes in the run pose)
-            MoveCrowd.travelAborts.append((MoveLog.shared.now, steerID, kind.rawValue)); abortScript(sim, skinner); idleReset(skinner); return
+        if mine, travelGate, kind == .run || kind == .zoomies || (kind == .slide && idleState.phase == 0) || kind == .scoot, case .walk = script, scriptT > MoveCrowd.travelMaxWalkT {          // (travel-goals-r1: a dash walks for 3 s; one that is still walking after `travelMaxWalkT` s (a run begun inside a chase that ran on for 15 s) ends at once into the normal idle pick, not 3 s of timeout notes in the run pose)
+            MoveCrowd.noteTravelAbort(MoveLog.shared.now, steerID, kind.rawValue); abortScript(sim, skinner); idleReset(skinner); return
         }
         if !mine { idleReset(skinner); return }
         if kind == .trot { trotCheck(skinner); if idleState.kind == nil { return } }
@@ -630,7 +630,7 @@ extension BlobBrain {
         if idleState.kind != nil { return false }
         currentPose(sim)
         let here = SIMD2(px, pz)
-        if let g = goal, kind == .zoomies || kind == .slide || kind == .run || kind == .scoot, MoveCrowd.travelOn, crowdLive, !crowdTravelStartFree(here) || !crowdTravelLegFree(from: here, to: g) { return false }          // (travel-goals-r1: a goal picked earlier is looked at again as the move starts)
+        if let g = goal, kind == .zoomies || kind == .slide || kind == .run || kind == .scoot, travelGate, !crowdTravelStartFree(here) || !crowdTravelLegFree(from: here, to: g) { return false }          // (travel-goals-r1: a goal picked earlier is looked at again as the move starts)
         switch kind {
         case .wander, .stumble: return false
         case .zoomies, .slide:
@@ -790,7 +790,7 @@ extension BlobBrain {
         pickCount += 1
         let live = RoomTraffic.goalAware && roomTraffic, roomOthers = live ? socialOthers().filter({ $0 !== self }) : []          // (the 11-15 room round, T6)
         let crowdRun = MoveCrowd.spotOn && crowdLive          // (move-crowd-r1; read once)
-        let travelRun = MoveCrowd.travelOn && crowdLive          // (travel-goals-r1: a free body's travel move only starts on a clear leg; no fallback to the old rules)
+        let travelRun = travelGate          // (travel-goals-r1: a free body's travel move only starts on a clear leg; no fallback to the old rules)
         if travelRun {
             MoveCrowd.travelStats.picks += 1
             if !crowdTravelStartFree(here) { MoveCrowd.travelStats.refusedStart += 1; return nil }          // (someone stands right at the start: another idle)
