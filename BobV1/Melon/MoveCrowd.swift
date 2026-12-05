@@ -281,3 +281,13 @@ extension BlobBrain {
         return true
     }
 }
+
+extension MoveCrowd {
+    /// The ends are kept for the room-watch summary only: the last 32 (the app runs for a whole session).
+    static func noteTravelAbort(_ t: Float, _ id: Int, _ kind: String) { travelAborts.append((t, id, kind)); if travelAborts.count > 32 { travelAborts.removeFirst(travelAborts.count - 32) } }
+}
+
+extension BlobBrain {
+    /// travel-goals-r1: the travel rules (clear start / leg / goal, the 8 s end) are for a free, autonomous body in the HOME room only: nothing in the park, and never a player's command, a toy / bubble / race / volley / toss game or a social session (`crowdLive`).
+    var travelGate: Bool { MoveCrowd.travelOn && homeRoom && crowdLive }
+}
