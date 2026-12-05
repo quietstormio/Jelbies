@@ -169,4 +169,16 @@ final class PackPageTests: XCTestCase {
         // the store front's cover: the pack's default look, none of his own clothes
         XCTAssertEqual(Set(PackOutfit.looks(pack: nil, owned: false, shown: [])), Packs.featured.defaultTryOn)
     }
+
+    // MARK: the pictures fill their discs
+
+    func testEveryPiecePictureFillsItsDiscCentredAndInsideTheRoundEdge() {
+        for l in Packs.all.flatMap(\.clothing) {
+            guard let img = PackArt.image(l), let f = PackArtFill.fill(of: img) else { XCTFail("\(l) has no picture"); continue }
+            XCTAssertGreaterThanOrEqual(max(f.w, f.h), 0.66, "\(l) is too small in its disc: \(f)")
+            XCTAssertLessThanOrEqual(max(f.w, f.h), 0.80, "\(l) is too big: \(f)")
+            XCTAssertLessThanOrEqual(hypot(f.w, f.h), 0.94, "\(l) reaches the disc's edge: \(f)")
+            XCTAssertLessThanOrEqual(abs(f.dx), 0.03, "\(l) is off-centre: \(f)"); XCTAssertLessThanOrEqual(abs(f.dy), 0.03, "\(l) is off-centre: \(f)")
+        }
+    }
 }
