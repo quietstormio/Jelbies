@@ -15,6 +15,8 @@ import simd
 extension GroupFix {
     nonisolated(unsafe) static var leaveOn: Bool = flag("GROUPFIX_LEAVE", "GroupLeave")
     static let spread: Float = 0.4, window: Float = 3.0
+    /// Counters for the harness summary: outward hops tried / the ones that fell back to the in-place hop.
+    nonisolated(unsafe) static var outwardTried = 0, outwardFell = 0
     /// The group hug's stance with the fix: the same press all through the huddle (phase 2), but in the break-apart (phase 3) it only keeps the bodies apart: the old row kept the press (and its
     /// shuffle steps toward the neighbours) on to the end, pulling the members back together after the break-apart hop.
     static let hugStance = ContactStance.holding(from: 2, walk0: false, until: 3, features: true, sound: .squish, volume: 0.7, pulses: [(2, 1.9, 2.4)])
@@ -26,11 +28,22 @@ struct GroupLeaveBook {
 }
 
 extension BlobBrain {
-    /// The break-apart hop of `joyHop` (ring kinds only): outward from the ring centre, facing the middle, the same joy face.
-    func outwardJoyHop(_ sim: SoftBody, centre: SIMD2<Float>, joy: Bool) {
-        let out = position - centre, L = simd_length(out)
+    /// The break-apart hop of `joyHop` (ring kinds only): outward from the ring centre, facing the middle, the same joy face. The landing gets the checks a ring place gets in `groupPlan`: the floor rules
+    /// leave it where it is (within 0.12), `mixStopOK` (the HUD zones) when MoveMix is on, and no outsider within `peerGap * 0.9`; failing any, this member does the old in-place joy hop.
+    func outwardJoyHop(_ sim: SoftBody, _ s: SocialSession, joy: Bool) {
+        let out = position - s.home0, L = simd_length(out)
+        let want = position + (L > 1e-3 ? out / L : SIMD2(0, 1)) * GroupFix.spread
+        let was = socialBook.passThrough
+        socialBook.passThrough = true          // (the floor rules only, as `groupPlan` does: the crew's own bodies are not obstacles for the landing)
+        let q = fixed(want)
+        socialBook.passThrough = was
+        var ok = simd_distance(q, want) < 0.12
+        if ok, MoveMix.on, !mixStopOK(q) { ok = false }
+        if ok, socialOthers().contains(where: { o in !s.crewIDs.contains(o.steerID) && simd_distance(o.position, q) < peerGap * 0.9 }) { ok = false }
+        GroupFix.outwardTried += 1
+        if !ok { GroupFix.outwardFell += 1; hopJoy(sim, joy: joy); return }
         letGo()
-        startHopTo(sim, position + (L > 1e-3 ? out / L : SIMD2(0, 1)) * GroupFix.spread)
+        startHopTo(sim, q)
         if joy { face(.joyArc, hold: 1.0) }
     }
 
