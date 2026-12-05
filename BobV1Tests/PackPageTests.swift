@@ -181,4 +181,19 @@ final class PackPageTests: XCTestCase {
             XCTAssertLessThanOrEqual(abs(f.dx), 0.03, "\(l) is off-centre: \(f)"); XCTAssertLessThanOrEqual(abs(f.dy), 0.03, "\(l) is off-centre: \(f)")
         }
     }
+
+    func testTilesAreWideEnoughForTheirWidestWordAtEveryTextSizeAndNeverNarrowerThanBefore() {
+        for p in Packs.all {
+            for sc: CGFloat in [1, 1.35] {
+                let w = PackTileMetrics.width(for: p, scale: sc)
+                XCTAssertGreaterThanOrEqual(w, 104 * sc, p.slug)
+                var f = UIFont.systemFont(ofSize: PackTileMetrics.labelSize(scale: sc), weight: .heavy)
+                if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: f.pointSize) }
+                for t in p.clothing.map(\.title) + p.tricks.map(\.title) {
+                    for word in t.split(separator: " ") { XCTAssertLessThanOrEqual((String(word) as NSString).size(withAttributes: [.font: f]).width + 16 * sc, w, "\(t): \(word)") }
+                }
+            }
+        }
+        XCTAssertEqual(PackTileMetrics.width(for: Packs.featured, scale: 1), 104, "at the normal text size the tile is the mockup's 104")
+    }
 }

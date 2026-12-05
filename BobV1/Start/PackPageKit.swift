@@ -94,6 +94,20 @@ enum PackBarState: Equatable {
     }
 }
 
+/// How wide a tile must be so its label wraps only between words, at the one label size every tile uses: the widest single word of the pack's titles, measured at the real (scaled) font.
+enum PackTileMetrics {
+    static func labelSize(scale sc: CGFloat) -> CGFloat { JFont.scaledSize(13 * sc) }
+    static func width(for p: Pack, scale sc: CGFloat) -> CGFloat {
+        let base = 104 * sc
+        let size = labelSize(scale: sc)
+        var f = UIFont.systemFont(ofSize: size, weight: .heavy)
+        if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: size) }
+        let titles = p.clothing.map(\.title) + p.tricks.map(\.title)
+        let widest = titles.flatMap { $0.split(separator: " ").map(String.init) }.map { ($0 as NSString).size(withAttributes: [.font: f]).width }.max() ?? 0
+        return max(base, ceil(widest) + 16 * sc + 6)          // (8 pt of padding each side, and a little room)
+    }
+}
+
 /// A piece's picture in its round cream disc (the tile's and the store card's): one place, so the picture's size in the disc is one number.
 struct PackDiscArt: View {
     let picture: UIImage?

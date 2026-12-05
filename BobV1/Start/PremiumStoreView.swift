@@ -400,7 +400,7 @@ struct PremiumStoreView: View {
     private func tiles(_ p: Pack) -> some View {
         let owned = PackBarState.isOwned(p, store: store)
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+            HStack(spacing: 12) {          // (fixed to the tallest tile: every tile stretches to it)
                 if tab == 0 || !p.hasTricks {
                     ForEach(PackTiles.clothingOrder(p), id: \.self) { l in
                         let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
@@ -415,6 +415,7 @@ struct PremiumStoreView: View {
                     }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .contentMargins(.horizontal, tileMargin, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
@@ -430,11 +431,11 @@ struct PremiumStoreView: View {
         Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
                 PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
-                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .fixedSize(horizontal: false, vertical: true)          // (one size for every label: it wraps between words, never shrinks; the tiles are as wide as the widest word needs (PackTileMetrics))
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
-            .frame(width: 104 * sc, alignment: .top).frame(minHeight: 124 * sc, alignment: .top)
+            .frame(width: PackTileMetrics.width(for: pack ?? Packs.featured, scale: sc), alignment: .top).frame(minHeight: 124 * sc, maxHeight: .infinity, alignment: .top)          // (every tile as tall as the tallest in the row)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
             .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
