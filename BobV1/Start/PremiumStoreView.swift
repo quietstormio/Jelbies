@@ -518,14 +518,14 @@ struct PremiumStoreView: View {
                         VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
                         VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 52)
+                    .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64)
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         featured(p, width: cw)
                         moreAndYours
                     }
-                    .padding(.horizontal, 16).padding(.top, inset.top + 56)
+                    .padding(.horizontal, 16).padding(.top, inset.top + 64)
                     .frame(maxWidth: column)
                 }
             }
