@@ -43,7 +43,7 @@ nonisolated enum MoveCrowd {
     /// The one clearance (u, centre to centre): trigger, detour offset, goal rejection.
     nonisolated(unsafe) static var gap = num("MOVECROWD_GAP", 1.45)
 
-    static var text: String { "MoveCrowd on=\(on) gap=\(gapOn) goal=\(goalOn) yield=\(yieldOn) look=\(lookOn) part=\(partOn) speed=\(speedOn) all=\(allOn) leg=\(legOn) spot=\(spotOn) reqcurve=\(reqCurveOn) gapU=\(gap)" }
+    static var text: String { "MoveCrowd on=\(on) gap=\(gapOn) goal=\(goalOn) yield=\(yieldOn) look=\(lookOn) part=\(partOn) speed=\(speedOn) all=\(allOn) leg=\(legOn) spot=\(spotOn) reqcurve=\(reqCurveOn) travel=\(travelOn) gapU=\(gap)" }
 }
 
 /// Read by the scoreboard (tests): the switches as they stand.
@@ -216,5 +216,65 @@ extension BlobBrain {
             if case .walk(let t, _) = o.script { m = min(m, simd_distance(t, p)) }
         }
         return m
+    }
+}
+
+// MARK: travel-goals-r1 (owner 12-04: "Would you fix them bumping into each other"): a travel move starts only on a clear leg
+
+extension MoveCrowd {
+    /// travel: a slide / zoomies / run / scoot only starts when its straight leg keeps clear of every other body (standers where they stand, walkers along their predicted route) by the touch distance
+    /// plus a margin, and when no such goal is found within the pick budget it is NOT started (the body does another idle). OFF (DevArgs `-MoveCrowdTravel 0`, env MOVECROWD_OFF=travel) = exactly the old picking.
+    nonisolated(unsafe) static var travelOn: Bool = {
+        if !part("travel") { return false }
+        guard DevArgs.enabled, let v = UserDefaults.standard.string(forKey: "MoveCrowdTravel") else { return true }
+        return !["0", "no", "false", "old", "off"].contains(v.lowercased())
+    }()
+    /// Added to `gap` (centre to centre, u) for the leg and the goal of a travel move; the same gap + `travelStartPad` must be free around the START (the lean-in of a dash is wider than a walk).
+    nonisolated(unsafe) static var travelMargin = num("MOVECROWD_TRAVEL_MARGIN", 0.25)
+    nonisolated(unsafe) static var travelStartPad = num("MOVECROWD_TRAVEL_START_PAD", 0.1)
+    /// Counters for the room-watch summary (calls to the pick, picks that gave up, tries spent).
+    nonisolated(unsafe) static var travelStats = (picks: 0, refusedStart: 0, noGoal: 0, tries: 0)
+}
+
+extension BlobBrain {
+    /// Nobody stands within the start clearance of `here` (gap + startPad): a dash leans and widens as it begins.
+    func crowdTravelStartFree(_ here: SIMD2<Float>) -> Bool {
+        let c = MoveCrowd.gap + MoveCrowd.travelStartPad
+        for o in socialOthers() where o !== self { if simd_distance(o.position, here) < c { return false } }
+        return true
+    }
+
+    /// The straight leg here -> cand, run at dash speed, keeps `gap + travelMargin` from every other body: a stander where he stands (the whole leg), a walker where he will be at each moment along his
+    /// route (he stands at his goal afterwards, and the spot itself keeps clear of that goal). A pair already closer than the clearance at the start only must not get closer.
+    func crowdTravelLegFree(from here: SIMD2<Float>, to cand: SIMD2<Float>) -> Bool {
+        let c = MoveCrowd.gap + MoveCrowd.travelMargin, L = simd_distance(here, cand), v = max(roomNominalWalk * RoomTraffic.dashMul, 0.3)
+        guard L > 0.05 else { return true }
+        let T = L / v, ab = cand - here, l2 = simd_dot(ab, ab)
+        func segDist(_ p: SIMD2<Float>) -> Float {
+            let t = l2 > 1e-6 ? min(max(simd_dot(p - here, ab) / l2, 0), 1) : 0
+            return simd_distance(p, here + ab * t)
+        }
+        for o in socialOthers() where o !== self {
+            let d0 = simd_distance(here, o.position)
+            guard case .walk(let goal, _) = o.script else {
+                if segDist(o.position) < c && segDist(o.position) < d0 - 0.05 { return false }          // (a stander: the leg, and the spot at its end, keep clear of him)
+                continue
+            }
+            if simd_distance(cand, goal) < c { return false }
+            let pts = [o.position] + o.steerRoute + [goal], ov = max(o.roomWalkSpeed, 0.3)
+            var total: Float = 0
+            for k in 1..<pts.count { total += simd_distance(pts[k - 1], pts[k]) }
+            let tEnd = max(T, min(total / ov, T + 4))
+            var t: Float = 0.2
+            while t <= tEnd + 0.01 {
+                let a = here + ab * min(1, t / T)
+                var b = pts[0], left = ov * t
+                for k in 1..<pts.count { let seg = simd_distance(pts[k - 1], pts[k]); if left <= seg { b = pts[k - 1] + (pts[k] - pts[k - 1]) * (seg > 1e-4 ? left / seg : 0); break }; left -= seg; b = pts[k] }
+                let dd = simd_distance(a, b)
+                if dd < c && dd < d0 - 0.05 { return false }
+                t += 0.2
+            }
+        }
+        return true
     }
 }

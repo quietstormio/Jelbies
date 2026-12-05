@@ -626,6 +626,7 @@ extension BlobBrain {
         if idleState.kind != nil { return false }
         currentPose(sim)
         let here = SIMD2(px, pz)
+        if let g = goal, kind == .zoomies || kind == .slide || kind == .run || kind == .scoot, MoveCrowd.travelOn, crowdLive, !crowdTravelStartFree(here) || !crowdTravelLegFree(from: here, to: g) { return false }          // (travel-goals-r1: a goal picked earlier is looked at again as the move starts)
         switch kind {
         case .wander, .stumble: return false
         case .zoomies, .slide:
@@ -785,7 +786,13 @@ extension BlobBrain {
         pickCount += 1
         let live = RoomTraffic.goalAware && roomTraffic, roomOthers = live ? socialOthers().filter({ $0 !== self }) : []          // (the 11-15 room round, T6)
         let crowdRun = MoveCrowd.spotOn && crowdLive          // (move-crowd-r1; read once)
+        let travelRun = MoveCrowd.travelOn && crowdLive          // (travel-goals-r1: a free body's travel move only starts on a clear leg; no fallback to the old rules)
+        if travelRun {
+            MoveCrowd.travelStats.picks += 1
+            if !crowdTravelStartFree(here) { MoveCrowd.travelStats.refusedStart += 1; return nil }          // (someone stands right at the start: another idle)
+        }
         for k in 0..<160 {
+            if travelRun { MoveCrowd.travelStats.tries += 1 }
             if k & 7 == 7, CACurrentMediaTime() > deadline { pickTimeoutCount += 1; break }
             var cand: SIMD2<Float>
             if let rf = roamProvider?() { cand = rf.sampleArea(rand(), rand(), rand()) }
@@ -799,8 +806,10 @@ extension BlobBrain {
             let d = simd_length(c2 - here)
             if live, k < RoomTraffic.dashTries, d >= minD, d <= maxD, roomLegConflict(from: here, to: c2, speed: roomNominalWalk * RoomTraffic.dashMul, others: roomOthers, dash: true) > 0 { continue }          // (T6: not a dash that would meet a walker; after `dashTries` tries any free spot is taken as before)
             if crowdRun, k < 80, d >= minD, d <= maxD, !crowdGoalFree(c2) || !crowdLegFree(from: here, to: c2) { continue }          // (move-crowd-r1 spot: a run / dash goal keeps the gap from the others' walks too; after 80 tries the old rules)
+            if travelRun, d >= minD, d <= maxD, !crowdTravelLegFree(from: here, to: c2) { continue }          // (travel-goals-r1: standers and walkers keep gap + margin from the whole leg, for every try)
             if d >= minD && d <= maxD && simd_length(c2 - cand) < 0.05 && peerFree(c2) && !hopGoalOnCourt(c2) && legClear(here, c2, margin: steerMargin) { return c2 }          // (park-hopscotch-r2: a run / dash / social-line goal is never on a court with a game on)
         }
+        if travelRun { MoveCrowd.travelStats.noGoal += 1 }
         return nil
     }
 
