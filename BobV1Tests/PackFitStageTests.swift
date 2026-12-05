@@ -22,7 +22,7 @@ struct PackFitHost: View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [Color(red: 0.17, green: 0.07, blue: 0.3), Color(red: 0.07, green: 0.03, blue: 0.14)], startPoint: .top, endPoint: .bottom))
             ShowcaseStage(roster: [box.species], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in
-                box.model = m; m.care.previewFaceCamera()
+                box.model = m; m.shoesInCutout = true; m.care.previewFaceCamera()
                 PremiumDress.apply(m, base: [:], looks: box.looks)
             }).id("\(box.species)-\(box.gen)").frame(width: h * 1.05, height: h)
         }

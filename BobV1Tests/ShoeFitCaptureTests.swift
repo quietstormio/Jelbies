@@ -1,0 +1,285 @@
+//
+//  ShoeFitCaptureTests.swift  (shoes-fit-r1; inert unless SHOEFIT_CAPDIR is set: TEST_RUNNER_SHOEFIT_CAPDIR=<dir>)
+//  Real frames through the app's Metal path (MelonRenderer + RoomRenderer; the shoe mesh built exactly as GameCare.shoeFrame builds it, from the DRAWN skin buffer, gpuPaint on, with the
+//  poof applied by GameCare.footBeans). Fixed-step: one sim step is 1/60 s whatever the host does, so a 30 fps row simply shows every second step.
+//    testStrips   SHOEFIT_STRIPS="flip,faceplant,cork"  SHOEFIT_VARIANTS="today,eased,none"  -> <dir>/spin_<move>_<variants>.png  (rows: variant x {60,30} fps, 8 tiles each, starting two steps before the first tucked step)
+//    testBoard    one tile per species 0..<27 (never a sale list), shoes large, one piece each (cycling the catalogue)
+//    testLarge    SHOEFIT_LARGE="sneakerMint:walk:close,rainBoots:hop:close,..." -> <dir>/large_<look>_<move>_<cam>.png strips of 8 consecutive displayed frames at 60 fps
+//
+
+import XCTest
+import Metal
+import simd
+import UIKit
+@testable import BobV1
+
+@MainActor
+final class ShoeFitCaptureTests: XCTestCase {
+    nonisolated(unsafe) static var keep: [AnyObject] = []
+    nonisolated(unsafe) static var shared: [String: (MelonRenderer, MTLTexture)] = [:]
+    static func env(_ k: String) -> String? { ProcessInfo.processInfo.environment[k].flatMap { $0.isEmpty ? nil : $0 } }
+
+    func renderer(_ r: MotionRig, w: Int, h: Int) throws -> (MelonRenderer, MTLTexture) {
+        let key = "\(w)x\(h)"
+        if let s = Self.shared[key] { return s }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("no Metal") }
+        guard let ren = MelonRenderer(device: device, colorPixelFormat: .bgra8Unorm, mesh: MotionRig.renderMesh, simEdges: r.sim.edges, particleCount: r.sim.n, game: true), ren.room != nil else { throw XCTSkip("no renderer") }
+        ren.resize(width: w, height: h)
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+        td.usage = [.renderTarget, .shaderRead]; td.storageMode = .shared
+        ren.roomCacheEnabled = false
+        Self.shared[key] = (ren, device.makeTexture(descriptor: td)!)
+        return Self.shared[key]!
+    }
+
+    func makeRig(move: String) -> (SocialTests.Lab, MotionRig) {
+        let lab = SocialTests.Lab(n: 1, positions: [SIMD2(0.2, 0.6)], quiet: true, seed: 3)
+        SocialTests.keep.append(lab)
+        let r = lab.rigs[0]
+        r.skinner.autoBlink = false; r.brain.feature = .none
+        r.brain.autonomy = false; r.brain.expr.enabled = false
+        r.brain.shoesWorn = true; r.skinner.legBlendShoes = true
+        for _ in 0..<40 { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) }
+        switch move {
+        case "walk": r.brain.request(.goTo(SIMD2(r.root.x + 4, r.root.y + 0.3)))
+        case "run": r.brain.idleForced = true; _ = r.brain.idleStart(.run, r.sim)
+        case "hop": r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim)
+        case "spin": r.brain.idleForced = true; _ = r.brain.idleStart(.tail, r.sim)
+        case "sit": r.brain.idleForced = true; _ = r.brain.idleStart(.sit, r.sim)
+        case "flip": r.brain.startFlip(sim: r.sim)
+        case "faceplant": r.brain.startFlip(sim: r.sim, fail: true)
+        case "cork": r.brain.idleForced = true; _ = r.brain.idleStart(.corkscrew, r.sim)
+        default:
+            if move.hasPrefix("idle:"), let k = IdleKind(rawValue: String(move.dropFirst(5))) { r.brain.idleForced = true; _ = r.brain.idleStart(k, r.sim) }
+        }
+        return (lab, r)
+    }
+
+    func facing(_ r: MotionRig) -> (c: SIMD3<Float>, fwd: SIMD3<Float>) {
+        let pose = r.sim.bodyPose(iterations: 3)
+        var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0
+        if simd_length(fwd) < 0.2 { fwd = SIMD3(0, 0, 1) }
+        return (pose.centroid, simd_normalize(fwd))
+    }
+
+    func camera(_ name: String, r: MotionRig, w: Int, h: Int, fixed: (c: SIMD3<Float>, fwd: SIMD3<Float>)? = nil) -> CameraState {
+        let (c, fwd) = fixed ?? facing(r)
+        let q = simd_normalize(SIMD3(fwd.x * 0.8 + fwd.z * 0.6, 0, fwd.z * 0.8 - fwd.x * 0.6))          // a quarter turn off the front
+        let side = simd_normalize(SIMD3(fwd.z, 0, -fwd.x))
+        switch name {
+        case "room": return GameCamera.camera(aspect: Float(w) / Float(h))
+        case "side": return WearSweepR1Tests.lookCamera(target: c, dir: side, dist: 2.7, aspect: 1, lift: 0.08)          // the flips: the whole body from the side, the soles in profile
+        case "air": return WearSweepR1Tests.lookCamera(target: c, dir: q, dist: 2.7, aspect: 1, lift: 0.25)
+        case "low": return WearSweepR1Tests.lookCamera(target: SIMD3(c.x, r.sim.floorY + 0.05, c.z), dir: fwd, dist: 1.9, aspect: 1, lift: 0.02)
+        default: return WearSweepR1Tests.lookCamera(target: SIMD3(c.x, r.sim.floorY + 0.12, c.z), dir: q, dist: 1.9, aspect: 1, lift: 0.35)          // "close": the petting / close-up view
+        }
+    }
+
+    /// One frame: body + shoes, as the player sees them.
+    func frame(_ r: MotionRig, look: WearLook, palette: Palette, flesh: SIMD3<Float>, ren: MelonRenderer, target: MTLTexture, cam: CameraState, w: Int, h: Int, shoes: Bool = true) -> [UInt8] {
+        ren.dayHourOverride = 12
+        let light = GameCamera.light(centroids: [r.sim.centroid()])
+        ren.beginFrame()
+        r.skinner.update(x: r.sim.x, index: MotionRig.renderMesh.index, into: ren.dynPointer)
+        ren.setHidden(false, body: 0)
+        ren.room!.setWear(opaque: RoomMesh(), translucent: RoomMesh(), bounds: [])
+        ren.room!.setMasks(opaque: RoomMesh(), translucent: RoomMesh())
+        let sb = RoomMeshBuilder(); sb.material = .plain
+        if shoes, let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner, drawn: UnsafePointer(ren.dynPointer)) {
+            for s in 0..<2 { ShoeModel.buildShell(look, bean: beans[s], floorY: r.sim.floorY, body: flesh, time: 0.4, gpuPaint: true, side: s, into: sb) }
+        }
+        ren.room!.setShoes(sb.mesh)
+        var fp = FrameParams()
+        fp.shape = SIMD4<Float>(Shape.T, Shape.Ro, Shape.skin, Shape.pale)
+        fp.exposure = 1; fp.meshAlpha = 0
+        fp.bg = palette.matte ? melonCreamLinear : melonBackgroundLinear
+        ren.setUniforms(camera: cam, light: light, palette: palette, params: fp, viewSize: SIMD2<Float>(Float(w), Float(h)))
+        let cmd = ren.queue.makeCommandBuffer()!
+        ren.draw(to: target, commandBuffer: cmd, showMesh: false)
+        cmd.waitUntilCompleted()
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { target.getBytes($0.baseAddress!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0) }
+        return px
+    }
+
+    static func image(_ px: [UInt8], w: Int, h: Int) -> UIImage? { LockImage(w: w, h: h, bgra: px).uiImage() }
+
+    /// Tiles in rows -> one PNG (each tile scaled to `tile` px; a label per row on its left edge and a step number on each tile).
+    static func sheet(rows: [(label: String, tiles: [(UIImage, String)])], tile: Int, to path: String) {
+        let cols = rows.map { $0.tiles.count }.max() ?? 1
+        let size = CGSize(width: tile * cols, height: tile * rows.count)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
+        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            UIColor(white: 0.1, alpha: 1).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            for (ri, row) in rows.enumerated() {
+                for (ci, t) in row.tiles.enumerated() {
+                    t.0.draw(in: CGRect(x: ci * tile, y: ri * tile, width: tile, height: tile))
+                    (t.1 as NSString).draw(at: CGPoint(x: ci * tile + 4, y: ri * tile + tile - 16), withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 11, weight: .bold), .foregroundColor: UIColor.yellow])
+                }
+                (row.label as NSString).draw(at: CGPoint(x: 4, y: ri * tile + 3), withAttributes: [.font: UIFont.systemFont(ofSize: 13, weight: .heavy), .foregroundColor: UIColor.white, .backgroundColor: UIColor.black.withAlphaComponent(0.6)])
+            }
+        }
+        try? img.pngData()?.write(to: URL(fileURLWithPath: path))
+    }
+
+    // MARK: spin strips
+
+    static func apply(_ spec: String) {
+        let parts = spec.split(separator: "@", maxSplits: 1).map(String.init)
+        GameCare.shoeTuckMode = ShoeTuckMode(rawValue: parts[0]) ?? .eased
+        let d = GameCare.ShoeTuckDefaults
+        GameCare.shoeTuckSeconds = d.seconds; GameCare.shoeTuckArm = d.arm; GameCare.shoeTuckRate = d.rate; GameCare.shoeTuckHide = d.hide; GameCare.shoeTuckPivot = d.pivot; GameCare.shoeTuckPower = d.power; GameCare.shoeTuckHideMoving = d.hideMoving
+        if parts.count == 2 {
+            let v = parts[1].split(separator: "/").compactMap { Float($0) }
+            if v.count > 0 { GameCare.shoeTuckSeconds = v[0] }
+            if v.count > 1 { GameCare.shoeTuckArm = v[1] }
+            if v.count > 2 { GameCare.shoeTuckRate = v[2] }
+            if v.count > 3 { GameCare.shoeTuckHide = v[3] }
+            if v.count > 4 { GameCare.shoeTuckPivot = v[4] }
+            if v.count > 5 { GameCare.shoeTuckPower = v[5] }
+            if v.count > 6 { GameCare.shoeTuckHideMoving = v[6] }
+        }
+    }
+
+    /// Steps (1/60 s) of the move at which the shoe is tucked at all (min over both feet), as today's poofShoes sees the drawn legs. nil = never.
+    func firstTuckStep(move: String, maxSteps: Int) -> Int? {
+        let (lab, r) = makeRig(move: move)
+        Self.keep.append(lab)
+        for st in 0..<maxSteps {
+            lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+            r.render()
+            guard let w = ShoeFitMeasureTests.drawnBeans(r), r.brain.gait.isSpinMove else { continue }
+            for s in 0..<2 {
+                let d = w[s][0] - w[s][FootBean.vertexCount - 1], l = max(simd_length(d), 1e-6)
+                if smooth01((-d.y / l - 0.35) / 0.5) < 0.98 { return st }
+            }
+        }
+        return nil
+    }
+
+    func testStrips() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR") else { throw XCTSkip("SHOEFIT_CAPDIR not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        defer { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0); GameCare.shoeTuckMode = .eased }
+        let moves = (Self.env("SHOEFIT_STRIPS") ?? "flip,faceplant,cork").split(separator: ",").map(String.init)
+        let variants = (Self.env("SHOEFIT_VARIANTS") ?? "today,eased,none").split(separator: ",").map(String.init)          // "eased@seconds/arm/rate/hide/pivot/power/hideMoving" tunes the eased tuck
+        let look = WearLook.shoes.first { $0.rawValue == (Self.env("SHOEFIT_LOOK") ?? "sneakerMint") } ?? .sneakerMint
+        let cam = Self.env("SHOEFIT_CAM") ?? "side"
+        let tiles = Int(Self.env("SHOEFIT_TILES") ?? "") ?? 8
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let (w, h) = (400, 400)
+        let before = Int(Self.env("SHOEFIT_BEFORE") ?? "") ?? 2
+        for move in moves {
+            GameCare.shoeTuckMode = .today
+            guard let t0 = firstTuckStep(move: move, maxSteps: 60 * 4) else { print("SHOEFIT strip \(move): never tucked"); continue }
+            print("SHOEFIT strip \(move): first tucked step \(t0)")
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for mode in variants {
+                for fps in [60, 30] {
+                    Self.apply(mode)
+                    let (lab, r) = makeRig(move: move)
+                    Self.keep.append(lab)
+                    let (ren, target) = try renderer(r, w: w, h: h)
+                    var ts: [(UIImage, String)] = []
+                    let start = Self.env("SHOEFIT_START").flatMap { Int($0) } ?? max(0, t0 - before)          // SHOEFIT_START: an absolute step (the landing / lying window)
+                    let every = 60 / fps * (Self.env("SHOEFIT_SPACING").flatMap { Int($0) } ?? 1)          // SHOEFIT_SPACING: tile spacing in frames of that fps
+                    var st = 0
+                    while ts.count < tiles && st < 60 * 6 {
+                        lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                        st += 1
+                        // frame k of this fps shows the state after step (start + k * every); the first frame is at `start`
+                        // (the frames BEFORE the window are drawn too and thrown away: the tuck is a state that has run since the move began, as in the game)
+                        guard ((st - 1 - start) % every + every) % every == 0 else { continue }
+                        let c = camera(cam, r: r, w: w, h: h)
+                        let px = frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: c, w: w, h: h)
+                        guard st - 1 >= start else { continue }
+                        if let im = Self.image(px, w: w, h: h) { ts.append((im, "s\(st - 1)")) }
+                        if Self.env("SHOEFIT_DEBUG") != nil, let ts2 = GameCare.shoeTucks.object(forKey: r.brain) { print("SHOEFIT DEBUG \(move) \(mode) \(fps) s\(st - 1) simTime \(r.sim.time) stateTime \(ts2.time) amount \(ts2.amount[0]) scale \(ts2.scale[0]) pitch \(r.brain.gait.flipPitch) spin \(r.brain.gait.isSpinMove)") }
+                    }
+                    rows.append(("\(mode)  \(fps) fps", ts))
+                }
+            }
+            Self.sheet(rows: rows, tile: 1600 / tiles, to: "\(dir)/spin_\(move)\(Self.env("SHOEFIT_TAG").map { "_" + $0 } ?? "")_\(variants.map { $0.replacingOccurrences(of: "/", with: "_") }.joined(separator: "-"))_\(look.rawValue).png")
+        }
+        print("SHOEFIT STRIPS DONE")
+    }
+
+    // MARK: all 27 species
+
+    func testBoard() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_BOARD") != nil else { throw XCTSkip("SHOEFIT_BOARD not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        defer { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let (w, h) = (360, 360)
+        let (lab, r) = makeRig(move: "stand")
+        Self.keep.append(lab)
+        for _ in 0..<60 { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) }
+        let (ren, target) = try renderer(r, w: w, h: h)
+        let shoes = WearLook.shoes
+        var tiles: [(UIImage, String)] = []
+        for id in 0..<JellyRoster.knownCount {
+            let pal = JellyRoster.palette(id) ?? PaletteKey.blue.palette
+            let look = shoes[id % shoes.count]
+            let c = camera("close", r: r, w: w, h: h)
+            let px = frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: c, w: w, h: h)
+            if let im = Self.image(px, w: w, h: h) { tiles.append((im, "\(id) \(look.rawValue)")) }
+        }
+        let cols = 6
+        let rows = stride(from: 0, to: tiles.count, by: cols).map { i in (label: "", tiles: Array(tiles[i..<min(i + cols, tiles.count)])) }
+        Self.sheet(rows: rows, tile: 260, to: "\(dir)/board_27_species.png")
+        print("SHOEFIT BOARD DONE tiles \(tiles.count) of \(JellyRoster.knownCount)")
+    }
+
+    // MARK: large views
+
+    func testLarge() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), let spec = Self.env("SHOEFIT_LARGE") else { throw XCTSkip("SHOEFIT_LARGE not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        defer { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let (w, h) = (400, 400)
+        let skip = Int(Self.env("SHOEFIT_SKIP") ?? "") ?? 0
+        let stride = Int(Self.env("SHOEFIT_STRIDE") ?? "") ?? 1
+        for cs in spec.split(separator: ",").map(String.init) {
+            var p = cs.split(separator: ":").map(String.init)
+            if p.count == 4 { p = [p[0], p[1] + ":" + p[2], p[3]] }          // (look:idle:<kind>:camera)
+            guard p.count == 3, let look = WearLook.shoes.first(where: { $0.rawValue == p[0] }) else { continue }
+            let (lab, r) = makeRig(move: p[1])
+            Self.keep.append(lab)
+            let (ren, target) = try renderer(r, w: w, h: h)
+            for _ in 0..<skip { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) }
+            var ts: [(UIImage, String)] = []
+            var n = 0
+            while ts.count < 8 && n < 600 {
+                lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                n += 1
+                guard n % stride == 0 else { continue }
+                let c = camera(p[2], r: r, w: w, h: h)
+                if let im = Self.image(frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: c, w: w, h: h), w: w, h: h) { ts.append((im, "s\(skip + n)")) }
+            }
+            Self.sheet(rows: [(cs, Array(ts.prefix(4))), ("", Array(ts.dropFirst(4)))], tile: 400, to: "\(dir)/large_\(p[0])_\(p[1].replacingOccurrences(of: ":", with: "-"))_\(p[2]).png")
+        }
+        print("SHOEFIT LARGE DONE")
+    }
+
+    // MARK: shop thumbnails
+
+    /// The 11 shoe pieces as the Shop (items for sale) and the pack page (clogsComfy, bootsFuzzy: unlisted) draw their thumbnails: StoreThumb.image, the same call.
+    func testShopThumbs() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_THUMBS") != nil else { throw XCTSkip("SHOEFIT_THUMBS not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        var tiles: [(UIImage, String)] = []
+        for l in WearLook.shoes {
+            let item = StoreCatalog.item(wearing: l)
+            let img = item.flatMap { StoreThumb.image(for: $0) } ?? StoreThumb.image("shoefit-\(l.rawValue)", mesh: StoreThumb.shoeMesh(l), size: 300, yaw: 0.55, pitch: 0.36)
+            if let img { tiles.append((img, l.rawValue + (item == nil ? " (unlisted)" : ""))) }
+        }
+        let cols = 6
+        let rows = stride(from: 0, to: tiles.count, by: cols).map { i in (label: "", tiles: Array(tiles[i..<min(i + cols, tiles.count)])) }
+        Self.sheet(rows: rows, tile: 260, to: "\(dir)/shop_thumbs_shoes.png")
+        print("SHOEFIT THUMBS DONE \(tiles.count)")
+    }
+}

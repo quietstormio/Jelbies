@@ -27,7 +27,7 @@ final class ClothingProbeTests: XCTestCase {
     nonisolated(unsafe) static var keep: [AnyObject] = []
     static func env(_ k: String) -> String? { ProcessInfo.processInfo.environment[k].flatMap { $0.isEmpty ? nil : $0 } }
 
-    enum Pace: String { case p60 = "60", p30 = "30", uneven = "uneven" }
+    enum Pace: String { case p60 = "60", p30 = "30", uneven = "uneven", p120 = "120" }          // (p120: the ProMotion rate; every other frame runs no step)
 
     struct SplitMix { var s: UInt64
         mutating func next() -> UInt64 { s &+= 0x9E3779B97F4A7C15; var z = s; z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) &* 0x94D049BB133111EB; return z ^ (z >> 31) }
@@ -151,7 +151,7 @@ final class ClothingProbeTests: XCTestCase {
         let stepDt = r.sim.stepDt
         var rng = SplitMix(s: 0xC10741 &+ seed &* 7919 &+ UInt64(char) * 104729)
         var acc: Float = 0, t: Float = 0, frame = 0
-        let fps = pace == .p30 ? 30 : 60
+        let fps = pace == .p30 ? 30 : pace == .p120 ? 120 : 60
         // displayed shoes: built on a stepped frame, kept on the others (as the room's uploaded shoe buffer is)
         var shown: [WearLook: [RoomMesh]] = [:]
         var prevOff: [String: SIMD3<Float>] = [:]
@@ -160,7 +160,7 @@ final class ClothingProbeTests: XCTestCase {
         let floor = r.sim.floorY
         while t < sc.seconds && frame < Int(sc.seconds * 130) + 600 {
             let raw: Float
-            switch pace { case .p60: raw = 1.0 / 60; case .p30: raw = 1.0 / 30; case .uneven: raw = 1.0 / 45 + (1.0 / 20 - 1.0 / 45) * rng.unit() }
+            switch pace { case .p60: raw = 1.0 / 60; case .p30: raw = 1.0 / 30; case .p120: raw = 1.0 / 120; case .uneven: raw = 1.0 / 45 + (1.0 / 20 - 1.0 / 45) * rng.unit() }
             let dt = pace == .uneven ? min(raw, 0.1) : MelonController.pacedDt(Double(raw), fps: fps)
             acc += dt
             var steps = 0
@@ -298,12 +298,15 @@ final class ClothingProbeTests: XCTestCase {
         let trace = Self.env("CLOTHPROBE_TRACE")
         var jobs = OnePieceInvariantTests.jobs() + Self.extraJobs()
         if !only.isEmpty { jobs = jobs.filter { j in only.contains { j.name.contains($0) || j.sc.name.contains($0) } } }
+        // CLOTHPROBE_SHARD="i/n": every n-th job from i (two processes split one sweep); CLOTHPROBE_PACINGS_OTHER: the pacings for characters other than 0 (default = CLOTHPROBE_PACINGS)
+        if let sh = Self.env("CLOTHPROBE_SHARD")?.split(separator: "/").compactMap({ Int($0) }), sh.count == 2, sh[1] > 0 { jobs = jobs.enumerated().filter { $0.offset % sh[1] == sh[0] }.map { $0.element } }
+        let pacesOther: [Pace] = Self.env("CLOTHPROBE_PACINGS_OTHER").map { $0.split(separator: ",").compactMap { Pace(rawValue: String($0)) } } ?? paces
         var rows = ["look,char,move,pacing,frames,noStepFrames,maxOff_cm,offFrames>1,maxPop_cm,popFrames>0.5,popFramesFootAlsoJumped,maxRot_deg,rotFrames>10,maxSoleIn_cm,soleInFrames>0.5,maxSoleUp_cm,soleUpFrames>1,pokeFramesSampled,maxPokeVerts,shrunkFrames,skipped,staleFrames,maxStale_cm,minScale,footJumpMax_cm,footInFloorMax_cm,at(off pop rot in up poke shrunk stale)"]
         let t0 = Date()
         var done = 0
         for (ji, job) in jobs.enumerated() {
             for c in chars where job.chars.contains(c) {
-                for p in paces {
+                for p in (c == 0 ? paces : pacesOther) {
                     var agg: [String: Agg] = [:]
                     let seed: UInt64 = 1
                     let ok = Self.run(job: job, char: c, shoes: true, looks: c == 0 ? looksMain : looksOther, pace: p, seed: seed, into: &agg, trace: trace)
