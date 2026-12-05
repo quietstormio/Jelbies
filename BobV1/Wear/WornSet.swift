@@ -464,7 +464,7 @@ final class WornSet {
                         let ky = WearLevel.bump(u.y - s.y, WearLevel.reachY)
                         e = max(e, s.e * k * ky)
                     }
-                    if WearLevel.bulgeRate > 0 {
+                    if WearLevel.bulgeRate > 0, p.look.slot == .neck {
                         let key = u.vertex >= 0 ? u.vertex : p.rest.count + u.cluster
                         if let pv = prevBulge, key < pv.count { e = min(max(e, pv[key] - WearLevel.bulgeRate), pv[key] + WearLevel.bulgeRate) }
                         if key < nextBulge.count { nextBulge[key] = e }
