@@ -131,6 +131,10 @@ struct PremiumStoreHost: View {
         .onChange(of: phase) { _, p in isOpen = p != .closed }
         .onDisappear { if phase != .closed { phase = .closed; restoreGlobals() } }          // (the Shop itself goes away with the store up)
         #if targetEnvironment(simulator)
+        .onAppear {          // capture aid: `-PackOpen <slug>` opens the store (and that pack's page, PremiumStoreView.captureLaunch) a moment after the Shop shows
+            guard UserDefaults.standard.string(forKey: "PackOpen") != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if phase == .closed { open(at: CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)) } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PackCaptureTap"))) { n in
             guard let w = n.userInfo?["what"] as? String else { return }
             if w == "enter", phase == .closed { open(at: CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)) }

@@ -87,6 +87,51 @@ enum PackBarState: Equatable {
     }
 }
 
+/// A piece's picture in its round cream disc (the tile's and the store card's): one place, so the picture's size in the disc is one number.
+struct PackDiscArt: View {
+    let picture: UIImage?
+    var symbol: String?
+    var size: CGFloat
+    /// The side of the box the picture is fitted into, as a fraction of the disc's diameter.
+    static let innerFraction: CGFloat = 54.0 / 66.0
+    var body: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: size * 0.6))
+            if let picture { Image(uiImage: picture).resizable().scaledToFit().frame(width: size * Self.innerFraction, height: size * Self.innerFraction) }
+            else if let symbol { Image(systemName: symbol).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(Lux.ink) }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// Measures a picture's own bounds (its non-clear pixels) and how much of a disc it fills.
+enum PackArtFill {
+    /// The box of the pixels that are not clear, as fractions of the picture (top left origin), or nil when the picture is empty.
+    static func bounds(of img: UIImage) -> CGRect? {
+        guard let cg = img.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var x0 = w, x1 = -1, y0 = h, y1 = -1
+        for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4 + 3] > 12 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+        guard x1 >= x0, y1 >= y0 else { return nil }
+        return CGRect(x: CGFloat(x0) / CGFloat(w), y: CGFloat(y0) / CGFloat(h), width: CGFloat(x1 - x0 + 1) / CGFloat(w), height: CGFloat(y1 - y0 + 1) / CGFloat(h))
+    }
+    /// What the picture covers of the disc once drawn in a `PackDiscArt`: its width and height as fractions of the disc's diameter, and its centre's offset from the disc's centre (same unit).
+    static func fill(of img: UIImage) -> (w: CGFloat, h: CGFloat, dx: CGFloat, dy: CGFloat)? {
+        guard let b = bounds(of: img) else { return nil }
+        // (scaledToFit: the longer side of the picture spans the inner box)
+        let side = max(img.size.width, img.size.height)
+        let sx = PackDiscArt.innerFraction * img.size.width / side, sy = PackDiscArt.innerFraction * img.size.height / side
+        return (b.width * sx, b.height * sy, (b.midX - 0.5) * sx, (b.midY - 0.5) * sy)
+    }
+    static func describe(_ img: UIImage) -> String {
+        guard let f = fill(of: img) else { return "empty" }
+        return String(format: "w %.2f h %.2f of the disc, off-centre %+.3f %+.3f", f.w, f.h, f.dx, f.dy)
+    }
+}
+
 /// The pack page's camera: the Spring's orbit (`PickerCamera`: yaw all the way round with a little coasting, a small pitch range, no zoom) from this page's own start view.
 @MainActor final class PackCamera {
     static let startYaw: Float = 0.25, startPitch: Float = 0.08

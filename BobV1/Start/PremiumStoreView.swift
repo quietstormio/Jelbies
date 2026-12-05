@@ -157,6 +157,7 @@ struct PremiumStoreView: View {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)
             camera.engage()
+            captureLaunch()
             #if targetEnvironment(simulator)
             if UserDefaults.standard.string(forKey: "PackCaptureBar") == "owned" { PackAccess.set(Set(Packs.allProductIDs), fromStoreKit: false) }
             #endif
@@ -405,12 +406,7 @@ struct PremiumStoreView: View {
     private func tile(title: String, picture: UIImage?, symbol: String?, on: Bool, badge: Badge, label: String, id: String, action: @escaping () -> Void) -> some View {
         Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
-                ZStack {
-                    Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 40 * sc))
-                    if let picture { Image(uiImage: picture).resizable().scaledToFit().padding(6 * sc) }
-                    else if let symbol { Image(systemName: symbol).font(.system(size: 28 * sc, weight: .bold)).foregroundStyle(Lux.ink) }
-                }
-                .frame(width: 66 * sc, height: 66 * sc)
+                PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
                 Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -612,11 +608,7 @@ struct PremiumStoreView: View {
     }
 
     private func disc(_ l: WearLook) -> some View {
-        ZStack {
-            Circle().fill(RadialGradient(colors: [Lux.cream, Color(hex: 0xEEDDBC)], center: UnitPoint(x: 0.5, y: 0.38), startRadius: 0, endRadius: 24))
-            if let img = PackArt.image(l) { Image(uiImage: img).resizable().scaledToFit().padding(4) }
-        }
-        .frame(width: 36, height: 36)
+        PackDiscArt(picture: PackArt.image(l), size: 36)
     }
 
     private var yours: some View {
@@ -686,6 +678,22 @@ struct PremiumStoreView: View {
         }
     }
 
+    /// Capture aid (simulator only): `-PackOpen <slug>` (read by the host too, which opens the store at launch) opens that pack's page; `-PackTab tricks` the Tricks tab; `-PackTry a,b` tries those pieces on;
+    /// `-PackPlay <index>` plays that trick once the Jelmiko stands. One launch, one picture.
+    private func captureLaunch() {
+        #if targetEnvironment(simulator)
+        let d = UserDefaults.standard
+        guard let slug = d.string(forKey: "PackOpen"), route == nil, Packs.pack(slug: slug) != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            route = slug
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if d.string(forKey: "PackTab") == "tricks" { tab = 1 }
+            if let list = d.string(forKey: "PackTry"), let p = Packs.pack(slug: slug) { shown = Set(list.split(separator: ",").compactMap { WearLook(rawValue: String($0)) }.filter { p.clothing.contains($0) }) }
+        }
+        #endif
+    }
+
     /// Capture aid (simulator only): `-PackCaptureYaw <radians>` / `-PackCapturePitch <radians>` set the camera once the Jelmiko is up.
     private func captureView() {
         #if targetEnvironment(simulator)
@@ -693,6 +701,13 @@ struct PremiumStoreView: View {
         if d.object(forKey: "PackCaptureYaw") != nil { PhotoCam.yaw = PackCamera.startYaw + d.float(forKey: "PackCaptureYaw") }
         if d.object(forKey: "PackCapturePitch") != nil { PhotoCam.pitch = d.float(forKey: "PackCapturePitch") }
         if d.object(forKey: "PackCaptureZoom") != nil { PhotoCam.zoom = d.float(forKey: "PackCaptureZoom") }
+        if d.object(forKey: "PackPlay") != nil, let p = pack {
+            let i = d.integer(forKey: "PackPlay")
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                if p.tricks.indices.contains(i) { play(p.tricks[i]) }
+            }
+        }
         #endif
     }
 
