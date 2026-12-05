@@ -174,6 +174,7 @@ nonisolated enum FeatureCompat {
             }
             fit.hiddenParts = coveredSpikes(worn: worn, variants: fit.hatVariant, spec: spec, layout: fit.spineLayout, skipNeck: reflow)
         case .daisy:
+            if worn.contains("heart_boppers") { fit.hatVariant["heart_boppers"] = "heart_boppers_wide" }          // pack-fit-r2: the hearts stand outside the antennas (a wider-spread variant, this species only)
             fit.antennaLift = AntennaFit.lift(worn: worn)          // (the antennas are body vertices, never tucked: they poke through every hat; a tall hat only raises their roots)
         case .wings:
             let relevant = worn.filter { spec.wingLimits[$0] != nil || (spec.pairs[$0]?.lav.rule ?? "ok") != "ok" }

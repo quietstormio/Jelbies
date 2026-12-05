@@ -7,7 +7,8 @@
 import Foundation
 
 nonisolated enum NameIdeas {
-    /// By species id (JellyRoster: 0 Blue, 1 Lemon Drop, 2 Matcha, 3 Taro, 4 Teddy, 5 Pearl, 6 Panda, 12 Opal, 13-16 / 19 / 20 / 22 the cows and gradients). Every name is 12 letters or fewer (the name field's limit).
+    /// By species id: EVERY species 0..<JellyRoster.knownCount has a hand-written list here (entry 0 is its base name; NameIdeasTests fails for a species left out, and for a list under 10 names).
+    /// Every name is 12 letters or fewer (the name field's limit).
     static let pool: [Int: [String]] = [
         0: ["Bob", "Bloop", "Drizzle", "Pebble", "Misty", "Dewdrop", "Skye", "Bubbles", "Marlin", "Indigo", "Puddle", "Waves"],
         1: ["Pip", "Sunny", "Butter", "Nugget", "Honey", "Daisy", "Sunbeam", "Biscuit", "Goldie", "Zest", "Muffin", "Peaches"],
@@ -33,6 +34,8 @@ nonisolated enum NameIdeas {
         24: ["Sapphire", "Azure", "Indigo", "Cobalt", "Navy", "Royal", "Sky", "Marine", "Denim", "Blue", "Cosmo", "Lapis"],
         25: ["Daydream", "Violet", "Lilac", "Orchid", "Plum", "Iris", "Mystic", "Lavender", "Grape", "Wisteria", "Dream", "Crystal"],
         26: ["Penny", "Copper", "Bronze", "Rusty", "Amber", "Chestnut", "Bell", "Medal", "Ginger", "Autumn", "Brass", "Toffee"],
+        7: ["Tiger", "Stripes", "Tango", "Ginger", "Marmalade", "Pumpkin", "Rory", "Mango", "Paprika", "Whiskers", "Cheddar", "Rumble"],
+        8: ["Berry", "Strawberry", "Jam", "Sundae", "Blossom", "Sweetie", "Bloom", "Smoothie", "Parfait", "Lollipop", "Fraise", "Jubilee"],
         12: ["Opal", "Prism", "Rainbow", "Iris", "Fizz", "Pastel", "Bubbles", "Candy", "Sorbet", "Gleam", "Swirl", "Confetti"],
     ]
 

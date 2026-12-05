@@ -1,7 +1,7 @@
 {
  "id": "heart_bracelet",
  "tris": 1240,
- "verts": 750,
+ "verts": 748,
  "parts": [
   {
    "name": "link0",
@@ -81,7 +81,7 @@
   {
    "name": "heart",
    "tris": 100,
-   "verts": 108
+   "verts": 106
   }
  ],
  "anchor_rest": [
@@ -91,18 +91,18 @@
  ],
  "bounds_local_min": [
   -0.1283,
-  -0.1118,
+  -0.0864,
   -0.1141
  ],
  "bounds_local_max": [
-  0.1581,
+  0.1465,
   0.0897,
-  0.1454
+  0.1351
  ],
  "size": [
-  0.2864,
-  0.2015,
-  0.2596
+  0.2748,
+  0.1761,
+  0.2493
  ],
  "anchor": "wrist",
  "slot": "hands",
