@@ -120,6 +120,7 @@ struct PremiumStoreView: View {
     @State private var lastDrag: CGSize = .zero
     @State private var chipsW: CGFloat = 0
     @State private var frontScroll = ScrollPosition()
+    @State private var rowW: CGFloat = 0
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
     private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
@@ -349,23 +350,27 @@ struct PremiumStoreView: View {
         })
     }
 
-    /// Info, the Clothes / Tricks switch and the row of tiles: one column (at most 560 on an iPad), measured so the stage takes whatever height is left.
+    /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
+    /// scrolls to the screen's edge instead of being cut at the column's. 
     private func lowerBlocks(_ p: Pack, compact: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
-            let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
-            Group {
-                if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
-                else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
+        let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
+        let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+        let eyebrowRow = Group {
+            if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
+            else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
+        }
+        .padding(.horizontal, 16)
+        let title = Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+        let line = Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
+        let switchRow = segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16)
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                eyebrowRow; title; line; if p.hasTricks { switchRow }
             }
-            .padding(.horizontal, 16)
-            Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
-            if p.hasTricks { segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16) }
+            .frame(maxWidth: column).frame(maxWidth: .infinity)
             tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16))
         }
         .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
-        .frame(maxWidth: column).frame(maxWidth: .infinity)
     }
 
     private var segmented: some View {
@@ -401,10 +406,14 @@ struct PremiumStoreView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
         }
+        .contentMargins(.horizontal, tileMargin, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
     }
+
+    /// Where the first tile starts: the page's side margin, or the column's own edge (plus the margin) on an iPad, so the row lines up with the words above it.
+    private var tileMargin: CGFloat { column.isFinite ? max(0, (rowW - column) / 2) + 16 : 16 }
 
     private enum Badge { case check, play }
 
