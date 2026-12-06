@@ -133,4 +133,26 @@ final class PackPageCaptureUITests: XCTestCase {
             }
         }
     }
+
+    /// The Chill pack with its seven tiles: the row at the start and scrolled to its end, the goggles / boots / both tried on (the Jelmiko spun to show the strap), and the largest text size.
+    private func scrollTiles(_ app: XCUIApplication, to id: String) {
+        let t = el(app, id); var n = 0
+        while t.exists && t.frame.maxX > app.frame.width - 6 && n < 6 { el(app, "premium-try-beanieChunky").swipeLeft(); n += 1; sleep(1) }
+    }
+    func testChillSeven() {
+        run("pack_chill_end_state", bar: "buy", pack: "premium-card-chill") { app in
+            self.shot("pack_chill_default_first")
+            self.scrollTiles(app, to: "premium-try-bootsFuzzy"); sleep(1); self.shot("pack_chill_default")
+            self.el(app, "premium-try-skiGoggles").tap(); sleep(2); self.shot("pack_chill_goggles_front")
+            let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.28)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.28))
+            a.press(forDuration: 0.1, thenDragTo: b); sleep(2); self.shot("pack_chill_goggles")
+            self.el(app, "premium-try-skiGoggles").tap(); sleep(1)
+            self.el(app, "premium-try-bootsFuzzy").tap(); sleep(2); self.shot("pack_chill_boots")
+            self.el(app, "premium-try-skiGoggles").tap(); sleep(2); self.shot("pack_chill_both")
+            a.press(forDuration: 0.1, thenDragTo: b); sleep(2); self.shot("pack_chill_both_spun")
+        }
+        run("pack_chill_xxxl_first", bar: "buy", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], pack: "premium-card-chill", settle: 10) { app in
+            self.scrollTiles(app, to: "premium-try-bootsFuzzy"); sleep(1); self.shot("pack_chill_xxxl")
+        }
+    }
 }
