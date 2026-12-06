@@ -2780,6 +2780,69 @@
     "ski_goggles.obj",
     "ski_goggles.json"
    ]
+  },
+  "browline_shades": {
+   "title": "Browline shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sporty"
+   ],
+   "price": 60,
+   "tris": 1232,
+   "verts": 917,
+   "files": [
+    "browline_shades.obj",
+    "browline_shades.json"
+   ]
+  },
+  "oval_slim": {
+   "title": "Slim oval shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 50,
+   "tris": 1212,
+   "verts": 776,
+   "files": [
+    "oval_slim.obj",
+    "oval_slim.json"
+   ]
+  },
+  "rimless_sunset": {
+   "title": "Sunset rimless shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 668,
+   "verts": 536,
+   "files": [
+    "rimless_sunset.obj",
+    "rimless_sunset.json"
+   ]
   }
  },
  "digits": {
