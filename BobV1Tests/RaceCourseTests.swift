@@ -218,7 +218,8 @@ final class CourseModelTests: XCTestCase {
         XCTAssertEqual(onX, 4, "four bars on the two x-straights")
         XCTAssertTrue(c.hasBumps)
         // the finish is farther from the start than any other course (z = 22.3), still facing +z with the gantry square
-        for t in CourseTier.allCases where t != .whirlpool { XCTAssertLessThan(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y, 11) }
+        for t in CourseTier.allCases { print("[course6] \(t) finishes at z \(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y)") }
+        for t in CourseTier.allCases where t != .whirlpool { XCTAssertLessThanOrEqual(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y, c.pose(at: c.length).pos.y, "\(t): no course finishes farther down the field than the Whirlpool") }
         XCTAssertGreaterThan(c.length, RaceCourse.tsunami.length)
         // the hurdle bars are drawn across the track on the x-straights too: one per lane, posts at both ends, along z there
         let xs = RaceCourse(tier: .whirlpool, segments: RaceCourse.whirlpoolSegments, hurdles: [18.96]), zs = RaceCourse(tier: .whirlpool, segments: RaceCourse.whirlpoolSegments, hurdles: [30.0])

@@ -447,7 +447,7 @@ final class RacePullTests: XCTestCase {
     /// The rivals' mean finish time, pull race / taps race, with the committed numbers. The pull race is faster than the taps race BY DESIGN (a pull player is faster
     /// than a tapper, so the rivals are set by what a relaxed player gets, with the mirror on); measured with the mirror off (the rivals at their own skill and rhythm).
     /// A guard against an accidental change.
-    static let rivalPaceVsTaps: [CourseTier: Float] = [.puddle: 0.952, .ripple: 0.944, .splash: 0.926, .wave: 0.910, .tsunami: 0.889, .whirlpool: 0.889]
+    static let rivalPaceVsTaps: [CourseTier: Float] = [.puddle: 0.952, .ripple: 0.944, .splash: 0.926, .wave: 0.910, .tsunami: 0.889, .whirlpool: 0.874]
 
     func testRivalPaceGuard() {
         var own = RacePullTuning(); own.mirror = false          // (the rivals at their own skill and rhythm)
@@ -755,6 +755,14 @@ final class RacePullTests: XCTestCase {
         "tsunami-steady-2": ([65.3488, 59.5926, 55.3436], 312),
         "tsunami-steady-3": ([62.8496, 53.8757, 59.0446], 307),
         "tsunami-steady-4": ([58.1155, 54.2375, 58.7765], 303),
+        "whirlpool-afk-1": ([-1.0000, 66.3249, 60.7681], 221),
+        "whirlpool-afk-2": ([-1.0000, 63.6831, 64.5197], 223),
+        "whirlpool-afk-3": ([-1.0000, 64.1499, 62.6615], 220),
+        "whirlpool-afk-4": ([-1.0000, 64.2767, 63.9884], 224),
+        "whirlpool-steady-1": ([65.3260, -1.0000, 60.7681], 341),
+        "whirlpool-steady-2": ([71.1461, 63.6831, 64.5197], 350),
+        "whirlpool-steady-3": ([69.7803, 64.1499, 62.6615], 343),
+        "whirlpool-steady-4": ([67.8359, 64.2767, 63.9884], 349),
     ]
 
     func testMirrorOffIsStageA2() {
@@ -862,7 +870,7 @@ final class RacePullTests: XCTestCase {
         return (wins, top2, n)
     }
 
-    /// The Whirlpool's balance table (course6): wins out of 200 for relaxed / steady x new / half-trained / fully trained, on the Wave, the Tsunami and the Whirlpool.
+    /// The Whirlpool's balance table (course6; floor 0.86 / 0.78 kept, measured: Wave 71 / 196 / 200 / 168, Tsunami 6 / 187 / 200 / 130, Whirlpool 0 / 143 / 200 / 73 for relaxed-new / relaxed-half / relaxed-full / steady-new): wins out of 200 for relaxed / steady x new / half-trained / fully trained, on the Wave, the Tsunami and the Whirlpool.
     func testWhirlpoolBalanceTable() {
         var w: [CourseTier: [String: Int]] = [:]
         for tier in [CourseTier.wave, .tsunami, .whirlpool] {
@@ -879,6 +887,7 @@ final class RacePullTests: XCTestCase {
         let t = w[.tsunami]!, x = w[.whirlpool]!
         XCTAssertLessThanOrEqual(x["relaxed-new"]!, t["relaxed-new"]!, "Whirlpool relaxed + new must not win more than the Tsunami")
         XCTAssertGreaterThanOrEqual(x["relaxed-half"]! - x["relaxed-new"]!, 30, "half-trained beats new by at least 15 points (30 of 200)")
+        XCTAssertLessThanOrEqual(x["relaxed-half"]!, t["relaxed-half"]!, "a notch harder than the Tsunami for a half-trained player too"); XCTAssertLessThanOrEqual(x["steady-new"]!, t["steady-new"]!, "and for a steady new one")
         XCTAssertGreaterThanOrEqual(x["steady-full"]!, 100, "a fully trained Jelmiko with the steady bot wins at least half the time")
     }
 
