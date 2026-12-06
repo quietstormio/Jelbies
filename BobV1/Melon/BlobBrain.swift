@@ -439,7 +439,7 @@ final class BlobBrain {
     var retractReady = false
     var beanScratch: [[SIMD3<Float>]] = [[], []]
     /// Planted boot (0) ... lifted ball (1) morph of each foot bean as last drawn (tests / captures).
-    private(set) var beanMorphLast: [Float] = [0, 0]
+    var beanMorphLast: [Float] = [0, 0]          // (RestStand saves / plants / restores it: shoes-look-r1)
     /// shoe-look-r1 (`-ShoeFoot boot`, GameCare+Shoes.swift): the boot-shaped foot for the SHOE. A lifted foot morphs from the planted boot into a rounded ball (`beanMorphLast`), and the modelled shoe,
     /// bound to the drawn bean, ballooned with it (its sole hung 10 cm under the rim instead of 2.5). Where the producers below place a morphed bean while shoes are worn they also place the same
     /// bean at morph 0 (same pose, same attach shift, same floor rule) and store `boot - morphed` per vertex here; the shell is then built on `drawn + delta`. Nothing drawn reads it.
@@ -447,6 +447,8 @@ final class BlobBrain {
     var shoeBootDelta: [[SIMD3<Float>]] = [[], []]
     var shoeBootActive = [false, false]
     var shoeBootStep = -1
+    /// Per foot: did the last `GameCare.footBeans` build this foot's shell input on the boot-shaped foot? (tests count frames with a morphed foot, shoes worn, and this false)
+    var shoeBootApplied = [false, false]
     nonisolated(unsafe) static var shoeFootBoot: Bool = {
         if let v = ProcessInfo.processInfo.environment["SHOEFOOT"] { return v != "drawn" }
         if DevArgs.enabled, let v = UserDefaults.standard.string(forKey: "ShoeFoot") { return v != "drawn" }
@@ -2323,7 +2325,7 @@ final class BlobBrain {
                     shoeBootDelta[s] = bb; shoeBootActive[s] = true
                 } else { shoeBootActive[s] = false }
                 shoeBootStep = stepCounter
-            }
+            } else if recordBoot && scale == 1 { shoeBootActive[s] = false }          // (shoes off / switch off: no offset is kept from an earlier pair)
         }
     }
 
@@ -2550,7 +2552,7 @@ final class BlobBrain {
                         shoeBootDelta[s] = bb; shoeBootActive[s] = true
                     } else { shoeBootActive[s] = false }
                     shoeBootStep = stepCounter
-                }
+                } else { shoeBootActive[s] = false }          // (shoes off / switch off)
                 beanScratch[s] = bv
             }
             beanForceLast = false

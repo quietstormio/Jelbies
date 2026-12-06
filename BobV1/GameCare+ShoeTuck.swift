@@ -33,6 +33,9 @@ extension GameCare {
     /// What the shoe shrinks about: 0 = the top of the leg (the old poof: the shoe slides up INTO the body and is hidden by it after a 10 % shrink, so only the first two or three frames of any ramp are
     /// seen), 1 = the foot's own centre (the shoe visibly gets smaller on the foot over the whole ramp).
     nonisolated(unsafe) static var shoeTuckPivot: Float = 1
+    /// shoes-look-r1: the tuck shrinks the shell about the DRAWN foot's centre and hip (the legs it reads), not about the boot-shaped shell input's own: the audit's shoe-shell burial in the spin moves is then
+    /// back to the `drawn` numbers (faceplant / flip rows within 1 mm; about the boot-shaped foot they were up to 5 mm worse). env SHOETUCKPIVOT=boot gives the other.
+    nonisolated(unsafe) static var shoeTuckPivotDrawn = ProcessInfo.processInfo.environment["SHOETUCKPIVOT"] != "boot"
     /// The shoe is a thin shell on the foot: it is hidden inside the foot once it has shrunk by about a fifth, so only the first part of a ramp is ever SEEN. The curve is ease-in-out raised to
     /// this power, which keeps the shrink slow while it is visible (about 0.08 s at the default) and lets the last, invisible part run fast, so the sole is gone before it turns upside down.
     nonisolated(unsafe) static var shoeTuckPower: Float = 2.9
@@ -103,8 +106,9 @@ extension GameCare {
         case .eased:
             let sc = shoeTuckScale(reading ?? w, brain: b, time: time)
             for s in 0..<min(w.count, 2) where w[s].count == FootBean.vertexCount && sc[s] < 0.9999 {
-                let hip = w[s][FootBean.vertexCount - 1]
-                let centre = w[s].reduce(SIMD3<Float>.zero, +) / Float(w[s].count)
+                let pv = shoeTuckPivotDrawn ? (reading ?? w)[s] : w[s]
+                let hip = pv[FootBean.vertexCount - 1]
+                let centre = pv.reduce(SIMD3<Float>.zero, +) / Float(pv.count)
                 let pivot = hip + (centre - hip) * min(max(shoeTuckPivot, 0), 1)
                 for i in w[s].indices { w[s][i] = pivot + (w[s][i] - pivot) * sc[s] }
             }

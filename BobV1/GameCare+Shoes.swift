@@ -38,12 +38,14 @@ extension GameCare {
 
     /// (`-ShoeTuck today`, GameCare+ShoeTuck.swift: the per-frame formula this file always had; the default is now the time-based eased tuck there.)
     /// shoe-look-r1 (`-ShoeFoot boot|drawn`, env SHOEFOOT; default boot): the shell is grown on the BOOT-shaped foot, not on the ball the lifted foot morphs into. `w` (the drawn bean's vertices) gets the
-    /// per-vertex offset the brain stored when it placed the bean (BlobBrain.shoeBootDelta, this tick's only), weighted by the skin's bean blend. Returns the DRAWN bean as it was (what ShoeTuck reads), or
+    /// per-vertex offset the brain stored when it placed the bean (BlobBrain.shoeBootDelta, as the producer last left it), weighted by the skin's bean blend. Returns the DRAWN bean as it was (what ShoeTuck reads), or
     /// nil when nothing changed (`drawn` mode, a planted foot, no fresh offset): then the shell input is exactly what it always was.
     static func bootFoot(_ w: inout [[SIMD3<Float>]], brain b: BlobBrain, blend: Float) -> [[SIMD3<Float>]]? {
-        guard BlobBrain.shoeFootBoot, b.shoeBootStep == b.stepCounter, b.shoeBootActive[0] || b.shoeBootActive[1] else { return nil }
+        b.shoeBootApplied = [false, false]
+        guard BlobBrain.shoeFootBoot, b.shoeBootActive[0] || b.shoeBootActive[1] else { return nil }          // (no "this tick only" rule: a held Jelmiko's beans are not re-placed every tick and keep their offset until a producer changes it; RestStand puts the live one back after a picture)
         let drawn = w
         for s in 0..<2 where b.shoeBootActive[s] && b.shoeBootDelta[s].count == FootBean.vertexCount && w[s].count == FootBean.vertexCount {
+            b.shoeBootApplied[s] = true
             for i in 0..<FootBean.vertexCount { w[s][i] += b.shoeBootDelta[s][i] * blend }
             // the rounded foot bulges up to 1.5 cm past the boot at the rings where it blends back to the boot (rings 7-8): wherever the drawn bean stands outside the boot surface the shell goes out to it, so the
             // bare foot never shows through the shoe's upper (measured: BlobBrain / testBallVersusBootByRing)
@@ -63,7 +65,7 @@ extension GameCare {
         guard b.gait.isSpinMove, BlobBrain.forceLegsFix else { return }
         let rd = reading ?? w          // (the angle is read off the drawn leg)
         for s in 0..<w.count where w[s].count == FootBean.vertexCount {
-            let hip = w[s][FootBean.vertexCount - 1]
+            let hip = (Self.shoeTuckPivotDrawn ? rd : w)[s][FootBean.vertexCount - 1]
             let d = rd[s][0] - rd[s][FootBean.vertexCount - 1], l = simd_length(d)
             guard l > 1e-4 else { continue }
             let down = -d.y / l
