@@ -1,6 +1,7 @@
 #!/bin/bash
 # Usage: phone-install.sh <device udid> <derived data path>
 # The ONE way to put a build on the phone: remove the product app, build Release, run check-date-ops and check-bundle, install.
+# It also runs scripts/machine-guard.sh (--wait 6) after the tree check, so a build never starts on a machine that is out of memory or swamped with jobs.
 # Every step is printed as "phone-install: <step> ..."; the first failure prints "PHONE INSTALL STOPPED: <reason>" and exits non-zero,
 # so nothing after a failed step runs. There is no option that skips the two checks.
 # Why (2026-11-15): a phone install went on with an app bundle that had lost its sound files, because the build, the checks and the
@@ -24,6 +25,10 @@ dirty="$(git status --porcelain --untracked-files=no 2>&1)" || stop "git status 
 [ -z "$dirty" ] || { echo "$dirty"; stop "uncommitted changes to tracked files in $root"; }
 branch="$(git rev-parse --abbrev-ref HEAD)"; sha="$(git rev-parse --short=8 HEAD)"
 echo "phone-install: building branch $branch at $sha"
+
+# 1b. machine guard (read-only, so it runs in the dry run too)
+echo "phone-install: checking the machine ..."
+guardline="$("$here/machine-guard.sh" --wait 6)" || stop "$guardline"
 
 # derived data folder must be one we may delete in
 case "$dd" in /) stop "derived data path is /";; esac

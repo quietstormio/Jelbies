@@ -9,6 +9,7 @@
 set -u
 ROOT=${0:A:h:h}
 WT=$ROOT/.claude/worktrees
+$ROOT/scripts/machine-guard.sh --wait 10 || exit 3   # before any worktree, simulator or xcodebuild
 APPROVED=$(tr -d ' \n' < $ROOT/.approved-build)
 HEADC=$(git -C $ROOT rev-parse --short HEAD)
 OUT=$(mktemp -d /tmp/gate.XXXXXX)
