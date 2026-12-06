@@ -591,7 +591,7 @@ def fuzzy_boots():
     """Cosy UGG-style fuzzy boots (DMV-batch D, 2026-12-02): a smooth blush suede shaft hugging the foot up to just under the body, a big cream fleece cuff of overlapping round fur lumps,
     and a clean flat, slightly darker sole slab (no dome, so no blue skin shows under or beside it)."""
     suede, fleece, fleece_d, sole_a, sole_b = hexc("f2bec8"), hexc("ffffff"), hexc("fbf1e6"), hexc("d98f9d"), hexc("e6a9b5")
-    Y0, Y1 = 0.034, 0.150
+    Y0, Y1 = 0.026, 0.150
     def th(V):
         z = V[:, 2]; y = V[:, 1]
         puff = 0.012 * np.clip((z - 0.02) / 0.10, 0, 1) * np.clip((0.15 - y) / 0.08, 0, 1)        # a puffy toe box
