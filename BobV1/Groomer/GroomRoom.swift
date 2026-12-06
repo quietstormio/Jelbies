@@ -186,7 +186,19 @@ enum GroomScenery {
 
     // MARK: the static street
 
-    static func build(theme: RoomTheme) -> RoomMesh {
+    /// The street is AUTHORED with its pavement flags at y 0.102 (a 0.1 high slab and a 0.002 flag layer), but the Jelbies' floor (the soft body's `floorY`, the foot beans, the shoe soles, the contact
+    /// shadow) is y 0 here as in every room: they stood 10.2 cm INSIDE the pavement, feet and shoes half buried (owner 2026-12-06, "they're being sunk in the ground"). The whole scene, the animated
+    /// part with it, is drawn this much lower so the flags are at y 0, where the Jelbies' soles are. (Everything below is still written in the authored heights.)
+    static let pavementTop: Float = 0.102
+    static func lowered(_ m: RoomMesh) -> RoomMesh {
+        var m = m
+        for i in m.vertices.indices { m.vertices[i].pos.y -= pavementTop }
+        return m
+    }
+
+    static func build(theme: RoomTheme) -> RoomMesh { lowered(buildAuthored(theme: theme)) }
+
+    private static func buildAuthored(theme: RoomTheme) -> RoomMesh {
         let b = RoomMeshBuilder()
         var rng = ParkRandom(0x59A5)
         let Z = frontZ
@@ -615,7 +627,9 @@ enum GroomScenery {
         return min(max(p, 0), 1.2)
     }
 
-    static func fx(_ s: FxState) -> RoomMesh {
+    static func fx(_ s: FxState) -> RoomMesh { lowered(fxAuthored(s)) }
+
+    private static func fxAuthored(_ s: FxState) -> RoomMesh {
         let b = RoomMeshBuilder()
         let Z = frontZ
         let t = s.reduce ? 0 : s.time
