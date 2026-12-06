@@ -3280,6 +3280,36 @@
     ],
     "price": 50,
     "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_city": {
+    "title": "City kicks",
+    "slot": "feet",
+    "tags": [
+     "cool",
+     "sporty"
+    ],
+    "price": 60,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_gold": {
+    "title": "Gold stage sneakers",
+    "slot": "feet",
+    "tags": [
+     "sparkly",
+     "cool"
+    ],
+    "price": 60,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_heart": {
+    "title": "Sweetheart sneakers",
+    "slot": "feet",
+    "tags": [
+     "cute",
+     "sweet"
+    ],
+    "price": 60,
+    "swap_note": "base+layer colours are sRGB in the spec"
    }
   }
  }

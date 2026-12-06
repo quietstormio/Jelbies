@@ -509,6 +509,23 @@ final class PackFitCaptureTests: XCTestCase {
         for l in (named.isEmpty ? [WearLook.skiGoggles, .bootsFuzzy] : named) {
             let head = l.slot == .head
             let face = l.slot == .face
+            if design && l.slot == .feet {
+                // yaw 0 = straight at his face; the feet are framed large (both shoes), the walking tiles show the first foot-lift peak (a lifted shoe)
+                let ft = SIMD3<Float>(0, 0.16, 0)
+                var tiles: [UIImage] = []
+                let st0 = makeStage(0, [.feet: l])
+                for (yaw, elev, dd, lb) in [(Float(0), Float(8), Float(1.5), "front"), (0.52, 12, 1.5, "three-quarter"), (.pi / 2, 6, 1.5, "side"), (2.6, 15, 1.7, "back")] {
+                    tiles.append(label(try draw(st0, View(yaw: yaw, dist: dd, elev: elev * .pi / 180, target: ft), size: T), "\(l.title): \(lb)"))
+                }
+                let stw = makeStage(0, [.feet: l]); reach(.walk, stw); stw.rig.brain.shoesWorn = true
+                tiles.append(label(try draw(stw, View(yaw: 0.52, dist: 1.7, elev: 10 * .pi / 180, target: ft), size: T), "\(l.title): walking, one foot lifted"))
+                tiles.append(label(try draw(stw, View(yaw: 0.9, dist: 1.2, elev: 1 * .pi / 180, target: SIMD3(0, 0.1, 0)), size: T), "\(l.title): from low down, lifted foot"))
+                let stq = makeStage(0, [.feet: l])
+                tiles.append(label(try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "\(l.title): whole Jelmiko, room distance"))
+                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok")
+                continue
+            }
             let neck = l.slot == .neck, hands = l.slot == .hands
             // yaw 0 = straight at his face (calibrated: testExtraCalib); the missing wall is behind him (yaw about 4 rad), so the back view is taken from 160 degrees, from above.
             let tgt = SIMD3<Float>(0, head ? 1.1 : (face ? 0.88 : (neck ? 0.5 : 0.2)), neck ? 0.45 : 0)
@@ -586,6 +603,27 @@ final class PackFitCaptureTests: XCTestCase {
             }
         }
         try write(sheet(tiles, cols: 2, header: "bow ties side by side"), "\(d)/bows_compare.png")
+    }
+
+    /// Numbers for the new sneakers against the mint one: lowest shoe point against the floor (foot-local, floor = the bean's sole plane y = 0), foot vertices outside the shell.
+    func testExtraShoeMeasure() throws {
+        let bean = FootBean.localF
+        let beanMin = bean.map(\.y).min()!
+        let bn = ShoeModel.normals(bean)
+        for look in [WearLook.sneakerMint, .sneakerCity, .sneakerGold, .sneakerHeart] {
+            for side in 0..<2 {
+                let b = RoomMeshBuilder(); b.material = .plain
+                ShoeModel.build(look, bean: bean, floorY: 0, time: 0, side: side, into: b)
+                let v = b.mesh.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
+                let lo = v.map(\.y).min()!, hi = v.map(\.y).max()!
+                var outLow = 0, outAll = 0, n = 0
+                for i in 0..<FootBean.vertexCount where FootBean.localF[i].y < 0.15 {
+                    n += 1
+                    if !ShoeTests.covered(bean[i] - bn[i] * 0.002, bn[i], v, b.mesh.indices) { outAll += 1; if FootBean.localF[i].y < 0.03 { outLow += 1 } }
+                }
+                print("SHOEMEASURE \(look.rawValue) side \(side) lowest shoe y \(String(format: "%.2f", lo * 100)) cm (bean bottom \(String(format: "%.2f", beanMin * 100)) cm), top \(String(format: "%.2f", hi * 100)) cm, foot verts under 15 cm \(n), outside shell: low (<3cm) \(outLow), all \(outAll)")
+            }
+        }
     }
 
     /// tile_<look>_x4.png: the pack tile's picture exactly as the pack page draws it (PackArt.image in a PackDiscArt, 200 pt disc at scale 4 = 800 px). PACKEXTRA_DIR, PACKEXTRA_LOOKS.
