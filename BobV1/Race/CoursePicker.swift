@@ -1,6 +1,6 @@
 //
 //  CoursePicker.swift
-//  The Track lobby's course picker: one card per course (Puddle ... Tsunami) with its shape, its class, a lock on the ones not yet open (and what opens them), and the prizes of the picked one.
+//  The Track lobby's course picker: one card per course (Puddle ... Whirlpool) with its shape, its class, a lock on the ones not yet open (and what opens them), and the prizes of the picked one.
 //  Picking writes RaceFlow.courseTier through GameCare.chooseCourse.
 //
 
@@ -104,7 +104,7 @@ struct CoursePicker: View {
 
 
 /// Every help line about the Jelly Race, in one place so it matches the control the race really uses: the pull (pull down anywhere, let go in the green). Every course uses it;
-/// the hurdle courses (Splash, Wave, Tsunami) add "the green clears each bar". Pure: tests read it.
+/// the hurdle courses (Splash, Wave, Tsunami, Whirlpool) add "the green clears each bar". Pure: tests read it.
 nonisolated enum RaceHelp {
     /// The tip card body (16 words or fewer).
     static let tip = "Pull down and let go in the green to hop."
@@ -118,6 +118,7 @@ nonisolated enum RaceHelp {
         case .splash: return "S-bends, soft bumps and three low hurdles. Green clears each bar."
         case .wave: return "Tight turns, two hairpins and six hurdles. Green clears each bar."
         case .tsunami: return "Hairpins and runs of hurdles, back to back. The big one."
+        case .whirlpool: return "One big loop out and back, twelve hurdles. Keep your rhythm."
         }
     }
     /// The "How to play" rows of the race lobby.

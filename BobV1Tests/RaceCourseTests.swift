@@ -187,6 +187,65 @@ final class CourseModelTests: XCTestCase {
         XCTAssertLessThan(RaceCourse.puddle.length, RaceCourse.ripple.length); XCTAssertLessThan(RaceCourse.ripple.length, RaceCourse.splash.length); XCTAssertLessThan(RaceCourse.splash.length, RaceCourse.wave.length)
     }
 
+    /// The Whirlpool (the sixth course): one big loop out and back. The numbers of its design: 67.455 u long, the finish at (0, 22.32) facing +z, x from 0 to 18.4, twelve hurdles
+    /// on straights that run along z or x (four on the two x-straights), two passes at the loop's neck 8.3 u apart, a diagonal joiner of 1.2 u between two opposite turns each side.
+    func testWhirlpoolShapeAndHurdles() {
+        let c = RaceCourse.whirlpool
+        XCTAssertEqual(c.length, 67.455, accuracy: 0.01)
+        XCTAssertEqual(c.pose(at: c.length).pos.x, 0, accuracy: 1e-3); XCTAssertEqual(c.pose(at: c.length).pos.y, 22.32, accuracy: 0.01)
+        XCTAssertEqual(c.pose(at: c.length).heading, 0, accuracy: 1e-4)
+        print("[course6] netTurn \(c.netTurn) (bit pattern \(c.netTurn.bitPattern))")
+        XCTAssertEqual(c.netTurn, 0, accuracy: 1e-5)
+        let pts = c.polyline(step: 0.25)
+        XCTAssertEqual(pts.map(\.x).min()!, 0, accuracy: 0.01); XCTAssertEqual(pts.map(\.x).max()!, 18.4, accuracy: 0.05)
+        // lanes stay apart: parts more than 14 u apart along the track are at least 8 u apart centre to centre (clay strips are 5.4 wide: 2.9 u of grass between)
+        var nearest = Float.infinity
+        for i in pts.indices { for j in pts.indices where Float(j - i) * 0.25 > 14 { nearest = min(nearest, simd_distance(pts[i], pts[j])) } }
+        print("[course6] the two nearest passes more than 14 u apart along the track: \(nearest) u centre to centre")
+        XCTAssertGreaterThanOrEqual(nearest, 8, "the loop's neck keeps 8 u between the two passes")
+        XCTAssertEqual(nearest, 8.32, accuracy: 0.05)
+        // twelve hurdles at the designed arc lengths, each on a straight along z or x; four sit on the x-straights (headings +90 and -90 degrees)
+        let want: [Float] = [1.6, 3.0, 18.96, 20.36, 29.43, 31.23, 33.03, 42.10, 43.50, 63.86, 65.16, 66.36]
+        XCTAssertEqual(c.hurdles.count, 12)
+        for (h, w) in zip(c.hurdles, want) { XCTAssertEqual(h, w, accuracy: 0.01) }
+        var onX = 0
+        for h in c.hurdles {
+            XCTAssertNil(c.turnRadius(at: h), "a hurdle is never in a bend"); XCTAssertFalse(c.inBump(at: h), "nor on the bump")
+            let hd = abs(wrapAngle(c.pose(at: h).heading))
+            XCTAssertTrue(abs(hd) < 1e-3 || abs(hd - .pi / 2) < 1e-3 || abs(hd - .pi) < 1e-3, "a hurdle stands on an axis-aligned straight (heading \(hd))")
+            if abs(hd - .pi / 2) < 1e-3 { onX += 1 }
+        }
+        XCTAssertEqual(onX, 4, "four bars on the two x-straights")
+        XCTAssertTrue(c.hasBumps)
+        // the finish is farther from the start than any other course (z = 22.3), still facing +z with the gantry square
+        for t in CourseTier.allCases where t != .whirlpool { XCTAssertLessThan(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y, 11) }
+        XCTAssertGreaterThan(c.length, RaceCourse.tsunami.length)
+        // the hurdle bars are drawn across the track on the x-straights too: one per lane, posts at both ends, along z there
+        let xs = RaceCourse(tier: .whirlpool, segments: RaceCourse.whirlpoolSegments, hurdles: [18.96]), zs = RaceCourse(tier: .whirlpool, segments: RaceCourse.whirlpoolSegments, hurdles: [30.0])
+        func box(_ course: RaceCourse) -> (lo: SIMD3<Float>, hi: SIMD3<Float>) {
+            let b = RoomMeshBuilder(); HurdleModels.emit(course, into: b)
+            var lo = SIMD3<Float>(repeating: .infinity), hi = -lo
+            for v in b.mesh.vertices { let q = SIMD3<Float>(v.pos.x, v.pos.y, v.pos.z); lo = simd_min(lo, q); hi = simd_max(hi, q) }
+            return (lo, hi)
+        }
+        let bx = box(xs), bz = box(zs)
+        print("[course6] x-straight bar mesh extent \(bx.hi - bx.lo), z-straight \(bz.hi - bz.lo)")
+        XCTAssertGreaterThan(bz.hi.x - bz.lo.x, 3 * 1.4, "on a z-straight the bars of three lanes span x"); XCTAssertLessThan(bz.hi.y - bz.lo.y, 0.4)
+        XCTAssertLessThan(bz.hi.z - bz.lo.z, 0.5, "and are thin along z")
+        XCTAssertGreaterThan(bx.hi.z - bx.lo.z, 3 * 1.4, "on an x-straight the bars of three lanes span z (across the track, one per lane)"); XCTAssertLessThan(bx.hi.x - bx.lo.x, 0.5, "and are thin along x")
+    }
+
+    /// The Whirlpool finishes inside its timeout with room for the stragglers' window, like every course.
+    func testWhirlpoolRaceFinishesWithinItsTimeout() {
+        let c = RaceCourse.whirlpool
+        XCTAssertGreaterThan(c.stragglerGrace, RaceCourse.tsunami.stragglerGrace)
+        let (sim, _) = PuddleGoldenTests.race(seed: 3, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, course: c)
+        XCTAssertEqual(sim.phase, .results)
+        guard let ft = sim.player.finishTime else { return XCTFail("the player did not finish the Whirlpool") }
+        print("[course6] Whirlpool finish with average taps: \(ft) s (timeout \(c.timeout), grace \(c.stragglerGrace))")
+        XCTAssertLessThan(ft + c.stragglerGrace, c.timeout)
+    }
+
     /// Ripple, Splash and Wave take 25-45 s from GO with average taps (the Puddle stays its ~12 s sprint, as before courses), well inside their timeouts.
     func testTheNewCoursesTakeTwentyFiveToFortyFiveSeconds() {
         for t in [CourseTier.ripple, .splash, .wave] {
@@ -315,7 +374,7 @@ final class CourseModelTests: XCTestCase {
         for t in Self.tiers {
             let f = RaceFlow()
             f.cue = { _ in }; f.jingle = { _ in }; f.autoRate = 6
-            f.progress.records[.puddle] = CourseProgress.Record(races: 9, wins: 9, topTwo: 9); f.progress.records[.ripple] = f.progress.records[.puddle]; f.progress.records[.splash] = f.progress.records[.puddle]; f.progress.records[.wave] = f.progress.records[.puddle]
+            f.progress.records[.puddle] = CourseProgress.Record(races: 9, wins: 9, topTwo: 9); f.progress.records[.ripple] = f.progress.records[.puddle]; f.progress.records[.splash] = f.progress.records[.puddle]; f.progress.records[.wave] = f.progress.records[.puddle]; f.progress.records[.tsunami] = f.progress.records[.puddle]
             f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 3, course: t)
             var sawRace = false, sawFinal = false, finalAt: Float?
             for _ in 0..<(60 * 120) {
@@ -342,10 +401,12 @@ final class CourseProgressionTests: XCTestCase {
         XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .splash) }, [605, 335, 185])
         XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .wave) }, [725, 395, 220])
         XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .tsunami) }, [910, 505, 270])
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .whirlpool) }, [1100, 610, 330])
         for p in 1...3 { for t in CourseTier.allCases.dropFirst() { XCTAssertGreaterThan(RaceTuning.drops(place: p, tier: t), RaceTuning.drops(place: p, tier: t.below!)) } }
         XCTAssertEqual(RaceTuning.drops(place: 7, tier: .wave), 190)
-        XCTAssertEqual(CourseTier.allCases.map(\.className), ["Starter", "Rookie", "Pro", "Champion", "Legend"])
-        XCTAssertEqual(CourseTier.wave.below, .splash); XCTAssertNil(CourseTier.puddle.below); XCTAssertEqual(CourseTier.wave.above, .tsunami); XCTAssertNil(CourseTier.tsunami.above)
+        XCTAssertEqual(CourseTier.allCases.map(\.className), ["Starter", "Rookie", "Pro", "Champion", "Legend", "Mythic"])
+        XCTAssertEqual(CourseTier.whirlpool.title, "Whirlpool"); XCTAssertEqual(CourseTier.allCases.count, 6)
+        XCTAssertEqual(CourseTier.wave.below, .splash); XCTAssertNil(CourseTier.puddle.below); XCTAssertEqual(CourseTier.wave.above, .tsunami); XCTAssertEqual(CourseTier.tsunami.above, .whirlpool); XCTAssertNil(CourseTier.whirlpool.above); XCTAssertEqual(CourseTier.whirlpool.below, .tsunami)
     }
 
     /// 2026-11-16 (the user: "Races need to be locked until you beat the previous one they need to progress"): only a win opens the next course; top-two finishes open nothing.
@@ -367,7 +428,33 @@ final class CourseProgressionTests: XCTestCase {
         p.record(tier: .splash, place: 1)
         XCTAssertEqual(p.unlockedTiers, [.puddle, .ripple, .splash, .wave], "a win on the Splash opens the Wave")
         p.record(tier: .wave, place: 1)
-        XCTAssertEqual(p.unlockedTiers, CourseTier.allCases, "a win on the Wave opens the Tsunami")
+        XCTAssertEqual(p.unlockedTiers, [.puddle, .ripple, .splash, .wave, .tsunami], "a win on the Wave opens the Tsunami")
+        XCTAssertFalse(p.unlocked(.whirlpool)); XCTAssertEqual(p.requirement(.whirlpool), "Win on Tsunami to open it")
+        p.record(tier: .tsunami, place: 1)
+        XCTAssertEqual(p.unlockedTiers, CourseTier.allCases, "a win on the Tsunami opens the Whirlpool")
+    }
+
+    /// The phone test unlock (Dev/TestOpenCourse.swift, REMOVE BEFORE APP STORE): while on, ONLY the Whirlpool is open for a Jelmiko with no Tsunami win; every other course keeps its rule.
+    func testTheTestOpenCourseOpensOnlyTheWhirlpool() {
+        XCTAssertFalse(TestOpenCourse.enabled, "under XCTest the flag starts off: the suites see the shipping rule")
+        TestOpenCourse.enabled = true
+        defer { TestOpenCourse.enabled = false }
+        let p = CourseProgress(), book = TrophyBook()
+        XCTAssertEqual(p.unlockedTiers, [.puddle, .whirlpool], "only the Whirlpool is added")
+        XCTAssertNil(p.requirement(.whirlpool)); XCTAssertNotNil(p.requirement(.tsunami)); XCTAssertFalse(p.unlocked(.tsunami))
+        XCTAssertTrue(p.unlocked(.whirlpool, runner: 0, trophies: book)); XCTAssertFalse(p.unlocked(.tsunami, runner: 0, trophies: book)); XCTAssertFalse(p.unlocked(.wave, runner: 0, trophies: book))
+        XCTAssertEqual(p.highestOpen, .puddle, "a locked pick falls back by the real rule, never up to the Whirlpool")
+        // the lobby's pick and the race's start accept it
+        let care = GameCare(jellyCount: 1, persistent: false)
+        XCTAssertTrue(care.chooseCourse(.whirlpool)); XCTAssertEqual(care.race.courseTier, .whirlpool); XCTAssertFalse(care.chooseCourse(.tsunami))
+        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _ in }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .whirlpool)
+        XCTAssertEqual(f.sim?.course.tier, .whirlpool, "RaceFlow.begin accepts the Whirlpool with no Tsunami win")
+        f.abort()
+        let g = RaceFlow(); g.cue = { _ in }; g.jingle = { _ in }
+        g.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .tsunami)
+        XCTAssertEqual(g.sim?.course.tier, .puddle, "the Tsunami is still locked: the Puddle")
+        g.abort()
     }
 
     func testProgressSavesAndDecodesAndAnEmptySaveIsThePuddle() {
@@ -418,7 +505,11 @@ final class CourseProgressionTests: XCTestCase {
         run(f, course: .wave)
         XCTAssertEqual(w.count, 250 + 350 + 500 + 600); XCTAssertEqual(f.unlockedNow, .tsunami)
         run(f, course: .tsunami)
-        XCTAssertEqual(w.count, 250 + 350 + 500 + 600 + 750); XCTAssertNil(f.unlockedNow, "nothing left to open")
+        XCTAssertEqual(w.count, 250 + 350 + 500 + 600 + 750); XCTAssertEqual(f.unlockedNow, .whirlpool)
+        let before = w.count
+        run(f, course: .whirlpool)
+        XCTAssertEqual(w.count - before, 1100, "the Whirlpool pays its own prize"); XCTAssertNil(f.unlockedNow, "nothing left to open")
+        XCTAssertEqual(f.progress.record(.whirlpool).wins, 1)
         XCTAssertEqual(f.progress.unlockedTiers, CourseTier.allCases)
         // GameCare's pick refuses a locked course and takes an open one
         let care = GameCare(jellyCount: 1, persistent: false)
@@ -442,7 +533,7 @@ final class RaceFollowCameraTests: XCTestCase {
     /// the trees, the bank is small and into the turn, and the Puddle keeps its fixed frame.
     func testFollowFramesTheRacersInPortraitAndLandscapeAndClearsTheScenery() {
         let aspects: [(String, Float)] = [("portrait", 440.0 / 956.0), ("landscape", 956.0 / 440.0), ("ipad", 1194.0 / 834.0)]
-        for t in [CourseTier.ripple, .splash, .wave] {
+        for t in [CourseTier.ripple, .splash, .wave, .whirlpool] {
             let c = RaceCourse.course(t)
             var follow: RaceFollowPose?
             var maxBank: Float = 0, bankSigns = 0

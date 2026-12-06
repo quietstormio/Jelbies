@@ -5,7 +5,7 @@
 //  the three lanes (the lanes are offsets to the right of the centreline; the player's lane 1 IS the centreline). Every course turns as much
 //  left as right, so all three lanes are the same length and the finish faces the way the start does.
 //
-//    CourseTier       Puddle (the straight), Ripple (gentle curves), Splash (S-bends, soft bumps, 3 hurdles), Wave (hairpins, 6 hurdles), Tsunami (hairpins + hurdle runs).
+//    CourseTier       Puddle (the straight), Ripple (gentle curves), Splash (S-bends, soft bumps, 3 hurdles), Wave (hairpins, 6 hurdles), Tsunami (hairpins + hurdle runs), Whirlpool (one big loop out and back, 12 hurdles).
 //    RaceCourse       the geometry: pose(at:), lanePoint, progress (the inverse: world -> arc length), the turn / bump at an arc length.
 //    CourseTuning     the corner rule: a safe speed per turn (by radius and skill); above it the trip chance rises; bumps add a small one.
 //    CourseProgress   what the player has won on each tier: the unlocks (1st on the tier below, or three top-two finishes).
@@ -249,6 +249,14 @@ nonisolated struct RaceCourse: Equatable, Sendable {
     static let tsunami = RaceCourse(tier: .tsunami, segments: tsunamiSegments,
                                     hurdles: Hurdles.place(tsunamiSegments, [(0, [1.8]), (2, [0.9, 2.3, 3.7]), (4, [0.9, 2.3, 3.7]), (8, [0.9, 2.2, 3.4])]))
 
+    /// Whirlpool: out round one big loop and back (about 67 u). A right hook, a left loop with three hurdle straights, a right hook, then a bump and a last run of three to the line.
+    /// Twelve hurdles, all on straights that run along z or x. Turns as much left as right, so it finishes facing +z like the rest.
+    static let whirlpoolSegments: [CourseSegment] = [.straight(4), .turn(radius: 4, angle: deg(135)), .straight(1.2), .turn(radius: 4.5, angle: deg(-45)), .straight(3),
+                                                     .turn(radius: 4.5, angle: deg(-90)), .straight(6), .turn(radius: 4.5, angle: deg(-90)), .straight(3),
+                                                     .turn(radius: 4.5, angle: deg(-45)), .straight(1.2), .turn(radius: 4, angle: deg(135)), .straight(3), .bump(1.5), .straight(4.5)]
+    static let whirlpool = RaceCourse(tier: .whirlpool, segments: whirlpoolSegments,
+                                      hurdles: Hurdles.place(whirlpoolSegments, [(0, [1.6, 3.0]), (4, [0.8, 2.2]), (6, [1.2, 3.0, 4.8]), (8, [0.8, 2.2]), (14, [0.9, 2.2, 3.4])]))
+
     static func course(_ tier: CourseTier) -> RaceCourse {
         switch tier {
         case .puddle: return puddle
@@ -256,6 +264,7 @@ nonisolated struct RaceCourse: Equatable, Sendable {
         case .splash: return splash
         case .wave: return wave
         case .tsunami: return tsunami
+        case .whirlpool: return whirlpool
         }
     }
 }
@@ -353,17 +362,23 @@ final class CourseProgress {
 
     /// Open: the Puddle always; each other course once the bound runner has won (1st) on the one below. Top-two finishes open nothing.
     func unlocked(_ tier: CourseTier) -> Bool {
+        if TestOpenCourse.opens(tier) { return true }          // REMOVE BEFORE APP STORE
+        return unlockedByRule(tier)
+    }
+    /// The shipping rule alone (what the phone test unlock does not touch). REMOVE BEFORE APP STORE: fold back into unlocked(_:) when TestOpenCourse goes.
+    private func unlockedByRule(_ tier: CourseTier) -> Bool {          // REMOVE BEFORE APP STORE (inline into unlocked(_:))
         guard let below = tier.below else { return true }
         return wins(on: below) >= 1
     }
     /// Open for runner `c` (a character id) whose 1st places live in `trophies`, whoever is bound: the lobby asks this for the Jelmiko it shows.
     func unlocked(_ tier: CourseTier, runner c: Int, trophies: TrophyBook) -> Bool {
+        if TestOpenCourse.opens(tier) { return true }          // REMOVE BEFORE APP STORE
         guard let below = tier.below else { return true }
         return trophies.shelf(character: c).raceRibbons(below)[0] >= 1
     }
     var unlockedTiers: [CourseTier] { CourseTier.allCases.filter { unlocked($0) } }
     /// The bound runner's highest open course (the Puddle at least): where a pick he has not opened falls back to.
-    var highestOpen: CourseTier { unlockedTiers.last ?? .puddle }
+    var highestOpen: CourseTier { CourseTier.allCases.last { unlockedByRule($0) } ?? .puddle }          // REMOVE BEFORE APP STORE (back to unlockedTiers.last)          // (the real rule: the phone test unlock must not make a locked pick fall UP to the Whirlpool)
     /// The bound runner's 1st places on `tier` (his TrophyBook ribbons); unbound, this book's own wins.
     func wins(on tier: CourseTier) -> Int {
         if let c = runner, let b = book { return b.shelf(character: c).raceRibbons(tier)[0] }

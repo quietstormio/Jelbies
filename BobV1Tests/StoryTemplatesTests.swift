@@ -14,7 +14,7 @@ final class StoryTemplatesTests: XCTestCase {
     static let foods = Array(StoryPhrases.food.keys).sorted()
     static let acts = Array(StoryPhrases.activity.keys).sorted()
     static let spots = ["window", "rug", "couch", "front"]
-    static let tiers = ["Puddle", "Ripple", "Splash", "Wave", "Tsunami"]
+    static let tiers = ["Puddle", "Ripple", "Splash", "Wave", "Tsunami", "Whirlpool"]
 
     struct RNG: RandomNumberGenerator { var s: UInt64; mutating func next() -> UInt64 { s = s &* 6364136223846793005 &+ 1442695040888963407; return s ^ (s >> 29) } }
 

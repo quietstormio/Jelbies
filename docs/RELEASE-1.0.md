@@ -39,7 +39,7 @@ The one item still in flight (Pip's signature) is the only open feature work. Th
 - Groomer (Jelly Spa in Town): Quick Splash 20, Bubble Spa 40 and Royal Pamper 70 JellyCoins per Jelmiko. A shop-front cut-scene with ElevenLabs sounds, then a shiny reveal at home.
 
 ### Games
-- Jelly Race: pick a Jelmiko and race other Jelmiko with two foot buttons; curved courses, hurdles with a Jump button, tiers up to Tsunami.
+- Jelly Race: pick a Jelmiko and race other Jelmiko with two foot buttons; curved courses, hurdles with a Jump button, tiers up to Whirlpool.
 - Jelly Show: Look, Dance and Trick rounds, ranks from Puddle to Ocean.
 - Jelly Volleyball: 2v2 beach volleyball with body-only hits (head bonk, belly-flop spike, belly dig). Reached from Jelly Volleyball in Town and a Compete chip. Tiers: Sandcastle, Shore, Reef and Tidal. Trainable Speed, Power, Hops and Timing through drills. JellyCoins, ribbons and trophies.
 

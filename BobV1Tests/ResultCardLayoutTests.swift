@@ -214,7 +214,7 @@ final class ResultCardLayoutTests: XCTestCase {
     private var raceCases: [(String, (CGFloat) -> RacePlacingsCard)] {
         return [
             ("win-ribbon-trophy-points", { h in RacePlacingsCard(race: self.race(place: 1, coins: 250, pts: 3, after: 5, ribbon: true, trophies: [Trophy.firstWin(.puddle)]), maxHeight: h, home: {}) }),
-            ("win-everything-longest", { h in RacePlacingsCard(race: self.race(place: 1, coins: 12_500, pts: 3, after: 128, ribbon: true, trophies: [Trophy.firstWin(.tsunami), .champion], name: "Marshmallow", unlocked: .ripple, auto: true), maxHeight: h, home: {}) }),
+            ("win-everything-longest", { h in RacePlacingsCard(race: self.race(place: 1, coins: 12_500, pts: 3, after: 128, ribbon: true, trophies: [Trophy.firstWin(.whirlpool), .champion], name: "Marshmallow", unlocked: .ripple, auto: true), maxHeight: h, home: {}) }),
             ("win-nothing-new", { h in RacePlacingsCard(race: self.race(place: 1, coins: 250, pts: 3, after: 17, ribbon: false, trophies: []), maxHeight: h, home: {}) }),
             ("second-place", { h in RacePlacingsCard(race: self.race(place: 2, coins: 120, pts: 2, after: 9, ribbon: true, trophies: []), maxHeight: h, home: {}) }),
             ("fourth-place", { h in RacePlacingsCard(race: self.race(place: 4, coins: 40, pts: 1, after: 3, ribbon: false, trophies: []), maxHeight: h, home: {}) }),
