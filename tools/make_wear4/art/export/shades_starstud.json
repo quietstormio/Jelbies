@@ -1,7 +1,7 @@
 {
  "id": "shades_starstud",
- "tris": 1300,
- "verts": 1214,
+ "tris": 1420,
+ "verts": 1274,
  "parts": [
   {
    "name": "frame-1",
@@ -60,13 +60,13 @@
   },
   {
    "name": "temple-1",
-   "tris": 72,
-   "verts": 38
+   "tris": 132,
+   "verts": 68
   },
   {
    "name": "temple+1",
-   "tris": 72,
-   "verts": 38
+   "tris": 132,
+   "verts": 68
   }
  ],
  "anchor_rest": [
@@ -75,19 +75,19 @@
   0.5052
  ],
  "bounds_local_min": [
-  -0.5709,
+  -0.5559,
   -0.089,
-  -0.385
+  -0.4037
  ],
  "bounds_local_max": [
-  0.5709,
+  0.5559,
   0.1169,
   0.0734
  ],
  "size": [
-  1.1418,
+  1.1119,
   0.2059,
-  0.4584
+  0.4771
  ],
  "anchor": "face",
  "slot": "face",

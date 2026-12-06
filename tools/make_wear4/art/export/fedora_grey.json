@@ -1,27 +1,27 @@
 {
  "id": "fedora_grey",
- "tris": 1472,
- "verts": 1051,
+ "tris": 1940,
+ "verts": 1393,
  "parts": [
   {
    "name": "crown",
-   "tris": 476,
-   "verts": 253
+   "tris": 612,
+   "verts": 325
   },
   {
    "name": "band",
-   "tris": 224,
-   "verts": 140
+   "tris": 288,
+   "verts": 180
   },
   {
    "name": "brim",
-   "tris": 336,
-   "verts": 267
+   "tris": 432,
+   "verts": 345
   },
   {
    "name": "edge",
-   "tris": 168,
-   "verts": 87
+   "tris": 216,
+   "verts": 111
   },
   {
    "name": "bowloop-1",
@@ -47,6 +47,11 @@
    "name": "bowknot",
    "tris": 60,
    "verts": 64
+  },
+  {
+   "name": "feather",
+   "tris": 124,
+   "verts": 128
   }
  ],
  "anchor_rest": [
@@ -55,19 +60,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.6547,
-  -0.3258,
-  -0.5896
+  -0.6867,
+  -0.3318,
+  -0.6217
  ],
  "bounds_local_max": [
-  0.6547,
-  0.1529,
-  0.5897
+  0.6867,
+  0.2297,
+  0.6217
  ],
  "size": [
-  1.3094,
-  0.4787,
-  1.1793
+  1.3734,
+  0.5615,
+  1.2434
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -78,6 +83,6 @@
  "price": 0,
  "title": "Grey fedora",
  "batch": 6,
- "desc": "Charcoal-grey felt fedora: a tapered crown pinched at the front with a centre dent running front to back, a black grosgrain band (raised, rolled edges) with a small flat bow on the right side, and a medium brim snapped down at the front and kicked up at the back with a bound edge. Same hem / brim seating as the porkpie (hem y 1.060, brim y 1.070).",
+ "desc": "Charcoal-grey felt fedora: a taller tapered crown with a deep centre crease and two front pinches (an M from the front, sloping down to the back), a 3 cm black grosgrain band with a small flat bow on the wearer left (+x) and a small red feather tucked in at the bow angled back, and a wide brim snapped down at the front and curled up at the back with a bound edge. Same hem / brim seating as the porkpie (hem y 1.060, brim y 1.070).",
  "colourway": "fedora_grey"
 }

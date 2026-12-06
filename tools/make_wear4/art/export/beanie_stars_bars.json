@@ -1,32 +1,22 @@
 {
  "id": "beanie_stars_bars",
- "tris": 2388,
- "verts": 1551,
+ "tris": 1924,
+ "verts": 1020,
  "parts": [
   {
    "name": "beanie",
-   "tris": 1260,
-   "verts": 649
+   "tris": 1680,
+   "verts": 865
   },
   {
-   "name": "star0",
-   "tris": 336,
-   "verts": 277
-  },
-  {
-   "name": "star1",
-   "tris": 336,
-   "verts": 281
-  },
-  {
-   "name": "star2",
-   "tris": 336,
-   "verts": 282
+   "name": "knit_stars",
+   "tris": 76,
+   "verts": 69
   },
   {
    "name": "pom",
-   "tris": 120,
-   "verts": 62
+   "tris": 168,
+   "verts": 86
   }
  ],
  "anchor_rest": [
@@ -35,19 +25,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.6012,
-  -0.3647,
-  -0.555
+  -0.5991,
+  -0.3669,
+  -0.5538
  ],
  "bounds_local_max": [
-  0.6012,
-  0.256,
-  0.5105
+  0.5991,
+  0.254,
+  0.5084
  ],
  "size": [
-  1.2023,
-  0.6207,
-  1.0655
+  1.1983,
+  0.6209,
+  1.0622
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -59,6 +49,6 @@
  "title": "Stars and bars beanie",
  "batch": 6,
  "fit_shift": 0,
- "desc": "Tall chunky-rib knit beanie in the colours of the Washington DC flag, same crown and seat as the chunky rib beanie: a thick white fold-over cuff (8.5 cm, front hem y 1.057) with two red bars knitted round it following the ribs, three big red five-point stars knitted into the crown front just above the cuff (about 3 mm proud, laid on the mesh), clean white body and a small red pom.",
+ "desc": "Deep-red chunky-rib beanie (12 strong ribs) with a thick white fold-over cuff (front edge ~1.06, above the brows, 12 cm face, same seat as the Heart beanie): a thin red stripe near the top and one near the bottom all the way round, three red five-point stars knitted into the front of the cuff between them (colour in the surface, raised ~1 mm), and a round white pom.",
  "colourway": "beanie_stars_bars"
 }

@@ -574,6 +574,20 @@ final class PackFitCaptureTests: XCTestCase {
         try write(sheet(tiles, cols: 4, header: "calibration"), "\(d)/calib.png")
     }
 
+    /// bows_compare.png: the satin and the dotted bow tie side by side, at the room camera's distance (the whole Jelmiko) and from nearer.
+    func testExtraBows() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        var tiles: [UIImage] = []
+        for (dist, ty, tz, lb) in [(Float(4.2), Float(0.8), Float(0), "room distance"), (Float(2.6), Float(0.6), Float(0.2), "nearer")] {
+            for l in [WearLook.bowtieSatin, .bowtieDots] {
+                let st = makeStage(0, [.neck: l])
+                tiles.append(label(try draw(st, View(yaw: 0, dist: dist, elev: 10 * .pi / 180, target: SIMD3(0, ty, tz)), size: 800), "\(l.title): \(lb)"))
+            }
+        }
+        try write(sheet(tiles, cols: 2, header: "bow ties side by side"), "\(d)/bows_compare.png")
+    }
+
     /// tile_<look>_x4.png: the pack tile's picture exactly as the pack page draws it (PackArt.image in a PackDiscArt, 200 pt disc at scale 4 = 800 px). PACKEXTRA_DIR, PACKEXTRA_LOOKS.
     func testExtraTiles() throws {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }

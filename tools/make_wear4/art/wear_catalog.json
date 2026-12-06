@@ -2858,8 +2858,8 @@
     "cute"
    ],
    "price": 60,
-   "tris": 2388,
-   "verts": 1551,
+   "tris": 1924,
+   "verts": 1020,
    "files": [
     "beanie_stars_bars.obj",
     "beanie_stars_bars.json"
@@ -2900,8 +2900,8 @@
     "cool"
    ],
    "price": 60,
-   "tris": 1636,
-   "verts": 1358,
+   "tris": 1524,
+   "verts": 1300,
    "files": [
     "tiara_star.obj",
     "tiara_star.json"
@@ -2921,8 +2921,8 @@
     "sparkly"
    ],
    "price": 60,
-   "tris": 1300,
-   "verts": 1214,
+   "tris": 1420,
+   "verts": 1274,
    "files": [
     "shades_starstud.obj",
     "shades_starstud.json"
@@ -2963,8 +2963,8 @@
     "cute"
    ],
    "price": 60,
-   "tris": 1124,
-   "verts": 664,
+   "tris": 1348,
+   "verts": 808,
    "files": [
     "bowtie_dots.obj",
     "bowtie_dots.json"
@@ -2984,8 +2984,8 @@
     "sweet"
    ],
    "price": 60,
-   "tris": 1472,
-   "verts": 1051,
+   "tris": 1940,
+   "verts": 1393,
    "files": [
     "fedora_grey.obj",
     "fedora_grey.json"
@@ -3048,7 +3048,7 @@
    ],
    "price": 60,
    "tris": 1800,
-   "verts": 1032,
+   "verts": 900,
    "files": [
     "wrist_warmers.obj",
     "wrist_warmers.json"

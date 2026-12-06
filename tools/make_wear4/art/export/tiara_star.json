@@ -1,17 +1,12 @@
 {
  "id": "tiara_star",
- "tris": 1636,
- "verts": 1358,
+ "tris": 1524,
+ "verts": 1300,
  "parts": [
   {
    "name": "band",
    "tris": 480,
    "verts": 246
-  },
-  {
-   "name": "edge",
-   "tris": 112,
-   "verts": 58
   },
   {
    "name": "star0",
