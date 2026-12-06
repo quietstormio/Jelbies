@@ -35,10 +35,11 @@ nonisolated enum HeadFit {
     /// The carry head and face pieces ride.
     /// wear-fit-walk-r1: the pieces that ride the head frame on the STRETCH side too (a walk stride). Perching pieces and the headbands / goggles worn on top of the head, which the rigid carry floated or sank in a stride;
     /// the hats the crown fit already seats (cowboy hat, caps, ...) and the face pieces on the eyes (monocle, glasses) keep the body carry exactly as on base.
-    /// glasses-walk-fit-r1: the glasses with a lens now ride the head frame too. On the rigid carry a lens drifted 0 to ~36 mm off the eyes with the stride (real-app recordings: both eyes bare under the shield lens, the eyes in front of the gold aviators' lenses).
-    /// The open frames (round glasses, nerd glasses, monocle) have no lens to miss and keep the body carry.
+    /// glasses-walk-fit-r1: every look in the face slot rides the head frame too (lens glasses, the open frames, the monocle). On the rigid carry a face piece drifted 0 to ~36 mm off the eyes with the stride
+    /// (real-app recordings: both eyes bare under the shield lens, the eyes in front of the gold aviators' lenses; open frames sat small and sunk with the eyes hanging out of them). `FaceFollowGuardTests` fails when a face look is missing here.
     nonisolated(unsafe) static var stretchFollow: Set<WearLook> = [.hairBow, .catEars, .frogEars, .tophat, .headphones, .headphonesStudio, .heartBoppers, .laurelGold, .gogglesAviator, .visorTennis, .sweatband,
-                                                                   .sunglassesStar, .heartShades, .catEyeShades, .wayfarerBlack, .wayfarerTortoise, .aviatorsGold, .catPastel, .heartGloss, .pixelShades, .retroRound, .shieldShades]
+                                                                   .sunglassesStar, .heartShades, .catEyeShades, .wayfarerBlack, .wayfarerTortoise, .aviatorsGold, .catPastel, .heartGloss, .pixelShades, .retroRound, .shieldShades,
+                                                                   .glassesRound, .nerdGlasses, .monocleGold]
 
     static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }
