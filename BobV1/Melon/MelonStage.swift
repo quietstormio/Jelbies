@@ -2061,6 +2061,9 @@ final class MelonController: NSObject, MTKViewDelegate {
         }
     }
 
+    /// The phone's tilt / shake as the touch play gets them: nothing at all on a stage whose model has `phoneMotionOff` (the premium store).
+    static func motionInput(off: Bool, gx: Float, shk: Float) -> (gx: Float, shk: Float) { off ? (0, 0) : (gx, shk) }
+
     /// Once per frame, before the fixed steps: the touch play of focus mode (the pet finger's dent, his reactions, the haptics).
     private func touchTick(dt: Float, now: CFTimeInterval) {
         guard game, let brain = tBrain, brain.enabled else { return }
@@ -2094,11 +2097,15 @@ final class MelonController: NSObject, MTKViewDelegate {
             let t = Float(now - tdT0)
             gx = max(-1, min(1, 0.9 * sinf(t * 1.3))) * (t > 2 ? 1 : 0)
             shk = (t > 8 && t < 10.5 && Int(t * 4) % 2 == 0) ? 2.6 : 0
+        } else if model.phoneMotionOff {
+            DeviceMotionFeed.shared.setRunning(false)          // (the premium store's stages: the sensors are never switched on there)
+            gx = 0; shk = 0
         } else {
             let feed = DeviceMotionFeed.shared
             feed.setRunning(true)
             gx = feed.gravityX; shk = feed.shake
         }
+        (gx, shk) = Self.motionInput(off: model.phoneMotionOff, gx: gx, shk: shk)          // (also the scripted -TouchDemo tilt: the same input proves before and after)
         if gx != 0 || shk != 0 || play.isActive {
             play.motionFrame(dt: dt, now: now, gravityX: gx, shake: shk, sim: tSim, brain: brain, skinner: tSkinner)
         }

@@ -24,6 +24,8 @@ final class MelonModel {
     var cutout: Bool = false
     /// A cutout stage that still draws the worn shoes (the premium pack page: a feet piece must show on the pedestal).
     var shoesInCutout: Bool = false
+    /// The premium store's two stages: he is a model on a pedestal there, so the phone's tilt and shake never reach him (MelonStage.touchTick).
+    var phoneMotionOff: Bool = false
     /// A showcase stand-in (Start/ShowcaseStage.swift): the Jelbie starts at the close-up spot, always awake, noon light, no weather, and nothing of the real save is read or written.
     private(set) var preview: Bool = false
     /// Care actions of the game screen (feed / water / call); ticked by the stage controller.

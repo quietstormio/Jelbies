@@ -271,7 +271,7 @@ struct PremiumStoreView: View {
                 .shadow(color: Lux.gold.opacity(0.45), radius: 13 * u)
                 .frame(width: 240 * u, height: 50 * u).offset(x: X(75), y: Y(297))
             if model == nil { PackStagePlaceholder(calm: reduce).scaleEffect(u, anchor: .bottom).position(x: w / 2, y: feetY - 64 * u) }
-            ShowcaseStage(roster: [wearer], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.shoesInCutout = true; model = m; m.care.previewFaceCamera(); refreshDress(); captureView() })
+            ShowcaseStage(roster: [wearer], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.shoesInCutout = true; model = m; m.care.previewFaceCamera(); refreshDress(); captureView() }, phoneMotionOff: true)
                 .id("\(wearer)-\(route ?? "front")")
                 .frame(width: S, height: S)
                 .opacity(model == nil ? 0 : 1).animation(reduce ? nil : .easeInOut(duration: 0.3), value: model == nil)

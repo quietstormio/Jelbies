@@ -24,6 +24,8 @@ struct ShowcaseStage: View {
     var plantedWave = false
     /// The picker stands hidden under the opening story: the hello wave is held back (BlobBrain.holdWave) until AdoptionCenter plays it at the reveal.
     var holdGreeting = false
+    /// The premium store's stages: the model never reads the phone's tilt or shake (`MelonModel.phoneMotionOff`), set when the model is made, so it holds before the first focus frame.
+    var phoneMotionOff = false
     @State private var model: MelonModel?
     @State private var readyTask: Task<Void, Never>?
     @State private var readyFired = false
@@ -61,6 +63,7 @@ struct ShowcaseStage: View {
         m.care.plantedWave = plantedWave
         m.hideJellies = empty
         m.cutout = cutout
+        m.phoneMotionOff = phoneMotionOff
         model = m
         if focusFirst { startReady(m) }
     }
