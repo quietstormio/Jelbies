@@ -43,7 +43,7 @@ nonisolated enum Packs {
         Pack(slug: "hearts", title: "Heart Pack", line: "Sweet shades and a charm for your Jelmiko.",
              clothing: [.heartGloss, .heartBoppers, .heartBracelet, .catPastel], tricks: [.bow, .dizzySpin]),
         Pack(slug: "shades", title: "Shades Pack", line: "Shades and specs for every kind of day.",
-             clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .nerdGlasses], tricks: []),
+             clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset], tricks: []),
         Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker], tricks: []),
         Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.",

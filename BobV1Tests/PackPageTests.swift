@@ -18,9 +18,10 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(Packs.all.map(\.slug), ["capital", "hearts", "shades", "dapper", "chill", "showtime"])
         XCTAssertEqual(Packs.featured.slug, "capital")
         let all = Packs.all.flatMap(\.clothing)
-        XCTAssertEqual(all.count, 27)
+        XCTAssertEqual(all.count, 30)
         XCTAssertEqual(Set(all).count, all.count, "no piece is in two packs")
-        XCTAssertEqual(Set(all), WearLook.pack2Pilot.subtracting(Packs.excludedLooks), "every pilot piece except the excluded ones")
+        XCTAssertEqual(Set(all), WearLook.pack2Pilot.union(WearLook.pack3).subtracting(Packs.excludedLooks), "every pilot piece (and the round-3 pack pieces) except the excluded ones")
+        XCTAssertTrue(WearLook.pack3.isSubset(of: WearLook.unlisted), "round-3 pack pieces are never sold in the coin Shop")
         XCTAssertTrue(Set(all).isDisjoint(with: Packs.excludedLooks))
         XCTAssertEqual(Packs.allLooks, Set(all))
         for l in all { XCTAssertNil(StoreCatalog.item(wearing: l), "\(l) is not a coin item") }
@@ -33,7 +34,8 @@ final class PackPageTests: XCTestCase {
             XCTAssertEqual(PackText.count(p), "\(p.clothing.count) clothes", slug)
         }
         XCTAssertTrue(Packs.featured.hasTricks); XCTAssertTrue(Packs.pack(slug: "hearts")!.hasTricks)
-        XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 5)
+        XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 8)
+        XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.suffix(4), [.nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset])
         XCTAssertEqual(Packs.pack(slug: "shades")!.line, "Shades and specs for every kind of day.")
         XCTAssertEqual(Packs.pack(slug: "capital")!.clothing, [.snapbackDc, .mdCap, .vaCap, .watchSport])
         XCTAssertEqual(Packs.pack(slug: "capital")!.line, "Caps and a watch for a day in the city.")

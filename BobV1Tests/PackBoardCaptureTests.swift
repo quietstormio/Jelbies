@@ -15,7 +15,7 @@ final class PackBoardCaptureTests: XCTestCase {
         guard let dir = env["PACK_BOARD_DIR"] ?? env["TEST_RUNNER_PACK_BOARD_DIR"], !dir.isEmpty else { throw XCTSkip("capture runs only") }
         let name = env["PACK_BOARD_NAME"] ?? env["TEST_RUNNER_PACK_BOARD_NAME"] ?? "board"
         let looks = Packs.all.flatMap(\.clothing)
-        XCTAssertEqual(looks.count, 27)
+        XCTAssertEqual(looks.count, 30)
         var report = ""
         let cells = looks.map { l -> AnyView in
             let img = PackArt.image(l)
