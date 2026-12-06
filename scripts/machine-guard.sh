@@ -4,13 +4,13 @@
 # Machine guard (2026-12-06: another project's 42 simultaneous test processes froze this 96 GB Mac):
 #   free memory   `memory_pressure` last line, fail under MACHINE_GUARD_MIN_FREE percent (default 20)
 #   swap in use   `sysctl vm.swapusage`,      fail over  MACHINE_GUARD_MAX_SWAP_GB (default 24)
-#   build/test jobs on the WHOLE machine (ps comm = xctest, xcodebuild, swift-build, swift-test), fail over MACHINE_GUARD_MAX_JOBS (default 12)
+#   build/test jobs on the WHOLE machine (ps comm = xctest, xcodebuild, swift-build, swift-test), fail over MACHINE_GUARD_MAX_JOBS (default 30)
 #   --wait N   re-check every 30 s, up to N more times, before failing.   MACHINE_GUARD_OFF=1 skips the check (prints a note).
 # Never blocks work because of its own problem: missing / unparsable memory_pressure prints a warning and exits 0. Never kills anything.
 wait_n=0
 if [ "${1:-}" = "--wait" ]; then wait_n="${2:-0}"; case "$wait_n" in ''|*[!0-9]*) wait_n=0;; esac; fi
 if [ "${MACHINE_GUARD_OFF:-0}" = 1 ]; then echo "machine-guard: skipped (MACHINE_GUARD_OFF=1)"; exit 0; fi
-min_free="${MACHINE_GUARD_MIN_FREE:-20}"; max_swap="${MACHINE_GUARD_MAX_SWAP_GB:-24}"; max_jobs="${MACHINE_GUARD_MAX_JOBS:-12}"
+min_free="${MACHINE_GUARD_MIN_FREE:-20}"; max_swap="${MACHINE_GUARD_MAX_SWAP_GB:-24}"; max_jobs="${MACHINE_GUARD_MAX_JOBS:-30}"
 
 check() { # prints the line; returns 0 ok, 1 stop
   local free swap jobs line
