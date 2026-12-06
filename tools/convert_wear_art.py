@@ -21,6 +21,7 @@ TITLES = {  # store names (the art titles repeat across colourways)
     "cap_team_pink": "Pink team cap", "cap_team_sky": "Sky team cap",
     "sash_pink": "Pink racing sash", "sash_sky": "Sky racing sash", "bucket_hat": "Mint bucket hat", "bucket_hat_pink": "Pink bucket hat",
     "scarf_cosy": "Coral cosy scarf", "scarf_sky": "Sky cosy scarf", "wristbands_sky": "Sky wristbands",
+    "beanie_stars_navy": "Navy stars beanie", "beanie_stars_ice": "Ice stars beanie", "beanie_stars_forest": "Forest stars beanie", "beanie_stars_gold": "Gold stars beanie",
 }
 SHOE_OLD = [  # (case, store id, title, price, tags, paint style, batch); 2026-10-27 shoe sweep: Sun became sandals and Coral clogs (the raw case names stay for old saves)
     ("sneakerMint", "shoe-mint", "Mint sneakers", 30, ["sporty", "cute"], "sneaker_mint", 1),

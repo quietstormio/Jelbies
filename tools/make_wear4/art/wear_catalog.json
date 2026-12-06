@@ -2865,6 +2865,90 @@
     "beanie_stars_bars.json"
    ]
   },
+  "beanie_stars_navy": {
+   "title": "Navy stars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1924,
+   "verts": 1020,
+   "files": [
+    "beanie_stars_navy.obj",
+    "beanie_stars_navy.json"
+   ]
+  },
+  "beanie_stars_ice": {
+   "title": "Ice stars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1924,
+   "verts": 1020,
+   "files": [
+    "beanie_stars_ice.obj",
+    "beanie_stars_ice.json"
+   ]
+  },
+  "beanie_stars_forest": {
+   "title": "Forest stars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1924,
+   "verts": 1020,
+   "files": [
+    "beanie_stars_forest.obj",
+    "beanie_stars_forest.json"
+   ]
+  },
+  "beanie_stars_gold": {
+   "title": "Gold stars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1924,
+   "verts": 1020,
+   "files": [
+    "beanie_stars_gold.obj",
+    "beanie_stars_gold.json"
+   ]
+  },
   "bracelet_link": {
    "title": "Gold link bracelet",
    "slot": "hands",

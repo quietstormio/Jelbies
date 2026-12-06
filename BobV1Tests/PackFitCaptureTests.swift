@@ -709,6 +709,53 @@ final class PackFitCaptureTests: XCTestCase {
         try flush()
     }
 
+    /// design_beanie_colors_bob.png / design_beanie_colors_matcha.png: red stars and bars beanie + four colourways side by side, plus the numbers (vertex difference vs red at rest, AntennaFit.lift). PACKEXTRA_DIR.
+    func testExtraBeanieColors() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 500
+        let looks: [WearLook] = [.beanieStarsBars, .beanieStarsNavy, .beanieStarsIce, .beanieStarsForest, .beanieStarsGold]
+        func wornPos(_ st: Stage) -> [SIMD4<Float>] {
+            let sk = skin(st.rig)
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            return (f.opaque.vertices + f.translucent.vertices).map(\.pos)
+        }
+        // numbers
+        var ref: [SIMD4<Float>] = []
+        for l in looks {
+            let st = makeStage(0, [.head: l])
+            let pos = wornPos(st)
+            if l == .beanieStarsBars { ref = pos }
+            var worst: Float = 0
+            if pos.count == ref.count { for (a, b) in zip(pos, ref) { worst = max(worst, simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))) } } else { worst = .infinity }
+            print("PACKEXTRA colors \(l.rawValue): title \(l.title) worn vertices \(pos.count) (red \(ref.count)) worst position diff vs red \(worst) AntennaFit.lift \(AntennaFit.lift(worn: [l.art]))")
+        }
+        // Bob: front, three-quarter, back, whole room distance (rows), one column per colourway
+        var rows: [[UIImage]] = [[], [], [], []]
+        for l in looks {
+            let st = makeStage(0, [.head: l])
+            let tg = SIMD3<Float>(0, 1.1, 0)
+            let vs: [(Float, Float, Float)] = [(0, 4, 2.7), (0.52, 8, 2.7), (2.4, 28, 2.7)]
+            for (i, v) in vs.enumerated() { rows[i].append(label(try draw(st, View(yaw: v.0, dist: v.2, elev: v.1 * .pi / 180, target: tg), size: T), l.title)) }
+            rows[3].append(label(try draw(st, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), l.title))
+        }
+        try write(sheet(rows.flatMap { $0 }, cols: 5, header: "Stars and bars beanie colourways on Bob: front, three-quarter, back, whole Jelmiko at room distance (tiles \(T) px)"), "\(d)/design_beanie_colors_bob.png")
+        // Matcha (species 2): front, three-quarter, walking
+        let sp = Int(env("PACKEXTRA_SPECIES") ?? "") ?? 2
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.3, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 4.0
+        var mrows: [[UIImage]] = [[], [], []]
+        for l in looks {
+            let st = makeStage(sp, [.head: l])
+            print("PACKEXTRA colors matcha \(l.rawValue): species \(JellyRoster.species(st.id)) antennaBody \(st.rig.brain.antennaBody)")
+            let tg = SIMD3<Float>(0, ty, 0)
+            mrows[0].append(label(try draw(st, View(yaw: 0, dist: dist, elev: 4 * .pi / 180, target: tg), size: T), l.title))
+            mrows[1].append(label(try draw(st, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tg), size: T), l.title))
+            let sw = makeStage(sp, [.head: l]); reach(.walk, sw)
+            mrows[2].append(label(try draw(sw, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tg), size: T), "\(l.title): walking"))
+        }
+        try write(sheet(mrows.flatMap { $0 }, cols: 5, header: "Stars and bars beanie colourways on Matcha (species \(sp)): front, three-quarter, walking (tiles \(T) px)"), "\(d)/design_beanie_colors_matcha.png")
+    }
+
     /// calib.png: Bob (nerd glasses) from eight camera yaws at 45 degree steps, to find which yaw is the front and which show the missing wall.
     func testExtraCalib() throws {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }

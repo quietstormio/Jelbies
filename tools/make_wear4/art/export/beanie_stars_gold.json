@@ -1,0 +1,54 @@
+{
+ "id": "beanie_stars_gold",
+ "tris": 1924,
+ "verts": 1020,
+ "parts": [
+  {
+   "name": "beanie",
+   "tris": 1680,
+   "verts": 865
+  },
+  {
+   "name": "knit_stars",
+   "tris": 76,
+   "verts": 69
+  },
+  {
+   "name": "pom",
+   "tris": 168,
+   "verts": 86
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5991,
+  -0.3669,
+  -0.5538
+ ],
+ "bounds_local_max": [
+  0.5991,
+  0.254,
+  0.5084
+ ],
+ "size": [
+  1.1983,
+  0.6209,
+  1.0622
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 0,
+ "title": "Stars and bars beanie (gold)",
+ "batch": 6,
+ "fit_shift": 0,
+ "desc": "Black chunky-rib beanie, same shape and seat as the red Stars and bars beanie: thick gold fold-over cuff, a thin black stripe near the top and one near the bottom, three black five-point stars on the front of the cuff, and a round gold pom.",
+ "colourway": "beanie_stars_gold"
+}
