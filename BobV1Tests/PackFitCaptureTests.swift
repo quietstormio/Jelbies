@@ -609,6 +609,82 @@ final class PackFitCaptureTests: XCTestCase {
         }
     }
 
+    /// Per tick of a 150-tick walk: (smallest eye-surface-to-piece gap over both eyes in mm, number of eye vertices with no piece in front of them along their own face normal).
+    /// Also leaves the stage stepped `stopAt + 1` times when stopAt is given (so a picture can be drawn at that exact tick).
+    func eyeGapSeries(_ st: Stage, ticks: Int = 150, stopAt: Int? = nil) -> [(gap: Float, exposed: Int)] {
+        let sets = eyeVertexSets()
+        var out: [(gap: Float, exposed: Int)] = []
+        for tick in 0..<ticks {
+            step(st)
+            let sk = skin(st.rig)
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            var tris: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = []
+            for mesh in [f.opaque, f.translucent] {
+                var k = 0
+                while k + 2 < mesh.indices.count {
+                    let a = mesh.vertices[Int(mesh.indices[k])].pos, b = mesh.vertices[Int(mesh.indices[k + 1])].pos, c = mesh.vertices[Int(mesh.indices[k + 2])].pos
+                    tris.append((SIMD3(a.x, a.y, a.z), SIMD3(b.x, b.y, b.z), SIMD3(c.x, c.y, c.z))); k += 3
+                }
+            }
+            func hit(_ o: SIMD3<Float>, _ dir: SIMD3<Float>) -> Float? {
+                var best: Float? = nil
+                for (a, b, c) in tris {
+                    let e1 = b - a, e2 = c - a, pv = simd_cross(dir, e2), det = simd_dot(e1, pv)
+                    if abs(det) < 1e-9 { continue }
+                    let inv = 1 / det, tv = o - a, u = simd_dot(tv, pv) * inv
+                    if u < 0 || u > 1 { continue }
+                    let qv = simd_cross(tv, e1), v = simd_dot(dir, qv) * inv
+                    if v < 0 || u + v > 1 { continue }
+                    let t = simd_dot(e2, qv) * inv
+                    if t > 0, best == nil || t < best! { best = t }
+                }
+                return best
+            }
+            var gap = Float.infinity, exposed = 0
+            for e in 0..<2 {
+                var ne = SIMD3<Float>(0, 0, 0)
+                for i in sets[e] { ne += SIMD3(sk[6 * i + 3], sk[6 * i + 4], sk[6 * i + 5]) }
+                ne = simd_normalize(ne)
+                for i in sets[e] {
+                    if let t = hit(SIMD3(sk[6 * i], sk[6 * i + 1], sk[6 * i + 2]), ne) { gap = min(gap, t) } else { exposed += 1 }
+                }
+            }
+            out.append((gap * 1000, exposed))
+            if let z = stopAt, tick == z { break }
+        }
+        return out
+    }
+
+    /// PACKEXTRA_DIR, PACKEXTRA_LOOKS, PACKEXTRA_SPECIES (default 0). Prints per look: min gap (mm) and its tick, max exposed eye vertices and its tick, number of frames with any exposed vertex.
+    /// With PACKEXTRA_RENDER=1 and a look that has exposed vertices or a gap under 3 mm: eyecheck_<look>.png = the worst tick (front, three-quarter) over the same two views at rest.
+    func testExtraEyeCheck() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let named = (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",").compactMap { n in WearGenerated.rows.map(\.look).first { $0.rawValue == String(n) } }
+        let sp = Int(env("PACKEXTRA_SPECIES") ?? "") ?? 0
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 900
+        let render = env("PACKEXTRA_RENDER") == "1"
+        for l in named {
+            let st = makeStage(sp, [l.slot: l]); reach(.walk, st)
+            let ser = eyeGapSeries(st)
+            let mg = ser.enumerated().min { $0.element.gap < $1.element.gap }!
+            let mx = ser.enumerated().max { $0.element.exposed < $1.element.exposed }!
+            let frames = ser.filter { $0.exposed > 0 }.count
+            print("PACKEXTRA eyecheck species \(sp) \(l.rawValue): min gap \(mg.element.gap) mm at tick \(mg.offset); max exposed \(mx.element.exposed) at tick \(mx.offset); frames with exposed \(frames)/150")
+            guard render, mx.element.exposed > 0 || mg.element.gap < 3 else { continue }
+            let worst = mx.element.exposed > 0 ? mx.offset : mg.offset
+            let stw = makeStage(sp, [l.slot: l]); reach(.walk, stw)
+            _ = eyeGapSeries(stw, stopAt: worst)
+            let str = makeStage(sp, [l.slot: l])
+            let d0 = faceYaw(str)
+            func fv(_ yaw: Float) -> View { View(yaw: d0 + yaw, dist: 2.7, elev: 3 * .pi / 180, target: SIMD3<Float>(0, 0.88, 0)) }
+            let w = "walk tick \(worst), gap \(String(format: "%.1f", ser[worst].gap)) mm, exposed \(ser[worst].exposed)"
+            let tiles = [label(try draw(stw, fv(0), size: T), "\(l.title): front, \(w)"), label(try draw(stw, fv(0.52), size: T), "\(l.title): three-quarter, \(w)"),
+                         label(try draw(str, fv(0), size: T), "\(l.title): front, at rest"), label(try draw(str, fv(0.52), size: T), "\(l.title): three-quarter, at rest")]
+            try write(sheet(tiles, cols: 2, header: "\(l.title) on \(JellyRoster.baseNames[sp]): the worst walk tick against rest, tiles \(T) px"), "\(d)/eyecheck_\(l.rawValue).png")
+        }
+    }
+
     /// bob_<look>.png: the standing views, then walk / hop / sit / asleep (and look / stretch for the head piece). PACKEXTRA_DIR, PACKEXTRA_TILE (default 800).
     func testExtraBob() throws {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
