@@ -120,6 +120,8 @@ final class RacePullTests: XCTestCase {
     }
 
     static let allCourses: [RaceCourse] = CourseTier.allCases.map { RaceCourse.course($0) }
+    /// The five courses the shared dials were calibrated over (the Whirlpool, the sixth, is tuned by its own rival floor only and never enters those calibrations).
+    static let fiveCourses: [RaceCourse] = CourseTier.allCases.filter { $0 != .whirlpool }.map { RaceCourse.course($0) }
 
     // MARK: - A. the shot
 
@@ -368,7 +370,7 @@ final class RacePullTests: XCTestCase {
     // MARK: - G. bars
 
     func testPerfectClearsEveryBarAndAWeakPlayerHitsMany() {
-        for tier in [CourseTier.splash, .wave, .tsunami] {
+        for tier in [CourseTier.splash, .wave, .tsunami, .whirlpool] {
             let c = RaceCourse.course(tier)
             var weakHits = 0, weakBars = 0, weakSeen = 0
             for seed in UInt64(1)...50 {
@@ -445,7 +447,7 @@ final class RacePullTests: XCTestCase {
     /// The rivals' mean finish time, pull race / taps race, with the committed numbers. The pull race is faster than the taps race BY DESIGN (a pull player is faster
     /// than a tapper, so the rivals are set by what a relaxed player gets, with the mirror on); measured with the mirror off (the rivals at their own skill and rhythm).
     /// A guard against an accidental change.
-    static let rivalPaceVsTaps: [CourseTier: Float] = [.puddle: 0.952, .ripple: 0.944, .splash: 0.926, .wave: 0.910, .tsunami: 0.889]
+    static let rivalPaceVsTaps: [CourseTier: Float] = [.puddle: 0.952, .ripple: 0.944, .splash: 0.926, .wave: 0.910, .tsunami: 0.889, .whirlpool: 0.874]
 
     func testRivalPaceGuard() {
         var own = RacePullTuning(); own.mirror = false          // (the rivals at their own skill and rhythm)
@@ -495,6 +497,8 @@ final class RacePullTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(win[.ripple]!, win[.splash]!, "the slope is not monotone: Ripple \(win[.ripple]!) < Splash \(win[.splash]!)")
         XCTAssertGreaterThanOrEqual(win[.splash]!, win[.wave]!, "the slope is not monotone: Splash \(win[.splash]!) < Wave \(win[.wave]!)")
         XCTAssertGreaterThanOrEqual(win[.wave]!, win[.tsunami]!, "the slope is not monotone: Wave \(win[.wave]!) < Tsunami \(win[.tsunami]!)")
+        XCTAssertGreaterThanOrEqual(win[.tsunami]!, win[.whirlpool]!, "the slope is not monotone: Tsunami \(win[.tsunami]!) < Whirlpool \(win[.whirlpool]!)")
+        XCTAssertLessThanOrEqual(win[.whirlpool]!, 100, "Whirlpool win \(win[.whirlpool]!)/200 above 50 %")
     }
 
     /// Training a Jelbie still matters on the upper courses. On the Ripple and the Splash the rivals are drawn around the player's own stats (LocalRivalSource: player +- spread,
@@ -506,7 +510,7 @@ final class RacePullTests: XCTestCase {
             let nw = Double(n.wins) / 2, hw = Double(h.wins) / 2
             print("[pullcal] training \(c.tier): relaxed new \(nw) % half \(hw) % (gain \(hw - nw) points) | steady new \(Double(sn.wins) / 2) % half \(Double(sh.wins) / 2) %")
             switch c.tier {
-            case .wave, .tsunami: XCTAssertGreaterThanOrEqual(hw, nw + 15, "\(c.tier): half-trained \(hw) % vs new \(nw) %")
+            case .wave, .tsunami, .whirlpool: XCTAssertGreaterThanOrEqual(hw, nw + 15, "\(c.tier): half-trained \(hw) % vs new \(nw) %")
             default: XCTAssertGreaterThanOrEqual(hw, nw - 12, "\(c.tier): half-trained \(hw) % vs new \(nw) %")
             }
         }
@@ -652,7 +656,7 @@ final class RacePullTests: XCTestCase {
     /// A sharp player meets the full pack: with a perfect player the mirror changes the rivals' mean finish time by at most 3 %, and never makes them faster.
     func testASharpPlayerMeetsTheFullPack() {
         var off = RacePullTuning(); off.mirror = false
-        for tier in [CourseTier.ripple, .splash, .wave, .tsunami] {
+        for tier in [CourseTier.ripple, .splash, .wave, .tsunami, .whirlpool] {
             let c = RaceCourse.course(tier)
             // (A perfect player ends the race before most rivals finish, so a rival who has not finished counts with the time his average pace so far gives:
             // clock x length / distance. A mean over the finishers alone would drop the slow ones and look faster than it is.)
@@ -708,7 +712,7 @@ final class RacePullTests: XCTestCase {
         }
     }
 
-    /// Stage A2's rivals, pinned: every racer's finish time (-1 = none) and the number of `.hop` events, seeds 1...4 x five courses x afk / steady, with the A2 numbers.
+    /// Stage A2's rivals, pinned: every racer's finish time (-1 = none) and the number of `.hop` events, seeds 1...4 x six courses (the Whirlpool rows were added with the course; the five before are untouched) x afk / steady, with the A2 numbers.
     /// (Later stages add a mirror; with `mirror = false` these must not move.) `PULLGOLDEN=1` prints the table instead of asserting.
     static let a2Golden: [String: (times: [Float], hops: Int)] = [
         "puddle-afk-1": ([-1.0000, 16.8496, 22.2068], 72),
@@ -751,6 +755,14 @@ final class RacePullTests: XCTestCase {
         "tsunami-steady-2": ([65.3488, 59.5926, 55.3436], 312),
         "tsunami-steady-3": ([62.8496, 53.8757, 59.0446], 307),
         "tsunami-steady-4": ([58.1155, 54.2375, 58.7765], 303),
+        "whirlpool-afk-1": ([-1.0000, 66.3249, 60.7681], 221),
+        "whirlpool-afk-2": ([-1.0000, 63.6831, 64.5197], 223),
+        "whirlpool-afk-3": ([-1.0000, 64.1499, 62.6615], 220),
+        "whirlpool-afk-4": ([-1.0000, 64.2767, 63.9884], 224),
+        "whirlpool-steady-1": ([65.3260, -1.0000, 60.7681], 341),
+        "whirlpool-steady-2": ([71.1461, 63.6831, 64.5197], 350),
+        "whirlpool-steady-3": ([69.7803, 64.1499, 62.6615], 343),
+        "whirlpool-steady-4": ([67.8359, 64.2767, 63.9884], 349),
     ]
 
     func testMirrorOffIsStageA2() {
@@ -831,7 +843,7 @@ final class RacePullTests: XCTestCase {
     // MARK: - O. the assists
 
     func testAutoHopAndAutoJump() {
-        for c in [RaceCourse.splash, .wave, .tsunami] {
+        for c in [RaceCourse.splash, .wave, .tsunami, .whirlpool] {
             for seed in UInt64(1)...10 {
                 let a = Self.pullRun(seed: seed, bot: .afk, course: c, autoHop: true)
                 XCTAssertTrue(a.sim.player.finished, "\(c.tier) seed \(seed): the auto player finishes with no release")
@@ -856,6 +868,27 @@ final class RacePullTests: XCTestCase {
             if let p = r.place, r.sim.playerFinished { if p == 1 { wins += 1 }; if p <= 2 { top2 += 1 } }
         }
         return (wins, top2, n)
+    }
+
+    /// The Whirlpool's balance table (course6; floor 0.86 / 0.78 kept, measured: Wave 71 / 196 / 200 / 168, Tsunami 6 / 187 / 200 / 130, Whirlpool 0 / 143 / 200 / 73 for relaxed-new / relaxed-half / relaxed-full / steady-new): wins out of 200 for relaxed / steady x new / half-trained / fully trained, on the Wave, the Tsunami and the Whirlpool.
+    func testWhirlpoolBalanceTable() {
+        var w: [CourseTier: [String: Int]] = [:]
+        for tier in [CourseTier.wave, .tsunami, .whirlpool] {
+            let c = RaceCourse.course(tier)
+            var row: [String: Int] = [:]
+            for (kind, kn) in [(PullBot.Kind.relaxed, "relaxed"), (.steady, "steady")] {
+                for (stats, sn) in [(Self.newJelbie, "new"), (Self.halfTrained, "half"), (Self.fullTrained, "full")] {
+                    row["\(kn)-\(sn)"] = Self.board(kind, stats, c, RacePullTuning()).wins
+                }
+            }
+            w[tier] = row
+            print("[course6] \(tier) wins/200: " + ["relaxed-new", "relaxed-half", "relaxed-full", "steady-new", "steady-half", "steady-full"].map { "\($0) \(row[$0]!)" }.joined(separator: " | "))
+        }
+        let t = w[.tsunami]!, x = w[.whirlpool]!
+        XCTAssertLessThanOrEqual(x["relaxed-new"]!, t["relaxed-new"]!, "Whirlpool relaxed + new must not win more than the Tsunami")
+        XCTAssertGreaterThanOrEqual(x["relaxed-half"]! - x["relaxed-new"]!, 30, "half-trained beats new by at least 15 points (30 of 200)")
+        XCTAssertLessThanOrEqual(x["relaxed-half"]!, t["relaxed-half"]!, "a notch harder than the Tsunami for a half-trained player too"); XCTAssertLessThanOrEqual(x["steady-new"]!, t["steady-new"]!, "and for a steady new one")
+        XCTAssertGreaterThanOrEqual(x["steady-full"]!, 100, "a fully trained Jelmiko with the steady bot wins at least half the time")
     }
 
     func testCalibrationSweep() throws {
@@ -944,14 +977,14 @@ final class RacePullTests: XCTestCase {
         var tripFoundAll = true
         func tripPass() -> Float {
             var tripChosen = committed.tripScale
-            let sumT = tapsTrips.values.reduce(0, +)
+            let sumT = Self.fiveCourses.reduce(0.0) { $0 + tapsTrips[$1.tier]! }          // (over the five courses: the Whirlpool is not in the calibration)
             var prevTrips: (Float, Double)?
             var tripFound = false
             for k in 0...14 {
                 let ts = 1.0 + 0.5 * Float(k)
                 tune.tripScale = ts
                 var line = "[pullcal] tripScale \(ts):", sumP = 0.0
-                for c in Self.allCourses { let r = pullRivals(tune, c).trips; sumP += r; line += " \(c.tier) \(r)/\(tapsTrips[c.tier]!)" }
+                for c in Self.fiveCourses { let r = pullRivals(tune, c).trips; sumP += r; line += " \(c.tier) \(r)/\(tapsTrips[c.tier]!)" }
                 line += " | total pull \(sumP) vs taps \(sumT)"
                 print(line)
                 if !tripFound, let p = prevTrips, (p.1 - sumT) * (sumP - sumT) <= 0, p.1 != sumP {
@@ -962,7 +995,7 @@ final class RacePullTests: XCTestCase {
             if !tripFound { print("[pullcal] tripScale: NO MATCH in 1.0 ... 8.0 (committed value kept)"); tripFoundAll = false }
             tune.tripScale = tripChosen
             print("[pullcal] tripScale chosen = \(tripChosen)")
-            for c in Self.allCourses { let r = pullRivals(tune, c); print("[pullcal]   at \(tripChosen): \(c.tier) trips pull \(r.trips) vs taps \(tapsTrips[c.tier]!)") }
+            for c in Self.fiveCourses { let r = pullRivals(tune, c); print("[pullcal]   at \(tripChosen): \(c.tier) trips pull \(r.trips) vs taps \(tapsTrips[c.tier]!)") }
             return tripChosen
         }
         let tripChosen = tripPass()

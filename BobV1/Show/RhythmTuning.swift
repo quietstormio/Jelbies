@@ -25,10 +25,10 @@ nonisolated enum DanceID: String, CaseIterable, Codable, Sendable {
 
 /// The course the Jelly races on (Race/RaceCourse.swift has the shapes). 
 nonisolated enum CourseTier: String, CaseIterable, Codable, Sendable {
-    case puddle, ripple, splash, wave, tsunami
-    var title: String { switch self { case .puddle: return "Puddle"; case .ripple: return "Ripple"; case .splash: return "Splash"; case .wave: return "Wave"; case .tsunami: return "Tsunami" } }
+    case puddle, ripple, splash, wave, tsunami, whirlpool
+    var title: String { switch self { case .puddle: return "Puddle"; case .ripple: return "Ripple"; case .splash: return "Splash"; case .wave: return "Wave"; case .tsunami: return "Tsunami"; case .whirlpool: return "Whirlpool" } }
     /// The class a racer is in on this course.
-    var className: String { switch self { case .puddle: return "Starter"; case .ripple: return "Rookie"; case .splash: return "Pro"; case .wave: return "Champion"; case .tsunami: return "Legend" } }
+    var className: String { switch self { case .puddle: return "Starter"; case .ripple: return "Rookie"; case .splash: return "Pro"; case .wave: return "Champion"; case .tsunami: return "Legend"; case .whirlpool: return "Mythic" } }
     /// What the course is like, for the Track panel.
     var blurb: String { RaceHelp.blurb(self) }
     var index: Int { CourseTier.allCases.firstIndex(of: self) ?? 0 }

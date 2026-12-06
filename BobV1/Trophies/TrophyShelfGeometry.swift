@@ -4,7 +4,7 @@
 //  It is a RoomProp (Room/RoomProps.swift), so it rides the room's static cache and is rebuilt only when a trophy is earned. Nothing is drawn until the
 //  first ribbon or cup exists, so a new player's wall is as it was.
 //
-//    lower plank   one cup per course tier (Puddle ... Tsunami), gold / silver / bronze for the best place any Jelbie took there
+//    lower plank   one cup per course tier (Puddle ... Whirlpool), gold / silver / bronze for the best place any Jelbie took there
 //    upper plank   the contest rosette (best Show placing), then the 5, 10 and 25 win trophies and the Champion cup
 //
 //  Placement: the widest gap between two windows of the current room that is at least 1.0 wide (home: between the middle and right windows). A room with

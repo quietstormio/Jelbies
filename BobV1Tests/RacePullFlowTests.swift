@@ -117,7 +117,7 @@ final class RacePullFlowTests: XCTestCase {
     // MARK: 1
 
     func testAPullRaceRunsToTheResultsOnEveryCourse() {
-        let seeds: [CourseTier: UInt64] = [.puddle: 3, .ripple: 5, .splash: 7, .wave: 9, .tsunami: 11]
+        let seeds: [CourseTier: UInt64] = [.puddle: 3, .ripple: 5, .splash: 7, .wave: 9, .tsunami: 11, .whirlpool: 13]
         for tier in CourseTier.allCases {
             let r = PullRace(tier: tier, seed: seeds[tier]!)
             XCTAssertTrue(r.runToResults(), "\(tier): results reached")
@@ -344,6 +344,7 @@ final class RacePullFlowTests: XCTestCase {
         feetRace("puddle", tier: .puddle, seed: 3)
         feetRace("splash (bars)", tier: .splash, seed: 7)
         feetRace("tsunami (the highest momentum)", tier: .tsunami, seed: 11)
+        feetRace("whirlpool (the loop, x-straight bars, the diagonal joiners)", tier: .whirlpool, seed: 13)
     }
 
     /// The jiggle level is a player setting: the feet stay attached at the lowest and the highest level too (each log line has the course and the level).
@@ -352,6 +353,7 @@ final class RacePullFlowTests: XCTestCase {
             feetRace("puddle level \(level)", tier: .puddle, seed: 3, level: level)
             feetRace("splash level \(level)", tier: .splash, seed: 7, level: level)
             feetRace("tsunami level \(level)", tier: .tsunami, seed: 11, level: level)
+            feetRace("whirlpool level \(level)", tier: .whirlpool, seed: 13, level: level)
         }
     }
 
@@ -360,6 +362,7 @@ final class RacePullFlowTests: XCTestCase {
         feetRace("puddle level 1", tier: .puddle, seed: 3, level: 1)
         feetRace("splash level 1", tier: .splash, seed: 7, level: 1)
         feetRace("tsunami level 1", tier: .tsunami, seed: 11, level: 1)
+        feetRace("whirlpool level 1", tier: .whirlpool, seed: 13, level: 1)
     }
 
     /// B1b 2.1: the skin's frame disagreement per phase on every course (the numbers for the Main session). Prints only.

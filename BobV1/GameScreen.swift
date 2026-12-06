@@ -1113,7 +1113,7 @@ struct GameScreen: View {
                 if !free { care.feedSnack(f, jelly: who) } else if sip { care.drink(f, jelly: who) } else { care.feed(f, jelly: who) }
             }
         }
-        // capture aid: -LobbyTier sandcastle|shore|reef|tidal and -LobbyCourse puddle|ripple|splash|wave|tsunami pick that court / course (locked or not) to see its blurb
+        // capture aid: -LobbyTier sandcastle|shore|reef|tidal and -LobbyCourse puddle|ripple|splash|wave|tsunami|whirlpool pick that court / course (locked or not) to see its blurb
         if let t = d.string(forKey: "LobbyTier").flatMap(VolleyTier.init(rawValue:)) { care.volley.book.chosen = t }
         if let t = d.string(forKey: "LobbyCourse").flatMap(CourseTier.init(rawValue:)) { care.race.courseTier = t }
         // capture aid: -LobbySeed reset|wins|blocked|dress (any of them, e.g. "reset wins"): wins on Puddle and Ripple for the first Jelbie (Ripple picked), and a meal out so the lobbies show their blocker line

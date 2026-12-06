@@ -97,15 +97,23 @@ struct CourseArt: View {
         case .splash: return "M40 10 C 96 16, 18 34, 66 42 S 92 60, 52 64"
         case .wave: return "M26 11 L88 13 C 102 14, 102 27, 88 28 L 32 31 C 16 32, 16 46, 32 47 L 86 49 C 100 50, 98 63, 84 64"
         case .tsunami: return "M24 10 L92 12 C104 13 104 22 92 23 L30 25 C18 26 18 35 30 36 L90 38 C102 39 102 48 90 49 L32 51 C20 52 22 63 36 64"
+        // the real centreline (start at the top, finish at the bottom; the loop bulges right, its two passes meet at the narrow neck), the x stretched 3 : 1.84 to fill the box, then smoothed by hand
+        case .whirlpool: return "M32 10 L32 18 C32 25 38 25 44 24.5 C52 24 56 18.6 66 18.6 L74 18.6 C84 18.6 87 23 87 30 L87 36 C87 43 82 46 74 46.2 L68 46.2 C58 46 56 40 44 40.2 C36 40.5 32 43 32 50 L32 64"
         }
     }
+    /// Bar marks: (x, y), drawn across the track (a horizontal mark on a vertical stretch).
     private var hurdles: [(CGFloat, CGFloat)] {
         switch tier {
         case .splash: return [(46, 22), (66, 42), (74, 56)]
         case .wave: return [(58, 12), (58, 30), (58, 48)]
         case .tsunami: return [(60, 11), (60, 24), (60, 37)]
-        default: return []
+        case .whirlpool: return [(32, 12.8), (32, 16.2), (87, 29.1), (87, 32.4), (87, 35.7), (32, 57.4), (32, 59.8), (32, 62.2)]
+        case .puddle, .ripple: return []          // (no default: a new course must say what it draws; a missing case once drew no bars silently)
         }
+    }
+    /// The bars on a stretch that runs sideways: drawn upright (across the track), (x, y).
+    private var sideBars: [(CGFloat, CGFloat)] {
+        tier == .whirlpool ? [(67, 18.6), (71.2, 18.6), (71.2, 46.2), (67, 46.2)] : []
     }
     var body: some View {
         Canvas { ctx, size in
@@ -118,6 +126,9 @@ struct CourseArt: View {
             c.stroke(path, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round, dash: [3, 3]))
             for (x, y) in hurdles {
                 c.fill(Path(roundedRect: CGRect(x: x - 5, y: y - 1.2, width: 10, height: 2.4), cornerRadius: 1), with: .color(hexColor(0x6B5749)))
+            }
+            for (x, y) in sideBars {
+                c.fill(Path(roundedRect: CGRect(x: x - 1.2, y: y - 5, width: 2.4, height: 10), cornerRadius: 1), with: .color(hexColor(0x6B5749)))
             }
             // start dot at the first point, flag at the last
             let first = SVG.path(String(d.prefix(while: { $0 != "L" && $0 != "C" }))).currentPoint ?? .zero

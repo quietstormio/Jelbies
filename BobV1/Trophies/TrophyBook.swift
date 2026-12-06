@@ -2,7 +2,7 @@
 //  TrophyBook.swift
 //  What each Jelbie has won on the Circuit and at the Show, kept per CHARACTER (the same id the Show's cups use):
 //
-//    RIBBONS   one per race placing 1st / 2nd / 3rd, counted per course tier (Puddle ... Tsunami). A ribbon is NEW (the results card says "New ribbon!")
+//    RIBBONS   one per race placing 1st / 2nd / 3rd, counted per course tier (Puddle ... Whirlpool). A ribbon is NEW (the results card says "New ribbon!")
 //              the first time that place is won on that tier. The Show keeps its own cups (gold / silver / bronze per rank, Show/ShowProgress.swift): those are
 //              the contest ribbons, shown beside these on the Trophies sheet and on the wall shelf; nothing about the Show is stored twice.
 //    TROPHIES  milestones of RACE wins (1st places) over all tiers: the first win on each tier, then 5, 10 and 25 wins, and "Champion" for a win on every tier.

@@ -10,6 +10,7 @@ final class PrizeRaiseTests: XCTestCase {
     func testKnownPrizes() {
         XCTAssertEqual(RaceTuning.drops(place: 1, tier: .puddle), 305)       // was 265
         XCTAssertEqual(RaceTuning.drops(place: 3, tier: .tsunami), 270)      // was 235
+        XCTAssertEqual([1, 2, 3].map { RaceTuning.drops(place: $0, tier: .whirlpool) }, [1100, 610, 330])      // the sixth course (a chosen table, not 15% of an old one)
         XCTAssertEqual(ShowRank.puddle.drops(place: 1), 605)                 // was 525
         XCTAssertEqual(ShowRank.ocean.drops(place: 2), 760)                  // was 660
         XCTAssertEqual(VolleyTuning.drops(win: true, tier: VolleyTier.allCases[0]), 305)    // was 265

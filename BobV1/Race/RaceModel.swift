@@ -80,7 +80,7 @@ nonisolated enum RaceTuning {
     // MARK: payout
     /// Drops by place (1-based) on the Puddle. Races pay the most: 1st 305, 2nd 165, 3rd 90 (care pays 1 at a time).
     static func drops(place: Int) -> Int { drops(place: place, tier: .puddle) }
-    /// Drops by place and course: Puddle 305 / 165 / 90, Ripple 425 / 230 / 120, Splash 605 / 335 / 185, Wave 725 / 395 / 220, Tsunami 910 / 505 / 270.
+    /// Drops by place and course: Puddle 305 / 165 / 90, Ripple 425 / 230 / 120, Splash 605 / 335 / 185, Wave 725 / 395 / 220, Tsunami 910 / 505 / 270, Whirlpool 1,100 / 610 / 330.
     static func drops(place: Int, tier: CourseTier) -> Int {
         let table: [Int]
         switch tier {
@@ -89,6 +89,7 @@ nonisolated enum RaceTuning {
         case .splash: table = [605, 335, 185]
         case .wave: table = [725, 395, 220]
         case .tsunami: table = [910, 505, 270]
+        case .whirlpool: table = [1100, 610, 330]
         }
         return table[min(max(place, 1), 3) - 1]
     }
@@ -142,6 +143,7 @@ nonisolated struct LocalRivalSource: RivalSource {
         case .splash: return RacerStats(waddle: 0.60, focus: 0.55)
         case .wave: return RacerStats(waddle: 0.72, focus: 0.65)
         case .tsunami: return RacerStats(waddle: 0.80, focus: 0.72)
+        case .whirlpool: return RacerStats(waddle: 0.86, focus: 0.78)
         }
     }
 

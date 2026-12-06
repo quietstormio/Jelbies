@@ -31,6 +31,11 @@ final class RaceProgressPerRunnerTests: XCTestCase {
         XCTAssertTrue(p.unlocked(.tsunami, runner: 1, trophies: b))
         XCTAssertTrue(p.unlocked(.ripple, runner: 2, trophies: b)); XCTAssertFalse(p.unlocked(.splash, runner: 2, trophies: b))
         XCTAssertTrue(p.unlocked(.puddle, runner: 3, trophies: b)); XCTAssertFalse(p.unlocked(.ripple, runner: 3, trophies: b))
+        // the Whirlpool opens with his own win on the Tsunami, and with nothing else
+        win(b, 4, [.puddle, .ripple, .splash, .wave])
+        XCTAssertFalse(p.unlocked(.whirlpool, runner: 4, trophies: b), "four wins are not enough")
+        win(b, 4, [.tsunami])
+        XCTAssertTrue(p.unlocked(.whirlpool, runner: 4, trophies: b), "his own win on the Tsunami opens the Whirlpool")
     }
 
     func testAPickTheNewRunnerHasNotOpenedFallsBackToHisHighestOpenCourse() {

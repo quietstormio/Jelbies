@@ -1,6 +1,6 @@
 //
 //  Hurdles.swift
-//  The low jelly-bar hurdles of the advanced courses (Splash 3, Wave 6, Tsunami 10), their rules and their look.
+//  The low jelly-bar hurdles of the advanced courses (Splash 3, Wave 6, Tsunami 10, Whirlpool 12), their rules and their look.
 //
 //    HurdleTuning   the jump: the existing hop (BlobBrain.startHop via BlobBrain+Race raceJump) made a little higher and longer, and how it is judged.
 //    Hurdles        where they stand: arc lengths on the straights of a course (never in a bend), laid out by segment index and offset.
