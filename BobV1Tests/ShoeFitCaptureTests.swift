@@ -436,4 +436,88 @@ final class ShoeFitCaptureTests: XCTestCase {
         }
         print("SHOEFIT BA DONE")
     }
+
+    // MARK: spin moves, drawn vs boot (review pass)
+
+    /// SHOEFIT_SPIN=1: for each spin move a strip with three rows (drawn / boot as shipped / boot with the tuck shrinking about the DRAWN foot's centre and hip), same frames, same camera.
+    func testSpinBootStrips() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_SPIN") != nil else { throw XCTSkip("SHOEFIT_SPIN not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot, savedPivot = GameCare.shoeTuckPivotDrawn
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCare.shoeTuckPivotDrawn = savedPivot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let look = WearLook.glitterShoes
+        let (w, h) = (400, 400)
+        let windows: [(move: String, tag: String, start: Int?, spacing: Int)] = [("flip", "onset", nil, 1), ("flip", "landing", 34, 2), ("cork", "onset", nil, 1), ("faceplant", "onset", nil, 1), ("faceplant", "lying", 40, 7)]
+        let configs: [(String, Bool, Bool)] = [("drawn", false, false), ("boot (shipped)", true, false), ("boot, tuck about the drawn centre", true, true)]
+        for win in windows {
+            GameCare.shoeTuckMode = .eased; BlobBrain.shoeFootBoot = false
+            let t0 = firstTuckStep(move: win.move, maxSteps: 60 * 4) ?? 12
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for (label, boot, pivot) in configs {
+                BlobBrain.shoeFootBoot = boot; GameCare.shoeTuckPivotDrawn = pivot
+                let (lab, r) = makeRig(move: win.move)
+                Self.keep.append(lab)
+                let (ren, target) = try renderer(r, w: w, h: h)
+                let start = win.start ?? max(0, t0 - 2)
+                var ts: [(UIImage, String)] = []
+                var st = 0
+                while ts.count < 8 && st < 60 * 6 {
+                    lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                    st += 1
+                    guard ((st - 1 - start) % win.spacing + win.spacing) % win.spacing == 0 else { continue }
+                    let c = camera("side", r: r, w: w, h: h)
+                    let px = frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: c, w: w, h: h)
+                    guard st - 1 >= start else { continue }
+                    if let im = Self.image(px, w: w, h: h) { ts.append((im, "s\(st - 1)")) }
+                }
+                rows.append((label, ts))
+            }
+            Self.sheet(rows: rows, tile: 200, to: "\(dir)/spin_\(win.move)_\(win.tag)_drawn_boot_centre.png")
+        }
+        print("SHOEFIT SPIN DONE")
+    }
+
+    // MARK: open shoes, drawn vs boot, same camera (review pass)
+
+    func testOpenShoesDrawnVsBoot() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_OPEN") != nil else { throw XCTSkip("SHOEFIT_OPEN not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let opens: [WearLook] = [.sneakerSun, .balletPink, .clogsComfy]
+        func ticks(_ lab: SocialTests.Lab, _ r: MotionRig, _ n: Int) { for _ in 0..<n { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) } }
+        var rows: [(label: String, tiles: [(UIImage, String)])] = []
+        for (camName, (w, h)) in [("close", (420, 420)), ("room camera", (360, 780))] {
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                var tiles: [(UIImage, String)] = []
+                for l in opens {
+                    let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    ticks(lab, r, 45); r.render()
+                    let b = ShoeFitMeasureTests.drawnBeans(r)!
+                    let c = b[0].reduce(SIMD3<Float>.zero, +) / Float(b[0].count), (_, fwd) = facing(r)
+                    let cam: CameraState
+                    if camName == "close" { let q = simd_normalize(SIMD3(fwd.x * 0.7 + fwd.z * 0.7, 0, fwd.z * 0.7 - fwd.x * 0.7)); cam = WearSweepR1Tests.lookCamera(target: c, dir: q, dist: 0.6, aspect: 1, lift: 0.55) }
+                    else { cam = GameCamera.camera(aspect: Float(w) / Float(h)) }
+                    let px = frame(r, look: l, palette: pal, flesh: pal.flesh, ren: ren, target: tex, cam: cam, w: w, h: h)
+                    guard var im = Self.image(px, w: w, h: h) else { continue }
+                    if camName != "close" {          // (the phone size: a 150 x 150 pixel window on the lifted foot, shown 2x)
+                        let p4 = cam.viewProj * SIMD4<Float>(c.x, c.y, c.z, 1)
+                        let px0 = Int((p4.x / p4.w * 0.5 + 0.5) * Float(w)), py0 = Int((1 - (p4.y / p4.w * 0.5 + 0.5)) * Float(h))
+                        let rect = CGRect(x: max(0, min(w - 150, px0 - 75)), y: max(0, min(h - 150, py0 - 75)), width: 150, height: 150)
+                        if let cg = im.cgImage?.cropping(to: rect) { im = UIImage(cgImage: cg) }
+                    }
+                    tiles.append((im, l.rawValue))
+                }
+                rows.append(("\(camName)  \(boot ? "boot" : "drawn")", tiles))
+            }
+        }
+        Self.sheet(rows: rows, tile: 400, to: "\(dir)/open_shoes_drawn_vs_boot.png")
+        print("SHOEFIT OPEN DONE")
+    }
 }

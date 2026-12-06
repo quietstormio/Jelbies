@@ -14,6 +14,7 @@ import QuartzCore
 
 @MainActor
 final class ShoeFootBootTests: XCTestCase {
+    nonisolated(unsafe) static var keep: [AnyObject] = []
     struct Pose { var name: String; var w: [[SIMD3<Float>]]; var drawn: [[SIMD3<Float>]]; var side: Int; var floorY: Float }
     static let names = ["standing idle", "walk", "hop", "dance step stepTouch", "dance step march", "dance step hopStep", "dance step twirl", "dance step kickOut"]
 
@@ -52,8 +53,9 @@ final class ShoeFootBootTests: XCTestCase {
         return (hRim - lo.y, hi.y - hRim)
     }
 
-    /// 1 cm, plus one 3 mm bin of the rim search (the measurement's own resolution): bootsFuzzy's upper measures 1.0 to 1.05 cm taller in the air (its fur cuff), every other pair is within 0.3 cm.
-    static let tolerance: Float = 1.3
+    /// Measured: depth never moves more than 0.3 cm (one rim-search bin) and the upper not more than 0.3 cm for ten shoes; bootsFuzzy's upper (its fur cuff) grows 1.0 to 1.05 cm in the air, its own bound.
+    static let tolerance: Float = 0.4
+    static func bound(_ look: WearLook, upper: Bool) -> Float { look == .bootsFuzzy && upper ? 1.15 : tolerance }
 
     func testShoesKeepTheirPlantedProportionsInTheAir() {
         let poses = collect(boot: BlobBrain.shoeFootBoot)
@@ -67,7 +69,7 @@ final class ShoeFootBootTests: XCTestCase {
                 let dd = abs(m.depth - m0.depth), du = abs(m.upper - m0.upper)
                 worstDepth = max(worstDepth, dd); worstUpper = max(worstUpper, du)
                 table.append(String(format: "%@,%@,%.2f,%.2f,%.2f,%.2f", l.rawValue, p.name, m0.depth, m.depth, m0.upper, m.upper))
-                if dd > Self.tolerance || du > Self.tolerance { bad.append(String(format: "%@ %@ depth %.2f -> %.2f upper %.2f -> %.2f", l.rawValue, p.name, m0.depth, m.depth, m0.upper, m.upper)) }
+                if dd > Self.bound(l, upper: false) || du > Self.bound(l, upper: true) { bad.append(String(format: "%@ %@ depth %.2f -> %.2f upper %.2f -> %.2f", l.rawValue, p.name, m0.depth, m.depth, m0.upper, m.upper)) }
             }
         }
         for r in table { print("SHOEFOOT TABLE \(r)") }
@@ -78,7 +80,7 @@ final class ShoeFootBootTests: XCTestCase {
     func testTheBallOfTheFootStaysInsideTheBootShell() {
         let poses = collect(boot: BlobBrain.shoeFootBoot)
         var report: [String] = [], total = 0
-        let open: Set<WearLook> = [.sneakerSun, .balletPink, .clogsComfy]
+        let open: Set<WearLook> = [.sneakerSun, .balletPink, .clogsComfy, .bootsFuzzy]          // (open by design: sandal, ballet flat, clog, and the fur cuff of the fuzzy boots: 25 uncovered side vertices in `drawn`, 27 in `boot`; printed, not asserted)
         for l in WearLook.shoes {
             for p in poses where p.name != "standing idle" {
                 let b = RoomMeshBuilder(); b.material = .plain
@@ -91,12 +93,13 @@ final class ShoeFootBootTests: XCTestCase {
                     if ShoeTests.covered(p.drawn[p.side][i] - n[i] * 0.0005, n[i], v, b.mesh.indices) { continue }
                     if i >= FootBean.crownIndices.first! { crown += 1 } else if st.y < 0.03 { sole += 1 } else if st.z > 0.07 && st.y < 0.10 { toe += 1 } else { side += 1 }
                 }
-                if !open.contains(l) { total += sole + toe + crown }
+                if !open.contains(l) { total += sole + toe + side }          // (the crown is the part buried in the body, uncovered by design in both modes)
                 report.append("\(l.rawValue) \(p.name): bare-ball vertices not covered by the shell: sole \(sole), toe \(toe), sides \(side), crown \(crown)")
             }
         }
         for r in report { print("SHOEFOOT BALL \(BlobBrain.shoeFootBoot ? "boot" : "drawn") \(r)") }
-        print("SHOEFOOT BALL \(BlobBrain.shoeFootBoot ? "boot" : "drawn") TOTAL sole+toe+crown uncovered over the closed shoes: \(total)")
+        print("SHOEFOOT BALL \(BlobBrain.shoeFootBoot ? "boot" : "drawn") TOTAL sole+toe+sides uncovered over the closed shoes: \(total)")
+        XCTAssertEqual(total, 0, "the bare ball of the foot never shows outside a closed shoe's shell (sole, toe, sides) in any pose of the set")
     }
 
     /// Where does the drawn ball stand OUTSIDE the boot-shaped foot the shell is grown on? Per ring of the bean (ring = (i - 1) / FootBean.around), the largest signed distance of a drawn vertex beyond the boot surface along the boot's normal (cm), at the top of a hop.
@@ -136,6 +139,36 @@ final class ShoeFootBootTests: XCTestCase {
             print("SHOEFOOT IDENTITY \(n): \(hashes[0].count) frames, skinned buffers differing between drawn and boot: \(diff)")
             XCTAssertEqual(diff, 0, "\(n): the switch must not change anything drawn")
         }
+    }
+
+    /// The brain-side cost: brain.tick per fixed step with shoes worn, a hop and a walk, `drawn` against `boot`, alternating three times (the extra morph-0 placement lives in the tick).
+    func testBrainTickCostWithShoes() {
+        _ = OnePieceInvariantTests.configured
+        ToyTuning.settle = 0; defer { ToyTuning.settle = 5; DecorField.shared.clear() }
+        let saved = BlobBrain.shoeFootBoot; defer { BlobBrain.shoeFootBoot = saved }
+        var res: [String: [Double]] = [:]
+        for round in 0..<3 {
+            for boot in [false, true] {
+                for move in ["hop", "walk"] {
+                    BlobBrain.shoeFootBoot = boot
+                    let r = MotionRig(game: true, settle: 0.5); Self.keep.append(r)
+                    r.renderSamples = false; r.brain.shoesWorn = true; r.skinner.legBlendShoes = true
+                    if move == "hop" { r.brain.idleForced = true; _ = r.brain.idleStart(.bounce, r.sim) } else { r.brain.request(.goTo(r.root + SIMD2(0, 4))) }
+                    var tick = 0.0, n = 0
+                    for _ in 0..<420 {
+                        let a = CACurrentMediaTime()
+                        r.brain.tick(sim: r.sim, skinner: r.skinner, dt: r.sim.stepDt, touched: false)
+                        let b = CACurrentMediaTime()
+                        r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                        r.sim.step(); r.brain.refitBeans(r.sim, r.skinner)
+                        tick += b - a; n += 1
+                    }
+                    res["\(move) \(boot ? "boot" : "drawn")", default: []].append(tick / Double(n) * 1e6)
+                    _ = round
+                }
+            }
+        }
+        for k in res.keys.sorted() { print("SHOEFOOT TICKCOST \(k): brain.tick " + res[k]!.map { String(format: "%.1f", $0) }.joined(separator: ", ") + " us per step (3 runs)") }
     }
 
     func testBuildCost() throws {

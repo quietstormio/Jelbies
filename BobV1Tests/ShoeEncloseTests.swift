@@ -47,7 +47,8 @@ final class ShoeEncloseTests: XCTestCase {
                 let v = b.mesh.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
                 let bn = ShoeModel.normals(beans[s])
                 // the shoe is built from exactly the bean that is drawn
-                for i in stride(from: 0, to: FootBean.vertexCount, by: 7) {
+                // (a lifted foot is built on the planted boot by design: only checked while the shell input is the drawn bean)
+                for i in stride(from: 0, to: FootBean.vertexCount, by: 7) where !r.brain.shoeBootApplied[s] {
                     let o = 6 * Int(r.bean[s][i])
                     let drawn = SIMD3(r.dyn[o], r.dyn[o + 1], r.dyn[o + 2])
                     XCTAssertLessThan(simd_distance(drawn, beans[s][i]), 0.002, "the shoe is built on the drawn bean, vertex \(i)")
