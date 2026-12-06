@@ -496,6 +496,119 @@ final class PackFitCaptureTests: XCTestCase {
         for _ in 0..<ticks { step(st) }
     }
 
+    /// Render-mesh vertices of the two eyes (material 1 = eye, 3 = pupil, in front): [left side indices, right side indices] by rest x sign.
+    func eyeVertexSets() -> [[Int]] {
+        let m = MotionRig.renderMesh
+        var out: [[Int]] = [[], []]
+        for i in 0..<m.vertexCount where (m.mat[i] == 1 || m.mat[i] == 3) && m.rest[3 * i + 2] > 0.15 && abs(m.rest[3 * i + 1] - 0.82) < 0.09 {
+            out[m.rest[3 * i] > 0 ? 1 : 0].append(i)
+        }
+        return out
+    }
+    /// His real facing as the camera's yaw: the yaw at which the camera looks straight into the face (the mean eye normal), found by scanning (not assumed 0).
+    func faceYaw(_ st: Stage) -> Float {
+        let r = st.rig
+        let sk = skin(r)
+        var n = SIMD3<Float>(0, 0, 0)
+        for set in eyeVertexSets() { for i in set { n += SIMD3(sk[6 * i + 3], sk[6 * i + 4], sk[6 * i + 5]) } }
+        n.y = 0
+        if simd_length(n) < 1e-4 { return 0 }
+        n = simd_normalize(n)
+        let (_, fwd) = facing(r)
+        var best: Float = 0, bd: Float = -2
+        for k in 0..<720 {
+            let y = Float(k) / 720 * 2 * .pi
+            let dir = SIMD3<Float>(fwd.x * cosf(y) + fwd.z * sinf(y), 0, -fwd.x * sinf(y) + fwd.z * cosf(y))
+            let d = simd_dot(dir, n)
+            if d > bd { bd = d; best = y }
+        }
+        return best > .pi ? best - 2 * .pi : best
+    }
+
+    /// PACKEXTRA_DIR + PACKEXTRA_LOOKS: for every look, a stage that walks for 150 ticks; every tick, from each eye vertex a ray along the face normal toward the camera hits the piece's own
+    /// triangles: the first hit distance = the gap between the eye surface and the lens back (exposed = no hit). Also the coverage margin: rays from behind the eye plane at the eye's
+    /// left / right / top / bottom extreme pushed outward by 0..24 mm; margin = how far out the lens still covers (mm). Writes eyegap_<look>.tsv (one row per tick) and prints the minima.
+    func testExtraEyeGap() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let named = (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",").compactMap { n in WearGenerated.rows.map(\.look).first { $0.rawValue == String(n) } }
+        let sets = eyeVertexSets()
+        XCTAssertGreaterThan(sets[0].count, 20); XCTAssertGreaterThan(sets[1].count, 20)
+        for l in named {
+            let st = makeStage(0, [l.slot: l])
+            reach(.walk, st)
+            var tsv = "tick\tgapL_mm\tgapR_mm\texposedL\texposedR\tmargin_in_mm\tmargin_out_mm\tmargin_up_mm\tmargin_down_mm\n"
+            var minGap: Float = .infinity, exposed = 0
+            var mIn: Float = .infinity, mOut: Float = .infinity, mUp: Float = .infinity, mDown: Float = .infinity
+            for tick in 0..<150 {
+                step(st)
+                let sk = skin(st.rig)
+                guard let w = st.worn.shown(0, l.slot) else { continue }
+                _ = w
+                let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+                var tris: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = []
+                for mesh in [f.opaque, f.translucent] {
+                    var k = 0
+                    while k + 2 < mesh.indices.count {
+                        let a = mesh.vertices[Int(mesh.indices[k])].pos, b = mesh.vertices[Int(mesh.indices[k + 1])].pos, c = mesh.vertices[Int(mesh.indices[k + 2])].pos
+                        tris.append((SIMD3(a.x, a.y, a.z), SIMD3(b.x, b.y, b.z), SIMD3(c.x, c.y, c.z))); k += 3
+                    }
+                }
+                func hit(_ o: SIMD3<Float>, _ dir: SIMD3<Float>) -> Float? {
+                    var best: Float? = nil
+                    for (a, b, c) in tris {
+                        let e1 = b - a, e2 = c - a, pv = simd_cross(dir, e2), det = simd_dot(e1, pv)
+                        if abs(det) < 1e-9 { continue }
+                        let inv = 1 / det, tv = o - a, u = simd_dot(tv, pv) * inv
+                        if u < 0 || u > 1 { continue }
+                        let qv = simd_cross(tv, e1), v = simd_dot(dir, qv) * inv
+                        if v < 0 || u + v > 1 { continue }
+                        let t = simd_dot(e2, qv) * inv
+                        if t > 0, best == nil || t < best! { best = t }
+                    }
+                    return best
+                }
+                func P(_ i: Int) -> SIMD3<Float> { SIMD3(sk[6 * i], sk[6 * i + 1], sk[6 * i + 2]) }
+                func N(_ i: Int) -> SIMD3<Float> { SIMD3(sk[6 * i + 3], sk[6 * i + 4], sk[6 * i + 5]) }
+                var gaps: [Float] = [.infinity, .infinity], exp = [0, 0]
+                // each eye has its own face normal (the eyes toe out ~20 deg): the lens above an eye is tilted the same way
+                var nfe = [SIMD3<Float>(0, 0, 0), SIMD3<Float>(0, 0, 0)], cen = [SIMD3<Float>(0, 0, 0), SIMD3<Float>(0, 0, 0)]
+                for e in 0..<2 { for i in sets[e] { nfe[e] += N(i); cen[e] += P(i) }; cen[e] /= Float(sets[e].count); nfe[e] = simd_normalize(nfe[e]) }
+                let nfm = simd_normalize(nfe[0] + nfe[1])
+                var xa = cen[1] - cen[0]; xa -= nfm * simd_dot(xa, nfm); xa = simd_normalize(xa)
+                var xe = [SIMD3<Float>](repeating: xa, count: 2), ye = [SIMD3<Float>](repeating: xa, count: 2)
+                for e in 0..<2 { var q = xa - nfe[e] * simd_dot(xa, nfe[e]); q = simd_normalize(q); xe[e] = q; ye[e] = simd_cross(nfe[e], q) }
+                for e in 0..<2 {
+                    var ts: [Float] = []
+                    for i in sets[e] {
+                        if let t = hit(P(i), nfe[e]) { gaps[e] = min(gaps[e], t); ts.append(t) } else { exp[e] += 1 }
+                    }
+                    if tick == 0 || tick == 40 { ts.sort(); if !ts.isEmpty { print("PACKEXTRA gapdist \(l.rawValue) tick \(tick) eye \(e): n \(ts.count)/\(sets[e].count) min \(ts[0] * 1000) p5 \(ts[ts.count / 20] * 1000) median \(ts[ts.count / 2] * 1000) max \(ts[ts.count - 1] * 1000) mm") } }
+                }
+                // margins: extent of the eye (rest ellipse + bead) in the face frame, then walk outward until a ray from behind no longer hits
+                func margin(_ e: Int, _ dir: SIMD3<Float>) -> Float {
+                    var ext: Float = 0
+                    for i in sets[e] { ext = max(ext, simd_dot(P(i) - cen[e], dir)) }
+                    var m: Float = -1
+                    for mm in stride(from: 0, through: 24, by: 1) {
+                        let pt = cen[e] + dir * (ext + Float(mm) * 0.001) - nfe[e] * 0.06
+                        if hit(pt, nfe[e]) != nil { m = Float(mm) } else { break }
+                    }
+                    return m
+                }
+                let mi = min(margin(0, xe[0]), margin(1, -xe[1]))            // toward the nose (+x of the left eye, -x of the right)
+                let mo = min(margin(0, -xe[0]), margin(1, xe[1]))
+                let mu = min(margin(0, ye[0]), margin(1, ye[1]))
+                let md = min(margin(0, -ye[0]), margin(1, -ye[1]))
+                mIn = min(mIn, mi); mOut = min(mOut, mo); mUp = min(mUp, mu); mDown = min(mDown, md)
+                minGap = min(minGap, gaps[0], gaps[1]); exposed += exp[0] + exp[1]
+                tsv += String(format: "%d\t%.1f\t%.1f\t%d\t%d\t%.0f\t%.0f\t%.0f\t%.0f\n", tick, gaps[0] * 1000, gaps[1] * 1000, exp[0], exp[1], mi, mo, mu, md)
+            }
+            try tsv.write(toFile: "\(d)/eyegap_\(l.rawValue).tsv", atomically: true, encoding: .utf8)
+            print("PACKEXTRA eyegap \(l.rawValue): min gap eye-to-lens-back \(minGap * 1000) mm, exposed eye vertex-frames \(exposed), min margin (mm) toward-nose \(mIn) outer \(mOut) up \(mUp) down \(mDown)")
+        }
+    }
+
     /// bob_<look>.png: the standing views, then walk / hop / sit / asleep (and look / stretch for the head piece). PACKEXTRA_DIR, PACKEXTRA_TILE (default 800).
     func testExtraBob() throws {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
@@ -509,18 +622,28 @@ final class PackFitCaptureTests: XCTestCase {
             let face = l.slot == .face
             let tgt = SIMD3<Float>(0, head ? 1.05 : (face ? 0.88 : 0.2), 0), dist: Float = head ? 2.5 : (face ? 2.7 : 1.9)
             if design {
-                let pv = View(yaw: 0.6, dist: dist, elev: 8 * .pi / 180, target: tgt)
-                var views: [(View, String)] = []
-                for (yaw, elev, lb) in [(Float(0.6), Float(8), "three-quarter"), (.pi / 2, 0, "side"), (.pi, 0, "back")] {
-                    var x = View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt); x.label = lb; views.append((x, lb))
-                }
-                var tiles: [UIImage] = []
+                // Five 900 px tiles the owner can judge (no back tile for glasses): FRONT = camera straight on his real face direction (found from the eye normals,
+                // not assumed to be yaw 0), THREE-QUARTER 30 deg off it, SIDE, WALKING from the front three-quarter, WHOLE JELMIKO at the home room camera's distance
+                // (rendered at phone height 2556 px, then the middle 900 px cut out so the piece is as big as on the phone).
                 let st0 = makeStage(0, [l.slot: l])
-                for (vw, lb) in views { tiles.append(label(try draw(st0, vw, size: T), "\(l.title): \(lb)")) }
+                let d0 = faceYaw(st0)
+                let tgtF = SIMD3<Float>(0, 0.88, 0), distF: Float = 2.7
+                func fv(_ yaw: Float, _ lb: String) -> View { var x = View(yaw: d0 + yaw, dist: distF, elev: 3 * .pi / 180, target: tgtF); x.label = lb; return x }
+                var tiles: [UIImage] = []
+                tiles.append(label(try draw(st0, fv(0, "front"), size: T), "\(l.title): front"))
+                tiles.append(label(try draw(st0, fv(0.52, "three-quarter"), size: T), "\(l.title): three-quarter"))
+                tiles.append(label(try draw(st0, fv(.pi / 2, "side"), size: T), "\(l.title): side"))
                 let st = makeStage(0, [l.slot: l]); reach(.walk, st)
-                tiles.append(label(try draw(st, pv, size: T), "\(l.title): walking"))
-                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
-                print("PACKEXTRA design \(l.rawValue) ok")
+                tiles.append(label(try draw(st, fv(0.52, "walking"), size: T), "\(l.title): walking"))
+                let whole = View(yaw: faceYaw(st0), dist: 15.7, elev: 27 * .pi / 180, target: SIMD3(0, 0.55, 0))
+                let big = try draw(st0, whole, size: 2556)
+                let cx = (2556 - T) / 2
+                let crop = UIGraphicsImageRenderer(size: CGSize(width: T, height: T), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { _ in
+                    big.draw(at: CGPoint(x: -CGFloat(cx), y: -CGFloat(cx)))
+                }
+                tiles.append(label(crop, "\(l.title): whole Jelmiko, home camera distance"))
+                try write(sheet(tiles, cols: 3, header: "\(l.title) on Bob, tiles \(T) px (face yaw offset \(d0) rad)"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok, face yaw \(d0)")
                 continue
             }
             func v(_ yaw: Float, _ elev: Float = 0, eye: Bool = false, _ label: String) -> (View, String) {
