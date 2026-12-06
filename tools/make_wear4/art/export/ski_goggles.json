@@ -40,19 +40,19 @@
   0.0
  ],
  "bounds_local_min": [
-  -0.5212,
-  -0.3637,
-  -0.4979
+  -0.5465,
+  -0.3475,
+  -0.4905
  ],
  "bounds_local_max": [
-  0.5212,
-  0.0684,
-  0.4668
+  0.5465,
+  -0.096,
+  0.544
  ],
  "size": [
-  1.0424,
-  0.4321,
-  0.9647
+  1.0929,
+  0.2516,
+  1.0345
  ],
  "anchor": "head_top",
  "slot": "head",
@@ -63,7 +63,7 @@
  "price": 65,
  "title": "Ski goggles",
  "batch": 5,
- "fit_shift": 0.012,
- "desc": "Ski goggles pushed up on the top-front of the head: a thick black curved frame (5.6 cm) following the crown so it faces up and forward, a fat white foam rim, one big convex orange-to-blue mirrored lens, orange side tabs, and a wide elastic strap with an orange / white / navy diagonal pattern round the head. Lowest edge y~1.115, well above the brows and eyes.",
+ "fit_shift": 0.018,
+ "desc": "Ski goggles pushed up on the forehead: a thick black curved frame (5.6 cm) following the forehead so the lens faces forward and tilts back, a fat white foam rim, one big convex orange-to-blue mirrored lens, orange side tabs, and a wide elastic strap with an orange / white / navy diagonal pattern round the head. Lowest edge y~0.975, above the brows and eyes.",
  "colourway": "ski_goggles"
 }

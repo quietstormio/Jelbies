@@ -1,6 +1,6 @@
 //
 //  PackPageTests.swift
-//  The premium pack page's pure parts (PackPageKit.swift) and the six pilot packs' table: the batch is exactly the 25 approved-for-pilot pieces, every piece has a picture,
+//  The premium pack page's pure parts (PackPageKit.swift) and the six pilot packs' table: the batch is exactly the 27 approved-for-pilot pieces, every piece has a picture,
 //  the tile order, the one-per-slot try-on, the count line, the bar state for each StoreKit state, packs without tricks, a feet piece, and the camera handed back on close.
 //
 
@@ -14,11 +14,11 @@ final class PackPageTests: XCTestCase {
 
     // MARK: the pack table
 
-    func testThePacksAreExactlyThePilotBatchWithoutTheTwoExcludedPieces() {
+    func testThePacksAreExactlyThePilotBatch() {
         XCTAssertEqual(Packs.all.map(\.slug), ["capital", "hearts", "shades", "dapper", "chill", "showtime"])
         XCTAssertEqual(Packs.featured.slug, "capital")
         let all = Packs.all.flatMap(\.clothing)
-        XCTAssertEqual(all.count, 25)
+        XCTAssertEqual(all.count, 27)
         XCTAssertEqual(Set(all).count, all.count, "no piece is in two packs")
         XCTAssertEqual(Set(all), WearLook.pack2Pilot.subtracting(Packs.excludedLooks), "every pilot piece except the excluded ones")
         XCTAssertTrue(Set(all).isDisjoint(with: Packs.excludedLooks))
@@ -34,8 +34,10 @@ final class PackPageTests: XCTestCase {
         }
         XCTAssertTrue(Packs.featured.hasTricks); XCTAssertTrue(Packs.pack(slug: "hearts")!.hasTricks)
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 4)
-        XCTAssertEqual(Packs.excludedLooks, [.bootsFuzzy, .skiGoggles])
-        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy])
+        XCTAssertTrue(Packs.excludedLooks.isEmpty, "nothing is excluded today")
+        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy])
+        XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.")
+        XCTAssertEqual(PackText.count(Packs.pack(slug: "chill")!), "7 clothes")
     }
 
     // MARK: the page's words, order and try-on

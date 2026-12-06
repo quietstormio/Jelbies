@@ -903,7 +903,7 @@ def bucket_camo(**k):
 def ski_goggles(**k):
     reset()
     SB = hx('#171A22'); SB_HI = hx('#2E3442'); FOAM = hx('#F6F1E7'); ORG = hx('#F25C3B'); WHT = hx('#F6F1E7'); NAV = hx('#1F3A7A')
-    ys = lambda phi: 1.100 + 0.100 * math.sin(phi)               # the strap rides high at the front, lower at the back of the head
+    ys = lambda phi: 1.050 + 0.030 * math.sin(phi)               # the strap rides high at the front, lower at the back of the head
     # a wide elastic strap with a coloured diagonal pattern, flat cells round the head (the goggles sit on it)
     nuS, nvS = 37, 4
     def sfn(i, j):
@@ -913,9 +913,9 @@ def ski_goggles(**k):
     def scol(i, j, ctr): return _shade(pat[(i + j) % 6], (0, 1, 0), 0.06, 0.08, 0.2)
     cell_sheet('strap', sfn, nuS, nvS, 0.014, scol, deep(NAV, 0.1), deep(SB, 0.0))
     # the goggle body: a thick curved rounded-rectangle shell following the crown at the front (so it faces up and forward), foam rim, one big convex mirrored lens
-    centre = math.pi / 2; half = math.radians(47)
-    def lo(u): return 1.115 + 0.050 * abs(u) ** 3 + 0.018 * math.exp(-(u / 0.16) ** 2)
-    def hi(u): return 1.318 - 0.052 * abs(u) ** 3
+    centre = math.pi / 2; half = math.radians(44)
+    def lo(u): return 0.975 + 0.050 * abs(u) ** 3 + 0.018 * math.exp(-(u / 0.16) ** 2)
+    def hi(u): return 1.175 - 0.052 * abs(u) ** 3
     def gfn(i, j, ni, nj, off, shrink=1.0):
         u = -1 + 2 * i / (ni - 1); v = j / (nj - 1)
         phi = centre - u * half * shrink
@@ -925,7 +925,7 @@ def ski_goggles(**k):
         return e + en * (off + bulge), en
     thick_sheet('frame', lambda i, j: gfn(i, j, 11, 6, 0.062), 11, 6, 0.056, lambda p, n: _shade(SB, n, 0.10, 0.20, 0.6), deep(SB, 0.1), sharp=70)
     def lcol(p, n):
-        u = p[0] / 0.46; t = min(1.0, max(0.0, (p[1] - 1.12) / 0.19))
+        u = p[0] / 0.46; t = min(1.0, max(0.0, (p[1] - 0.98) / 0.18))
         a = mix(hx('#FF7A3D'), hx('#5B7CFF'), min(1.0, max(0.0, 0.5 + 0.55 * u + 0.5 * (t - 0.5))))
         a = mix(a, hx('#FFD25E'), 0.35 * max(0.0, 0.5 - t))
         return mix(a, hx('#BFE9FF'), 0.45 * max(0.0, t - 0.6))
@@ -939,11 +939,11 @@ def ski_goggles(**k):
         e = B.egg_point(y, phi); rp.append(e + egg_n(e) * 0.062)
     tube_curve('foam', rp, 0.024, 6, lambda p, n: _shade(FOAM, n, 0.10, 0.10, 0.5), cap=False)
     for s_ in (-1, 1):
-        e = B.egg_point(1.200, centre - s_ * half * 1.0); en = egg_n(e)
+        e = B.egg_point(1.080, centre - s_ * half * 1.0); en = egg_n(e)
         ico_part('tab%+d' % s_, tuple(e + en * 0.046), (0.034, 0.060, 0.026), ORG, sub=1, rot=basis_to(en).tolist())
     sh = autofit(0.004, 0.002, (0, 1, 0))
     return dict(anchor='head_top', slot='head', tags=['sporty', 'cool'], price=65, title='Ski goggles', batch=5, fit_shift=round(sh, 4),
-                desc='Ski goggles pushed up on the top-front of the head: a thick black curved frame (5.6 cm) following the crown so it faces up and forward, a fat white foam rim, one big convex orange-to-blue mirrored lens, orange side tabs, and a wide elastic strap with an orange / white / navy diagonal pattern round the head. Lowest edge y~1.115, well above the brows and eyes.')
+                desc='Ski goggles pushed up on the forehead: a thick black curved frame (5.6 cm) following the forehead so the lens faces forward and tilts back, a fat white foam rim, one big convex orange-to-blue mirrored lens, orange side tabs, and a wide elastic strap with an orange / white / navy diagonal pattern round the head. Lowest edge y~0.975, above the brows and eyes.')
 
 # ---------- F3. NERD GLASSES
 def nerd_glasses(**k):

@@ -81,7 +81,7 @@ final class PackFitCaptureTests: XCTestCase {
         let m = SleepMaskSet(); m.soundOn = false
         Self.keep.append(contentsOf: [w, f, m] as [AnyObject])
         st.worn = w; st.feat = f; st.mask = m
-        if outfit[.feet] != nil { r.brain.shoesWorn = true }
+        if outfit[.feet] != nil { r.brain.shoesWorn = true; r.skinner.legBlendShoes = true }          // (the stage's own setting while shoes are worn)
         for _ in 0..<warm { step(st) }
         for _ in 0..<30 { _ = skin(r) }
         return st
@@ -193,9 +193,10 @@ final class PackFitCaptureTests: XCTestCase {
         f.opaque.vertices += ff.vertices; f.opaque.indices += ff.indices.map { $0 + base }
         ren.room!.setWear(opaque: f.opaque, translucent: f.translucent, bounds: [])
         let sb = RoomMeshBuilder(); sb.material = .plain
-        if let look = st.outfit[.feet], let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) {
+        if let look = st.outfit[.feet], let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner, drawn: UnsafePointer(ren.dynPointer)) {
+            // the app's path since shoes-look-r1 (GameCare.shoeFrame): beans from the DRAWN skin, the shell built on the boot-shaped foot, gpuPaint
             let flesh = JellyRoster.palette(st.id)?.flesh ?? SIMD3(0.35, 0.5, 0.9)
-            for sd in 0..<2 { ShoeModel.build(look, bean: beans[sd], floorY: r.sim.floorY, time: 0.4, side: sd, body: flesh, gpuPaint: false, into: sb) }
+            for sd in 0..<2 { ShoeModel.buildShell(look, bean: beans[sd], floorY: r.sim.floorY, body: flesh, time: 0.4, gpuPaint: true, side: sd, into: sb) }
         }
         ren.room!.setShoes(sb.mesh)
         if masks { let m = st.mask.frame(theme: ren.room!.theme); ren.room!.setMasks(opaque: m.opaque, translucent: m.translucent) }
@@ -484,5 +485,141 @@ final class PackFitCaptureTests: XCTestCase {
             try write(sheet(rows, cols: 5, header: "\(name) vs shipped reference (\(tag)) - row 1 pack piece, row 2 reference; rest | walk | sit | asleep | hop"), "\(d)/poses-\(name)-\(tag).png")
             print("PACKFIT poses \(name) ok")
         }
+    }
+
+    // MARK: pack-goggles-boots-r1 (the ski goggles and the fuzzy boots, proved before they go in the Chill pack)
+
+    /// Runs `kind` for `ticks` steps (a forced idle), for the poses that have no `Motion`.
+    func runIdle(_ kind: IdleKind, _ st: Stage, ticks: Int) {
+        let r = st.rig
+        r.brain.idleForced = true; _ = r.brain.idleStart(kind, r.sim)
+        for _ in 0..<ticks { step(st) }
+    }
+
+    /// bob_<look>.png: the standing views, then walk / hop / sit / asleep (and look / stretch for the head piece). PACKEXTRA_DIR, PACKEXTRA_TILE (default 800).
+    func testExtraBob() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
+        for l in [WearLook.skiGoggles, .bootsFuzzy] {
+            let head = l.slot == .head
+            let tgt = SIMD3<Float>(0, head ? 1.05 : 0.2, 0), dist: Float = head ? 2.5 : 1.9
+            func v(_ yaw: Float, _ elev: Float = 0, eye: Bool = false, _ label: String) -> (View, String) {
+                var x = View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt, eyeLevel: eye); x.label = label; return (x, label)
+            }
+            var stand = [v(0, 0, eye: head, "front"), v(0.65, 12, "three-quarter"), v(.pi / 2, 0, eye: head, "side"), v(.pi, 0, eye: head, "back")]
+            if head { stand.append(v(0, 62, "from above")) }
+            var tiles: [UIImage] = []
+            let st0 = makeStage(0, [l.slot: l])
+            for (vw, lb) in stand { tiles.append(label(try draw(st0, vw, size: T), "Bob \(l.rawValue) standing: \(lb)")) }
+            let pv = View(yaw: 0.6, dist: dist, elev: 10 * .pi / 180, target: tgt)
+            for m in [Motion.walk, .hop, .sit, .sleep] {
+                let st = makeStage(0, [l.slot: l]); reach(m, st)
+                if !head { st.rig.brain.shoesWorn = true }
+                tiles.append(label(try draw(st, pv, size: T, masks: m == .sleep), "Bob \(l.rawValue): \(m.rawValue)"))
+                if m == .walk {
+                    var side = pv; side.yaw = .pi / 2
+                    tiles.append(label(try draw(st, side, size: T), "Bob \(l.rawValue): walk, side"))
+                }
+            }
+            if head {
+                for k in [IdleKind.look, .stretch, .flop] {
+                    let st = makeStage(0, [l.slot: l]); runIdle(k, st, ticks: 70)
+                    tiles.append(label(try draw(st, pv, size: T), "Bob \(l.rawValue): \(k.rawValue) (t=70)"))
+                    var up = pv; up.yaw = .pi / 2
+                    tiles.append(label(try draw(st, up, size: T), "Bob \(l.rawValue): \(k.rawValue), side"))
+                }
+            }
+            try write(sheet(tiles, cols: 3, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/bob_\(l.rawValue).png")
+            print("PACKEXTRA bob \(l.rawValue) ok, \(tiles.count) tiles")
+        }
+    }
+
+    /// species_skiGoggles.png (front + side, every species 0..<knownCount) and species_skiGoggles.tsv (the numbers). PACKEXTRA_LOOK overrides the look.
+    func testExtraSpecies() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_STILE") ?? "") ?? 440
+        let look = env("PACKEXTRA_LOOK").flatMap { s in WearGenerated.rows.map(\.look).first { $0.rawValue == s } } ?? .skiGoggles
+        var tiles: [UIImage] = [], backs: [UIImage] = []
+        var tsv = "id\tspecies\tclosestToSkin_cm\tdeepestInside_cm\tmeanOutside_cm\tbrowClear_cm\tcoversEyeL\tcoversEyeR\tcoversBrowL\tcoversBrowR\tcoversMouth\tminToExtras_cm\tverts\n"
+        let body0 = { () -> WearBody in WearBody.install(MotionRig.renderMesh); return WearBody.shared }()
+        _ = body0
+        let feet = look.slot == .feet
+        for id in 0..<JellyRoster.knownCount {
+            let st = makeStage(id, [look.slot: look])
+            for (yaw, lb) in [(Float(0), "front"), (Float.pi / 2, "side")] {
+                let vw = feet ? View(yaw: yaw + (yaw == 0 ? 0.5 : 0), dist: 1.9, elev: 8 * .pi / 180, target: SIMD3(0, 0.22, 0)) : View(yaw: yaw, dist: 3.0, target: SIMD3(0, 0.95, 0), eyeLevel: true)
+                tiles.append(label(try draw(st, vw, size: T), "\(id) \(JellyRoster.baseNames[id]) \(look.rawValue) \(lb)"))
+            }
+            let bv = feet ? View(yaw: 2.5, dist: 1.9, elev: 8 * .pi / 180, target: SIMD3(0, 0.22, 0)) : View(yaw: 2.5, dist: 3.0, elev: 14 * .pi / 180, target: SIMD3(0, 0.95, 0))
+            backs.append(label(try draw(st, bv, size: T), "\(id) \(JellyRoster.baseNames[id]) back 3/4"))
+            let tv = feet ? View(yaw: 0.65, dist: 1.9, elev: 25 * .pi / 180, target: SIMD3(0, 0.22, 0)) : View(yaw: 0.65, dist: 3.0, elev: 30 * .pi / 180, target: SIMD3(0, 0.95, 0))
+            backs.append(label(try draw(st, tv, size: T), "\(id) \(JellyRoster.baseNames[id]) 3/4 above"))
+            // numbers (rest, the drawn skin)
+            let r = st.rig
+            let sk = skin(r)
+            if st.worn.shown(0, look.slot) == nil { tsv += "\(id)\t\(JellyRoster.baseNames[id])\tHIDDEN\n"; continue }
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            let gv = (f.opaque.vertices + f.translucent.vertices).map { SIMD3<Float>($0.pos.x, $0.pos.y, $0.pos.z) }
+            let ff = sk.withUnsafeBufferPointer { p in st.feat.frame { _ in p.baseAddress } }
+            let ev = ff.vertices.map { SIMD3<Float>($0.pos.x, $0.pos.y, $0.pos.z) }
+            let nSk = sk.count / 6
+            let sp = (0..<nSk).map { SIMD3<Float>(sk[6 * $0], sk[6 * $0 + 1], sk[6 * $0 + 2]) }
+            let sn = (0..<nSk).map { SIMD3<Float>(sk[6 * $0 + 3], sk[6 * $0 + 4], sk[6 * $0 + 5]) }
+            // the fit audit's own yardstick: SkinField = signed distance to the DRAWN body (egg, arms, feet, tail), + outside / - inside (WearFitAuditTests)
+            let field = SkinField(skin: sk)
+            var minD = Float.infinity, deepest: Float = 0, meanN: Float = 0
+            for v in gv { let dd = field.sd(v, limit: 0.3); minD = min(minD, dd); deepest = max(deepest, -dd); meanN += max(dd, 0) }
+            meanN /= Float(max(gv.count, 1))
+            var minExtra = Float.infinity
+            for v in gv { for e in ev { minExtra = min(minExtra, simd_distance(v, e)) } }
+            let pose = r.sim.bodyPose(iterations: 3)
+            var fwd = pose.rotation.act(SIMD3<Float>(0, 0, 1)); fwd.y = 0; fwd = simd_normalize(fwd)
+            let right = SIMD3<Float>(fwd.z, 0, -fwd.x)
+            func landmark(_ x: Float, _ y: Float) -> SIMD3<Float>? {
+                let body = WearBody.shared
+                var zb: Float = 0, db = Float.infinity
+                for q in body.pos where q.z > 0.15 { let dd = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if dd < db { db = dd; zb = q.z } }
+                guard let b = body.bind(SIMD3(x, y, zb)) else { return nil }
+                return sk.withUnsafeBufferPointer { WearBody.world(b, skin: $0.baseAddress!) }
+            }
+            func covers(_ x: Float, _ y: Float, rad: Float) -> String {
+                guard let L = landmark(x, y) else { return "?" }
+                let lc = simd_dot(L - pose.centroid, right), lf = simd_dot(L - pose.centroid, fwd)
+                var hit = 0
+                for v in gv { let dd = v - pose.centroid; if abs(simd_dot(dd, right) - lc) < rad && abs(v.y - L.y) < rad && simd_dot(dd, fwd) > lf - 0.01 { hit += 1 } }
+                return hit == 0 ? "no" : "YES(\(hit))"
+            }
+            var lowFront = Float.infinity
+            for v in gv { let dd = v - pose.centroid; if simd_dot(dd, fwd) > 0.15 && abs(simd_dot(dd, right)) < 0.30 { lowFront = min(lowFront, v.y) } }
+            let browY = ((landmark(-0.215, 0.9455)?.y ?? 0) + (landmark(0.215, 0.9455)?.y ?? 0)) / 2
+            func cm(_ x: Float) -> String { String(format: "%.2f", x * 100) }
+            tsv += "\(id)\t\(JellyRoster.baseNames[id])\t\(cm(minD))\t\(cm(deepest))\t\(cm(meanN))\t\(cm(lowFront - browY))\t\(covers(-0.215, 0.82, rad: 0.05))\t\(covers(0.215, 0.82, rad: 0.05))\t\(covers(-0.215, 0.945, rad: 0.04))\t\(covers(0.215, 0.945, rad: 0.04))\t\(covers(0, 0.665, rad: 0.07))\t\(ev.isEmpty ? "-" : cm(minExtra))\t\(gv.count)\n"
+        }
+        try write(sheet(tiles, cols: 6, header: "\(look.title) on all \(JellyRoster.knownCount) species (\(tag)): front | side per species"), "\(d)/species_\(look.rawValue).png")
+        try write(sheet(backs, cols: 6, header: "\(look.title): back 3/4 and 3/4 from above per species (\(tag))"), "\(d)/species_\(look.rawValue)_back.png")
+        try tsv.write(toFile: "\(d)/species_\(look.rawValue).tsv", atomically: true, encoding: .utf8)
+        print("PACKEXTRA species ok\n" + tsv)
+    }
+
+    /// boots_compare.png: the asleep tile of the fuzzy boots next to two shipped shoes (same camera), and the boots on a whole Jelmiko at the room camera's distance. PACKEXTRA_DIR.
+    func testExtraBootsCompare() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
+        var tiles: [UIImage] = []
+        let pv = View(yaw: 0.6, dist: 1.9, elev: 10 * .pi / 180, target: SIMD3(0, 0.2, 0))
+        for l in [WearLook.bootsFuzzy, .clogsComfy, .rainBoots] {
+            let st = makeStage(0, [.feet: l]); reach(.sleep, st); st.rig.brain.shoesWorn = true
+            tiles.append(label(try draw(st, pv, size: T, masks: true), "\(l.rawValue): sleep"))
+        }
+        for l in [WearLook.bootsFuzzy, .clogsComfy] {
+            let st = makeStage(0, [.feet: l])
+            let w = View(yaw: 0.65, dist: 4.2, elev: 12 * .pi / 180, target: SIMD3(0, 0.8, 0))
+            tiles.append(label(try draw(st, w, size: T), "\(l.rawValue): whole Jelmiko, standing 3/4, room distance"))
+        }
+        try write(sheet(tiles, cols: 3, header: "boots comparison (\(tag))"), "\(d)/boots_compare.png")
+        print("PACKEXTRA boots compare ok")
     }
 }
