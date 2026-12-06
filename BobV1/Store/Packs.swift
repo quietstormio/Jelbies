@@ -38,12 +38,12 @@ nonisolated enum Packs {
 
     /// The pilot packs, the featured one first. Pieces are pack-2 pilots only.
     static let all: [Pack] = [
-        Pack(slug: "capital", title: "Capital Pack", line: "Caps, glasses and a watch for a day in the city.",
-             clothing: [.snapbackDc, .mdCap, .vaCap, .nerdGlasses, .watchSport], tricks: [.moonwalk, .headstand]),
+        Pack(slug: "capital", title: "Capital Pack", line: "Caps and a watch for a day in the city.",
+             clothing: [.snapbackDc, .mdCap, .vaCap, .watchSport], tricks: [.moonwalk, .headstand]),
         Pack(slug: "hearts", title: "Heart Pack", line: "Sweet shades and a charm for your Jelmiko.",
              clothing: [.heartGloss, .heartBoppers, .heartBracelet, .catPastel], tricks: [.bow, .dizzySpin]),
-        Pack(slug: "shades", title: "Shades Pack", line: "Four pairs of shades for bright days.",
-             clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades], tricks: []),
+        Pack(slug: "shades", title: "Shades Pack", line: "Shades and specs for every kind of day.",
+             clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .nerdGlasses], tricks: []),
         Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker], tricks: []),
         Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.",

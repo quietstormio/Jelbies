@@ -33,7 +33,10 @@ final class PackPageTests: XCTestCase {
             XCTAssertEqual(PackText.count(p), "\(p.clothing.count) clothes", slug)
         }
         XCTAssertTrue(Packs.featured.hasTricks); XCTAssertTrue(Packs.pack(slug: "hearts")!.hasTricks)
-        XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 4)
+        XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 5)
+        XCTAssertEqual(Packs.pack(slug: "shades")!.line, "Shades and specs for every kind of day.")
+        XCTAssertEqual(Packs.pack(slug: "capital")!.clothing, [.snapbackDc, .mdCap, .vaCap, .watchSport])
+        XCTAssertEqual(Packs.pack(slug: "capital")!.line, "Caps and a watch for a day in the city.")
         XCTAssertTrue(Packs.excludedLooks.isEmpty, "nothing is excluded today")
         XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy])
         XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.")
@@ -47,7 +50,7 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(PackText.count(clothes: 1, tricks: 1), "1 piece of clothing \u{00B7} 1 trick")
         XCTAssertEqual(PackText.count(clothes: 1, tricks: 0), "1 piece of clothing")
         XCTAssertEqual(PackText.count(clothes: 0, tricks: 3), "3 tricks")
-        XCTAssertEqual(PackText.count(Packs.featured), "5 clothes \u{00B7} 2 tricks")
+        XCTAssertEqual(PackText.count(Packs.featured), "4 clothes \u{00B7} 2 tricks")
     }
 
     func testTileOrderIsTheDefaultTryOnFirstThenTheRestInPackOrder() {
@@ -59,7 +62,7 @@ final class PackPageTests: XCTestCase {
             XCTAssertEqual(Array(order.prefix(n)), p.clothing.filter { p.defaultTryOn.contains($0) }, "default pieces in pack order")
             XCTAssertEqual(Array(order.dropFirst(n)), p.clothing.filter { !p.defaultTryOn.contains($0) }, "the rest in pack order")
         }
-        XCTAssertEqual(PackTiles.clothingOrder(Packs.featured), [.snapbackDc, .nerdGlasses, .watchSport, .mdCap, .vaCap])
+        XCTAssertEqual(PackTiles.clothingOrder(Packs.featured), [.snapbackDc, .watchSport, .mdCap, .vaCap])
     }
 
     func testTryOnIsOnePerSlotAndTappingTheOnePieceTakesItOff() {
@@ -67,10 +70,10 @@ final class PackPageTests: XCTestCase {
         XCTAssertTrue(shown.contains(.snapbackDc))
         shown = PackTiles.toggledTryOn(shown, .mdCap)
         XCTAssertTrue(shown.contains(.mdCap)); XCTAssertFalse(shown.contains(.snapbackDc), "one piece per slot: the cap replaced the cap")
-        XCTAssertTrue(shown.contains(.nerdGlasses) && shown.contains(.watchSport))
+        XCTAssertTrue(shown.contains(.watchSport))
         XCTAssertEqual(Set(shown.map(\.slot)).count, shown.count)
-        shown = PackTiles.toggledTryOn(shown, .nerdGlasses)
-        XCTAssertFalse(shown.contains(.nerdGlasses), "tapping the one that is on takes it off")
+        shown = PackTiles.toggledTryOn(shown, .watchSport)
+        XCTAssertFalse(shown.contains(.watchSport), "tapping the one that is on takes it off")
         shown = PackTiles.toggledTryOn(shown, .mdCap)
         XCTAssertFalse(shown.contains(.mdCap))
     }
@@ -152,9 +155,9 @@ final class PackPageTests: XCTestCase {
         PremiumDress.apply(m, base: PackOutfit.base(owned: false, live: liveOutfit), looks: PackOutfit.looks(pack: capital, owned: false, shown: []))
         for s in WearSlot.allCases { XCTAssertNil(m.care.store.worn(0, s), "bare in \(s)") }
         var shown: Set<WearLook> = []
-        for l in [WearLook.snapbackDc, .nerdGlasses, .watchSport] { shown = PackTiles.toggledTryOn(shown, l) }
+        for l in [WearLook.snapbackDc, .watchSport] { shown = PackTiles.toggledTryOn(shown, l) }
         PremiumDress.apply(m, base: [:], looks: PackOutfit.looks(pack: capital, owned: false, shown: shown))
-        XCTAssertEqual(m.care.store.worn(0, .head), .snapbackDc); XCTAssertEqual(m.care.store.worn(0, .face), .nerdGlasses); XCTAssertNil(m.care.store.worn(0, .feet))
+        XCTAssertEqual(m.care.store.worn(0, .head), .snapbackDc); XCTAssertEqual(m.care.store.worn(0, .hands), .watchSport); XCTAssertNil(m.care.store.worn(0, .feet))
         shown = PackTiles.toggledTryOn(shown, .snapbackDc)
         PremiumDress.apply(m, base: [:], looks: PackOutfit.looks(pack: capital, owned: false, shown: shown))
         XCTAssertNil(m.care.store.worn(0, .head), "the cap off leaves a bare head, never his own crown")

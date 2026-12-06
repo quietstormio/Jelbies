@@ -167,7 +167,7 @@ final class PackStoreTests: XCTestCase {
     func testRefundRemovesAccessAndTakesWornPiecesOff() async throws {
         let store = freshStore(); await store.loadProducts(); _ = await store.buy(pack: capital)
         let b = book()
-        _ = b.wear(.snapbackDc, on: 0); _ = b.wear(.nerdGlasses, on: 1); _ = b.wear(.watchSport, on: 0)
+        _ = b.wear(.snapbackDc, on: 0); _ = b.wear(.mdCap, on: 1); _ = b.wear(.watchSport, on: 0)
         b.saved.lastShow = ["0": ["head": "snapbackDc"]]
         let t = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == capital.productID })
         try session.refundTransaction(identifier: UInt(t.identifier))
@@ -179,7 +179,7 @@ final class PackStoreTests: XCTestCase {
         XCTAssertFalse(store.owns(pack: capital))
         for l in capital.clothing { XCTAssertFalse(b.ownsLook(l)) }
         for t in capital.tricks { XCTAssertFalse(b.knows(t, character: 0)) }
-        XCTAssertNil(b.worn(0, .head)); XCTAssertNil(b.worn(1, .face)); XCTAssertNil(b.worn(0, .hands))
+        XCTAssertNil(b.worn(0, .head)); XCTAssertNil(b.worn(1, .head)); XCTAssertNil(b.worn(0, .hands))
         XCTAssertNil(b.saved.lastShow?["0"]?["head"])
     }
 

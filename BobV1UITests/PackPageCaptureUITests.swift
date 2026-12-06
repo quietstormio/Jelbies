@@ -48,10 +48,10 @@ final class PackPageCaptureUITests: XCTestCase {
         run("01_notavailable_bare_portrait")
         run("02_purchasable_bare_portrait", bar: "buy")
         run("03a_tryon_cap_glasses_watch_portrait", bar: "buy") { app in
-            for id in ["snapbackDc", "nerdGlasses", "watchSport"] { self.el(app, "premium-try-\(id)").tap() }; sleep(3)
+            for id in ["snapbackDc", "watchSport"] { self.el(app, "premium-try-\(id)").tap() }; sleep(3)
         }
         run("03b_cap_off_bare_head_portrait", bar: "buy") { app in
-            for id in ["snapbackDc", "nerdGlasses", "watchSport", "snapbackDc"] { self.el(app, "premium-try-\(id)").tap() }; sleep(3)
+            for id in ["snapbackDc", "watchSport", "snapbackDc"] { self.el(app, "premium-try-\(id)").tap() }; sleep(3)
         }
         run("04a_tricks_portrait", bar: "buy") { app in self.el(app, "premium-tab-1").tap(); sleep(1) }
         run("04b_trick_playing_portrait", bar: "buy") { app in self.el(app, "premium-tab-1").tap(); sleep(1); self.el(app, "premium-play-moonwalk").tap(); sleep(2) }
@@ -62,7 +62,7 @@ final class PackPageCaptureUITests: XCTestCase {
     /// After trying things on, close everything: the room shows the Jelmiko in its own things.
     func testRoomAfterTryOn() {
         run("03c_room_after_tryon_shows_own_outfit", bar: "buy", settle: 6) { app in
-            for id in ["snapbackDc", "nerdGlasses", "watchSport"] { self.el(app, "premium-try-\(id)").tap() }; sleep(2)
+            for id in ["snapbackDc", "watchSport"] { self.el(app, "premium-try-\(id)").tap() }; sleep(2)
             let c = self.el(app, "premium-close"); NSLog("[packpage] close exists %d hittable %d frame %@", c.exists ? 1 : 0, c.isHittable ? 1 : 0, NSCoder.string(for: c.frame))
             // back to the front (the button at the top left of the page), then the X at the top right of the front, then the Shop's back button
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.1)).tap(); sleep(2); self.shot("03c_debug_front")
