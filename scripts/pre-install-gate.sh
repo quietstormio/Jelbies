@@ -60,6 +60,7 @@ if [ -n "$devapp" ]; then
 fi
 
 xb=(xcodebuild -project BobV1.xcodeproj -scheme BobV1 -configuration Release -destination "id=$udid" -derivedDataPath "$dd" ENABLE_TESTABILITY=YES)
+"$here/machine-guard.sh" --wait 10 || exit 3   # before the first xcodebuild, whether it builds or only runs suites
 if [ "${GATE_SKIP_BUILD:-0}" != 1 ]; then
   wait_quiet || exit 3
   echo "gate: build-for-testing ..."
