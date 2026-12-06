@@ -585,6 +585,130 @@ final class PackFitCaptureTests: XCTestCase {
         }
     }
 
+    // MARK: Matcha (species 2, the antenna Jelmiko): hats on antennas
+
+    struct AntM { var stalkCm: [Float]; var ballOut: [Bool]; var lean: Float; var ballsOutCount: Int }
+
+    /// Antenna numbers on the CURRENT drawn state: per antenna the cm of stalk (centre line, s in 0...length) with no hat surface straight above it, whether every ball vertex has no hat surface above it,
+    /// and the lean (horizontal distance of the ball from its root, summed over both antennas, cm).
+    func antennaMeasure(_ st: Stage, tris: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)]? = nil) -> AntM {
+        let sk = skin(st.rig)
+        var tr = tris ?? []
+        if tris == nil {
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            for mesh in [f.opaque, f.translucent] {
+                var k = 0
+                while k + 2 < mesh.indices.count {
+                    let a = mesh.vertices[Int(mesh.indices[k])].pos, b = mesh.vertices[Int(mesh.indices[k + 1])].pos, c = mesh.vertices[Int(mesh.indices[k + 2])].pos
+                    tr.append((SIMD3(a.x, a.y, a.z), SIMD3(b.x, b.y, b.z), SIMD3(c.x, c.y, c.z))); k += 3
+                }
+            }
+        }
+        func covered(_ p: SIMD3<Float>) -> Bool {
+            for (a, b, c) in tr {
+                let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+                if abs(d) < 1e-9 { continue }
+                let l1 = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / d
+                let l2 = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / d
+                let l3 = 1 - l1 - l2
+                if l1 < 0 || l2 < 0 || l3 < 0 { continue }
+                if l1 * a.y + l2 * b.y + l3 * c.y > p.y + 0.0005 { return true }
+            }
+            return false
+        }
+        let first = AntennaBean.builtFirst
+        var stalk: [Float] = [], ball: [Bool] = [], lean: Float = 0
+        for part in AntennaBean.parts {
+            func vp(_ r: Int, _ j: Int) -> SIMD3<Float> { let i = first + part.first + part.ringFirst + r * AntennaBean.around + j; return SIMD3(sk[6 * i], sk[6 * i + 1], sk[6 * i + 2]) }
+            func centre(_ r: Int) -> SIMD3<Float> { var c = SIMD3<Float>(0, 0, 0); for j in 0..<AntennaBean.around { c += vp(r, j) }; return c / Float(AntennaBean.around) }
+            var cm: Float = 0
+            var prev: SIMD3<Float>? = nil
+            var tip = SIMD3<Float>(0, 0, 0), root = SIMD3<Float>(0, 0, 0)
+            var ballAll = true
+            for r in 0..<part.rings {
+                let s = part.s[r]
+                let c = centre(r)
+                if s >= 0 && s <= AntennaBean.length {
+                    if r == part.rootIndex { root = c }
+                    if let p = prev, !covered(p) { cm += simd_length(c - p) * 100 }
+                    prev = c
+                }
+                if s >= AntennaBean.length - AntennaBean.ballR {
+                    tip = c
+                    for j in 0..<AntennaBean.around where covered(vp(r, j)) { ballAll = false }
+                }
+            }
+            stalk.append(cm); ball.append(ballAll)
+            lean += simd_length(SIMD2(tip.x - root.x, tip.z - root.z)) * 100
+        }
+        return AntM(stalkCm: stalk, ballOut: ball, lean: lean, ballsOutCount: ball.filter { $0 }.count)
+    }
+
+    func matchaViews() -> [(Float, Float, String)] { [(0, 4, "front"), (0.52, 8, "three-quarter"), (.pi / 2, 3, "side"), (Float(env("PACKEXTRA_BACKYAW") ?? "") ?? 2.4, Float(env("PACKEXTRA_BACKELEV") ?? "") ?? 28, "back")] }
+
+    /// matcha_<look>.png (and matcha_bare.png for no hat): PACKEXTRA_DIR, PACKEXTRA_LOOKS (raw values, "bare" = no hat), PACKEXTRA_SPECIES (default 2), PACKEXTRA_MTGT / PACKEXTRA_MDIST (camera), PACKEXTRA_TILE (800).
+    func testExtraMatcha() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
+        let sp = Int(env("PACKEXTRA_SPECIES") ?? "") ?? 2
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.15, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 3.6
+        for n in (env("PACKEXTRA_LOOKS") ?? "bare").split(separator: ",").map(String.init) {
+            let l = WearGenerated.rows.map(\.look).first { $0.rawValue == n }
+            if l == nil && n != "bare" { print("PACKEXTRA matcha unknown look \(n)"); continue }
+            let outfit: Outfit = l.map { [$0.slot: $0] } ?? [:]
+            let tgt = SIMD3<Float>(0, ty, 0)
+            let st0 = makeStage(sp, outfit)
+            let ab = st0.rig.brain.antennaBody
+            print("PACKEXTRA matcha \(n): stage id \(st0.id) species \(JellyRoster.species(st0.id)) feature \(JellyRoster.feature(st0.id)) brain.feature \(st0.rig.brain.feature) antennaBody \(ab) antennaLift \(st0.rig.brain.antennaLift) builtFirst \(AntennaBean.builtFirst) parts \(AntennaBean.parts.count)")
+            var crown = false, lift: Float = 0
+            if let l { crown = WearMeshes.prepare(l, body: WearBody.shared)?.crownEnclosing ?? false; lift = AntennaFit.lift(worn: [l.art]) }
+            let m0 = antennaMeasure(st0)
+            var tiles: [UIImage] = []
+            let title = l?.title ?? "no hat"
+            for (yaw, elev, lb) in matchaViews() { tiles.append(label(try draw(st0, View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt), size: T), "Matcha \(title): \(lb)")) }
+            // walking: the tick (over 150 after the first foot-lift) where the antennas lean most; measures over all 150
+            let sa = makeStage(sp, outfit); reach(.walk, sa)
+            var minStalk: [Float] = [1e9, 1e9], ballFail = 0, worst = 0, bestLean: Float = -1
+            for tick in 0..<150 {
+                step(sa)
+                let m = antennaMeasure(sa)
+                for i in 0..<2 { minStalk[i] = min(minStalk[i], m.stalkCm[i]) }
+                if m.ballsOutCount < 2 { ballFail += 1 }
+                if m.lean > bestLean { bestLean = m.lean; worst = tick }
+            }
+            let sb = makeStage(sp, outfit); reach(.walk, sb)
+            for _ in 0...worst { step(sb) }
+            tiles.append(label(try draw(sb, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tgt), size: T), "Matcha \(title): walking, most lean (tick \(worst), \(String(format: "%.1f", bestLean)) cm)"))
+            let stq = makeStage(sp, outfit)
+            tiles.append(label(try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "Matcha \(title): whole Jelmiko, room distance"))
+            let hdr = "Matcha (species \(sp)) with \(title): crownEnclosing \(crown ? "yes" : "no"), AntennaFit.lift \(String(format: "%.3f", lift)); at rest stalk cm R \(String(format: "%.1f", m0.stalkCm[0])) L \(String(format: "%.1f", m0.stalkCm[1])), ball outside R \(m0.ballOut[0]) L \(m0.ballOut[1]); walk 150 ticks min stalk cm \(String(format: "%.1f", minStalk[0])) / \(String(format: "%.1f", minStalk[1])), ticks with a ball hidden \(ballFail)"
+            print("PACKEXTRA matchameasure \(n): crown \(crown) lift \(lift) rest stalkcm \(m0.stalkCm) ballOut \(m0.ballOut) walkMinStalk \(minStalk) ballHiddenTicks \(ballFail)/150 worstTick \(worst)")
+            try write(sheet(tiles, cols: 2, header: hdr), "\(d)/matcha_\(n).png")
+        }
+    }
+
+    /// Every shipped head-slot look on Matcha: one three-quarter tile each (PACKEXTRA_TILE, 400), pages of PACKEXTRA_PAGE (45) tiles, 5 columns.
+    func testExtraMatchaShipped() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 400, page = Int(env("PACKEXTRA_PAGE") ?? "") ?? 45
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.15, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 3.6
+        let heads = WearLook.pieces.filter { $0.slot == .head && !WearLook.pack3.contains($0) }
+        print("PACKEXTRA matchaShipped head pieces: \(heads.count) (pieces total \(WearLook.pieces.count))")
+        var tiles: [UIImage] = [], pg = 0
+        func flush() throws { if tiles.isEmpty { return }; pg += 1; try write(sheet(tiles, cols: 5, header: "Matcha: shipped head pieces, page \(pg) (\(heads.count) in all)"), "\(d)/matcha_shipped_heads_\(pg).png"); tiles = [] }
+        for l in heads {
+            let st = makeStage(2, [.head: l])
+            let m = antennaMeasure(st)
+            let lift = AntennaFit.lift(worn: [l.art])
+            print("PACKEXTRA matchaShipped \(l.rawValue): stalkcm \(m.stalkCm) ballOut \(m.ballOut) lift \(lift) antennaBody \(st.rig.brain.antennaBody)")
+            tiles.append(label(try draw(st, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: SIMD3(0, ty, 0)), size: T), "\(l.rawValue)\(m.ballsOutCount < 2 ? " BALL?" : "")"))
+            if tiles.count == page { try flush() }
+        }
+        try flush()
+    }
+
     /// calib.png: Bob (nerd glasses) from eight camera yaws at 45 degree steps, to find which yaw is the front and which show the missing wall.
     func testExtraCalib() throws {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
