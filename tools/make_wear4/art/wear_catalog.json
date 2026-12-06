@@ -2796,7 +2796,7 @@
    ],
    "price": 60,
    "tris": 1232,
-   "verts": 917,
+   "verts": 914,
    "files": [
     "browline_shades.obj",
     "browline_shades.json"

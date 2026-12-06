@@ -1,12 +1,12 @@
 {
  "id": "browline_shades",
  "tris": 1232,
- "verts": 917,
+ "verts": 914,
  "parts": [
   {
    "name": "frame-1",
    "tris": 336,
-   "verts": 252
+   "verts": 251
   },
   {
    "name": "lens-1",
@@ -26,7 +26,7 @@
   {
    "name": "frame+1",
    "tris": 336,
-   "verts": 253
+   "verts": 251
   },
   {
    "name": "lens+1",
@@ -71,18 +71,18 @@
  ],
  "bounds_local_min": [
   -0.3972,
-  -0.06,
+  -0.0676,
   -0.1292
  ],
  "bounds_local_max": [
   0.3972,
   0.1056,
-  0.0597
+  0.0606
  ],
  "size": [
   0.7944,
-  0.1656,
-  0.1889
+  0.1732,
+  0.1898
  ],
  "anchor": "face",
  "slot": "face",
