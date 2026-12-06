@@ -167,3 +167,39 @@ final class TouchZoneTests: XCTestCase {
         XCTAssertEqual(head.play.taps, 1)
     }
 }
+
+/// The premium store's stages never read the phone's tilt or shake (`MelonModel.phoneMotionOff`, MelonStage.touchTick). The tick itself needs a live Metal stage, so this tests
+/// the input gate it uses (`MelonController.motionInput`) and what the touch play does with the numbers with and without it.
+@MainActor
+final class PhoneMotionOffTests: XCTestCase {
+    typealias Run = TouchPetTests.Run
+
+    func testStageFlagIsOffByDefaultAndTheGateZeroesBothInputs() {
+        XCTAssertFalse(ShowcaseStage(roster: [0]).phoneMotionOff, "home room, Adoption Center, opening story: tilt and shake keep working")
+        let on = MelonController.motionInput(off: false, gx: 0.8, shk: 2.6)
+        XCTAssertEqual(on.gx, 0.8); XCTAssertEqual(on.shk, 2.6)
+        let off = MelonController.motionInput(off: true, gx: 0.8, shk: 2.6)
+        XCTAssertEqual(off.gx, 0); XCTAssertEqual(off.shk, 0)
+    }
+
+    private func drive(off: Bool) -> (roll: Float, shakes: Int, whoas: Int) {
+        let r = Run()
+        for k in 0..<240 {
+            let t = Float(k) / 60
+            let raw = (gx: Float(0.9 * sinf(t * 1.3)), shk: Float(k % 12 < 6 ? 2.6 : 0))
+            let m = MelonController.motionInput(off: off, gx: raw.gx, shk: raw.shk)
+            if m.gx != 0 || m.shk != 0 || r.play.isActive {
+                r.play.motionFrame(dt: 1.0 / 60, now: r.clock, gravityX: m.gx, shake: m.shk, sim: r.rig.sim, brain: r.rig.brain, skinner: r.rig.skinner)
+            }
+            r.rig.tick(); r.clock += 1.0 / 60
+        }
+        return (abs(r.rig.brain.touchRoll), r.play.shakes, r.play.whoas)
+    }
+
+    func testTiltAndShakeReachTheBodyOnlyWithoutTheFlag() {
+        let free = drive(off: false)
+        XCTAssertGreaterThan(free.shakes, 0); XCTAssertGreaterThan(free.roll + Float(free.whoas), 0)
+        let held = drive(off: true)
+        XCTAssertEqual(held.shakes, 0); XCTAssertEqual(held.whoas, 0); XCTAssertEqual(held.roll, 0)
+    }
+}
