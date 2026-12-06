@@ -1,17 +1,12 @@
 {
- "id": "beanie_stars_ice",
- "tris": 1924,
- "verts": 1020,
+ "id": "beanie_stripe_navy",
+ "tris": 1848,
+ "verts": 951,
  "parts": [
   {
    "name": "beanie",
    "tris": 1680,
    "verts": 865
-  },
-  {
-   "name": "knit_stars",
-   "tris": 76,
-   "verts": 69
   },
   {
    "name": "pom",
@@ -46,9 +41,9 @@
   "cute"
  ],
  "price": 0,
- "title": "Stars and bars beanie (ice)",
+ "title": "Navy stripe beanie",
  "batch": 6,
  "fit_shift": 0,
- "desc": "Ice-blue chunky-rib beanie, same shape and seat as the red Stars and bars beanie: thick white fold-over cuff, a thin blue stripe near the top and one near the bottom, three blue five-point stars on the front of the cuff, and a round white pom.",
- "colourway": "beanie_stars_ice"
+ "desc": "Deep-navy chunky-rib beanie, same shape and seat as the red Stars and bars beanie but with a plain cuff: thick white fold-over cuff, a thin navy stripe near the top and one near the bottom all the way round, and a round white pom.",
+ "colourway": "beanie_stripe_navy"
 }

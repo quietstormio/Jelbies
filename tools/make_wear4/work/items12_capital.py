@@ -79,7 +79,7 @@ def _clip(subj, cp):
     return out
 
 # ---------- STARS AND BARS BEANIE
-def beanie_stars_bars(pal=None, title='Stars and bars beanie', desc=None, **k):
+def beanie_stars_bars(pal=None, stars=True, title='Stars and bars beanie', desc=None, **k):
     """The Heart beanie's proven seat: a thick rolled fold-over cuff (no flare), deep red ribbed crown, a white round pom. The cuff is white with a thin red stripe near each edge going all the way round
     and three red knitted stars between them on the front, clipped onto the shell's own triangles (1.2 mm proud, shading by colour)."""
     P = dict(PAL_RED) if pal is None else pal
@@ -121,7 +121,7 @@ def beanie_stars_bars(pal=None, title='Stars and bars beanie', desc=None, **k):
         j = 0
         while j < R.n - 2 and ys[j + 1] < y: j += 1
         return np.array([ci, j + (y - ys[j]) / (ys[j + 1] - ys[j])])
-    for cx in (-0.113, 0.0, 0.113):
+    for cx in ((-0.113, 0.0, 0.113) if stars else ()):
         H = [to_idx(px, py, cx) for px, py in star]
         if sum(H[q][0] * H[(q + 1) % 10][1] - H[(q + 1) % 10][0] * H[q][1] for q in range(10)) < 0: H = H[::-1]
         halves = [[H[q] for q in pc] for pc in _convex_decomp(H)]
@@ -163,7 +163,7 @@ def beanie_stars_bars(pal=None, title='Stars and bars beanie', desc=None, **k):
     for a_, b_, c_ in HF:
         nf = np.cross(HP[b_] - HP[a_], HP[c_] - HP[a_]); cen = (HP[a_] + HP[b_] + HP[c_]) / 3
         HF2.append((a_, b_, c_) if np.dot(nf, egg_n(cen)) >= 0 else (a_, c_, b_))
-    add_part('knit_stars', HP, HF2, scol, hint=egg_hint)
+    if stars: add_part('knit_stars', HP, HF2, scol, hint=egg_hint)
     _pom('pom', (0.0, TOP + 0.130, -0.010), 0.124, lambda p, n: mix(deep(P['pom'], 0.08), P['pom'], 0.55 + 0.45 * n[1]), segs=14, fluff=0.014)
     sh = autofit(0.004, 0.002, (0, 1, 0), skip=('pom',))
     return dict(anchor='head_top', slot='head', tags=['cool', 'cute'], price=0, title=title, batch=6, fit_shift=round(sh, 4),
@@ -202,17 +202,17 @@ def bracelet_link(**k):
                 desc='Chunky gold curb-link bracelet: eleven thick oval links (alternately tipped 20 degrees, ring radius 0.1145, tube radius 0.95 cm, nothing higher than 3.3 cm over the skin) round the wrist over a thin dark-gold band (inner radius 0.098, same as the watch strap, width 4.4 cm, local y 0.038..0.082), and a small flat ID plate on top at 52 degrees round. Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
-_DESC = '%s chunky-rib beanie, same shape and seat as the red Stars and bars beanie: thick %s fold-over cuff, a thin %s stripe near the top and one near the bottom, three %s five-point stars on the front of the cuff, and a round %s pom.'
+_DESC2 = '%s chunky-rib beanie, same shape and seat as the red Stars and bars beanie but with a plain cuff: thick %s fold-over cuff, a thin %s stripe near the top and one near the bottom all the way round, and a round %s pom.'
 PAL_NAVY = _pal(crown='#16264F', cuff='#FBF8F2', stripe='#1C3A7A', star='#1C3A7A', star_hi='#4A6FB8', pom='#FBF8F2')
 PAL_ICE = _pal(crown='#A9D4F0', cuff='#FBF8F2', stripe='#2F7FC4', star='#2F7FC4', star_hi='#6BAEE8', pom='#FBF8F2')
 PAL_FOREST = _pal(crown='#1F5A34', cuff='#F1E6C8', stripe='#2E8A4C', star='#2E8A4C', star_hi='#5BB878', pom='#F1E6C8')
 PAL_GOLD = _pal(crown='#16161A', cuff='#D9A21E', stripe='#16161A', star='#16161A', star_hi='#3C3C46', pom='#D9A21E')
-NEW = ('beanie_stars_bars', 'beanie_stars_navy', 'beanie_stars_ice', 'beanie_stars_forest', 'beanie_stars_gold', 'bracelet_link')
+NEW = ('beanie_stars_bars', 'beanie_stripe_navy', 'beanie_stripe_ice', 'beanie_stripe_forest', 'beanie_stripe_gold', 'bracelet_link')
 REG = [
     ('beanie_stars_bars', beanie_stars_bars, dict(), (0.0, TOP, 0.0)),
-    ('beanie_stars_navy', beanie_stars_bars, dict(pal=PAL_NAVY, title='Stars and bars beanie (navy)', desc=_DESC % ('Deep-navy', 'white', 'navy', 'navy', 'white')), (0.0, TOP, 0.0)),
-    ('beanie_stars_ice', beanie_stars_bars, dict(pal=PAL_ICE, title='Stars and bars beanie (ice)', desc=_DESC % ('Ice-blue', 'white', 'blue', 'blue', 'white')), (0.0, TOP, 0.0)),
-    ('beanie_stars_forest', beanie_stars_bars, dict(pal=PAL_FOREST, title='Stars and bars beanie (forest)', desc=_DESC % ('Forest-green', 'cream', 'green', 'green', 'cream')), (0.0, TOP, 0.0)),
-    ('beanie_stars_gold', beanie_stars_bars, dict(pal=PAL_GOLD, title='Stars and bars beanie (gold)', desc=_DESC % ('Black', 'gold', 'black', 'black', 'gold')), (0.0, TOP, 0.0)),
+    ('beanie_stripe_navy', beanie_stars_bars, dict(pal=PAL_NAVY, stars=False, title='Navy stripe beanie', desc=_DESC2 % ('Deep-navy', 'white', 'navy', 'white')), (0.0, TOP, 0.0)),
+    ('beanie_stripe_ice', beanie_stars_bars, dict(pal=PAL_ICE, stars=False, title='Ice stripe beanie', desc=_DESC2 % ('Ice-blue', 'white', 'blue', 'white')), (0.0, TOP, 0.0)),
+    ('beanie_stripe_forest', beanie_stars_bars, dict(pal=PAL_FOREST, stars=False, title='Forest stripe beanie', desc=_DESC2 % ('Forest-green', 'cream', 'green', 'cream')), (0.0, TOP, 0.0)),
+    ('beanie_stripe_gold', beanie_stars_bars, dict(pal=PAL_GOLD, stars=False, title='Black and gold beanie', desc=_DESC2 % ('Black', 'gold', 'black', 'gold')), (0.0, TOP, 0.0)),
     ('bracelet_link', bracelet_link, dict(), tuple(float(v) for v in B_)),
 ]

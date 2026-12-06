@@ -714,7 +714,7 @@ final class PackFitCaptureTests: XCTestCase {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
         try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
         let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 500
-        let looks: [WearLook] = [.beanieStarsBars, .beanieStarsNavy, .beanieStarsIce, .beanieStarsForest, .beanieStarsGold]
+        let looks: [WearLook] = [.beanieStarsBars, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold]
         func wornPos(_ st: Stage) -> [SIMD4<Float>] {
             let sk = skin(st.rig)
             let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
@@ -726,9 +726,10 @@ final class PackFitCaptureTests: XCTestCase {
             let st = makeStage(0, [.head: l])
             let pos = wornPos(st)
             if l == .beanieStarsBars { ref = pos }
+            // the new pieces have fewer vertices than the red one: worst distance from a new vertex to the NEAREST red vertex (0 = every vertex sits on a red vertex)
             var worst: Float = 0
-            if pos.count == ref.count { for (a, b) in zip(pos, ref) { worst = max(worst, simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))) } } else { worst = .infinity }
-            print("PACKEXTRA colors \(l.rawValue): title \(l.title) worn vertices \(pos.count) (red \(ref.count)) worst position diff vs red \(worst) AntennaFit.lift \(AntennaFit.lift(worn: [l.art]))")
+            for a in pos { var best = Float.infinity; for b in ref { best = min(best, simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))) }; worst = max(worst, best) }
+            print("PACKEXTRA colors \(l.rawValue): title \(l.title) worn vertices \(pos.count) (red \(ref.count)) worst nearest-red-vertex distance \(worst) AntennaFit.lift \(AntennaFit.lift(worn: [l.art]))")
         }
         // Bob: front, three-quarter, back, whole room distance (rows), one column per colourway
         var rows: [[UIImage]] = [[], [], [], []]
