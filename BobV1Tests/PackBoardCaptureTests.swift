@@ -47,6 +47,23 @@ final class PackBoardCaptureTests: XCTestCase {
         try out.write(toFile: dir + "/hashes_\(name).txt", atomically: true, encoding: .utf8)
     }
 
+    /// The tile pictures of chosen looks, enlarged 4x (nearest-neighbour is NOT used: plain bilinear) and written as tile4x_<look>.png in PACK_BOARD_DIR. TILE_LOOKS = comma list of look raw values.
+    func testTilePictures4x() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["PACK_BOARD_DIR"] ?? env["TEST_RUNNER_PACK_BOARD_DIR"], !dir.isEmpty else { throw XCTSkip("capture runs only") }
+        let names = (env["TILE_LOOKS"] ?? env["TEST_RUNNER_TILE_LOOKS"] ?? "").split(separator: ",").map(String.init)
+        for n in names {
+            guard let l = WearGenerated.rows.map(\.look).first(where: { $0.rawValue == n }), let img = PackArt.image(l) else { XCTFail("no picture \(n)"); continue }
+            let w = Int(img.size.width * img.scale) * 4, h = Int(img.size.height * img.scale) * 4
+            let big = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false; return f }()).image { _ in
+                UIColor(white: 0.18, alpha: 1).setFill(); UIRectFill(CGRect(x: 0, y: 0, width: w, height: h))
+                img.draw(in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            try XCTUnwrap(big.pngData()).write(to: URL(fileURLWithPath: "\(dir)/tile4x_\(n).png"))
+            print("TILE4X \(n) \(w)x\(h) \(PackArtFill.describe(img))")
+        }
+    }
+
     /// The ski goggles' tile picture at a list of (yaw, pitch) candidates (GOGGLE_ANGLES = "0.5:0.5,0.5:0.7"), cut and drawn in their discs: <dir>/goggle_angles.png.
     func testGoggleAngles() throws {
         let env = ProcessInfo.processInfo.environment

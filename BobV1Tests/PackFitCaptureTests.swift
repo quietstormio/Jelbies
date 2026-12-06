@@ -501,9 +501,28 @@ final class PackFitCaptureTests: XCTestCase {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
         try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
         let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
-        for l in [WearLook.skiGoggles, .bootsFuzzy] {
+        // PACKEXTRA_LOOKS = comma list of look raw values (default: the ski goggles and fuzzy boots). PACKEXTRA_DESIGN=1: just four big tiles (three-quarter, side, back, walk) saved as design_<look>.png.
+        let named = (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",").compactMap { n in WearGenerated.rows.map(\.look).first { $0.rawValue == String(n) } }
+        let design = env("PACKEXTRA_DESIGN") == "1"
+        for l in (named.isEmpty ? [WearLook.skiGoggles, .bootsFuzzy] : named) {
             let head = l.slot == .head
-            let tgt = SIMD3<Float>(0, head ? 1.05 : 0.2, 0), dist: Float = head ? 2.5 : 1.9
+            let face = l.slot == .face
+            let tgt = SIMD3<Float>(0, head ? 1.05 : (face ? 0.88 : 0.2), 0), dist: Float = head ? 2.5 : (face ? 2.7 : 1.9)
+            if design {
+                let pv = View(yaw: 0.6, dist: dist, elev: 8 * .pi / 180, target: tgt)
+                var views: [(View, String)] = []
+                for (yaw, elev, lb) in [(Float(0.6), Float(8), "three-quarter"), (.pi / 2, 0, "side"), (.pi, 0, "back")] {
+                    var x = View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt); x.label = lb; views.append((x, lb))
+                }
+                var tiles: [UIImage] = []
+                let st0 = makeStage(0, [l.slot: l])
+                for (vw, lb) in views { tiles.append(label(try draw(st0, vw, size: T), "\(l.title): \(lb)")) }
+                let st = makeStage(0, [l.slot: l]); reach(.walk, st)
+                tiles.append(label(try draw(st, pv, size: T), "\(l.title): walking"))
+                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok")
+                continue
+            }
             func v(_ yaw: Float, _ elev: Float = 0, eye: Bool = false, _ label: String) -> (View, String) {
                 var x = View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt, eyeLevel: eye); x.label = label; return (x, label)
             }
