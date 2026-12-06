@@ -645,28 +645,55 @@ def fuzzy_boots():
     return parts
 
 # ------------------------------------------------------------------ 13. city kicks (Capital pack)
+def side_star(cz, cy, R, r, sgn, th, colour):
+    """A small raised five-point star lying ON the side wall x = sgn: its outline and an inner ring are cast onto the skin along x (so it follows the wall exactly), 0.8 mm up at the edge to 2.6 mm at the middle."""
+    def on(z, y, lift):
+        h = skin.smooth_hit(np.array([0.0, y, z]), np.array([sgn, 0.0, 0.0]))
+        return None if h is None else h[0] + h[1] * (th(h[0][None])[0] + lift)
+    out = []
+    for k in range(10):
+        a = math.radians(90 + 36 * k); rr = R if k % 2 == 0 else r
+        out.append((cz + rr * math.cos(a), cy + rr * math.sin(a)))
+    V = []
+    for z, y in out: V.append(on(z, y, 0.0008))
+    for z, y in out: V.append(on(cz + (z - cz) * 0.55, cy + (y - cy) * 0.55, 0.0021))
+    V.append(on(cz, cy, 0.0026))
+    if any(v is None for v in V): return None
+    F = []
+    for k in range(10):
+        k2 = (k + 1) % 10
+        F += [(k, k2, 10 + k2), (k, 10 + k2, 10 + k), (10 + k, 10 + k2, 20)]
+    part = Part(np.array(V), F, colour)
+    return orient_out(part, np.array([sgn, 0, 0.0]), np.array(V).mean(0))
+
+def lean_panel(field, thick, colour, height, ramp):
+    """panel_part with ONE ramp iso-line instead of three (a lean panel for the triangle budget)."""
+    base = Cut(skin.V, skin.N, skin.F)
+    base.cut(lambda V: V[:, 1] - CLIP[0]); base.cut(lambda V: CLIP[1] - V[:, 1])
+    base = base.keep(lambda V: V[:, 1] - CLIP[0]).keep(lambda V: CLIP[1] - V[:, 1])
+    c = K.panel(skin, field, [ramp], base=base)
+    return to_part(c, thick, colour, raise_fn=lambda V0: height * K.smooth(0, ramp, field(V0)))
+
 @shoe("sneakerCity")
 def city_kicks():
-    """Low-top street sneakers: white leather upper, charcoal quarter panels, red heel tab and tongue patch, white laces on dark eyelets, thick white cupsole with a light-grey toe bumper.
-    No brand shapes: every panel edge is a straight line, no swoosh, no stripes."""
-    white, cap_w, char, red = hexc("ffffff"), hexc("ffffff"), hexc("33363f"), hexc("d8272d")
-    grey, bump, groove, stitch = hexc("3d4048"), hexc("8d94a1"), hexc("dfe2e7"), hexc("c4c8d0")
+    """Low-top street sneakers drawn for how a Jelmiko wears them (the belly hides everything on top of the shoe): a smooth white upper with a low padded collar and nothing standing above it,
+    the same sole footprint and bottom as sneakerMint (white wall, one thin red line, no wider flange), two red bars across the toe cap, three small red stars on each side wall
+    (clipped onto the skin like the beanie's stars) and a red heel panel. The pack's red is #d8243a."""
+    white, red = hexc("ffffff"), hexc("d8243a")
     th = lambda V: 0.011 * np.ones(len(V))
     up = upper_cut(0.026, 0.17)                                      # the upper starts under the sole top (0.026) so no slit shows when lying down
     parts = [to_part(up, th, white)]
-    parts += piping(up, th, char, lambda m: m[1] > 0.1, r=0.0090, lift=0.001)          # padded charcoal collar
-    sole = mk_sole(0.050, 0.022)
-    sp = sole.build([(0, 0.008, grey), (0.008, 0.039, cap_w), (0.039, 0.042, groove), (0.042, 0.050, cap_w)], ledge_colour=cap_w, ledge_in=0.04)
-    toe = (sp.V[:, 2] > 0.075) & (sp.V[:, 1] > 0.0075) & (sp.V[:, 1] < 0.047)                  # the light-grey rubber toe bumper
-    sp.C[toe] = bump
-    parts.append(sp)
-    parts.append(panel_part(lambda V: np.minimum(np.minimum(np.abs(V[:, 0]) - 0.040, V[:, 2] + 0.125), np.minimum(0.026 + 0.28 * (V[:, 1] - 0.06) - V[:, 2], 0.150 - V[:, 1])), th, char, 0.0055, ramp=0.004))   # charcoal quarter panels
-    parts.append(panel_part(lambda V: np.minimum(0.019 - np.abs(V[:, 0]), np.minimum(-0.080 - V[:, 2], V[:, 1] - 0.090)), th, red, 0.0085, ramp=0.003))   # red heel tab
-    parts.append(panel_part(lambda V: np.minimum(0.021 - np.abs(V[:, 0]), np.minimum(V[:, 2] - 0.040, 0.114 - V[:, 2])), th, red, 0.0065, ramp=0.003))    # red tongue patch
-    parts.append(panel_part(lambda V: V[:, 2] - 0.118, th, cap_w, 0.0055, ramp=0.006))                                                                      # toe cap
-    r = over_path(0.118, -66, 66, 13, thick=th, lift=0.0062)
-    if r is not None: parts.append(make_ribbon(r[0], r[1], 0.0016, 0.0012, stitch))
-    parts += laces((0.0, 0.026, 0.052, 0.078), th, cap_w, eyelet=char, half=0.0085, height=0.0046, deg=70)
+    parts += piping(up, th, white, lambda m: m[1] > 0.1, r=0.0090, lift=0.001)          # low padded collar (same height as the cut, nothing above it)
+    sole = mk_sole(SOLE_TOP, 0.016)                                   # exactly sneakerMint's sole: top, flare, footprint, lowest point
+    parts.append(sole.build([(0, 0.016, white), (0.016, 0.021, red), (0.021, SOLE_TOP, white)], ledge_colour=white))
+    parts.append(lean_panel(lambda V: np.minimum(np.minimum(np.abs(V[:, 0]) - 0.040, V[:, 2] + 0.125), np.minimum(-0.030 + 0.20 * (V[:, 1] - 0.06) - V[:, 2], 0.150 - V[:, 1])), th, red, 0.0055, 0.004))   # red heel panels (the front edge stays behind the stars)
+    for z0 in (0.103, 0.1315):                                                                                                                                # two red bars across the toe cap, side to side: each 1.2 cm wide, gap 1.6 cm
+        r = over_path(z0, -72, 72, 25, thick=th, lift=0.0014)
+        if r is not None: parts.append(make_ribbon(r[0], r[1], 0.0060, 0.0030, red))
+    for sgn in (-1, 1):                                                                                                                                      # three small stars in a row on each side wall, between the heel panel and the toe bars
+        for cz in (0.002, 0.040, 0.078):
+            st = side_star(cz, 0.076, 0.0205, 0.0086, sgn, th, red)
+            if st is not None: parts.append(st)
     return parts
 
 # ------------------------------------------------------------------ 11. gold stage sneakers (Showtime pack)
@@ -768,13 +795,13 @@ def sweetheart():
     parts += piping(up, th, white, lambda m: m[1] > 0.1, r=0.0085, lift=0.001)                   # a plump collar roll
     sole = mk_sole(SOLE_TOP, 0.019)                                                              # a thick cupsole (flare 19 mm, the mint is 16)
     parts.append(sole.build([(0, 0.012, gum), (0.012, 0.020, white), (0.020, 0.0235, pink_d), (0.0235, SOLE_TOP, white)], ledge_colour=white))
-    parts.append(panel_part(lambda V: np.minimum(V[:, 2] - 0.098, 0.100 - V[:, 1]), th, pink, 0.0055, ramp=0.006))                            # the toe bumper: a rubber cap along the bottom of the toe
+    parts.append(panel_part(lambda V: np.minimum(V[:, 2] - 0.098, 0.118 - V[:, 1]), th, pink, 0.0055, ramp=0.006))                            # the toe bumper: a rubber cap along the bottom of the toe
     parts.append(panel_part(lambda V: np.minimum(-0.080 - V[:, 2], V[:, 1] - 0.070), th, pink, 0.0055, ramp=0.006))                         # the heel tab
-    parts += laces((0.004, 0.034, 0.064), th, red, deg=74, half=0.0088, height=0.0062, lift=0.0045, eyelet=pink, n=13)
-    h = hit_over(0.094)
-    if h is not None:
-        p, n = h
-        parts += bow(p + n * th(p[None])[0], n, red, red_d, size=1.15, lat=(1, 0, 0))         # a perky red bow at the throat
+    for xx in (0.0,):                                                                            # one red heart on the front-top of the toe cap, tip pointing forward-down (laces / bow / tongue are gone: the belly covers the top of the shoe)
+        for zz in (0.140,):
+            hh = skin.smooth_hit(np.array([xx, 0.5, zz]), np.array([0, -1, 0.0]))
+            pt, nn = hh
+            parts.append(_heart_puff(pt + nn * (th(pt[None])[0] + 0.0005), nn, (0, 0, -1), 0.025, 0.0095, red, red_hi))
     for sgn in (1, -1):                                                                          # the raised red heart on the side wall (the outer side of whichever foot wears it; both sides carry it)
         hh = skin.smooth_hit(np.array([0, 0.088, -0.004]), np.array([sgn, 0, 0]))
         if hh is None: continue

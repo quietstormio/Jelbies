@@ -522,6 +522,13 @@ final class PackFitCaptureTests: XCTestCase {
                 tiles.append(label(try draw(stw, View(yaw: 0.9, dist: 1.2, elev: 1 * .pi / 180, target: SIMD3(0, 0.1, 0)), size: T), "\(l.title): from low down, lifted foot"))
                 let stq = makeStage(0, [.feet: l])
                 tiles.append(label(try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "\(l.title): whole Jelmiko, room distance"))
+                // the same room-distance view rendered at 3x and cropped to the feet = the room-distance picture enlarged 3x
+                let big = try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T * 3)
+                let cyf = CGFloat(Float(env("PACKEXTRA_FEETY") ?? "") ?? 0.74)
+                let crop = CGRect(x: CGFloat(T), y: min(CGFloat(T * 2), max(0, cyf * CGFloat(T * 3) - CGFloat(T) / 2)), width: CGFloat(T), height: CGFloat(T))
+                let fmtC = UIGraphicsImageRendererFormat(); fmtC.scale = 1
+                let feetBig = UIGraphicsImageRenderer(size: CGSize(width: T, height: T), format: fmtC).image { _ in big.draw(at: CGPoint(x: -crop.minX, y: -crop.minY)) }
+                tiles.append(label(feetBig, "\(l.title): feet at room distance, enlarged"))
                 try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
                 print("PACKEXTRA design \(l.rawValue) ok")
                 continue
