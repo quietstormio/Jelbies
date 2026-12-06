@@ -60,9 +60,20 @@ final class PackStoreTests: XCTestCase {
         XCTAssertEqual(Set(Packs.allProductIDs).count, Packs.all.count)
     }
 
-    func testFuzzyBootsAndSkiGogglesAreNeverInAPack() {
+    func testFuzzyBootsAndSkiGogglesAreInTheChillPackAndOutOfTheCoinShop() {
         XCTAssertTrue(Packs.allLooks.isDisjoint(with: Packs.excludedLooks))
-        XCTAssertTrue(Packs.excludedLooks.contains(.bootsFuzzy) && Packs.excludedLooks.contains(.skiGoggles))
+        XCTAssertTrue(Packs.excludedLooks.isEmpty)
+        let chill = Packs.pack(slug: "chill")!
+        XCTAssertTrue(chill.clothing.contains(.skiGoggles) && chill.clothing.contains(.bootsFuzzy))
+        XCTAssertTrue(Packs.isPackLook(.skiGoggles) && Packs.isPackLook(.bootsFuzzy))
+        XCTAssertFalse(PackAccess.grants(.skiGoggles) || PackAccess.grants(.bootsFuzzy), "not owned: not granted")
+        PackAccess.set([chill.productID], fromStoreKit: true)
+        XCTAssertTrue(PackAccess.grants(.skiGoggles) && PackAccess.grants(.bootsFuzzy), "owning Chill grants both")
+        PackAccess.reset()
+        for l in [WearLook.skiGoggles, .bootsFuzzy] {
+            XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is held out of the coin shop")
+            XCTAssertNil(StoreCatalog.item(wearing: l), "\(l) is not a coin item")
+        }
     }
 
     func testNoPackPieceIsInTheCoinShop() {

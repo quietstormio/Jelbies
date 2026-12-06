@@ -36,7 +36,7 @@ nonisolated struct Pack: Identifiable, Sendable, Equatable {
 nonisolated enum Packs {
     static let prefix = "io.mgsllc.BobV1.pack."
 
-    /// The pilot packs, the featured one first. Pieces are pack-2 pilots only: NOT the fuzzy boots or the ski goggles (not approved).
+    /// The pilot packs, the featured one first. Pieces are pack-2 pilots only.
     static let all: [Pack] = [
         Pack(slug: "capital", title: "Capital Pack", line: "Caps, glasses and a watch for a day in the city.",
              clothing: [.snapbackDc, .mdCap, .vaCap, .nerdGlasses, .watchSport], tricks: [.moonwalk, .headstand]),
@@ -46,16 +46,16 @@ nonisolated enum Packs {
              clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades], tricks: []),
         Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker], tricks: []),
-        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats and comfy clogs for lazy days.",
-             clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy], tricks: []),
+        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.",
+             clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy], tricks: []),
         Pack(slug: "showtime", title: "Showtime Pack", line: "A gold laurel, a star bangle and headphones for the big stage.",
              clothing: [.laurelGold, .starBangle, .headphonesStudio], tricks: []),
     ]
     static var featured: Pack { all[0] }
     static var allProductIDs: [String] { all.map(\.productID) }
 
-    /// Looks that must never be in a pack (the owner has not approved them).
-    static let excludedLooks: Set<WearLook> = [.bootsFuzzy, .skiGoggles]
+    /// Looks that must never be in a pack (nothing is excluded today).
+    static let excludedLooks: Set<WearLook> = []
 
     static func pack(slug: String) -> Pack? { all.first { $0.slug == slug } }
     static func pack(productID: String) -> Pack? { all.first { $0.productID == productID } }
