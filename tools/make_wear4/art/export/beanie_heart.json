@@ -1,0 +1,54 @@
+{
+ "id": "beanie_heart",
+ "tris": 2148,
+ "verts": 1151,
+ "parts": [
+  {
+   "name": "beanie",
+   "tris": 1736,
+   "verts": 897
+  },
+  {
+   "name": "knit_heart",
+   "tris": 172,
+   "verts": 132
+  },
+  {
+   "name": "pom",
+   "tris": 240,
+   "verts": 122
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5895,
+  -0.3669,
+  -0.5493
+ ],
+ "bounds_local_max": [
+  0.5895,
+  0.254,
+  0.5057
+ ],
+ "size": [
+  1.1789,
+  0.6209,
+  1.055
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Heart beanie",
+ "batch": 6,
+ "fit_shift": 0,
+ "desc": "Soft pink chunky-rib beanie (14 strong ribs) with a thick cream fold-over cuff (front edge ~1.06, above the brows) carrying one big red heart knitted into its front (colour in the surface, raised ~1 mm) and a round cream pom.",
+ "colourway": "beanie_heart"
+}

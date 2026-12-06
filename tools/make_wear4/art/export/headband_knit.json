@@ -1,0 +1,48 @@
+{
+ "id": "headband_knit",
+ "tris": 1630,
+ "verts": 1031,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 1458,
+   "verts": 891
+  },
+  {
+   "name": "wrap",
+   "tris": 172,
+   "verts": 140
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.537,
+  -0.3467,
+  -0.4715
+ ],
+ "bounds_local_max": [
+  0.5399,
+  -0.2412,
+  0.485
+ ],
+ "size": [
+  1.0769,
+  0.1055,
+  0.9565
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Knit headband",
+ "batch": 6,
+ "desc": "Bold mustard ribbed ear-warmer headband built like a beanie cuff without the crown: a soft pillow 1.6 cm thick with 27 shallow vertical ribs and rounded rolled edges that turn in to the head, 10.2 cm tall at the front and sides and 8.4 cm at the back, lower edge y 0.998 (brows 0.9455), all round the head. At the front it gathers to half height over about 5 cm with a short darker wrap round the pinch like a bow-tie knot. The crown stays open.",
+ "colourway": "headband_knit"
+}

@@ -1,0 +1,178 @@
+{
+ "id": "watch_dress",
+ "tris": 1440,
+ "verts": 1180,
+ "parts": [
+  {
+   "name": "strap",
+   "tris": 672,
+   "verts": 432
+  },
+  {
+   "name": "case",
+   "tris": 240,
+   "verts": 164
+  },
+  {
+   "name": "dial",
+   "tris": 120,
+   "verts": 102
+  },
+  {
+   "name": "mark0",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark1",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark2",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark3",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark4",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark5",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark6",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark7",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark8",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark9",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark10",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "mark11",
+   "tris": 12,
+   "verts": 24
+  },
+  {
+   "name": "hourhand",
+   "tris": 20,
+   "verts": 34
+  },
+  {
+   "name": "minhand",
+   "tris": 20,
+   "verts": 34
+  },
+  {
+   "name": "pin",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "crown",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "lug-1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "lug+1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "buckle",
+   "tris": 64,
+   "verts": 36
+  },
+  {
+   "name": "tongue",
+   "tris": 16,
+   "verts": 10
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.1215,
+  0.0135,
+  -0.1031
+ ],
+ "bounds_local_max": [
+  0.1145,
+  0.1065,
+  0.121
+ ],
+ "size": [
+  0.236,
+  0.093,
+  0.2241
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Gold dress watch",
+ "batch": 6,
+ "desc": "Slim round gold dress watch: a thin gold case with a bezel lip, a cream dial with 12 gold hour marks and two gold hands, a winding crown and two lugs, on a brown leather strap (inner radius 0.098, wall 1.6 cm, width 4 cm) with cream stitch rows along both edges and a small gold buckle on the far side of the wrist. Case at 52 degrees round like the sport watch. Authored for the +x arm in the arm-local frame; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "watch_dress"
+}

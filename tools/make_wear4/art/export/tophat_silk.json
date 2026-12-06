@@ -1,0 +1,58 @@
+{
+ "id": "tophat_silk",
+ "tris": 1170,
+ "verts": 728,
+ "parts": [
+  {
+   "name": "crown",
+   "tris": 494,
+   "verts": 261
+  },
+  {
+   "name": "band",
+   "tris": 208,
+   "verts": 130
+  },
+  {
+   "name": "brim",
+   "tris": 312,
+   "verts": 256
+  },
+  {
+   "name": "roll",
+   "tris": 156,
+   "verts": 81
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6191,
+  -0.2879,
+  -0.5382
+ ],
+ "bounds_local_max": [
+  0.6192,
+  0.3702,
+  0.5381
+ ],
+ "size": [
+  1.2383,
+  0.6581,
+  1.0764
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Silk top hat",
+ "batch": 6,
+ "desc": "Tall formal silk top hat: a slightly flared crown 66 cm above the hem (top y 1.72) with a rounded top edge and a soft highlight stripe, a tall midnight-blue satin band, and a short brim curled up at the sides with a rolled edge. Footprint like the bowler (hem y 1.060, brim y 1.070, brim reach 0.108..0.122).",
+ "colourway": "tophat_silk"
+}

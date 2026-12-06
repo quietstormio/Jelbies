@@ -1,0 +1,53 @@
+{
+ "id": "earmuffs_fluffy",
+ "tris": 2048,
+ "verts": 1126,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 704,
+   "verts": 354
+  },
+  {
+   "name": "cup-1",
+   "tris": 672,
+   "verts": 386
+  },
+  {
+   "name": "cup+1",
+   "tris": 672,
+   "verts": 386
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.6854,
+  -0.5953,
+  -0.1452
+ ],
+ "bounds_local_max": [
+  0.6897,
+  0.0497,
+  0.1456
+ ],
+ "size": [
+  1.375,
+  0.6451,
+  0.2909
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Fluffy earmuffs",
+ "batch": 6,
+ "desc": "Two big lumpy sky-blue fleece ear cups on the head sides at y 0.90 (the headphones' cup positions), conforming to the head, joined by a slim padded cream band over the crown (the headphones' band path).",
+ "colourway": "earmuffs_fluffy"
+}

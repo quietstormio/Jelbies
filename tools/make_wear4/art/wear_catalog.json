@@ -2843,6 +2843,300 @@
     "rimless_sunset.obj",
     "rimless_sunset.json"
    ]
+  },
+  "beanie_stars_bars": {
+   "title": "Stars and bars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 2388,
+   "verts": 1551,
+   "files": [
+    "beanie_stars_bars.obj",
+    "beanie_stars_bars.json"
+   ]
+  },
+  "bracelet_link": {
+   "title": "Gold link bracelet",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1514,
+   "verts": 912,
+   "files": [
+    "bracelet_link.obj",
+    "bracelet_link.json"
+   ]
+  },
+  "tiara_star": {
+   "title": "Star tiara",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1636,
+   "verts": 1358,
+   "files": [
+    "tiara_star.obj",
+    "tiara_star.json"
+   ]
+  },
+  "shades_starstud": {
+   "title": "Star-stud shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sparkly"
+   ],
+   "price": 60,
+   "tris": 1300,
+   "verts": 1214,
+   "files": [
+    "shades_starstud.obj",
+    "shades_starstud.json"
+   ]
+  },
+  "bowtie_satin": {
+   "title": "Black satin bow tie",
+   "slot": "neck",
+   "anchor": "neck",
+   "anchor_rest": [
+    0.0,
+    0.47,
+    0.5055
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 836,
+   "verts": 474,
+   "files": [
+    "bowtie_satin.obj",
+    "bowtie_satin.json"
+   ]
+  },
+  "bowtie_dots": {
+   "title": "Polka-dot bow tie",
+   "slot": "neck",
+   "anchor": "neck",
+   "anchor_rest": [
+    0.0,
+    0.47,
+    0.5055
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1124,
+   "verts": 664,
+   "files": [
+    "bowtie_dots.obj",
+    "bowtie_dots.json"
+   ]
+  },
+  "fedora_grey": {
+   "title": "Grey fedora",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1472,
+   "verts": 1051,
+   "files": [
+    "fedora_grey.obj",
+    "fedora_grey.json"
+   ]
+  },
+  "tophat_silk": {
+   "title": "Silk top hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1170,
+   "verts": 728,
+   "files": [
+    "tophat_silk.obj",
+    "tophat_silk.json"
+   ]
+  },
+  "watch_dress": {
+   "title": "Gold dress watch",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1440,
+   "verts": 1180,
+   "files": [
+    "watch_dress.obj",
+    "watch_dress.json"
+   ]
+  },
+  "wrist_warmers": {
+   "title": "Wrist warmers",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1800,
+   "verts": 1032,
+   "files": [
+    "wrist_warmers.obj",
+    "wrist_warmers.json"
+   ]
+  },
+  "earmuffs_fluffy": {
+   "title": "Fluffy earmuffs",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2048,
+   "verts": 1126,
+   "files": [
+    "earmuffs_fluffy.obj",
+    "earmuffs_fluffy.json"
+   ]
+  },
+  "beret_heart": {
+   "title": "Heart beret",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2024,
+   "verts": 1241,
+   "files": [
+    "beret_heart.obj",
+    "beret_heart.json"
+   ]
+  },
+  "beanie_heart": {
+   "title": "Heart beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2148,
+   "verts": 1151,
+   "files": [
+    "beanie_heart.obj",
+    "beanie_heart.json"
+   ]
+  },
+  "headband_knit": {
+   "title": "Knit headband",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1630,
+   "verts": 1031,
+   "files": [
+    "headband_knit.obj",
+    "headband_knit.json"
+   ]
   }
  },
  "digits": {

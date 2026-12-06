@@ -1,0 +1,58 @@
+{
+ "id": "beret_heart",
+ "tris": 2024,
+ "verts": 1241,
+ "parts": [
+  {
+   "name": "beret",
+   "tris": 1584,
+   "verts": 817
+  },
+  {
+   "name": "stalk",
+   "tris": 96,
+   "verts": 62
+  },
+  {
+   "name": "pin_rim",
+   "tris": 172,
+   "verts": 184
+  },
+  {
+   "name": "pin_enamel",
+   "tris": 172,
+   "verts": 178
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5162,
+  -0.3118,
+  -0.4807
+ ],
+ "bounds_local_max": [
+  0.6481,
+  0.1431,
+  0.4634
+ ],
+ "size": [
+  1.1644,
+  0.4549,
+  0.9441
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Heart beret",
+ "batch": 6,
+ "desc": "Soft rose-red felt beret slouching over one side (volume falls to the right), a snug deep-rose band gripping the head (front lower edge ~1.10, above the brows), a little stalk on the crown and a glossy cream enamel heart pin with a gold rim on the front of the band.",
+ "colourway": "beret_heart"
+}

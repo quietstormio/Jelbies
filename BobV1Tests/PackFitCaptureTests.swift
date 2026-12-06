@@ -12,6 +12,7 @@ import XCTest
 import Metal
 import simd
 import UIKit
+import SwiftUI
 @testable import BobV1
 
 @MainActor
@@ -501,9 +502,33 @@ final class PackFitCaptureTests: XCTestCase {
         guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
         try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
         let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
-        for l in [WearLook.skiGoggles, .bootsFuzzy] {
+        // PACKEXTRA_LOOKS = comma list of look raw values (default: the ski goggles and fuzzy boots). PACKEXTRA_DESIGN=1: just four big tiles (three-quarter, side, back, walk) saved as design_<look>.png.
+        let named = (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",").compactMap { n in WearGenerated.rows.map(\.look).first { $0.rawValue == String(n) } }
+        let design = env("PACKEXTRA_DESIGN") == "1"
+        for l in (named.isEmpty ? [WearLook.skiGoggles, .bootsFuzzy] : named) {
             let head = l.slot == .head
-            let tgt = SIMD3<Float>(0, head ? 1.05 : 0.2, 0), dist: Float = head ? 2.5 : 1.9
+            let face = l.slot == .face
+            let neck = l.slot == .neck, hands = l.slot == .hands
+            // yaw 0 = straight at his face (calibrated: testExtraCalib); the missing wall is behind him (yaw about 4 rad), so the back view is taken from 160 degrees, from above.
+            let tgt = SIMD3<Float>(0, head ? 1.1 : (face ? 0.88 : (neck ? 0.5 : 0.2)), 0)
+            let dist: Float = head ? 2.7 : (face ? 2.2 : (neck ? 1.3 : (hands ? 1.0 : 1.9)))
+            if design {
+                let handSide = Float(env("PACKEXTRA_HANDYAW") ?? "") ?? 1.5
+                var spec: [(Float, Float, String)] = [(0, 4, "front"), (0.52, 8, "three-quarter")]
+                if hands { spec = [(0, 6, "front"), (handSide, 6, "wrist side"), (0.52, 10, "three-quarter")] }
+                else { spec.append((.pi / 2, 3, "side")) }
+                if head { spec.append((.pi - 0.35, 18, "back")) }
+                var tiles: [UIImage] = []
+                let st0 = makeStage(0, [l.slot: l])
+                for (yaw, elev, lb) in spec { tiles.append(label(try draw(st0, View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt, arm: hands), size: T), "\(l.title): \(lb)")) }
+                let st = makeStage(0, [l.slot: l]); reach(.walk, st)
+                tiles.append(label(try draw(st, View(yaw: 0.52, dist: hands ? 1.5 : dist, elev: 8 * .pi / 180, target: tgt, arm: hands), size: T), "\(l.title): walking"))
+                let stw = makeStage(0, [l.slot: l])
+                tiles.append(label(try draw(stw, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "\(l.title): whole Jelmiko, room distance"))
+                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok")
+                continue
+            }
             func v(_ yaw: Float, _ elev: Float = 0, eye: Bool = false, _ label: String) -> (View, String) {
                 var x = View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt, eyeLevel: eye); x.label = label; return (x, label)
             }
@@ -532,6 +557,32 @@ final class PackFitCaptureTests: XCTestCase {
             }
             try write(sheet(tiles, cols: 3, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/bob_\(l.rawValue).png")
             print("PACKEXTRA bob \(l.rawValue) ok, \(tiles.count) tiles")
+        }
+    }
+
+    /// calib.png: Bob (nerd glasses) from eight camera yaws at 45 degree steps, to find which yaw is the front and which show the missing wall.
+    func testExtraCalib() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let st = makeStage(0, [.face: .nerdGlasses])
+        var tiles: [UIImage] = []
+        for k in 0..<8 {
+            let yaw = Float(k) * .pi / 4
+            tiles.append(label(try draw(st, View(yaw: yaw, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: 400), "yaw \(k) x 45deg"))
+        }
+        try write(sheet(tiles, cols: 4, header: "calibration"), "\(d)/calib.png")
+    }
+
+    /// tile_<look>_x4.png: the pack tile's picture exactly as the pack page draws it (PackArt.image in a PackDiscArt, 200 pt disc at scale 4 = 800 px). PACKEXTRA_DIR, PACKEXTRA_LOOKS.
+    func testExtraTiles() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        for n in (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",") {
+            guard let l = WearGenerated.rows.map(\.look).first(where: { $0.rawValue == String(n) }) else { XCTFail("no look \(n)"); continue }
+            let pic = PackArt.image(l)
+            let r = ImageRenderer(content: PackDiscArt(picture: pic, size: 200).padding(10).background(Color(red: 0.17, green: 0.06, blue: 0.28))); r.scale = 4
+            try write(try XCTUnwrap(r.uiImage), "\(d)/tile_\(l.rawValue)_x4.png")
+            print("PACKEXTRA tile \(l.rawValue) ok \(pic.map { PackArtFill.describe($0) } ?? "nil")")
         }
     }
 

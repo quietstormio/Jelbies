@@ -35,7 +35,7 @@ nonisolated enum HeadFit {
     /// The carry head and face pieces ride.
     /// wear-fit-walk-r1: the pieces that ride the head frame on the STRETCH side too (a walk stride). Perching pieces and the headbands / goggles worn on top of the head, which the rigid carry floated or sank in a stride;
     /// the hats the crown fit already seats (cowboy hat, caps, ...) and the face pieces on the eyes (monocle, glasses) keep the body carry exactly as on base.
-    nonisolated(unsafe) static var stretchFollow: Set<WearLook> = [.hairBow, .catEars, .frogEars, .tophat, .headphones, .headphonesStudio, .heartBoppers, .laurelGold, .gogglesAviator, .visorTennis, .sweatband]
+    nonisolated(unsafe) static var stretchFollow: Set<WearLook> = [.hairBow, .catEars, .frogEars, .tophat, .headphones, .headphonesStudio, .earmuffsFluffy, .heartBoppers, .laurelGold, .tiaraStar, .headbandKnit, .gogglesAviator, .visorTennis, .sweatband]
 
     static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }

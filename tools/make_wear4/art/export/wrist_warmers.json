@@ -1,0 +1,68 @@
+{
+ "id": "wrist_warmers",
+ "tris": 1800,
+ "verts": 1032,
+ "parts": [
+  {
+   "name": "cuff",
+   "tris": 1800,
+   "verts": 1032
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.1295,
+  0.016,
+  -0.1165
+ ],
+ "bounds_local_max": [
+  0.1295,
+  0.104,
+  0.1165
+ ],
+ "size": [
+  0.259,
+  0.088,
+  0.2331
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "cute",
+  "sweet"
+ ],
+ "price": 0,
+ "title": "Wrist warmers",
+ "batch": 6,
+ "desc": "Chunky ribbed knit wrist warmers in terracotta rust with a cream stripe at each edge: one complete tube of 12 whole ribs, 8.8 cm wide along the arm (twice the sport watch strap), inner radius 0.098, ribs peak at radius 0.129 (3.5 cm off the skin with the 4 mm fit gap). Authored for the +x arm in the arm-local frame like the sport watch; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "wrist_warmers"
+}
