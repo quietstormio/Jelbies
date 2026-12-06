@@ -36,6 +36,7 @@ final class ShoeEncloseTests: XCTestCase {
         r.brain.request(.goTo(r.root + SIMD2(1.2, 1.4)))
         var checked = 0, standChecks = 0, worstOut: Float = 0
         var standing = false
+        var bootFrames = 0, drawnUncovered = 0, firstUncovered = ""
         let total: Float = 9
         let look = WearLook.sneakerMint
         func check() {
@@ -52,6 +53,18 @@ final class ShoeEncloseTests: XCTestCase {
                     let o = 6 * Int(r.bean[s][i])
                     let drawn = SIMD3(r.dyn[o], r.dyn[o + 1], r.dyn[o + 2])
                     XCTAssertLessThan(simd_distance(drawn, beans[s][i]), 0.002, "the shoe is built on the drawn bean, vertex \(i)")
+                }
+                // boot-adjusted frames (the shell's input is not the drawn bean): the DRAWN foot's low vertices must still be covered by the shoe
+                if r.brain.shoeBootApplied[s] {
+                    bootFrames += 1
+                    let drawnBean: [SIMD3<Float>] = (0..<FootBean.vertexCount).map { i in let o = 6 * Int(r.bean[s][i]); return SIMD3(r.dyn[o], r.dyn[o + 1], r.dyn[o + 2]) }
+                    let dn = ShoeModel.normals(drawnBean)
+                    for i in stride(from: 0, to: FootBean.vertexCount, by: 3) where FootBean.localF[i].y < 0.03 {
+                        if !ShoeTests.covered(drawnBean[i] - dn[i] * 0.002, dn[i], v, b.mesh.indices) {
+                            drawnUncovered += 1
+                            if firstUncovered.isEmpty { firstUncovered = "t=\(r.t) foot \(s) vertex \(i) at \(drawnBean[i])" }
+                        }
+                    }
                 }
                 // every low vertex of the drawn foot is covered by the shoe (no bare foot poking out under it)
                 for i in stride(from: 0, to: FootBean.vertexCount, by: 3) where FootBean.localF[i].y < 0.03 {
@@ -80,6 +93,9 @@ final class ShoeEncloseTests: XCTestCase {
             if k % 15 == 0 { check() }
         })
         XCTAssertGreaterThan(checked, 20)
+        XCTAssertEqual(drawnUncovered, 0, "boot-adjusted frames: \(drawnUncovered) low vertices of the DRAWN foot are not covered by the shoe, first: \(firstUncovered) (frames checked with the boot applied: \(bootFrames))")
+        MotionLog.write("SHOEENCLOSE boot-applied foot checks \(bootFrames)")
+        print("SHOEENCLOSE boot-applied foot checks \(bootFrames), drawn uncovered \(drawnUncovered)")
         XCTAssertGreaterThan(standChecks, 8, "he stood still for a while")
         XCTAssertTrue(r.skinner.beansActive, "while he stands the beans are still out")
         XCTAssertEqual(r.skinner.beanBlend, 1, accuracy: 0.001, "and fully out: the drawn foot IS the bean")
