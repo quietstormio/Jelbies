@@ -282,4 +282,242 @@ final class ShoeFitCaptureTests: XCTestCase {
         Self.sheet(rows: rows, tile: 260, to: "\(dir)/shop_thumbs_shoes.png")
         print("SHOEFIT THUMBS DONE \(tiles.count)")
     }
+
+    // MARK: lifted feet, all shoes (shoes-look-r1)
+
+    /// One contact sheet: every shoe piece (WearLook.shoes) on a planted foot (top row) and on the same foot at the top of a hop (bottom row), seen from the side at foot height.
+    func testLiftedSheet() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_LIFTED") != nil else { throw XCTSkip("SHOEFIT_LIFTED not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        defer { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let (w, h) = (300, 300)
+        let (labS, rs) = makeRig(move: "hop"); Self.keep.append(labS)          // (the same rig before its hop begins: planted)
+        rs.render()
+        let (ren, target) = try renderer(rs, w: w, h: h)
+        let (labH, rh) = makeRig(move: "hop"); Self.keep.append(labH)
+        var lift: Float = 0, best = 0
+        for k in 0..<240 {
+            labH.tick(watching: false); rh.skinner.jelly.tick(brain: rh.brain, sim: rh.sim, dt: rh.sim.stepDt)
+            rh.render()
+            if let b = ShoeFitMeasureTests.drawnBeans(rh) { let l = (b[0].map(\.y).min() ?? 0) - rh.sim.floorY; if l > lift { lift = l; best = k } }
+        }
+        // replay to the best step
+        let (labH2, rh2) = makeRig(move: "hop"); Self.keep.append(labH2)
+        for _ in 0...best { labH2.tick(watching: false); rh2.skinner.jelly.tick(brain: rh2.brain, sim: rh2.sim, dt: rh2.sim.stepDt) }
+        rh2.render()
+        print("SHOEFIT LIFTED top of hop at step \(best), foot lifted \(lift * 100) cm")
+        func cam(_ r: MotionRig) -> CameraState {
+            let b = ShoeFitMeasureTests.drawnBeans(r)!
+            let c = b[0].reduce(SIMD3<Float>.zero, +) / Float(b[0].count)
+            let (_, fwd) = facing(r)
+            let side = simd_normalize(SIMD3(fwd.z, 0, -fwd.x))
+            return WearSweepR1Tests.lookCamera(target: c, dir: side, dist: 1.05, aspect: 1, lift: 0.0)
+        }
+        var top: [(UIImage, String)] = [], bot: [(UIImage, String)] = []
+        for l in WearLook.shoes {
+            if let im = Self.image(frame(rs, look: l, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: cam(rs), w: w, h: h), w: w, h: h) { top.append((im, l.rawValue)) }
+            if let im = Self.image(frame(rh2, look: l, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: cam(rh2), w: w, h: h), w: w, h: h) { bot.append((im, l.rawValue)) }
+        }
+        let cols = 6
+        var rows: [(label: String, tiles: [(UIImage, String)])] = []
+        for (name, set) in [("planted", top), ("top of a hop", bot)] {
+            for i in stride(from: 0, to: set.count, by: cols) { rows.append((i == 0 ? name : "", Array(set[i..<min(i + cols, set.count)]))) }
+        }
+        Self.sheet(rows: rows, tile: 260, to: "\(dir)/lifted_all_shoes.png")
+        print("SHOEFIT LIFTED DONE")
+    }
+
+    // MARK: before / after of -ShoeFoot (shoes-look-r1)
+
+    /// SHOEFIT_BA = comma list of: lifted (side + from below, three moments of a hop), walk (8 frames of a step cycle), lying (sit + sleep), open (the three open shoes planted / lifted close).
+    /// Each sheet has the `drawn` rows (today's shell) above the `boot` rows.
+    func testBootBeforeAfter() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), let spec = Self.env("SHOEFIT_BA") else { throw XCTSkip("SHOEFIT_BA not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let look = WearLook.shoes.first { $0.rawValue == (Self.env("SHOEFIT_LOOK") ?? "glitterShoes") } ?? .glitterShoes
+        let (w, h) = (420, 420)
+        func footC(_ r: MotionRig, _ k: Int = 0) -> SIMD3<Float> { let b = ShoeFitMeasureTests.drawnBeans(r)![k]; return b.reduce(SIMD3<Float>.zero, +) / Float(b.count) }
+        func shot(_ r: MotionRig, _ look: WearLook, _ cam: CameraState, _ ren: MelonRenderer, _ tex: MTLTexture) -> UIImage? {
+            Self.image(frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: tex, cam: cam, w: w, h: h), w: w, h: h)
+        }
+        func ticks(_ lab: SocialTests.Lab, _ r: MotionRig, _ n: Int) { for _ in 0..<n { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) } }
+        let want = Set(spec.split(separator: ",").map(String.init))
+        for boot in [false, true] { _ = boot }
+        // --- lifted
+        if want.contains("lifted") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            var best = 44
+            do { let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab); var lift: Float = 0
+                for k in 0..<120 { ticks(lab, r, 1); r.render(); if let b = ShoeFitMeasureTests.drawnBeans(r) { let l = (b[0].map(\.y).min() ?? 0) - r.sim.floorY; if l > lift { lift = l; best = k } } } }
+            for cname in ["side", "below45"] {
+                for boot in [false, true] {
+                    BlobBrain.shoeFootBoot = boot
+                    var tiles: [(UIImage, String)] = []
+                    for off in [-10, 0, 10] {
+                        let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                        let (ren, tex) = try renderer(r, w: w, h: h)
+                        ticks(lab, r, best + off + 1); r.render()
+                        let c = footC(r), (_, fwd) = facing(r)
+                        let side = simd_normalize(SIMD3(fwd.z, 0, -fwd.x))
+                        let cam: CameraState
+                        if cname == "side" { cam = WearSweepR1Tests.lookCamera(target: c, dir: side, dist: 0.95, aspect: 1, lift: 0) }
+                        else { cam = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(side * 0.75 + fwd * 0.45), dist: 0.5, aspect: 1, lift: -0.8) }
+                        if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "s\(best + off)")) }
+                    }
+                    rows.append(("\(boot ? "boot" : "drawn")  \(cname)", tiles))
+                }
+            }
+            Self.sheet(rows: rows, tile: 520, to: "\(dir)/ba_lifted_side.png")
+        }
+        // --- walk in the room, one step cycle
+        if want.contains("walk") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                let (lab, r) = makeRig(move: "walk"); Self.keep.append(lab)
+                let (ren, tex) = try renderer(r, w: w, h: h)
+                ticks(lab, r, 90)
+                var tiles: [(UIImage, String)] = []
+                for k in 0..<8 {
+                    ticks(lab, r, 7); r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let q = simd_normalize(SIMD3(fwd.x * 0.8 + fwd.z * 0.6, 0, fwd.z * 0.8 - fwd.x * 0.6))
+                    let cam = WearSweepR1Tests.lookCamera(target: SIMD3(c.x, r.sim.floorY + 0.1, c.z), dir: q, dist: 1.0, aspect: 1, lift: 0.3)
+                    if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "w\(k)")) }
+                }
+                rows.append((boot ? "boot" : "drawn", Array(tiles.prefix(4)))); rows.append(("", Array(tiles.dropFirst(4))))
+            }
+            Self.sheet(rows: rows, tile: 400, to: "\(dir)/ba_walk_room.png")
+        }
+        // --- sitting and lying asleep (the sole seen face-on)
+        if want.contains("lying") {
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                var tiles: [(UIImage, String)] = []
+                for (move, skip) in [("sit", 150), ("idle:sleep", 420)] {
+                    let (lab, r) = makeRig(move: move); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    ticks(lab, r, skip); r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let front = WearSweepR1Tests.lookCamera(target: c, dir: fwd, dist: 1.0, aspect: 1, lift: 0.1)
+                    let sideC = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(SIMD3(fwd.z, 0, -fwd.x)), dist: 1.0, aspect: 1, lift: 0.2)
+                    let up = WearSweepR1Tests.lookCamera(target: c, dir: simd_normalize(fwd * -0.5 + SIMD3(0, 0, 0)), dist: 1.0, aspect: 1, lift: 0.5)
+                    for (cn, cam) in [("front", front), ("side", sideC), ("back-high", up)] { if let im = shot(r, look, cam, ren, tex) { tiles.append((im, "\(move) \(cn)")) } }
+                }
+                rows.append((boot ? "boot" : "drawn", Array(tiles.prefix(3)))); rows.append(("", Array(tiles.dropFirst(3))))
+            }
+            Self.sheet(rows: rows, tile: 420, to: "\(dir)/ba_lying_sitting.png")
+        }
+        // --- the three open shoes, planted and lifted, close (boot mode)
+        if want.contains("open") {
+            BlobBrain.shoeFootBoot = true
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            var planted: [(UIImage, String)] = [], lifted: [(UIImage, String)] = []
+            for l in [WearLook.sneakerSun, .balletPink, .clogsComfy] {
+                for moment in [0, 1] {
+                    let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    if moment == 1 { ticks(lab, r, 45) }; r.render()
+                    let c = footC(r), (_, fwd) = facing(r)
+                    let q = simd_normalize(SIMD3(fwd.x * 0.7 + fwd.z * 0.7, 0, fwd.z * 0.7 - fwd.x * 0.7))
+                    let cam = WearSweepR1Tests.lookCamera(target: c, dir: q, dist: 0.6, aspect: 1, lift: 0.55)
+                    if let im = shot(r, l, cam, ren, tex) { (moment == 0 ? { planted.append((im, l.rawValue)) } : { lifted.append((im, l.rawValue)) })() }
+                }
+            }
+            rows = [("planted", planted), ("lifted (boot)", lifted)]
+            Self.sheet(rows: rows, tile: 520, to: "\(dir)/open_shoes_planted_lifted_after.png")
+        }
+        print("SHOEFIT BA DONE")
+    }
+
+    // MARK: spin moves, drawn vs boot (review pass)
+
+    /// SHOEFIT_SPIN=1: for each spin move a strip with three rows (drawn / boot as shipped / boot with the tuck shrinking about the DRAWN foot's centre and hip), same frames, same camera.
+    func testSpinBootStrips() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_SPIN") != nil else { throw XCTSkip("SHOEFIT_SPIN not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot, savedPivot = GameCare.shoeTuckPivotDrawn
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCare.shoeTuckPivotDrawn = savedPivot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let look = WearLook.glitterShoes
+        let (w, h) = (400, 400)
+        let windows: [(move: String, tag: String, start: Int?, spacing: Int)] = [("flip", "onset", nil, 1), ("flip", "landing", 34, 2), ("cork", "onset", nil, 1), ("faceplant", "onset", nil, 1), ("faceplant", "lying", 40, 7)]
+        let configs: [(String, Bool, Bool)] = [("drawn", false, false), ("boot (shipped)", true, false), ("boot, tuck about the drawn centre", true, true)]
+        for win in windows {
+            GameCare.shoeTuckMode = .eased; BlobBrain.shoeFootBoot = false
+            let t0 = firstTuckStep(move: win.move, maxSteps: 60 * 4) ?? 12
+            var rows: [(label: String, tiles: [(UIImage, String)])] = []
+            for (label, boot, pivot) in configs {
+                BlobBrain.shoeFootBoot = boot; GameCare.shoeTuckPivotDrawn = pivot
+                let (lab, r) = makeRig(move: win.move)
+                Self.keep.append(lab)
+                let (ren, target) = try renderer(r, w: w, h: h)
+                let start = win.start ?? max(0, t0 - 2)
+                var ts: [(UIImage, String)] = []
+                var st = 0
+                while ts.count < 8 && st < 60 * 6 {
+                    lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+                    st += 1
+                    guard ((st - 1 - start) % win.spacing + win.spacing) % win.spacing == 0 else { continue }
+                    let c = camera("side", r: r, w: w, h: h)
+                    let px = frame(r, look: look, palette: pal, flesh: pal.flesh, ren: ren, target: target, cam: c, w: w, h: h)
+                    guard st - 1 >= start else { continue }
+                    if let im = Self.image(px, w: w, h: h) { ts.append((im, "s\(st - 1)")) }
+                }
+                rows.append((label, ts))
+            }
+            Self.sheet(rows: rows, tile: 200, to: "\(dir)/spin_\(win.move)_\(win.tag)_drawn_boot_centre.png")
+        }
+        print("SHOEFIT SPIN DONE")
+    }
+
+    // MARK: open shoes, drawn vs boot, same camera (review pass)
+
+    func testOpenShoesDrawnVsBoot() throws {
+        guard let dir = Self.env("SHOEFIT_CAPDIR"), Self.env("SHOEFIT_OPEN") != nil else { throw XCTSkip("SHOEFIT_OPEN not set") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        let savedBoot = BlobBrain.shoeFootBoot
+        defer { BlobBrain.shoeFootBoot = savedBoot; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        let pal = JellyRoster.palette(0) ?? PaletteKey.blue.palette
+        let opens: [WearLook] = [.sneakerSun, .balletPink, .clogsComfy]
+        func ticks(_ lab: SocialTests.Lab, _ r: MotionRig, _ n: Int) { for _ in 0..<n { lab.tick(watching: false); r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt) } }
+        var rows: [(label: String, tiles: [(UIImage, String)])] = []
+        for (camName, (w, h)) in [("close", (420, 420)), ("room camera", (360, 780))] {
+            for boot in [false, true] {
+                BlobBrain.shoeFootBoot = boot
+                var tiles: [(UIImage, String)] = []
+                for l in opens {
+                    let (lab, r) = makeRig(move: "hop"); Self.keep.append(lab)
+                    let (ren, tex) = try renderer(r, w: w, h: h)
+                    ticks(lab, r, 45); r.render()
+                    let b = ShoeFitMeasureTests.drawnBeans(r)!
+                    let c = b[0].reduce(SIMD3<Float>.zero, +) / Float(b[0].count), (_, fwd) = facing(r)
+                    let cam: CameraState
+                    if camName == "close" { let q = simd_normalize(SIMD3(fwd.x * 0.7 + fwd.z * 0.7, 0, fwd.z * 0.7 - fwd.x * 0.7)); cam = WearSweepR1Tests.lookCamera(target: c, dir: q, dist: 0.6, aspect: 1, lift: 0.55) }
+                    else { cam = GameCamera.camera(aspect: Float(w) / Float(h)) }
+                    let px = frame(r, look: l, palette: pal, flesh: pal.flesh, ren: ren, target: tex, cam: cam, w: w, h: h)
+                    guard var im = Self.image(px, w: w, h: h) else { continue }
+                    if camName != "close" {          // (the phone size: a 150 x 150 pixel window on the lifted foot, shown 2x)
+                        let p4 = cam.viewProj * SIMD4<Float>(c.x, c.y, c.z, 1)
+                        let px0 = Int((p4.x / p4.w * 0.5 + 0.5) * Float(w)), py0 = Int((1 - (p4.y / p4.w * 0.5 + 0.5)) * Float(h))
+                        let rect = CGRect(x: max(0, min(w - 150, px0 - 75)), y: max(0, min(h - 150, py0 - 75)), width: 150, height: 150)
+                        if let cg = im.cgImage?.cropping(to: rect) { im = UIImage(cgImage: cg) }
+                    }
+                    tiles.append((im, l.rawValue))
+                }
+                rows.append(("\(camName)  \(boot ? "boot" : "drawn")", tiles))
+            }
+        }
+        Self.sheet(rows: rows, tile: 400, to: "\(dir)/open_shoes_drawn_vs_boot.png")
+        print("SHOEFIT OPEN DONE")
+    }
 }

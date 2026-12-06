@@ -439,7 +439,21 @@ final class BlobBrain {
     var retractReady = false
     var beanScratch: [[SIMD3<Float>]] = [[], []]
     /// Planted boot (0) ... lifted ball (1) morph of each foot bean as last drawn (tests / captures).
-    private(set) var beanMorphLast: [Float] = [0, 0]
+    var beanMorphLast: [Float] = [0, 0]          // (RestStand saves / plants / restores it: shoes-look-r1)
+    /// shoe-look-r1 (`-ShoeFoot boot`, GameCare+Shoes.swift): the boot-shaped foot for the SHOE. A lifted foot morphs from the planted boot into a rounded ball (`beanMorphLast`), and the modelled shoe,
+    /// bound to the drawn bean, ballooned with it (its sole hung 10 cm under the rim instead of 2.5). Where the producers below place a morphed bean while shoes are worn they also place the same
+    /// bean at morph 0 (same pose, same attach shift, same floor rule) and store `boot - morphed` per vertex here; the shell is then built on `drawn + delta`. Nothing drawn reads it.
+    /// `shoeBootStep` = the `stepCounter` of the tick that wrote it (a stale delta is never used).
+    var shoeBootDelta: [[SIMD3<Float>]] = [[], []]
+    var shoeBootActive = [false, false]
+    var shoeBootStep = -1
+    /// Per foot: did the last `GameCare.footBeans` build this foot's shell input on the boot-shaped foot? (tests count frames with a morphed foot, shoes worn, and this false)
+    var shoeBootApplied = [false, false]
+    nonisolated(unsafe) static var shoeFootBoot: Bool = {
+        if let v = ProcessInfo.processInfo.environment["SHOEFOOT"] { return v != "drawn" }
+        if DevArgs.enabled, let v = UserDefaults.standard.string(forKey: "ShoeFoot") { return v != "drawn" }
+        return true
+    }()
     var beanStartScratch: [[SIMD3<Float>]] = [[], []]
     var footShift: [SIMD3<Float>] = [.zero, .zero]     // sim foot slab minus body-rigid foot, world (set where the sim soles are targeted)
     var beanSwaps = 0                    // number of grow starts (tests: one swap per action, never per step)
@@ -2135,6 +2149,7 @@ final class BlobBrain {
         for s in 0..<2 {
             if let old = beanFitUsed, let dq {
                 for i in 0..<FootBean.vertexCount { skinner.beanPos[s][i] = now.centroid + dq.act(skinner.beanPos[s][i] - old.centroid) }
+                if shoeBootActive[s], shoeBootDelta[s].count == FootBean.vertexCount { for i in 0..<FootBean.vertexCount { shoeBootDelta[s][i] = dq.act(shoeBootDelta[s][i]) } }          // (the boot offset turns with the bean)
                 if skinner.beanStart[s].count == FootBean.vertexCount { for i in 0..<FootBean.vertexCount { skinner.beanStart[s][i] = now.centroid + dq.act(skinner.beanStart[s][i] - old.centroid) } }
                 attachBean(sim, now, lifted: now.tilt > 0.3 || (skinner.beanPos[s].map(\.y).min() ?? 0) - sim.floorY > 0.02, &skinner.beanPos[s])
                 attachBean(sim, now, lifted: true, &skinner.beanPos[s])
@@ -2212,7 +2227,7 @@ final class BlobBrain {
     /// 0 = planted (the boot), 1 = lifted (a rounded ball): by how far the sole is off the floor.
     static func beanMorph(clearance c: Float) -> Float { smooth01((c - 0.004) / 0.030) }
 
-    func fillBeansRigid(_ sim: SoftBody, into dst: inout [[SIMD3<Float>]], tuck: Float, scale: Float = 1) {
+    func fillBeansRigid(_ sim: SoftBody, into dst: inout [[SIMD3<Float>]], tuck: Float, scale: Float = 1, recordBoot: Bool = true) {
         let pv = SIMD3<Float>(0, Float(FootBean.pivotLocal.y), 0)
         // The attractor is only the body's pose while the brain drives him. Thrown / launched / held far from it (a bean that lingers 0.7 s after
         // a release) it is stale: the feet would stay where he was. Then the feet follow the body's fitted pose.
@@ -2280,6 +2295,8 @@ final class BlobBrain {
                 if !keepShape { w.y = max(w.y + tuck, sim.floorY) } else { w.y += tuck }
                 dst[s][i] = w
             }
+            let wantBoot = recordBoot && scale == 1 && shoesWorn && Self.shoeFootBoot
+            let bootPre: [SIMD3<Float>]? = wantBoot ? dst[s] : nil
             // off the floor (hop, jacks, flip, held in the air): the foot rounds into the ball
             var mo = scale == 1 ? Self.beanMorph(clearance: lo - sim.floorY) : 0
             if flipShape { mo = min(mo, Self.forceMorphCap) }
@@ -2292,11 +2309,23 @@ final class BlobBrain {
             if mo > 0 {
                 for i in 0..<FootBean.vertexCount { var w = place(i, mo); if !keepShape { w.y = max(w.y + tuck, sim.floorY) } else { w.y += tuck }; dst[s][i] = w }
             }
+            let morphedPre: [SIMD3<Float>]? = (wantBoot && mo > 0.001) ? dst[s] : nil
             // global safety clamp: the bean's top must stay buried in the real body, in every move (not for the inset start shape)
             if scale == 1 {
                 attachBean(sim, fit, lifted: fit.tilt > 0.3 || lo - sim.floorY > 0.02, &dst[s])
                 if keepShape { Self.liftOntoFloor(&dst[s], floorY: sim.floorY) } else { for i in 0..<FootBean.vertexCount { dst[s][i].y = max(dst[s][i].y, sim.floorY) } }
             }
+            if wantBoot {
+                if let bp = bootPre, let mp = morphedPre {
+                    var bb = bp
+                    let shift = dst[s][FootBean.vertexCount - 1] - mp[FootBean.vertexCount - 1]          // (the attach shift is one translation of the whole bean)
+                    for i in bb.indices { bb[i] += shift }
+                    if keepShape { Self.liftOntoFloor(&bb, floorY: sim.floorY) } else { for i in bb.indices { bb[i].y = max(bb[i].y, sim.floorY) } }
+                    for i in bb.indices { bb[i] -= dst[s][i] }
+                    shoeBootDelta[s] = bb; shoeBootActive[s] = true
+                } else { shoeBootActive[s] = false }
+                shoeBootStep = stepCounter
+            } else if recordBoot && scale == 1 { shoeBootActive[s] = false }          // (shoes off / switch off: no offset is kept from an earlier pair)
         }
     }
 
@@ -2503,8 +2532,27 @@ final class BlobBrain {
                     let w = wanted + rotXZ(SIMD2(l.x, hz + tz), fyaw)
                     bv[i] = SIMD3(w.x, wy + ty, w.y)
                 }
+                let wantBoot = shoesWorn && Self.shoeFootBoot && mo > 0.001
+                let bvPre: [SIMD3<Float>]? = wantBoot ? bv : nil
                 attachBean(sim, fitted, lifted: h > 0.02 || fitted.tilt > 0.3, &bv)
                 for i in bv.indices { bv[i].y = max(bv[i].y, sim.floorY) }       // a foot never sinks through the floor (the attach shift can only move it in / up)
+                if shoesWorn && Self.shoeFootBoot {
+                    if let pre = bvPre {
+                        // the same foot at morph 0 (shoe-look-r1): same transform, same attach shift, same floor rule; the shoe is built on drawn + (boot - morphed)
+                        var bb = [SIMD3<Float>](repeating: .zero, count: FootBean.vertexCount)
+                        for i in 0..<FootBean.vertexCount {
+                            let l = FootBean.morphed(i, 0)
+                            let ly = l.y * ys, zr = l.z - hz
+                            let ty = ly * ct + zr * st, tz = -ly * st + zr * ct
+                            let w = wanted + rotXZ(SIMD2(l.x, hz + tz), fyaw)
+                            bb[i] = SIMD3(w.x, wy + ty, w.y)
+                        }
+                        let shift = bv[FootBean.vertexCount - 1] - pre[FootBean.vertexCount - 1]
+                        for i in bb.indices { bb[i] += shift; bb[i].y = max(bb[i].y, sim.floorY); bb[i] -= bv[i] }
+                        shoeBootDelta[s] = bb; shoeBootActive[s] = true
+                    } else { shoeBootActive[s] = false }
+                    shoeBootStep = stepCounter
+                } else { shoeBootActive[s] = false }          // (shoes off / switch off)
                 beanScratch[s] = bv
             }
             beanForceLast = false
