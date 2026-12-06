@@ -140,9 +140,11 @@ final class PackPageCaptureUITests: XCTestCase {
         while t.exists && t.frame.maxX > app.frame.width - 6 && n < 6 { el(app, "premium-try-beanieChunky").swipeLeft(); n += 1; sleep(1) }
     }
     func testChillSeven() {
-        run("pack_chill_end_state", bar: "buy", pack: "premium-card-chill") { app in
+        run("pack_chill_end_state", bar: "buy", extra: ["-Jelbies.firstPlayed.v1", "1"], pack: "premium-card-chill") { app in
             self.shot("pack_chill_default_first")
             self.scrollTiles(app, to: "premium-try-bootsFuzzy"); sleep(1); self.shot("pack_chill_default")
+            self.el(app, "premium-try-bootsFuzzy").tap(); sleep(2); self.shot("pack_chill_boots_front")          // (front view, before any spin)
+            self.el(app, "premium-try-bootsFuzzy").tap(); sleep(1)
             self.el(app, "premium-try-skiGoggles").tap(); sleep(2); self.shot("pack_chill_goggles_front")
             let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.28)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.28))
             a.press(forDuration: 0.1, thenDragTo: b); sleep(2); self.shot("pack_chill_goggles")
@@ -151,7 +153,7 @@ final class PackPageCaptureUITests: XCTestCase {
             self.el(app, "premium-try-skiGoggles").tap(); sleep(2); self.shot("pack_chill_both")
             a.press(forDuration: 0.1, thenDragTo: b); sleep(2); self.shot("pack_chill_both_spun")
         }
-        run("pack_chill_xxxl_first", bar: "buy", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], pack: "premium-card-chill", settle: 10) { app in
+        run("pack_chill_xxxl_first", bar: "buy", extra: ["-Jelbies.firstPlayed.v1", "1", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], pack: "premium-card-chill", settle: 10) { app in
             self.scrollTiles(app, to: "premium-try-bootsFuzzy"); sleep(1); self.shot("pack_chill_xxxl")
         }
     }
