@@ -102,6 +102,43 @@ final class ShoeEncloseTests: XCTestCase {
         MotionLog.write("SHOEENCLOSE checks \(checked), standing \(standChecks)")
     }
 
+    /// The same promise for a LIFTED foot (a hop: the foot morphs into the ball while the shell is built on the boot-shaped foot, BlobBrain.shoeBootApplied): the low vertices of the foot that is DRAWN
+    /// are covered by the shoe on every frame where the boot offset was applied. (The walk above never lifts a foot far enough to morph, so there the check never runs; this one counts its frames and needs some.)
+    func testTheShellCoversTheDrawnLiftedFootInAHop() {
+        let r = MotionRig(game: true)
+        r.brain.shoesWorn = true
+        r.brain.startHopPlay(sim: r.sim)
+        var bootFrames = 0, uncovered = 0, checkedVerts = 0, worst = "", first = ""
+        var k = 0
+        r.run(4, each: {
+            k += 1
+            r.skinner.jelly.tick(brain: r.brain, sim: r.sim, dt: r.sim.stepDt)
+            guard k % 3 == 0 else { return }
+            r.render()
+            guard r.skinner.beansActive, let beans = r.dyn.withUnsafeBufferPointer({ GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner, drawn: $0.baseAddress) }) else { return }
+            for s in 0..<2 where r.brain.shoeBootApplied[s] {
+                bootFrames += 1
+                let b = RoomMeshBuilder(); b.material = .plain
+                ShoeModel.build(.sneakerMint, bean: beans[s], floorY: r.sim.floorY, time: 0, side: s, into: b)
+                let v = b.mesh.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
+                let drawn: [SIMD3<Float>] = (0..<FootBean.vertexCount).map { i in let o = 6 * Int(r.bean[s][i]); return SIMD3(r.dyn[o], r.dyn[o + 1], r.dyn[o + 2]) }
+                let dn = ShoeModel.normals(drawn)
+                for i in stride(from: 0, to: FootBean.vertexCount, by: 3) where FootBean.localF[i].y < 0.03 {
+                    checkedVerts += 1
+                    if !ShoeTests.covered(drawn[i] - dn[i] * 0.002, dn[i], v, b.mesh.indices) {
+                        uncovered += 1
+                        let msg = "t=\(r.t) foot \(s) vertex \(i) at \(drawn[i]) normal \(dn[i]) (shell input vs drawn at this vertex: \(simd_distance(beans[s][i], drawn[i]) * 1000) mm)"
+                        if first.isEmpty { first = msg }
+                        worst = msg
+                    }
+                }
+            }
+        })
+        print("SHOEENCLOSE hop: boot-applied foot frames \(bootFrames), low vertices checked \(checkedVerts), uncovered \(uncovered)")
+        XCTAssertGreaterThan(bootFrames, 5, "the hop contains frames where the shell is built on the boot-shaped foot (else this check proves nothing)")
+        XCTAssertEqual(uncovered, 0, "the shoe must cover the low vertices of the DRAWN foot when it is built on the boot-shaped foot: \(uncovered) of \(checkedVerts) uncovered; first \(first); last \(worst)")
+    }
+
     func testSoleStandsUnderTheBeanAndTheRimFlaresAtARealFloor() {
         ShoeArt.forceProcedural = true; defer { ShoeArt.forceProcedural = false }          // the procedural fallback shell
         let lift: Float = 0.004
