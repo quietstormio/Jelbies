@@ -142,4 +142,17 @@ final class CrashGuardTests: XCTestCase {
         XCTAssertNil(weakRen)
     }
 
+    // MARK: 4. the tail debug read-outs are not written unless a test asks
+
+    func testTailDebugReadoutsStayUntouchedByDefault() {
+        GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0)
+        defer { GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+        Skinner.dbgTailLiftMax = -9; Skinner.dbgTailWeightMin = 1; Skinner.dbgTailLift = 0
+        let sc = HoldWearTests.Scene(species: 1)
+        for _ in 0..<30 { sc.step(touched: false); _ = sc.skin() }
+        XCTAssertEqual(Skinner.dbgTailLiftMax, -9, "a tailed body was skinned and the debug read-out was written without the switch")
+        XCTAssertEqual(Skinner.dbgTailWeightMin, 1)
+        XCTAssertEqual(Skinner.dbgTailLift, 0)
+    }
+
 }
