@@ -256,6 +256,7 @@ final class ResultCardLayoutTests: XCTestCase {
             ("win-cup-stickers-rosette", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ShowProgress.Awards(cup: 1, rosette: rosette, stickers: [.firstShow, .perfectDance, .glowBurst, .hatTrick], unlocked: .pond), earned: 12_500, name: "Marshmallow")) }),
             ("win-cup-only", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ShowProgress.Awards(cup: 1), earned: 300)) }),
             ("win-nothing-new", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ProgressAwardsNone.none, earned: 300)) }),
+            ("silver-cup-long-requirement", { _ in ResultsScreen(show: self.showFlow(place: 2, awards: ShowProgress.Awards(cup: 2, stickers: [.firstShow, .hatTrick]), earned: 340)) }),
             ("fourth-place", { _ in ResultsScreen(show: self.showFlow(place: 4, awards: ProgressAwardsNone.none, earned: 40)) }),
         ]
     }
@@ -270,8 +271,15 @@ final class ResultCardLayoutTests: XCTestCase {
                     save(img, "show", tag)
                     // the Show screen is full screen: its own Back / Again buttons are the controls, not a "Back home" text
                     // (the Show screen sits under the stage creature: on a short phone the lower cards scroll by design)
-                    var p = problems(infos.filter { $0.id != "none" }, s, scrolls: ax || s.h < 700 || (s.landscape && s.h < 500))
+                    var p = problems(infos.filter { $0.id != "none" && $0.id != "cupCard" }, s, scrolls: ax || s.h < 700 || (s.landscape && s.h < 500))
                     p.removeAll { $0.hasPrefix("no Back home") }
+                    // the cup card: both its texts lie inside its own background (with at least 4 points of room above and below and 8 at the sides)
+                    if let card = infos.first(where: { $0.id == "cupCard" }) {
+                        for t in infos where t.id == "cup" || t.id == "cupDetail" {
+                            let inner = card.frame.insetBy(dx: 8, dy: 4)
+                            if !inner.contains(t.frame) { p.append("cup text outside its card: \(t.id) \(t.frame.integral) card \(card.frame.integral)") }
+                        }
+                    }
                     if infos.isEmpty { failures.append("\(tag): no probes (not rendered)") }
                     if !p.isEmpty { failures.append("\(tag): " + p.joined(separator: "; ")) }
                 }

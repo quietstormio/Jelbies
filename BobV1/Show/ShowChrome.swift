@@ -1014,7 +1014,7 @@ struct ResultsScreen: View {
                     JellyCoinIcon(size: 40)
                     Text("+\(show.earned.coinText)").font(SK.font(28, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
                 .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
                 HStack(spacing: 10) {
                     Image(systemName: "trophy.fill").font(.system(size: 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
@@ -1023,9 +1023,11 @@ struct ResultsScreen: View {
                         Text(a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")).font(SK.font(14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cupDetail").foregroundStyle(ShowUI.brownGold)
                     }
                 }
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
+                .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
+                .cardProbe("cupCard")
                 .accessibilityElement(children: .combine).accessibilityIdentifier("results-cup")
             }
+            .fixedSize(horizontal: false, vertical: true)          // the row is as tall as its tallest card (the cup's long line), so the columns above measure it honestly
             if let a, !(a.stickers.isEmpty && a.rosette == nil) {
                 let chips = Group {
                     ForEach(a.stickers, id: \.rawValue) { s in Text("\u{2605} \(s.title)").font(SK.font(11, .black)).resultProbe("sticker\(s.rawValue)").foregroundStyle(ShowUI.brownGold).lineLimit(1).fixedSize().padding(.horizontal, 7).padding(.vertical, 5).background(Capsule().fill(ShowUI.light)) }
@@ -1064,4 +1066,20 @@ struct ResultsScreen: View {
             ShowCTA(title: "Done", id: "results-done", height: Space.buttonH) { show.goHome() }
         }
     }
+}
+
+
+/// Test-only: records the frame of a whole card (not a text) so a layout test can check that its texts lie inside it. Off unless the results probe is on.
+private struct CardProbe: ViewModifier {
+    let id: String
+    @Environment(\.resultProbeOn) private var on
+    func body(content: Content) -> some View {
+        if on {
+            content.background(GeometryReader { p in
+                Color.clear.preference(key: ResultTextKey.self, value: [ResultTextInfo(id: id, frame: p.frame(in: .named("resultScreen")), actualHeight: p.size.height, idealHeight: p.size.height)])
+            })
+        } else { content }
+    }
+}
+private extension View { func cardProbe(_ id: String) -> some View { modifier(CardProbe(id: id)) }
 }
