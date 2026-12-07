@@ -64,7 +64,7 @@ final class PackPageTests: XCTestCase {
             XCTAssertEqual(Array(order.prefix(n)), p.clothing.filter { p.defaultTryOn.contains($0) }, "default pieces in pack order")
             XCTAssertEqual(Array(order.dropFirst(n)), p.clothing.filter { !p.defaultTryOn.contains($0) }, "the rest in pack order")
         }
-        XCTAssertEqual(PackTiles.clothingOrder(Packs.featured), [.snapbackDc, .watchSport, .mdCap, .vaCap])
+        XCTAssertEqual(PackTiles.clothingOrder(Packs.featured), [.snapbackDc, .watchSport, .sneakerCity, .mdCap, .vaCap, .beanieStarsBars, .braceletLink])
     }
 
     func testTryOnIsOnePerSlotAndTappingTheOnePieceTakesItOff() {
