@@ -43,7 +43,24 @@ nonisolated enum HeadFit {
                                                                    // packs3-final-r1: the packs-round-3 head and face pieces, and the filled-lens Shades-pack pieces (rigid carry moves a lens 0-36 mm against the eye over a stride)
                                                                    .earmuffsFluffy, .tiaraStar, .headbandKnit, .browlineShades, .ovalSlim, .rimlessSunset, .shadesStarstud]
 
-    static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false) -> EyeMaskModel.Carry {
+    /// perf-wear-r1: what a body's head pieces share within ONE tick, so a hat and glasses on the same body fit the head once: the finite check, the skin's head centroid `c1` and the carry's mean miss (stage 1),
+    /// and the polar factor `R` with its vertical squash `sh` (stage 2). Both depend only on the carry and the skin, never on the piece (`stretch` only enters the gate and the weight, which are
+    /// recomputed per call, so every `lastGate` / `lastMiss` / `lastWeight` / `maxMiss` / `lowestSquash` write and every early return happen exactly as they did). Created per body per frame by the caller
+    /// (`WornSet.frame`), `reset()` at the start of each body, nil = no caching; a stale entry is also refused by comparing the carry and skin pointer it was filled with.
+    nonisolated final class Cache {
+        fileprivate var key: (skin: UnsafePointer<Float>, centroid: SIMD3<Float>, rotation: simd_quatf, squash: Float, rest: SIMD3<Float>)?
+        fileprivate var stage1 = false, finite = true, stage2 = false, polarOK = false
+        fileprivate var c1 = SIMD3<Float>.zero, miss: Float = 0
+        fileprivate var R = simd_float3x3(0), sh: Float = 1, q = simd_quatf()
+        init() {}
+        func reset() { key = nil; stage1 = false; stage2 = false }
+        fileprivate func match(_ c: EyeMaskModel.Carry, _ skin: UnsafePointer<Float>) {
+            if let k = key, k.skin == skin, k.centroid == c.centroid, k.rotation.vector == c.rotation.vector, k.squash == c.squash, k.rest == c.restCentroid { return }
+            key = (skin, c.centroid, c.rotation, c.squash, c.restCentroid); stage1 = false; stage2 = false
+        }
+    }
+
+    static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false, cache: Cache? = nil) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }
         _ = bandEnv
         let gateLow = smooth((squashOn - c.squash) / squashRamp)
@@ -52,43 +69,58 @@ nonisolated enum HeadFit {
         if gate <= 0 { lastMiss = 0; lastWeight = 0; return c }
         let idx = body.headIndices
         let n = Float(idx.count)
+        cache?.match(c, skin)
         // how far the body carry is from the drawn skin over the head
         var c1 = SIMD3<Float>.zero, miss: Float = 0
-        for i in idx {
-            let o = 6 * i
-            let s = SIMD3(skin[o], skin[o + 1], skin[o + 2])
-            if !(s.x.isFinite && s.y.isFinite && s.z.isFinite) { return c }
-            c1 += s
-            miss += simd_length(c.world(body.pos[i]) - s)
+        if let cache, cache.stage1 {
+            if !cache.finite { return c }
+            c1 = cache.c1; miss = cache.miss
+        } else {
+            for i in idx {
+                let o = 6 * i
+                let s = SIMD3(skin[o], skin[o + 1], skin[o + 2])
+                if !(s.x.isFinite && s.y.isFinite && s.z.isFinite) { if let cache { cache.stage1 = true; cache.finite = false }; return c }
+                c1 += s
+                miss += simd_length(c.world(body.pos[i]) - s)
+            }
+            c1 /= n
+            miss /= n
+            if let cache { cache.stage1 = true; cache.finite = true; cache.c1 = c1; cache.miss = miss }
         }
-        c1 /= n
-        miss /= n
         // (the stretch side is driven by the miss alone: the carry's squash sits at exactly 1 for ticks in mid-stride while the crown is still 3-5 cm off the skin, so no squash threshold can gate it)
         let w = max(smooth((miss - deadband) / ramp) * gateLow, stretch ? smooth((miss - stretchDeadband) / stretchRamp2) : 0)
         lastMiss = miss; lastWeight = w; maxMiss = max(maxMiss, miss)
         if w <= 0 { return c }
-        // rest -> skin: rotation by the polar factor of sum (skin - c1)(rest - c0)^T
+        let R: simd_float3x3, sh: Float, q: simd_quatf
         let c0 = body.headCentre
-        var h = simd_float3x3(0)
-        for i in idx {
-            let o = 6 * i
-            let ps = SIMD3(skin[o], skin[o + 1], skin[o + 2]) - c1, pr = body.pos[i] - c0
-            h += simd_float3x3(columns: (ps * pr.x, ps * pr.y, ps * pr.z))
+        if let cache, cache.stage2 {
+            guard cache.polarOK else { return c }
+            R = cache.R; sh = cache.sh; q = cache.q
+        } else {
+            // rest -> skin: rotation by the polar factor of sum (skin - c1)(rest - c0)^T
+            var h = simd_float3x3(0)
+            for i in idx {
+                let o = 6 * i
+                let ps = SIMD3(skin[o], skin[o + 1], skin[o + 2]) - c1, pr = body.pos[i] - c0
+                h += simd_float3x3(columns: (ps * pr.x, ps * pr.y, ps * pr.z))
+            }
+            guard let R0 = polar(h) else { if let cache { cache.stage2 = true; cache.polarOK = false }; return c }
+            // the head's vertical squash (least squares on y in the head frame)
+            var num: Float = 0, den: Float = 1e-9
+            let Rt = R0.transpose
+            for i in idx {
+                let o = 6 * i
+                let u = Rt * (SIMD3(skin[o], skin[o + 1], skin[o + 2]) - c1), pr = body.pos[i] - c0
+                num += u.y * pr.y; den += pr.y * pr.y
+            }
+            R = R0
+            sh = min(maxSquash, max(minSquash, num / den))
+            q = simd_quatf(R0)
+            if let cache { cache.stage2 = true; cache.polarOK = true; cache.R = R; cache.sh = sh; cache.q = q }
         }
-        guard let R = polar(h) else { return c }
-        // the head's vertical squash (least squares on y in the head frame)
-        var num: Float = 0, den: Float = 1e-9
-        let Rt = R.transpose
-        for i in idx {
-            let o = 6 * i
-            let u = Rt * (SIMD3(skin[o], skin[o + 1], skin[o + 2]) - c1), pr = body.pos[i] - c0
-            num += u.y * pr.y; den += pr.y * pr.y
-        }
-        let sh = min(maxSquash, max(minSquash, num / den))
         let sxz = 1 / sh.squareRoot()
         let rest = c.restCentroid
         let centroid = c1 + R * SIMD3(sxz * (rest.x - c0.x), sh * (rest.y - c0.y), sxz * (rest.z - c0.z))
-        let q = simd_quatf(R)
         var out = c
         out.centroid = c.centroid + (centroid - c.centroid) * w
         out.rotation = simd_slerp(c.rotation, q, w)
