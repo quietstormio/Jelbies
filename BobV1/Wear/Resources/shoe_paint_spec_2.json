@@ -1025,6 +1025,33 @@
           }
         }
       ]
+    },
+    "sneaker_city": {
+      "name": "City kicks",
+      "base": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "layers": []
+    },
+    "sneaker_gold": {
+      "name": "Gold stage sneakers",
+      "base": [
+        0.95,
+        0.62,
+        0.05
+      ],
+      "layers": []
+    },
+    "sneaker_heart": {
+      "name": "Sweetheart sneakers",
+      "base": [
+        1.0,
+        0.7,
+        0.81
+      ],
+      "layers": []
     }
   }
 }

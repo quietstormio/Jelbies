@@ -2843,6 +2843,384 @@
     "rimless_sunset.obj",
     "rimless_sunset.json"
    ]
+  },
+  "beanie_stars_bars": {
+   "title": "Stars and bars beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1924,
+   "verts": 1020,
+   "files": [
+    "beanie_stars_bars.obj",
+    "beanie_stars_bars.json"
+   ]
+  },
+  "beanie_stripe_navy": {
+   "title": "Navy stripe beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1848,
+   "verts": 951,
+   "files": [
+    "beanie_stripe_navy.obj",
+    "beanie_stripe_navy.json"
+   ]
+  },
+  "beanie_stripe_ice": {
+   "title": "Ice stripe beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1848,
+   "verts": 951,
+   "files": [
+    "beanie_stripe_ice.obj",
+    "beanie_stripe_ice.json"
+   ]
+  },
+  "beanie_stripe_forest": {
+   "title": "Forest stripe beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1848,
+   "verts": 951,
+   "files": [
+    "beanie_stripe_forest.obj",
+    "beanie_stripe_forest.json"
+   ]
+  },
+  "beanie_stripe_gold": {
+   "title": "Black and gold beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1848,
+   "verts": 951,
+   "files": [
+    "beanie_stripe_gold.obj",
+    "beanie_stripe_gold.json"
+   ]
+  },
+  "bracelet_link": {
+   "title": "Gold link bracelet",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1514,
+   "verts": 912,
+   "files": [
+    "bracelet_link.obj",
+    "bracelet_link.json"
+   ]
+  },
+  "tiara_star": {
+   "title": "Star tiara",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "sparkly",
+    "cool"
+   ],
+   "price": 60,
+   "tris": 1524,
+   "verts": 1300,
+   "files": [
+    "tiara_star.obj",
+    "tiara_star.json"
+   ]
+  },
+  "shades_starstud": {
+   "title": "Star-stud shades",
+   "slot": "face",
+   "anchor": "face",
+   "anchor_rest": [
+    0.0,
+    0.82,
+    0.5052
+   ],
+   "tags": [
+    "cool",
+    "sparkly"
+   ],
+   "price": 60,
+   "tris": 1420,
+   "verts": 1274,
+   "files": [
+    "shades_starstud.obj",
+    "shades_starstud.json"
+   ]
+  },
+  "bowtie_satin": {
+   "title": "Black satin bow tie",
+   "slot": "neck",
+   "anchor": "neck",
+   "anchor_rest": [
+    0.0,
+    0.47,
+    0.5055
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 836,
+   "verts": 474,
+   "files": [
+    "bowtie_satin.obj",
+    "bowtie_satin.json"
+   ]
+  },
+  "bowtie_dots": {
+   "title": "Polka-dot bow tie",
+   "slot": "neck",
+   "anchor": "neck",
+   "anchor_rest": [
+    0.0,
+    0.47,
+    0.5055
+   ],
+   "tags": [
+    "cool",
+    "cute"
+   ],
+   "price": 60,
+   "tris": 1348,
+   "verts": 808,
+   "files": [
+    "bowtie_dots.obj",
+    "bowtie_dots.json"
+   ]
+  },
+  "fedora_grey": {
+   "title": "Grey fedora",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1940,
+   "verts": 1393,
+   "files": [
+    "fedora_grey.obj",
+    "fedora_grey.json"
+   ]
+  },
+  "tophat_silk": {
+   "title": "Silk top hat",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1170,
+   "verts": 728,
+   "files": [
+    "tophat_silk.obj",
+    "tophat_silk.json"
+   ]
+  },
+  "watch_dress": {
+   "title": "Gold dress watch",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "cool",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1440,
+   "verts": 1180,
+   "files": [
+    "watch_dress.obj",
+    "watch_dress.json"
+   ]
+  },
+  "wrist_warmers": {
+   "title": "Wrist warmers",
+   "slot": "hands",
+   "anchor": "wrist",
+   "anchor_rest": [
+    0.55,
+    0.46,
+    0.06
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1800,
+   "verts": 900,
+   "files": [
+    "wrist_warmers.obj",
+    "wrist_warmers.json"
+   ]
+  },
+  "earmuffs_fluffy": {
+   "title": "Fluffy earmuffs",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2048,
+   "verts": 1126,
+   "files": [
+    "earmuffs_fluffy.obj",
+    "earmuffs_fluffy.json"
+   ]
+  },
+  "beret_heart": {
+   "title": "Heart beret",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2024,
+   "verts": 1241,
+   "files": [
+    "beret_heart.obj",
+    "beret_heart.json"
+   ]
+  },
+  "beanie_heart": {
+   "title": "Heart beanie",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 2148,
+   "verts": 1151,
+   "files": [
+    "beanie_heart.obj",
+    "beanie_heart.json"
+   ]
+  },
+  "headband_knit": {
+   "title": "Knit headband",
+   "slot": "head",
+   "anchor": "head_top",
+   "anchor_rest": [
+    0.0,
+    1.3458,
+    0.0
+   ],
+   "tags": [
+    "cute",
+    "sweet"
+   ],
+   "price": 60,
+   "tris": 1630,
+   "verts": 1031,
+   "files": [
+    "headband_knit.obj",
+    "headband_knit.json"
+   ]
   }
  },
  "digits": {
@@ -2985,6 +3363,36 @@
      "sweet"
     ],
     "price": 50,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_city": {
+    "title": "City kicks",
+    "slot": "feet",
+    "tags": [
+     "cool",
+     "sporty"
+    ],
+    "price": 60,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_gold": {
+    "title": "Gold stage sneakers",
+    "slot": "feet",
+    "tags": [
+     "sparkly",
+     "cool"
+    ],
+    "price": 60,
+    "swap_note": "base+layer colours are sRGB in the spec"
+   },
+   "shoe_sneaker_heart": {
+    "title": "Sweetheart sneakers",
+    "slot": "feet",
+    "tags": [
+     "cute",
+     "sweet"
+    ],
+    "price": 60,
     "swap_note": "base+layer colours are sRGB in the spec"
    }
   }

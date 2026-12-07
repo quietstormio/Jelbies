@@ -12,6 +12,7 @@ import XCTest
 import Metal
 import simd
 import UIKit
+import SwiftUI
 @testable import BobV1
 
 @MainActor
@@ -162,6 +163,7 @@ final class PackFitCaptureTests: XCTestCase {
         let rc = r.sim.restCentroid
         let sq = r.sim.attractor.squash
         var tgt = SIMD3(c.x, c.y + (v.target.y - rc.y) * sq, c.z)
+        tgt += fwd * v.target.z          // (the bow tie sits on the front of the belly, not on the centre line)
         let dir = SIMD3<Float>(fwd.x * cosf(v.yaw) + fwd.z * sinf(v.yaw), 0, -fwd.x * sinf(v.yaw) + fwd.z * cosf(v.yaw))
         if v.arm {
             let fr = GameCare.armFrames(brain: r.brain, sim: r.sim)
@@ -696,8 +698,31 @@ final class PackFitCaptureTests: XCTestCase {
         for l in (named.isEmpty ? [WearLook.skiGoggles, .bootsFuzzy] : named) {
             let head = l.slot == .head
             let face = l.slot == .face
-            let tgt = SIMD3<Float>(0, head ? 1.05 : (face ? 0.88 : 0.2), 0), dist: Float = head ? 2.5 : (face ? 2.7 : 1.9)
-            if design {
+            if design && l.slot == .feet {
+                // yaw 0 = straight at his face; the feet are framed large (both shoes), the walking tiles show the first foot-lift peak (a lifted shoe)
+                let ft = SIMD3<Float>(0, 0.16, 0)
+                var tiles: [UIImage] = []
+                let st0 = makeStage(0, [.feet: l])
+                for (yaw, elev, dd, lb) in [(Float(0), Float(8), Float(1.5), "front"), (0.52, 12, 1.5, "three-quarter"), (.pi / 2, 6, 1.5, "side"), (2.6, 15, 1.7, "back")] {
+                    tiles.append(label(try draw(st0, View(yaw: yaw, dist: dd, elev: elev * .pi / 180, target: ft), size: T), "\(l.title): \(lb)"))
+                }
+                let stw = makeStage(0, [.feet: l]); reach(.walk, stw); stw.rig.brain.shoesWorn = true
+                tiles.append(label(try draw(stw, View(yaw: 0.52, dist: 1.7, elev: 10 * .pi / 180, target: ft), size: T), "\(l.title): walking, one foot lifted"))
+                tiles.append(label(try draw(stw, View(yaw: 0.9, dist: 1.2, elev: 1 * .pi / 180, target: SIMD3(0, 0.1, 0)), size: T), "\(l.title): from low down, lifted foot"))
+                let stq = makeStage(0, [.feet: l])
+                tiles.append(label(try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "\(l.title): whole Jelmiko, room distance"))
+                // the same room-distance view rendered at 3x and cropped to the feet = the room-distance picture enlarged 3x
+                let big = try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T * 3)
+                let cyf = CGFloat(Float(env("PACKEXTRA_FEETY") ?? "") ?? 0.74)
+                let crop = CGRect(x: CGFloat(T), y: min(CGFloat(T * 2), max(0, cyf * CGFloat(T * 3) - CGFloat(T) / 2)), width: CGFloat(T), height: CGFloat(T))
+                let fmtC = UIGraphicsImageRendererFormat(); fmtC.scale = 1
+                let feetBig = UIGraphicsImageRenderer(size: CGSize(width: T, height: T), format: fmtC).image { _ in big.draw(at: CGPoint(x: -crop.minX, y: -crop.minY)) }
+                tiles.append(label(feetBig, "\(l.title): feet at room distance, enlarged"))
+                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok")
+                continue
+            }
+            if design && face {
                 // Five 900 px tiles the owner can judge (no back tile for glasses): FRONT = camera straight on his real face direction (found from the eye normals,
                 // not assumed to be yaw 0), THREE-QUARTER 30 deg off it, SIDE, WALKING from the front three-quarter, WHOLE JELMIKO at the home room camera's distance
                 // (rendered at phone height 2556 px, then the middle 900 px cut out so the piece is as big as on the phone).
@@ -720,6 +745,27 @@ final class PackFitCaptureTests: XCTestCase {
                 tiles.append(label(crop, "\(l.title): whole Jelmiko, home camera distance"))
                 try write(sheet(tiles, cols: 3, header: "\(l.title) on Bob, tiles \(T) px (face yaw offset \(d0) rad)"), "\(d)/design_\(l.rawValue).png")
                 print("PACKEXTRA design \(l.rawValue) ok, face yaw \(d0)")
+                continue
+            }
+            let neck = l.slot == .neck, hands = l.slot == .hands
+            // yaw 0 = straight at his face (calibrated: testExtraCalib); the missing wall is behind him (yaw about 4 rad), so the back view is taken from 160 degrees, from above.
+            let tgt = SIMD3<Float>(0, head ? 1.1 : (face ? 0.88 : (neck ? 0.5 : 0.2)), neck ? 0.45 : 0)
+            let dist: Float = head ? 2.7 : (face ? 2.2 : (neck ? 1.7 : (hands ? 1.5 : 1.9)))
+            if design {
+                let handSide = Float(env("PACKEXTRA_HANDYAW") ?? "") ?? 1.5
+                var spec: [(Float, Float, String)] = [(0, 4, "front"), (0.52, 8, "three-quarter")]
+                if hands { spec = [(0, 6, "front"), (handSide, 6, "wrist side"), (0.52, 10, "three-quarter")] }
+                else { spec.append((.pi / 2, 3, "side")) }
+                if head { spec.append((Float(env("PACKEXTRA_BACKYAW") ?? "") ?? 2.4, Float(env("PACKEXTRA_BACKELEV") ?? "") ?? 28, "back")) }
+                var tiles: [UIImage] = []
+                let st0 = makeStage(0, [l.slot: l])
+                for (yaw, elev, lb) in spec { tiles.append(label(try draw(st0, View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt, arm: hands), size: T), "\(l.title): \(lb)")) }
+                let st = makeStage(0, [l.slot: l]); reach(.walk, st)
+                tiles.append(label(try draw(st, View(yaw: 0.52, dist: hands ? 2.0 : dist, elev: 8 * .pi / 180, target: tgt, arm: hands), size: T), "\(l.title): walking"))
+                let stw = makeStage(0, [l.slot: l])
+                tiles.append(label(try draw(stw, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "\(l.title): whole Jelmiko, room distance"))
+                try write(sheet(tiles, cols: 2, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/design_\(l.rawValue).png")
+                print("PACKEXTRA design \(l.rawValue) ok")
                 continue
             }
             func v(_ yaw: Float, _ elev: Float = 0, eye: Bool = false, _ label: String) -> (View, String) {
@@ -750,6 +796,239 @@ final class PackFitCaptureTests: XCTestCase {
             }
             try write(sheet(tiles, cols: 3, header: "\(l.title) on Bob (\(tag)), tiles \(T) px"), "\(d)/bob_\(l.rawValue).png")
             print("PACKEXTRA bob \(l.rawValue) ok, \(tiles.count) tiles")
+        }
+    }
+
+    // MARK: Matcha (species 2, the antenna Jelmiko): hats on antennas
+
+    struct AntM { var stalkCm: [Float]; var ballOut: [Bool]; var lean: Float; var ballsOutCount: Int }
+
+    /// Antenna numbers on the CURRENT drawn state: per antenna the cm of stalk (centre line, s in 0...length) with no hat surface straight above it, whether every ball vertex has no hat surface above it,
+    /// and the lean (horizontal distance of the ball from its root, summed over both antennas, cm).
+    func antennaMeasure(_ st: Stage, tris: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)]? = nil) -> AntM {
+        let sk = skin(st.rig)
+        var tr = tris ?? []
+        if tris == nil {
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            for mesh in [f.opaque, f.translucent] {
+                var k = 0
+                while k + 2 < mesh.indices.count {
+                    let a = mesh.vertices[Int(mesh.indices[k])].pos, b = mesh.vertices[Int(mesh.indices[k + 1])].pos, c = mesh.vertices[Int(mesh.indices[k + 2])].pos
+                    tr.append((SIMD3(a.x, a.y, a.z), SIMD3(b.x, b.y, b.z), SIMD3(c.x, c.y, c.z))); k += 3
+                }
+            }
+        }
+        func covered(_ p: SIMD3<Float>) -> Bool {
+            for (a, b, c) in tr {
+                let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+                if abs(d) < 1e-9 { continue }
+                let l1 = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / d
+                let l2 = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / d
+                let l3 = 1 - l1 - l2
+                if l1 < 0 || l2 < 0 || l3 < 0 { continue }
+                if l1 * a.y + l2 * b.y + l3 * c.y > p.y + 0.0005 { return true }
+            }
+            return false
+        }
+        let first = AntennaBean.builtFirst
+        var stalk: [Float] = [], ball: [Bool] = [], lean: Float = 0
+        for part in AntennaBean.parts {
+            func vp(_ r: Int, _ j: Int) -> SIMD3<Float> { let i = first + part.first + part.ringFirst + r * AntennaBean.around + j; return SIMD3(sk[6 * i], sk[6 * i + 1], sk[6 * i + 2]) }
+            func centre(_ r: Int) -> SIMD3<Float> { var c = SIMD3<Float>(0, 0, 0); for j in 0..<AntennaBean.around { c += vp(r, j) }; return c / Float(AntennaBean.around) }
+            var cm: Float = 0
+            var prev: SIMD3<Float>? = nil
+            var tip = SIMD3<Float>(0, 0, 0), root = SIMD3<Float>(0, 0, 0)
+            var ballAll = true
+            for r in 0..<part.rings {
+                let s = part.s[r]
+                let c = centre(r)
+                if s >= 0 && s <= AntennaBean.length {
+                    if r == part.rootIndex { root = c }
+                    if let p = prev, !covered(p) { cm += simd_length(c - p) * 100 }
+                    prev = c
+                }
+                if s >= AntennaBean.length - AntennaBean.ballR {
+                    tip = c
+                    for j in 0..<AntennaBean.around where covered(vp(r, j)) { ballAll = false }
+                }
+            }
+            stalk.append(cm); ball.append(ballAll)
+            lean += simd_length(SIMD2(tip.x - root.x, tip.z - root.z)) * 100
+        }
+        return AntM(stalkCm: stalk, ballOut: ball, lean: lean, ballsOutCount: ball.filter { $0 }.count)
+    }
+
+    func matchaViews() -> [(Float, Float, String)] { [(0, 4, "front"), (0.52, 8, "three-quarter"), (.pi / 2, 3, "side"), (Float(env("PACKEXTRA_BACKYAW") ?? "") ?? 2.4, Float(env("PACKEXTRA_BACKELEV") ?? "") ?? 28, "back")] }
+
+    /// matcha_<look>.png (and matcha_bare.png for no hat): PACKEXTRA_DIR, PACKEXTRA_LOOKS (raw values, "bare" = no hat), PACKEXTRA_SPECIES (default 2), PACKEXTRA_MTGT / PACKEXTRA_MDIST (camera), PACKEXTRA_TILE (800).
+    func testExtraMatcha() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 800
+        let sp = Int(env("PACKEXTRA_SPECIES") ?? "") ?? 2
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.15, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 3.6
+        for n in (env("PACKEXTRA_LOOKS") ?? "bare").split(separator: ",").map(String.init) {
+            let l = WearGenerated.rows.map(\.look).first { $0.rawValue == n }
+            if l == nil && n != "bare" { print("PACKEXTRA matcha unknown look \(n)"); continue }
+            let outfit: Outfit = l.map { [$0.slot: $0] } ?? [:]
+            let tgt = SIMD3<Float>(0, ty, 0)
+            let st0 = makeStage(sp, outfit)
+            let ab = st0.rig.brain.antennaBody
+            print("PACKEXTRA matcha \(n): stage id \(st0.id) species \(JellyRoster.species(st0.id)) feature \(JellyRoster.feature(st0.id)) brain.feature \(st0.rig.brain.feature) antennaBody \(ab) antennaLift \(st0.rig.brain.antennaLift) builtFirst \(AntennaBean.builtFirst) parts \(AntennaBean.parts.count)")
+            var crown = false, lift: Float = 0
+            if let l { crown = WearMeshes.prepare(l, body: WearBody.shared)?.crownEnclosing ?? false; lift = AntennaFit.lift(worn: [l.art]) }
+            let m0 = antennaMeasure(st0)
+            var tiles: [UIImage] = []
+            let title = l?.title ?? "no hat"
+            for (yaw, elev, lb) in matchaViews() { tiles.append(label(try draw(st0, View(yaw: yaw, dist: dist, elev: elev * .pi / 180, target: tgt), size: T), "Matcha \(title): \(lb)")) }
+            // walking: the tick (over 150 after the first foot-lift) where the antennas lean most; measures over all 150
+            let sa = makeStage(sp, outfit); reach(.walk, sa)
+            var minStalk: [Float] = [1e9, 1e9], ballFail = 0, worst = 0, bestLean: Float = -1
+            for tick in 0..<150 {
+                step(sa)
+                let m = antennaMeasure(sa)
+                for i in 0..<2 { minStalk[i] = min(minStalk[i], m.stalkCm[i]) }
+                if m.ballsOutCount < 2 { ballFail += 1 }
+                if m.lean > bestLean { bestLean = m.lean; worst = tick }
+            }
+            let sb = makeStage(sp, outfit); reach(.walk, sb)
+            for _ in 0...worst { step(sb) }
+            tiles.append(label(try draw(sb, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tgt), size: T), "Matcha \(title): walking, most lean (tick \(worst), \(String(format: "%.1f", bestLean)) cm)"))
+            let stq = makeStage(sp, outfit)
+            tiles.append(label(try draw(stq, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), "Matcha \(title): whole Jelmiko, room distance"))
+            let hdr = "Matcha (species \(sp)) with \(title): crownEnclosing \(crown ? "yes" : "no"), AntennaFit.lift \(String(format: "%.3f", lift)); at rest stalk cm R \(String(format: "%.1f", m0.stalkCm[0])) L \(String(format: "%.1f", m0.stalkCm[1])), ball outside R \(m0.ballOut[0]) L \(m0.ballOut[1]); walk 150 ticks min stalk cm \(String(format: "%.1f", minStalk[0])) / \(String(format: "%.1f", minStalk[1])), ticks with a ball hidden \(ballFail)"
+            print("PACKEXTRA matchameasure \(n): crown \(crown) lift \(lift) rest stalkcm \(m0.stalkCm) ballOut \(m0.ballOut) walkMinStalk \(minStalk) ballHiddenTicks \(ballFail)/150 worstTick \(worst)")
+            try write(sheet(tiles, cols: 2, header: hdr), "\(d)/matcha_\(n).png")
+        }
+    }
+
+    /// Every shipped head-slot look on Matcha: one three-quarter tile each (PACKEXTRA_TILE, 400), pages of PACKEXTRA_PAGE (45) tiles, 5 columns.
+    func testExtraMatchaShipped() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 400, page = Int(env("PACKEXTRA_PAGE") ?? "") ?? 45
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.15, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 3.6
+        let heads = WearLook.pieces.filter { $0.slot == .head && !WearLook.pack3.contains($0) }
+        print("PACKEXTRA matchaShipped head pieces: \(heads.count) (pieces total \(WearLook.pieces.count))")
+        var tiles: [UIImage] = [], pg = 0
+        func flush() throws { if tiles.isEmpty { return }; pg += 1; try write(sheet(tiles, cols: 5, header: "Matcha: shipped head pieces, page \(pg) (\(heads.count) in all)"), "\(d)/matcha_shipped_heads_\(pg).png"); tiles = [] }
+        for l in heads {
+            let st = makeStage(2, [.head: l])
+            let m = antennaMeasure(st)
+            let lift = AntennaFit.lift(worn: [l.art])
+            print("PACKEXTRA matchaShipped \(l.rawValue): stalkcm \(m.stalkCm) ballOut \(m.ballOut) lift \(lift) antennaBody \(st.rig.brain.antennaBody)")
+            tiles.append(label(try draw(st, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: SIMD3(0, ty, 0)), size: T), "\(l.rawValue)\(m.ballsOutCount < 2 ? " BALL?" : "")"))
+            if tiles.count == page { try flush() }
+        }
+        try flush()
+    }
+
+    /// design_beanie_colors_bob.png / design_beanie_colors_matcha.png: red stars and bars beanie + four colourways side by side, plus the numbers (vertex difference vs red at rest, AntennaFit.lift). PACKEXTRA_DIR.
+    func testExtraBeanieColors() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let T = Int(env("PACKEXTRA_TILE") ?? "") ?? 500
+        let looks: [WearLook] = [.beanieStarsBars, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold]
+        func wornPos(_ st: Stage) -> [SIMD4<Float>] {
+            let sk = skin(st.rig)
+            let f = sk.withUnsafeBufferPointer { p in st.worn.frame(theme: RoomTheme(), time: 0.4) { _ in p.baseAddress } }
+            return (f.opaque.vertices + f.translucent.vertices).map(\.pos)
+        }
+        // numbers
+        var ref: [SIMD4<Float>] = []
+        for l in looks {
+            let st = makeStage(0, [.head: l])
+            let pos = wornPos(st)
+            if l == .beanieStarsBars { ref = pos }
+            // the new pieces have fewer vertices than the red one: worst distance from a new vertex to the NEAREST red vertex (0 = every vertex sits on a red vertex)
+            var worst: Float = 0
+            for a in pos { var best = Float.infinity; for b in ref { best = min(best, simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))) }; worst = max(worst, best) }
+            print("PACKEXTRA colors \(l.rawValue): title \(l.title) worn vertices \(pos.count) (red \(ref.count)) worst nearest-red-vertex distance \(worst) AntennaFit.lift \(AntennaFit.lift(worn: [l.art]))")
+        }
+        // Bob: front, three-quarter, back, whole room distance (rows), one column per colourway
+        var rows: [[UIImage]] = [[], [], [], []]
+        for l in looks {
+            let st = makeStage(0, [.head: l])
+            let tg = SIMD3<Float>(0, 1.1, 0)
+            let vs: [(Float, Float, Float)] = [(0, 4, 2.7), (0.52, 8, 2.7), (2.4, 28, 2.7)]
+            for (i, v) in vs.enumerated() { rows[i].append(label(try draw(st, View(yaw: v.0, dist: v.2, elev: v.1 * .pi / 180, target: tg), size: T), l.title)) }
+            rows[3].append(label(try draw(st, View(yaw: 0, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: T), l.title))
+        }
+        try write(sheet(rows.flatMap { $0 }, cols: 5, header: "Stars and bars beanie colourways on Bob: front, three-quarter, back, whole Jelmiko at room distance (tiles \(T) px)"), "\(d)/design_beanie_colors_bob.png")
+        // Matcha (species 2): front, three-quarter, walking
+        let sp = Int(env("PACKEXTRA_SPECIES") ?? "") ?? 2
+        let ty = Float(env("PACKEXTRA_MTGT") ?? "") ?? 1.3, dist = Float(env("PACKEXTRA_MDIST") ?? "") ?? 4.0
+        var mrows: [[UIImage]] = [[], [], []]
+        for l in looks {
+            let st = makeStage(sp, [.head: l])
+            print("PACKEXTRA colors matcha \(l.rawValue): species \(JellyRoster.species(st.id)) antennaBody \(st.rig.brain.antennaBody)")
+            let tg = SIMD3<Float>(0, ty, 0)
+            mrows[0].append(label(try draw(st, View(yaw: 0, dist: dist, elev: 4 * .pi / 180, target: tg), size: T), l.title))
+            mrows[1].append(label(try draw(st, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tg), size: T), l.title))
+            let sw = makeStage(sp, [.head: l]); reach(.walk, sw)
+            mrows[2].append(label(try draw(sw, View(yaw: 0.52, dist: dist, elev: 8 * .pi / 180, target: tg), size: T), "\(l.title): walking"))
+        }
+        try write(sheet(mrows.flatMap { $0 }, cols: 5, header: "Stars and bars beanie colourways on Matcha (species \(sp)): front, three-quarter, walking (tiles \(T) px)"), "\(d)/design_beanie_colors_matcha.png")
+    }
+
+    /// calib.png: Bob (nerd glasses) from eight camera yaws at 45 degree steps, to find which yaw is the front and which show the missing wall.
+    func testExtraCalib() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        let st = makeStage(0, [.face: .nerdGlasses])
+        var tiles: [UIImage] = []
+        for k in 0..<8 {
+            let yaw = Float(k) * .pi / 4
+            tiles.append(label(try draw(st, View(yaw: yaw, dist: 4.2, elev: 10 * .pi / 180, target: SIMD3(0, 0.8, 0)), size: 400), "yaw \(k) x 45deg"))
+        }
+        try write(sheet(tiles, cols: 4, header: "calibration"), "\(d)/calib.png")
+    }
+
+    /// bows_compare.png: the satin and the dotted bow tie side by side, at the room camera's distance (the whole Jelmiko) and from nearer.
+    func testExtraBows() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        var tiles: [UIImage] = []
+        for (dist, ty, tz, lb) in [(Float(4.2), Float(0.8), Float(0), "room distance"), (Float(2.6), Float(0.6), Float(0.2), "nearer")] {
+            for l in [WearLook.bowtieSatin, .bowtieDots] {
+                let st = makeStage(0, [.neck: l])
+                tiles.append(label(try draw(st, View(yaw: 0, dist: dist, elev: 10 * .pi / 180, target: SIMD3(0, ty, tz)), size: 800), "\(l.title): \(lb)"))
+            }
+        }
+        try write(sheet(tiles, cols: 2, header: "bow ties side by side"), "\(d)/bows_compare.png")
+    }
+
+    /// Numbers for the new sneakers against the mint one: lowest shoe point against the floor (foot-local, floor = the bean's sole plane y = 0), foot vertices outside the shell.
+    func testExtraShoeMeasure() throws {
+        let bean = FootBean.localF
+        let beanMin = bean.map(\.y).min()!
+        let bn = ShoeModel.normals(bean)
+        for look in [WearLook.sneakerMint, .sneakerCity, .sneakerGold, .sneakerHeart] {
+            for side in 0..<2 {
+                let b = RoomMeshBuilder(); b.material = .plain
+                ShoeModel.build(look, bean: bean, floorY: 0, time: 0, side: side, into: b)
+                let v = b.mesh.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) }
+                let lo = v.map(\.y).min()!, hi = v.map(\.y).max()!
+                var outLow = 0, outAll = 0, n = 0
+                for i in 0..<FootBean.vertexCount where FootBean.localF[i].y < 0.15 {
+                    n += 1
+                    if !ShoeTests.covered(bean[i] - bn[i] * 0.002, bn[i], v, b.mesh.indices) { outAll += 1; if FootBean.localF[i].y < 0.03 { outLow += 1 } }
+                }
+                print("SHOEMEASURE \(look.rawValue) side \(side) lowest shoe y \(String(format: "%.2f", lo * 100)) cm (bean bottom \(String(format: "%.2f", beanMin * 100)) cm), top \(String(format: "%.2f", hi * 100)) cm, foot verts under 15 cm \(n), outside shell: low (<3cm) \(outLow), all \(outAll)")
+            }
+        }
+    }
+
+    /// tile_<look>_x4.png: the pack tile's picture exactly as the pack page draws it (PackArt.image in a PackDiscArt, 200 pt disc at scale 4 = 800 px). PACKEXTRA_DIR, PACKEXTRA_LOOKS.
+    func testExtraTiles() throws {
+        guard let d = env("PACKEXTRA_DIR") else { throw XCTSkip("PACKEXTRA_DIR not set") }
+        try FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+        for n in (env("PACKEXTRA_LOOKS") ?? "").split(separator: ",") {
+            guard let l = WearGenerated.rows.map(\.look).first(where: { $0.rawValue == String(n) }) else { XCTFail("no look \(n)"); continue }
+            let pic = PackArt.image(l)
+            let r = ImageRenderer(content: PackDiscArt(picture: pic, size: 200).padding(10).background(Color(red: 0.17, green: 0.06, blue: 0.28))); r.scale = 4
+            try write(try XCTUnwrap(r.uiImage), "\(d)/tile_\(l.rawValue)_x4.png")
+            print("PACKEXTRA tile \(l.rawValue) ok \(pic.map { PackArtFill.describe($0) } ?? "nil")")
         }
     }
 

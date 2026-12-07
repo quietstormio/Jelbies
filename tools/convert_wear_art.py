@@ -21,6 +21,7 @@ TITLES = {  # store names (the art titles repeat across colourways)
     "cap_team_pink": "Pink team cap", "cap_team_sky": "Sky team cap",
     "sash_pink": "Pink racing sash", "sash_sky": "Sky racing sash", "bucket_hat": "Mint bucket hat", "bucket_hat_pink": "Pink bucket hat",
     "scarf_cosy": "Coral cosy scarf", "scarf_sky": "Sky cosy scarf", "wristbands_sky": "Sky wristbands",
+    "beanie_stripe_navy": "Navy stripe beanie", "beanie_stripe_ice": "Ice stripe beanie", "beanie_stripe_forest": "Forest stripe beanie", "beanie_stripe_gold": "Black and gold beanie",
 }
 SHOE_OLD = [  # (case, store id, title, price, tags, paint style, batch); 2026-10-27 shoe sweep: Sun became sandals and Coral clogs (the raw case names stay for old saves)
     ("sneakerMint", "shoe-mint", "Mint sneakers", 30, ["sporty", "cute"], "sneaker_mint", 1),
@@ -36,6 +37,9 @@ SHOE_NEW = {  # catalogue key -> (case, store id, paint style)
     "shoe_sneaker_lightup": ("sneakerLightup", "shoe-lightup", "sneaker_lightup"),
     "shoe_clogs_comfy": ("clogsComfy", "shoe-clogs-comfy", "clogs_comfy"),
     "shoe_boots_fuzzy": ("bootsFuzzy", "shoe-boots-fuzzy", "boots_fuzzy"),
+    "shoe_sneaker_city": ("sneakerCity", "shoe-sneaker-city", "sneaker_city"),
+    "shoe_sneaker_gold": ("sneakerGold", "shoe-sneaker-gold", "sneaker_gold"),
+    "shoe_sneaker_heart": ("sneakerHeart", "shoe-sneaker-heart", "sneaker_heart"),
 }
 
 def camel(s):

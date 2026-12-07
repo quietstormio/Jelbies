@@ -1,0 +1,113 @@
+{
+ "id": "bowtie_dots",
+ "tris": 1348,
+ "verts": 808,
+ "parts": [
+  {
+   "name": "wing-1",
+   "tris": 360,
+   "verts": 204
+  },
+  {
+   "name": "dot-1_0",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot-1_1",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot-1_2",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot-1_3",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot-1_4",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot-1_5",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "wing+1",
+   "tris": 360,
+   "verts": 204
+  },
+  {
+   "name": "dot+1_0",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot+1_1",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot+1_2",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot+1_3",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot+1_4",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "dot+1_5",
+   "tris": 36,
+   "verts": 25
+  },
+  {
+   "name": "knot",
+   "tris": 196,
+   "verts": 100
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.47,
+  0.5055
+ ],
+ "bounds_local_min": [
+  -0.2169,
+  -0.0755,
+  -0.0462
+ ],
+ "bounds_local_max": [
+  0.2169,
+  0.0719,
+  0.0692
+ ],
+ "size": [
+  0.4337,
+  0.1473,
+  0.1154
+ ],
+ "anchor": "neck",
+ "slot": "neck",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 0,
+ "title": "Polka-dot bow tie",
+ "batch": 6,
+ "desc": "Burgundy butterfly bow tie with raised cream polka dots (6 per loop, 3 mm domes lying on the folds): two plump pillowed loops (2 shallow pleats each), widest at the soft rounded outer corners, about 10% larger than the satin one, and a wrapped barrel knot. Bow ONLY, no band part. Centred at y 0.47, clear of the mouth keep-out.",
+ "colourway": "bowtie_dots"
+}

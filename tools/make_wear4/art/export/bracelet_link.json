@@ -1,0 +1,133 @@
+{
+ "id": "bracelet_link",
+ "tris": 1514,
+ "verts": 912,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 216,
+   "verts": 144
+  },
+  {
+   "name": "link1",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link2",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link3",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link4",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link5",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link6",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link7",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link8",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link9",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link10",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "link11",
+   "tris": 110,
+   "verts": 60
+  },
+  {
+   "name": "plate",
+   "tris": 44,
+   "verts": 52
+  },
+  {
+   "name": "face",
+   "tris": 44,
+   "verts": 56
+  }
+ ],
+ "anchor_rest": [
+  0.55,
+  0.46,
+  0.06
+ ],
+ "bounds_local_min": [
+  -0.1291,
+  0.0351,
+  -0.1167
+ ],
+ "bounds_local_max": [
+  0.1284,
+  0.0849,
+  0.1169
+ ],
+ "size": [
+  0.2575,
+  0.0498,
+  0.2337
+ ],
+ "anchor": "wrist",
+ "slot": "hands",
+ "tags": [
+  "sparkly",
+  "cool"
+ ],
+ "price": 0,
+ "title": "Gold link bracelet",
+ "batch": 6,
+ "desc": "Chunky gold curb-link bracelet: eleven thick oval links (alternately tipped 20 degrees, ring radius 0.1145, tube radius 0.95 cm, nothing higher than 3.3 cm over the skin) round the wrist over a thin dark-gold band (inner radius 0.098, same as the watch strap, width 4.4 cm, local y 0.038..0.082), and a small flat ID plate on top at 52 degrees round. Authored for the +x arm in arm-local frame at the drawn size; mirrored by the carry for the -x arm.",
+ "authored_local": true,
+ "local_frame": {
+  "origin": "arm tip centre B (BobForm.armTip for the +x arm at rest; the posed capsule tip B when posed)",
+  "x": "outward across the arm",
+  "y": "toward the shoulder = unit(A - B)",
+  "z": "body forward (+z)",
+  "rest_matrix_columns": [
+   [
+    0.9751,
+    0.2219,
+    -0.0
+   ],
+   [
+    -0.2219,
+    0.9751,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "scale": "multiply mesh by (arm tip radius / 0.15)"
+ },
+ "colourway": "bracelet_link"
+}

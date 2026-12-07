@@ -1,0 +1,103 @@
+{
+ "id": "shades_starstud",
+ "tris": 1420,
+ "verts": 1274,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 264,
+   "verts": 223
+  },
+  {
+   "name": "lens-1",
+   "tris": 140,
+   "verts": 144
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "shinb-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "stud-1",
+   "tris": 76,
+   "verts": 100
+  },
+  {
+   "name": "frame+1",
+   "tris": 264,
+   "verts": 223
+  },
+  {
+   "name": "lens+1",
+   "tris": 140,
+   "verts": 144
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "shinb+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "stud+1",
+   "tris": 76,
+   "verts": 100
+  },
+  {
+   "name": "brow",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 132,
+   "verts": 68
+  },
+  {
+   "name": "temple+1",
+   "tris": 132,
+   "verts": 68
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.5559,
+  -0.089,
+  -0.4037
+ ],
+ "bounds_local_max": [
+  0.5559,
+  0.1169,
+  0.0734
+ ],
+ "size": [
+  1.1119,
+  0.2059,
+  0.4771
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "sparkly"
+ ],
+ "price": 0,
+ "title": "Star-stud shades",
+ "batch": 6,
+ "desc": "Bold glossy black sunglasses with flat-top lenses, thick rounded frames, one thick straight brow bar across the top of both lenses and the bridge, a big raised gold star stud at each outer top corner, lenses about 22% larger than first drafted, near-black lenses with two thin gold glints and wide temple arms that run back along the sides of the head. Lens bottoms clear of the mouth.",
+ "colourway": "shades_starstud"
+}

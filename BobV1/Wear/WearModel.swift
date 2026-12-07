@@ -52,14 +52,14 @@ nonisolated extension WearLook {
     /// 2026-12-02 clothing pack 2 PILOT (wear-pack2-r1): the pilot pieces (Star bangle; batch 1 adds the Baker-boy cap, Gold aviators, Sport watch and Comfy clogs) drawn, fitted and capture-only until the owner approves the renders. Unlisted = not sold, not in rival wardrobes; they stay in `pieces`
     /// so the sweep, the Teddy / antenna / wing rules and `-WearForce` still see them. Move them out of this set (and set a batch) to ship them.
     /// 2026-12-02 (owner): the Star bangle and the Sport watch are worn on ONE arm, the Jelmiko's own LEFT arm (+x in body space, the viewer's right when he faces the camera = `armFrames` index 1); every other wrist piece (the Sky wristbands) stays a pair.
-    static let oneArm: Set<WearLook> = [.starBangle, .watchSport, .heartBracelet]
+    static let oneArm: Set<WearLook> = [.starBangle, .watchSport, .heartBracelet, .braceletLink, .watchDress]
     static let oneArmSide = 1
     static let pack2Pilot: Set<WearLook> = [.starBangle, .capBaker, .aviatorsGold, .watchSport, .clogsComfy, .headphonesStudio,
                                                  .retroRound, .shieldShades, .catPastel, .pixelShades, .heartGloss, .heartBoppers, .heartBracelet,
                                                  .bucketNavy, .snapbackDc, .porkpieCamel, .beanieChunky, .boaterStraw, .bowlerHat, .laurelGold, .beanieEarflap, .mdCap, .vaCap, .bootsFuzzy, .bucketCamo, .skiGoggles, .nerdGlasses]
     /// 2026-12-06 clothing round 3 (packs3-shades-r1): pieces authored FOR a premium pack (Shades: browline, slim oval, sunset rimless). Same treatment as `pack2Pilot`: never sold in the coin Shop,
     /// granted only through the pack entitlement (`PackAccess`). Later packs of the round append their new pieces here.
-    static let pack3: Set<WearLook> = [.browlineShades, .ovalSlim, .rimlessSunset]
+    static let pack3: Set<WearLook> = [.browlineShades, .ovalSlim, .rimlessSunset, .beanieStarsBars, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold, .braceletLink, .tiaraStar, .shadesStarstud, .bowtieSatin, .bowtieDots, .fedoraGrey, .tophatSilk, .watchDress, .wristWarmers, .earmuffsFluffy, .beretHeart, .beanieHeart, .headbandKnit, .sneakerCity, .sneakerGold, .sneakerHeart]
     /// 2026-11-16 (the owner: "remove the puffer vest and cardigan"): the Puffer vest and Cable cardigan leave too, with a refund per copy (StoreBook+RetiredBodies.swift) before the silent unequip. Their art stays (the Pip variants and the fit tests read it).
     /// 2026-11-22 (the owner: "Remove the tutu it looks stupid"): the Ballet tutu leaves too, refunded per copy (StoreBook+RetiredTutu.swift, no flag). Mesh and Pip variant stay in the bundle, unused.
     /// SHIP 2026-11-06: removed from the game (not sold, not in the Bag / Wear picker, not carried by a saved outfit). The enum case, row and art stay so old saves decode; StoreBook.dropRetiredLooks unequips and unowns it silently on load.
@@ -143,7 +143,7 @@ nonisolated enum WearRules {
 
     /// Before captures / tests only: true draws the old bow tie with the thin band round the body.
     nonisolated(unsafe) static var bowKeepsBand = ProcessInfo.processInfo.environment["WEAR_BOWTIE_BAND"] == "on"
-    static func isBowtie(_ l: WearLook) -> Bool { l == .bowtiePink || l == .bowtieSky }
+    static func isBowtie(_ l: WearLook) -> Bool { l == .bowtiePink || l == .bowtieSky || l == .bowtieSatin || l == .bowtieDots }
     /// Parts of the art that are not drawn at all: the bow tie's band.
     static func drops(_ l: WearLook, part: String) -> Bool { (isBowtie(l) && !bowKeepsBand && part == "band") || (l == .diamondJ && droppedGem(part)) }
 
@@ -211,7 +211,7 @@ nonisolated enum WearRules {
             if part.hasPrefix("tail") { return PartRule(w0: 1, w1: 0.3, h0: 0, h1: 1) }
             return part == "knot" ? rigid : surface
         case .diamondJ: return part == "jbody" || part == "jbar" || part == "bail" ? PartRule(w0: 1, w1: 1, h0: 0.5, h1: 0.5) : surface
-        case .bowtiePink, .bowtieSky:
+        case .bowtiePink, .bowtieSky, .bowtieSatin, .bowtieDots:
             // 2026-11-06: a bow tie is ONLY the bow, sitting on the chest: every remaining part rides the skin (no band round the body). `bowKeepsBand` (before captures only) restores the old band + rigid bow.
             return bowKeepsBand ? (part == "band" ? surface : rigid) : surface
         case .chainGold: return part == "coin" || part == "coinring" || part == "star" || part == "bail" ? PartRule(w0: 1, w1: 1, h0: 0.5, h1: 0.5) : surface
@@ -235,7 +235,7 @@ nonisolated enum WearRules {
         switch l {
         case .bandanaCoral, .bandanaMint, .bandanaSun, .bibHoney, .bibMint, .scarfPlum, .bibPink, .bibSky, .sashPink, .sashSky, .heroPatch, .sweatband, .scarfCosy, .scarfSky, .medalGold,
              .whistleCoach, .pearls, .tutuPink, .capeHero, .backpackSky, .monocleGold, .gogglesAviator, .lei, .hoodie, .raincoat,
-             .vestPuffer, .cardiganCable, .bagCrossbody, .scarfSilk, .chainGold, .diamondJ, .bowtiePink, .bowtieSky: return true
+             .vestPuffer, .cardiganCable, .bagCrossbody, .scarfSilk, .chainGold, .diamondJ, .bowtiePink, .bowtieSky, .bowtieSatin, .bowtieDots: return true
         default: return false
         }
     }

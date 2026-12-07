@@ -1,0 +1,99 @@
+{
+ "id": "tiara_star",
+ "tris": 1524,
+ "verts": 1300,
+ "parts": [
+  {
+   "name": "band",
+   "tris": 480,
+   "verts": 246
+  },
+  {
+   "name": "star0",
+   "tris": 344,
+   "verts": 304
+  },
+  {
+   "name": "star0i",
+   "tris": 116,
+   "verts": 130
+  },
+  {
+   "name": "star0g",
+   "tris": 24,
+   "verts": 20
+  },
+  {
+   "name": "star1",
+   "tris": 116,
+   "verts": 130
+  },
+  {
+   "name": "star1g",
+   "tris": 24,
+   "verts": 20
+  },
+  {
+   "name": "star2",
+   "tris": 116,
+   "verts": 130
+  },
+  {
+   "name": "star2g",
+   "tris": 24,
+   "verts": 20
+  },
+  {
+   "name": "star3",
+   "tris": 116,
+   "verts": 130
+  },
+  {
+   "name": "star3g",
+   "tris": 24,
+   "verts": 20
+  },
+  {
+   "name": "star4",
+   "tris": 116,
+   "verts": 130
+  },
+  {
+   "name": "star4g",
+   "tris": 24,
+   "verts": 20
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  1.3458,
+  0.0
+ ],
+ "bounds_local_min": [
+  -0.5305,
+  -0.3201,
+  -0.4663
+ ],
+ "bounds_local_max": [
+  0.5305,
+  -0.0425,
+  0.4423
+ ],
+ "size": [
+  1.061,
+  0.2776,
+  0.9086
+ ],
+ "anchor": "head_top",
+ "slot": "head",
+ "tags": [
+  "sparkly",
+  "cool"
+ ],
+ "price": 0,
+ "title": "Star tiara",
+ "batch": 6,
+ "fit_shift": 0,
+ "desc": "Polished gold tiara: a flat band that grips the upper forehead and runs back along both sides of the head (one closed circlet, slimmer round the back), rising at the front to one large five-point star with two smaller stars each side, small rose and ice-blue gems set in the stars. Stars wrap the curve of the head and lean back with it; nothing floats. Band y about 1.09 at the front down to 1.02 at the sides, above the brows; star tips reach about y 1.30.",
+ "colourway": "tiara_star"
+}
