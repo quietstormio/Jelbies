@@ -94,4 +94,28 @@ final class CrashGuardTests: XCTestCase {
         }
     }
 
+    // MARK: 2. the title backdrop with a zero / tiny size
+
+    private func renderBackdrop(_ s: CGSize) -> Data? {
+        let r = ImageRenderer(content: TitleBackdrop(still: true, size: s, landscape: s.width > s.height).frame(width: s.width, height: s.height))
+        r.scale = 1
+        return r.uiImage?.pngData()
+    }
+    /// Writes the five real-size pictures twice (run1 / run2) so a before / after comparison can first prove the render is repeatable.
+    func testBackdropPicturesAtRealSizes() throws {
+        let dir = Self.pngDir + "/" + (ProcessInfo.processInfo.environment["BACKDROP_TAG"] ?? "current")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        for run in 1...2 {
+            for s in [CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 375, height: 667), CGSize(width: 1024, height: 1366), CGSize(width: 1366, height: 1024)] {
+                let d = try XCTUnwrap(renderBackdrop(s), "no picture for \(s)")
+                try d.write(to: URL(fileURLWithPath: "\(dir)/run\(run)_\(Int(s.width))x\(Int(s.height)).png"))
+            }
+        }
+    }
+    func testBackdropZeroSizeDoesNotTrap() {
+        for s in [CGSize.zero, CGSize(width: 1366, height: 0), CGSize(width: 0, height: 800), CGSize(width: 1, height: 1)] {
+            _ = renderBackdrop(s)
+        }
+    }
+
 }

@@ -299,14 +299,14 @@ struct TitleBackdrop: View {
         let w: Double, h: Double, opacity: Double
         static let period = 72.0
         var body: some View {
-            let ps = min(w, h) / 440
+            let ps = max(min(w, h), 100) / 440                 // never below a 100 pt short side: a zero / tiny layout pass cannot divide by ~0 (every real screen is far above)
             let m = 2 * Self.period * ps                       // margin >= the longest slide (one period along the diagonal)
             Canvas { ctx, sz in
                 var pc = ctx
                 pc.translateBy(x: sz.width / 2, y: sz.height / 2)
                 pc.rotate(by: .degrees(-10))
                 pc.scaleBy(x: ps, y: ps)
-                let R = Int((hypot(sz.width, sz.height) / ps / Self.period).rounded(.up)) / 2 + 2
+                let R = min(Int((hypot(sz.width, sz.height) / ps / Self.period).rounded(.up)) / 2 + 2, 40)          // real screens give about 10 to 12
                 let tilePath = JelbieArt.tile
                 let color = Color.white.opacity(opacity)
                 for i in -R...R { for j in -R...R {
@@ -318,7 +318,7 @@ struct TitleBackdrop: View {
         }
         /// Where the layer sits at this phase: the tile-space slide (-phase*72, -phase*72) scaled, then turned by the pattern's -10 degrees.
         static func slide(phase: Double, w: Double, h: Double) -> CGSize {
-            let ps = min(w, h) / 440
+            let ps = max(min(w, h), 100) / 440
             let d = -phase * period * ps
             let a = -10.0 * Double.pi / 180
             return CGSize(width: d * cos(a) - d * sin(a), height: d * sin(a) + d * cos(a))
