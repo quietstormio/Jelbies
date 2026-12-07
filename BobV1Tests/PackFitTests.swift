@@ -1,6 +1,6 @@
 //
 //  PackFitTests.swift
-//  pack-fit-r1: pins how the nine premium-pack pieces sit (Capital: snapbackDc, mdCap, vaCap, nerdGlasses, watchSport; Heart: heartGloss, catPastel, heartBoppers, heartBracelet).
+//  pack-fit-r1: pins how the nine premium-pack pieces sit (DMV: snapbackDc, mdCap, vaCap, nerdGlasses, watchSport; Heart: heartGloss, catPastel, heartBoppers, heartBracelet).
 //  The first group measures the authored art in REST space (what the owner sees from every side once the Jelmiko can be turned): the caps' rims above the brow line with the brim
 //  and the logo to the FRONT, the glasses framing each eye and clear of the caps, the boppers planted on a headband that rests on the head and symmetric.
 //  The second group ticks the real wardrobe on every species (0..<knownCount: the species extras ticked too) at rest and measures the WORLD mesh: cap rim above the drawn brow line,

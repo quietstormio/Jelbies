@@ -38,7 +38,7 @@ nonisolated enum Packs {
 
     /// The pilot packs, the featured one first. Pieces are pack-2 pilots only.
     static let all: [Pack] = [
-        Pack(slug: "capital", title: "Capital Pack", line: "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.",
+        Pack(slug: "capital", title: "DMV Pack", line: "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.",
              clothing: [.snapbackDc, .mdCap, .vaCap, .watchSport, .beanieStarsBars, .sneakerCity, .braceletLink], tricks: [.moonwalk, .headstand]),
         Pack(slug: "hearts", title: "Heart Pack", line: "Heart shades, hats, sneakers and a charm for your Jelmiko.",
              clothing: [.heartGloss, .heartBoppers, .heartBracelet, .catPastel, .beretHeart, .beanieHeart, .sneakerHeart], tricks: [.bow, .dizzySpin]),

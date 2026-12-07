@@ -309,7 +309,7 @@ final class PackFitCaptureTests: XCTestCase {
         }
         let st = makeStage(3, capital)
         let tiles = try views().map { v in label(try draw(st, v, size: T), "\(JellyRoster.baseNames[3]) \(v.label)") }
-        try write(sheet(tiles, cols: 3, header: "Capital pack on \(JellyRoster.baseNames[3]) (\(tag))"), "\(d)/combo-taro-\(tag).png")
+        try write(sheet(tiles, cols: 3, header: "DMV pack on \(JellyRoster.baseNames[3]) (\(tag))"), "\(d)/combo-taro-\(tag).png")
         let hearts: Outfit = [.head: .heartBoppers, .face: .heartGloss, .hands: .heartBracelet]
         let sh = makeStage(0, hearts)
         var vs = views()
