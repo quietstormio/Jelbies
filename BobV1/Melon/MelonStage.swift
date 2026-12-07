@@ -1349,7 +1349,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         // refreshes them on demand (`refreshOutlines`), so a roster of three no longer pays for them every frame.
         if game, model.care.select.isSelecting {
             // every Jelly's outline comes from his own skinned vertices
-            model.care.select.publish(viewProj: cam.viewProj, size: pts, points: { screenPoints(of: $0, pts, cam.viewProj) })
+            model.care.select.publish(viewProj: cam.viewProj, size: pts, skins: { skinStream(of: $0) })
         }
         if game, let h = model.care.select.highlighted, h < actors.count, !model.paused, !model.care.focus.isActive, !model.care.bath.active, !model.care.tripActive, !model.care.arranging {
             model.care.select.publishRing(id: h, floor: actors[h].floor, viewProj: cam.viewProj, size: pts)          // the persistent pick's floor ring
@@ -1421,6 +1421,9 @@ final class MelonController: NSObject, MTKViewDelegate {
 
         if !firstFrameDone {
             firstFrameDone = true
+            #if SNAPSHOT_XCHECK
+            snapshotXCheckStart()
+            #endif
             if m.status == .starting { m.status = paused ? .paused : .live }
         }
 
@@ -1654,30 +1657,41 @@ final class MelonController: NSObject, MTKViewDelegate {
         let tC = CACurrentMediaTime()
         cmd.waitUntilCompleted()
         if look != nil { WearPreviewLog.write("phases setup=\(Int((tB - tA) * 1000)) encode=\(Int((tC - tB) * 1000)) gpuwait=\(Int((CACurrentMediaTime() - tC) * 1000))") }
-        var px = [UInt8](repeating: 0, count: W * H * 4)
-        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0) }
+        // only the centred square is read back (and kept): a crop of a full frame would keep the whole frame alive behind the picture
+        guard let (part, px) = Self.centredSquare(of: tex, width: W, height: H, premultiplied: hp != nil) else { return nil }
         let side = min(W, H)
-        let cs = CGColorSpaceCreateDeviceRGB()
-        let alpha = hp != nil ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
-        // (the CGContext must not outlive the buffer: make the image inside the closure)
-        guard let full = px.withUnsafeMutableBytes({ p -> CGImage? in
-                  CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: cs,
-                            bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }),
-              let part = full.cropping(to: CGRect(x: (W - side) / 2, y: (H - side) / 2, width: side, height: side)) else { return nil }
         let img = UIImage(cgImage: part)
         if hp?.pose != nil {          // the action shot: where his lowest drawn pixel is (fraction of the picture's height), so the podium can be put exactly under his feet
-            let x0 = (W - side) / 2, y0 = (H - side) / 2
             var low = 0
             px.withUnsafeBytes { p in
-                for y in stride(from: y0 + side - 1, through: y0, by: -1) {
+                for y in stride(from: side - 1, through: 0, by: -1) {
                     var hit = false
-                    for x in stride(from: x0, to: x0 + side, by: 2) where p[(y * W + x) * 4 + 3] > 40 { hit = true; break }
-                    if hit { low = y - y0; break }
+                    for x in stride(from: 0, to: side, by: 2) where p[(y * side + x) * 4 + 3] > 40 { hit = true; break }
+                    if hit { low = y; break }
                 }
             }
             img.feetFraction = CGFloat(low + 1) / CGFloat(side)
         }
+        #if SNAPSHOT_XCHECK
+        SnapshotXCheck.check(tex: tex, W: W, H: H, premultiplied: hp != nil, kind: hp == nil ? (look == nil ? "portrait" : "tryon") : (hp?.pose == nil ? "head" : "action\(hp?.pose ?? 0)"), who: id, new: img, newPx: px)
+        #endif
         return img
+    }
+
+    /// The centred side x side square of a bgra8 texture (side = the shorter edge) as a picture, with its own side x side bytes (rows of `side * 4`).
+    /// The same pixels as reading the whole frame and cropping the picture to that square, without keeping the frame.
+    static func centredSquare(of tex: MTLTexture, width W: Int, height H: Int, premultiplied: Bool) -> (CGImage, [UInt8])? {
+        let side = min(W, H)
+        let x0 = (W - side) / 2, y0 = (H - side) / 2
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: side * 4, from: MTLRegionMake2D(x0, y0, side, side), mipmapLevel: 0) }
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let alpha = premultiplied ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
+        // (the CGContext must not outlive the buffer: make the image inside the closure)
+        guard let img = px.withUnsafeMutableBytes({ p -> CGImage? in
+            CGContext(data: p.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: cs,
+                      bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }) else { return nil }
+        return (img, px)
     }
 
     private static func thermalName(_ t: ProcessInfo.ThermalState) -> String {
@@ -1737,7 +1751,7 @@ final class MelonController: NSObject, MTKViewDelegate {
     private func refreshOutlines() {
         guard game, haveCam, actors.count > 1, let stage = stageView else { return }
         let pts = stage.bounds.size, vp = lastCam.viewProj
-        model.care.select.publish(viewProj: vp, size: pts, points: { screenPoints(of: $0, pts, vp) })
+        model.care.select.publish(viewProj: vp, size: pts, skins: { skinStream(of: $0) })
     }
 
     /// A tap on the floor (not on a Blob) cancels a pending selection.
@@ -1778,6 +1792,12 @@ final class MelonController: NSObject, MTKViewDelegate {
         guard t > 0 else { return false }
         let q = ray.o + ray.d * t
         return DayWindow.contains(x: q.x, y: q.y)
+    }
+
+    /// A real Jelly's skinned vertex stream and its vertex count, for the outline (nil: no renderer / no such Jelly, which gives the empty outline).
+    private func skinStream(of id: Int) -> (UnsafePointer<Float>, Int)? {
+        guard let renderer, id < actors.count else { return nil }
+        return (renderer.skinPointer(body: id), renderMesh.vertexCount)
     }
 
     /// A real Jelly's render vertices projected to screen points (for his outline and for hit tests).
@@ -2557,3 +2577,96 @@ final class MelonController: NSObject, MTKViewDelegate {
     }
     #endif
 }
+
+#if SNAPSHOT_XCHECK
+// MARK: snapshot cross-check (test builds only: compiled in only with -DSNAPSHOT_XCHECK, which the store build never sets)
+// `-SnapshotXCheck <path>` in the real app (simulator / dev args): once the stage has drawn, every picture kind is asked for from the running stage, in the drawn size
+// and in the turned size (landscape), for every Jelmiko of the roster. Each time the OLD read-back-and-crop is run on the SAME rendered texture and compared with the
+// new centred-square picture, byte for byte (both drawn into fresh contexts), and the feet fraction of the action shot too. A report goes to <path>; new pictures to <path>.d.
+@MainActor
+enum SnapshotXCheck {
+    static var lines: [String] = []
+    static var mismatches = 0, checks = 0
+    static var dumpDir: String?
+
+    static func bytes(of img: CGImage) -> [UInt8] {
+        let w = img.width, h = img.height
+        var out = [UInt8](repeating: 0, count: w * h * 4)
+        out.withUnsafeMutableBytes { p in
+            let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+            c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return out
+    }
+
+    static func check(tex: MTLTexture, W: Int, H: Int, premultiplied: Bool, kind: String, who: Int, new: UIImage, newPx: [UInt8]) {
+        // the old code, as it was: the whole frame, a W x H picture, cropped to the centred square
+        var px = [UInt8](repeating: 0, count: W * H * 4)
+        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0) }
+        let side = min(W, H)
+        let alpha = premultiplied ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
+        guard let full = px.withUnsafeMutableBytes({ p -> CGImage? in
+                  CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }),
+              let old = full.cropping(to: CGRect(x: (W - side) / 2, y: (H - side) / 2, width: side, height: side)), let nw = new.cgImage else {
+            lines.append("NOIMAGE \(kind) who=\(who) \(W)x\(H)"); mismatches += 1; return
+        }
+        let x0 = (W - side) / 2, y0 = (H - side) / 2
+        let a = bytes(of: old), b = bytes(of: nw)
+        var differing = 0
+        if a.count == b.count { for i in 0..<a.count where a[i] != b[i] { differing += 1 } } else { differing = -1 }
+        var sqDiff = 0
+        for y in 0..<side { for x in 0..<side { for k in 0..<4 where newPx[(y * side + x) * 4 + k] != px[((y0 + y) * W + x0 + x) * 4 + k] { sqDiff += 1 } } }
+        var feetOld = -1.0
+        if kind.hasPrefix("action") {
+            var low = 0
+            px.withUnsafeBytes { p in
+                for y in stride(from: y0 + side - 1, through: y0, by: -1) {
+                    var hit = false
+                    for x in stride(from: x0, to: x0 + side, by: 2) where p[(y * W + x) * 4 + 3] > 40 { hit = true; break }
+                    if hit { low = y - y0; break }
+                }
+            }
+            feetOld = Double(CGFloat(low + 1) / CGFloat(side))
+        }
+        let feetNew = kind.hasPrefix("action") ? Double(new.feetFraction ?? -2) : -1
+        let same = differing == 0 && sqDiff == 0 && feetOld == feetNew && old.alphaInfo == nw.alphaInfo && old.width == nw.width && old.height == nw.height
+        // how much of the picture is drawn (a blank picture would prove nothing)
+        var lit = 0
+        for i in stride(from: 3, to: b.count, by: 4) where b[i] > 0 { lit += 1 }
+        checks += 1; if !same { mismatches += 1 }
+        let name = "\(kind)_who\(who)_\(W)x\(H)"
+        lines.append("\(same ? "IDENTICAL" : "DIFFERENT") \(name) side=\(side) bytesDiffering=\(differing) squareBytesDiffering=\(sqDiff) feetOld=\(feetOld) feetNew=\(feetNew) alphaPixels=\(lit)/\(side * side) oldBytes=\(W * H * 4) newBytes=\(side * side * 4)")
+        if let dir = dumpDir { try? new.pngData()?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+    }
+}
+
+extension MelonController {
+    fileprivate func snapshotXCheckStart() {
+        guard DevArgs.enabled, let path = UserDefaults.standard.string(forKey: "SnapshotXCheck") else { return }
+        SnapshotXCheck.dumpDir = path + ".d"
+        try? FileManager.default.createDirectory(atPath: path + ".d", withIntermediateDirectories: true)
+        Task { @MainActor in
+            for _ in 0..<150 where !(self.game && !self.actors.isEmpty && self.renderer?.room != nil) { try? await Task.sleep(nanoseconds: 100_000_000) }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)          // (the room settled)
+            let W0 = self.lastRW, H0 = self.lastRH
+            SnapshotXCheck.lines.append("STAGE \(W0)x\(H0) actors=\(self.actors.count) roster=\(self.actors.indices.map { JellyRoster.character($0) })")
+            // the drawn size is what a phone held upright gives; the turned size is what it gives held sideways
+            for (w, h) in [(W0, H0), (H0, W0)] {
+                self.lastRW = w; self.lastRH = h
+                for id in self.actors.indices {
+                    _ = self.fittingSnapshot(look: .crownGold, jelly: id)          // a try-on, a head piece
+                    _ = self.fittingSnapshot(look: .sneakerMint, jelly: id)        // a try-on, a shoe
+                    _ = self.fittingSnapshot(look: nil, jelly: id)                 // the plain portrait
+                    _ = self.headSnapshot(HeadPortraitKey(jelly: id, colour: nil, wear: nil, pose: nil))          // the lobby head picture
+                    for pose in 0...2 { _ = self.headSnapshot(HeadPortraitKey(jelly: id, colour: nil, wear: nil, pose: pose)) }          // the Studio's action shots
+                }
+            }
+            self.lastRW = W0; self.lastRH = H0
+            SnapshotXCheck.lines.append("DONE checks=\(SnapshotXCheck.checks) mismatches=\(SnapshotXCheck.mismatches)")
+            try? SnapshotXCheck.lines.joined(separator: "\n").appending("\n").write(toFile: path, atomically: true, encoding: .utf8)
+        }
+    }
+}
+#endif

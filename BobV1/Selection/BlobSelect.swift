@@ -157,6 +157,25 @@ final class BlobSelect {
         for b in blobs { outlines[b.id] = Silhouette.outline(of: points(b.id)) }
     }
 
+    /// One reusable point list per Blob slot for `publish(viewProj:size:skins:)` (each outline task owns exactly one).
+    @ObservationIgnored private var scratch: [Silhouette.Scratch] = []
+
+    /// Like `publish(viewProj:size:points:)`, but each Blob's outline is worked out on its own thread. `skins(id)` gives the Blob's skinned vertex stream
+    /// (6 floats per vertex) and its vertex count, or nil when there is none (an empty outline). The pointers are taken here on the main thread; this call
+    /// returns only after every outline is done, so nothing writes the streams while they are read. Same outlines, same order, as the one-at-a-time version.
+    func publish(viewProj vp: simd_float4x4, size: CGSize, skins: (Int) -> (UnsafePointer<Float>, Int)?) {
+        viewProj = vp; viewSize = size
+        guard count > 1 || isSelecting else { return }
+        publishedAt = CACurrentMediaTime()
+        let ids = blobs.map(\.id)
+        let n = ids.count
+        let streams = ids.map { skins($0) }
+        while scratch.count < n { scratch.append(Silhouette.Scratch()) }
+        let boxes = Array(scratch.prefix(n))
+        let results = Silhouette.concurrentOutlines(streams: streams, scratch: boxes, viewProj: vp, size: size)
+        for (i, id) in ids.enumerated() { outlines[id] = results[i] }
+    }
+
     /// The real Blob's floor spot (GameCare sets it each step).
     @ObservationIgnored var bodyFloor = SIMD3<Float>(0, 0, 1)
     /// When the stage last published the projected outlines (CACurrentMediaTime).
