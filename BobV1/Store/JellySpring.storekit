@@ -144,12 +144,12 @@
       "localizations": [
         {
           "description": "Five pieces of clothing and two tricks for your Jelmiko.",
-          "displayName": "Capital Pack",
+          "displayName": "DMV Pack",
           "locale": "en_US"
         }
       ],
       "productID": "io.mgsllc.BobV1.pack.capital",
-      "referenceName": "Capital Pack",
+      "referenceName": "DMV Pack",
       "type": "NonConsumable"
     },
     {
