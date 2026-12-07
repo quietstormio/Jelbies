@@ -290,6 +290,8 @@ final class WornSet {
     // MARK: frame
 
     private let headFitCache = HeadFit.Cache()
+    /// perf-a3-r1: how many vertices / indices the last frame's opaque mesh ended with, reserved once at the start of the next frame (capacity only; the per-piece reserves copied the whole mesh built so far, once per piece).
+    private var lastOpVertices = 0, lastOpIndices = 0
 
     /// Everything worn, in world space. `skin(id)` = the Jelly's CPU-skinned vertex stream (6 floats per vertex), nil = rigid only.
     func frame(theme: RoomTheme, hidden: Bool = false, time: Float, skin: (Int) -> UnsafePointer<Float>?) -> (opaque: RoomMesh, translucent: RoomMesh) {
@@ -297,6 +299,7 @@ final class WornSet {
         let tr = RoomMeshBuilder(); tr.material = .plain
         lastBounds = []
         guard !hidden else { return (op, tr.mesh) }
+        op.vertices.reserveCapacity(lastOpVertices); op.indices.reserveCapacity(lastOpIndices)
         for (id, s) in slots.enumerated() {
             let sk = skin(id)
             headFitCache.reset()          // (perf-wear-r1: every head / face piece of THIS body this tick shares one head fit)
@@ -332,6 +335,7 @@ final class WornSet {
             puffs.append(to: tr, sphere: puffSphere)
             splashes.append(to: tr, sphere: splashSphere)
         }
+        lastOpVertices = op.vertices.count; lastOpIndices = op.indices.count
         return (op, tr.mesh)
     }
 
@@ -347,7 +351,6 @@ final class WornSet {
         let Minv = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * R.transpose
         let wp = c.centroid + M * (p.pivot - c.restCentroid)
         let base = UInt32(m.vertices.count)
-        m.vertices.reserveCapacity(m.vertices.count + p.rest.count)
         let spinA = time * WearTuning.spin
         let cs = cosf(spinA), sn = sinf(spinA)
         let swing = s.swing
@@ -585,7 +588,6 @@ final class WornSet {
             if scale != 1 { q = wp + (q - wp) * scale }
             m.vertices.append(RoomVertex(pos: SIMD4(q, mats.isEmpty ? 0 : mats[i]), normal: SIMD4(R * n, p.ao[i]), color: SIMD4(p.col[i], 1)))
         }
-        m.indices.reserveCapacity(m.indices.count + p.idx.count)
         for i in p.idx { m.indices.append(i + base) }
         if !p.sparkleSites.isEmpty { emitGlints(p, into: &m, base: Int(base), slot: s, scale: scale, time: time) }
     }
@@ -595,7 +597,6 @@ final class WornSet {
     static func emitGlints(_ p: WearPrepared, into m: inout RoomMesh, base: Int, slot s: Slot, scale: Float, time: Float) {
         let speed = min(1, simd_length(s.lastVel) * 0.25)
         let rate = 0.65 + 1.9 * speed
-        m.vertices.reserveCapacity(m.vertices.count + 9 * 24)
         for (k, site) in p.sparkleSites.enumerated() {
             let h1 = Float((k &* 2654435761) & 1023) / 1023, h2 = Float((k &* 40503 &+ 7) & 255) / 255
             var u = time * rate * (0.65 + 0.7 * h2) + h1 * 7

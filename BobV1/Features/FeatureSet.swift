@@ -97,6 +97,8 @@ final class FeatureSet {
     }
     private(set) var slots: [Slot] = []
     private(set) var lastBounds: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []
+    /// perf-a3-r1: the vertex / index counts the last frame's mesh ended with (reserved once at the start of the next frame; capacity only).
+    private var lastVertices = 0, lastIndices = 0
     var body: WearBody?
     /// The fitting room / captures: the feature shows whatever the Jelly is doing.
     var ignoreHide = false
@@ -419,6 +421,7 @@ final class FeatureSet {
         lastBounds = []
         for i in slots.indices where slots[i].feature != .none { ContactField.clearFeature(id: i) }          // (re-filled below for the features drawn now)
         guard !hidden, let body else { return m }
+        m.vertices.reserveCapacity(lastVertices); m.indices.reserveCapacity(lastIndices)          // (perf-a3-r1: last frame's final counts, once, instead of one exact reserve per piece)
         for (id, s) in slots.enumerated() where s.scale > 0.001 && s.feature != .none && s.feature != .daisy && !(s.feature == .ears && TeddyEarsVariant.active.inBody) {
             var pl = FeatureMeshes.Placement()
             if s.feature == .daisy { pl.onHat = s.fit.onHat; pl.anchor = s.fit.anchor; pl.tilt = s.fit.tilt; pl.sink = s.fit.sink }
@@ -455,6 +458,7 @@ final class FeatureSet {
                 lastBounds.append((lo, hi))
             }
         }
+        lastVertices = m.vertices.count; lastIndices = m.indices.count
         return m
     }
 
@@ -522,7 +526,6 @@ final class FeatureSet {
         let M = R * simd_float3x3(diagonal: SIMD3(sxz, c.squash, sxz))
         let anchorW = c.world(p.anchor)
         let base = UInt32(m.vertices.count)
-        m.vertices.reserveCapacity(m.vertices.count + p.rest.count)
         var keep = [Bool](repeating: true, count: p.parts.count)
         let d = s.fit.onHat ? spec.daisyOnHat : spec.daisy
         let flowerC = p.parts.first { $0.group == 1 }?.pivot ?? .zero
@@ -584,7 +587,6 @@ final class FeatureSet {
                 m.vertices.append(RoomVertex(pos: SIMD4(q, 0), normal: SIMD4(n, p.ao[i]), color: SIMD4(p.col[i], 1)))
             }
         }
-        m.indices.reserveCapacity(m.indices.count + p.idx.count)
         var t = 0
         while t + 2 < p.idx.count {
             let i0 = p.idx[t]
