@@ -419,7 +419,8 @@ final class VoiceCoordinator {
             NSLog("[voice] level range min %.3f max %.3f over %d updates (off-main %d)", levelCount > 0 ? levelMin : -1, levelMax, levelCount, offMain)
         }
         let st = startTask
-        press?.markReleased()
+        let released = press
+        released?.markReleased()
         // The glow / pressed state end on THIS call: the transcript (analyzer finalise) can take a second, the UI never waits for it.
         let long = mode.endHold()
         liveWatch?.cancel(); micLive = false          // (after endHold: its close tick reads `micLive`)
@@ -435,7 +436,7 @@ final class VoiceCoordinator {
             Task { [weak self] in
                 await st?.value
                 guard let self else { return }
-                let text = await self.input.stop()
+                let text = await self.input.stop(press: released)
                 tr?.mark(.transcript)
                 self.stopping = false
                 let said = self.debugTranscript ?? text
@@ -453,7 +454,7 @@ final class VoiceCoordinator {
         lastTail = Task { [weak self] in
             await st?.value
             guard let self else { return }
-            let text = await self.input.stop()
+            let text = await self.input.stop(press: released)
             tr?.mark(.transcript)
             await prev?.value
             let said = self.debugTranscript ?? text

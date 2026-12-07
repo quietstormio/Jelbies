@@ -32,6 +32,8 @@ protocol SpeechInput: AnyObject {
     func start(contextualWords: [String], press: MicPress?) async throws
     /// Final transcript ("" if nothing). Keeps recording for a short post-roll first (the tail of the last word).
     func stop() async -> String
+    /// The same, with the press it ends: the post-roll counts from that press's release (see `MicPress.postRollLeft`).
+    func stop(press: MicPress?) async -> String
     /// Speculatively brings the mic up (first tap of a double-tap, mic-button touch-down) so the first word is not lost. Silent no-op if unavailable.
     func warmUp()
     /// Tears a speculative warm-up down if no `start` follows. Safe any time.
@@ -50,6 +52,7 @@ protocol SpeechInput: AnyObject {
 
 extension SpeechInput {
     func start(contextualWords: [String], press: MicPress?) async throws { try await start(contextualWords: contextualWords) }
+    func stop(press: MicPress?) async -> String { await stop() }
     func willStop() {}
     func cutPostRoll() {}
     func warmUp() {}
@@ -651,6 +654,9 @@ final class DictationSpeechInput: SpeechInput {
     }
 
     func stop() async -> String { await finish(postRoll: postRoll) }
+
+    /// The post-roll is what is left of it after the release (a slow `start` that ran past the release has used it up already).
+    func stop(press: MicPress?) async -> String { await finish(postRoll: press?.postRollLeft(postRoll) ?? postRoll) }
 
     func abort() async { _ = await finish(postRoll: 0) }
 
