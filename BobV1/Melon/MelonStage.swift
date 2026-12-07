@@ -1654,30 +1654,38 @@ final class MelonController: NSObject, MTKViewDelegate {
         let tC = CACurrentMediaTime()
         cmd.waitUntilCompleted()
         if look != nil { WearPreviewLog.write("phases setup=\(Int((tB - tA) * 1000)) encode=\(Int((tC - tB) * 1000)) gpuwait=\(Int((CACurrentMediaTime() - tC) * 1000))") }
-        var px = [UInt8](repeating: 0, count: W * H * 4)
-        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0) }
+        // only the centred square is read back (and kept): a crop of a full frame would keep the whole frame alive behind the picture
+        guard let (part, px) = Self.centredSquare(of: tex, width: W, height: H, premultiplied: hp != nil) else { return nil }
         let side = min(W, H)
-        let cs = CGColorSpaceCreateDeviceRGB()
-        let alpha = hp != nil ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
-        // (the CGContext must not outlive the buffer: make the image inside the closure)
-        guard let full = px.withUnsafeMutableBytes({ p -> CGImage? in
-                  CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: cs,
-                            bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }),
-              let part = full.cropping(to: CGRect(x: (W - side) / 2, y: (H - side) / 2, width: side, height: side)) else { return nil }
         let img = UIImage(cgImage: part)
         if hp?.pose != nil {          // the action shot: where his lowest drawn pixel is (fraction of the picture's height), so the podium can be put exactly under his feet
-            let x0 = (W - side) / 2, y0 = (H - side) / 2
             var low = 0
             px.withUnsafeBytes { p in
-                for y in stride(from: y0 + side - 1, through: y0, by: -1) {
+                for y in stride(from: side - 1, through: 0, by: -1) {
                     var hit = false
-                    for x in stride(from: x0, to: x0 + side, by: 2) where p[(y * W + x) * 4 + 3] > 40 { hit = true; break }
-                    if hit { low = y - y0; break }
+                    for x in stride(from: 0, to: side, by: 2) where p[(y * side + x) * 4 + 3] > 40 { hit = true; break }
+                    if hit { low = y; break }
                 }
             }
             img.feetFraction = CGFloat(low + 1) / CGFloat(side)
         }
         return img
+    }
+
+    /// The centred side x side square of a bgra8 texture (side = the shorter edge) as a picture, with its own side x side bytes (rows of `side * 4`).
+    /// The same pixels as reading the whole frame and cropping the picture to that square, without keeping the frame.
+    static func centredSquare(of tex: MTLTexture, width W: Int, height H: Int, premultiplied: Bool) -> (CGImage, [UInt8])? {
+        let side = min(W, H)
+        let x0 = (W - side) / 2, y0 = (H - side) / 2
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: side * 4, from: MTLRegionMake2D(x0, y0, side, side), mipmapLevel: 0) }
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let alpha = premultiplied ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
+        // (the CGContext must not outlive the buffer: make the image inside the closure)
+        guard let img = px.withUnsafeMutableBytes({ p -> CGImage? in
+            CGContext(data: p.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: cs,
+                      bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }) else { return nil }
+        return (img, px)
     }
 
     private static func thermalName(_ t: ProcessInfo.ThermalState) -> String {
