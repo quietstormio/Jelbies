@@ -17,6 +17,8 @@ The .bin layout is the decor / wear one (DecorMeshes.load): u32 vertexCount, u32
 import json, struct, sys, os
 
 FEATURES = ["pip_c_final", "moss_a_final", "moss_a_final_onhat", "lav_a_final"]
+# Converted (its row stays in feature_compat.json's meshes table) but its .bin is not written: nothing loads it, Pip's spikes are built in code (PipSpikes).
+NO_BIN = {"pip_c_final"}
 VARIANTS = ["beanie_honey_nopom", "beanie_pink_nopom", "cap_team_pink_nobutton", "cap_team_sky_nobutton", "party_hat_nopom", "party_hat_short"]
 TOP = 1.3458                     # the crown of the egg: head_top anchor y (BobForm.top)
 DYS = [-0.2, -0.16, -0.12, -0.08, -0.04, 0.0, 0.04, 0.08, 0.12, 0.16]
@@ -66,7 +68,7 @@ def main():
     meshes = {}
     for i in FEATURES:
         data, nv, nt, names = convert(os.path.join(exp, i + ".obj"))
-        open(os.path.join(res, "feature_%s.bin" % i), "wb").write(data)
+        if i not in NO_BIN: open(os.path.join(res, "feature_%s.bin" % i), "wb").write(data)
         meshes[i] = dict(vertices=nv, triangles=nt, parts=names)
         print("feature", i, nv, "verts", nt, "tris", len(names), "parts")
     variants = {}
