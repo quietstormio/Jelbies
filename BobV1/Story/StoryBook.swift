@@ -95,9 +95,11 @@ final class StoryBook {
         return s
     }
     func persist() {
-        let m = memory.snapshot()
-        saved.used = m.used; saved.counter = m.counter; saved.hidden = hidden.all
-        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.defaultsKey) }
+        PerfMeter.span("save.storybook") {
+            let m = memory.snapshot()
+            saved.used = m.used; saved.counter = m.counter; saved.hidden = hidden.all
+            if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.defaultsKey) }
+        }
     }
 
     // MARK: news

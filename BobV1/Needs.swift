@@ -165,9 +165,11 @@ final class BlobNeeds {
 
     func save() {
         guard persists else { return }
-        let stamp = awaySince ?? now()                    // never advance the stamp past unapplied away time
-        let asleep = awaySince != nil ? awayAsleep : asleepNow          // while away the flag frozen at leave; in the room the live one (a crash / kill in the room)
-        defaults.set(["levels": raw.map { Double($0) }, "time": stamp.timeIntervalSince1970, "asleep": asleep] as [String: Any], forKey: key)
+        PerfMeter.span("save.needs") {
+            let stamp = awaySince ?? now()                    // never advance the stamp past unapplied away time
+            let asleep = awaySince != nil ? awayAsleep : asleepNow          // while away the flag frozen at leave; in the room the live one (a crash / kill in the room)
+            defaults.set(["levels": raw.map { Double($0) }, "time": stamp.timeIntervalSince1970, "asleep": asleep] as [String: Any], forKey: key)
+        }
     }
 
     /// The app left the foreground: stamp the time (it is what the next return or cold launch measures from) and save.

@@ -27,10 +27,14 @@ nonisolated struct PerfContext {
     var renderScale = 0.0
     var tier = ""
     var ctx = ""            // Renderer.takePerfContext(): cache action / camera moving / focus GPU split, taken once per window
+    var note = ""           // which overlay is up (paused / select / tray / PerfOverlay), read once per window
+    var drawable = ""       // drawable pixel size "WxH", read once per window
 }
 
 nonisolated final class PerfMeter: @unchecked Sendable {
     nonisolated(unsafe) static var on = false
+    /// True when the meter was switched on only by the measuring phone build (DevMeasure), not by `-PerfLog 1` / a saved flag.
+    nonisolated(unsafe) static var measuring = false
     nonisolated(unsafe) static let shared = PerfMeter()
     /// Set by the stage; called only when a line is written.
     nonisolated(unsafe) static var context: (() -> PerfContext)?
@@ -59,6 +63,14 @@ nonisolated final class PerfMeter: @unchecked Sendable {
     private var tGpuSum = 0.0, tGpuN = 0
     private var hist = [Int](repeating: 0, count: 401)     // 0.25 ms bins to 100 ms
     private var observing = false
+    // main-thread stall attribution (main thread only): run-loop passes busy >= stallMs that did not contain a frame draw, and named spans
+    static let stallMs = 8.0
+    private var passStart: UInt64 = 0
+    private var passDraw = false
+    private var passSpans: [String: Double] = [:]
+    private var spanStats: [String: (calls: Int, total: Double, max: Double)] = [:]
+    private var stallN = 0, stallTotal = 0.0, stallMax = 0.0, stallTop = ""
+    private var runLoopObserver: CFRunLoopObserver?
 
     deinit { interval.deallocate(); cpu.deallocate(); stages.deallocate(); gpu.deallocate() }
 
@@ -66,11 +78,42 @@ nonisolated final class PerfMeter: @unchecked Sendable {
 
     /// Call once at launch. `-PerfLog 1` / `-PerfLog 0` arrive through the argument domain; the value is persisted so a later plain launch keeps logging.
     /// Only honoured where dev arguments are on (a saved flag does nothing in the store build; the saved value is left alone there).
-    static func configure(defaults: UserDefaults = .standard, devArgs: Bool = DevArgs.enabled) {
+    /// `measure` = the measuring phone build's switch (DevMeasure.enabled): on in a Release device dev build whatever the saved flag says, unless this launch passed `-PerfLog 0`.
+    static func configure(defaults: UserDefaults = .standard, devArgs: Bool = DevArgs.enabled, measure: Bool = DevMeasure.enabled) {
         guard devArgs else { on = false; return }
         let v = defaults.object(forKey: "PerfLog") != nil && defaults.bool(forKey: "PerfLog")
         defaults.set(v, forKey: "PerfLog")
-        if v { shared.enable() } else { on = false }
+        if v { shared.enable() }
+        else if measure {
+            measuring = true
+            shared.rotateIfNeeded()
+            shared.writeBuildLine()
+            shared.enable()
+        } else { on = false }
+    }
+
+    static let maxLogBytes: UInt64 = 24 * 1024 * 1024
+
+    /// Over 24 MB at enable time: the file becomes perf_log.old.jsonl (replacing an earlier one) and a new file starts. Once at launch.
+    @discardableResult
+    func rotateIfNeeded(maxBytes: UInt64 = PerfMeter.maxLogBytes) -> Bool {
+        let fm = FileManager.default
+        guard let size = (try? fm.attributesOfItem(atPath: logURL.path))?[.size] as? UInt64, size > maxBytes else { return false }
+        let old = logURL.deletingLastPathComponent().appendingPathComponent("perf_log.old.jsonl")
+        try? fm.removeItem(at: old)
+        return (try? fm.moveItem(at: logURL, to: old)) != nil
+    }
+
+    /// {"type":"build",...}: where this build's data starts. The app does not know its git commit, so `commit` is the bundle version (build).
+    @discardableResult
+    func writeBuildLine(now: Date = Date()) -> [String: Any] {
+        var sys = utsname(); uname(&sys)
+        let machine = withUnsafeBytes(of: &sys.machine) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+        let info = Bundle.main.infoDictionary
+        let ver = [info?["CFBundleShortVersionString"] as? String, info?["CFBundleVersion"] as? String].compactMap { $0 }.joined(separator: " ")
+        let line: [String: Any] = ["type": "build", "commit": ver.isEmpty ? "unknown" : ver, "t": Int(now.timeIntervalSince1970), "device": machine]
+        append(line)
+        return line
     }
 
     func enable() {
@@ -84,12 +127,81 @@ nonisolated final class PerfMeter: @unchecked Sendable {
             else if Double(now &- self.windowStart) * PerfMeter.tb >= self.windowSeconds * 1000 + 500 { self.flush(at: now, idleLine: true) }
         }
         RunLoop.main.add(timer, forMode: .common)
+        installRunLoopObserver()
         #if canImport(UIKit)
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, PerfMeter.on else { return }
             self.flush(); self.writeSummary()
         }
         #endif
+    }
+
+    // MARK: main-thread stall attribution
+
+    /// Run-loop callbacks (wake-up, before sources, going to sleep) cut the main thread's time into segments; the busy time is the span between two cuts, and the draw cuts it too (see endFrame).
+    private func installRunLoopObserver() {
+        guard runLoopObserver == nil else { return }
+        let acts = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeSources.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        // order CFIndex.max: runs after Core Animation's own beforeWaiting observer (the layout / commit work of SwiftUI and UIKit), so that time counts as busy
+        let o = CFRunLoopObserverCreateWithHandler(nil, acts, true, CFIndex.max) { [weak self] _, activity in
+            guard let self, PerfMeter.on else { return }
+            let now = mach_absolute_time()
+            // Every callback closes the open segment and starts the next: wake -> beforeSources (where the draw happens), beforeSources -> beforeSources, last beforeSources -> beforeWaiting
+            // (the SwiftUI / Core Animation commit), so the commit is never swallowed by the segment that held the draw.
+            if self.passStart != 0 { self.recordPass(busyMs: Double(now &- self.passStart) * PerfMeter.tb, hadDraw: self.passDraw, spans: self.passSpans) }
+            if !self.passSpans.isEmpty { self.passSpans.removeAll(keepingCapacity: true) }
+            self.passDraw = false
+            self.passStart = activity == .beforeWaiting ? 0 : now
+        }
+        runLoopObserver = o
+        CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes)
+    }
+
+    /// One finished run-loop pass. Counted only when it was busy for `stallMs` or more and had no frame draw in it.
+    /// The longest such pass in a window is named after the span that took at least 30 % of it, else "unattributed".
+    func recordPass(busyMs: Double, hadDraw: Bool, spans: [String: Double]) {
+        guard !hadDraw, busyMs >= PerfMeter.stallMs else { return }
+        stallN += 1; stallTotal += busyMs
+        if busyMs > stallMax {
+            stallMax = busyMs
+            if let top = spans.max(by: { $0.value < $1.value }), top.value >= busyMs * 0.3 { stallTop = top.key } else { stallTop = "unattributed" }
+        }
+    }
+
+    /// Wraps a main-thread entry point that runs outside the frame draw. Off: one Bool test, then a plain call.
+    @discardableResult @inline(__always) static func span<T>(_ name: String, _ body: () throws -> T) rethrows -> T {
+        guard on else { return try body() }
+        let t0 = mach_absolute_time()
+        defer { shared.addSpan(name, Double(mach_absolute_time() &- t0) * tb) }
+        return try body()
+    }
+
+    func addSpan(_ name: String, _ ms: Double) {
+        guard pthread_main_np() != 0 else { return }          // the counters belong to the main thread
+        recordSpan(name, ms)
+    }
+    func recordSpan(_ name: String, _ ms: Double) {
+        var e = spanStats[name] ?? (0, 0, 0)
+        e.calls += 1; e.total += ms; e.max = Swift.max(e.max, ms)
+        spanStats[name] = e
+        passSpans[name, default: 0] += ms
+    }
+
+    private func addStallFields(_ line: inout [String: Any]) {
+        line["main_stall"] = ["passes": stallN, "total_ms": PerfMeter.r(stallTotal), "longest_ms": PerfMeter.r(stallMax), "longest_span": stallN == 0 ? "" : stallTop] as [String: Any]
+        var sp: [String: Any] = [:]
+        for (k, v) in spanStats { sp[k] = ["calls": v.calls, "total_ms": PerfMeter.r(v.total), "max_ms": PerfMeter.r(v.max)] as [String: Any] }
+        line["spans"] = sp
+    }
+
+    /// Late-frame counts against the rate the game is drawing at now (`fps` = the governor's preferred rate; 0 = unknown, 60 assumed):
+    /// late_1 >= 1.5x the target interval, late_2 >= 2.5x, hitch_100 >= 100 ms (or 2.5x the target when that is longer, so a deliberate 5 Hz draw is not a hitch).
+    static func lateCounts(_ iv: [Double], fps: Int) -> (late1: Int, late2: Int, hitch100: Int) {
+        let target = 1000.0 / Double(fps > 0 ? fps : 60)
+        let hitch = Swift.max(100, 2.5 * target)
+        var a = 0, b = 0, c = 0
+        for x in iv { if x >= 1.5 * target { a += 1 }; if x >= 2.5 * target { b += 1 }; if x >= hitch { c += 1 } }
+        return (a, b, c)
     }
 
     // MARK: probes (all no-ops when off)
@@ -104,13 +216,18 @@ nonisolated final class PerfMeter: @unchecked Sendable {
     @inline(__always) static func gpuDone(ms: Double) { if on { shared.addGPU(ms) } }
 
     func beginFrame(_ t: UInt64) {
+        passDraw = true
         frameStart = t
         for i in 0..<PerfMeter.nStages { cur[i] = 0 }
         if windowStart == 0 { windowStart = t }
     }
 
     func endFrame(_ t: UInt64) {
-        defer { lastBegin = frameStart }
+        defer {
+            lastBegin = frameStart
+            // the draw is over: what the pass does after it (layout / commit / other work) is a new, non-draw segment
+            if passStart != 0 { passStart = t; passDraw = false; if !passSpans.isEmpty { passSpans.removeAll(keepingCapacity: true) } }
+        }
         let cpuMs = Double(t &- frameStart) * PerfMeter.tb
         var iv = lastBegin == 0 ? 0 : Double(frameStart &- lastBegin) * PerfMeter.tb
         if iv > 1000 { iv = 0; windowStart = frameStart }          // a pause / backgrounding gap is not a frame interval
@@ -156,17 +273,18 @@ nonisolated final class PerfMeter: @unchecked Sendable {
         switch ProcessInfo.processInfo.thermalState { case .nominal: th = "nominal"; case .fair: th = "fair"; case .serious: th = "serious"; case .critical: th = "critical"; @unknown default: th = "unknown" }
         return ["t": ISO8601DateFormatter().string(from: Date()), "scene": c.scene, "jelbies": c.jelbies, "device": model, "ios": ProcessInfo.processInfo.operatingSystemVersionString,
                 "thermal": th, "low_power": ProcessInfo.processInfo.isLowPowerModeEnabled, "preferred_fps": c.preferredFPS, "max_fps": c.maxFPS,
-                "render_scale": c.renderScale, "tier": c.tier, "ctx": c.ctx]
+                "render_scale": c.renderScale, "tier": c.tier, "ctx": c.ctx, "note": c.note, "drawable": c.drawable, "unix": Int(Date().timeIntervalSince1970)]
     }
 
     /// Writes the current window as one JSON line and starts a new window. Returns the object (tests read it).
     @discardableResult
     func flush(at now: UInt64 = mach_absolute_time(), idleLine: Bool = false) -> [String: Any]? {
-        defer { n = 0; windowStart = now; gpuLock.lock(); gpuN = 0; gpuLock.unlock() }
+        defer { n = 0; windowStart = now; gpuLock.lock(); gpuN = 0; gpuLock.unlock(); stallN = 0; stallTotal = 0; stallMax = 0; stallTop = ""; spanStats.removeAll(keepingCapacity: true) }
         let m = min(n, PerfMeter.cap)
         guard m > 0 else {
             guard idleLine else { return nil }          // the timer found a window with no frames at all (the stage stopped drawing): still say so
             var l = header(); l["type"] = "window"; l["frames"] = 0; l["window_s"] = PerfMeter.r(Double(now &- windowStart) * PerfMeter.tb / 1000)
+            addStallFields(&l)
             append(l); return l
         }
         let ns = PerfMeter.nStages
@@ -178,6 +296,11 @@ nonisolated final class PerfMeter: @unchecked Sendable {
         line["interval_ms"] = PerfMeter.stat(iv)
         line["pct_over_16_7ms"] = PerfMeter.r(Double(iv.filter { $0 > 16.7 }.count) / Double(m) * 100)
         line["pct_over_33ms"] = PerfMeter.r(Double(iv.filter { $0 > 33 }.count) / Double(m) * 100)
+        line["late_16_7"] = iv.filter { $0 > 16.7 }.count
+        line["late_33"] = iv.filter { $0 > 33 }.count
+        let fps = (line["preferred_fps"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? (line["max_fps"] as? Int) ?? 0
+        let lc = PerfMeter.lateCounts(iv, fps: fps)
+        line["late_1"] = lc.late1; line["late_2"] = lc.late2; line["hitch_100"] = lc.hitch100
         line["frame_cpu_ms"] = PerfMeter.stat(cp)
         var st: [String: Any] = [:]
         for s in PerfStage.allCases {
@@ -195,6 +318,7 @@ nonisolated final class PerfMeter: @unchecked Sendable {
         var ls: [String: Any] = [:]
         for s in PerfStage.allCases { ls[s.name] = PerfMeter.r(stages[li * ns + s.rawValue]) }
         line["longest_frame"] = ["interval_ms": PerfMeter.r(iv[li]), "cpu_ms": PerfMeter.r(cp[li]), "stages_cpu_ms": ls] as [String: Any]
+        addStallFields(&line)
         append(line)
         return line
     }

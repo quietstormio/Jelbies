@@ -219,7 +219,7 @@ final class AudioHub {
             Task { @MainActor in self?.slog("media services reset"); self?.recreateSceneEngine(why: "media services reset"); self?.resumeAfterInterruption(verify: true); self?.guardNudge() }
         })
         lastTick = CACurrentMediaTime()
-        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
+        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in Task { @MainActor in PerfMeter.span("audio.tick") { self?.tick() } } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
         // The effect pool is built off the main thread and only after the first frames (350 AVAudioPlayers were created + prepared inside onAppear, the
