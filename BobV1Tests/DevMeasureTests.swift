@@ -45,6 +45,32 @@ final class DevMeasureTests: XCTestCase {
         XCTAssertTrue(PerfMeter.on); XCTAssertFalse(PerfMeter.measuring, "-PerfLog 1 is the old path")
     }
 
+    /// The phone has PerfLog = true STORED (an earlier `-PerfLog 1` launch): the measuring path must still win unless THIS launch passed `-PerfLog 1`.
+    func testStoredTrueDoesNotBeatTheMeasuringPathButThisLaunchArgumentDoes() {
+        let n = "DevMeasureTests.\(UUID().uuidString)"; let d = UserDefaults(suiteName: n)!; defer { d.removePersistentDomain(forName: n) }
+        defer { PerfMeter.on = false; PerfMeter.measuring = false }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("perf_cfg_\(UUID().uuidString).jsonl")
+        let m = PerfMeter.shared; let old = m.logURL; m.logURL = url
+        defer { m.logURL = old; try? FileManager.default.removeItem(at: url) }
+        d.set(true, forKey: "PerfLog")
+        PerfMeter.on = false; PerfMeter.measuring = false
+        PerfMeter.configure(defaults: d, devArgs: true, measure: true, argument: nil)
+        XCTAssertTrue(PerfMeter.on); XCTAssertTrue(PerfMeter.measuring, "stored true + measuring build + nothing passed = the quiet measuring path")
+        XCTAssertEqual(d.object(forKey: "PerfLog") as? Bool, true, "the stored value is left alone")
+        PerfMeter.on = false; PerfMeter.measuring = false
+        PerfMeter.configure(defaults: d, devArgs: true, measure: true, argument: "1")
+        XCTAssertTrue(PerfMeter.on); XCTAssertFalse(PerfMeter.measuring, "this launch's -PerfLog 1 is the old path")
+        PerfMeter.on = false; PerfMeter.measuring = false
+        PerfMeter.configure(defaults: d, devArgs: true, measure: true, argument: NSNumber(value: true))
+        XCTAssertFalse(PerfMeter.measuring)
+        PerfMeter.on = false; PerfMeter.measuring = false
+        PerfMeter.configure(defaults: d, devArgs: true, measure: false, argument: nil)
+        XCTAssertTrue(PerfMeter.on); XCTAssertFalse(PerfMeter.measuring, "no measuring build (simulator / Debug): a stored true still logs, as before")
+        PerfMeter.on = false
+        PerfMeter.configure(defaults: d, devArgs: false, measure: true, argument: "1")
+        XCTAssertFalse(PerfMeter.on, "store build")
+    }
+
     func testRotationAt24MB() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("perfrot-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

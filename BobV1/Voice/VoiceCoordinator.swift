@@ -323,7 +323,7 @@ final class VoiceCoordinator {
         levelMin = 1; levelMax = 0; levelCount = 0; offMain = 0
         if overlapAtPress { input.cutPostRoll() }      // a press during the previous command's post-roll ends it now; that command still finishes unseen
         input.warmUp()                                 // first: the session + engine bring-up is spawned off the main thread at touch-down
-        Ears.shared.voicePause()                       // Ears lets go of the input before the voice engine takes the session
+        PerfMeter.span("mic.press.voicePause") { Ears.shared.voicePause() }          // Ears lets go of the input before the voice engine takes the session
         intentModel?.prewarm()                         // the first request must not pay the model load
         guard mode.begin() else { MicTrace.discard(trace); trace = nil; return false }       // phase = .listening: the glow / pressed state read it on the very next view update
         Ears.shared.holdBegan()                        // Music Ears (when owned) listens for music on this same mic while the button is held
@@ -353,7 +353,7 @@ final class VoiceCoordinator {
             guard let self else { return }
             // Everything slow runs behind the UI: let the glow / pressed state / tick commit first (audio before the engine is up is dropped).
             try? await Task.sleep(nanoseconds: 16_000_000)
-            if let care = self.care { self.ai.router.prewarm(catalog: self.ai.catalog(care: care)) }      // Apple Intelligence: availability re-read, the next session built now (after the glow committed, not on the press)
+            if let care = self.care { PerfMeter.span("ai.prewarm") { self.ai.router.prewarm(catalog: self.ai.catalog(care: care)) } }      // Apple Intelligence: availability re-read, the next session built now (after the glow committed, not on the press)
             let watcher = Task { @MainActor [weak self] in            // a first-use download shows its progress on the mic
                 while !Task.isCancelled {
                     self?.availability = self?.input.availability ?? .unknown

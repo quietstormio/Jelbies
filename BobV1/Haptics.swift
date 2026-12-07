@@ -246,7 +246,16 @@ final class CoreHapticsSink: HapticSink {
         guard wanted else { return }
         players.removeAll(); running.removeAll(); lastLevel.removeAll(); silentSince.removeAll()
         guard let e = engine else { start(); return }
-        do { try e.start(); try makePlayers() } catch { engine = nil; start() }
+        do { try timedStart(e, "revive"); try makePlayers() } catch { engine = nil; start() }
+    }
+
+    /// `CHHapticEngine.start()` blocks the calling thread until the engine is up (Apple), so every call is timed (dev measuring only; one Bool test when off) and,
+    /// while a mic press is being traced, stamped into the trace events.
+    private func timedStart(_ e: CHHapticEngine, _ why: String) throws {
+        if MicTrace.recording { MicTrace.record("hapticStart", why) }
+        // inside the stopped / reset handler spans it is a sub-span (never added to its own parent in the stall attribution)
+        if why == "stopped" || why == "reset" { try PerfMeter.sub("haptic.start") { try e.start() } } else { try PerfMeter.span("haptic.start") { try e.start() } }
+        if MicTrace.recording { MicTrace.record("hapticStarted", why) }
     }
 
     func start() {
@@ -257,12 +266,14 @@ final class CoreHapticsSink: HapticSink {
             e.playsHapticsOnly = true
             e.isAutoShutdownEnabled = false        // warm while in focus
             e.resetHandler = { [weak self] in
-                Task { @MainActor in self?.rebuild() }
+                if MicTrace.recording { MicTrace.record("hapticReset", "") }
+                Task { @MainActor in PerfMeter.span("haptic.reset") { self?.rebuild() } }
             }
-            e.stoppedHandler = { [weak self] _ in
-                Task { @MainActor in self?.engineStopped() }
+            e.stoppedHandler = { [weak self] reason in
+                if MicTrace.recording { MicTrace.record("hapticStopped", "reason\(reason.rawValue)") }
+                Task { @MainActor in PerfMeter.span("haptic.stopped") { self?.engineStopped() } }
             }
-            try e.start()
+            try timedStart(e, "make")
             engine = e
             try makePlayers()
         } catch {
@@ -282,13 +293,13 @@ final class CoreHapticsSink: HapticSink {
         // the system stopped it (audio session, background): the players are dead; start again if focus is still on
         players.removeAll(); running.removeAll(); lastLevel.removeAll()
         guard wanted else { engine = nil; return }
-        do { try engine?.start(); try makePlayers() } catch { engine = nil; start() }
+        do { if let e = engine { try timedStart(e, "stopped") }; try makePlayers() } catch { engine = nil; start() }
     }
 
     private func rebuild() {
         players.removeAll(); running.removeAll(); lastLevel.removeAll()
         guard wanted, let e = engine else { return }
-        do { try e.start(); try makePlayers() } catch { engine = nil }
+        do { try timedStart(e, "reset"); try makePlayers() } catch { engine = nil }
     }
 
     private func makePlayers() throws {

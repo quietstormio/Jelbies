@@ -494,7 +494,7 @@ final class DictationSpeechInput: SpeechInput {
     /// Starts the session activation + engine on a detached task right now (synchronous spawn, no main-actor hop first).
     private func launchEngine(fmt: AVAudioFormat) -> Launch {
         // Ears must let go of the input BEFORE the session switches (idempotent; resumed by micSessionEnded on teardown).
-        Ears.shared.voicePause()
+        PerfMeter.span("mic.launch.voicePause") { Ears.shared.voicePause() }
         lastPutBackSkipped = PutBackGate.shared.voidQueued() > 0          // a put-back still queued from the last release must not run in front of this
         let pipe = AudioPipe(format: fmt, onLevel: { [weak self] level in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.onLevel?(level) } }
@@ -544,14 +544,17 @@ final class DictationSpeechInput: SpeechInput {
     }
 
     private func teardownEngine(keepSession: Bool = false) {
-        coolTask?.cancel(); coolTask = nil
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
-        if MicTrace.recording { MicTrace.latest?.mark(.engineStopped) }
-        engine = nil
-        pipe?.finish()
-        pipe = nil
-        gate.invalidate()
+        // (the span covers the engine part only; the session put-back that follows has its own span, `mic.sessionEnded`, so the two never double count)
+        PerfMeter.span("mic.teardownEngine") {
+            coolTask?.cancel(); coolTask = nil
+            engine?.inputNode.removeTap(onBus: 0)
+            engine?.stop()
+            if MicTrace.recording { MicTrace.latest?.mark(.engineStopped) }
+            engine = nil
+            pipe?.finish()
+            pipe = nil
+            gate.invalidate()
+        }
         if !keepSession { liveHandler = nil; deactivateSession() }
     }
 
@@ -672,14 +675,21 @@ final class DictationSpeechInput: SpeechInput {
             let s = AVAudioSession.sharedInstance()
             if trace != nil { trace?.setCategoryBefore(s.category.rawValue) }
             let plan = SessionPolicy.plan(musicOn: true, otherAudioPlaying: false, micActive: true)
+            // dev bench only (`-MicBenchNoSwitch 1`): the switch to recording mode was made once before the first press; later presses skip it while the category still is the recording one (both flags are false otherwise)
+            if MicBench.holdSession && MicBench.sessionHeld && s.category == plan.category { trace?.mark(.catSet); trace?.mark(.categoryDone); trace?.mark(.activeDone); return }
             try s.setCategory(plan.category, mode: .default, options: plan.options)
+            trace?.mark(.catSet)                // (split: `catOnly` = queueEntered..catSet, `hapticsFlag` = catSet..categoryDone)
             try s.setAllowHapticsAndSystemSoundsDuringRecording(true)
             trace?.mark(.categoryDone)          // (setCategory + the haptics flag)
             try s.setActive(true)
             trace?.mark(.activeDone)
+            if MicBench.holdSession { MicBench.sessionHeld = true }
         }
         Task { @MainActor in AudioHub.shared.micSessionBegan() }       // the audio hub owns the session; it keeps its hands off while the mic is up
     }
+
+    /// Dev bench only (`-MicBenchNoSwitch 1`): the one switch to recording mode before the first press.
+    nonisolated static func benchSwitchOnce() throws { try activateSessionOffMain(trace: nil) }
 
     nonisolated static func shouldDeactivateAfterFailedWarm(deactivateOnFail: Bool, starting: Bool) -> Bool { deactivateOnFail && !starting }
 
