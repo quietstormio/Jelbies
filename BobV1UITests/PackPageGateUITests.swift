@@ -33,7 +33,7 @@ final class PackPageGateUITests: XCTestCase {
                 el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6)
                 if !el(app, "premium-buy").exists {          // the button is below the fold of the front: scroll the front and tap it
                     let W = app.frame.width, H = app.frame.height
-                    for _ in 0..<4 where !el(app, "premium-featured-open").isHittable { self.drag(app, from: (W * 0.25, H * 0.8), to: (W * 0.25, H * 0.25)) }
+                    for _ in 0..<8 where !(el(app, "premium-featured-open").frame.midY > 60 && el(app, "premium-featured-open").frame.midY < H - 60) { self.drag(app, from: (W * 0.25, H * 0.8), to: (W * 0.25, H * 0.6)) }
                     el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6)
                 }
                 if !el(app, "premium-buy").exists { let l = app.staticTexts["Look inside"]; if l.exists { l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6) } }
@@ -81,6 +81,7 @@ final class PackPageGateUITests: XCTestCase {
     }
     private func scrollRowToEnd(_ app: XCUIApplication) {
         let first = el(app, "premium-try-beanieChunky"); let W = app.frame.width, H = app.frame.height
+        guard first.waitForExistence(timeout: 10) else { return }
         for _ in 0..<3 where first.frame.midY > H - 130 { scrollColumn(app) }
         let y = first.frame.midY
         guard y > 100 && y < H - 100 else { return }
