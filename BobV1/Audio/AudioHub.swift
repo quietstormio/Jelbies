@@ -1286,6 +1286,7 @@ final class AudioHub {
                 guard let u = url(t.rawValue), let p = try? AVAudioPlayer(contentsOf: u) else { break }
                 p.volume = 0
                 p.prepareToPlay()
+                if lengths[t] == nil { lengths[t] = p.duration }          // (the length of the player just opened: trackLength need not open a throwaway one)
                 if active { p.play() }
                 NSLog("[audio] room track %@ started: isPlaying=%d volume=%.2f", t.rawValue, p.isPlaying, p.volume)
                 var f = Fader(); f.snap(0); f.ramp(to: 1, over: fade)
