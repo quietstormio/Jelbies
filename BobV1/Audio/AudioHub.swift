@@ -321,6 +321,7 @@ final class AudioHub {
     /// A reset that arrives in the background waits for the next return to the foreground (which starts the players through the same path).
     @ObservationIgnored private var mediaResetPending = false
     @ObservationIgnored private(set) var mediaResetRebuilds = 0
+    @ObservationIgnored private(set) var mediaResetPasses = 0          // (resume passes the notifications led to: a burst is one)
     /// Bumped by the rebuild: an effect player that was being made on the play queue before it never joins the new pool.
     @ObservationIgnored private var poolGeneration = 0
     /// The notification: only a flag, and ONE resume pass 0.3 s later however many notifications arrive in between (the phone logged three in 40 ms; with the mic or Ears
@@ -334,6 +335,7 @@ final class AudioHub {
             try? await Task.sleep(for: .milliseconds(300))
             guard let self else { return }
             self.mediaResetTask = nil
+            self.mediaResetPasses += 1
             self.recreateSceneEngine(why: "media services reset"); self.resumeAfterInterruption(verify: true); self.guardNudge()
         }
     }
@@ -758,8 +760,12 @@ final class AudioHub {
     /// Nothing happens for a story that was skipped or has ended (its players are gone), for a finished track or for the sound effects.
     func resumeOpeningMusic() {
         guard !muted else { return }
+        refreshOtherAudio()          // (like `playOpening`: the story's music stays silent while someone else's audio plays or the Music setting is off)
+        guard musicLevelNow > 0.01 else { return }
         openingPlayers.resumeMusic()
     }
+    func _adoptOpeningMusicForTest(_ name: String, _ p: AVAudioPlayer) { openingPlayers._adopt(name, p) }
+    func _drainOpeningForTest() { openingPlayers._drain() }
 
     /// Fades the opening's sounds out (a skip, or the end).
     func stopOpening(fade: TimeInterval = 0.5) {
@@ -886,6 +892,7 @@ final class AudioHub {
         p.volume = 0
         if !p.isPlaying { p.currentTime = 0; p.play() }
         p.setVolume(min(1, SFX.scrubLoop.gain * level * AudioMix.sfxMaster), fadeDuration: BathSFX.scrubFade)
+        Ears.shared.noteAppSound()          // (as `scrubLoop(true)` does at the same point)
     }
 
     /// True while the finger scrubs the soap: the loop fades in; false: it fades out and stops. Idempotent per frame.
@@ -935,6 +942,7 @@ final class AudioHub {
     func _relieveMemoryForTest() { relieveMemory() }
     var _mediaResetPending: Bool { mediaResetPending }
     var _mediaResetRebuilds: Int { mediaResetRebuilds }
+    var _mediaResetPasses: Int { mediaResetPasses }
     var _queuedCount: Int { queuedPlayers.count }
     func _poolCount(_ name: String) -> Int { pool[name]?.count ?? 0 }
     func _poolPlayers(_ name: String) -> [AVAudioPlayer] { pool[name] ?? [] }
@@ -1598,10 +1606,14 @@ nonisolated final class OpeningAudioPlayers: @unchecked Sendable {
                 music += 1
                 let was = p.isPlaying, t = p.currentTime, d = p.duration
                 var started = false
-                if !was && t > 0.05 && t < d - 0.25 { started = p.play() }
+                if !was && t > 0.05 && t < d - 0.25 { let v = p.volume; p.volume = 0; started = p.play(); p.setVolume(v, fadeDuration: started ? 1.5 : 0) }          // (the same fade-in as every other return)
+                #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
                 NSLog("[audio] opening music resume %@: wasPlaying=%d t=%.1f/%.1f play()=%d nowPlaying=%d", key, was, t, d, started, p.isPlaying)
+                #endif
             }
+            #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
             NSLog("[audio] opening music resume: %d music player(s) held", music)
+            #endif
         }
     }
     /// Tests: put a player in as the music `name`, and wait for everything queued so far.

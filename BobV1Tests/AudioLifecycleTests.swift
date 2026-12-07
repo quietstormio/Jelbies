@@ -72,6 +72,7 @@ final class AudioLifecycleTests: XCTestCase {
         XCTAssertTrue(done)
         try? await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertEqual(hub._mediaResetRebuilds, 1)
+        XCTAssertEqual(hub._mediaResetPasses, 1, "the three notifications led to ONE resume pass (the 0.3 s coalescing)")
     }
 
     /// A reset that arrives in the background is rebuilt on the next return to the foreground (not in the background, not twice).
@@ -175,6 +176,20 @@ final class AudioLifecycleTests: XCTestCase {
         XCTAssertFalse(nearEnd.isPlaying, "a finished track is not restarted")
         XCTAssertFalse(sfx.isPlaying, "a one-shot sound (key with #) is never resumed")
         q.stop(fade: 0); q._drain()
+    }
+
+    /// The hub's gate: like `playOpening`, the story's music does not come back while the Music setting is off (or another app is playing).
+    func testOpeningMusicStaysSilentWhenMusicIsOffAndPlaysWhenOn() throws {
+        let hub = AudioHub(defaults: UserDefaults(suiteName: UUID().uuidString)!, muted: false)
+        let p = try musicPlayer(at: 5)
+        hub._adoptOpeningMusicForTest("mid", p)
+        hub.settings.musicOn = false
+        hub.resumeOpeningMusic(); hub._drainOpeningForTest()
+        XCTAssertFalse(p.isPlaying, "music setting off: the story's music stays silent")
+        hub.settings.musicOn = true
+        hub.resumeOpeningMusic(); hub._drainOpeningForTest()
+        XCTAssertTrue(p.isPlaying, "music setting on: it plays on")
+        hub.stopOpening(fade: 0); hub._drainOpeningForTest()
     }
 
     func testSkippedStoryNeverRestarts() throws {
