@@ -334,6 +334,11 @@ final class WornSet {
                 splashSphere = puffSphere
                 for i in splashSphere.vertices.indices { splashSphere.vertices[i].color = SIMD4(0.45, 0.90, 1.55, splashSphere.vertices[i].color.w) }
             }
+            // perf-pushgrid-r1: ONE capacity reserve for every sphere about to be appended. DiningModels.append reserves `count + one sphere` before each sphere, which allocates exactly that and copies the whole
+            // mesh built so far every time: a rain-boot landing (9 instances x 6 spheres x 425 vertices) copied about 37 MB and cost about 2.9 ms in this one frame. Capacity only: the vertices are the same.
+            let spheres = (puffs.instances.count + splashes.instances.count) * PuffEffect.spheresPerPuff
+            tr.mesh.vertices.reserveCapacity(tr.mesh.vertices.count + spheres * puffSphere.vertices.count)
+            tr.mesh.indices.reserveCapacity(tr.mesh.indices.count + spheres * puffSphere.indices.count)
             puffs.append(to: tr, sphere: puffSphere)
             splashes.append(to: tr, sphere: splashSphere)
         }
