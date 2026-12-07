@@ -68,7 +68,7 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
-    /// The Spring's page-dot tab (Originals / Animals / Metals / Gradients; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
+    /// The Spring's page-dot tab (Original / Wildlife / Metal / Gradient; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
     @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
     @State private var selectedMove = 0
@@ -775,7 +775,7 @@ struct AdoptionCenter: View {
         .onTapGesture { jump(to: i) }
     }
 
-    /// The small tab strip: Originals / Animals / Metals / Gradients (only those with a page), the current page's tab filled.
+    /// The small tab strip: Original / Wildlife / Metal / Gradient (only those with a page), the current page's tab filled.
     private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
         HStack(spacing: 6) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
@@ -789,7 +789,7 @@ struct AdoptionCenter: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(entry.tab.title), \(entry.pages.count) Jelmiko").accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("spring-tab-\(entry.tab.title.lowercased())")
+                .accessibilityIdentifier("spring-tab-\(String(describing: entry.tab))")
             }
         }
     }

@@ -1,6 +1,6 @@
 //
 //  SpringTabs.swift
-//  spring-categories-r1 (2026-12-04). The Jelly Spring's page dots are grouped into four look-based tabs: Originals / Animals / Metals / Gradients. Pure data + logic (no view):
+//  spring-categories-r1 (2026-12-04). The Jelly Spring's page dots are grouped into four look-based tabs: Original / Wildlife / Metal / Gradient. Pure data + logic (no view):
 //  every species 0..<JellyRoster.knownCount sits in exactly ONE tab, and a tab with no page on offer is hidden. The Spring's page list (`SpeciesInfo.special`) follows `springLayout`
 //  below, so the arrows and swipes walk the tabs in order without bouncing between them. The Welcome first-pick screen (mode .first, four starters) never shows tabs.
 //
@@ -13,7 +13,7 @@ import Foundation
 nonisolated enum SpringTab: Int, CaseIterable, Sendable {
     case originals, animals, metals, gradients
     var title: String {
-        switch self { case .originals: return "Originals"; case .animals: return "Animals"; case .metals: return "Metals"; case .gradients: return "Gradients" }
+        switch self { case .originals: return "Original"; case .animals: return "Wildlife"; case .metals: return "Metal"; case .gradients: return "Gradient" }
     }
 }
 

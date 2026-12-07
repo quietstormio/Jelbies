@@ -1,6 +1,6 @@
 //
 //  SpringTabsTests.swift
-//  The Spring's Originals / Animals / Metals / Gradients tabs: every one of the 27 is in exactly one tab with the exact membership below, the page list is grouped by tab
+//  The Spring's Original / Wildlife / Metal / Gradient tabs: every one of the 27 is in exactly one tab with the exact membership below, the page list is grouped by tab
 //  (no bouncing), and the release state (flag off) hides what is empty.
 //
 
@@ -20,7 +20,7 @@ final class SpringTabsTests: XCTestCase {
     ]
 
     func testTitlesAndOrder() {
-        XCTAssertEqual(SpringTab.allCases.map(\.title), ["Originals", "Animals", "Metals", "Gradients"])
+        XCTAssertEqual(SpringTab.allCases.map(\.title), ["Original", "Wildlife", "Metal", "Gradient"])
     }
 
     func testTableIsTotalWithExactlyOneTabPerSpecies() {
