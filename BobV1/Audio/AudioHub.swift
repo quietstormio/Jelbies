@@ -754,6 +754,13 @@ final class AudioHub {
         openingPlayers.play(url: u, name: name, target: target, fadeIn: fadeIn, music: music)
     }
 
+    /// The player came back to the app during the opening story: its music, paused by the system while the app was away, plays on from where it stopped.
+    /// Nothing happens for a story that was skipped or has ended (its players are gone), for a finished track or for the sound effects.
+    func resumeOpeningMusic() {
+        guard !muted else { return }
+        openingPlayers.resumeMusic()
+    }
+
     /// Fades the opening's sounds out (a skip, or the end).
     func stopOpening(fade: TimeInterval = 0.5) {
         JLog.audio("opening stop fade=\(String(format: "%.2f", fade))")
@@ -1561,7 +1568,7 @@ final class AudioHub {
 
 /// Owns the opening story's players on a dedicated serial queue (not `AudioSessionQueue`: main-thread code does `.sync` on that one). A `stop`
 /// queued after a `play` always runs after it, so nothing can start after a skip.
-nonisolated private final class OpeningAudioPlayers: @unchecked Sendable {
+nonisolated final class OpeningAudioPlayers: @unchecked Sendable {
     private let queue = DispatchQueue(label: "io.mgsllc.BobV1.openingAudio", qos: .userInitiated)
     private var players: [String: AVAudioPlayer] = [:]   // queue only
     private var counter = 0                              // queue only
@@ -1581,6 +1588,25 @@ nonisolated private final class OpeningAudioPlayers: @unchecked Sendable {
             }
         }
     }
+
+    /// After a trip to the background: the music players (keys without `#`) that were paused in the middle of the track play on. A skip / the end empties
+    /// `players`, so a story that is over never restarts.
+    func resumeMusic() {
+        queue.async { [self] in
+            var music = 0
+            for (key, p) in players where !key.contains("#") {
+                music += 1
+                let was = p.isPlaying, t = p.currentTime, d = p.duration
+                var started = false
+                if !was && t > 0.05 && t < d - 0.25 { started = p.play() }
+                NSLog("[audio] opening music resume %@: wasPlaying=%d t=%.1f/%.1f play()=%d nowPlaying=%d", key, was, t, d, started, p.isPlaying)
+            }
+            NSLog("[audio] opening music resume: %d music player(s) held", music)
+        }
+    }
+    /// Tests: put a player in as the music `name`, and wait for everything queued so far.
+    func _adopt(_ name: String, _ p: AVAudioPlayer) { queue.sync { players[name] = p } }
+    func _drain() { queue.sync {} }
 
     func stop(fade: TimeInterval) {
         queue.async { [self] in

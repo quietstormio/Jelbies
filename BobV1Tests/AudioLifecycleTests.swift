@@ -150,4 +150,52 @@ final class AudioLifecycleTests: XCTestCase {
         XCTAssertEqual(hub._queuedCount, 0)
     }
 
+    // MARK: commit 3: the opening story's music continues
+
+    private func musicPlayer(at seconds: Double?) throws -> AVAudioPlayer {
+        let u = try XCTUnwrap(Bundle(for: AudioHub.self).url(forResource: "opening_underscore", withExtension: "m4a"))
+        let p = try AVAudioPlayer(contentsOf: u)
+        p.prepareToPlay()
+        if let s = seconds { p.currentTime = s }
+        return p
+    }
+
+    func testResumeMusicPlaysOnlyPlayersPausedMidTrack() throws {
+        let q = OpeningAudioPlayers()
+        let mid = try musicPlayer(at: 5)
+        let fresh = try musicPlayer(at: nil)
+        let nearEnd = try musicPlayer(at: nil); nearEnd.currentTime = nearEnd.duration - 0.1
+        let sfx = try musicPlayer(at: 5)
+        q._adopt("mid", mid); q._adopt("fresh", fresh); q._adopt("end", nearEnd); q._adopt("beep#3", sfx)
+        XCTAssertFalse(mid.isPlaying)
+        q.resumeMusic()
+        q._drain()
+        XCTAssertTrue(mid.isPlaying, "music paused in the middle of the track plays on")
+        XCTAssertFalse(fresh.isPlaying, "a player that never started is left alone")
+        XCTAssertFalse(nearEnd.isPlaying, "a finished track is not restarted")
+        XCTAssertFalse(sfx.isPlaying, "a one-shot sound (key with #) is never resumed")
+        q.stop(fade: 0); q._drain()
+    }
+
+    func testSkippedStoryNeverRestarts() throws {
+        let q = OpeningAudioPlayers()
+        let mid = try musicPlayer(at: 5)
+        q._adopt("mid", mid)
+        q.stop(fade: 0)          // a skip / the end: the players leave the dictionary
+        q.resumeMusic()
+        q._drain()
+        XCTAssertFalse(mid.isPlaying, "after a skip nothing restarts")
+    }
+
+    func testResumeIsIdempotentForAPlayingTrack() throws {
+        let q = OpeningAudioPlayers()
+        let mid = try musicPlayer(at: 5)
+        q._adopt("mid", mid)
+        q.resumeMusic(); q.resumeMusic(); q._drain()
+        XCTAssertTrue(mid.isPlaying)
+        let t = mid.currentTime
+        q.resumeMusic(); q._drain()
+        XCTAssertGreaterThanOrEqual(mid.currentTime, t, "a track that is already playing is not restarted")
+        q.stop(fade: 0); q._drain()
+    }
 }
