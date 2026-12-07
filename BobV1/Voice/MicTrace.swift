@@ -96,7 +96,17 @@ nonisolated enum MicTrace {
     static func isEnabled(devArgs: Bool = DevArgs.enabled, defaults: UserDefaults = .standard) -> Bool {
         devArgs && (defaults.bool(forKey: "VoiceLog") || MicBench.count(devArgs: devArgs, defaults: defaults) > 0)
     }
-    static var enabled: Bool { override ?? launchEnabled }
+    static var enabled: Bool { override ?? (launchEnabled || DevMeasure.enabled) }
+    /// Test seam: nil = the measuring phone build (DevMeasure) switched the trace on and `-VoiceLog` / `-MicBench` did not.
+    nonisolated(unsafe) static var measureOverride: Bool?
+    /// Measuring mode: timings only (no recognised words), a wall-clock stamp on each line, and the recorders stop again after the press.
+    /// False whenever `-VoiceLog 1` / `-MicBench N` is on, so those paths behave exactly as before.
+    static var measureMode: Bool { measureOverride ?? (DevMeasure.enabled && !launchEnabled) }
+    /// Seconds with no open press after the last line before the measuring-mode recorders stop (a test shortens it).
+    nonisolated(unsafe) static var quietSeconds = 3.0
+    /// A press with no line after this long (cancelled / interrupted: it never reached release) no longer keeps the recorders on (a test shortens it).
+    nonisolated(unsafe) static var openPressSeconds = 60.0
+    nonisolated(unsafe) private static var lastFinishAt = 0.0
     /// True while the frame / main-thread / playback recorders run (the stage's draw hook reads it: one Bool test per frame).
     nonisolated(unsafe) static private(set) var recording = false
 
@@ -132,6 +142,7 @@ nonisolated enum MicTrace {
         guard enabled else { return nil }
         sceneEngineID = AudioHub.shared.traceSceneEngineID
         startRecording()
+        if measureMode { scheduleStopIfIdle(finishedAt: 0, rearm: true) }          // a press that is cancelled never reaches finalize / discard: this check ends the recorders anyway
         lock.lock()
         let t = PressTrace(number: presses + 1, cold: presses == 0, t0: t0, variant: variant)
         presses += 1
@@ -146,6 +157,7 @@ nonisolated enum MicTrace {
     static func discard(_ t: PressTrace?) {
         guard let t else { return }
         lock.lock(); history.removeAll { $0 === t }; if _latest === t { _latest = history.last }; presses = max(0, presses - 1); lock.unlock()
+        if measureMode { scheduleStopIfIdle(finishedAt: CACurrentMediaTime()) }          // a refused press started the recorders: they must not stay on
     }
 
     /// The finger lifted: start watching for the end (put-back + 1 s, or 8 s after the release).
@@ -293,7 +305,34 @@ nonisolated enum MicTrace {
         win("press", t0, t0 + 1)
         if let tr { win("rel", tr, tr + 1) }
         t.finish(s, timedOut: timedOut)
-        if printFinished && MicBench.active == false { emit(s.line(number: t.number, cold: t.cold, variant: t.variant)) }
+        if printFinished && MicBench.active == false {
+            var l = s.line(number: t.number, cold: t.cold, variant: t.variant)
+            // measuring mode: unix seconds of the touch-down, to line presses up with the perf windows (appended last; the other fields are untouched)
+            if measureMode { l += String(format: " wall=%.1f", Date().timeIntervalSince1970 - (CACurrentMediaTime() - t0)) }
+            emit(l)
+        }
+        if measureMode { scheduleStopIfIdle(finishedAt: CACurrentMediaTime()) }
+    }
+
+    /// Measuring mode only: once the last open press has finished and its line is written, and `quietSeconds` have passed, the 10 ms timer and the
+    /// three observers go away; the next press starts them again (`begin` -> `startRecording`). Runs on the main thread, as `begin` does, so a new press cannot slip in between.
+    private static func scheduleStopIfIdle(finishedAt: Double, rearm: Bool = false) {
+        lock.lock(); if !rearm { lastFinishAt = finishedAt }; lock.unlock()
+        DispatchQueue.main.asyncAfter(deadline: .now() + quietSeconds) {
+            MainActor.assumeIsolated { stopIfIdle() }
+        }
+    }
+
+    @MainActor
+    static func stopIfIdle() {
+        guard recording, measureMode else { return }
+        let now = CACurrentMediaTime()
+        lock.lock()
+        let open = history.contains { !$0.isFinished && now - $0.t0 < openPressSeconds }      // a press that never got its release is forgotten after a minute
+        let quiet = now - lastFinishAt >= quietSeconds - 0.05
+        lock.unlock()
+        if !open && quiet { stopRecording() }
+        else if open { scheduleStopIfIdle(finishedAt: lastFinishAt, rearm: true) }          // a press is still open (or never released): look again later
     }
 
     /// NSLog + append to Documents/micbench.log, off the main thread (this runs on `q`).

@@ -947,6 +947,8 @@ final class MelonController: NSObject, MTKViewDelegate {
         c.maxFPS = view?.window?.screen.maximumFramesPerSecond ?? 0
         c.renderScale = Double(view?.contentScaleFactor ?? 0)
         if Self.metalFXFlag && !model.cutout { c.renderScale = fxScale }
+        c.note = [renderer?.perfNote ?? "", PerfOverlay.current].filter { !$0.isEmpty }.joined(separator: "+")
+        if let v = view { c.drawable = "\(Int(v.drawableSize.width))x\(Int(v.drawableSize.height))" }
         c.ctx = [renderer?.takePerfContext() ?? "", brainTop(), FootLog.on ? FootLog.shared.summary : "", MoveLog.on ? MoveLog.shared.summary : ""].filter { !$0.isEmpty }.joined(separator: " ")
         c.tier = String(format: "adaptive %@ level %d, MetalFX %@, fastMatte %d, roomCache %@, idleRest %@%@", Self.adaptiveEnabled ? "on" : "off", scaler?.level ?? 0,
                         Self.metalFXFlag ? "on" : "off", Self.gfxOptFlags.fastMatteTier, Self.roomCacheFlag ? "on" : "off", idleRest.resting ? "RESTING" : "awake", lastAppliedFPS == 0 ? "" : " (gov \(lastAppliedFPS) Hz)")
@@ -1035,7 +1037,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         #if DEBUG
         return true
         #else
-        return PerfMeter.on || AudioHub.audioLog || UserDefaults.standard.bool(forKey: "Perf") || UserDefaults.standard.bool(forKey: "PerfLog")
+        return (PerfMeter.on && !PerfMeter.measuring) || AudioHub.audioLog || UserDefaults.standard.bool(forKey: "Perf") || UserDefaults.standard.bool(forKey: "PerfLog")
         #endif
     }()
     private var lastThermalLogged = ProcessInfo.ThermalState.nominal

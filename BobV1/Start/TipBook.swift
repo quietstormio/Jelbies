@@ -237,7 +237,7 @@ final class TipBook {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 guard let self else { return }
-                self.tick()
+                PerfMeter.span("tipbook.tick") { self.tick() }
             }
         }
     }

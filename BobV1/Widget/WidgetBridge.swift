@@ -113,7 +113,8 @@ final class WidgetBridge {
     // MARK: publishing
 
     /// Writes the snapshot and reloads the widget (throttled unless `force`), then refreshes stale portraits.
-    func publish(_ inputs: [Input], force: Bool, render: Bool = true) {
+    func publish(_ inputs: [Input], force: Bool, render: Bool = true) { PerfMeter.span("widget.publish") { publishBody(inputs, force: force, render: render) } }
+    private func publishBody(_ inputs: [Input], force: Bool, render: Bool) {
         lastInputs = inputs
         guard !inputs.isEmpty else { return }
         let t = now()

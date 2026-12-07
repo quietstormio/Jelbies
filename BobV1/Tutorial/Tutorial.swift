@@ -353,7 +353,7 @@ final class Tutorial {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(Self.tickInterval * 1_000_000_000))
                 guard let self, self.active else { return }
-                if let w = self.worldProvider?() { self.tick(world: w) }
+                if let w = self.worldProvider?() { PerfMeter.span("tutorial.tick") { self.tick(world: w) } }
             }
         }
     }
@@ -366,7 +366,7 @@ final class Tutorial {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard let self else { return }
                 if self.active { return }
-                if let w = self.worldProvider?() { self.maybeStartHungry(world: w) }
+                if let w = self.worldProvider?() { PerfMeter.span("tutorial.watch") { self.maybeStartHungry(world: w) } }
                 if self.active { return }
             }
         }

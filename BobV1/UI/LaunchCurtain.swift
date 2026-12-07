@@ -88,7 +88,7 @@ struct LaunchCurtain: View {
         return LaunchCurtainArt(hour: h, bounce: bounce && !(reduceMotion || A11ySettings.shared.reduceMotion))
             .ignoresSafeArea()
             .onAppear { bounce = true }
-            .task { while !Task.isCancelled, gate.visible { gate.evaluate(); try? await Task.sleep(nanoseconds: 80_000_000) } }
+            .task { while !Task.isCancelled, gate.visible { PerfMeter.span("launchcurtain.gate") { gate.evaluate() }; try? await Task.sleep(nanoseconds: 80_000_000) } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Jelmiko is loading")
             .accessibilityIdentifier("launch-curtain")

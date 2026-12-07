@@ -43,8 +43,10 @@ final class ActivityKitDriver: ActivityDriver {
         return a.id
     }
     func update(id: String, state: JelbiesState, staleDate: Date?) {
-        guard let a = Activity<JelbiesActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
-        Task { await a.update(ActivityContent(state: state, staleDate: staleDate)) }
+        PerfMeter.span("liveactivity.update") {
+            guard let a = Activity<JelbiesActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
+            Task { await a.update(ActivityContent(state: state, staleDate: staleDate)) }
+        }
     }
     func end(id: String, state: JelbiesState, dismissAt: Date?) {
         guard let a = Activity<JelbiesActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
