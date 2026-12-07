@@ -270,6 +270,7 @@ struct GameMessageCapsule: View {
 
 /// A clear window the bar lives in: above the room, the Town screens and sheets, and it never takes a touch.
 final class GameMessageWindow: UIWindow {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
 }
 

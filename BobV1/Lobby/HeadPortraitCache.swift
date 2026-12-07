@@ -10,6 +10,7 @@ import UIKit
 
 @MainActor
 final class HeadPortraitCache {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = HeadPortraitCache()
     static var enabled: Bool { UserDefaults.standard.object(forKey: "PortraitCacheOff") == nil }
 

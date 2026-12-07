@@ -267,6 +267,7 @@ extension BlobBrain {
 
 /// The Matcha trio's gather: who, where each stands on the circle, how long it has taken (per member: any of them can end a gather whose leader has stopped ticking).
 final class HoverGather {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     let members: [BlobBrain], slots: [SIMD2<Float>], centre: SIMD2<Float>
     var elapsed: Float = 0
     var ages: [ObjectIdentifier: Float] = [:]

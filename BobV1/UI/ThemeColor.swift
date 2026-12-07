@@ -89,6 +89,7 @@ enum ThemeMath {
 
 /// The saved choice: a preset's raw value. (Older builds could save "custom:RRGGBB"; that migrates to the nearest preset.)
 @Observable @MainActor final class ThemeStore {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = ThemeStore()
     static let key = "ThemeColor.v1"
     var selection: String { didSet { if selection != oldValue { UserDefaults.standard.set(selection, forKey: Self.key) } } }

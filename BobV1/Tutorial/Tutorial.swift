@@ -59,6 +59,7 @@ struct TutorialStep: Equatable {
 
 @MainActor @Observable
 final class Tutorial {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = Tutorial()
 
     nonisolated static let stateKey = "Jelbies.tutorial.state.v1"          // "progress" | "done" | "skipped"

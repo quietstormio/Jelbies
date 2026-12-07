@@ -192,6 +192,7 @@ enum PackArtFill {
 
 /// The pack page's camera: the Spring's orbit (`PickerCamera`: yaw all the way round with a little coasting, a small pitch range, no zoom) from this page's own start view.
 @MainActor final class PackCamera {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let startYaw: Float = 0.25, startPitch: Float = 0.08
     static var startZoom: Float = 1.65
     private let orbit = PickerCamera()

@@ -119,6 +119,7 @@ enum TutorialPlacement {
 // MARK: the window
 
 final class TutorialWindow: UIWindow {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let t = Tutorial.shared
         guard !isHidden, let step = t.shownStep else { return nil }

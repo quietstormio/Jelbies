@@ -683,6 +683,7 @@ struct LobbyHowSheet: View {
 @MainActor
 @Observable
 final class LobbyHint {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     var text: String?
     @ObservationIgnored private var task: Task<Void, Never>?
     func show(_ t: String, seconds: Double = 3) {

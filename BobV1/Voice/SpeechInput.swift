@@ -199,6 +199,7 @@ nonisolated struct TranscriptAccumulator {
 /// Audio-thread side of the pipe: converts tap buffers and feeds the analyzer stream. Until a stream is attached the converted buffers
 /// are kept in a ring (the last `preRollSeconds`); `attach` flushes them first, so nothing recorded before the analyzer started is lost.
 final class AudioPipe: @unchecked Sendable {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     let format: AVAudioFormat
     private let onLevel: @Sendable (Float) -> Void
     private let lock = NSLock()

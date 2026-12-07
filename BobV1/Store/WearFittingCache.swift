@@ -15,6 +15,7 @@ nonisolated struct TryOnKey: Hashable, Sendable { var look: WearLook; var who: I
 
 @MainActor
 final class WearFittingCache {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = WearFittingCache()
     static var enabled: Bool { UserDefaults.standard.object(forKey: "WearPreviewOld") == nil }
 

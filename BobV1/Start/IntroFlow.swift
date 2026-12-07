@@ -14,6 +14,7 @@ import QuartzCore
 
 @MainActor @Observable
 final class IntroFlow {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     enum Stage: String { case loading, playing, holding, fading, gone }
 
     private(set) var stage: Stage = .loading

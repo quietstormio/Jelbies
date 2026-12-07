@@ -9,6 +9,7 @@ import Observation
 
 @MainActor @Observable
 final class TutorialTargets {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = TutorialTargets()
     private(set) var spots: [String: CoachSpot] = [:]
     /// The Jelmiko himself (he is a 3D body, not a view): the overlay asks for his circle in its own size.
@@ -55,6 +56,7 @@ extension View {
 /// Two facts only the game screen's own state knows (the care menu and the Go out screens are `@State` there); it writes them here.
 @MainActor @Observable
 final class TutorialSignals {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = TutorialSignals()
     var menuOpen = false
     var townOpen = false

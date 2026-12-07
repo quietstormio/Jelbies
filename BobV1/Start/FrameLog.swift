@@ -9,6 +9,7 @@ import QuartzCore
 
 #if targetEnvironment(simulator)
 @MainActor final class FrameLog: NSObject {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = FrameLog()
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0

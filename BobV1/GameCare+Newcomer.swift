@@ -595,6 +595,7 @@ nonisolated enum NewcomerCheer {
 /// The state of one bought Jelbie's arrival and welcome (no engine in it: `GameCare.tickNewcomerWelcome` drives it).
 @MainActor
 final class NewcomerWelcome {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     enum Stage { case holding, waking, entrance, runIn, cheer, greet, group, party, healing }
     enum GreetPhase { case gap, starting, running }
     let id: Int

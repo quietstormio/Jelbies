@@ -19,6 +19,7 @@ import simd
 
 @MainActor
 final class ShowSoakProbe {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = ShowSoakProbe()
     nonisolated(unsafe) static let path: String? = DevArgs.enabled ? UserDefaults.standard.string(forKey: "ShowSoakLog") : nil
     private var handle: FileHandle?

@@ -3466,6 +3466,7 @@ nonisolated enum VarianceRNG {
 /// Hands out the bite variants of one sitting (`DiningGroup`): at any moment no two diners hold the same chew variant, nor the same after-bite variant (tests read `chew` / `after`).
 @MainActor
 final class DineVariantBoard {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     private(set) var chew: [Int: Int] = [:], after: [Int: Int] = [:]
     /// The sitting's clock (DiningGroup sets it every tick, seconds): the plans' `leanAt` is read against it.
     var clock: Float = 0

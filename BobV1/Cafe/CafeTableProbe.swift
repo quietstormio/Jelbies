@@ -9,6 +9,7 @@ import simd
 
 @MainActor
 final class CafeTableProbe {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = CafeTableProbe()
     private var last: [String: String] = [:]
     private var clock: Float = 0

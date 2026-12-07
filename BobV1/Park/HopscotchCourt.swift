@@ -99,6 +99,7 @@ nonisolated enum HopscotchCourt {
 
 /// Who is in the line at each court: their order, their slot in the queue and the last square each has landed on. Main thread, like `DecorField`.
 final class HopscotchLine {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = HopscotchLine()
     struct Player { var id: Int; var slot: Int; var sq = -1 }
     /// Players of each court, in the order they started (the first is the leader).

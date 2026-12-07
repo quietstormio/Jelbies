@@ -59,6 +59,7 @@ nonisolated final class StoryHiddenSet: @unchecked Sendable {
 
 @MainActor
 final class StoryBook {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = StoryBook()
     static let defaultsKey = "StoryBook.v1"
     static let noteMinAgeDays = 7

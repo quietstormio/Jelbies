@@ -113,6 +113,7 @@ enum A11yAssist {
 }
 
 final class JelbieAXElement: UIAccessibilityElement {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     let jellyID: Int
     private unowned let hub: JelbieA11yContainer
     init(id: Int, hub: JelbieA11yContainer, container: Any) {
@@ -140,6 +141,7 @@ final class JelbieAXElement: UIAccessibilityElement {
 }
 
 final class RoomAXElement: UIAccessibilityElement {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     private unowned let hub: JelbieA11yContainer
     init(hub: JelbieA11yContainer, container: Any) {
         self.hub = hub

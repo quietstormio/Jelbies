@@ -154,6 +154,7 @@ private struct IntroPlayerView: UIViewRepresentable {
     }
     func updateUIView(_ v: PlayerUIView, context: Context) {}
     final class PlayerUIView: UIView {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }

@@ -9,6 +9,7 @@ import simd
 
 @MainActor
 final class CafeTalkProbe {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = CafeTalkProbe()
     static var on: Bool { DevArgs.enabled && UserDefaults.standard.integer(forKey: "CafeTalkLog") != 0 }
     var clock: Float = 0
@@ -47,6 +48,7 @@ final class CafeTalkProbe {
 /// a move (more than 0.2 u off its stand) and an action (a walk / emote / hop / idle that is not the talk's own giggle), by what the action was. The summary prints at the visit's end and every 15 s.
 @MainActor
 final class CafeCalmProbe {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = CafeCalmProbe()
     static var on: Bool { DevArgs.enabled && UserDefaults.standard.integer(forKey: "CafeCalmLog") != 0 }
     struct Count { var settled = false, turns = 0, moves = 0, acts = 0, steps = 0; var kinds: [String: Int] = [:]; var turning = false, moving = false, acting = false }

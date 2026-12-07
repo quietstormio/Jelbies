@@ -157,6 +157,7 @@ nonisolated enum VoiceModelError: Error { case unavailable, timedOut }
 /// Test double: returns `result` (or throws), optionally after a delay; counts calls.
 @MainActor
 final class FakeIntentModel: VoiceIntentModel {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     var availability: ModelAvailability = .available
     var result: ModelIntent = ModelIntent()
     var error: Error?
@@ -206,6 +207,7 @@ struct VoiceIntentOut {
 @available(iOS 26.0, *)
 @MainActor
 final class SystemIntentModel: VoiceIntentModel {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     private var session: LanguageModelSession?
 
     var availability: ModelAvailability {

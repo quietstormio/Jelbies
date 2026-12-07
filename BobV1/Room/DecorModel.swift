@@ -640,6 +640,7 @@ struct DecorPoof: Equatable, Sendable {
 
 /// The room's decor as the sim reads it (main-thread, like `RoomLayout.dynamicBoxes`).
 final class DecorField {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = DecorField()
 
     private(set) var placed: [PlacedDecor] = []

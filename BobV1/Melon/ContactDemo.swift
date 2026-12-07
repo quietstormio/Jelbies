@@ -106,6 +106,7 @@ enum ContactDemo {
 
     /// Gap sampling for the cast (cm, + apart): per pair i<j the drawn-skin gap with features (wings / tail / ears) and without. Needs the contact engine's ContactField.
     @MainActor final class GapLog {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         let brains: [BlobBrain]
         var pairs: [(Int, Int)] = []
         struct Sample { var touching: Bool; var ph: Int; var withF: [Float]; var body: [Float]; var hand: [Float] }

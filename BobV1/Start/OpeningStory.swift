@@ -42,6 +42,7 @@ enum OpeningScript {
 }
 
 @MainActor @Observable final class OpeningState {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     var beat = 0
     var beatStart = Date()
     var beatEnd = Date().addingTimeInterval(5)

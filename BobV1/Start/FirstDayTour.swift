@@ -28,6 +28,7 @@ enum FirstDayStyle {
 
 @MainActor @Observable
 final class FirstDayTour {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = FirstDayTour()
     nonisolated static let doneKey = "Jelbies.firstDayTour.done.v1"          // set when a new game's tutorial has finished or been skipped (a wipe clears it with the rest)
 

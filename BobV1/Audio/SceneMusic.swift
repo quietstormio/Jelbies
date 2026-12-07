@@ -237,6 +237,7 @@ nonisolated enum EngineStartRetry {
 @MainActor
 final class SceneMusicEngine {
     private final class Voice {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         let node = AVAudioPlayerNode()
         let track: SceneTrack
         var fader = Fader()
@@ -431,6 +432,7 @@ final class SceneMusicEngine {
         return box.value
     }
     private final class PeakBox: @unchecked Sendable {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         private let lock = NSLock(); private var m: Float = 0
         func add(_ x: Float) { lock.lock(); m = max(m, x); lock.unlock() }
         var value: Float { lock.lock(); defer { lock.unlock() }; return m }

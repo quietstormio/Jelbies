@@ -31,6 +31,7 @@ struct CafeChatRNG {
 
 /// What the conversation of ONE table remembers.
 final class CafeChatState {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     enum Act { case say(listener: Int, secs: Float), answer(to: Int, secs: Float), listen(to: Int, secs: Float), laugh }
     struct Event { var at: Float; var seat: Int; var act: Act }
     var rng: CafeChatRNG
