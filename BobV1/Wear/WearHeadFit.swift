@@ -39,7 +39,9 @@ nonisolated enum HeadFit {
     /// (real-app recordings: both eyes bare under the shield lens, the eyes in front of the gold aviators' lenses; open frames sat small and sunk with the eyes hanging out of them). `FaceFollowGuardTests` fails when a face look is missing here.
     nonisolated(unsafe) static var stretchFollow: Set<WearLook> = [.hairBow, .catEars, .frogEars, .tophat, .headphones, .headphonesStudio, .heartBoppers, .laurelGold, .gogglesAviator, .visorTennis, .sweatband,
                                                                    .sunglassesStar, .heartShades, .catEyeShades, .wayfarerBlack, .wayfarerTortoise, .aviatorsGold, .catPastel, .heartGloss, .pixelShades, .retroRound, .shieldShades,
-                                                                   .glassesRound, .nerdGlasses, .monocleGold]
+                                                                   .glassesRound, .nerdGlasses, .monocleGold,
+                                                                   // packs3-final-r1: the packs-round-3 head and face pieces, and the filled-lens Shades-pack pieces (rigid carry moves a lens 0-36 mm against the eye over a stride)
+                                                                   .earmuffsFluffy, .tiaraStar, .headbandKnit, .browlineShades, .ovalSlim, .rimlessSunset, .shadesStarstud]
 
     static func carry(_ c: EyeMaskModel.Carry, skin: UnsafePointer<Float>?, body: WearBody, stretch: Bool = false) -> EyeMaskModel.Carry {
         guard enabled, let skin, !body.headIndices.isEmpty else { return c }

@@ -18,7 +18,7 @@ final class PackFitTests: XCTestCase {
     static let wrists: [WearLook] = [.watchSport, .heartBracelet, .starBangle]
     /// commit 2: the other pack-2 hats, glasses; the headphones; the clogs.
     static let hats: [WearLook] = [.capBaker, .bucketNavy, .bucketCamo, .porkpieCamel, .boaterStraw, .bowlerHat, .beanieChunky, .beanieEarflap, .laurelGold]
-    static let moreGlasses: [WearLook] = [.aviatorsGold, .retroRound, .shieldShades, .pixelShades]
+    static let moreGlasses: [WearLook] = [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .browlineShades, .ovalSlim, .rimlessSunset]
     static var allHats: [WearLook] { caps + hats }
     static var allGlasses: [WearLook] { glasses + moreGlasses }
     nonisolated(unsafe) static var keep: [AnyObject] = []

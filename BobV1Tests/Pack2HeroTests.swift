@@ -37,7 +37,7 @@ enum Pack2Capture {
     static let looks: [WearLook] = {
         var out: [WearLook] = [.starBangle]
         for n in ["capBaker", "aviatorsGold", "watchSport", "clogsComfy", "headphonesStudio", "retroRound", "shieldShades", "catPastel", "pixelShades", "heartGloss", "heartBoppers", "heartBracelet",
-                  "bucketNavy", "snapbackDc", "porkpieCamel", "beanieChunky", "boaterStraw", "bowlerHat", "laurelGold", "beanieEarflap", "mdCap", "vaCap", "bucketCamo", "skiGoggles", "nerdGlasses", "bootsFuzzy"] { if let l = WearLook(rawValue: n) { out.append(l) } }
+                  "bucketNavy", "snapbackDc", "porkpieCamel", "beanieChunky", "boaterStraw", "bowlerHat", "laurelGold", "beanieEarflap", "mdCap", "vaCap", "bucketCamo", "skiGoggles", "nerdGlasses", "bootsFuzzy", "browlineShades", "ovalSlim", "rimlessSunset"] { if let l = WearLook(rawValue: n) { out.append(l) } }
         for n in (ProcessInfo.processInfo.environment["PACK2_EXTRA"] ?? "").split(separator: ",") { if let l = WearLook(rawValue: String(n)) { out.append(l) } }
         return out
     }()
@@ -45,7 +45,7 @@ enum Pack2Capture {
     static func plan(_ l: WearLook) -> (fy: Float, fd: Float, cy: Float, cd: Float, target: SIMD3<Float>?) {
         switch l.rawValue {
         case "capBaker": return (0.6, 3.0, 0.55, 2.2, SIMD3(0, 1.2, 0.1))
-        case "retroRound", "shieldShades", "catPastel", "pixelShades", "heartGloss": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
+        case "browlineShades", "ovalSlim", "rimlessSunset", "retroRound", "shieldShades", "catPastel", "pixelShades", "heartGloss": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))
         case "bucketCamo": return (0.6, 3.4, 0.55, 2.7, SIMD3(0, 1.2, 0.05))
         case "skiGoggles": return (0.6, 3.2, 0.45, 2.1, SIMD3(0, 1.12, 0.25))
         case "nerdGlasses": return (0.6, 3.0, 0.45, 2.0, SIMD3(0, 0.9, 0.3))

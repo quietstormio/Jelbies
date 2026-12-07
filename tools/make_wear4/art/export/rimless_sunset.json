@@ -1,0 +1,103 @@
+{
+ "id": "rimless_sunset",
+ "tris": 668,
+ "verts": 536,
+ "parts": [
+  {
+   "name": "lens-1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "bevel-1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "mountA-1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "mountB-1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "lens+1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "bevel+1",
+   "tris": 60,
+   "verts": 64
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 40
+  },
+  {
+   "name": "mountA+1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "mountB+1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3958,
+  -0.0821,
+  -0.1275
+ ],
+ "bounds_local_max": [
+  0.3958,
+  0.0906,
+  0.064
+ ],
+ "size": [
+  0.7916,
+  0.1728,
+  0.1915
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "sweet"
+ ],
+ "price": 60,
+ "title": "Sunset rimless shades",
+ "batch": 6,
+ "desc": "Rimless sunglasses: thick bevelled one-piece lenses tinted orange at the top to pink at the bottom with a soft glint, a slim gold bridge, gold mounting blocks and slim gold temple arms that run back along the head. Lens bottoms clear of the mouth.",
+ "colourway": "rimless_sunset"
+}

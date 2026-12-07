@@ -1,0 +1,93 @@
+{
+ "id": "oval_slim",
+ "tris": 1212,
+ "verts": 776,
+ "parts": [
+  {
+   "name": "frame-1",
+   "tris": 336,
+   "verts": 168
+  },
+  {
+   "name": "lens-1",
+   "tris": 92,
+   "verts": 96
+  },
+  {
+   "name": "shine-1",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "hinge-1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "frame+1",
+   "tris": 336,
+   "verts": 168
+  },
+  {
+   "name": "lens+1",
+   "tris": 92,
+   "verts": 96
+  },
+  {
+   "name": "shine+1",
+   "tris": 28,
+   "verts": 44
+  },
+  {
+   "name": "hinge+1",
+   "tris": 36,
+   "verts": 20
+  },
+  {
+   "name": "bridge",
+   "tris": 84,
+   "verts": 44
+  },
+  {
+   "name": "temple-1",
+   "tris": 72,
+   "verts": 38
+  },
+  {
+   "name": "temple+1",
+   "tris": 72,
+   "verts": 38
+  }
+ ],
+ "anchor_rest": [
+  0.0,
+  0.82,
+  0.5052
+ ],
+ "bounds_local_min": [
+  -0.3981,
+  -0.0905,
+  -0.1244
+ ],
+ "bounds_local_max": [
+  0.3981,
+  0.0919,
+  0.0676
+ ],
+ "size": [
+  0.7963,
+  0.1824,
+  0.192
+ ],
+ "anchor": "face",
+ "slot": "face",
+ "tags": [
+  "cool",
+  "cute"
+ ],
+ "price": 50,
+ "title": "Slim oval shades",
+ "batch": 6,
+ "desc": "Small narrow 90s oval sunglasses: a thin silver wire frame, near-black lenses with a pale glint, a slim silver bridge and thin temple arms that run back along the head. Lens bottoms clear of the mouth.",
+ "colourway": "oval_slim"
+}
