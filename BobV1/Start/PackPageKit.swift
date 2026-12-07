@@ -79,7 +79,13 @@ enum PackBarState: Equatable {
     private static var cropped: [WearLook: UIImage] = [:]
     /// Packs round 3: the Shop's thumbnail render lifts dark colours (a black hat shows mid grey), so these two black pieces get their darkest colours deepened in the TILE only (the piece on the Jelmiko is unchanged;
     /// every shipped piece's tile is untouched). Colours above luminance 0.2 (the gold stripes, the band) are left exactly as they are, the rest slide continuously down.
-    static let darkTileLooks: Set<WearLook> = [.tophatSilk, .beanieStripeGold]
+    static let darkTileLooks: Set<WearLook> = [.tophatSilk, .beanieStripeGold, .bowtieSatin]
+    /// Yellow vertices (red well above blue, not the blue foot stub, not white sole / laces) go back to the shoe's base gold (0.95, 0.62, 0.05) at their own brightness.
+    static func goldTile(_ c: SIMD4<Float>) -> SIMD4<Float> {
+        guard c.x > 0.05, c.x - c.z > 0.2 * c.x, c.y > 0.35 * c.x, c.z < 0.8 * c.x else { return c }
+        let k = min(max(c.x / 0.95, 0.7), 1.05)
+        return SIMD4(0.95 * k, 0.62 * k, 0.05 * k, c.w)
+    }
     static func deepened(_ c: SIMD4<Float>) -> SIMD4<Float> {
         let l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z
         let k = min(1, l / 0.2)
@@ -95,6 +101,12 @@ enum PackBarState: Equatable {
             if darkTileLooks.contains(look) { m.vertices = m.vertices.map { var v = $0; v.color = deepened(v.color); return v } }
             let a = StoreThumb.angles(for: it)
             raw = StoreThumb.image("pack-hi-\(look.rawValue)", mesh: m, size: 360, yaw: a.yaw, pitch: a.pitch, tight: true)
+        }
+        if look == .sneakerGold {          // round 3: the gold shoe's champagne highlights read pale cream on the tile; saturate the yellow vertices back to gold (tile only: the worn shoe and its art are untouched)
+            var m = StoreThumb.shoeMesh(look)
+            m.vertices = m.vertices.map { var v = $0; v.color = goldTile(v.color); return v }
+            let a = StoreThumb.angles(for: it)
+            raw = StoreThumb.image("pack-tile-\(look.rawValue)", mesh: m, yaw: a.yaw, pitch: a.pitch)
         }
         guard let img = raw ?? StoreThumb.image(for: it) else { return nil }
         let out = PackArtFill.cut(img) ?? img
