@@ -218,7 +218,7 @@ final class AudioHub {
             Task { @MainActor in self?.slog("silenceSecondaryAudioHint"); self?.refreshOtherAudio(); self?.watchdog.nudge() }
         })
         observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.slog("media services reset"); self?.recreateSceneEngine(why: "media services reset"); self?.resumeAfterInterruption(verify: true); self?.guardNudge() }
+            Task { @MainActor in self?.handleMediaServicesReset() }
         })
         lastTick = CACurrentMediaTime()
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in Task { @MainActor in PerfMeter.span("audio.tick") { self?.tick() } } }
@@ -307,9 +307,61 @@ final class AudioHub {
     }
 
     private func playAll() {
+        rebuildAfterMediaReset()          // (only after a media services reset: the session is back, the players are made again before they are started)
         for d in decks { d.player.play() }
         layer?.player.play(); ambDay?.player.play(); ambEve?.player.play()
         resumeLoops()
+    }
+
+    // MARK: media services reset (the system's audio server restarted: every AVAudioPlayer made before it is dead)
+
+    /// The reset notification arrives several times in a few milliseconds and the players must not be made while the server is still down (creating them there measured
+    /// 232 ms on the main thread): it only sets `mediaResetPending`; the ONE rebuild runs in `playAll`, i.e. once the session is back, just before the players are started again.
+    /// A reset that arrives in the background waits for the next return to the foreground (which starts the players through the same path).
+    @ObservationIgnored private var mediaResetPending = false
+    @ObservationIgnored private(set) var mediaResetRebuilds = 0
+    /// Bumped by the rebuild: an effect player that was being made on the play queue before it never joins the new pool.
+    @ObservationIgnored private var poolGeneration = 0
+    /// The notification: only a flag, and ONE resume pass 0.3 s later however many notifications arrive in between (the phone logged three in 40 ms; with the mic or Ears
+    /// holding the session each pass would start the players, and so rebuild, at once).
+    @ObservationIgnored private var mediaResetTask: Task<Void, Never>?
+    private func handleMediaServicesReset() {
+        slog("media services reset")
+        mediaResetPending = true
+        guard mediaResetTask == nil else { return }
+        mediaResetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self else { return }
+            self.mediaResetTask = nil
+            self.recreateSceneEngine(why: "media services reset"); self.resumeAfterInterruption(verify: true); self.guardNudge()
+        }
+    }
+    private func rebuildAfterMediaReset() {
+        guard mediaResetPending else { return }
+        mediaResetPending = false
+        mediaResetRebuilds += 1
+        poolGeneration += 1
+        let t0 = CACurrentMediaTime()
+        // effects: the dead pooled players and their bookkeeping (the next `fire` of each effect makes a fresh one)
+        pool.removeAll(); creating.removeAll(); queuedPlayers.removeAll()
+        // music decks whose player is dead (all of them: they were made before the reset); the director starts the next track on a new player (`ensureMusic`)
+        decks.removeAll()
+        // the two room ambience beds and the play layer come back as new players at the same fader levels
+        ambDay = rebuiltLoop("day_room", like: ambDay)
+        ambEve = rebuiltLoop("evening_room", like: ambEve)
+        if let l = layer, l.fader.level > 0.0001 || l.fader.target > 0 { layer = rebuiltLoop("lofi_play", like: l) } else { layer = nil }          // (an idle layer is made again by its next `.layerOn`)
+        // one-shots: made on demand by their own code
+        jingle = nil; sting = nil; clips.removeAll()
+        rainPlayer = nil          // `stormBed` makes it again at the next step that wants rain
+        // loops: nothing else would make these again while their scene is still running, so a wanted one is made now
+        if scrubPlayer != nil { scrubPlayer = nil; installScrubPlayer(); if scrubWanted, let p = scrubPlayer { startScrub(p) } }
+        beachPlayer = nil; if beachWant { beachAmbience(true) }
+        crowdPlayers = []; crowdFade = -1; if crowdWant { raceCrowd(true) }
+        JLog.audio("media reset rebuild #\(mediaResetRebuilds): \(String(format: "%.0f", (CACurrentMediaTime() - t0) * 1000)) ms")
+    }
+    private func rebuiltLoop(_ name: String, like old: (player: AVAudioPlayer, fader: Fader)?) -> (player: AVAudioPlayer, fader: Fader)? {
+        guard let old, let n = loopPlayer(name) else { return nil }
+        return (n.player, old.fader)
     }
 
     /// A resume that is waiting for the off-main session setup: the ensure-music pass (and the 0.5 s re-check when asked) runs once the players have been started.
@@ -784,6 +836,7 @@ final class AudioHub {
     }
 
     private func preloadEffects() {
+        let gen0 = poolGeneration          // (a media services reset while this runs: the players made so far are dead and must not join the pool)
         if scrubPlayer == nil, let u = url("scrub_loop_1"), let p = try? AVAudioPlayer(contentsOf: u) {
             p.numberOfLoops = -1; p.volume = 0; p.prepareToPlay(); scrubPlayer = p
         }
@@ -801,7 +854,7 @@ final class AudioHub {
                 i += 24
                 let done = batch
                 let alive: Bool = await MainActor.run {
-                    guard let self, self.started else { return false }
+                    guard let self, self.started, self.poolGeneration == gen0 else { return false }
                     for (name, p) in done.made where self.pool[name] == nil { self.pool[name] = [p] }          // a clip fired meanwhile already made its own
                     return true
                 }
@@ -816,6 +869,16 @@ final class AudioHub {
     @ObservationIgnored private(set) var scrubWanted = false
     /// Test seam: every effect that got past the guards, in order (muted hubs record nothing).
     @ObservationIgnored private(set) var _playLog: [String] = []
+
+    private func installScrubPlayer() {
+        if let u = url("scrub_loop_1"), let p = try? AVAudioPlayer(contentsOf: u) { p.numberOfLoops = -1; p.volume = 0; p.prepareToPlay(); scrubPlayer = p }
+    }
+    private func startScrub(_ p: AVAudioPlayer) {
+        let level = settings.sfxLevel * duck.gain
+        p.volume = 0
+        if !p.isPlaying { p.currentTime = 0; p.play() }
+        p.setVolume(min(1, SFX.scrubLoop.gain * level * AudioMix.sfxMaster), fadeDuration: BathSFX.scrubFade)
+    }
 
     /// True while the finger scrubs the soap: the loop fades in; false: it fades out and stops. Idempotent per frame.
     func scrubLoop(_ on: Bool) {
@@ -857,6 +920,22 @@ final class AudioHub {
     func _openForTest() { muted = false; started = true; active = true }
     nonisolated(unsafe) static var playedTap: ((String) -> Void)?
     func _fire(_ name: String, volume: Float = 0.7) { fire(name, volume: volume, pan: 0) }
+    /// Tests (AudioLifecycleTests): the media reset seams and what they changed.
+    func _cancelPreloadForTest() { preloadTask?.cancel() }
+    func _mediaResetForTest() { handleMediaServicesReset() }
+    var _mediaResetPending: Bool { mediaResetPending }
+    var _mediaResetRebuilds: Int { mediaResetRebuilds }
+    func _poolCount(_ name: String) -> Int { pool[name]?.count ?? 0 }
+    func _poolPlayers(_ name: String) -> [AVAudioPlayer] { pool[name] ?? [] }
+    func _stopPoolPlayers() { for ps in pool.values { for p in ps { p.stop() } } }
+    var _ambDayPlayer: AVAudioPlayer? { ambDay?.player }
+    var _ambEvePlayer: AVAudioPlayer? { ambEve?.player }
+    var _ambDayFaderLevel: Float? { ambDay?.fader.level }
+    func _setAmbDayFaderForTest(_ v: Float) { ambDay?.fader.snap(v) }
+    var _beachPlayer: AVAudioPlayer? { beachPlayer }
+    var _crowdPlayers: [AVAudioPlayer] { crowdPlayers }
+    var _scrubPlayer: AVAudioPlayer? { scrubPlayer }
+    func _installScrubForTest() { installScrubPlayer() }
     private func fire(_ name: String, volume: Float, pan: Float, rate: Float = 1) {
         Self.firedTap?(name); Self.firedVolumeTap?(name, volume)
         if Self.dryRun { return }
@@ -867,11 +946,13 @@ final class AudioHub {
         PerfProbe.end("au.pick", q0)
         if p == nil, ps.count + (creating[name] ?? 0) < 3 {          // a fourth overlapping voice is not made: a first overlap builds the player on the queue too (file read + prepare)
             creating[name, default: 0] += 1
+            let gen = poolGeneration
             Self.playQueue.async { [weak self] in
-                guard let np = try? AVAudioPlayer(contentsOf: u) else { DispatchQueue.main.async { self?.creating[name, default: 1] -= 1 }; return }
+                guard let np = try? AVAudioPlayer(contentsOf: u) else { DispatchQueue.main.async { guard let self, gen == self.poolGeneration else { return }; self.creating[name, default: 1] -= 1 }; return }
                 np.enableRate = true; np.prepareToPlay()
                 np.volume = volume; np.pan = pan; np.rate = rate; np.currentTime = 0; let ok = np.play()
-                DispatchQueue.main.async { guard let self else { return }; self.creating[name, default: 1] -= 1; self.pool[name, default: []].append(np); if ok { Self.playedTap?(name) } }
+                // (a player made before a media services reset belongs to the old, dead pool: it is not added to the new one)
+                DispatchQueue.main.async { guard let self, gen == self.poolGeneration else { return }; self.creating[name, default: 1] -= 1; self.pool[name, default: []].append(np); if ok { Self.playedTap?(name) } }
             }
             Ears.shared.noteAppSound()
         }
