@@ -4,7 +4,9 @@
 //  The bar is the cream capsule at the top LEFT, at the HUD's left margin directly under the top-left control (the same pills the close-up's cuddle line always used), drawn in its own pass-through window (like the tip cards) so it
 //  stands in the same spot over the room, the park, a Town screen or a sheet. Never over the left rail, the mic, the heart or a menu (they are at the bottom).
 //  Behaviour: one message at a time (no overlap), 2.5 to 4 s by length, anything above chatty replaces a chatty line (a refusal / error too), repeats are merged, VoiceOver hears each once,
-//  Reduce Motion gets a plain fade. Tip cards share the anchor (`GameMessageLayout`) and never show at the same time (the message waits for the tip). A sound caption is a second, smaller pill under the message and is never dropped.
+//  Reduce Motion gets a plain fade. Tip cards share the anchor (`GameMessageLayout`) and never show at the same time (the message waits for the tip). A sound caption is a second, smaller pill under the message; it never replaces a message and goes only when its time is up or the screen in front changes.
+//  A page in front of the room (a Town page, the Shop, Settings, an album, the menu / the Spring) has a back button and a title in the top-left band, so the bar never stands there: a line said by a page stands in the page's free bottom band
+//  (the tip cards' place), and a line that only makes sense in the room (the mic hint, what was heard, cuddle / rare notices ...) is held until the room is back. A line of the room is dropped when a page comes in front.
 //  Thought bubbles above a Jelmiko (needs, the "Not hungry" label) are part of the world and stay where they are.
 //
 
@@ -38,6 +40,13 @@ enum GameMessageLayout {
         return landscape ? min(size.width * 0.55, 520, room) : min(room, 520)
     }
     static func left(safeLeft: CGFloat) -> CGFloat { safeLeft + margin }
+
+    /// Where a line stands while a page is in front: the page's free bottom band, the same place its first-visit tip card uses (TipPlacement, Start/TipCards.swift): clear of the home indicator and of the page's pinned bottom bar.
+    /// Returns the line's left x and its BOTTOM edge y (window points). Pure, so tests can run it for every size.
+    static func pageAnchor(page: String, size: CGSize, safe: UIEdgeInsets) -> CGPoint {
+        TipPlacement.origin(TipPlace.of(page), size: size, safe: safe, heads: [], h: 0) ?? CGPoint(x: margin, y: size.height - safe.bottom - 12)
+    }
+    static func pageWidth(_ size: CGSize) -> CGFloat { TipPlacement.width(size) }
 }
 
 @MainActor
@@ -64,6 +73,8 @@ final class GameMessageCenter {
         let identifier: String
         let announce: Bool
         let posted: Date
+        /// The screen it belongs to: the page in front when it was said (nil = the room / a scene; a room-only line is always nil, even when it was said under a page).
+        var page: String? = nil
         /// A hint that stays until the player acts (VoiceOver / "Longer hints"): up to `stickyMax`, or until `dismiss(identifier:)`.
         var sticky = false
         var shownAt: Date?
@@ -85,6 +96,40 @@ final class GameMessageCenter {
         return minDuration + (maxDuration - minDuration) * f
     }
 
+    /// Lines that only make sense in the room: under a page they are held (shown when the room is back, or dropped as stale), and a shown one is dropped when a page comes in front.
+    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "play-hint", "play-net-none"]
+    /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
+    nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
+
+    /// The screen in front, as GameScreen sees it (nil = the room): "town", "shop", "race", "show", "volley", "profile", "friends", "settings", "album" (ids as the tip cards' `TipPlace.of`).
+    var gamePage: String? { didSet { if oldValue != gamePage { recomputePage() } } }
+    /// The menu / the Jelly Spring / the opening replace the game (ContentView).
+    var menuUp = false { didSet { if oldValue != menuUp { recomputePage() } } }
+    /// The Shop's item sheet is up.
+    var sheetUp = false { didSet { if oldValue != sheetUp { tick(now: clock()) } } }
+    /// What is in front now: nil = the room or a scene (the bar is where it always was), else a page (the bar stands in its bottom band).
+    private(set) var page: String?
+    private func recomputePage() {
+        let now = clock()
+        let new = menuUp ? "menu" : gamePage
+        guard new != page else { return }
+        page = new
+        // a line said on another screen goes: shown lines of the old screen, queued lines that are not held for the room (a refusal always stays: it must be seen)
+        func goes(_ m: Message) -> Bool { m.page != new && !(m.priority == .important && !Self.roomOnly.contains(m.identifier)) }
+        if let c = current, goes(c) { current = nil }
+        if let c = caption, goes(c) { caption = nil }
+        queue.removeAll { goes($0) && !Self.roomOnly.contains($0.identifier) }
+        pruneHooks()
+        layoutTick &+= 1
+        tick(now: now)
+    }
+    /// A held line (a room line under a page, a Shop toast under its sheet) is not shown yet.
+    private func canShow(_ m: Message) -> Bool {
+        if page != nil, Self.roomOnly.contains(m.identifier) { return false }
+        if sheetUp, Self.heldWhileSheet.contains(m.identifier) { return false }
+        return true
+    }
+
     /// Bumped when the bar's anchor moves (GameMessageLayout); the bar reads it so it re-places itself.
     var layoutTick = 0
     private(set) var current: Message?
@@ -93,6 +138,8 @@ final class GameMessageCenter {
     private(set) var queue: [Message] = []
     @ObservationIgnored private var seq = 0
     @ObservationIgnored private var lastShown: (text: String, at: Date)?
+    /// The time the screen-change paths use (tests swap it).
+    @ObservationIgnored var clock: () -> Date = { Date() }
     /// A tip card is up: the bar waits (tests swap it).
     @ObservationIgnored var tipShowing: () -> Bool = { TipBook.shared.current != nil }
     /// Real use schedules the expiry itself; tests turn it off and call `tick(now:)`.
@@ -109,17 +156,19 @@ final class GameMessageCenter {
         if priority == .caption {
             if caption?.text == text { return }
             seq += 1
-            caption = Message(id: seq, text: text, icon: icon, priority: .caption, scope: scope, identifier: identifier, announce: false, posted: now, shownAt: now)
+            caption = Message(id: seq, text: text, icon: icon, priority: .caption, scope: scope, identifier: identifier, announce: false, posted: now, page: page, shownAt: now)
             arm(now: now)
             return
         }
         if current?.text == text || queue.contains(where: { $0.text == text }) { return }          // a repeat: merged
         if let l = lastShown, l.text == text, now.timeIntervalSince(l.at) < Self.mergeWindow { return }
         seq += 1
-        let m = Message(id: seq, text: text, icon: icon, priority: priority, scope: scope, identifier: identifier, announce: announce, posted: now, sticky: sticky, shownAt: nil)
+        let m = Message(id: seq, text: text, icon: icon, priority: priority, scope: scope, identifier: identifier, announce: announce, posted: now, page: Self.roomOnly.contains(identifier) ? nil : page, sticky: sticky, shownAt: nil)
         if let onShown { hooks[m.id] = onShown }
-        if let c = current, Self.replaces(m, c) { show(m, now: now); return }
-        if current == nil, !tipShowing() { show(m, now: now); return }
+        if canShow(m) {
+            if let c = current, Self.replaces(m, c) { show(m, now: now); return }
+            if current == nil, !tipShowing() { show(m, now: now); return }
+        }
         queue.append(m)
         queue = Self.stableSorted(queue)          // (highest first, equal priorities in the order posted)
         if queue.count > Self.queueCap { queue.removeLast(queue.count - Self.queueCap) }
@@ -140,7 +189,7 @@ final class GameMessageCenter {
         if let c = current, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { current = nil }
         if let c = caption, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { caption = nil }
         queue.removeAll { now.timeIntervalSince($0.posted) > Self.staleAfter }
-        if current == nil, !tipShowing(), !queue.isEmpty { show(queue.removeFirst(), now: now) }
+        if current == nil, !tipShowing(), let i = queue.firstIndex(where: { canShow($0) }) { show(queue.remove(at: i), now: now) }
         pruneHooks()
         if current != nil || caption != nil || !queue.isEmpty { arm(now: now) }
     }
@@ -205,6 +254,28 @@ struct GameMessageBar: View {
             // a caption sits under the message, or under a top tip card (a caption is never dropped for a tip); alone it takes the bar's place
             let tipBottom: CGFloat? = book.current != nil && book.cardFrame.minY < geo.size.height / 2 && book.cardFrame != .zero ? book.cardFrame.maxY + 6 : nil
             let top = GameMessageLayout.top(safeTop: safe.top, portrait: geo.size.height > geo.size.width)
+            if let page = center.page {
+                // a page is in front: its header (back button, title) owns the top band, so the line stands in the page's free bottom band, where its tip card stands
+                let o = GameMessageLayout.pageAnchor(page: page, size: geo.size, safe: safe)
+                ZStack(alignment: .bottomLeading) {
+                    Color.clear
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let c = center.caption {
+                            GameMessageCapsule(text: c.text, icon: c.icon, identifier: c.identifier, small: true).id(c.id).transition(.opacity)
+                        }
+                        if let m = center.current {
+                            GameMessageCapsule(text: m.text, icon: m.icon, identifier: m.identifier).id(m.id)
+                                .transition(Self.reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 10)))
+                        }
+                    }
+                    .frame(maxWidth: GameMessageLayout.pageWidth(geo.size), alignment: .leading)
+                    .padding(.leading, o.x)
+                    .padding(.bottom, max(0, geo.size.height - o.y))
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
+                .animation(.easeOut(duration: 0.25), value: center.current?.id)
+                .animation(.easeOut(duration: 0.2), value: center.caption?.id)
+            } else {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 VStack(alignment: .leading, spacing: 6) {
@@ -234,6 +305,7 @@ struct GameMessageBar: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .animation(.easeOut(duration: 0.25), value: center.current?.id)
             .animation(.easeOut(duration: 0.2), value: center.caption?.id)
+            }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

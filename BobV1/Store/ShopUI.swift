@@ -50,6 +50,8 @@ struct ShopScreen: View {
     @Environment(\.verticalSizeClass) private var vsc          // .compact = a phone on its side
     private var wide: Bool { vsc == .compact }
     @Environment(\.dynamicTypeSize) private var dts
+    /// The Shop itself has a line up (a bought / premium note): it stands in the bottom band, so the list gets room above it.
+    private var shopLineUp: Bool { let c = GameMessageCenter.shared; return c.page == "shop" && (c.current != nil || c.caption != nil) }
     /// iPad only: the grid's width (columns follow it) and the scale of the card art, text and tabs (1 on iPhone, so the phone is unchanged).
     @State private var gridSize = CGSize(width: 820, height: 1180)
     private let pad = PadLayout.isPad
@@ -132,11 +134,14 @@ struct ShopScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {          // while the first-time Shop tip is up, the grid ends above it: the card never covers a card to buy
-            Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : 0)
+            Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : (shopLineUp ? (dts.isAccessibilitySize ? 220 : 120) : 0))          // (a line the Shop says stands in the same band: the grid ends above it too)
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
+                .animation(.easeInOut(duration: 0.2), value: shopLineUp)
         }
         .background(SK.cream.ignoresSafeArea())
         .accessibilityHidden(premiumOpen)
+        .onChange(of: selected != nil) { _, up in GameMessageCenter.shared.sheetUp = up }          // the item sheet covers the bottom band: the Shop's toasts wait for it (UI/GameMessageCenter.swift)
+        .onDisappear { GameMessageCenter.shared.sheetUp = false }
         .onChange(of: shopScenePhase) { _, p in if p == .active { bannerShown = PremiumBannerStore().bannerVisible(current: PremiumBannerStore.liveSlugs) } }          // (re-read on a return to the foreground, never while browsing)
         .accessibilityIdentifier("shop-screen")          // (before the overlay: the identifier must not be pushed onto the store's own buttons)
         .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
