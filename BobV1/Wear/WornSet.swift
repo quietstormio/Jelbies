@@ -299,6 +299,8 @@ final class WornSet {
         let tr = RoomMeshBuilder(); tr.material = .plain
         lastBounds = []
         guard !hidden else { return (op, tr.mesh) }
+        if PushGridStats.on { PushGridStats.begin(effects: puffs.instances.count + splashes.instances.count) }
+        defer { if PushGridStats.on { PushGridStats.end() } }
         op.vertices.reserveCapacity(lastOpVertices); op.indices.reserveCapacity(lastOpIndices)
         for (id, s) in slots.enumerated() {
             let sk = skin(id)
@@ -536,34 +538,11 @@ final class WornSet {
             }
             // the push is spread along the strand: a neighbour within `reach` of a pushed point follows it by a falling share, so the string leaves and rejoins the wall in a smooth
             // curve instead of a V (WearLimbs.spread)
-            if !srcPos.isEmpty {
-                let R = WearLimbs.spread
-                var lo = srcPos[0], hi = srcPos[0]
-                for q in srcPos { lo = simd_min(lo, q); hi = simd_max(hi, q) }
-                lo -= R; hi += R
-                // sources hashed into cells of size R: a neighbour only looks at the 27 cells round it
-                let dim = SIMD3<Int>(Int(((hi.x - lo.x) / R).rounded(.up)) + 1, Int(((hi.y - lo.y) / R).rounded(.up)) + 1, Int(((hi.z - lo.z) / R).rounded(.up)) + 1)
-                var cells = [[Int32]](repeating: [], count: dim.x * dim.y * dim.z)
-                func cell(_ q: SIMD3<Float>) -> SIMD3<Int> { let f = ((q - lo) / R).rounded(.down); return SIMD3(min(max(Int(f.x), 0), dim.x - 1), min(max(Int(f.y), 0), dim.y - 1), min(max(Int(f.z), 0), dim.z - 1)) }
-                for j in srcPos.indices { let c = cell(srcPos[j]); cells[(c.z * dim.y + c.y) * dim.x + c.x].append(Int32(j)) }
-                func share(_ q: SIMD3<Float>) -> SIMD3<Float> {
-                    guard all(q .>= lo) && all(q .<= hi) else { return .zero }
-                    let c0 = cell(q)
-                    var best = SIMD3<Float>.zero, bestL: Float = 0
-                    for z in max(c0.z - 1, 0)...min(c0.z + 1, dim.z - 1) { for y in max(c0.y - 1, 0)...min(c0.y + 1, dim.y - 1) { for x in max(c0.x - 1, 0)...min(c0.x + 1, dim.x - 1) {
-                        for j32 in cells[(z * dim.y + y) * dim.x + x] {
-                            let j = Int(j32), d = simd_distance(q, srcPos[j])
-                            if d >= R { continue }
-                            let f = (1 - d / R) * (1 - d / R)
-                            var v = srcDelta[j] * f
-                            let ln = simd_length(v)
-                            if ln > WearLimbs.spreadMax { v *= WearLimbs.spreadMax / ln }          // a neighbour never leaves the wall by more than this on a push that is not its own
-                            let l = simd_length_squared(v)
-                            if l > bestL { bestL = l; best = v }
-                        }
-                    } } }
-                    return best
-                }
+            // (perf-pushgrid-r1: the sources sit in a sorted list of their cells, see PushShare: the dense grid over the whole padded box cost millions of empty arrays when one source was far from the rest.
+            // nil = a source is not a finite point, or the box is not a box: no spread for this piece this frame.)
+            if !srcPos.isEmpty, let grid = PushShare(srcPos: srcPos) {
+                if PushGridStats.on { PushGridStats.entry(cells: Double(grid.dim.x) * Double(grid.dim.y) * Double(grid.dim.z)) }
+                func share(_ q: SIMD3<Float>) -> SIMD3<Float> { grid.share(q, srcPos: srcPos, srcDelta: srcDelta) }
                 for k in p.clusterRep.indices where p.clusterRep[k] >= 0 && !(lvOn && p.clusterLevel[k]) {
                     if let x = clusterXf[k], simd_length_squared(delta[k]) < 1e-5 { delta[k] = share(x.c) }
                 }
@@ -686,5 +665,137 @@ final class WornSet {
             if sigma > 0 { for i in p.idx { m.indices.append(i + base) } }
             else { var t = 0; while t + 2 < p.idx.count { m.indices.append(p.idx[t] + base); m.indices.append(p.idx[t + 2] + base); m.indices.append(p.idx[t + 1] + base); t += 3 } }
         }
+    }
+}
+
+/// perf-pushgrid-r1: developer counters for the clothing frame (counts and times only, nothing is drawn differently). Off unless `-PushGridStats 1` is passed and `DevArgs.enabled`; every 600 wear frames
+/// one NSLog line: how many frames entered the limb-push grid block and the cells the dense grid would have needed (width x height x depth of the padded box), and the frame time in four classes
+/// (entered the block or not, a splash / puff alive or not), so a grid cost can be told from a splash cost.
+nonisolated enum PushGridStats {
+    nonisolated(unsafe) static let on: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "PushGridStats") == 1
+    nonisolated(unsafe) static var frames = 0, frameCells: Double = 0, frameStart: UInt64 = 0, live = 0, windows = 0
+    nonisolated(unsafe) static var everMaxCells: Double = 0, everMaxLive = 0
+    nonisolated(unsafe) static var cells: [Double] = []
+    nonisolated(unsafe) static var us: [[Double]] = [[], [], [], []]            // 0 plain, 1 entered grid, 2 effect alive, 3 both
+    static func begin(effects: Int) { frameCells = 0; live = effects; frameStart = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+    static func entry(cells c: Double) { frameCells += c }
+    static func end() {
+        let t = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - frameStart) / 1000
+        frames += 1
+        let k = (frameCells > 0 ? 1 : 0) + (live > 0 ? 2 : 0)
+        us[k].append(t)
+        if frameCells > 0 { cells.append(frameCells); everMaxCells = max(everMaxCells, frameCells) }
+        everMaxLive = max(everMaxLive, live)
+        guard frames % 600 == 0 else { return }
+        func pct(_ a: [Double], _ q: Double) -> Double { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * q))] }
+        windows += 1
+        let names = ["plain", "entered grid", "effect alive", "both"]
+        var line = String(format: "[pushgrid] window %d: %d wear frames, %d entered the grid block, cells per entering frame median %.0f p95 %.0f max %.0f (all-time max %.0f), most live puff / splash instances %d;", windows, frames, cells.count, pct(cells, 0.5), pct(cells, 0.95), pct(cells, 1), everMaxCells, everMaxLive)
+        for i in 0..<4 { line += String(format: " %@: n=%d us median %.0f p95 %.0f max %.0f;", names[i], us[i].count, pct(us[i], 0.5), pct(us[i], 0.95), pct(us[i], 1)) }
+        NSLog("%@", line)
+        frames = 0; cells = []; us = [[], [], [], []]
+    }
+}
+
+/// perf-pushgrid-r1: the spread of a limb push along a strand (the `share` of `WornSet.emit`). The old code built a dense grid of empty arrays over the padded box of the pushed points every
+/// frame an arm pushed a piece, so its cost followed the box VOLUME (and a source far from the rest, or a non-finite one, would have meant millions of cells or a trap on `Int(non-finite)`).
+/// Now: a box of up to `denseLimit` cells (every real piece: the largest seen is 2,210 cells) is one flat counting-sorted list in reusable buffers (no allocation per frame); a bigger box is a list of
+/// the sources sorted by (z, y, x, index) with a binary search per row. Either way cell membership (`cell`, the clamps, `lo` / `hi` / `dim`), the visit order (z, then y, then x, then sources in
+/// ascending index) and every floating-point expression are the old code's, so the chosen vector is bit-identical, ties included.
+/// Main thread only: the scratch buffers are static; a lookup keeps its own reference to them, so build the next one only after the last is no longer used (one piece at a time, as `emit` does).
+nonisolated struct PushShare {
+    static let denseLimit = 16384
+    let R: Float, lo: SIMD3<Float>, hi: SIMD3<Float>, dim: SIMD3<Int>, dense: Bool
+    nonisolated(unsafe) private static var scratchStart: [Int32] = [], scratchList: [Int32] = [], scratchCell: [SIMD3<Int>] = []
+    private(set) var start: [Int32] = []                // dense: per cell, where its sources begin in `list` (cell count + 1 entries)
+    private(set) var list: [Int32] = []                 // dense: source indices grouped by cell, ascending within a cell; sparse: source indices sorted by (z, y, x, index)
+    private(set) var cellOf: [SIMD3<Int>] = []          // sparse: per source, its cell
+    /// nil when a source is not a finite point or the box is too big to count in cells (the old code trapped, or tried to allocate for ever, on those): the piece then gets no spread for that frame.
+    init?(srcPos: [SIMD3<Float>], denseLimit: Int = PushShare.denseLimit) {
+        R = WearLimbs.spread
+        var lo = srcPos[0], hi = srcPos[0]
+        for q in srcPos { lo = simd_min(lo, q); hi = simd_max(hi, q) }
+        lo -= R; hi += R
+        let ext = (hi - lo) / R
+        guard lo.x.isFinite, lo.y.isFinite, lo.z.isFinite, hi.x.isFinite, hi.y.isFinite, hi.z.isFinite, ext.x < 1e12, ext.y < 1e12, ext.z < 1e12 else { return nil }
+        for q in srcPos { guard q.x.isFinite, q.y.isFinite, q.z.isFinite else { return nil } }
+        self.lo = lo; self.hi = hi
+        dim = SIMD3<Int>(Int(((hi.x - lo.x) / R).rounded(.up)) + 1, Int(((hi.y - lo.y) / R).rounded(.up)) + 1, Int(((hi.z - lo.z) / R).rounded(.up)) + 1)
+        dense = Double(dim.x) * Double(dim.y) * Double(dim.z) <= Double(denseLimit)
+        if dense {
+            let n = dim.x * dim.y * dim.z
+            var st = Self.scratchStart, ls = Self.scratchList
+            Self.scratchStart = []; Self.scratchList = []                       // (so the two arrays below are uniquely held and keep their capacity between frames)
+            st.removeAll(keepingCapacity: true); st.append(contentsOf: repeatElement(0, count: n + 1))
+            ls.removeAll(keepingCapacity: true); ls.append(contentsOf: repeatElement(0, count: srcPos.count))
+            for j in srcPos.indices { let c = cell(srcPos[j]); st[(c.z * dim.y + c.y) * dim.x + c.x + 1] += 1 }
+            for i in 0..<n { st[i + 1] += st[i] }                               // (st[i] = where cell i begins, st[i + 1] = where it ends)
+            // a stable counting sort: sources go in by ascending index, each cell's cursor is its start slot, which then holds the cell's END = the next cell's start
+            for j in srcPos.indices { let c = cell(srcPos[j]), i = (c.z * dim.y + c.y) * dim.x + c.x; ls[Int(st[i])] = Int32(j); st[i] += 1 }
+            var i = n
+            while i > 0 { st[i] = st[i - 1]; i -= 1 }
+            st[0] = 0
+            start = st; list = ls
+            Self.scratchStart = st; Self.scratchList = ls
+        } else {
+            var cs = Self.scratchCell, ls = Self.scratchList
+            Self.scratchCell = []; Self.scratchList = []
+            cs.removeAll(keepingCapacity: true); ls.removeAll(keepingCapacity: true)
+            for j in srcPos.indices { cs.append(cell(srcPos[j])); ls.append(Int32(j)) }
+            let cells = cs
+            ls.sort { a, b in
+                let ca = cells[Int(a)], cb = cells[Int(b)]
+                if ca.z != cb.z { return ca.z < cb.z }
+                if ca.y != cb.y { return ca.y < cb.y }
+                if ca.x != cb.x { return ca.x < cb.x }
+                return a < b
+            }
+            cellOf = cs; list = ls
+            Self.scratchCell = cs; Self.scratchList = ls
+        }
+    }
+    func cell(_ q: SIMD3<Float>) -> SIMD3<Int> { let f = ((q - lo) / R).rounded(.down); return SIMD3(min(max(Int(f.x), 0), dim.x - 1), min(max(Int(f.y), 0), dim.y - 1), min(max(Int(f.z), 0), dim.z - 1)) }
+    /// Sorted-list mode: the first position in `list` whose (z, y, x) is not below the given cell.
+    private func lowerBound(_ z: Int, _ y: Int, _ x: Int) -> Int {
+        var a = 0, b = list.count
+        while a < b {
+            let m = (a + b) >> 1, c = cellOf[Int(list[m])]
+            let below = c.z != z ? c.z < z : (c.y != y ? c.y < y : c.x < x)
+            if below { a = m + 1 } else { b = m }
+        }
+        return a
+    }
+    func share(_ q: SIMD3<Float>, srcPos: [SIMD3<Float>], srcDelta: [SIMD3<Float>]) -> SIMD3<Float> {
+        guard all(q .>= lo) && all(q .<= hi) else { return .zero }
+        let c0 = cell(q)
+        var best = SIMD3<Float>.zero, bestL: Float = 0
+        @inline(__always) func visit(_ j: Int) {
+            let d = simd_distance(q, srcPos[j])
+            if d >= R { return }
+            let f = (1 - d / R) * (1 - d / R)
+            var v = srcDelta[j] * f
+            let ln = simd_length(v)
+            if ln > WearLimbs.spreadMax { v *= WearLimbs.spreadMax / ln }          // a neighbour never leaves the wall by more than this on a push that is not its own
+            let l = simd_length_squared(v)
+            if l > bestL { bestL = l; best = v }
+        }
+        for z in max(c0.z - 1, 0)...min(c0.z + 1, dim.z - 1) { for y in max(c0.y - 1, 0)...min(c0.y + 1, dim.y - 1) {
+            let x0 = max(c0.x - 1, 0), x1 = min(c0.x + 1, dim.x - 1)
+            if dense {
+                // the cells x0...x1 of one row are neighbours in the cell order, so their sources are one run of `list`: x ascending, then source index ascending
+                let row = (z * dim.y + y) * dim.x
+                var k = Int(start[row + x0]); let end = Int(start[row + x1 + 1])
+                while k < end { visit(Int(list[k])); k += 1 }
+            } else {
+                var n = lowerBound(z, y, x0)
+                while n < list.count {
+                    let j = Int(list[n]), c = cellOf[j]
+                    if c.z != z || c.y != y || c.x > x1 { break }
+                    n += 1
+                    visit(j)
+                }
+            }
+        } }
+        return best
     }
 }
