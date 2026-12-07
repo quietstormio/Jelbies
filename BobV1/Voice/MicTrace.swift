@@ -16,6 +16,8 @@ nonisolated enum TraceMark: Int, CaseIterable, Sendable {
     case begin, sessionAsked, queueEntered, categoryDone, activeDone, engineUp, live
     case startEntered, engineReady, analyzerBuilt, contextBegin, contextDone, analyzerStarted, volatile
     case release, listenOff, glowGone, engineStopped, finalized, transcript, heard, reaction, putBack
+    /// `setCategory` returned, before `setAllowHapticsAndSystemSoundsDuringRecording(true)` (splits the category switch from the haptics flag). Appended last.
+    case catSet
 }
 
 /// One press. All state behind one lock (marks arrive from several threads).
@@ -76,6 +78,8 @@ nonisolated final class PressTrace: @unchecked Sendable {
 nonisolated struct PressSummary: Sendable {
     var fields: [(String, Double?)] = []
     var extras: [(String, String)] = []
+    /// Text fields printed after the numeric ones (new fields go at the end of the line; `extras` print before the numbers).
+    var tail: [(String, String)] = []
 
     static func fmt(_ v: Double?) -> String { v.map { String(Int($0.rounded())) } ?? "-" }
 
@@ -83,6 +87,7 @@ nonisolated struct PressSummary: Sendable {
         var s = "[micbench] press \(number) variant=\(variant) cold=\(cold ? 1 : 0)"
         for (k, v) in extras { s += " \(k)=\(v)" }
         for (k, v) in fields { s += " \(k)=\(Self.fmt(v))" }
+        for (k, v) in tail { s += " \(k)=\(v)" }
         if let note { s += " \(note)" }
         return s
     }
@@ -123,6 +128,17 @@ nonisolated enum MicTrace {
     nonisolated(unsafe) private static var observers: [NSObjectProtocol] = []
     nonisolated(unsafe) private static var probe: Timer?
     nonisolated(unsafe) private static var probeN = 0
+    nonisolated(unsafe) private static var spanLog: [(s: Double, e: Double, name: String, sub: Bool)] = []
+    /// Test seam: nil = decided from `-MicProbe` and the mode (see `playerProbeOn`).
+    nonisolated(unsafe) static var probeOverride: Bool?
+    /// Whether the 10 ms timer also reads the music players' state (`AudioHub.traceMusicProbe()`, on main, every 50 ms: AVAudioPlayer `isPlaying` / `currentTime`).
+    /// Measuring mode (the default-on phone path): OFF, because the reads are themselves main-thread audio calls that can wait on a route change. `-VoiceLog 1` / `-MicBench N`: ON as before.
+    /// `-MicProbe 0` switches it off for those too; `-MicProbe 1` switches it on in measuring mode. Dev builds only.
+    static func playerProbeOn(measureMode: Bool, devArgs: Bool = DevArgs.enabled, defaults: UserDefaults = .standard) -> Bool {
+        guard devArgs else { return !measureMode }
+        if defaults.object(forKey: "MicProbe") != nil { return defaults.integer(forKey: "MicProbe") != 0 }
+        return !measureMode
+    }
     /// Where lines are appended (Documents/micbench.log); a test points it elsewhere.
     nonisolated(unsafe) static var logURL: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("micbench.log")
     /// Prints every finished press (the bench prints its own, with the quick flag).
@@ -206,11 +222,13 @@ nonisolated enum MicTrace {
             let r = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) ?? 99
             record("intr", "type\(r)")
         })
+        // Per fire (main thread, every 10 ms): one clock read and one timestamp appended under the lock. That is all the timer does when the player probe is off (measuring mode);
+        // its only use is to show gaps in the main thread's run loop. With the probe on, every 5th fire also reads the players (AudioHub.traceMusicProbe).
+        let probeOn = probeOverride ?? playerProbeOn(measureMode: measureMode)
         let p = Timer(timeInterval: 0.01, repeats: true) { _ in
             let now = CACurrentMediaTime()
-            probeN += 1
             var sample: (Bool, Bool)?
-            if probeN % 5 == 0 { sample = MainActor.assumeIsolated { AudioHub.shared.traceMusicProbe() } }
+            if probeOn { probeN += 1; if probeN % 5 == 0 { sample = MainActor.assumeIsolated { AudioHub.shared.traceMusicProbe() } } }
             lock.lock()
             ticks.append(now); if ticks.count > 4000 { ticks.removeFirst(1500) }
             if let s = sample { playback.append((now, s.0, s.1)); if playback.count > 1500 { playback.removeFirst(500) } }
@@ -235,29 +253,69 @@ nonisolated enum MicTrace {
         lock.lock(); events.append((CACurrentMediaTime(), kind, detail)); if events.count > 400 { events.removeFirst(100) }; lock.unlock()
     }
 
+    /// A named main-thread span (PerfMeter.span / sub) of 1 ms or more finished: kept for naming what covered a main-thread gap. Spans of 30 ms or more also go into the events.
+    static func spanDone(_ name: String, ms: Double, sub: Bool = false) {
+        guard recording, ms >= 1 else { return }
+        let e = CACurrentMediaTime()
+        lock.lock()
+        spanLog.append((e - ms / 1000, e, name, sub)); if spanLog.count > 800 { spanLog.removeFirst(200) }
+        if ms >= 30 { events.append((e, "span", "\(name):\(Int(ms.rounded()))")); if events.count > 400 { events.removeFirst(100) } }
+        lock.unlock()
+    }
+
     // MARK: summary
 
     private struct Win { var n = 0, med = 0.0, worst = 0.0, over25 = 0 }
 
-    private static func frameWindow(_ f: [Double], _ a: Double, _ b: Double) -> Win? {
-        var iv: [Double] = []
+    /// Gaps between consecutive stamps that overlap the window `[a, b]`. A gap that opens inside the window and closes after it is counted too, clipped to `b` and flagged
+    /// `open` (before this, such a gap was dropped: a press with nothing drawn for a second read as 16 ms). `end` = a stamp for "now" that closes the last gap.
+    struct Gap { var start: Double, ms: Double, open: Bool }
+    static func gaps(_ stamps: [Double], _ a: Double, _ b: Double, end: Double? = nil) -> [Gap] {
+        var out: [Gap] = []
         var prev: Double?
-        for t in f where t >= a - 0.5 && t <= b { if let p = prev, t >= a { iv.append((t - p) * 1000) }; prev = t }
-        guard !iv.isEmpty else { return nil }
-        let s = iv.sorted()
-        return Win(n: iv.count, med: s[s.count / 2], worst: s.last ?? 0, over25: iv.filter { $0 > 25 }.count)
+        for t in stamps + (end.map { [$0] } ?? []) where t >= a - 0.5 {
+            // a stamp past `b` closes a gap that crossed the window end: it counts (clipped to `b`, flagged open) only when the gap itself is longer than 50 ms
+            // (a normal 10 ms / 16 ms step that happens to straddle `b` is not a gap, as before)
+            if let p = prev, t >= a, p <= b, t <= b || t - p > 0.05 {
+                out.append(Gap(start: p, ms: (Swift.min(t, b) - p) * 1000, open: t > b))
+            }
+            prev = t
+            if t > b { break }
+        }
+        return out
     }
-    /// The longest gap between main-queue probe ticks (10 ms nominal) inside the window.
-    private static func mainGap(_ k: [Double], _ a: Double, _ b: Double) -> Double? {
-        var worst: Double?
-        var prev: Double?
-        for t in k where t >= a - 0.5 && t <= b { if let p = prev, t >= a { worst = Swift.max(worst ?? 0, (t - p) * 1000) }; prev = t }
-        return worst
+    private static func longest(_ g: [Gap]) -> Gap? { g.max { $0.ms < $1.ms } }
+
+    private static func frameWindow(_ f: [Double], _ a: Double, _ b: Double, end: Double? = nil) -> (win: Win, open: Bool)? {
+        let g = gaps(f, a, b, end: end)
+        guard !g.isEmpty else { return nil }
+        let s = g.map(\.ms).sorted()
+        return (Win(n: g.count, med: s[s.count / 2], worst: s.last ?? 0, over25: s.filter { $0 > 25 }.count), g.contains { $0.open })
+    }
+    /// The longest gap between main-queue probe ticks (10 ms nominal) inside the window, with the open-at-end flag.
+    private static func mainGap(_ k: [Double], _ a: Double, _ b: Double, end: Double? = nil) -> Gap? { longest(gaps(k, a, b, end: end)) }
+
+    /// The name of the span that covered most of `[from, to]` (a span of the main thread, never added to its own parts), or "unattributed" (< 30 % covered).
+    /// A sub-span that covered 30 % or more is appended after a slash.
+    static func attribute(_ log: [(s: Double, e: Double, name: String, sub: Bool)], _ from: Double, _ to: Double) -> String {
+        let len = to - from
+        guard len > 0 else { return "unattributed" }
+        var top: [String: Double] = [:], subs: [String: Double] = [:]
+        for x in log where x.e > from && x.s < to {
+            let o = Swift.min(x.e, to) - Swift.max(x.s, from)
+            if x.sub { subs[x.name, default: 0] += o } else { top[x.name, default: 0] += o }
+        }
+        guard let t = top.max(by: { $0.value < $1.value }), t.value >= len * 0.3 else {
+            if let u = subs.max(by: { $0.value < $1.value }), u.value >= len * 0.3 { return "/" + u.key }
+            return "unattributed"
+        }
+        if let u = subs.max(by: { $0.value < $1.value }), u.value >= len * 0.3 { return t.key + "/" + u.key }
+        return t.key
     }
 
     private static func finalize(_ t: PressTrace, timedOut: Bool, note: String? = nil) {
         lock.lock()
-        let f = frames, k = ticks, pb = playback, ev = events, rs = recordStart
+        let f = frames, k = ticks, pb = playback, ev = events, rs = recordStart, sl = spanLog
         let idx = history.firstIndex { $0 === t }
         let prev = idx.flatMap { $0 > 0 ? history[$0 - 1] : nil }
         lock.unlock()
@@ -293,17 +351,26 @@ nonisolated enum MicTrace {
         }
         let expected = inWin.contains { $0.expected }
         put("playDown", expected ? down : nil); put("playGap", expected ? longest : nil)
-        // frames and main thread: control (2 s before), the second after touch-down, the second after release
+        // frames and main thread: control (2 s before), the press window (touch-down to live + 0.5 s, at least 1 s), the second after release
+        let nowT = CACurrentMediaTime()
         let quietCtl = !t.quick && rs <= t0 - 2 && (prev?.time(.putBack).map { $0 <= t0 - 2 } ?? true)
         s.extras.append(("ctlQuiet", quietCtl ? "1" : "na"))
-        func win(_ name: String, _ a: Double, _ b: Double, valid: Bool = true) {
-            let w = valid ? frameWindow(f, a, b) : nil
-            put("\(name)_ivMed", w?.med); put("\(name)_ivWorst", w?.worst); put("\(name)_over25", w.map { Double($0.over25) })
-            put("\(name)_main", valid ? mainGap(k, a, b) : nil)
+        var newFields: [(String, Double?)] = []
+        func win(_ name: String, _ a: Double, _ b: Double, valid: Bool = true, report: Bool = false) {
+            let w = valid ? frameWindow(f, a, b, end: nowT) : nil
+            put("\(name)_ivMed", w?.win.med); put("\(name)_ivWorst", w?.win.worst); put("\(name)_over25", w.map { Double($0.win.over25) })
+            let g = valid ? mainGap(k, a, b, end: nowT) : nil
+            put("\(name)_main", g?.ms)
+            guard report else { return }
+            newFields.append(("\(name)_mainOpen", valid ? (g?.open == true ? 1 : 0) : nil)); newFields.append(("\(name)_frameOpen", valid ? (w?.open == true ? 1 : 0) : nil))
+            newFields.append(("\(name)_gapAt", g.map { ($0.start - (name == "rel" ? (tr ?? t0) : t0)) * 1000 })); newFields.append(("\(name)_gapMs", g?.ms))
+            if let g { s.tail.append(("\(name)_gapSpan", attribute(sl, g.start, g.start + g.ms / 1000))) } else { s.tail.append(("\(name)_gapSpan", "-")) }
         }
         win("ctl", t0 - 2, t0, valid: quietCtl)
-        win("press", t0, t0 + 1)
-        if let tr { win("rel", tr, tr + 1) }
+        win("press", t0, Swift.max(t0 + 1, (t.time(.live) ?? 0) + 0.5), report: true)
+        if let tr { win("rel", tr, tr + 1, report: true) }
+        for (k, v) in newFields { put(k, v) }
+        put("catOnly", t.span(.queueEntered, .catSet)); put("hapticsFlag", t.span(.catSet, .categoryDone))
         t.finish(s, timedOut: timedOut)
         if printFinished && MicBench.active == false {
             var l = s.line(number: t.number, cold: t.cold, variant: t.variant)
@@ -350,7 +417,7 @@ nonisolated enum MicTrace {
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers = []
         recording = false
-        lock.lock(); frames = []; ticks = []; playback = []; events = []; glowWait = nil; lock.unlock()
+        lock.lock(); frames = []; ticks = []; playback = []; events = []; spanLog = []; glowWait = nil; lock.unlock()
     }
     static func resetForTest() {
         lock.lock(); _latest = nil; presses = 0; history = []; lock.unlock()

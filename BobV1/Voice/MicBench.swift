@@ -11,6 +11,7 @@
 
 import Foundation
 import QuartzCore
+import AVFoundation
 
 nonisolated enum MicBench {
     /// N presses asked for; 0 where dev arguments are off (a store build), whatever the saved defaults say. Never persisted by this code.
@@ -24,6 +25,20 @@ nonisolated enum MicBench {
         let ok = v.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         return ok.isEmpty ? "base" : String(ok.prefix(24))
     }
+    /// `-MicBenchHold <seconds>`: how long each press is held (1.5 when absent or not positive; always 1.5 where dev arguments are off).
+    static func holdSeconds(devArgs: Bool = DevArgs.enabled, defaults: UserDefaults = .standard) -> Double {
+        guard devArgs, defaults.object(forKey: "MicBenchHold") != nil else { return 1.5 }
+        let v = defaults.double(forKey: "MicBenchHold")
+        return v > 0 ? min(v, 30) : 1.5
+    }
+    /// `-MicBenchNoSwitch 1`: the bench does the session switch to recording mode once and does not put it back between presses (dev arguments only).
+    static func noSwitch(devArgs: Bool = DevArgs.enabled, defaults: UserDefaults = .standard) -> Bool {
+        devArgs && defaults.bool(forKey: "MicBenchNoSwitch")
+    }
+    /// Set only by a bench run with `-MicBenchNoSwitch 1` (false in every other case, so the session code takes its normal path): the session is held in recording mode.
+    nonisolated(unsafe) static var holdSession = false
+    /// True once that one switch has been made.
+    nonisolated(unsafe) static var sessionHeld = false
     /// True while the bench runs (the trace then leaves printing to the bench).
     nonisolated(unsafe) static var active = false
     nonisolated(unsafe) private static var started = false
@@ -36,16 +51,22 @@ nonisolated enum MicBench {
         started = true
         for _ in 0..<1200 where model.status != .live { try? await Task.sleep(for: .milliseconds(100)) }
         try? await Task.sleep(for: .seconds(6))
-        await run(voice: model.care.voice, count: n)
+        await run(voice: model.care.voice, count: n, hold: holdSeconds(), noSwitch: noSwitch())
     }
 
     /// The scripted presses. `hold`, `settle` and `quickGap` are the brief's 1.5 s, 3 s and 0.6 s (tests shorten them).
     @MainActor
-    static func run(voice: VoiceCoordinator, count n: Int, hold: Double = 1.5, settle: Double = 3.0, quickGap: Double = 0.6, afterPutBack: Double = 2.05,
+    static func run(voice: VoiceCoordinator, count n: Int, hold: Double = 1.5, settle: Double = 3.0, quickGap: Double = 0.6, afterPutBack: Double = 2.05, noSwitch: Bool = false,
                     emit: @escaping @Sendable (String) -> Void = { l in MicTrace.q.async { MicTrace.emit(l) } }) async {
         active = true
         defer { active = false }
         let variant = Self.variant()
+        if noSwitch {          // one switch to recording mode, before the first press; put back at the end
+            holdSession = true; sessionHeld = false
+            Ears.shared.voicePause()          // as `launchEngine` does before the switch
+            _ = await Task.detached { try? DictationSpeechInput.benchSwitchOnce() }.value
+            try? await Task.sleep(for: .seconds(1))
+        }
         var traces: [PressTrace] = []
         var dropped = 0
         var number = 0
@@ -90,6 +111,10 @@ nonisolated enum MicBench {
             try? await Task.sleep(for: .seconds(quickGap))
         }
         for tr in traces { await finished(tr, timeout: 12) }
+        if noSwitch {          // the app is left as it is normally: the hub puts `.ambient` back
+            holdSession = false; sessionHeld = false
+            if !AudioHub.shared.micSessionEnded() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }          // (as `deactivateSession` does)
+        }
         try? await Task.sleep(for: .milliseconds(300))          // (the last line is on its queue)
         let sums = traces.compactMap(\.summary)
         emit(doneLine(variant: variant, presses: traces.count, dropped: dropped, sums: sums))

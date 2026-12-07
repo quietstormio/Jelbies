@@ -1037,7 +1037,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         #if DEBUG
         return true
         #else
-        return (PerfMeter.on && !PerfMeter.measuring) || AudioHub.audioLog || UserDefaults.standard.bool(forKey: "Perf") || UserDefaults.standard.bool(forKey: "PerfLog")
+        return (PerfMeter.on && !PerfMeter.measuring) || AudioHub.audioLog || UserDefaults.standard.bool(forKey: "Perf") || (UserDefaults.standard.bool(forKey: "PerfLog") && !PerfMeter.measuring)          // (a stored true from an earlier `-PerfLog 1` launch does not bring the per-second block back in the measuring build)
         #endif
     }()
     private var lastThermalLogged = ProcessInfo.ThermalState.nominal
@@ -1135,10 +1135,13 @@ final class MelonController: NSObject, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
-        guard let renderer, let stage = stageView, view.drawableSize.width >= 2, view.drawableSize.height >= 2,
-              let drawable = view.currentDrawable else { return }
+        guard let renderer, let stage = stageView, view.drawableSize.width >= 2, view.drawableSize.height >= 2 else { return }
+        let dw0 = PerfMeter.begin()          // (timing only: the wait for the next drawable; one Bool test when the meter is off)
+        guard let drawable = view.currentDrawable else { return }
+        let drawableMs = PerfMeter.elapsedMs(since: dw0)
         LaunchTiming.mark("first frame drawn")
         PerfMeter.frameBegin()
+        PerfMeter.add(.drawable, ms: drawableMs)
         let cpu0 = CACurrentMediaTime()
         if let f = SmoothDraw.forceFPS, stage.preferredFramesPerSecond != f { stage.preferredFramesPerSecond = f }          // (-SmoothForceFPS: a pinned display rate for the scripted checks)
         let now = SmoothDraw.virtualClock && lastTime != 0 ? lastTime + 1.0 / Double(max(stage.preferredFramesPerSecond, 1)) : cpu0          // (-SmoothVirtualClock: a synthetic clock, one display interval per frame)

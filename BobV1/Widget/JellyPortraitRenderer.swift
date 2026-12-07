@@ -53,23 +53,30 @@ final class JellyPortraitRenderer {
         let rig = await Task.detached(priority: .utility) { Rig() }.value
         let sim = rig.sim, skinner = rig.skinner
         guard !Task.isCancelled else { return nil }
-        let rm = renderMesh
-        let brain = BlobBrain.forGame()
-        brain.autonomy = false
-        brain.attach(renderMesh: rm, synchronous: true)
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let r = MelonRenderer(device: device, colorPixelFormat: .bgra8Unorm, mesh: rm, simEdges: sim.edges, particleCount: sim.n, game: true),
-              r.room != nil
-        else { return nil }
-        r.resize(width: size, height: size)
-        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false)
-        td.usage = [.renderTarget, .shaderRead]; td.storageMode = .shared
-        guard let t = device.makeTexture(descriptor: td) else { return nil }
+        // (spans: `widget.make.build` = the main-thread part that builds the brain, renderer and texture; `widget.make.walk` = each 15-tick slice of the walk to the front spot)
+        struct Built { var brain: BlobBrain, r: MelonRenderer, t: MTLTexture }
+        let built: Built? = PerfMeter.span("widget.make.build") {
+            let rm = renderMesh
+            let brain = BlobBrain.forGame()
+            brain.autonomy = false
+            brain.attach(renderMesh: rm, synchronous: true)
+            guard let device = MTLCreateSystemDefaultDevice(),
+                  let r = MelonRenderer(device: device, colorPixelFormat: .bgra8Unorm, mesh: rm, simEdges: sim.edges, particleCount: sim.n, game: true),
+                  r.room != nil
+            else { return nil }
+            r.resize(width: size, height: size)
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false)
+            td.usage = [.renderTarget, .shaderRead]; td.storageMode = .shared
+            guard let t = device.makeTexture(descriptor: td) else { return nil }
+            return Built(brain: brain, r: r, t: t)
+        }
+        guard let built else { return nil }
+        let brain = built.brain, r = built.r, t = built.t
         // walk to the front (call) spot, face the camera and settle: the same spot the focus close-up frames
         brain.request(.goTo(GameCamera.callSpot))
         var left = 60 * 5 + 30
         while left > 0 {
-            for _ in 0..<min(15, left) { brain.tick(sim: sim, skinner: skinner, dt: sim.stepDt, touched: false); sim.step() }
+            PerfMeter.span("widget.make.walk") { for _ in 0..<min(15, left) { brain.tick(sim: sim, skinner: skinner, dt: sim.stepDt, touched: false); sim.step() } }
             left -= 15
             await Task.yield()
             if Task.isCancelled || deadline.map({ ContinuousClock.now >= $0 }) == true { return nil }
@@ -107,6 +114,9 @@ final class JellyPortraitRenderer {
 
     /// BGRA pixels of one portrait, or nil if the GPU refused (backgrounded) or failed.
     func render(palette pal: Palette, look: BathLook, frames: Int = 2) -> [UInt8]? {
+        PerfMeter.span("widget.render") { renderBody(palette: pal, look: look, frames: frames) }
+    }
+    private func renderBody(palette pal: Palette, look: BathLook, frames: Int) -> [UInt8]? {
         ren.bathLook = look
         ren.roomCacheEnabled = false
         let cam = camera()

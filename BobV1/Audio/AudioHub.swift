@@ -208,9 +208,11 @@ final class AudioHub {
             }
         })
         observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+            PerfMeter.span("route.observer") {
             let why = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) ?? 99
             let out = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
-            Task { @MainActor in self?.slog("route change reason=\(why) outputs=\(out)"); self?.watchdog.nudge(); self?.guardNudge() }          // a headphone / Bluetooth change can stop the players without a notification: re-check soon
+            Task { @MainActor in PerfMeter.span("route.task") { self?.slog("route change reason=\(why) outputs=\(out)"); self?.watchdog.nudge(); self?.guardNudge() } }
+            }          // a headphone / Bluetooth change can stop the players without a notification: re-check soon
         })
         observers.append(nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.slog("silenceSecondaryAudioHint"); self?.refreshOtherAudio(); self?.watchdog.nudge() }
@@ -346,10 +348,12 @@ final class AudioHub {
 
     /// Reads whether another app is making sound (and the system's silence hint) and re-levels the game's music.
     private func refreshOtherAudio() {
+        PerfMeter.span("audio.refreshOther") {
         guard !muted else { return }
         let s = AVAudioSession.sharedInstance()
         let now = s.isOtherAudioPlaying || s.secondaryAudioShouldBeSilencedHint
         if now != otherAudioPlaying { otherAudioPlaying = now; applyLevels(); refreshNowPlaying() }
+        }
     }
 
     /// Music level the game really uses: the setting, silenced while someone else's audio plays.
@@ -473,11 +477,14 @@ final class AudioHub {
     // MARK: mic (single session owner)
 
     /// SpeechInput brought its `.playAndRecord` session up: hands off (and Ears lets go of the input).
-    func micSessionBegan() { micSession = true; Ears.shared.voicePause() }
+    func micSessionBegan() { PerfMeter.span("mic.sessionBegan") { micSession = true; PerfMeter.sub("mic.sessionBegan.voicePause") { Ears.shared.voicePause() } } }
     /// SpeechInput's engine is down: put the ambient session back (or hand the session back to Ears). Returns false when the hub is not running
     /// (the caller then deactivates as before).
     @discardableResult
-    func micSessionEnded() -> Bool {
+    func micSessionEnded() -> Bool { PerfMeter.span("mic.sessionEnded") { micSessionEndedBody() } }
+    private func micSessionEndedBody() -> Bool {
+        // dev bench only (`-MicBenchNoSwitch 1`): no put-back between presses, and `micSession` stays up so no other path touches the category; the bench puts it back at its end
+        if MicBench.holdSession && MicBench.sessionHeld { let tr = MicTrace.recording ? MicTrace.latest : nil; tr?.putBackOutcome = "held"; tr?.mark(.putBack); return true }
         micSession = false
         let tr = MicTrace.recording ? MicTrace.latest : nil
         if earsSession { Ears.shared.voiceResume(); tr?.putBackOutcome = "none-ears"; tr?.mark(.putBack) }          // (Ears owns the session: no put-back runs)
@@ -1326,7 +1333,7 @@ final class AudioHub {
         inp.phase = DayPhase.of(hour: DayClock.shared.hour)
         inp.bedtime = SleepHours.isNight(hour: DayClock.shared.hour)
         // the crossfade into the next song is timed from the player that really plays the current one (a frame hitch must not outrun the file)
-        if let cur = director.current, let d = decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) { director.syncElapsed(d.player.currentTime) }
+        if let cur = director.current, let d = PerfMeter.sub("audio.tick.read", { decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) }) { director.syncElapsed(PerfMeter.sub("audio.tick.read") { d.player.currentTime }) }
         let modeBefore = director.mode
         let ev = director.update(dt: dt, input: inp)
         musicDiag(ev, from: modeBefore, bedtime: inp.bedtime, napping: inp.allNapping)
@@ -1335,9 +1342,9 @@ final class AudioHub {
         homeAmbience = HomeAmbience.slew(homeAmbience, scene: director.scene, dt: dt)
         if !micSession, musicLevelNow > 0.01 {
             let wantsRoom = director.scene == .none && director.current != nil && director.gapLeft == nil
-            let roomHeard = deckPlaying
+            let roomHeard = PerfMeter.sub("audio.tick.read") { deckPlaying }
             let wantsScene = director.sceneTrack != nil && director.scene != .none && !director.scene.isSilentScreen
-            let sceneHeard = director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false
+            let sceneHeard = PerfMeter.sub("audio.tick.read") { director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false }
             if watchdog.update(dt: dt, shouldPlay: wantsRoom || wantsScene, isPlaying: wantsRoom ? roomHeard : sceneHeard) {
                 slog("watchdog: \(wantsRoom ? "room music" : "scene \(director.sceneTrack?.rawValue ?? "?")") not playing for \(MusicWatchdog.grace) s, restarting")
                 if sessionRetry == nil { resumeAfterInterruption(verify: true, fadeIn: false) }          // a session retry in flight resumes by itself: don't hammer it every 5 s
@@ -1350,10 +1357,10 @@ final class AudioHub {
         layer?.fader.update(dt: dt); ambDay?.fader.update(dt: dt); ambEve?.fader.update(dt: dt)
         tickCrowd(dt: dt)
         decks.removeAll { d in
-            if d.fader.level <= 0.0001 && d.fader.target == 0 { d.player.stop(); return true }
+            if d.fader.level <= 0.0001 && d.fader.target == 0 { PerfMeter.sub("audio.tick.stop") { d.player.stop() }; return true }
             return false
         }
-        if let l = layer, l.fader.level <= 0.0001, l.fader.target == 0, l.player.isPlaying { l.player.pause() }
+        if let l = layer, l.fader.level <= 0.0001, l.fader.target == 0, PerfMeter.sub("audio.tick.read", { l.player.isPlaying }) { PerfMeter.sub("audio.tick.stop") { l.player.pause() } }
         applyLevels()
     }
 
@@ -1445,10 +1452,11 @@ final class AudioHub {
         let m = musicLevelNow * duck.gain * AudioMix.music * danceGain * stormDuck * resumeFade
         let main = Float(mainSlew.gain)
         var loud: Float = 0
-        for d in decks { d.player.volume = equalPower(d.fader.level) * main * m; if d.player.isPlaying { loud = max(loud, d.player.volume) } }
-        layer?.player.volume = (layer?.fader.level ?? 0) * m * 1.1
+        // (the sub-spans separate the AVAudioPlayer volume writes from the isPlaying / volume reads; same calls, same order)
+        for d in decks { let v = equalPower(d.fader.level) * main * m; PerfMeter.sub("audio.levels.write") { d.player.volume = v }; if PerfMeter.sub("audio.levels.read", { d.player.isPlaying }) { loud = max(loud, PerfMeter.sub("audio.levels.read") { d.player.volume }) } }
+        if let l = layer { let v = l.fader.level * m * 1.1; PerfMeter.sub("audio.levels.write") { l.player.volume = v } }
         scene?.setLevel(m)
-        if let l = layer, l.player.isPlaying { loud = max(loud, l.player.volume) }
+        if let l = layer, PerfMeter.sub("audio.levels.read", { l.player.isPlaying }) { loud = max(loud, PerfMeter.sub("audio.levels.read") { l.player.volume }) }
         if let sc = scene { loud = max(loud, sc.loudest) }       // the scene music (race, town, drill) counts too
         speakerMusicLevel = loud
         Ears.shared.speakerMusicLevel(loud)
@@ -1456,8 +1464,10 @@ final class AudioHub {
         let b = DayClock.shared.blend
         let a = musicLevelNow * duck.gain * AudioMix.ambience * resumeFade
         let cafeQuiet = homeAmbience          // the café has its own music: the home room's ambience bed fades off there (and back on leaving, whatever the exit)
-        ambDay?.player.volume = Float(b.morning + b.day) * a * cafeQuiet
-        ambEve?.player.volume = Float(b.evening + b.night) * a * cafeQuiet
+        PerfMeter.sub("audio.levels.write") {
+            ambDay?.player.volume = Float(b.morning + b.day) * a * cafeQuiet
+            ambEve?.player.volume = Float(b.evening + b.night) * a * cafeQuiet
+        }
     }
 }
 
