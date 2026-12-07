@@ -776,12 +776,13 @@ struct AdoptionCenter: View {
     }
 
     /// The small tab strip: Original / Wildlife / Metal / Gradient (only those with a page), the current page's tab filled.
+    // (The strip's text stops growing at 1.15x so the four words fit their pills at every text size; the default size is unchanged.)
     private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
         HStack(spacing: 6) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
                 let on = entry.tab == spTab
                 Button { selectSpringTab(entry.tab) } label: {
-                    Text(entry.tab.title).font(SK.font(font, on ? .heavy : .bold)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
+                    Text(entry.tab.title).font(JFont.scaled(font, on ? .heavy : .bold, cap: 1.15)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
                         .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: height)
                         .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.38)))

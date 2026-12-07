@@ -116,6 +116,9 @@ struct PremiumStoreView: View {
     @State private var message: String?
     @State private var playing: VoiceTrick?
     @State private var camera = PackCamera()
+    @State private var frontDragStart = CGPoint(x: -1, y: -1)
+    @State private var frontSideways = false
+    @State private var frontStageRect = CGRect.zero
     @State private var spun = false
     @State private var lastDrag: CGSize = .zero
     @State private var chipsW: CGFloat = 0
@@ -176,9 +179,9 @@ struct PremiumStoreView: View {
             if p == .background { camera.release(); JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer]; camera.engage() }
         }
         .onChange(of: shown) { _, _ in refreshDress() }
-        .onChange(of: dts) { _, _ in model = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
-        .onChange(of: who) { _, _ in model = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
-        .onChange(of: route) { _, _ in model = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
+        .onChange(of: dts) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
+        .onChange(of: who) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
+        .onChange(of: route) { _, _ in model = nil; playing = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
         .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
         .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("premium-store").allowsHitTesting(false) }          // (a marker: an identifier on the whole page would replace every button's own)
         #if targetEnvironment(simulator)
@@ -534,6 +537,15 @@ struct PremiumStoreView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($frontScroll)
+        // The featured Jelmiko turns when dragged sideways. The gesture sits on the list itself and runs together with its scrolling (a gesture on the stage would take the touch from the
+        // list), and it only counts a touch that began on the stage: the list keeps every vertical drag.
+        .simultaneousGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged { v in
+            if v.startLocation != frontDragStart { frontDragStart = v.startLocation; lastDrag = .zero; frontSideways = frontStageRect.contains(v.startLocation) && abs(v.translation.width) > abs(v.translation.height) }
+            guard frontSideways else { return }
+            let dx = v.translation.width - lastDrag.width
+            lastDrag = v.translation; camera.drag(dx: Float(dx), dy: 0)
+        }.onEnded { _ in lastDrag = .zero; frontDragStart = CGPoint(x: -1, y: -1); if frontSideways { camera.endDrag() }; frontSideways = false })
+        .simultaneousGesture(SpatialTapGesture(count: 2, coordinateSpace: .global).onEnded { if frontStageRect.contains($0.location) { camera.returnToStart() } })
         .onAppear {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.object(forKey: "PackFrontScroll") != nil {          // capture aid: `-PackFrontScroll <points>` scrolls the store front that far
@@ -577,6 +589,10 @@ struct PremiumStoreView: View {
         VStack(spacing: 12) {
             stage(width: width, height: 240, u: 240 / 412, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
                 .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
+                .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
+                .accessibilityIdentifier("premium-stage")
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
             VStack(spacing: 4) {
                 Text(p.title).font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
                 Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center)
@@ -705,7 +721,7 @@ struct PremiumStoreView: View {
         Task { @MainActor in
             for _ in 0..<40 {
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                guard model === m, !m.paused else { return }
+                guard model === m, !m.paused else { if model !== m { playing = nil }; return }          // (his stage was rebuilt: no trick is on any more)
                 if let br = m.care.brainFor(0), br.idleState.kind != nil || { if case .none = br.script { return false }; return true }() { continue }
                 m.care.brainFor(0)?.previewSettle(); m.care.previewFaceCamera(); playing = nil; camera.returnToStart(); return
             }

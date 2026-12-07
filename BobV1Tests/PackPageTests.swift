@@ -132,6 +132,18 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(JellyRoster.current, roster, "the home roster is intact")
     }
 
+    /// The store front feeds only the sideways part of a drag (no pitch); the camera turns, a double tap brings it back, and closing hands the game camera back exactly.
+    func testTheStoreFrontTurnsSidewaysOnlyAndHandsTheCameraBack() {
+        let cam = PackCamera()
+        cam.engage()
+        cam.drag(dx: 90, dy: 0)
+        XCTAssertNotEqual(PhotoCam.yaw, PackCamera.startYaw, "a sideways drag turns him")
+        XCTAssertEqual(PhotoCam.pitch, PackCamera.startPitch, accuracy: 1e-6, "no up / down tilt from the front's drag")
+        cam.endDrag(); cam.returnToStart()
+        cam.release()
+        XCTAssertFalse(PhotoCam.active); XCTAssertEqual(PhotoCam.yaw, 0); XCTAssertEqual(PhotoCam.zoom, 1); XCTAssertEqual(PhotoCam.pitch, 0)
+    }
+
     // MARK: the stage starts bare and the real outfit never changes
 
     private func sortedJSON(_ w: [String: [String: String]]) -> Data { let e = JSONEncoder(); e.outputFormatting = .sortedKeys; return try! e.encode(w) }
