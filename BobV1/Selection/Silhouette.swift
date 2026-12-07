@@ -8,9 +8,10 @@
 //
 
 import CoreGraphics
+import Dispatch
 import simd
 
-enum Silhouette {
+nonisolated enum Silhouette {
     static let bins = 288
 
     /// The outline (closed, counter-clockwise on screen from the top is NOT assumed: use `halves`) of `pts` (screen points).
@@ -65,6 +66,42 @@ enum Silhouette {
             for i in 0..<n { let a = q[(i + n - 1) % n], b = q[(i + 1) % n]; out[i] = CGPoint(x: 0.25 * a.x + 0.5 * q[i].x + 0.25 * b.x, y: 0.25 * a.y + 0.5 * q[i].y + 0.25 * b.y) }
         }
         return out
+    }
+
+    /// A real Jelly's skinned vertex stream (6 floats per vertex: position + normal) projected to screen points, in vertex order (vertices behind the camera are left out).
+    /// The same arithmetic as the stage's `screenPoints(of:)`, into a reusable array.
+    static func projectSkin(_ d: UnsafePointer<Float>, vertexCount: Int, viewProj vp: simd_float4x4, size: CGSize, into out: inout [CGPoint]) {
+        out.removeAll(keepingCapacity: true)
+        out.reserveCapacity(vertexCount)
+        for i in 0..<vertexCount {
+            let o = 6 * i
+            let q = vp * SIMD4<Float>(d[o], d[o + 1], d[o + 2], 1)
+            if q.w > 1e-4 { out.append(CGPoint(x: CGFloat(q.x / q.w * 0.5 + 0.5) * size.width, y: CGFloat(1 - (q.y / q.w * 0.5 + 0.5)) * size.height)) }
+        }
+    }
+
+    /// One reusable projected-points list; each outline task owns exactly one.
+    final class Scratch: @unchecked Sendable { var pts: [CGPoint] = [] }
+
+    /// The outline of every skinned stream (nil = none: the empty outline), one thread per stream, joined before returning. `scratch[i]` is stream i's own list.
+    /// Each outline is the one-at-a-time result exactly: the same projection order, the same centroid sum, the same `atan2`.
+    static func concurrentOutlines(streams: [(UnsafePointer<Float>, Int)?], scratch: [Scratch], viewProj vp: simd_float4x4, size: CGSize) -> [[CGPoint]] {
+        let n = streams.count
+        var results = [[CGPoint]](repeating: [], count: n)
+        results.withUnsafeMutableBufferPointer { out in
+            let dst = out.baseAddress!
+            streams.withUnsafeBufferPointer { st in
+                scratch.withUnsafeBufferPointer { bx in
+                    func one(_ i: Int) {
+                        guard let (d, count) = st[i] else { return }
+                        projectSkin(d, vertexCount: count, viewProj: vp, size: size, into: &bx[i].pts)
+                        dst[i] = outline(of: bx[i].pts)
+                    }
+                    if n < 2 { for i in 0..<n { one(i) } } else { DispatchQueue.concurrentPerform(iterations: n) { one($0) } }
+                }
+            }
+        }
+        return results
     }
 
     /// Project world points to screen points (points, y down) with a view-projection.

@@ -1349,7 +1349,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         // refreshes them on demand (`refreshOutlines`), so a roster of three no longer pays for them every frame.
         if game, model.care.select.isSelecting {
             // every Jelly's outline comes from his own skinned vertices
-            model.care.select.publish(viewProj: cam.viewProj, size: pts, points: { screenPoints(of: $0, pts, cam.viewProj) })
+            model.care.select.publish(viewProj: cam.viewProj, size: pts, skins: { skinStream(of: $0) })
         }
         if game, let h = model.care.select.highlighted, h < actors.count, !model.paused, !model.care.focus.isActive, !model.care.bath.active, !model.care.tripActive, !model.care.arranging {
             model.care.select.publishRing(id: h, floor: actors[h].floor, viewProj: cam.viewProj, size: pts)          // the persistent pick's floor ring
@@ -1745,7 +1745,7 @@ final class MelonController: NSObject, MTKViewDelegate {
     private func refreshOutlines() {
         guard game, haveCam, actors.count > 1, let stage = stageView else { return }
         let pts = stage.bounds.size, vp = lastCam.viewProj
-        model.care.select.publish(viewProj: vp, size: pts, points: { screenPoints(of: $0, pts, vp) })
+        model.care.select.publish(viewProj: vp, size: pts, skins: { skinStream(of: $0) })
     }
 
     /// A tap on the floor (not on a Blob) cancels a pending selection.
@@ -1786,6 +1786,12 @@ final class MelonController: NSObject, MTKViewDelegate {
         guard t > 0 else { return false }
         let q = ray.o + ray.d * t
         return DayWindow.contains(x: q.x, y: q.y)
+    }
+
+    /// A real Jelly's skinned vertex stream and its vertex count, for the outline (nil: no renderer / no such Jelly, which gives the empty outline).
+    private func skinStream(of id: Int) -> (UnsafePointer<Float>, Int)? {
+        guard let renderer, id < actors.count else { return nil }
+        return (renderer.skinPointer(body: id), renderMesh.vertexCount)
     }
 
     /// A real Jelly's render vertices projected to screen points (for his outline and for hit tests).
