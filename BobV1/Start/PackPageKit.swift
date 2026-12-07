@@ -77,13 +77,22 @@ enum PackBarState: Equatable {
         StoreItem(id: look.row.storeID, name: look.title, kind: .wear, price: 0, perk: nil, description: "", symbol: look.slot.symbol, wear: look)
     }
     private static var cropped: [WearLook: UIImage] = [:]
+    /// Packs round 3: the Shop's thumbnail render lifts dark colours (a black hat shows mid grey), so these two black pieces get their darkest colours deepened in the TILE only (the piece on the Jelmiko is unchanged;
+    /// every shipped piece's tile is untouched). Colours above luminance 0.2 (the gold stripes, the band) are left exactly as they are, the rest slide continuously down.
+    static let darkTileLooks: Set<WearLook> = [.tophatSilk, .beanieStripeGold]
+    static func deepened(_ c: SIMD4<Float>) -> SIMD4<Float> {
+        let l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z
+        let k = min(1, l / 0.2)
+        return SIMD4(c.x * k, c.y * k, c.z * k, c.w)
+    }
     /// The piece on its own (its rest mesh, drawn by the Shop's thumbnail renderer; a shoe is a pair on stubs, and anything without a rest mesh falls back to the Shop's own picture),
     /// cut to the piece's own bounds: the disc then fits the piece, so a small pair of glasses and a tall hat both fill it the same way (`PackDiscArt`).
     static func image(_ look: WearLook) -> UIImage? {
         if let c = cropped[look] { return c }
         let it = item(look)
         var raw: UIImage?
-        if !look.isShoe, let m = WearMeshes.restMesh(look), !m.vertices.isEmpty {
+        if !look.isShoe, var m = WearMeshes.restMesh(look), !m.vertices.isEmpty {
+            if darkTileLooks.contains(look) { m.vertices = m.vertices.map { var v = $0; v.color = deepened(v.color); return v } }
             let a = StoreThumb.angles(for: it)
             raw = StoreThumb.image("pack-hi-\(look.rawValue)", mesh: m, size: 360, yaw: a.yaw, pitch: a.pitch, tight: true)
         }
