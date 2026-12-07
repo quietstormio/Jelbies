@@ -76,24 +76,28 @@ struct PlayChrome: View {
                         else { GameMessageCenter.shared.dismiss(identifier: "play-hint") }          // (thrown, or the toy is away: the hint has done its job)
                     }
                 // hearts from the hand
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
-                    Canvas { ctx, sz in
-                        let now = tl.date
-                        for h in hearts {
-                            let a = now.timeIntervalSince(h.born) / 1.3
-                            guard a >= 0, a < 1 else { continue }
-                            var c = ctx
-                            c.opacity = a < 0.12 ? a / 0.12 : min(1, (1 - a) / 0.4)
-                            let hand = CGPoint(x: size.width * 0.5 + h.x, y: size.height * 0.82 - CGFloat(a) * size.height * 0.16)
-                            c.translateBy(x: hand.x - (g.safeAreaInsets.leading), y: hand.y - g.safeAreaInsets.top)
-                            let s = 0.7 + 0.3 * min(1, a * 5)
-                            if let sym = c.resolveSymbol(id: 0) { c.scaleBy(x: s, y: s); c.draw(sym, at: .zero) }
+                if hearts.isEmpty {
+                    Color.clear.allowsHitTesting(false).accessibilityHidden(true).transition(.identity)          // (no heart alive: nothing to draw, so no 30 Hz timeline; the same pattern as TouchHearts)
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+                        Canvas { ctx, sz in
+                            let now = tl.date
+                            for h in hearts {
+                                let a = now.timeIntervalSince(h.born) / 1.3
+                                guard a >= 0, a < 1 else { continue }
+                                var c = ctx
+                                c.opacity = a < 0.12 ? a / 0.12 : min(1, (1 - a) / 0.4)
+                                let hand = CGPoint(x: size.width * 0.5 + h.x, y: size.height * 0.82 - CGFloat(a) * size.height * 0.16)
+                                c.translateBy(x: hand.x - (g.safeAreaInsets.leading), y: hand.y - g.safeAreaInsets.top)
+                                let s = 0.7 + 0.3 * min(1, a * 5)
+                                if let sym = c.resolveSymbol(id: 0) { c.scaleBy(x: s, y: s); c.draw(sym, at: .zero) }
+                            }
+                        } symbols: {
+                            Image(systemName: "heart.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(FocusStyle.pink).tag(0)
                         }
-                    } symbols: {
-                        Image(systemName: "heart.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(FocusStyle.pink).tag(0)
                     }
+                    .allowsHitTesting(false).accessibilityHidden(true).transition(.identity)
                 }
-                .allowsHitTesting(false).accessibilityHidden(true)
                 // play-ball-s3: while the Jelmiko keep the ball (a pass chain) the hand's place holds "Pass it back"; one tap asks for the next strike to come to you
                 ZStack {
                     if play.keeping {

@@ -72,10 +72,18 @@ struct VoiceFeedbackView: View {
     let care: GameCare
     static let heardLife = 2.2
     static let understoodLife = 2.6
+    /// How long after its life a bubble is marked expired: several 50 ms ticks, so the last visible tick, and the tick that removes it, still run at 20 Hz.
+    static let expiryMargin = 0.15
+    /// The id of the last bubble whose life has run out (set by the task below); only the poll rate reads it, never what is drawn.
+    @State private var expiredID = 0
+
+    /// 20 Hz while a bubble is alive, else a slow poll: `feedback` stays set after its bubble is gone, so it counts only until the id is marked expired.
+    static func isBusy(feedbackID: Int?, expiredID: Int) -> Bool { feedbackID.map { $0 != expiredID } ?? false }
 
     var body: some View {
-        // 20 Hz only while something is on screen; otherwise a slow poll (nothing to animate, so the full-screen overlay stays cheap)
-        let busy = voice.feedback != nil || voice.toast != nil || voice.heard != nil
+        // 20 Hz only while a bubble is on screen; otherwise a slow poll (nothing to animate, so the full-screen overlay stays cheap)
+        let busy = Self.isBusy(feedbackID: voice.feedback?.id, expiredID: expiredID)
+        _ = (voice.toast, voice.heard)          // (still read here: a change to either re-runs this body as before)
         return TimelineView(.periodic(from: .now, by: busy ? 0.05 : 0.25)) { _ in
             let now = voice.now()
             ZStack {
@@ -92,6 +100,14 @@ struct VoiceFeedbackView: View {
             }
         }
         .allowsHitTesting(false)
+        .task(id: voice.feedback?.id) {          // marks the bubble expired a little AFTER its life is over (the drawing still tests the clock on every 20 Hz tick, so a tick removes it exactly when it did before)
+            guard let f = voice.feedback else { return }
+            while !Task.isCancelled {
+                let left = f.born + f.kind.life + Self.expiryMargin - voice.now()
+                if left <= 0 { expiredID = f.id; return }
+                try? await Task.sleep(for: .seconds(left))
+            }
+        }
     }
 
     private func anchor(_ size: CGSize) -> CGPoint? {

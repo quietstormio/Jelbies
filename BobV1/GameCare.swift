@@ -172,7 +172,9 @@ final class GameCare {
     /// The fade between rooms (Room/RoomSwitch.swift, GameCare+Rooms.swift).
     let roomSwitch = RoomSwitch()
     /// "Sleep until morning": the cut-scene's state (GameCare+SkipNight.swift).
-    var nightSkip = NightSkipState()
+    var nightSkip = NightSkipState() { didSet { if nightSkipOn != nightSkip.active { nightSkipOn = nightSkip.active } } }
+    /// `nightSkip.active` on its own: views that only need to know whether the skip is running read this, so they are not re-run every frame of the skip (`nightSkip.t` moves each frame).
+    private(set) var nightSkipOn = false
     /// Store food bookkeeping (GameCare+Store.swift): the serving already paid from the inventory, Jellies owed their sugar-rush zoomies, soaps armed for the next Clean.
     @ObservationIgnored var servingCharged = false { didSet { if !servingCharged { favouriteCheered = []; bondFed = [] } } }          // (a new serving: every diner may be cheered for his favourite again)
     @ObservationIgnored var favouriteCheered: Set<Int> = []

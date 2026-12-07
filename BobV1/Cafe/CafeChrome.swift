@@ -381,7 +381,7 @@ struct CafeOrderCard: View {
 
     private func thumb(_ t: CafeTreatID, size: CGFloat) -> some View {
         Group {
-            if let img = StoreThumb.image("cafe-\(t.rawValue)", mesh: DiningModels.heldPiece(Consumables.cafeFood(t), index: 0, scale: 1.25)) {
+            if let img = StoreThumb.cachedImage("cafe-\(t.rawValue)") ?? StoreThumb.image("cafe-\(t.rawValue)", mesh: DiningModels.heldPiece(Consumables.cafeFood(t), index: 0, scale: 1.25)) {          // the saved picture first: the model is built only on a miss
                 Image(uiImage: img).resizable().scaledToFit()
             } else { Image(systemName: Consumables.cafeFood(t).symbol).foregroundStyle(SK.ink) }
         }

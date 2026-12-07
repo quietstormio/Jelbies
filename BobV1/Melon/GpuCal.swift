@@ -62,7 +62,17 @@ nonisolated final class GpuCalibrator: @unchecked Sendable {
 nonisolated final class QueueWaitStats: @unchecked Sendable {
     private let lock = NSLock()
     private var gpu: [Double] = [], kernel: [Double] = []
-    func add(gpuWait: Double, kernelWait: Double) { lock.lock(); gpu.append(gpuWait * 1000); kernel.append(kernelWait * 1000); lock.unlock() }
+    /// Samples kept between two `take()` calls at most: only the PerfMeter drains them (off in the store build), so without a cap they grow by 16 B a frame all session.
+    /// A PerfLog window is about 600 frames, far under this, so the measuring output is unchanged.
+    static let maxSamples = 4096
+    func add(gpuWait: Double, kernelWait: Double) {
+        lock.lock()
+        gpu.append(gpuWait * 1000); kernel.append(kernelWait * 1000)
+        if gpu.count > Self.maxSamples { gpu.removeAll(keepingCapacity: true); kernel.removeAll(keepingCapacity: true) }
+        lock.unlock()
+    }
+    /// How many samples are held (tests).
+    var sampleCount: Int { lock.lock(); defer { lock.unlock() }; return gpu.count }
     func take() -> String {
         lock.lock(); let g = gpu.sorted(), k = kernel.sorted(); gpu = []; kernel = []; lock.unlock()
         guard !g.isEmpty else { return "" }

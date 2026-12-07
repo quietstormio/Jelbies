@@ -124,6 +124,8 @@ struct WavyBottom: SwiftUI.Shape {
 @MainActor
 enum StoreThumb {
     private static var cache: [String: UIImage] = [:]
+    /// What `image(for: StoreItem)` has already returned, by item id (only non-nil results; `cache` is never cleared, so a repeat call gives the same picture).
+    private static var itemPictures: [String: UIImage] = [:]
     private static var device = MTLCreateSystemDefaultDevice()
 
     /// The mesh a store item is drawn with (nil = an icon card).
@@ -258,22 +260,31 @@ enum StoreThumb {
     }
     /// A soap bar's picture (the pick card).
     static func soapImage(_ soap: Soap) -> UIImage? {
+        if let c = cache["soap-\(soap.rawValue)"] { return c }          // already drawn: skip building the model (image() would return this same picture first)
         guard let m = CareMeshes.roomMesh(soap: soap) else { return nil }
         return image("soap-\(soap.rawValue)", mesh: m, yaw: 0.55, pitch: 0.42, tight: true)
     }
     /// A free-standing food or drink's thumbnail (water, soda): the same render as a store item's.
     static func image(for c: Consumable) -> UIImage? {
+        if let hit = cache[c.id] { return hit }          // already drawn: skip building the model and glass (image() would return this same picture first)
         let a = (yaw: Float(0.55), pitch: Float(0.42))
         return image(c.id, mesh: foodMesh(c), glass: glassMesh(c), yaw: a.yaw, pitch: a.pitch)
     }
     static func image(for item: StoreItem) -> UIImage? {
         if let r = item.room { return UIImage(named: "room_thumb_\(r.rawValue)") }
         if let f = item.wallFrame { return frameImage(f) }
+        if let hit = itemPictures[item.id] { return hit }          // this very function already returned this picture for this id: skip building the model
         guard let m = mesh(for: item) else { return nil }
         let a = angles(for: item)
-        if let w = item.wear, !w.isShoe { return image(item.id, mesh: m, yaw: a.yaw, pitch: a.pitch, focus: wornFocus(w)) }
+        if let w = item.wear, !w.isShoe {
+            let img = image(item.id, mesh: m, yaw: a.yaw, pitch: a.pitch, focus: wornFocus(w))
+            if let img { itemPictures[item.id] = img }
+            return img
+        }
         let glass = item.food.flatMap { Consumables.with(id: $0) }.flatMap { glassMesh($0) }
-        return image(item.id, mesh: m, glass: glass, yaw: a.yaw, pitch: a.pitch, tight: item.id == "berries" || item.id == "pizza" || (item.kind == .supply && CareMeshes.mesh(item.id) != nil))
+        let img = image(item.id, mesh: m, glass: glass, yaw: a.yaw, pitch: a.pitch, tight: item.id == "berries" || item.id == "pizza" || (item.kind == .supply && CareMeshes.mesh(item.id) != nil))
+        if let img { itemPictures[item.id] = img }
+        return img
     }
 }
 
