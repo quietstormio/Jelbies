@@ -18,7 +18,7 @@ final class AudioLifecycleTests: XCTestCase {
         hub._cancelPreloadForTest()
         return hub
     }
-    override func tearDown() { AudioHub.playedTap = nil; super.tearDown() }
+    override func tearDown() { AudioHub.playedTap = nil; AudioHub._playQueueHold?.signal(); AudioHub._playQueueHold = nil; super.tearDown() }
 
     /// Polls the main actor (a test, not the app) until `cond` holds or `seconds` pass.
     private func waitFor(_ seconds: Double = 5, _ cond: () -> Bool) async -> Bool {
@@ -121,6 +121,33 @@ final class AudioLifecycleTests: XCTestCase {
         XCTAssertEqual(hub._mediaResetRebuilds, 1, "three notifications, one rebuild, also on the mic's synchronous path")
         _ = hub.micSessionEnded()
         await hub._settleResume()
+    }
+
+    // MARK: commit 2: a memory warning keeps a queued sound
+
+    func testMemoryWarningKeepsQueuedPlayerAndDropsIdleOnes() async throws {
+        let hub = makeHub()
+        hub._fire("boop_1"); hub._fire("uitap_1")
+        let ready = await waitFor { hub._poolCount("boop_1") == 1 && hub._poolCount("uitap_1") == 1 }
+        XCTAssertTrue(ready)
+        hub._stopPoolPlayers()          // both pooled players are idle now
+
+        let hold = DispatchSemaphore(value: 0)
+        AudioHub._playQueueHold = hold
+        var played = 0
+        AudioHub.playedTap = { if $0 == "boop_1" { played += 1 } }
+        hub._fire("boop_1")          // hands the pooled player to the play queue, which is held: queued, not started
+        XCTAssertEqual(hub._queuedCount, 1)
+
+        hub._relieveMemoryForTest()
+        XCTAssertEqual(hub._poolCount("boop_1"), 1, "the queued player survives the memory warning")
+        XCTAssertEqual(hub._poolCount("uitap_1"), 0, "an idle prepared player is still dropped")
+
+        hold.signal()
+        AudioHub._playQueueHold = nil
+        let heard = await waitFor { played >= 1 }
+        XCTAssertTrue(heard, "the queued sound plays")
+        XCTAssertEqual(hub._queuedCount, 0)
     }
 
 }

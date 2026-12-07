@@ -240,7 +240,8 @@ final class AudioHub {
 
     /// A system memory warning: drop the idle prepared effect players (they are rebuilt on demand) and the scene engine's stopping / surplus voices.
     private func relieveMemory() {
-        for (k, ps) in pool { let busy = ps.filter { $0.isPlaying }; if busy.isEmpty { pool[k] = nil } else { pool[k] = busy } }
+        // (a player handed to the play queue that has not started yet is not `isPlaying`: dropping it lost its sound, so queued players stay too)
+        for (k, ps) in pool { let busy = ps.filter { queuedPlayers.contains(ObjectIdentifier($0)) || $0.isPlaying }; if busy.isEmpty { pool[k] = nil } else { pool[k] = busy } }
         scene?.trim()
     }
 
@@ -920,11 +921,14 @@ final class AudioHub {
     func _openForTest() { muted = false; started = true; active = true }
     nonisolated(unsafe) static var playedTap: ((String) -> Void)?
     func _fire(_ name: String, volume: Float = 0.7) { fire(name, volume: volume, pan: 0) }
-    /// Tests (AudioLifecycleTests): the media reset seams and what they changed.
+    /// Tests (AudioLifecycleTests): hold the play queue so a handed-over player stays queued; the media reset / memory warning seams and what they changed.
+    nonisolated(unsafe) static var _playQueueHold: DispatchSemaphore?
     func _cancelPreloadForTest() { preloadTask?.cancel() }
     func _mediaResetForTest() { handleMediaServicesReset() }
+    func _relieveMemoryForTest() { relieveMemory() }
     var _mediaResetPending: Bool { mediaResetPending }
     var _mediaResetRebuilds: Int { mediaResetRebuilds }
+    var _queuedCount: Int { queuedPlayers.count }
     func _poolCount(_ name: String) -> Int { pool[name]?.count ?? 0 }
     func _poolPlayers(_ name: String) -> [AVAudioPlayer] { pool[name] ?? [] }
     func _stopPoolPlayers() { for ps in pool.values { for p in ps { p.stop() } } }
@@ -959,7 +963,9 @@ final class AudioHub {
         guard let p else { return }
         let id = ObjectIdentifier(p)
         queuedPlayers.insert(id)
+        let hold = Self._playQueueHold
         Self.playQueue.async { [weak self] in
+            hold?.wait()
             p.volume = volume
             p.pan = pan
             p.rate = rate
