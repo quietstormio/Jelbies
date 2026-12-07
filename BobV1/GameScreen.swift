@@ -262,10 +262,10 @@ struct GameScreen: View {
             .environment(\.a11yAvailableHeight, max(120, g.size.height - 16 - hudTopH - hudInfoH - 24    // 16 = HUD vertical padding, 24 = VStack gaps; then the paw's lift
                 - HUDLayout.lift(size: CGSize(width: g.size.width, height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom), safeBottom: g.safeAreaInsets.bottom, compact: landscapeHUD)))
             }.photoHidden()
-            .opacity(model.care.nightSkip.active || model.care.arranging ? 0 : 1)          // "Sleep until morning": the HUD is away until the morning has been shown; arranging the room hides it too
-            .allowsHitTesting(!model.care.nightSkip.active && !model.care.arranging)
+            .opacity(model.care.nightSkipOn || model.care.arranging ? 0 : 1)          // "Sleep until morning": the HUD is away until the morning has been shown; arranging the room hides it too
+            .allowsHitTesting(!model.care.nightSkipOn && !model.care.arranging)
             .accessibilityHidden(model.care.arranging || town != nil)          // (and under a Town screen)
-            .animation(.easeInOut(duration: 0.6), value: model.care.nightSkip.active)
+            .animation(.easeInOut(duration: 0.6), value: model.care.nightSkipOn)
             .animation(.easeInOut(duration: 0.2), value: model.care.arranging)
 
             if model.care.cancelPill, !PhotoMode.shared.active {          // every group action: Cancel from its first second (GameCare+FocusCancel.swift)
