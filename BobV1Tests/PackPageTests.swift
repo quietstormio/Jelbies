@@ -1,6 +1,6 @@
 //
 //  PackPageTests.swift
-//  The premium pack page's pure parts (PackPageKit.swift) and the six pilot packs' table: the batch is exactly the 27 approved-for-pilot pieces, every piece has a picture,
+//  The premium pack page's pure parts (PackPageKit.swift) and the six pilot packs' table: the batch is exactly the 51 approved pieces (27 pilot + 24 of round 3), every piece has a picture,
 //  the tile order, the one-per-slot try-on, the count line, the bar state for each StoreKit state, packs without tricks, a feet piece, and the camera handed back on close.
 //
 
@@ -18,7 +18,7 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(Packs.all.map(\.slug), ["capital", "hearts", "shades", "dapper", "chill", "showtime"])
         XCTAssertEqual(Packs.featured.slug, "capital")
         let all = Packs.all.flatMap(\.clothing)
-        XCTAssertEqual(all.count, 30)
+        XCTAssertEqual(all.count, 51)
         XCTAssertEqual(Set(all).count, all.count, "no piece is in two packs")
         XCTAssertEqual(Set(all), WearLook.pack2Pilot.union(WearLook.pack3).subtracting(Packs.excludedLooks), "every pilot piece (and the round-3 pack pieces) except the excluded ones")
         XCTAssertTrue(WearLook.pack3.isSubset(of: WearLook.unlisted), "round-3 pack pieces are never sold in the coin Shop")
@@ -37,12 +37,12 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 8)
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.suffix(4), [.nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset])
         XCTAssertEqual(Packs.pack(slug: "shades")!.line, "Shades and specs for every kind of day.")
-        XCTAssertEqual(Packs.pack(slug: "capital")!.clothing, [.snapbackDc, .mdCap, .vaCap, .watchSport])
-        XCTAssertEqual(Packs.pack(slug: "capital")!.line, "Caps and a watch for a day in the city.")
+        XCTAssertEqual(Packs.pack(slug: "capital")!.clothing, [.snapbackDc, .mdCap, .vaCap, .watchSport, .beanieStarsBars, .sneakerCity, .braceletLink])
+        XCTAssertEqual(Packs.pack(slug: "capital")!.line, "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.")
         XCTAssertTrue(Packs.excludedLooks.isEmpty, "nothing is excluded today")
-        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy])
-        XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, ski goggles and fuzzy boots for cozy days.")
-        XCTAssertEqual(PackText.count(Packs.pack(slug: "chill")!), "7 clothes")
+        XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy, .earmuffsFluffy, .headbandKnit, .wristWarmers, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold])
+        XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cozy days.")
+        XCTAssertEqual(PackText.count(Packs.pack(slug: "chill")!), "14 clothes")
     }
 
     // MARK: the page's words, order and try-on
@@ -52,7 +52,7 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(PackText.count(clothes: 1, tricks: 1), "1 piece of clothing \u{00B7} 1 trick")
         XCTAssertEqual(PackText.count(clothes: 1, tricks: 0), "1 piece of clothing")
         XCTAssertEqual(PackText.count(clothes: 0, tricks: 3), "3 tricks")
-        XCTAssertEqual(PackText.count(Packs.featured), "4 clothes \u{00B7} 2 tricks")
+        XCTAssertEqual(PackText.count(Packs.featured), "7 clothes \u{00B7} 2 tricks")
     }
 
     func testTileOrderIsTheDefaultTryOnFirstThenTheRestInPackOrder() {

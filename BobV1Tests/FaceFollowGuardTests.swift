@@ -10,7 +10,7 @@ import XCTest
 final class FaceFollowGuardTests: XCTestCase {
     func testEveryFaceSlotLookFollowsTheHeadFrame() {
         let face = WearLook.pieces.filter { $0.slot == .face }
-        XCTAssertGreaterThanOrEqual(face.count, 15, "the 15 shipped face looks are found")
+        XCTAssertGreaterThanOrEqual(face.count, 19, "the 19 shipped face looks are found")
         let missing = face.filter { !HeadFit.stretchFollow.contains($0) }
         XCTAssertTrue(missing.isEmpty, "face-slot looks missing from HeadFit.stretchFollow: \(missing.map(\.rawValue).joined(separator: ", "))")
     }

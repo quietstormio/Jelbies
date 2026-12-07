@@ -30,7 +30,13 @@ final class ShoeEncloseTests: XCTestCase {
         return hits % 2 == 1
     }
 
-    func testTheShellEnclosesTheDrawnFootWalkingThenStanding() {
+    func testTheShellEnclosesTheDrawnFootWalkingThenStanding() { walkingEnclosure(.sneakerMint) }
+    /// packs round 3: the three new sneakers must pass the same walking / standing enclosure (same limits as the mint sneaker).
+    func testTheCitySneakerEnclosesTheDrawnFootWalkingThenStanding() { walkingEnclosure(.sneakerCity) }
+    func testTheGoldSneakerEnclosesTheDrawnFootWalkingThenStanding() { walkingEnclosure(.sneakerGold) }
+    func testTheSweetheartSneakerEnclosesTheDrawnFootWalkingThenStanding() { walkingEnclosure(.sneakerHeart) }
+
+    private func walkingEnclosure(_ look: WearLook) {
         let r = MotionRig(game: true)
         r.brain.shoesWorn = true
         r.brain.request(.goTo(r.root + SIMD2(1.2, 1.4)))
@@ -38,7 +44,6 @@ final class ShoeEncloseTests: XCTestCase {
         var standing = false
         var bootFrames = 0, drawnUncovered = 0, firstUncovered = ""
         let total: Float = 9
-        let look = WearLook.sneakerMint
         func check() {
             r.render()
             guard r.skinner.beansActive, let beans = GameCare.footBeans(brain: r.brain, sim: r.sim, skinner: r.skinner) else { return }
