@@ -716,7 +716,7 @@ def gold_stage():
     gl_lo, gl_mid, gl_hi, gl_deep = hexc("8a5210"), hexc("ffb81a"), hexc("fff0b4"), hexc("6a3d0a")
     seam, white, pale = hexc("6a3d0a"), hexc("fffdf6"), hexc("fff2bd")
     th = lambda V: 0.011 * np.ones(len(V))
-    up = upper_cut(0.026, 0.158)
+    up = upper_cut(0.026, 0.170)                                      # 0.158 left a 12-vertex band of the foot (ring 9, y 16.4 to 17.0 cm) bare above the rim: the same top as City kicks and Sweetheart
     upper = to_part(up, th, gl_mid)
     parts = [_gold_shade(upper, gl_lo, gl_mid, gl_hi, gl_deep)]
     # a rolled, polished collar in light gold

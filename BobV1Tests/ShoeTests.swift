@@ -196,13 +196,14 @@ final class ShoeTests: XCTestCase {
     }
 
     func testEveryShoeHasModelledArtBoundToTheBean() {
+        let twoTone: Set<WearLook> = [.sneakerCity]          // approved two-colour design (white + red), owner 12-06: needs at least 2 quantised colours; every other shoe keeps the limit of more than 3
         for look in WearLook.shoes {
             guard let art = ShoeArt.art(look) else { XCTFail("\(look): no shoe_\(look.rawValue).bin"); continue }
             XCTAssertGreaterThan(art.verts.count, 700, "\(look): a real model"); XCTAssertLessThan(art.verts.count, 5000, "\(look): within the vertex budget")
             XCTAssertGreaterThan(art.indices.count, 3 * 1000); XCTAssertEqual(art.indices.count % 3, 0)
             XCTAssertTrue(art.indices.allSatisfy { Int($0) < art.verts.count }, "\(look): indices in range")
             XCTAssertLessThan(art.verts.map { abs($0.d) }.max()!, 0.075, "\(look): every vertex is within a hand's width of the foot surface")
-            XCTAssertGreaterThan(Set(art.verts.map { "\(Int($0.col.x * 30))-\(Int($0.col.y * 30))-\(Int($0.col.z * 30))" }).count, 3, "\(look): several colours")
+            XCTAssertGreaterThanOrEqual(Set(art.verts.map { "\(Int($0.col.x * 30))-\(Int($0.col.y * 30))-\(Int($0.col.z * 30))" }).count, twoTone.contains(look) ? 2 : 4, "\(look): several colours")
             let b = RoomMeshBuilder(); b.material = .plain
             ShoeModel.build(look, bean: Self.restBean, floorY: -10, time: 0.3, side: 0, into: b)
             XCTAssertEqual(b.mesh.vertices.count, art.verts.count)
