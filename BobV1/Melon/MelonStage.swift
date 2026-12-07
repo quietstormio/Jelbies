@@ -1421,6 +1421,9 @@ final class MelonController: NSObject, MTKViewDelegate {
 
         if !firstFrameDone {
             firstFrameDone = true
+            #if SNAPSHOT_XCHECK
+            snapshotXCheckStart()
+            #endif
             if m.status == .starting { m.status = paused ? .paused : .live }
         }
 
@@ -1669,6 +1672,9 @@ final class MelonController: NSObject, MTKViewDelegate {
             }
             img.feetFraction = CGFloat(low + 1) / CGFloat(side)
         }
+        #if SNAPSHOT_XCHECK
+        SnapshotXCheck.check(tex: tex, W: W, H: H, premultiplied: hp != nil, kind: hp == nil ? (look == nil ? "portrait" : "tryon") : (hp?.pose == nil ? "head" : "action\(hp?.pose ?? 0)"), who: id, new: img, newPx: px)
+        #endif
         return img
     }
 
@@ -2571,3 +2577,96 @@ final class MelonController: NSObject, MTKViewDelegate {
     }
     #endif
 }
+
+#if SNAPSHOT_XCHECK
+// MARK: snapshot cross-check (test builds only: compiled in only with -DSNAPSHOT_XCHECK, which the store build never sets)
+// `-SnapshotXCheck <path>` in the real app (simulator / dev args): once the stage has drawn, every picture kind is asked for from the running stage, in the drawn size
+// and in the turned size (landscape), for every Jelmiko of the roster. Each time the OLD read-back-and-crop is run on the SAME rendered texture and compared with the
+// new centred-square picture, byte for byte (both drawn into fresh contexts), and the feet fraction of the action shot too. A report goes to <path>; new pictures to <path>.d.
+@MainActor
+enum SnapshotXCheck {
+    static var lines: [String] = []
+    static var mismatches = 0, checks = 0
+    static var dumpDir: String?
+
+    static func bytes(of img: CGImage) -> [UInt8] {
+        let w = img.width, h = img.height
+        var out = [UInt8](repeating: 0, count: w * h * 4)
+        out.withUnsafeMutableBytes { p in
+            let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+            c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return out
+    }
+
+    static func check(tex: MTLTexture, W: Int, H: Int, premultiplied: Bool, kind: String, who: Int, new: UIImage, newPx: [UInt8]) {
+        // the old code, as it was: the whole frame, a W x H picture, cropped to the centred square
+        var px = [UInt8](repeating: 0, count: W * H * 4)
+        px.withUnsafeMutableBytes { tex.getBytes($0.baseAddress!, bytesPerRow: W * 4, from: MTLRegionMake2D(0, 0, W, H), mipmapLevel: 0) }
+        let side = min(W, H)
+        let alpha = premultiplied ? CGImageAlphaInfo.premultipliedFirst.rawValue : CGImageAlphaInfo.noneSkipFirst.rawValue
+        guard let full = px.withUnsafeMutableBytes({ p -> CGImage? in
+                  CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: alpha | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage() }),
+              let old = full.cropping(to: CGRect(x: (W - side) / 2, y: (H - side) / 2, width: side, height: side)), let nw = new.cgImage else {
+            lines.append("NOIMAGE \(kind) who=\(who) \(W)x\(H)"); mismatches += 1; return
+        }
+        let x0 = (W - side) / 2, y0 = (H - side) / 2
+        let a = bytes(of: old), b = bytes(of: nw)
+        var differing = 0
+        if a.count == b.count { for i in 0..<a.count where a[i] != b[i] { differing += 1 } } else { differing = -1 }
+        var sqDiff = 0
+        for y in 0..<side { for x in 0..<side { for k in 0..<4 where newPx[(y * side + x) * 4 + k] != px[((y0 + y) * W + x0 + x) * 4 + k] { sqDiff += 1 } } }
+        var feetOld = -1.0
+        if kind.hasPrefix("action") {
+            var low = 0
+            px.withUnsafeBytes { p in
+                for y in stride(from: y0 + side - 1, through: y0, by: -1) {
+                    var hit = false
+                    for x in stride(from: x0, to: x0 + side, by: 2) where p[(y * W + x) * 4 + 3] > 40 { hit = true; break }
+                    if hit { low = y - y0; break }
+                }
+            }
+            feetOld = Double(CGFloat(low + 1) / CGFloat(side))
+        }
+        let feetNew = kind.hasPrefix("action") ? Double(new.feetFraction ?? -2) : -1
+        let same = differing == 0 && sqDiff == 0 && feetOld == feetNew && old.alphaInfo == nw.alphaInfo && old.width == nw.width && old.height == nw.height
+        // how much of the picture is drawn (a blank picture would prove nothing)
+        var lit = 0
+        for i in stride(from: 3, to: b.count, by: 4) where b[i] > 0 { lit += 1 }
+        checks += 1; if !same { mismatches += 1 }
+        let name = "\(kind)_who\(who)_\(W)x\(H)"
+        lines.append("\(same ? "IDENTICAL" : "DIFFERENT") \(name) side=\(side) bytesDiffering=\(differing) squareBytesDiffering=\(sqDiff) feetOld=\(feetOld) feetNew=\(feetNew) alphaPixels=\(lit)/\(side * side) oldBytes=\(W * H * 4) newBytes=\(side * side * 4)")
+        if let dir = dumpDir { try? new.pngData()?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+    }
+}
+
+extension MelonController {
+    fileprivate func snapshotXCheckStart() {
+        guard DevArgs.enabled, let path = UserDefaults.standard.string(forKey: "SnapshotXCheck") else { return }
+        SnapshotXCheck.dumpDir = path + ".d"
+        try? FileManager.default.createDirectory(atPath: path + ".d", withIntermediateDirectories: true)
+        Task { @MainActor in
+            for _ in 0..<150 where !(self.game && !self.actors.isEmpty && self.renderer?.room != nil) { try? await Task.sleep(nanoseconds: 100_000_000) }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)          // (the room settled)
+            let W0 = self.lastRW, H0 = self.lastRH
+            SnapshotXCheck.lines.append("STAGE \(W0)x\(H0) actors=\(self.actors.count) roster=\(self.actors.indices.map { JellyRoster.character($0) })")
+            // the drawn size is what a phone held upright gives; the turned size is what it gives held sideways
+            for (w, h) in [(W0, H0), (H0, W0)] {
+                self.lastRW = w; self.lastRH = h
+                for id in self.actors.indices {
+                    _ = self.fittingSnapshot(look: .crownGold, jelly: id)          // a try-on, a head piece
+                    _ = self.fittingSnapshot(look: .sneakerMint, jelly: id)        // a try-on, a shoe
+                    _ = self.fittingSnapshot(look: nil, jelly: id)                 // the plain portrait
+                    _ = self.headSnapshot(HeadPortraitKey(jelly: id, colour: nil, wear: nil, pose: nil))          // the lobby head picture
+                    for pose in 0...2 { _ = self.headSnapshot(HeadPortraitKey(jelly: id, colour: nil, wear: nil, pose: pose)) }          // the Studio's action shots
+                }
+            }
+            self.lastRW = W0; self.lastRH = H0
+            SnapshotXCheck.lines.append("DONE checks=\(SnapshotXCheck.checks) mismatches=\(SnapshotXCheck.mismatches)")
+            try? SnapshotXCheck.lines.joined(separator: "\n").appending("\n").write(toFile: path, atomically: true, encoding: .utf8)
+        }
+    }
+}
+#endif
