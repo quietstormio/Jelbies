@@ -11,6 +11,7 @@ import QuartzCore
 
 /// Wakes the sparkle views: the brain bumps `stamp` when a signature move starts (any thread).
 @MainActor @Observable final class SigBubbleHub {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = SigBubbleHub()
     var stamp = 0
     nonisolated static func started() { DispatchQueue.main.async { MainActor.assumeIsolated { shared.stamp += 1 } } }

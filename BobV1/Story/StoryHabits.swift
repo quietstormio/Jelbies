@@ -169,6 +169,7 @@ nonisolated enum StorySampling {
 /// Where the counters live: in memory per instance id, saved lazily. MainActor (the stage's tick and the Profile are on it).
 @MainActor
 final class StoryHabitStore {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = StoryHabitStore()
     private(set) var books: [Int: StoryHabits] = [:]
     private var dirty: Set<Int> = []

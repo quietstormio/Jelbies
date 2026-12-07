@@ -91,6 +91,7 @@ struct TipCardView: View {
 
 /// A clear window that only the card answers to.
 final class TipWindow: UIWindow {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let b = TipBook.shared
         MainActor.assumeIsolated { TipWindowHost.refreshCardFrame() }
@@ -174,6 +175,7 @@ private struct TipFrameProbe: UIViewRepresentable {
     static func dismantleUIView(_ v: TipProbeView, coordinator: ()) { if TipWindowHost.probe === v { TipWindowHost.probe = nil } }
 }
 final class TipProbeView: UIView {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; backgroundColor = .clear }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     var windowFrame: CGRect { window == nil ? .zero : convert(bounds, to: nil) }
@@ -236,6 +238,7 @@ enum TipWindowHost {
 }
 
 final class TipTapRecognizerTarget: NSObject, UIGestureRecognizerDelegate {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
         guard g.state == .ended, TipBook.shared.shown != nil else { return }
         let p = g.location(in: nil)

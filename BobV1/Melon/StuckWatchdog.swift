@@ -12,6 +12,7 @@ import Foundation
 import simd
 
 final class StuckWatchdog {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     /// (Seconds of being stuck AFTER the 0.5 s a stall must last to count, so these act at about 1.5 / 2.5 / 3.5 s of no progress.)
     static let pushAt: Float = 1.0, replanAt: Float = 2.0, giveUpAt: Float = 3.0
     /// Centres closer than this are bodies inside each other (the room's own spring keeps normal neighbours >= ~1.0 apart, diners >= ~0.55).

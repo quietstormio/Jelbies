@@ -60,6 +60,7 @@ enum PlayToyRegistry {
 /// The thrown balls: the store's bouncy, soccer and beach balls (the decor items; owned = bought, placed in the room or not).
 @MainActor
 final class BallToy: PlayToy {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let kinds: [DecorKind] = [.ball, .soccerball, .beachball, .footbag]          // (the frisbee was retired on 2026-11-15: DecorKind+Retired.swift)
     let kind: DecorKind
     init(kind: DecorKind) { self.kind = kind }
@@ -75,6 +76,7 @@ final class BallToy: PlayToy {
 /// play-net-r1: the soccer ball WITH the net (owner 2026-11-23: "put the net in the toy selector ... they can play with or without net"). Offered only to a player who owns the soccer ball AND the Shop's soccer net (owner 2026-11-23; the item is `decor-minigoal`, never placed in a room; nothing is bought, saved or placed by the card). Its picture is the Mini goal's store art. The home room only: the park's strip leaves it out.
 @MainActor
 final class SoccerNetToy: PlayToy {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let id = "ball-soccernet"
     var toyID: String { Self.id }
     var title: String { "Soccer net" }

@@ -15,6 +15,7 @@ import simd
 
 /// A Jelly waiting for the second sitting: his brain and what `reserved` was before.
 @MainActor final class GroupWaiter {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     weak var brain: BlobBrain?
     let was: Bool
     init(brain: BlobBrain, was: Bool) { self.brain = brain; self.was = was }

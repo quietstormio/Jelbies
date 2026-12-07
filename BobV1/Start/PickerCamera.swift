@@ -9,6 +9,7 @@ import Foundation
 
 @MainActor
 final class PickerCamera {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let yawLimit: Float = .infinity,  pitchRange: ClosedRange<Float> = -0.06...0.26, zoomRange: ClosedRange<Float> = 1.1...2.6, startZoom: Float = 1.6
     /// Every picker stage rests facing the camera, turned only about 5 degrees (one angle for every species and step); the player can drag to turn it
     /// (a simulator capture flag, -PickerYaw, can try others).

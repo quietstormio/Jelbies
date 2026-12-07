@@ -22,6 +22,7 @@ enum ClipProbe {
 
     /// A voxel field of "how deep inside" a piece of art, piece-local (the piece origin at the footprint centre on the floor).
     final class Field {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         let lo: V3, n: SIMD3<Int>, h: Float, depth: [Float], solidFraction: Float
         init(art: DecorMeshes.Art, h: Float = 0.02) {
             let b = art.bounds

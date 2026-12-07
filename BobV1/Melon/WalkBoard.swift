@@ -26,6 +26,7 @@ struct WalkIntent {
 }
 
 final class WalkBoard {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     /// The proof's kill switch: false = nothing is published (TEST_RUNNER_WALKBOARD_OFF=1 reaches the test host as WALKBOARD_OFF=1).
     nonisolated(unsafe) static var publishOn: Bool = ProcessInfo.processInfo.environment["WALKBOARD_OFF"] != "1"
     static let maxPoints = 4

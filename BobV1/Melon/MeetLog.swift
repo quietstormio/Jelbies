@@ -11,6 +11,7 @@ import simd
 
 @MainActor
 final class MeetRec {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     struct S { var t: Float; var p: SIMD2<Float>; var yaw: Float }
     let kind: SocialKind
     var ids: [Int]

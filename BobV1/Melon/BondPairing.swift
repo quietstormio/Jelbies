@@ -91,6 +91,7 @@ nonisolated enum BondMoment {
 }
 
 final class BuddyBlock {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     let id: Int, idA: Int, idB: Int
     var spot: [Int: SIMD2<Float>] = [:]
     var arrived: Set<Int> = []

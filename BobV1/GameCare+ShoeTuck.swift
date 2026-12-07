@@ -43,6 +43,7 @@ extension GameCare {
     static let shoeTuckFloor: Float = 0.02          // (the smallest the shoe gets: as before, never exactly zero)
 
     final class ShoeTuckState {
+        nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
         var time: Float = -1
         var amount: [Float] = [0, 0]
         var down: [Float] = [1, 1]

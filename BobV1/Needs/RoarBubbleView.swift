@@ -11,6 +11,7 @@ import simd
 
 /// Wakes the bubble views: the brain bumps `stamp` when a roar starts (any thread).
 @MainActor @Observable final class RoarBubbleHub {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = RoarBubbleHub()
     var stamp = 0
     nonisolated static func roarStarted() { DispatchQueue.main.async { MainActor.assumeIsolated { shared.stamp += 1 } } }

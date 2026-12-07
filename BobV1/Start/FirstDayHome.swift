@@ -12,6 +12,7 @@ import SwiftUI
 
 /// The beat's state lives in a class: the stage's escaping callbacks hold early copies of this struct, whose @State would not be the live storage.
 @MainActor @Observable final class FirstDayState {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     var model: MelonModel?
     var readyAt: Date?
     var startedAt = Date()

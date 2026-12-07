@@ -74,6 +74,7 @@ nonisolated struct CafeStamps: Equatable, Sendable {
 @MainActor
 @Observable
 final class CafeStampBook {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     private(set) var card = CafeStamps()
     /// Bumped when a stamp lands (the menu's stamp animation).
     private(set) var landed = 0

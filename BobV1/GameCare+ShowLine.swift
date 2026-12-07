@@ -25,7 +25,7 @@ extension GameCare {
 
     #if targetEnvironment(simulator)
     /// The probe's state: when each body began a return (seat changed under it), and which violations are on now.
-    final class ShowLineProbe { var returnStart: [Int: Double] = [:]; var clock: Double = 0; var lastPrint: Double = -1; var overlap = false; var hidden = false; var lastStage = ""; var notFormedLogged = false }
+    final class ShowLineProbe { var returnStart: [Int: Double] = [:]; var clock: Double = 0; var lastPrint: Double = -1; var overlap = false; var hidden = false; var lastStage = ""; var notFormedLogged = false; nonisolated deinit {} }
     nonisolated(unsafe) static let showLineProbe = ShowLineProbe()
 
     /// A line at 10 Hz for the Trick round: every body's place and seat; a `VIOL` line the moment two bodies are closer than 1.0, one is hidden behind another, a return took over 2 s, or a turn began with the line not formed.

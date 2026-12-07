@@ -59,6 +59,7 @@ final class LaneTapSink: HapticSink {
 
 @MainActor
 final class PetLane {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     let jelly: Int
     let play: TouchPlay
     let driver: HapticDriver
@@ -85,6 +86,7 @@ final class PetLane {
 
 @MainActor
 final class PetLanes {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     /// The primary plus this many lanes = up to three fingers (one per Jelmiko of the close-up).
     static let maxLanes = 2
     static let laneSoundGain: Float = 0.7

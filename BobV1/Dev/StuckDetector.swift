@@ -26,6 +26,7 @@ import simd
 
 @MainActor
 final class StuckDetector {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = StuckDetector()
     nonisolated(unsafe) static var on: Bool = DevArgs.enabled && (UserDefaults.standard.integer(forKey: "StuckProbe") != 0 || ProcessInfo.processInfo.environment["STUCK_PROBE"] != nil)
 

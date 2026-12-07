@@ -39,6 +39,7 @@ struct TipContext: Equatable {
 
 @MainActor @Observable
 final class TipBook {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared: TipBook = {
         let b = TipBook()
         NotificationCenter.default.addObserver(forName: StartFlow.didWipe, object: nil, queue: .main) { _ in MainActor.assumeIsolated { b.resetFlags() } }          // a wipe already took the flags (the whole defaults domain); this empties the queue too

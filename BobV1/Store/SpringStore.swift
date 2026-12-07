@@ -11,6 +11,7 @@ import Observation
 
 @MainActor @Observable
 final class SpringStore {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = SpringStore(seedsPackAccess: true)
 
     enum Availability: Equatable { case loading, available, unavailable }

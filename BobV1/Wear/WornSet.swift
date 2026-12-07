@@ -94,7 +94,7 @@ final class WornSet {
         /// neck-fit-r1: the arm-clearance bulge each levelled vertex / rigid part had at the last drawn frame, per piece (a reference, so the by-value `Slot` handed to `emit` keeps it): the bulge may change by `WearLevel.bulgeRate` per frame at most.
         let bulgeMemory = BulgeMemory()
     }
-    final class BulgeMemory { var last: [WearLook: [Float]] = [:] }
+    final class BulgeMemory { var last: [WearLook: [Float]] = [:]; nonisolated deinit {} }
     private(set) var slots: [Slot] = []
     /// One world box per Jelly that wears something, from the last `frame` (the room cache re-shades them).
     private(set) var lastBounds: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []

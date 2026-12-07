@@ -43,6 +43,7 @@ nonisolated struct StoryEventList: Codable, Equatable, Sendable {
 
 @MainActor
 final class StoryEventStore {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = StoryEventStore()
     var defaults: UserDefaults = .standard
     var today: () -> Int = { Int(Date().timeIntervalSince1970 / 86400) }

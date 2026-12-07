@@ -8,6 +8,7 @@ import Foundation
 import Observation
 
 @MainActor @Observable final class PickerWarm {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = PickerWarm()
     /// ContentView builds the first picker under the story once this is set.
     var requested = false

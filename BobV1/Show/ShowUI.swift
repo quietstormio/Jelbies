@@ -462,12 +462,14 @@ struct WardrobeCardFace: View {
 
 /// Bumped when a Dress up picture lands in the cache, so the cards showing a placeholder redraw.
 @MainActor @Observable final class WardrobePictures {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = WardrobePictures()
     var version = 0
 }
 
 /// Frame timing for the capture aids (dev arguments only): the worst gap between two frames while it runs.
 @MainActor final class FrameProbe: NSObject {
+    nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     private var link: CADisplayLink?
     private var last = 0.0, worst = 0.0, frames = 0, over33 = 0
     func start() { link = CADisplayLink(target: self, selector: #selector(tick(_:))); link?.add(to: .main, forMode: .common) }
