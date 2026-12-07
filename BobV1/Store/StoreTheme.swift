@@ -244,6 +244,12 @@ enum StoreThumb {
     static func angles(for item: StoreItem) -> (yaw: Float, pitch: Float) {
         if item.wear == .diamondJ { return (0.2, 0.1) }          // face-on so the J reads
         if item.wear == .skiGoggles { return (0.5, 0.7) }          // from higher up so the strap opens into one closed loop round the frame (at 7 degrees it reads as a stub)
+        switch item.wear {          // packs round 3: loop pieces seen edge-on through the shared angle each get a view that shows what they are (new pieces only)
+        case .tiaraStar?: return (0, 0.45)          // the star front, the whole hoop open behind it
+        case .watchDress?: return (-0.5, 0.35)          // the dial faces the viewer
+        case .headbandKnit?, .wristWarmers?: return (0, 0.7)          // from above the front so the band opens into one loop (the knot / the cuff opening shows)
+        default: break
+        }
         if let w = item.wear { return w.slot == .face || w.slot == .head ? (0.45, 0.12) : w.slot == .hands ? (0.35, 0.2) : w.slot == .feet ? (0.55, 0.36) : w.anchor == .back ? (3.5, 0.2) : (0.5, 0.18) }
         if item.decor != nil { return (0.5, 0.5) }
         if item.id == "taco" { return (0.38, 0.42) }
