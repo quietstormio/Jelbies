@@ -118,4 +118,28 @@ final class CrashGuardTests: XCTestCase {
         }
     }
 
+    // MARK: 3. a renderer freed while it still owns a frame
+
+    /// Builds a renderer the way the GPU tests do, takes a frame permit with `beginFrame()`, never draws, and lets it go.
+    func testRendererFreedWhileOwningAFrame() throws {
+        weak var weakRen: MelonRenderer?
+        try autoreleasepool {
+            let s = try XCTUnwrap(GpuOptPerfTests.Scene(n: 1, W: 128, H: 128))
+            weakRen = s.ren
+            s.ren.beginFrame()
+        }
+        XCTAssertNil(weakRen, "the renderer should be freed here (if not, something retains it and this test proves nothing)")
+    }
+    /// Control: a normal frame (begin, draw, commit, finish) then free: fine before and after.
+    func testRendererFreedAfterANormalFrame() throws {
+        weak var weakRen: MelonRenderer?
+        try autoreleasepool {
+            let s = try XCTUnwrap(GpuOptPerfTests.Scene(n: 1, W: 128, H: 128))
+            weakRen = s.ren
+            s.frame(wait: true)
+            s.frame(wait: true)
+        }
+        XCTAssertNil(weakRen)
+    }
+
 }
