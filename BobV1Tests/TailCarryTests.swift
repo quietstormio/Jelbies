@@ -13,8 +13,8 @@ import simd
 @MainActor
 final class TailCarryTests: XCTestCase {
     nonisolated(unsafe) static var keep: [AnyObject] = []
-    override func setUp() { GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0); DayClock.shared.forcedHour = 12 }
-    override func tearDown() { Skinner.tailCarryWhenLifted = true; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
+    override func setUp() { Skinner.recordTailDebug = true; GameCamera.configureRoom(count: 3, option: .A, wide: 2); _ = GameCamera.camera(aspect: 603.0 / 1311.0); DayClock.shared.forcedHour = 12 }
+    override func tearDown() { Skinner.recordTailDebug = false; Skinner.tailCarryWhenLifted = true; GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: 440.0 / 956.0) }
 
     static func say(_ l: String) { HoldWearTests.say(l) }
 

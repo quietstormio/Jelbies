@@ -121,7 +121,7 @@ final class BubbleLayerView: UIView {
 
     @objc func step() {
         let size = bounds.size
-        guard size.width > 1 else { return }
+        guard size.width > 1, size.height > 1 else { return }
         if wand.viewSize != size { wand.viewSize = size }
         let bubbles = wand.field.bubbles, fx = wand.fx
         if bubbles.isEmpty && fx.isEmpty {

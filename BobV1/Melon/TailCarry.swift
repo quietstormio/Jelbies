@@ -19,6 +19,8 @@ extension Skinner {
     /// The body counts as tipped below this up-axis height (smoothly: tipped at `tipLow`, upright at `tipHigh`).
     static let tailTipLow: Float = 0.55, tailTipHigh: Float = 0.85
     /// Test read-outs of the last call (lowest egg y seen inside `applyTail`, the weight): see TailCarryTests.
+    /// Written only while `recordTailDebug` is on (tests switch it on): the skin workers run in parallel, so unconditional writes were a data race.
+    nonisolated(unsafe) static var recordTailDebug = false
     nonisolated(unsafe) static var dbgTailLift: Float = 0
     nonisolated(unsafe) static var dbgTailWeightMin: Float = 1
     nonisolated(unsafe) static var dbgTailLiftMax: Float = -9
@@ -39,9 +41,9 @@ extension Skinner {
         let tip = 1 - simd_smoothstep(Self.tailTipLow, Self.tailTipHigh, upY)
         let a = Self.tailLiftUpright, b = Self.tailLiftTipped
         let from = a.from + (b.from - a.from) * tip, to = a.to + (b.to - a.to) * tip
-        Self.dbgTailLift = lift; Self.dbgTailLiftMax = max(Self.dbgTailLiftMax, lift)
+        if Self.recordTailDebug { Self.dbgTailLift = lift; Self.dbgTailLiftMax = max(Self.dbgTailLiftMax, lift) }
         let w: Float = lift <= from ? 1 : 1 - simd_smoothstep(from, to, lift)
-        Self.dbgTailWeightMin = min(Self.dbgTailWeightMin, w)
+        if Self.recordTailDebug { Self.dbgTailWeightMin = min(Self.dbgTailWeightMin, w) }
         return w
     }
 }
