@@ -28,6 +28,8 @@ protocol SpeechInput: AnyObject {
     /// Make a failed `prepare` (offline first run, permission changed in Settings) retryable: back to `.unknown`.
     func resetForRetry()
     func start(contextualWords: [String]) async throws
+    /// The same, for a press that can tell the input it has been released already (see `MicPress`). Inputs that ignore it behave as before.
+    func start(contextualWords: [String], press: MicPress?) async throws
     /// Final transcript ("" if nothing). Keeps recording for a short post-roll first (the tail of the last word).
     func stop() async -> String
     /// Speculatively brings the mic up (first tap of a double-tap, mic-button touch-down) so the first word is not lost. Silent no-op if unavailable.
@@ -47,6 +49,7 @@ protocol SpeechInput: AnyObject {
 }
 
 extension SpeechInput {
+    func start(contextualWords: [String], press: MicPress?) async throws { try await start(contextualWords: contextualWords) }
     func willStop() {}
     func cutPostRoll() {}
     func warmUp() {}
@@ -560,8 +563,13 @@ final class DictationSpeechInput: SpeechInput {
 
     // MARK: start / stop
 
-    func start(contextualWords: [String]) async throws {
-        while settling { await withCheckedContinuation { settleWaiters.append($0) } }          // the previous command's post-roll / teardown
+    func start(contextualWords: [String]) async throws { try await start(contextualWords: contextualWords, press: nil) }
+
+    func start(contextualWords: [String], press: MicPress?) async throws {
+        // the previous command's post-roll / teardown (not the settle this press's own early release raised: see `MicPress.startMustWait`)
+        while MicPress.startMustWait(settling: settling, ownPressReleased: press?.isReleased ?? false, engineBusy: isRunning || starting) {
+            await withCheckedContinuation { settleWaiters.append($0) }
+        }
         guard !isRunning, !starting else { throw SpeechInputError.alreadyRunning }
         let tr = MicTrace.recording ? MicTrace.latest : nil
         tr?.mark(.startEntered)
