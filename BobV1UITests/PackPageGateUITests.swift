@@ -22,32 +22,69 @@ final class PackPageGateUITests: XCTestCase {
 
     private func run(_ name: String, slug: String?, landscape: Bool, largest: Bool, steps: (XCUIApplication) -> Void = { _ in }) {
         let app = XCUIApplication()
-        app.launchArguments += base("pip,moss,lavender") + tipsSeen + ["-PackCaptureBar", "buy", "-PackCapturePrice", "$2.99"] + (largest ? big : [])
+        app.launchArguments += base("pip,moss,lavender") + tipsSeen + ["-PackCaptureBar", "buy", "-PackCapturePrice", "$2.99", "-Jelbies.firstPlayed.v1", "1"] + (largest ? big : [])
         app.launch()
         XCTAssertTrue(el(app, "shop-screen").waitForExistence(timeout: 180), "shop"); sleep(2)
         if landscape { XCUIDevice.shared.orientation = .landscapeLeft; sleep(3) }
-        let b = el(app, "premium-entry"); XCTAssertTrue(b.waitForExistence(timeout: 10), "entry"); b.tap()
+        let b = el(app, "premium-entry"); XCTAssertTrue(b.waitForExistence(timeout: 10), "entry"); sleep(2); b.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
         XCTAssertTrue(el(app, "premium-featured-open").waitForExistence(timeout: 30), "store front"); sleep(3)
         if let slug {
-            let f = el(app, "premium-card-\(slug)"); XCTAssertTrue(f.waitForExistence(timeout: 5), "card \(slug)")
-            var n = 0
-            while !f.isHittable && n < 10 { app.swipeUp(); n += 1 }
-            f.tap(); sleep(8)
+            if slug == "capital" {
+                el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6)
+                if !el(app, "premium-buy").exists {          // the button is below the fold of the front: scroll the front and tap it
+                    let W = app.frame.width, H = app.frame.height
+                    for _ in 0..<4 where !el(app, "premium-featured-open").isHittable { self.drag(app, from: (W * 0.25, H * 0.8), to: (W * 0.25, H * 0.25)) }
+                    el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6)
+                }
+                if !el(app, "premium-buy").exists { let l = app.staticTexts["Look inside"]; if l.exists { l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6) } }
+                if !el(app, "premium-buy").exists { el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap(); sleep(6) }
+                sleep(3)
+            }
+            else {
+                let f = el(app, "premium-card-\(slug)"); XCTAssertTrue(f.waitForExistence(timeout: 5), "card \(slug)")
+                let H = app.frame.height
+                for _ in 0..<12 {
+                    let y = f.frame.midY
+                    if y > 200 && y < H - 200 { break }
+                    if y >= H - 200 { app.swipeUp() } else { app.swipeDown() }
+                    sleep(2)
+                }
+                sleep(1)
+                f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(8)
+                XCTAssertTrue(self.el(app, "premium-buy").exists, "page \(slug) opened")
+            }
         }
         steps(app)
         shot(name)
         app.terminate()
     }
+    private func scrollColumn(_ app: XCUIApplication) {
+        let W = app.frame.width, H = app.frame.height
+        if W > H { drag(app, from: (W * 0.75, H * 0.40), to: (W * 0.75, H * 0.15)) } else { drag(app, from: (W * 0.5, H * 0.45), to: (W * 0.5, H * 0.33)) }
+    }
+    private func drag(_ app: XCUIApplication, from: (CGFloat, CGFloat), to: (CGFloat, CGFloat)) {
+        let W = app.frame.width, H = app.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: from.0 / W, dy: from.1 / H)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to.0 / W, dy: to.1 / H)))
+        sleep(2)
+    }
+    /// Brings the tile into view (the page column up, the row of tiles left) and taps its middle by coordinate.
     private func tryTile(_ app: XCUIApplication, _ id: String) {
-        let t = el(app, "premium-try-\(id)"); var n = 0
-        while !t.isHittable && n < 8 { el(app, "premium-try-\(id)").exists ? app.swipeLeft() : (); n += 1 }
-        XCTAssertTrue(t.exists, "tile \(id)")
-        t.tap(); sleep(2)
+        let t = el(app, "premium-try-\(id)"); XCTAssertTrue(t.waitForExistence(timeout: 5), "tile \(id)")
+        let W = app.frame.width, H = app.frame.height
+        for _ in 0..<8 {
+            let f = t.frame
+            if f.midY > H - 130 || f.midY < 100 { scrollColumn(app); continue }
+            if f.maxX > W - 24 { drag(app, from: (W * 0.85, f.midY), to: (W * 0.25, f.midY)); continue }
+            break
+        }
+        t.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2)
     }
     private func scrollRowToEnd(_ app: XCUIApplication) {
-        let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'premium-try-'"))
-        guard tiles.count > 0 else { return }
-        for _ in 0..<6 { tiles.element(boundBy: 0).swipeLeft(); sleep(1) }
+        let first = el(app, "premium-try-beanieChunky"); let W = app.frame.width, H = app.frame.height
+        for _ in 0..<3 where first.frame.midY > H - 130 { scrollColumn(app) }
+        let y = first.frame.midY
+        guard y > 100 && y < H - 100 else { return }
+        for _ in 0..<7 { drag(app, from: (W * 0.85, y), to: (W * 0.15, y)) }
     }
 
     private func page(_ slug: String) {
@@ -73,7 +110,7 @@ final class PackPageGateUITests: XCTestCase {
     }
     func testTryOns() {
         run("tryon_dapper_head_neck_wrist", slug: "dapper", landscape: false, largest: false) { app in
-            for id in ["fedoraGrey", "bowtieSatin", "watchDress"] { self.tryTile(app, id) }; sleep(2)
+            for id in ["bowtieSatin", "watchDress", "fedoraGrey"] { self.tryTile(app, id) }; sleep(2)
         }
         run("tryon_shades_face", slug: "shades", landscape: false, largest: false) { app in self.tryTile(app, "browlineShades"); sleep(2) }
         run("tryon_capital_feet", slug: "capital", landscape: false, largest: false) { app in self.tryTile(app, "sneakerCity"); sleep(2) }

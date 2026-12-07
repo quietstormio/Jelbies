@@ -431,7 +431,7 @@ struct PremiumStoreView: View {
         Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
                 PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
-                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(dts.isAccessibilitySize ? 4 : 2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (round 3: at the biggest sizes a three-word title ("Black and gold beanie") takes three lines instead of ending in "...")
                     .fixedSize(horizontal: false, vertical: true)          // (one size for every label: it wraps between words, never shrinks; the tiles are as wide as the widest word needs (PackTileMetrics))
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
