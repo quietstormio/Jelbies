@@ -183,6 +183,8 @@ final class VoiceCoordinator {
     @ObservationIgnored private var runningAtOpen: VoiceTrick?
     @ObservationIgnored private weak var brainRef: BlobBrain?
     @ObservationIgnored private var startTask: Task<Void, Never>?
+    /// The open press as the speech input sees it (marked at release / cancel).
+    @ObservationIgnored private var press: MicPress?
     @ObservationIgnored var stopping = false
     /// The timing trace of the newest press and of the one whose reaction is being decided (nil unless `-VoiceLog` / `-MicBench`; Voice/MicTrace.swift).
     @ObservationIgnored private(set) var trace: PressTrace?
@@ -349,6 +351,8 @@ final class VoiceCoordinator {
         var seenWords = Set<String>()
         let words = (training.names.priorityWords + (care?.jellies ?? []).flatMap { $0.training.contextualWords } + training.contextualWords).filter { seenWords.insert($0).inserted }
         let t0 = downAt
+        let micPress = MicPress()
+        press = micPress
         startTask = Task { [weak self] in
             guard let self else { return }
             // Everything slow runs behind the UI: let the glow / pressed state / tick commit first (audio before the engine is up is dropped).
@@ -362,7 +366,7 @@ final class VoiceCoordinator {
             }
             defer { watcher.cancel() }
             do {
-                try await self.input.start(contextualWords: words); self.availability = self.input.availability
+                try await self.input.start(contextualWords: words, press: micPress); self.availability = self.input.availability
                 let ms = Int((CACurrentMediaTime() - t0) * 1000)
                 self.audioLatencyMs = ms
                 if self.liveWatchFired { self.goLive(session: liveSession, watchdog: true) }          // the watchdog ran before the engine finished starting
@@ -415,6 +419,7 @@ final class VoiceCoordinator {
             NSLog("[voice] level range min %.3f max %.3f over %d updates (off-main %d)", levelCount > 0 ? levelMin : -1, levelMax, levelCount, offMain)
         }
         let st = startTask
+        press?.markReleased()
         // The glow / pressed state end on THIS call: the transcript (analyzer finalise) can take a second, the UI never waits for it.
         let long = mode.endHold()
         liveWatch?.cancel(); micLive = false          // (after endHold: its close tick reads `micLive`)
@@ -473,6 +478,7 @@ final class VoiceCoordinator {
     /// Abort (backgrounded): nothing is sent.
     func cancel() {
         let st = startTask
+        press?.markReleased()
         Ears.shared.holdEnded()
         if mode.phase != .idle { mode.cancel(); mode.finish(); if MicTuning.overlapTail { input.willStop() }; Task { [input] in await st?.value; await input.abort() } }
         liveWatch?.cancel(); micLive = false
