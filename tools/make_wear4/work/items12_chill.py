@@ -60,10 +60,10 @@ def headband_knit(main=MUSTARD, **k):
 RUST = hx('#BB5A36'); HEM = hx('#EBDFC6')
 
 def wrist_warmers(**k):
-    reset(); NRB = 12; PER = 5; segs = NRB * PER; sq = 0.90
+    reset(); NRB = 20; PER = 3; segs = NRB * PER; sq = 0.90
     # arm-local frame exactly like watch_sport: inner radius 0.098, centred on y 0.060; width 8.8 cm (y 0.016 .. 0.104).
     # The ribs run the whole width (it is all one knit tube); the cream stripe at each edge is colour, with a rolled rim.
-    rib = lambda phi: (0.5 + 0.5 * math.cos(NRB * phi)) ** 1.5
+    rib = lambda phi: 0.5 + 0.5 * math.cos(NRB * phi)
     # (y, base radius, rib weight); WornSet keeps (rho - 0.098) as the thickness above the skin, so the ribs peak at rho 0.1245 + 0.0145
     rows = [(0.0200, 0.098, 0.0), (0.0160, 0.104, 0.0), (0.0185, 0.1105, 0.45), (0.0260, 0.1130, 1.0), (0.0345, 0.1130, 1.0), (0.0358, 0.1130, 1.0),
             (0.0480, 0.1140, 1.0), (0.0600, 0.1150, 1.0), (0.0720, 0.1140, 1.0),
@@ -71,17 +71,17 @@ def wrist_warmers(**k):
     def lf(phi):
         out = []
         for y, r0, w in rows:
-            rr = r0 - 0.008 * w + 0.0225 * rib(phi) * w
+            rr = r0 + 0.0124 * w + 0.0030 * rib(phi) * w
             out.append(np.array([rr * math.cos(phi), y, rr * math.sin(phi) * sq]))
         return out
     def col(p, n):
         y = p[1]; a = math.atan2(p[2] / sq, p[0]); rad = math.hypot(p[0], p[2] / sq)
         rb = 0.5 + 0.5 * math.cos(NRB * a)
         c = HEM if (y < 0.0352 or y > 0.0848) else RUST
-        return mix(deep(c, 0.66 if c is RUST else 0.40), mix(c, tint(c, 0.14), 0.5), rb ** 0.7) if rad > 0.1 else deep(c, 0.3)
+        return mix(deep(c, 0.34 if c is RUST else 0.22), mix(c, tint(c, 0.06), 0.5), 0.5 + 0.5 * math.cos(math.pi * rb)) if rad > 0.1 else deep(c, 0.3)
     torus('cuff', segs, lf, col, sharp=70)
     return dict(anchor='wrist', slot='hands', tags=['cute', 'sweet'], price=0, title='Wrist warmers', batch=6,
-                desc='Chunky ribbed knit wrist warmers in terracotta rust with a cream stripe at each edge: one complete tube of 12 whole ribs, 8.8 cm wide along the arm (twice the sport watch strap), inner radius 0.098, ribs peak at radius 0.129 (3.5 cm off the skin with the 4 mm fit gap). Authored for the +x arm in the arm-local frame like the sport watch; mirrored by the carry for the -x arm.',
+                desc='Chunky ribbed knit wrist warmers in terracotta rust with a cream stripe at each edge: one complete tube of 20 whole painted ribs (painted; 3 mm relief), 8.8 cm wide along the arm (twice the sport watch strap), inner radius 0.098, ribs peak at radius 0.129 (3.5 cm off the skin with the 4 mm fit gap). Authored for the +x arm in the arm-local frame like the sport watch; mirrored by the carry for the -x arm.',
                 anchor_rest=[float(v) for v in B_], authored_local=True, local_frame=I2O.LOCAL)
 
 # ============================ FLUFFY EARMUFFS =================================

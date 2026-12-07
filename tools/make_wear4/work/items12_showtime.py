@@ -50,12 +50,6 @@ def tiara_star(**k):
         ph = math.pi / 2 + 2 * math.pi * i / segs                    # one closed circlet all the way round (first point = last point)
         e = B.egg_point(yb(ph), ph); pts.append(e + egg_n(e) * OFF)
     sweep('band', pts, lambda p: (0.0, 1.0, 0.0), 0.0190, 0.0105, _gcol, e=3.2, sides=6, cap=False, radfn=lambda t: 0.50 + 0.50 * (0.5 + 0.5 * math.cos(2 * math.pi * t)) ** 0.8)
-    # a fine bright bead line along the top edge of the band (polish)
-    pts2 = []
-    for i in range(segs + 1):
-        ph = math.pi / 2 + (PHI0 - 0.25) * (2.0 * i / segs - 1.0)
-        e = B.egg_point(yb(ph) + 0.0185, ph); pts2.append(e + egg_n(e) * (OFF + 0.001))
-    tube_curve('edge', pts2[::3], 0.0052, 4, lambda p, n: mix(TG, TG_HI, 0.55 + 0.4 * n[1]), cap=True)
     ROSE = hx('#FF4F8C'); ICE = hx('#BFEFFF')
     # (phi offset from the front, radius, tilt, gem)
     stars = [(0.0, 0.130, 0.0, ROSE, 0.021), (0.54, 0.092, 0.18, ICE, 0.015), (-0.54, 0.092, -0.18, ICE, 0.015), (0.98, 0.067, 0.30, ICE, 0.0115), (-0.98, 0.067, -0.30, ICE, 0.0115)]
@@ -74,6 +68,24 @@ def ss_outline(s):
     pts = [(-0.090, 0.070), (0.126, 0.070), (0.136, 0.058), (0.133, -0.010), (0.100, -0.058), (0.040, -0.070), (-0.040, -0.066), (-0.084, -0.040), (-0.094, 0.020)]
     pts = [(x * 1.22, y * 1.22) for x, y in pts]
     return mirror_poly(smooth_poly(pts, 0.019, arc=3), s)
+
+def _temple(name, frames, s, y, col, dx=0.163, end_deg=12.0, hv=0.024, ht=0.0085):
+    """Temple arm: starts inside the outer rim edge, runs back level with the brow bar hugging the head (the gap to the skin shrinks to a few mm) and ENDS ON the skin."""
+    _, c, x, yy, n = [f for f in frames if f[0] == s][0]
+    t = (y - B.lift) / B.bodyH
+    a, d = float(B.halfWidth(t)), float(B.halfDepth(t))
+    c2 = c + x * (s * dx)
+    ph0 = math.atan2(c2[2] / d, c2[0] / a)
+    ph0 = min(ph0, math.radians(78)) if s > 0 else max(ph0, math.radians(102))
+    end = math.radians(end_deg) if s > 0 else math.radians(180 - end_deg)
+    pts = [c2 + x * (-s * 0.020)]
+    K = 10
+    for k in range(K):
+        u = k / (K - 1)
+        ph = ph0 + (end - ph0) * u
+        p = B.egg_point(y, ph)
+        pts.append(p + egg_n(p) * (0.0125 * (1.0 - u) ** 3.2 + 0.0030))
+    sweep(name, pts, lambda p: (0.0, 1.0, 0.0), hv, ht, col, e=3.0, sides=6, cap=True, radfn=lambda t_: 1.0 - 0.50 * t_)
 
 def shades_starstud(**k):
     reset(); stand = 0.050
@@ -96,7 +108,7 @@ def shades_starstud(**k):
                   lambda px, py, pz, c=c, x=x, y=y, n=n: tuple(c + x * (cx + px) + y * (cy + py) + n * (pz + 0.0215)), cuts=0, sharp=38)
     I5.bridge_arc('brow', stand + 0.006, 0.894, 0.318, 0.0200, fcol, arch=0.0, flat=0.9)
     for s in (-1, 1):
-        I5.temple_bar('temple%+d' % s, fr, s, 0.880, fcol, hv=0.028, ht=0.013, off=0.019, dx=0.163, end_deg=14.0, dip=0.030)
+        _temple('temple%+d' % s, fr, s, 0.894, fcol)
     _check_mouth('starstud')
     return dict(anchor='face', slot='face', tags=['cool', 'sparkly'], price=0, title='Star-stud shades', batch=6,
                 desc='Bold glossy black sunglasses with flat-top lenses, thick rounded frames, one thick straight brow bar across the top of both lenses and the bridge, a big raised gold star stud at each outer top corner, lenses about 22% larger than first drafted, near-black lenses with two thin gold glints and wide temple arms that run back along the sides of the head. Lens bottoms clear of the mouth.')

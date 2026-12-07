@@ -113,16 +113,17 @@ def bowtie_satin(**k):
 
 def bowtie_dots(**k):
     base = hx('#6B1630'); hi = hx('#B8506C'); cream = hx('#F3E8CE')
-    def hh(u):
-        return (0.024 + 0.040 * math.sin(math.pi * u ** 0.8)) * (1 - u ** 2.5) ** 0.7
-    sp = dict(name='bowtie_dots', xk=0.022, L=0.200, nu=17, nv=11, hh=hh, yoff=lambda u: -0.012 * u * u,
-              H=lambda u: 0.012 + 0.026 * math.sin(math.pi * (0.10 + 0.80 * u)),
-              tip=lambda u: (1 - u ** 3) ** 0.5, A=0.0080, npl=2, curl=0.010, sheen=0.60, rpow=2, valley=True, dot_r=0.0112,
-              knot_a=14, knot_hx=0.028, knot_hy=0.030, knot_h=0.055)
-    _bow(sp, base, hi, cream, dots=((0.30, 0.0), (0.52, 0.52), (0.52, -0.52), (0.72, 0.0)))
+    def hh(u):                                   # the satin butterfly outline x 1.1 (widest at the outer edge, pinched at the knot), rounder corners
+        r = max(0.0, (u - 0.80) / 0.20)
+        return 1.10 * (0.028 + 0.050 * u ** 1.5) * (1 - r ** 2.4) ** (1 / 2.4)
+    sp = dict(name='bowtie_dots', xk=0.022, L=0.189, nu=19, nv=11, hh=hh, yoff=lambda u: 0.0,
+              H=lambda u: 0.016 + 0.036 * math.sin(math.pi * (0.15 + 0.75 * u)),
+              tip=lambda u: (1 - max(0.0, (u - 0.82) / 0.18) ** 2) ** 0.5, A=0.0070, npl=2, curl=0.014, sheen=0.60, rpow=2, valley=True, dot_r=0.0100,
+              knot_a=14, knot_hx=0.037, knot_hy=0.041, knot_h=0.068)
+    _bow(sp, base, hi, cream, dots=((0.30, 0.0), (0.52, 0.50), (0.52, -0.50), (0.72, 0.0), (0.88, 0.44), (0.88, -0.44)))
     return dict(anchor='neck', slot='neck', tags=['cool', 'cute'], price=0, title='Polka-dot bow tie', batch=6,
-                desc='Burgundy bow tie with cream polka dots (slightly raised domes lying on the folds): slim pointed "diamond" loops with 2 pleat folds and a small wrapped knot, '
-                     'a clearly different silhouette from the satin butterfly. Bow ONLY, no band part. Centred at y 0.47, top below y 0.55, clear of the mouth keep-out.')
+                desc='Burgundy butterfly bow tie with raised cream polka dots (6 per loop, 3 mm domes lying on the folds): two plump pillowed loops (2 shallow pleats each), widest at the soft rounded outer corners, '
+                     'about 10% larger than the satin one, and a wrapped barrel knot. Bow ONLY, no band part. Centred at y 0.47, clear of the mouth keep-out.')
 
 # ============================ HATS =============================================
 def _hem(yh):
@@ -136,17 +137,18 @@ def _rows_k(table, f):
     return float(np.interp(f, [a for a, b in table], [b for a, b in table]))
 
 # ---------- FEDORA
-def fedora_grey(main=hx('#4B4E57'), band=hx('#1A1B20'), **k):
-    reset(); segs = 28
-    YH = 1.060; YT = 1.500; HGT = YT - YH
+def fedora_grey(main=hx('#50535C'), band=hx('#1A1B20'), **k):
+    reset(); segs = 36
+    YH = 1.060; YT = 1.566; HGT = YT - YH
     sx, sz = _hem(YH)
     ktab = [(0.0, 1.0), (0.05, 1.0), (0.30, 0.965), (0.55, 0.915), (0.78, 0.86), (0.92, 0.79), (0.975, 0.70), (1.0, 0.55)]
     def pt(phi, f, kk=None):
         kk = _rows_k(ktab, min(f, 1.0)) if kk is None else kk
-        pinch = 0.15 * (f ** 1.5) * (math.exp(-((phi - math.pi / 2 - 0.62) / 0.27) ** 2) + math.exp(-((phi - math.pi / 2 + 0.62) / 0.27) ** 2))
+        pinch = 0.24 * (f ** 1.4) * (math.exp(-((phi - math.pi / 2 - 0.55) / 0.20) ** 2) + math.exp(-((phi - math.pi / 2 + 0.55) / 0.20) ** 2))
         x = sx * kk * (1 - pinch) * math.cos(phi); z = sz * kk * (1 - pinch) * math.sin(phi); y = YH + HGT * f
         w = _sm(0.72, 1.0, f)
-        y -= 0.050 * w * math.exp(-(x / (0.30 * sx)) ** 2) * (0.75 + 0.25 * max(-1.0, min(1.0, z / sz)))       # the centre dent running front to back
+        y -= 0.075 * w * math.exp(-(x / (0.20 * sx)) ** 2) * (0.8 + 0.2 * max(-1.0, min(1.0, z / sz)))       # the deep centre crease running front to back
+        y += 0.030 * w * max(-1.0, min(1.0, z / sz))                                                       # front stands higher, the crown slopes down to the back
         return np.array([x, y, z])
     frows = [0.0, 0.06, 0.20, 0.42, 0.65, 0.85, 0.95]
     topk = [(1.0, 0.55), (1.0, 0.28), (1.0, 0.0)]
@@ -157,11 +159,11 @@ def fedora_grey(main=hx('#4B4E57'), band=hx('#1A1B20'), **k):
         f, kk = topk[j - len(frows)]
         return pt(phi, f, kk)
     def col(p, n):
-        return _shade(main, n, 0.16, 0.20, 0.6)
+        return _shade(main, n, 0.18, 0.30, 0.8)
     grid_surface('crown', fn, segs, nrow, col, closed_u=True, hint=lambda p: p - np.array([0, YH + 0.1, 0]))
     # black grosgrain band: a raised ribbon (y 1.074..1.134 at the hem), fine ribs, rolled edges
-    f0, f1 = 0.034, 0.185
-    bfs = [f0, f0 + 0.012, 0.11, f1 - 0.012, f1]; boff = [0.0010, 0.0075, 0.0090, 0.0075, 0.0010]
+    f0 = 0.030; f1 = f0 + 0.036 / HGT
+    bfs = [f0, f0 + 0.004, 0.5 * (f0 + f1), f1 - 0.004, f1]; boff = [0.0010, 0.0075, 0.0090, 0.0075, 0.0010]
     def bfn(i, j):
         phi = 2 * math.pi * i / segs
         p = pt(phi, bfs[j]); return p + _radial(sx, sz, phi) * (boff[j] + 0.0)
@@ -169,23 +171,23 @@ def fedora_grey(main=hx('#4B4E57'), band=hx('#1A1B20'), **k):
     # brim: medium, snapped down at the front, kicked up at the back, a little wave at the sides
     y0 = lambda phi: 1.070
     def lf(phi):
-        s_ = math.sin(phi); cu = 0.034 * max(0.0, -s_) - 0.028 * max(0.0, s_) + 0.012 * abs(math.cos(phi)); out = 0.158
+        s_ = math.sin(phi); cu = 0.040 * max(0.0, -s_) - 0.034 * max(0.0, s_) + 0.012 * abs(math.cos(phi)); out = 0.190
         return [eloop(y0(phi), phi, 0.030, 0.020), eloop(y0(phi), phi, out * 0.5, 0.006 + cu * 0.4), eloop(y0(phi), phi, out, -0.010 + cu), eloop(y0(phi), phi, out + 0.005, -0.022 + cu),
                 eloop(y0(phi), phi, out * 0.5, -0.016 + cu * 0.4), eloop(y0(phi), phi, 0.030, -0.012)]
     torus('brim', segs, lf, lambda p, n: _shade(main, n, 0.16, 0.16), sharp=58)
     pts = []
     for i in range(segs + 1):
-        phi = 2 * math.pi * i / segs; s_ = math.sin(phi); cu = 0.034 * max(0.0, -s_) - 0.028 * max(0.0, s_) + 0.012 * abs(math.cos(phi))
-        pts.append(eloop(y0(phi), phi, 0.1615, -0.0155 + cu))
+        phi = 2 * math.pi * i / segs; s_ = math.sin(phi); cu = 0.040 * max(0.0, -s_) - 0.034 * max(0.0, s_) + 0.012 * abs(math.cos(phi))
+        pts.append(eloop(y0(phi), phi, 0.1935, -0.0155 + cu))
     tube_curve('edge', pts, 0.0058, 3, band, cap=False)
     # the small flat bow on the right side of the band
-    ph0 = 0.62; fm = 0.5 * (f0 + f1)
+    ph0 = 0.95; fm = 0.5 * (f0 + f1)
     e = pt(ph0, fm) + _radial(sx, sz, ph0) * 0.0092
     nb = _radial(sx, sz, ph0); tg = np.array([-math.sin(ph0) * sx, 0.0, math.cos(ph0) * sz]); tg /= np.linalg.norm(tg); up = np.cross(nb, tg)
     if up[1] < 0: up = -up
     def xf_for(zoff):
         return lambda px, py, pz: tuple(e + tg * px + up * py + nb * (zoff + pz))
-    SB = 1.45
+    SB = 1.5
     bowc = lambda p, n: mix(hx('#2B2D36'), hx('#6A6E80'), 0.55 * max(0.0, n[1] * 0.5 + n[0] * 0.2 + 0.5))
     for sgn in (-1, 1):
         loop = lib.poly_pts_rounded([(sgn * 0.003 * SB, 0.0), (sgn * 0.040 * SB, 0.019 * SB), (sgn * 0.043 * SB, 0.0), (sgn * 0.040 * SB, -0.019 * SB)], 0.007 * SB, arc=3)
@@ -197,12 +199,23 @@ def fedora_grey(main=hx('#4B4E57'), band=hx('#1A1B20'), **k):
         slab_part('bowtail%+d' % sgn, tail, 0.0070, bowc, xf_for(-0.001), cuts=0, sharp=40)
     knot = lib.poly_pts_rounded([(-0.010 * SB, -0.013 * SB), (0.010 * SB, -0.013 * SB), (0.010 * SB, 0.013 * SB), (-0.010 * SB, 0.013 * SB)], 0.005 * SB, arc=3)
     slab_part('bowknot', knot, 0.0135, lambda p, n: mix(deep(band, 0.0), hx('#555866'), 0.4 * max(0.0, n[2] * 0.0 + 0.5)), xf_for(0.0), cuts=0, sharp=45)
+    # small red feather tucked into the band at the bow, 7 cm long, angled back (toward the back of the hat) and a little up
+    ang = math.radians(16); FL = 0.070
+    back = -tg * math.cos(ang) + up * math.sin(ang)
+    side = np.cross(nb, back); side /= np.linalg.norm(side)
+    prof = [(t, 0.0135 * math.sin(math.pi * min(1.0, t / FL) ** 0.8) ** 0.9 + 0.0006) for t in np.linspace(0.0, FL, 8)]
+    fpoly = [(t, w) for t, w in prof] + [(t, -w) for t, w in prof[::-1]]
+    fpoly = lib.poly_pts_rounded(fpoly, 0.0015, arc=1)
+    def fxf(px, py, pz):
+        bend = 0.010 * (px / FL) ** 2
+        return tuple(e + nb * (0.0125 + pz + bend) + back * (px - 0.012) + side * py)
+    slab_part('feather', fpoly, 0.0035, lambda p, n: mix(hx('#A81F2B'), hx('#E04650'), 0.5 + 0.5 * max(-0.3, n[1] * 0.6 + n[2] * 0.4)), fxf, cuts=0, sharp=40)
     allp = np.array([q for p in PARTS for q in p['P']])
     fr = [q for q in allp if q[2] > 0.3]
     print("CULL fedora lowest front y", round(min(q[1] for q in fr), 3), "tris", tri_count())
     return dict(anchor='head_top', slot='head', tags=['cool', 'sweet'], price=0, title='Grey fedora', batch=6,
-                desc='Charcoal-grey felt fedora: a tapered crown pinched at the front with a centre dent running front to back, a black grosgrain band (raised, rolled edges) with a small flat bow '
-                     'on the right side, and a medium brim snapped down at the front and kicked up at the back with a bound edge. Same hem / brim seating as the porkpie (hem y 1.060, brim y 1.070).')
+                desc='Charcoal-grey felt fedora: a taller tapered crown with a deep centre crease and two front pinches (an M from the front, sloping down to the back), a 3 cm black grosgrain band with a small flat bow on the '
+                     'wearer left (+x) and a small red feather tucked in at the bow angled back, and a wide brim snapped down at the front and curled up at the back with a bound edge. Same hem / brim seating as the porkpie (hem y 1.060, brim y 1.070).')
 
 # ---------- TOP HAT
 def tophat_silk(main=hx('#16161C'), band=hx('#1B2A5E'), **k):
