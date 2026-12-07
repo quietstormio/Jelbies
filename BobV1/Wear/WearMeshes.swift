@@ -50,6 +50,8 @@ nonisolated final class WearPrepared: @unchecked Sendable {
     /// keeps the vertex (or part) it stands for, its skin point / height / azimuth, and the nodes within `WearLevel.neighbourhood` of it (the skin radius is dilated and averaged over
     /// them, so the loop does not follow the skin's ripple).
     var nodeVertex: [Int32] = [], nodeCluster: [Int32] = [], nodeBind: [SurfaceBind] = [], nodeY0: [Float] = [], nodeDir: [SIMD2<Float>] = [], nodeNbr: [[Int32]] = [], nodeRho0: [Float] = []
+    /// perf-wear-r1: `nodeNbr` flattened (CSR: node j's neighbours are `nodeNbrIdx[nodeNbrOff[j]..<nodeNbrOff[j + 1]]`, same order), built where `nodeNbr` is, read every frame by `WearLevel.skinRadii` (no inner-array retain / release).
+    var nodeNbrOff: [Int32] = [], nodeNbrIdx: [Int32] = []
     var lvNode: [Int32] = [], clusterNode: [Int32] = []
     /// wear-fit-neck-r1: neck pieces follow the skin's VERTICAL slide against the rigid fit (the face / chin compresses in a sit and the crouch of a super-jump, the loops and rigid parts that ride the carry did not):
     /// per part, a skin bind at the part's centre (nil = the part is carried by the skin already) used to read how far the skin there has dropped.

@@ -289,14 +289,20 @@ final class WornSet {
 
     // MARK: frame
 
+    private let headFitCache = HeadFit.Cache()
+    /// perf-a3-r1: how many vertices / indices the last frame's opaque mesh ended with, reserved once at the start of the next frame (capacity only; the per-piece reserves copied the whole mesh built so far, once per piece).
+    private var lastOpVertices = 0, lastOpIndices = 0
+
     /// Everything worn, in world space. `skin(id)` = the Jelly's CPU-skinned vertex stream (6 floats per vertex), nil = rigid only.
     func frame(theme: RoomTheme, hidden: Bool = false, time: Float, skin: (Int) -> UnsafePointer<Float>?) -> (opaque: RoomMesh, translucent: RoomMesh) {
         var op = RoomMesh()
         let tr = RoomMeshBuilder(); tr.material = .plain
         lastBounds = []
         guard !hidden else { return (op, tr.mesh) }
+        op.vertices.reserveCapacity(lastOpVertices); op.indices.reserveCapacity(lastOpIndices)
         for (id, s) in slots.enumerated() {
             let sk = skin(id)
+            headFitCache.reset()          // (perf-wear-r1: every head / face piece of THIS body this tick shares one head fit)
             // the limbs standing out of the egg right now, read from the same skin the pieces are bound to (see WearLimbs)
             var limbs: WearLimbs?
             if WearLimbs.enabled, let sk, let body, !body.limbBlocks.isEmpty, s.items.values.contains(where: { $0.scale > 0.001 }) || s.bib != nil {
@@ -313,11 +319,11 @@ final class WornSet {
             for (slot, it) in s.items where it.scale > 0.001 {
                 guard let look = it.look, let body, let p = WearMeshes.prepare(look, body: body, art: s.artOverride[look.art]) else { continue }
                 if slot == .hands { Self.emitArms(p, into: &op, slot: s, skin: sk, scale: it.scale) }
-                else { Self.emit(p, into: &op, slot: s, skin: sk, limbs: p.frontOnly ? nil : limbs, scale: it.scale, time: time) }          // (the front-only Diamond J sits where no arm ever comes: the limb push would only pop its pendant)
+                else { Self.emit(p, into: &op, slot: s, skin: sk, limbs: p.frontOnly ? nil : limbs, scale: it.scale, time: time, headFit: headFitCache) }          // (the front-only Diamond J sits where no arm ever comes: the limb push would only pop its pendant)
             }
             if let b = s.bib, let body, let p = WearMeshes.bib(team: b.team, number: b.number, body: body) {
                 let sc: Float = s.role == .none ? (s.items[.body]?.scale ?? 0) : 1
-                if sc > 0.001 { Self.emit(p, into: &op, slot: s, skin: sk, limbs: limbs, scale: sc, time: time) }
+                if sc > 0.001 { Self.emit(p, into: &op, slot: s, skin: sk, limbs: limbs, scale: sc, time: time, headFit: headFitCache) }
             }
         }
         if puffs.isActive || splashes.isActive {
@@ -329,14 +335,15 @@ final class WornSet {
             puffs.append(to: tr, sphere: puffSphere)
             splashes.append(to: tr, sphere: splashSphere)
         }
+        lastOpVertices = op.vertices.count; lastOpIndices = op.indices.count
         return (op, tr.mesh)
     }
 
     nonisolated(unsafe) private static var scratchQ: [SIMD3<Float>] = [], scratchWall: [SIMD3<Float>] = []
     /// One rest-anchored piece (rigid + surface-bound + swinging parts) at `scale` about its pivot.
-    static func emit(_ p: WearPrepared, into m: inout RoomMesh, slot s: Slot, skin: UnsafePointer<Float>?, limbs: WearLimbs? = nil, scale: Float, time: Float) {
+    static func emit(_ p: WearPrepared, into m: inout RoomMesh, slot s: Slot, skin: UnsafePointer<Float>?, limbs: WearLimbs? = nil, scale: Float, time: Float, headFit: HeadFit.Cache? = nil) {
         // face and head pieces ride the HEAD frame fitted to the drawn skin (WearHeadFit), every other slot the body carry
-        let c = (p.look.slot == .head || p.look.slot == .face) ? HeadFit.carry(s.carry, skin: skin, body: WearBody.shared, stretch: HeadFit.stretchFollow.contains(p.look)) : s.carry
+        let c = (p.look.slot == .head || p.look.slot == .face) ? HeadFit.carry(s.carry, skin: skin, body: WearBody.shared, stretch: HeadFit.stretchFollow.contains(p.look), cache: headFit) : s.carry
         if WearLevel.record { WearLevel.recBulge = [Float](repeating: 0, count: p.rest.count); WearLevel.recRaw = WearLevel.recBulge }
         let R = simd_float3x3(c.rotation)
         let sxz = 1 / c.squash.squareRoot()
@@ -344,7 +351,6 @@ final class WornSet {
         let Minv = simd_float3x3(diagonal: SIMD3(1 / sxz, 1 / c.squash, 1 / sxz)) * R.transpose
         let wp = c.centroid + M * (p.pivot - c.restCentroid)
         let base = UInt32(m.vertices.count)
-        m.vertices.reserveCapacity(m.vertices.count + p.rest.count)
         let spinA = time * WearTuning.spin
         let cs = cosf(spinA), sn = sinf(spinA)
         let swing = s.swing
@@ -356,19 +362,24 @@ final class WornSet {
         let lvOn = skin != nil && WearLevel.enabled && p.levelPiece && p.level.count == p.rest.count
         let zc = WearBody.shared.axisZ
         /// The outward direction of a levelled point in the world (the body-frame radial direction through the carry).
-        var nodeRho: [Float] = [], nodeDrop: [Float] = []
-        if lvOn, let skin { (nodeRho, nodeDrop) = WearLevel.skinRadii(p, skin: skin, zc: zc, carry: c, M: M, Minv: Minv, follow: s.follow) }
+        // perf-wear-r1: the node radii / drops and the part drops live in reusable buffers (WearScratch), valid for this piece only
+        let scratch = WearScratch.shared
+        var nodeRho = scratch.rho, nodeDrop = scratch.drop
+        if lvOn, let skin { WearLevel.skinRadii(into: scratch, p, skin: skin, zc: zc, carry: c, M: M, Minv: Minv, follow: s.follow); nodeRho = scratch.rho; nodeDrop = scratch.drop }
         // wear-fit-neck-r1: a neck piece's carried parts (the medal's disc, a scarf's knot) drop with the skin under them (WearLevel.followDrop)
-        var partDrop: [Float] = []
+        var partDropOn = false
+        var partDrop = scratch.partDrop
         if WearLevel.followY, s.follow > 0, let skin, !p.partFollow.isEmpty {
             let body = WearBody.shared
-            partDrop = p.partFollow.indices.map { k in p.partFollow[k].map { WearLevel.followDrop((Minv * (WearBody.footPoint($0, skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot($0).y, az: p.partFollowAz[k], squash: c.squash, follow: s.follow) } ?? 0 }
+            scratch.reservePart(p.partFollow.count); partDrop = scratch.partDrop; partDropOn = true
+            for k in p.partFollow.indices { partDrop[k] = p.partFollow[k].map { WearLevel.followDrop((Minv * (WearBody.footPoint($0, skin: skin) - c.centroid) + c.restCentroid).y - body.restFoot($0).y, az: p.partFollowAz[k], squash: c.squash, follow: s.follow) } ?? 0 }
         }
         func radialW(_ d: SIMD2<Float>) -> SIMD3<Float> { simd_normalize(M * SIMD3(d.x, 0, d.y)) }
         let useLimbs = skin != nil && !(limbs?.isEmpty ?? true) && p.limbFree.count == p.rest.count
         if useLimbs { scratchQ.removeAll(keepingCapacity: true); scratchWall.removeAll(keepingCapacity: true) }
         /// One vertex: the carried, skinned and swung world position, and the wall normal under it when the limb push may move it.
-        var clusterXf = [(c: SIMD3<Float>, R: simd_float3x3, wall: SIMD3<Float>)?](repeating: nil, count: p.hasClusters && skin != nil ? p.clusterRep.count : 0)
+        let clusterXfCount = p.hasClusters && skin != nil ? p.clusterRep.count : 0
+        let clusterXf = scratch.resetXf(clusterXfCount)          // (per cluster, nil until computed; reusable buffer)
         func place(_ i: Int) -> (q: SIMD3<Float>, wall: SIMD3<Float>?) {
             var r = p.rest[i]
             if p.spin[i] {
@@ -381,7 +392,7 @@ final class WornSet {
             var wall: SIMD3<Float>?
             if w > 0.001, let skin {
                 let k = Int(p.partOfVertex[i])
-                if k < clusterXf.count, p.clusterRep[k] >= 0 {
+                if k < clusterXfCount, p.clusterRep[k] >= 0 {
                     // a small part rides its centre's skin frame as one rigid piece
                     if clusterXf[k] == nil {
                         if lvOn, p.clusterLevel[k] {
@@ -402,11 +413,11 @@ final class WornSet {
                     q += (lq - q) * w                                                    // (no wall: the limb push below does not slide a levelled vertex, it bulges it radially)
                 } else {
                     let (wpos, wn) = WearBody.worldWithNormal(p.bind[i], skin: skin)
-                    if !partDrop.isEmpty, w < 1 { q += M * SIMD3(0, partDrop[k], 0) * (1 - w) }          // (the carried share of a part that is not wholly on the skin)
+                    if partDropOn, w < 1 { q += M * SIMD3(0, partDrop[k], 0) * (1 - w) }          // (the carried share of a part that is not wholly on the skin)
                     q += (wpos - q) * w
                     if useLimbs, p.limbFree[i] { wall = wn }
                 }
-            } else if !partDrop.isEmpty {
+            } else if partDropOn {
                 q += M * SIMD3(0, partDrop[Int(p.partOfVertex[i])], 0)                         // (a wholly rigid part of a neck piece)
             }
             if p.h[i] > 0 { q += swing * p.h[i] }
@@ -577,7 +588,6 @@ final class WornSet {
             if scale != 1 { q = wp + (q - wp) * scale }
             m.vertices.append(RoomVertex(pos: SIMD4(q, mats.isEmpty ? 0 : mats[i]), normal: SIMD4(R * n, p.ao[i]), color: SIMD4(p.col[i], 1)))
         }
-        m.indices.reserveCapacity(m.indices.count + p.idx.count)
         for i in p.idx { m.indices.append(i + base) }
         if !p.sparkleSites.isEmpty { emitGlints(p, into: &m, base: Int(base), slot: s, scale: scale, time: time) }
     }
@@ -587,7 +597,6 @@ final class WornSet {
     static func emitGlints(_ p: WearPrepared, into m: inout RoomMesh, base: Int, slot s: Slot, scale: Float, time: Float) {
         let speed = min(1, simd_length(s.lastVel) * 0.25)
         let rate = 0.65 + 1.9 * speed
-        m.vertices.reserveCapacity(m.vertices.count + 9 * 24)
         for (k, site) in p.sparkleSites.enumerated() {
             let h1 = Float((k &* 2654435761) & 1023) / 1023, h2 = Float((k &* 40503 &+ 7) & 255) / 255
             var u = time * rate * (0.65 + 0.7 * h2) + h1 * 7
