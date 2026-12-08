@@ -228,7 +228,7 @@ final class ResultCardLayoutTests: XCTestCase {
     // MARK: Jelly Show
 
     /// A Show played (auto) to its results, then dressed with the awards / place the case wants.
-    private func showFlow(place: Int, awards: ShowProgress.Awards?, earned: Int, name: String = "Berry", rank: ShowRank = .puddle) -> ShowFlow {
+    private func showFlow(place: Int, awards: ShowProgress.Awards?, earned: Int, name: String = "Berry", rank: ShowRank = .puddle, lockPond: Bool = false) -> ShowFlow {
         let f = ShowFlow.classic()
         f.songClock = { _ in nil }; f.audioReady = { _ in true }
         f.auto = true
@@ -246,6 +246,7 @@ final class ResultCardLayoutTests: XCTestCase {
             }
             f.sim = s
         }
+        if lockPond { f.progress = ShowProgress(persists: false) }          // Pond still shut: the cup card shows "Win a 1st at Puddle, or finish top two 3 more times" (the split row)
         f.earned = earned; f.awards = awards
         return f
     }
@@ -256,8 +257,8 @@ final class ResultCardLayoutTests: XCTestCase {
             ("win-cup-stickers-rosette", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ShowProgress.Awards(cup: 1, rosette: rosette, stickers: [.firstShow, .perfectDance, .glowBurst, .hatTrick], unlocked: .pond), earned: 12_500, name: "Marshmallow")) }),
             ("win-cup-only", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ShowProgress.Awards(cup: 1), earned: 300)) }),
             ("win-nothing-new", { _ in ResultsScreen(show: self.showFlow(place: 1, awards: ProgressAwardsNone.none, earned: 300)) }),
-            ("silver-cup-long-requirement", { _ in ResultsScreen(show: self.showFlow(place: 2, awards: ShowProgress.Awards(cup: 2, stickers: [.firstShow, .hatTrick]), earned: 340)) }),
-            ("fourth-place", { _ in ResultsScreen(show: self.showFlow(place: 4, awards: ProgressAwardsNone.none, earned: 40)) }),
+            ("silver-cup-long-requirement", { _ in ResultsScreen(show: self.showFlow(place: 2, awards: ShowProgress.Awards(cup: 2, stickers: [.firstShow, .hatTrick]), earned: 340, lockPond: true)) }),
+            ("fourth-place", { _ in ResultsScreen(show: self.showFlow(place: 4, awards: ProgressAwardsNone.none, earned: 695, lockPond: true)) }),
         ]
     }
 
