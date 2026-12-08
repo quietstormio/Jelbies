@@ -398,7 +398,10 @@ final class DictationSpeechInput: SpeechInput {
         if settling { pendingLive = handler; return }          // the previous listen's teardown would clear it: kept for after
         liveHandler = handler
         pipe?.arm()                  // the engine is already up (pre-warm): the next buffer is the proof
+        if MicSessionTuning.armLaunched { launchedPipe?.arm() }          // `-MicVariant armLaunched`: the pipe of the launch in flight, so "live" follows the first buffer, not the main-actor resume
     }
+    /// `-MicVariant armLaunched` only: the pipe `launchEngine` made, until the engine is torn down.
+    private var launchedPipe: AudioPipe?
 
     private func liveFired() { let h = liveHandler; liveHandler = nil; h?() }
 
@@ -506,10 +509,14 @@ final class DictationSpeechInput: SpeechInput {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.liveFired() } }
         })
         if liveHandler != nil { pipe.arm() }
+        if MicSessionTuning.armLaunched { launchedPipe = pipe }
         sessionActive = true
         let tr = MicTrace.recording ? MicTrace.latest : nil
         tr?.mark(.sessionAsked)
+        // `-MicVariant inFlight`: main-thread audio calls stand still from here (before the queue hop) until the switch and engine start have returned
+        let flight: Int? = MicSessionTuning.inFlight ? SessionFlight.shared.begin() : nil
         let task = Task.detached { () -> EngineBox in
+            defer { if let flight { SessionFlight.shared.end(flight) } }
             try Self.activateSessionOffMain(trace: tr)
             let engine = AVAudioEngine()
             try Self.installTap(engine: engine, pipe: pipe)
@@ -551,12 +558,22 @@ final class DictationSpeechInput: SpeechInput {
         // (the span covers the engine part only; the session put-back that follows has its own span, `mic.sessionEnded`, so the two never double count)
         PerfMeter.span("mic.teardownEngine") {
             coolTask?.cancel(); coolTask = nil
+            launchedPipe = nil
+            if MicSessionTuning.releaseOffMain, let e = engine {
+                // `-MicVariant releaseOffMain`: the tap removal + engine stop (+ the end of the stream) on the session queue, in front of the put-back, as Ears does
+                let box = EngineBox(e), p = pipe
+                AudioSessionQueue.shared.async { box.engine.inputNode.removeTap(onBus: 0); box.engine.stop(); p?.finish() }
+                if MicTrace.recording { MicTrace.latest?.mark(.engineStopped) }
+                engine = nil
+                pipe = nil
+            } else {
             engine?.inputNode.removeTap(onBus: 0)
             engine?.stop()
             if MicTrace.recording { MicTrace.latest?.mark(.engineStopped) }
             engine = nil
             pipe?.finish()
             pipe = nil
+            }
             gate.invalidate()
         }
         if !keepSession { liveHandler = nil; deactivateSession() }

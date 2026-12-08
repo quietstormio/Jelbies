@@ -324,6 +324,7 @@ final class VoiceCoordinator {
         micLive = false; micLiveMs = nil; liveWatchFired = false; liveWatch?.cancel()
         levelMin = 1; levelMax = 0; levelCount = 0; offMain = 0
         if overlapAtPress { input.cutPostRoll() }      // a press during the previous command's post-roll ends it now; that command still finishes unseen
+        if MicSessionTuning.inFlight { AudioHub.shared.micCutBeforeSwitch() }          // `-MicVariant inFlight`: music / ambience cut to silence BEFORE the switch (writes are frozen during it)
         input.warmUp()                                 // first: the session + engine bring-up is spawned off the main thread at touch-down
         PerfMeter.span("mic.press.voicePause") { Ears.shared.voicePause() }          // Ears lets go of the input before the voice engine takes the session
         intentModel?.prewarm()                         // the first request must not pay the model load
