@@ -132,6 +132,9 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
             }
         }
         .background(theme.background.ignoresSafeArea())
+        .onAppear { GameMessageCenter.shared.pageShows[whyID] = why }          // the "why" line says it already: a refusal with the same words is not drawn again on the message bar
+        .onChange(of: why) { _, w in GameMessageCenter.shared.pageShows[whyID] = w }
+        .onDisappear { GameMessageCenter.shared.pageShows[whyID] = nil }
     }
 }
 

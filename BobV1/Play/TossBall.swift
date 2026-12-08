@@ -218,6 +218,7 @@ enum TossAim {
 
     /// The world point of a screen point on the hand plane (y = handHeight), or nil above the horizon.
     static func hand(at p: CGPoint, size: CGSize) -> SIMD3<Float>? {
+        guard size.width > 1, size.height > 1 else { return nil }          // a zero-size layout pass: no division, callers already fall back on nil
         let cam = GameCamera.camera(aspect: Float(size.width / size.height))
         let ndc = SIMD2<Float>(Float(p.x / size.width) * 2 - 1, 1 - Float(p.y / size.height) * 2)
         let ray = unproject(ndc: ndc, invViewProj: cam.invViewProj)

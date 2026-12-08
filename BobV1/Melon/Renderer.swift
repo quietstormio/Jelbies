@@ -410,7 +410,9 @@ final class MelonRenderer {
 
     // Not isolated: with default MainActor isolation Swift 6.2 makes deinit an isolated deinit (swift_task_deinitOnExecutor), which
     // aborts on the iOS 26.2 runtime ("pointer being freed was not allocated") when the last release is outside a task.
-    nonisolated deinit {}
+    // It also hands back a frame permit still held (`beginFrame()` with no draw / commit, e.g. the widget portrait pass when makeCommandBuffer() fails): libdispatch
+    // aborts ("semaphore object deallocated while in use") when `inflight` is freed below its starting value. `frameOwned` and `inflight` are plain Sendable values, so this stays nonisolated.
+    nonisolated deinit { if frameOwned { inflight.signal() } }
 
     // MARK: resize
 

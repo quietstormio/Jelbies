@@ -100,7 +100,8 @@ enum GameCamera {
     /// Key light for the room (toward the light): front, upper left. Fixed, since the camera is.
     static let keyDir = simd_normalize(SIMD3<Float>(-0.5, 0.8, 0.55))
     /// Default portrait aspect (iPhone 17 Pro Max); the stage updates this from its real size.
-    nonisolated(unsafe) static var aspect: Float = 440.0 / 956.0
+    /// Guarded: a value that is not finite or not above 0 (a zero-height layout pass) is refused and the old value kept, so no writer can leave inf / NaN / 0 behind. Every real aspect (0.46 ... 2.17) passes untouched.
+    nonisolated(unsafe) static var aspect: Float = 440.0 / 956.0 { didSet { if !(aspect.isFinite && aspect > 0) { aspect = oldValue } } }
 
     /// `focus` 0 = the normal low room camera; 1 = the focus-mode close-up on the front spot (see `focusPose`); in between the two poses are blended.
     /// `gamePose` true = the pose the GAME shows: Photo mode's / the species picker's orbit (PhotoCam) and the contact capture pose (ContactDemo.pose) are left out.
