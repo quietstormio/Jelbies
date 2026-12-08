@@ -146,7 +146,7 @@ struct PremiumStoreView: View {
                 .transition(.opacity)
             }
             .overlay(alignment: .top) {          // the front scrolls under a solid plum band, so nothing ever runs under the status bar or the close button
-                if pack == nil {
+                if pack == nil, frontPad(geo.size) == nil {
                     ZStack(alignment: .topTrailing) {
                         VStack(spacing: 0) {          // a solid band in the page's own plum, as tall as the button row (nothing readable passes under the X), then a short fade
                             Rectangle().fill(Lux.plum).frame(height: inset.top + 52)
@@ -512,10 +512,35 @@ struct PremiumStoreView: View {
 
     // MARK: front page
 
-    private func front(size: CGSize, landscape: Bool) -> some View {
+    private func front(size: CGSize, landscape landscapeIn: Bool) -> some View {
         let p = Packs.featured
+        let landscape = landscapeIn && !(PadLayout.isPad && size.width < 900)          // an iPad window under 900 points wide keeps the one column (the two phone panes are crushed there)
         let cw = landscape ? (size.width - max(inset.left, 0) - max(inset.right, 0)) * 0.44 : size.width - 32
-        return ScrollView(.vertical) {
+        let pad = frontPad(size)
+        let page: AnyView = pad != nil ? AnyView(padFront(pad!)) : AnyView(phoneFront(p, cw: cw, landscape: landscape))
+        return page
+        // The featured Jelmiko turns when dragged sideways. The gesture sits on the list itself and runs together with its scrolling (a gesture on the stage would take the touch from the
+        // list), and it only counts a touch that began on the stage: the list keeps every vertical drag.
+        .simultaneousGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged { v in
+            if v.startLocation != frontDragStart { frontDragStart = v.startLocation; lastDrag = .zero; frontSideways = frontStageRect.contains(v.startLocation) && abs(v.translation.width) > abs(v.translation.height) }
+            guard frontSideways else { return }
+            let dx = v.translation.width - lastDrag.width
+            lastDrag = v.translation; camera.drag(dx: Float(dx), dy: 0)
+        }.onEnded { _ in lastDrag = .zero; frontDragStart = CGPoint(x: -1, y: -1); if frontSideways { camera.endDrag() }; frontSideways = false })
+        .simultaneousGesture(SpatialTapGesture(count: 2, coordinateSpace: .global).onEnded { if frontStageRect.contains($0.location) { camera.returnToStart() } })
+        .onAppear {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.object(forKey: "PackFrontScroll") != nil {          // capture aid: `-PackFrontScroll <points>` scrolls the store front that far
+                let y = CGFloat(UserDefaults.standard.double(forKey: "PackFrontScroll"))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { frontScroll.scrollTo(y: y) }
+            }
+            #endif
+        }
+    }
+
+    /// The phone front page (and an iPad window too narrow for the iPad layout, or at accessibility text sizes): one column, as it always was.
+    private func phoneFront(_ p: Pack, cw: CGFloat, landscape: Bool) -> some View {
+        ScrollView(.vertical) {
             Group {
                 if landscape {
                     HStack(alignment: .top, spacing: 24) {
@@ -537,23 +562,169 @@ struct PremiumStoreView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($frontScroll)
-        // The featured Jelmiko turns when dragged sideways. The gesture sits on the list itself and runs together with its scrolling (a gesture on the stage would take the touch from the
-        // list), and it only counts a touch that began on the stage: the list keeps every vertical drag.
-        .simultaneousGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged { v in
-            if v.startLocation != frontDragStart { frontDragStart = v.startLocation; lastDrag = .zero; frontSideways = frontStageRect.contains(v.startLocation) && abs(v.translation.width) > abs(v.translation.height) }
-            guard frontSideways else { return }
-            let dx = v.translation.width - lastDrag.width
-            lastDrag = v.translation; camera.drag(dx: Float(dx), dy: 0)
-        }.onEnded { _ in lastDrag = .zero; frontDragStart = CGPoint(x: -1, y: -1); if frontSideways { camera.endDrag() }; frontSideways = false })
-        .simultaneousGesture(SpatialTapGesture(count: 2, coordinateSpace: .global).onEnded { if frontStageRect.contains($0.location) { camera.returnToStart() } })
-        .onAppear {
-            #if targetEnvironment(simulator)
-            if UserDefaults.standard.object(forKey: "PackFrontScroll") != nil {          // capture aid: `-PackFrontScroll <points>` scrolls the store front that far
-                let y = CGFloat(UserDefaults.standard.double(forKey: "PackFrontScroll"))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { frontScroll.scrollTo(y: y) }
+    }
+
+    // MARK: iPad front page (the wireframe: a header row across the page; two panes sideways, a banner and a 2-column grid upright)
+
+    struct FrontPad {
+        var W: CGFloat, H: CGFloat, ml: CGFloat, mr: CGFloat, ts: CGFloat, G: CGFloat, top: CGFloat, bottom: CGFloat, sideways: Bool
+        var contentW: CGFloat { W - ml - mr }
+        var titleH: CGFloat { ceil(30 * ts * 1.22) }
+        var subH: CGFloat { ceil(14 * ts * 1.3) }
+        var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 }
+    }
+
+    /// nil = the phone layout (every iPhone, accessibility text sizes, an iPad window under 640 points of content width).
+    private func frontPad(_ size: CGSize) -> FrontPad? {
+        guard PadLayout.isPad, !dts.isAccessibilitySize else { return nil }
+        let W = size.width, H = size.height, short = min(W, H)
+        let M = min(40, max(24, W * 0.03))
+        let sideways = W >= 900 && W > H
+        guard sideways || W - 2 * M >= 640 else { return nil }
+        let ts: CGFloat = short < 700 ? 1 : min(1.2, max(1.0, 1.1 + (short - 744) / 288 * 0.1))
+        return FrontPad(W: W, H: H, ml: M + max(inset.left, 0), mr: M + max(inset.right, 0), ts: ts, G: W >= 1000 ? 24 : 16, top: inset.top, bottom: max(inset.bottom, 24), sideways: sideways)
+    }
+
+    private func padHeader(_ f: FrontPad) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Premium packs").font(Lux.font(30 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    Image(systemName: "creditcard.fill").font(.system(size: 12 * f.ts, weight: .bold))
+                    Text("Packs here cost real money.").font(Lux.font(14 * f.ts, .bold))
+                }
+                .foregroundStyle(Lux.gold).accessibilityElement(children: .combine)
             }
-            #endif
+            Spacer(minLength: 8)
+            Button { AudioHub.shared.uiTap(); close() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .black)).foregroundStyle(Lux.cream)
+                    .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.14))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 0.75))
+            }
+            .buttonStyle(.plain).offset(y: (f.titleH - 44) / 2).accessibilityLabel("Close").accessibilityIdentifier("premium-close")
         }
+        .padding(.leading, f.ml).padding(.trailing, f.mr).padding(.top, f.top + 24)
+    }
+
+    private func padFront(_ f: FrontPad) -> some View {
+        let p = Packs.featured
+        let moreH = ceil(18 * f.ts * 1.25) + 12, tailH: CGFloat = 16 + 56 + 12 + 44          // "More packs" + gap; the Yours row + Restore under the grid
+        let n = max(Packs.all.count - 1, 0), rows = max(1, (n + 1) / 2)
+        let paneH = f.H - f.bodyTop - f.bottom
+        return ZStack(alignment: .topLeading) {
+            if f.sideways {
+                let lw = 0.42 * (f.contentW - f.G), rw = f.contentW - f.G - lw
+                let cardW = (rw - f.G) / 2
+                let rowH = min(228, max(128, (paneH - moreH - tailH - CGFloat(rows - 1) * f.G) / CGFloat(rows)))
+                HStack(alignment: .top, spacing: f.G) {
+                    padFeaturedPane(p, f, width: lw, height: paneH).frame(width: lw, height: paneH)
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            padMoreGrid(f, rowH: rowH, cardW: cardW).padding(.bottom, 16)
+                            Spacer(minLength: 0)
+                            yoursBlock(f, rowH: rowH)
+                            restoreRow.padding(.top, 12)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: paneH, alignment: .topLeading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize).scrollPosition($frontScroll)
+                    .frame(width: rw, height: paneH)
+                }
+                .padding(.leading, f.ml).padding(.top, f.bodyTop)
+            } else {
+                let side = min(0.42 * f.contentW, 420)
+                let cardW = (f.contentW - f.G) / 2
+                let free = paneH - side - 24 - moreH - tailH - CGFloat(rows - 1) * f.G
+                let rowH = min(228, max(140, free / CGFloat(rows)))
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        padBanner(p, f, side: side)
+                        padMoreGrid(f, rowH: rowH, cardW: cardW).padding(.top, 24).padding(.bottom, 16)
+                        yoursBlock(f, rowH: rowH)
+                        restoreRow.padding(.top, 12)
+                    }
+                    .padding(.horizontal, 0).frame(width: f.contentW, alignment: .topLeading)
+                    .padding(.bottom, f.bottom)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, f.ml)
+                }
+                .scrollBounceBehavior(.basedOnSize).scrollPosition($frontScroll)
+                .padding(.top, f.bodyTop)
+            }
+            padHeader(f).frame(width: f.W, alignment: .topLeading)
+        }
+        .frame(width: f.W, height: f.H, alignment: .topLeading)
+    }
+
+    private func padStage(_ p: Pack, width: CGFloat, height: CGFloat) -> some View {
+        stage(width: width, height: height, u: height / 412, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+            .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+            .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
+            .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
+            .accessibilityIdentifier("premium-stage")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
+    }
+
+    private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat) -> some View {
+        Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
+            Text("Look inside").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+        }
+        .buttonStyle(.plain).frame(width: min(480, width)).accessibilityIdentifier("premium-featured-open")
+    }
+
+    /// Sideways, the left pane: the featured pack as one block centred in the pane; the stage takes the free height (never under 240).
+    private func padFeaturedPane(_ p: Pack, _ f: FrontPad, width: CGFloat, height: CGFloat) -> some View {
+        let text = 16 + ceil(24 * f.ts * 1.22) + 8 + ceil(2 * 15 * f.ts * 1.25) + 8 + ceil(18 * f.ts * 1.3) + 16 + 56
+        let sh = max(240, min(width * 412 / 390, height - text))
+        return VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            padStage(p, width: width, height: sh)
+            Text(p.title).font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream).padding(.top, 16)
+            Text(p.line).font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).lineLimit(2).padding(.top, 8)
+            priceLine(p, onDark: true, ts: f.ts).padding(.top, 8)
+            padOpenButton(p, f, width: width).padding(.top, 16)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Upright: the featured pack as one banner across the content width: the stage square at the left, the words and the button centred against it.
+    private func padBanner(_ p: Pack, _ f: FrontPad, side: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 24) {
+            padStage(p, width: side, height: side).frame(width: side, height: side)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(p.title).font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream)
+                Text(p.line).font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                priceLine(p, onDark: true, ts: f.ts)
+                padOpenButton(p, f, width: f.contentW - side - 24).padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func padMoreGrid(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat) -> some View {
+        if Packs.all.count > 1 {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("More packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
+                    ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH) }
+                }
+            }
+        }
+    }
+
+    /// A grid card: name and count line, the three item pictures, then the price / status line on the same left edge. The whole card is the button.
+    private func padPackCard(_ p: Pack, _ f: FrontPad, rowH: CGFloat) -> some View {
+        let d = min(88, max(40, rowH - 108))
+        return Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(p.title).font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
+                Text(PackText.count(p)).font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
+                Spacer(minLength: 8)
+                HStack(spacing: 12) { ForEach(Array(PackTiles.clothingOrder(p).prefix(3)), id: \.self) { disc($0, size: d) } }
+                Spacer(minLength: 8)
+                priceLine(p, onDark: true, ts: f.ts, compact: true).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(16).frame(maxWidth: .infinity, minHeight: rowH, maxHeight: rowH, alignment: .topLeading).background(glass)
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("premium-card-\(p.slug)")
     }
 
     private var header: some View {
@@ -607,20 +778,20 @@ struct PremiumStoreView: View {
     }
 
     /// "$2.99 · Costs real money", or "Not available right now" when StoreKit has no such product. Never a made-up price.
-    @ViewBuilder private func priceLine(_ p: Pack, onDark: Bool = false) -> some View {
+    @ViewBuilder private func priceLine(_ p: Pack, onDark: Bool = false, ts: CGFloat = 1, compact: Bool = false) -> some View {
         let main = onDark ? Lux.cream : Lux.ink, soft = onDark ? Lux.cream.opacity(0.72) : Lux.inkSoft
         if store.owns(pack: p) {
-            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font(15, .heavy)).foregroundStyle(Lux.gold)
+            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font((compact ? 14 : 15) * ts, .heavy)).foregroundStyle(Lux.gold)
         } else if let price = store.price(for: p) {
             HStack(spacing: 6) {
-                Text(price).font(Lux.font(18, .black)).foregroundStyle(main)
-                Text("\u{00B7} Costs real money").font(Lux.font(13, .bold)).foregroundStyle(soft)
+                Text(price).font(Lux.font((compact ? 15 : 18) * ts, .black)).foregroundStyle(main)
+                Text("\u{00B7} Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(soft)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("\(price). Costs real money.")
         } else if !store.packsLoaded {
-            Text("Loading\u{2026}").font(Lux.font(14, .bold)).foregroundStyle(soft)
+            Text("Loading\u{2026}").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
         } else {
-            Text("Not available right now").font(Lux.font(14, .bold)).foregroundStyle(soft)
+            Text("Not available right now").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
         }
     }
 
@@ -656,11 +827,13 @@ struct PremiumStoreView: View {
         } else { priceLine(p, onDark: true).multilineTextAlignment(.trailing) }
     }
 
-    private func disc(_ l: WearLook) -> some View {
-        PackDiscArt(picture: PackArt.image(l), size: 36)
+    private func disc(_ l: WearLook, size: CGFloat = 36) -> some View {
+        PackDiscArt(picture: PackArt.image(l), size: size)
     }
 
-    private var yours: some View {
+    private var yours: some View { yoursBlock(nil, rowH: 0) }
+
+    private func yoursBlock(_ f: FrontPad?, rowH: CGFloat) -> some View {
         let mine = Packs.all.filter { store.owns(pack: $0) }
         return VStack(alignment: .leading, spacing: 12) {
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { yoursOpen.toggle() } } label: {
@@ -675,7 +848,11 @@ struct PremiumStoreView: View {
             .buttonStyle(.plain).accessibilityIdentifier("premium-yours")
             if yoursOpen {
                 if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)).padding(.horizontal, 16) }
-                ForEach(mine) { packCard($0) }
+                if let f {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: f.G), GridItem(.flexible())], alignment: .leading, spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH) } }
+                } else {
+                    ForEach(mine) { packCard($0) }
+                }
             }
         }
     }
