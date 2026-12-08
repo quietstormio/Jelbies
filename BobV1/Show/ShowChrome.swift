@@ -1019,7 +1019,7 @@ struct ResultsScreen: View {
         .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
     }
 
-    /// The cup card. `stacked`: it has a row of its own (full width), so it gets room above and below its words; side by side it is exactly the card of the design board.
+    /// The cup card. `stacked` (the wide 62 % card of the unequal row): the title keeps one line and the card gets room above and below its words; side by side it is exactly the card of the design board.
     /// `probe: false` is the hidden measuring copy (no test probes, no identifiers).
     private func cupCard(_ a: ShowProgress.Awards?, stacked: Bool, probe: Bool) -> some View {
         let title = a?.cup.map { $0 == 1 ? "Gold cup" : $0 == 2 ? "Silver cup" : "Bronze cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup kept" : "No cup this time")
@@ -1027,7 +1027,7 @@ struct ResultsScreen: View {
         let card = HStack(spacing: 10) {
             Image(systemName: "trophy.fill").font(.system(size: 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(SK.font(18, .black)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbeIf(probe, "cup").foregroundStyle(SK.ink)
+                Text(title).font(SK.font(18, .black)).multilineTextAlignment(.leading).lineLimit(stacked ? 1 : nil).minimumScaleFactor(stacked ? 0.8 : 1).fixedSize(horizontal: false, vertical: true).resultProbeIf(probe, "cup").foregroundStyle(SK.ink)
                 Text(detail).font(SK.font(14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbeIf(probe, "cupDetail").foregroundStyle(ShowUI.brownGold)
             }
         }
@@ -1042,7 +1042,7 @@ struct ResultsScreen: View {
         let a = show.awards
         return VStack(spacing: rowGap) {
             // Two equal cards side by side (the design board). When the cup card's words do not fit its half in the card's own height (the long "Win a 1st at ..." line),
-            // the cards stack instead: the coin card stays a slim full-width row, the cup card sits under it at full width. `cupMeterH` is measured on a hidden copy of the
+            // the row is split 38 / 62 instead (coin card narrower, cup card wider, same height). `cupMeterH` is measured on a hidden copy of the
             // cup card at the half width, so the choice depends on the words and the text size only.
             let side = (cupMeterH ?? 0) <= cardMinH + 0.5
             Group {
@@ -1050,7 +1050,12 @@ struct ResultsScreen: View {
                     HStack(spacing: 10) { coinCard(stacked: false); cupCard(a, stacked: false, probe: true) }
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    VStack(spacing: Space.row) { coinCard(stacked: true); cupCard(a, stacked: true, probe: true) }
+                    // the long line: the coin card narrows to about 38 %, the cup card takes the rest (about 62 %), both the same height
+                    HStack(spacing: Space.row) {
+                        coinCard(stacked: false).frame(width: max(0, (cupRowW - Space.row) * 0.38))
+                        cupCard(a, stacked: true, probe: true)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .background(alignment: .topLeading) {
