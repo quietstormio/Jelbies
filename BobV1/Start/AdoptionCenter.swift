@@ -68,6 +68,8 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    /// Where the controls and titles are on screen: the backdrop's bubbles keep away from them.
+    @State private var keepClear: [CGRect] = []
     /// The Spring's page-dot tab (Original / Wildlife / Metal / Gradient; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
     @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
@@ -241,7 +243,7 @@ struct AdoptionCenter: View {
         GeometryReader { geo in
             let landscape = HUDLayout.isPad ? HUDLayout.isLandscape(vsc: .regular, size: geo.size) : geo.size.width > geo.size.height
             ZStack {
-                PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38)
+                PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
                     if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { landscapeLayout(geo.size) } else { portraitLayout(geo.size) }
@@ -256,6 +258,7 @@ struct AdoptionCenter: View {
             }
             .contentShape(Rectangle())
             .gesture(swipe)
+            .onPreferenceChange(PickerKeepClearKey.self) { keepClear = $0.filter { $0.width > 1 && $0.height > 1 } }
         }
         // Only the container (status bar / home indicator) is ignored: the keyboard still shrinks the space, so the naming step lifts above it.
         .ignoresSafeArea(.container)
@@ -473,11 +476,11 @@ struct AdoptionCenter: View {
                         Spacer(minLength: 8)
                         if mode == .more { dropsPill }
                     }
-                    if !naming { flowHeader(width: min(size.width, 560) - 32) }
+                    if !naming { flowHeader(width: min(size.width, 560) - 32).pickerKeepClear() }
                     stageBlock(1, chips: false).frame(width: 440, height: 470, alignment: .topLeading)
                         .scaleEffect(ss, anchor: .topLeading).frame(width: 440 * ss, height: 470 * ss, alignment: .topLeading)
                         .frame(height: naming && kbUp ? 0 : 470 * ss).clipped().opacity(naming && kbUp ? 0 : 1)
-                    if step == .pick { candidateRow }
+                    if step == .pick { candidateRow.pickerKeepClear() }
                     if step == .species {
                         HStack {
                             roundButton("chevron.left", label: "Previous Jelmiko") { step(-1) }
@@ -485,8 +488,8 @@ struct AdoptionCenter: View {
                             roundButton("chevron.right", label: "Next Jelmiko") { step(1) }
                         }
                     }
-                    flowCard
-                    flowCTA.id("flow-cta")
+                    flowCard.pickerKeepClear()
+                    flowCTA.pickerKeepClear().id("flow-cta")
                 }
                 .frame(maxWidth: 560)
                 .padding(.horizontal, 16).padding(.top, max(insets.top, 20) + 6).padding(.bottom, max(insets.bottom, 0) + 24)
@@ -513,7 +516,7 @@ struct AdoptionCenter: View {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.6).foregroundStyle(look.onPage.opacity(0.78))
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
-            if mode == .more { roomLine }
+            if mode == .more { roomLine.pickerKeepClear() }
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             let dp = dotPages
@@ -675,6 +678,7 @@ struct AdoptionCenter: View {
         .background(Capsule().fill(Color.white).shadow(color: look.glow.opacity(0.25), radius: 6, y: 2))
         .fixedSize()
         .accessibilityElement(children: .ignore).accessibilityLabel("\(wallet.count) JellyCoins").accessibilityIdentifier("drops-pill")
+        .pickerKeepClear()
     }
 
     /// Width of the compact top-row pill in canvas points: its left edge (x 308) stays 10 pt clear of the overline's right edge (about x 298).
@@ -691,6 +695,7 @@ struct AdoptionCenter: View {
         .background(Capsule().fill(Color.white).shadow(color: look.glow.opacity(0.25), radius: 6, y: 2))
         .frame(width: Self.compactPillW, height: 36, alignment: .trailing)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(wallet.count) JellyCoins").accessibilityIdentifier("drops-pill")
+        .pickerKeepClear()
     }
 
     private func roundButton(_ symbol: String, label: String, id: String? = nil, u: CGFloat = 1, _ action: @escaping () -> Void) -> some View {
@@ -706,22 +711,23 @@ struct AdoptionCenter: View {
                 .padding(-(d - 44) / 2)                 // the look and position stay as designed
         }
         .buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(id ?? "picker-btn")
+        .pickerKeepClear()
     }
 
     /// Overline, name, epithet and the four colour dots (design: overline y 18, name y 61, epithet y 104, dots y 134 in this 150-high block).
     private var headerBlock: some View {
         ZStack(alignment: .top) {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.2).foregroundStyle(look.onPage.opacity(0.78))
-                .frame(height: 20).position(x: 220, y: 18)
+                .fixedSize().pickerKeepClear().frame(height: 20).position(x: 220, y: 18)
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
-                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).position(x: 220, y: 61)
+                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: 61)
                 HStack(spacing: 8) {
                     Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours) }
                 }
-                .frame(width: 420, height: 28).position(x: 220, y: step == .pick ? 101 : 104)
+                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: step == .pick ? 101 : 104)
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
@@ -746,6 +752,7 @@ struct AdoptionCenter: View {
                 }
                 }
             }
+            .pickerKeepClear(step == .species)
             .position(x: 221, y: Self.dotsCenterY(rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
@@ -798,6 +805,7 @@ struct AdoptionCenter: View {
                 .accessibilityIdentifier("spring-tab-\(String(describing: entry.tab))")
             }
         }
+        .pickerKeepClear(step == .species)
     }
 
     /// Tapping a tab shows its dots and opens its first Jelmiko (the current one when it already lives there).
@@ -943,8 +951,8 @@ struct AdoptionCenter: View {
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
                 roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: 14, y: 399 - 130 - 22)
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: 382, y: 399 - 130 - 22)
-                dragPill.offset(x: 220 - 60, y: 571 - 130 - 15)
-                bundleChip.frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
+                bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
             } else if row {
                 rowBands(proj, u: u, chips: chips)
             }
@@ -1000,6 +1008,7 @@ struct AdoptionCenter: View {
                             .foregroundStyle(sel ? SK.cream : SK.ink)
                             .padding(.horizontal, 6).frame(width: chipW, height: chipH)
                             .background(Capsule().fill(sel ? SK.ink : Color.white.opacity(0.7)))
+                            .pickerKeepClear()
                             .scaleEffect(sel ? 1 : (tapped || reduce ? 1 : (breathe ? 1.05 : 1)))
                             .animation(tapped || reduce ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(Double(i) * 0.25), value: breathe)
                             .offset(x: xs[i] - x0 - chipW / 2, y: chipTop - y0)
@@ -1062,6 +1071,7 @@ struct AdoptionCenter: View {
             }
         }
         .frame(width: 408, height: height)
+        .pickerKeepClear()
     }
 
     private func tabs(_ u: CGFloat) -> some View {
@@ -1376,6 +1386,7 @@ struct AdoptionCenter: View {
             else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }).frame(width: 400, height: 68) }
             else { ctaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
+        .pickerKeepClear()
     }
 
     @ViewBuilder private var ctaLabel: some View {
