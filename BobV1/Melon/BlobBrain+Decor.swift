@@ -555,6 +555,7 @@ extension BlobBrain {
         case .decorSlide: slideArrived(sim, skinner, f)
         case .soccerKick: soccerArrived(sim, skinner, f)
         case .decorBoop:
+            if EmoteSpot.logOn { NSLog("[toyarrive] id=%d kind=%@ species=%d pos=%.2f,%.2f edgeDist=%.2f stand=%.2f,%.2f centre=%.2f,%.2f", steerID, f.kind.rawValue, species, position.x, position.y, f.distance(position), idleState.target.x, idleState.target.y, c.x, c.y) }          // (toy-fix-r1 capture log: how close his body stands to the piece's footprint edge)
             idleState.hold = f.kind.plushHug ? vDur(rand(4.2, 6.0)) : (f.kind == .drum ? vDur(3.8) : (f.kind == .hoop ? vDur(3.4) : vDur(2.6)))          // (toy-sweep-r1: a drummer keeps a beat going, a hoop gets a few shots)
             idleState.reps = 0
             idleState.slideS = 0

@@ -729,6 +729,12 @@ struct GameScreen: View {
                 if let uid = care.store.placedDecor.first(where: { $0.kind == k })?.uid, let at = DecorField.shared.foot(uid).map({ DecorField.shared.position($0) }) {
                     let a = care.raceBook.actors.compactMap { a in a.brain.map { (a, $0) } }.min { simd_distance($0.1.position, at) < simd_distance($1.1.position, at) }
                     if let (act, b) = a { NSLog("[placetoys] kick %@ %@", nm, b.startCommandedDecor(move, only: k, act.sim, act.skinner) ? "ok" : "REFUSED") }
+                    if DevArgs.enabled, UserDefaults.standard.bool(forKey: "EmoteLog"), let foot = DecorField.shared.foot(uid) {          // (toy-fix-r1: where every body stands against the piece's footprint edge, every 0.5 s for 30 s)
+                        for k in 0..<60 {
+                            await sleep(0.5)
+                            for x in care.raceBook.actors.compactMap({ $0.brain }) { NSLog("[toybody] k=%d id=%d species=%d pos=%.2f,%.2f edgeDist=%.2f", k, x.steerID, x.species, x.position.x, x.position.y, foot.distance(x.position)) }
+                        }
+                    }
                 }
             }
             // capture aid (toy-sweep-r1): -ToyPutAway "<kind>" -ToyPutAwayAfter <seconds>: the double tap's put-away (the same call the gesture makes) on that toy after the delay
