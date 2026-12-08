@@ -42,6 +42,9 @@ struct VolleyLobby: View {
                                upgradePoints: teamPoints, upgrade: { upgradeWho = who; open(.upgrade) }, play: { play(book.chosen) })
             }
             .accessibilityHidden(sheet != nil)
+            .onAppear { GameMessageCenter.shared.pageShows["volley-partner"] = needsPartner ? GameCare.volleyNeedsPartner : nil }          // the team card says it under the picker
+            .onChange(of: needsPartner) { _, n in GameMessageCenter.shared.pageShows["volley-partner"] = n ? GameCare.volleyNeedsPartner : nil }
+            .onDisappear { GameMessageCenter.shared.pageShows["volley-partner"] = nil }
             if let sheet {
                 Group {
                     switch sheet {

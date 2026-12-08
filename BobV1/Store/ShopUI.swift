@@ -50,6 +50,8 @@ struct ShopScreen: View {
     @Environment(\.verticalSizeClass) private var vsc          // .compact = a phone on its side
     private var wide: Bool { vsc == .compact }
     @Environment(\.dynamicTypeSize) private var dts
+    /// The Shop itself has a line up (a bought / premium note): it stands in the bottom band, so the list gets room above it.
+    private var shopLineUp: Bool { let c = GameMessageCenter.shared; return c.page == "shop" && (c.current != nil || c.caption != nil) }
     /// iPad only: the grid's width (columns follow it) and the scale of the card art, text and tabs (1 on iPhone, so the phone is unchanged).
     @State private var gridSize = CGSize(width: 820, height: 1180)
     private let pad = PadLayout.isPad
@@ -136,7 +138,10 @@ struct ShopScreen: View {
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
         }
         .background(SK.cream.ignoresSafeArea())
+        .overlay(alignment: .bottom) { if shopLineUp { ShopLineBand(solid: (dts.isAccessibilitySize ? 190 : 92) + GameMessageHost.safeInsets.bottom) } }          // a line the Shop says stands in a bottom band: the cards scroll behind a cream that fades in and reaches the screen's bottom edge, so no card edge is cut hard and none shows under the line
         .accessibilityHidden(premiumOpen)
+        .onChange(of: selected != nil) { _, up in GameMessageCenter.shared.sheetUp = up }          // the item sheet covers the bottom band: the Shop's toasts wait for it (UI/GameMessageCenter.swift)
+        .onDisappear { GameMessageCenter.shared.sheetUp = false }
         .onChange(of: shopScenePhase) { _, p in if p == .active { bannerShown = PremiumBannerStore().bannerVisible(current: PremiumBannerStore.liveSlugs) } }          // (re-read on a return to the foreground, never while browsing)
         .accessibilityIdentifier("shop-screen")          // (before the overlay: the identifier must not be pushed onto the store's own buttons)
         .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
@@ -625,5 +630,19 @@ struct ItemPicture: View {
         } else {
             ItemArt(item: item, size: size)
         }
+    }
+}
+
+/// The Shop's bottom band while it has a line up: clear to the page's cream over 24 pt, then solid down to the screen's bottom edge. Takes no touch of its own beyond hiding what it covers.
+private struct ShopLineBand: View {
+    var solid: CGFloat
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [SK.cream.opacity(0), SK.cream], startPoint: .top, endPoint: .bottom).frame(height: 24)
+            SK.cream.frame(height: solid)
+        }
+        .frame(height: solid + 24, alignment: .bottom)
+        .ignoresSafeArea(edges: .bottom)          // (through the home-indicator area, to the screen's bottom edge)
+        .transition(.opacity)
     }
 }
