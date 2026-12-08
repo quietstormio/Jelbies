@@ -868,6 +868,8 @@ struct ResultsScreen: View {
     private var compact: Bool { vsc == .compact }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
+    @State private var cupRowW: CGFloat = 0
+    @State private var cupMeterH: CGFloat?
 
     var body: some View {
         let s = show.sim
@@ -1006,28 +1008,63 @@ struct ResultsScreen: View {
             .accessibilityElement(children: .combine)
     }
 
+    private var cardMinH: CGFloat { compact ? 60 : 72 }
+
+    private func coinCard(stacked: Bool) -> some View {
+        HStack(spacing: 10) {
+            JellyCoinIcon(size: 40)
+            Text("+\(show.earned.coinText)").font(SK.font(28, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: cardMinH, maxHeight: stacked ? nil : .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
+        .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
+    }
+
+    /// The cup card. `stacked`: it has a row of its own (full width), so it gets room above and below its words; side by side it is exactly the card of the design board.
+    /// `probe: false` is the hidden measuring copy (no test probes, no identifiers).
+    private func cupCard(_ a: ShowProgress.Awards?, stacked: Bool, probe: Bool) -> some View {
+        let title = a?.cup.map { $0 == 1 ? "Gold cup" : $0 == 2 ? "Silver cup" : "Bronze cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup kept" : "No cup this time")
+        let detail = a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")
+        let card = HStack(spacing: 10) {
+            Image(systemName: "trophy.fill").font(.system(size: 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(SK.font(18, .black)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbeIf(probe, "cup").foregroundStyle(SK.ink)
+                Text(detail).font(SK.font(14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbeIf(probe, "cupDetail").foregroundStyle(ShowUI.brownGold)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, stacked ? 8 : 0)
+        .frame(maxWidth: .infinity, minHeight: cardMinH, maxHeight: stacked ? nil : .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
+        return Group {
+            if probe { card.cardProbe("cupCard").accessibilityElement(children: .combine).accessibilityIdentifier("results-cup") } else { card }
+        }
+    }
+
     private func rewards(_ rowGap: CGFloat) -> some View {
         let a = show.awards
         return VStack(spacing: rowGap) {
-            HStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    JellyCoinIcon(size: 40)
-                    Text("+\(show.earned.coinText)").font(SK.font(28, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+            // Two equal cards side by side (the design board). When the cup card's words do not fit its half in the card's own height (the long "Win a 1st at ..." line),
+            // the cards stack instead: the coin card stays a slim full-width row, the cup card sits under it at full width. `cupMeterH` is measured on a hidden copy of the
+            // cup card at the half width, so the choice depends on the words and the text size only.
+            let side = (cupMeterH ?? 0) <= cardMinH + 0.5
+            Group {
+                if side {
+                    HStack(spacing: 10) { coinCard(stacked: false); cupCard(a, stacked: false, probe: true) }
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(spacing: Space.row) { coinCard(stacked: true); cupCard(a, stacked: true, probe: true) }
                 }
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
-                .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
-                HStack(spacing: 10) {
-                    Image(systemName: "trophy.fill").font(.system(size: 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(a?.cup.map { $0 == 1 ? "Gold cup" : $0 == 2 ? "Silver cup" : "Bronze cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup kept" : "No cup this time")).font(SK.font(18, .black)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cup").foregroundStyle(SK.ink)
-                        Text(a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")).font(SK.font(14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cupDetail").foregroundStyle(ShowUI.brownGold)
-                    }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: compact ? 60 : 72, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
-                .cardProbe("cupCard")
-                .accessibilityElement(children: .combine).accessibilityIdentifier("results-cup")
             }
-            .fixedSize(horizontal: false, vertical: true)          // the row is as tall as its tallest card (the cup's long line), so the columns above measure it honestly
+            .background(alignment: .topLeading) {
+                Color.clear.frame(height: 0).frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cupRowW = $0 }
+                    .overlay(alignment: .topLeading) {
+                        if cupRowW > 0 {
+                            cupCard(a, stacked: false, probe: false).frame(width: max(0, (cupRowW - 10) / 2))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cupMeterH = $0 }
+                                .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+            }
             if let a, !(a.stickers.isEmpty && a.rosette == nil) {
                 let chips = Group {
                     ForEach(a.stickers, id: \.rawValue) { s in Text("\u{2605} \(s.title)").font(SK.font(11, .black)).resultProbe("sticker\(s.rawValue)").foregroundStyle(ShowUI.brownGold).lineLimit(1).fixedSize().padding(.horizontal, 7).padding(.vertical, 5).background(Capsule().fill(ShowUI.light)) }
@@ -1081,5 +1118,7 @@ private struct CardProbe: ViewModifier {
         } else { content }
     }
 }
-private extension View { func cardProbe(_ id: String) -> some View { modifier(CardProbe(id: id)) }
+private extension View {
+    @ViewBuilder func resultProbeIf(_ on: Bool, _ id: String) -> some View { if on { resultProbe(id) } else { self } }
+    func cardProbe(_ id: String) -> some View { modifier(CardProbe(id: id)) }
 }
