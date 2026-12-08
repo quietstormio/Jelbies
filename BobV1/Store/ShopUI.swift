@@ -136,9 +136,9 @@ struct ShopScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {          // while the first-time Shop tip is up, the grid ends above it: the card never covers a card to buy
             Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : 0)
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
-                .overlay(alignment: .bottom) { if shopLineUp { ShopLineBand(solid: dts.isAccessibilitySize ? 190 : 92) } }          // a line the Shop says stands in a bottom band: the cards scroll behind a cream that fades in, so no card edge is cut hard and none shows under the line
         }
         .background(SK.cream.ignoresSafeArea())
+        .overlay(alignment: .bottom) { if shopLineUp { ShopLineBand(solid: (dts.isAccessibilitySize ? 190 : 92) + GameMessageHost.safeInsets.bottom) } }          // a line the Shop says stands in a bottom band: the cards scroll behind a cream that fades in and reaches the screen's bottom edge, so no card edge is cut hard and none shows under the line
         .accessibilityHidden(premiumOpen)
         .onChange(of: selected != nil) { _, up in GameMessageCenter.shared.sheetUp = up }          // the item sheet covers the bottom band: the Shop's toasts wait for it (UI/GameMessageCenter.swift)
         .onDisappear { GameMessageCenter.shared.sheetUp = false }
@@ -642,7 +642,7 @@ private struct ShopLineBand: View {
             SK.cream.frame(height: solid)
         }
         .frame(height: solid + 24, alignment: .bottom)
-        .background(alignment: .bottom) { SK.cream.frame(height: 80).offset(y: 80).ignoresSafeArea(edges: .bottom) }          // (through the home-indicator area)
+        .ignoresSafeArea(edges: .bottom)          // (through the home-indicator area, to the screen's bottom edge)
         .transition(.opacity)
     }
 }

@@ -45,7 +45,9 @@ enum GameMessageLayout {
     /// Returns the line's left x and its BOTTOM edge y (window points). Pure, so tests can run it for every size.
     /// The left edge is the page's own side margin (16 pt from the safe edge, the same left edge as the Shop's cards); the bottom is the tip card's.
     static func pageAnchor(page: String, size: CGSize, safe: UIEdgeInsets) -> CGPoint {
-        let y = TipPlacement.origin(TipPlace.of(page), size: size, safe: safe, heads: [], h: 0)?.y ?? size.height - safe.bottom - 12
+        var y = TipPlacement.origin(TipPlace.of(page), size: size, safe: safe, heads: [], h: 0)?.y ?? size.height - safe.bottom - 12
+        let lift = TipPlace.of(page).offset          // the page's pinned bar stands below this line, sideways too (the tip card ignores it there: it stands on the other side)
+        if lift > 0 { y = min(y, size.height - lift) }
         return CGPoint(x: left(safeLeft: safe.left), y: y)
     }
     static func pageWidth(_ size: CGSize, safeLeft: CGFloat = 0) -> CGFloat { width(size, safeLeft: safeLeft) }

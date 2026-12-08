@@ -336,7 +336,7 @@ final class GameMessageTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(frame.minX, 16 + left - 0.5); XCTAssertLessThanOrEqual(frame.maxX, d.w)
                     // the page's pinned bar stands below the tip card's own place (TipPlace.of lift): the line is no lower than that card's bottom
                     let lift = TipPlace.of(page).offset
-                    if lift > 0, d.w < d.h { XCTAssertLessThanOrEqual(frame.maxY, d.h - lift + 0.5, "\(page): line is over the bottom bar") }
+                    if lift > 0 { XCTAssertLessThanOrEqual(frame.maxY, d.h - lift + 0.5, "\(page): line is over the bottom bar") }
                 }
             }
         }
