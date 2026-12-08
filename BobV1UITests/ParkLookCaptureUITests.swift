@@ -115,9 +115,10 @@ final class ParkLookCaptureUITests: XCTestCase {
             if app.buttons["town-park"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["town-park"].waitForExistence(timeout: 5) { app.descendants(matching: .any)["town-park"].firstMatch.tap() }
             let go = app.buttons["park-go"]; if go.waitForExistence(timeout: 10) { go.tap() }
             XCTAssertTrue(app.buttons["park-play"].waitForExistence(timeout: 90), "park did not open after the shop")
-            sleep(3); app.buttons["park-play"].tap(); sleep(2); shot("toytap_3_picker"); note("toytap_picker")
+            app.buttons["park-play"].tap()          // (the toy menu closes itself after 1.5 s: wait for the toy right after the tap, no sleeps)
             let toy = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'play-toy-'")).firstMatch
-            if toy.waitForExistence(timeout: 5) { toy.tap(); sleep(5); shot("toytap_4_playing"); note("toytap_playing") } else { frames += "no play-toy-* after buying\n" }
+            let toyUp = toy.waitForExistence(timeout: 5); shot("toytap_3_picker"); note("toytap_picker")
+            if toyUp { toy.tap(); sleep(5); shot("toytap_4_playing"); note("toytap_playing") } else { frames += "no play-toy-* after buying\n" }
         } else if flow == "roam" {
             sleep(6); shot("roam"); note("roam")          // (just the roaming view: used for the dusk picture with PARK_LOOK_HOUR=19)
         } else if flow == "play" {
@@ -128,9 +129,10 @@ final class ParkLookCaptureUITests: XCTestCase {
             sleep(5); shot("roam"); note("roam")
             let play = app.buttons["park-play"]
             XCTAssertTrue(play.waitForExistence(timeout: 5), "no Play button in the park (\(tag))")
-            play.tap(); sleep(2); shot("picker"); note("picker")
+            play.tap()          // (the toy menu closes itself after 1.5 s: wait for the toy right after the tap, no sleeps)
             let toy = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'play-toy-'")).firstMatch
-            if toy.waitForExistence(timeout: 3) { toy.tap(); sleep(4); shot("play_from_picker"); note("play_from_picker") } else { frames += "no play-toy-* button after tapping Play (no toys owned)\n" }
+            let toyUp = toy.waitForExistence(timeout: 3); shot("picker"); note("picker")
+            if toyUp { toy.tap(); sleep(4); shot("play_from_picker"); note("play_from_picker") } else { frames += "no play-toy-* button after tapping Play (no toys owned)\n" }
         }
         try? frames.write(toFile: "\(out)/\(tag)_\(flow)_frames.txt", atomically: true, encoding: .utf8)
         app.terminate()

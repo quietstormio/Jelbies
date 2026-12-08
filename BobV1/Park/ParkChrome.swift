@@ -11,6 +11,7 @@ struct ParkChrome: View {
     @Environment(\.verticalSizeClass) private var vsc
     @State private var soundOpen = false
     @State private var toysOpen = false
+    @State private var cardH: CGFloat = 0          // the open visitor card's real height: the toy strip stands above its top edge, never over its rows
     private var park: ParkTrip { care.park }
     private var book: ParkBook { care.parkBook }
 
@@ -64,13 +65,13 @@ struct ParkChrome: View {
                             HStack { Spacer(); VisitorCard(care: care, visitor: v).frame(width: min(320, g.size.width * 0.38)).padding(.top, 112).padding(.bottom, 80).padding(.trailing, 8) }
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
                         } else {
-                            VStack { Spacer(); VisitorCard(care: care, visitor: v).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10).padding(.bottom, 84) }
+                            VStack { Spacer(); VisitorCard(care: care, visitor: v).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardH = $0 }.padding(.horizontal, 10).padding(.bottom, 84) }
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
                     VStack(spacing: 10) {
                         Spacer()
-                        if toysOpen { toyStrip.transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity)) }
+                        if toysOpen { toyStrip.padding(.bottom, park.card != nil && vsc != .compact ? cardH + 4 : 0).padding(.trailing, park.card != nil && vsc == .compact ? min(320, g.size.width * 0.38) + 24 : 0).transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity)) }
                         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); toysOpen = false; park.goHome() } label: {
                             HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go home") }
                                 .font(SK.font(19, .black)).foregroundStyle(SK.ink)
@@ -151,6 +152,7 @@ struct ParkChrome: View {
                 .frame(maxWidth: 360)
             }
         }
+        .toyMenuAutoClose { withAnimation(CareMenu.spring) { toysOpen = false } }          // (1.5 s with no touch on it)
     }
 
     /// The same button as the café's (the home HUD's sound look): opens the Sound panel, whose Skip cycles the park playlist.
