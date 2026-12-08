@@ -336,7 +336,6 @@ final class AudioHub {
         slog("media services reset")
         mediaResetPending = true
         if mediaResetTask != nil { mediaResetExtra += 1; return }
-        mediaResetPass()
         mediaResetTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard let self else { return }
@@ -344,6 +343,7 @@ final class AudioHub {
             if self.mediaResetExtra > 0 { self.mediaResetExtra = 0; self.mediaResetPass() }
             else if self.mediaResetPending, self.started, self.active, !self.pendingResume { self.playAll() }          // (a pass whose players were started inside the window: rebuild now)
         }
+        mediaResetPass()          // (after the window is open: a pass that starts the players at once, as on the mic, must not rebuild before the rest of the burst)
     }
     private func rebuildAfterMediaReset() {
         guard mediaResetPending, mediaResetTask == nil else { return }
