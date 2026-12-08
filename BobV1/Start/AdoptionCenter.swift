@@ -68,6 +68,8 @@ struct AdoptionCenter: View {
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: JellyRoster.previewSlots)
     @State private var page: Int
     @State private var tab: PickerTab = .about
+    /// Where the controls and titles are on screen: the backdrop's bubbles keep away from them.
+    @State private var keepClear: [CGRect] = []
     /// The Spring's page-dot tab (Original / Wildlife / Metal / Gradient; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
     @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
@@ -241,10 +243,10 @@ struct AdoptionCenter: View {
         GeometryReader { geo in
             let landscape = HUDLayout.isPad ? HUDLayout.isLandscape(vsc: .regular, size: geo.size) : geo.size.width > geo.size.height
             ZStack {
-                PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38)
+                PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
-                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { landscapeLayout(geo.size) } else { portraitLayout(geo.size) }
+                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else { portraitLayout(geo.size) }
                     if HUDLayout.isPad, mode == .more, !landscape, !bigText {          // iPad portrait: the coin pill sits in the top-right corner, clear of the title and the status bar
                         dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
@@ -256,6 +258,8 @@ struct AdoptionCenter: View {
             }
             .contentShape(Rectangle())
             .gesture(swipe)
+            .onChange(of: geo.size, initial: true) { _, sz in TipWindowHost.springSlot = Self.tipSlot(sz, landscape: landscape, bigText: bigText) }
+            .onPreferenceChange(PickerKeepClearKey.self) { keepClear = $0.filter { $0.width > 1 && $0.height > 1 } }
         }
         // Only the container (status bar / home indicator) is ignored: the keyboard still shrinks the space, so the naming step lifts above it.
         .ignoresSafeArea(.container)
@@ -279,6 +283,7 @@ struct AdoptionCenter: View {
             }
         }
         .onDisappear {
+            TipWindowHost.springSlot = nil
             musicTask?.cancel(); AudioHub.shared.pickerMusic(false)          // (a no-op when the room has already taken the music over)
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
@@ -315,8 +320,24 @@ struct AdoptionCenter: View {
     /// Design-space size that is 44 pt on screen at canvas scale `u` (so small controls keep a 44 pt touch target).
     private func hitMin(_ u: CGFloat) -> CGFloat { max(44, 44 / max(u, 0.1)) }
 
-    /// Largest canvas scale on an iPad-sized window (shorter side over 600 pt); unlimited on a phone.
-    private static func padCap(_ size: CGSize) -> CGFloat { min(size.width, size.height) > 600 ? 1.3 : .greatestFiniteMagnitude }
+    /// No fixed cap any more (it was 1.3 on an iPad-sized window and left a small Jelmiko in wide empty margins): the scale is whatever the measured window allows,
+    /// and the 3D stage stays sharp because `stageBlock` draws it at the bigger size (see there), not as a stretched small picture.
+    private static func padCap(_ size: CGSize) -> CGFloat { .greatestFiniteMagnitude }
+
+    /// iPad windows (short side over 600): the outer margin the design rules ask for, M = min(40, max(24, 3 % of the width)); the scale is computed from the window minus it. Phones and small windows: 0 (unchanged).
+    private static func padMargin(_ size: CGSize) -> CGFloat { HUDLayout.isPad && min(size.width, size.height) > 600 ? min(40, max(24, size.width * 0.03)) : 0 }
+
+    /// iPad: where the Spring's first-visit tip card may stand (window points; its bottom edge is the slot's bottom): clear of every control. Upright: over the stage, 12 above the info card.
+    /// Sideways: under the stage in the left pane, below the "Drag to spin" pill row. nil on iPhone, small windows and large text (the card keeps its own place).
+    static func tipSlot(_ size: CGSize, landscape: Bool, bigText: Bool) -> CGRect? {
+        guard padMargin(size) > 0, !bigText else { return nil }
+        if landscape {
+            let L = padLand(size, landH: headerHeight(more: true, rows: 1, tabs: true), pick: false)
+            return CGRect(x: L.m, y: 0, width: L.pane, height: L.stageY + 426 * L.us - 8)          // (above the "Drag to spin" pill row: 426 design units down the stage)
+        }
+        let u = min((size.width - 2 * padMargin(size)) / 440, size.height / 956)
+        return CGRect(x: 0, y: 0, width: size.width, height: (849 - 252) * u - 12)
+    }
 
     /// iPad: the coin pill's distance from the top edge (the window ignores the safe area, and the iPad status bar is ~24 pt).
     private static let padPillTop: CGFloat = 40
@@ -338,10 +359,10 @@ struct AdoptionCenter: View {
     private func coverClose(_ size: CGSize, landscape: Bool, insets: EdgeInsets) -> (center: CGPoint, u: CGFloat) {
         if bigText { return (CGPoint(x: 16 + 22 + max(0, (size.width - 592) / 2), y: max(insets.top, 20) + 6 + 22), 1) }
         if landscape {
-            let us = min(size.width / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
+            let us = min((size.width - 2 * Self.padMargin(size)) / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
             return (CGPoint(x: 6 + 42 * s, y: 88 * s), s)
         }
-        let u = min(size.width / 440, size.height / 956, Self.padCap(size))
+        let u = min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         return (CGPoint(x: (size.width - 440 * u) / 2 + 42 * u, y: 88 * u), u)
     }
 
@@ -371,24 +392,28 @@ struct AdoptionCenter: View {
         // Naming with the keyboard up: the canvas keeps its width scale, drops the header, shrinks the Jelbie and stacks the name card and
         // the button right under it, so both sit above the keyboard.
         let compact = naming && kbUp
-        let u = compact ? min(size.width / 440, 1.2) : min(size.width / 440, size.height / 956, Self.padCap(size))
+        let u = compact ? min(size.width / 440, 1.2) : min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         let h = size.height / u                                   // visible design height
         let su = min(0.7, max(0, h - 352) / 470)
         let showStage = !compact || su >= 0.25
         let stageS: CGFloat = compact ? su : 1
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
-        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
+        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? (HUDLayout.isPad ? Self.padNameCardH : Self.nameCardH) : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - Self.pickStageLift          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - (HUDLayout.isPad ? 0 : Self.pickStageLift)          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
+        // iPad in a very tall window: the spare height is split above and below the content (the corner buttons stay put)
+        let padDy: CGFloat = HUDLayout.isPad && !compact ? max(0, size.height - 956 * u) / 2 / u : 0
         return ZStack(alignment: .topLeading) {
-            stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
+            Group {
+            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).scaleEffect(HUDLayout.isPad && pickTight ? 1.2 : HUDLayout.isPad && padNaming ? 1.15 : 1, anchor: UnitPoint(x: 0.5, y: (pickTight ? Self.pickStageBottom : 430) / 470)).offset(y: compact ? 100 : pickTight ? pickStageY : padNaming ? 170 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
-            topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
             cta.frame(width: 400, height: 68).offset(x: 20, y: ctaY)
+            }.offset(y: padDy)
+            topBar(pill: !HUDLayout.isPad, u: u)
         }
         .frame(width: 440, height: canvasH, alignment: .topLeading)
         .scaleEffect(u, anchor: .topLeading)
@@ -405,17 +430,71 @@ struct AdoptionCenter: View {
     private static let pickStageLift: CGFloat = 54
     private static let pickStageBottom: CGFloat = 385
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
+    /// iPad: the naming card is as tall as its content (26 + prompt 23...46 + 14 + field 56 + 14 + ideas 36 = 169...192) plus a little, so nothing hangs empty under "Ideas".
+    private static let padNameCardH: CGFloat = 196
+
+    /// iPad sideways (window short side over 600): the two panes, in window points. Right column = the header, card and button (440 design units wide, scale `ur`), its card's right edge on W - M,
+    /// centred vertically and with the same top on every step; left pane = what is left (W - 2M - G - card), the stage scaled to fill its width (species / naming: design span 22...418, the arrows
+    /// move in to 22 and 374; pick page: span 10...430).
+    struct PadLand {
+        var m: CGFloat, ur: CGFloat, cardW: CGFloat, pane: CGFloat, us: CGFloat, stageX: CGFloat, stageY: CGFloat, colX: CGFloat, colY: CGFloat, colH: CGFloat
+    }
+    static func padLand(_ size: CGSize, landH: CGFloat, pick: Bool, naming: Bool = false) -> PadLand {
+        let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
+        let colH = landH + 252 + 68 + 12
+        // the pick page's three-Jelmiko row is width-bound, so its card column is capped at scale 1.2 on the large iPads, 1 on the mini (the card keeps its design width, so nothing can truncate) and the stage pane gets the rest
+        let ur = min(((size.width - 2 * m) / 2 - 20) / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.2 : 1) : .infinity)
+        let cardW = 408 * ur
+        let pane = size.width - 2 * m - g - cardW
+        // naming: no arrows, so the span is the platform and a little (55...385) and the Jelmiko grows again, up to the window's height
+        let x0: CGFloat = pick ? 10 : naming ? 60 : 22, span: CGFloat = pick ? 420 : naming ? 320 : 396
+        let us = naming ? pane / span : min(pane / span, (size.height - 2 * m) / 470)          // (naming: only what is seen has to fit the height, and it does)
+        // the stage is placed so what is SEEN (head top to pedestal / pill bottom; the centre of that, in design units, was read off the pictures: species 297, pick 282, naming 283) is centred in the window
+        let seenMid: CGFloat = pick ? 282 : naming ? 283 : 297
+        return PadLand(m: m, ur: ur, cardW: cardW, pane: pane, us: us,
+                       stageX: m + (pane - span * us) / 2 - x0 * us, stageY: size.height / 2 - seenMid * us,
+                       colX: size.width - m - 424 * ur, colY: (size.height - colH * ur) / 2, colH: colH)
+    }
+
+    /// iPad sideways: see `PadLand`. The title block starts on the same line on every step; the stage fills the left pane.
+    private func padLandscapeLayout(_ size: CGSize) -> some View {
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        let landH = Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn)
+        let pick = step == .pick
+        let headH = step == .species ? landH : min(landH, 150)          // (no tabs / dots on the pick and naming steps: the card moves up under the title, the title keeps its place)
+        let L = Self.padLand(size, landH: landH, pick: pick, naming: naming)
+        let cardH: CGFloat = naming ? Self.padNameCardH : pick ? Self.pickCardTallH : 252          // (the pick card shows its second row, the Signature, as upright does)
+        let colH = headH + cardH + 68 + 12          // this step's own column, centred top to bottom (the species page is the tallest)
+        let colY = (size.height - colH * L.ur) / 2
+        return ZStack(alignment: .topLeading) {
+            stageBlock(L.us, tight: !pick).frame(width: 440, height: 470, alignment: .topLeading)
+                .scaleEffect(L.us, anchor: .topLeading).frame(width: 440 * L.us, height: 470 * L.us, alignment: .topLeading)
+                .offset(x: L.stageX, y: L.stageY)
+            topBar(pill: false, u: 1).frame(width: 440, height: 130, alignment: .topLeading).offset(x: 6)
+            VStack(spacing: 6) {
+                headerBlock.frame(width: 440, height: headH, alignment: .top)
+                sheetCard(L.ur, height: cardH).frame(width: 408, height: cardH)
+                cta.frame(width: 400, height: 68)
+            }
+            .frame(width: 440, height: colH, alignment: .top)
+            .scaleEffect(L.ur, anchor: .topLeading).frame(width: 440 * L.ur, height: colH * L.ur, alignment: .topLeading)
+            .offset(x: L.colX, y: colY)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
+    }
 
     private func landscapeLayout(_ size: CGSize) -> some View {
         let half = size.width / 2
+        let mh = (size.width - 2 * Self.padMargin(size)) / 2          // half of the window inside its margins (= half on a phone)
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
-        let us = min(half / 440, (size.height - 8) / 470, cap)
+        let us = min(mh / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
         let landH = Self.headerHeight(more: mode == .more, rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn)
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
+        let ur = min((mh - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
-        let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
+        let uc = min((mh - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
         return HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 stageBlock(us).frame(width: 440, height: 470, alignment: .topLeading)
@@ -468,11 +547,11 @@ struct AdoptionCenter: View {
                         Spacer(minLength: 8)
                         if mode == .more { dropsPill }
                     }
-                    if !naming { flowHeader(width: min(size.width, 560) - 32) }
+                    if !naming { flowHeader(width: min(size.width, 560) - 32).pickerKeepClear() }
                     stageBlock(1, chips: false).frame(width: 440, height: 470, alignment: .topLeading)
                         .scaleEffect(ss, anchor: .topLeading).frame(width: 440 * ss, height: 470 * ss, alignment: .topLeading)
                         .frame(height: naming && kbUp ? 0 : 470 * ss).clipped().opacity(naming && kbUp ? 0 : 1)
-                    if step == .pick { candidateRow }
+                    if step == .pick { candidateRow.pickerKeepClear() }
                     if step == .species {
                         HStack {
                             roundButton("chevron.left", label: "Previous Jelmiko") { step(-1) }
@@ -480,8 +559,8 @@ struct AdoptionCenter: View {
                             roundButton("chevron.right", label: "Next Jelmiko") { step(1) }
                         }
                     }
-                    flowCard
-                    flowCTA.id("flow-cta")
+                    flowCard.pickerKeepClear()
+                    flowCTA.pickerKeepClear().id("flow-cta")
                 }
                 .frame(maxWidth: 560)
                 .padding(.horizontal, 16).padding(.top, max(insets.top, 20) + 6).padding(.bottom, max(insets.bottom, 0) + 24)
@@ -508,7 +587,7 @@ struct AdoptionCenter: View {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.6).foregroundStyle(look.onPage.opacity(0.78))
             Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).minimumScaleFactor(0.5)
             Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85))
-            if mode == .more { roomLine }
+            if mode == .more { roomLine.pickerKeepClear() }
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             let dp = dotPages
@@ -670,6 +749,7 @@ struct AdoptionCenter: View {
         .background(Capsule().fill(Color.white).shadow(color: look.glow.opacity(0.25), radius: 6, y: 2))
         .fixedSize()
         .accessibilityElement(children: .ignore).accessibilityLabel("\(wallet.count) JellyCoins").accessibilityIdentifier("drops-pill")
+        .pickerKeepClear()
     }
 
     /// Width of the compact top-row pill in canvas points: its left edge (x 308) stays 10 pt clear of the overline's right edge (about x 298).
@@ -686,6 +766,7 @@ struct AdoptionCenter: View {
         .background(Capsule().fill(Color.white).shadow(color: look.glow.opacity(0.25), radius: 6, y: 2))
         .frame(width: Self.compactPillW, height: 36, alignment: .trailing)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(wallet.count) JellyCoins").accessibilityIdentifier("drops-pill")
+        .pickerKeepClear()
     }
 
     private func roundButton(_ symbol: String, label: String, id: String? = nil, u: CGFloat = 1, _ action: @escaping () -> Void) -> some View {
@@ -701,22 +782,23 @@ struct AdoptionCenter: View {
                 .padding(-(d - 44) / 2)                 // the look and position stay as designed
         }
         .buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(id ?? "picker-btn")
+        .pickerKeepClear()
     }
 
     /// Overline, name, epithet and the four colour dots (design: overline y 18, name y 61, epithet y 104, dots y 134 in this 150-high block).
     private var headerBlock: some View {
         ZStack(alignment: .top) {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.2).foregroundStyle(look.onPage.opacity(0.78))
-                .frame(height: 20).position(x: 220, y: 18)
+                .fixedSize().pickerKeepClear().frame(height: 20).position(x: 220, y: 18)
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
-                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).position(x: 220, y: 61)
+                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: 61)
                 HStack(spacing: 8) {
                     Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours) }
                 }
-                .frame(width: 420, height: 28).position(x: 220, y: step == .pick ? 101 : 104)
+                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: step == .pick ? 101 : 104)
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
@@ -741,6 +823,7 @@ struct AdoptionCenter: View {
                 }
                 }
             }
+            .pickerKeepClear(step == .species)
             .position(x: 221, y: Self.dotsCenterY(rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
@@ -793,6 +876,7 @@ struct AdoptionCenter: View {
                 .accessibilityIdentifier("spring-tab-\(String(describing: entry.tab))")
             }
         }
+        .pickerKeepClear(step == .species)
     }
 
     /// Tapping a tab shows its dots and opens its first Jelmiko (the current one when it already lives there).
@@ -892,14 +976,28 @@ struct AdoptionCenter: View {
 
     /// The pedestal (one wide one under the row), the Jelbie(s) standing on it (transparent 3D, no room), the arrows and the "Drag to spin" pill, or on the pick page the
     /// tap bands with their name chips.
-    private func stageBlock(_ u: CGFloat, chips: Bool = true) -> some View {
+    /// How far the tallest head pieces stand above the feet on the species page, in canvas units (measured on all 27 pages: only Matcha's antennas, 261, reach the colour dots; the next, Teddy's ears, stop 5 units short).
+    private static let headRise: [Int: CGFloat] = [2: 261]
+    /// The feet's canvas y on the species page (pedestal top centre): 130 (stage block) + 352.
+    private static let feetY: CGFloat = 482
+    /// Species page, portrait canvas: the scale of the Jelmiko about his feet that keeps his antennas (balls and stalks) 12 units under the colour dots; 1 for every other species.
+    private var headFit: CGFloat {
+        guard step == .species, let rise = Self.headRise[info.character] else { return 1 }
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        let dotsBottom = Self.headerTop + Self.dotsCenterY(rows: rows, tabs: tabsOn) + CGFloat(max(rows, 1)) * Self.dotCell / 2
+        return min(1, max(0.6, (Self.feetY - (dotsBottom + 12)) / rise))
+    }
+    /// The header block's top on the portrait canvas.
+    private static let headerTop: CGFloat = 70
+    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false) -> some View {
         let row = step == .pick
         let proj = rowProjection
+        let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
         return ZStack(alignment: .topLeading) {
             if row {
                 rowBackdrop(proj)
             } else {
-                PickerPedestal(look: look).offset(x: 66, y: 482 - 130 - PickerPedestal.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
+                PickerPedestal(look: look).pickerKeepClear().offset(x: 66, y: 482 - 130 - PickerPedestal.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
             }
             Group {
                 if showPlaceholder {
@@ -923,7 +1021,8 @@ struct AdoptionCenter: View {
             }
             .animation(.easeInOut(duration: 0.3), value: showPlaceholder)
             ShowcaseStage(roster: stageRoster, focusFirst: true, fullScreen: false, cutout: true, onReady: { [gen = pageGen] m in stageReady(m, gen: gen) }, silent: row, plantedWave: Self.springPlantedWave, holdGreeting: PickerWarm.shared.holding)
-                .id(stageID).frame(width: 420, height: 420)
+                .id(stageID).frame(width: 420 * sharp, height: 420 * sharp).scaleEffect(1 / sharp, anchor: .topLeading).frame(width: 420, height: 420, alignment: .topLeading)
+                .scaleEffect(fit, anchor: UnitPoint(x: 0.5, y: (352 - 46) / 420))          // (feet stay on the pedestal; 1 unless antennas would reach the dots)
                 .offset(x: 10, y: 46)
                 .opacity(ready ? slideO : 0).offset(x: slideX)
                 .animation(.easeInOut(duration: 0.3), value: ready)
@@ -932,13 +1031,14 @@ struct AdoptionCenter: View {
                 RoarBubbleView(care: sm.care, ids: [0], beside: true).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)
                 SigSparkleView(care: sm.care, ids: [0]).frame(width: 420, height: 420).offset(x: 10, y: 46).offset(x: slideX).allowsHitTesting(false)          // the species signature moves' sparkles (same frame)
             }
+            if !row { Color.clear.frame(width: 260, height: 300).pickerKeepClear().offset(x: 90, y: 130).allowsHitTesting(false) }          // the Jelmiko himself: bubbles keep off him too
             if step == .species {
-                Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260)
+                Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260).pickerKeepClear()
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
-                roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: 14, y: 399 - 130 - 22)
-                roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: 382, y: 399 - 130 - 22)
-                dragPill.offset(x: 220 - 60, y: 571 - 130 - 15)
-                bundleChip.frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: tight ? 22 : 14, y: 399 - 130 - 22)
+                roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
+                dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
+                bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
             } else if row {
                 rowBands(proj, u: u, chips: chips)
             }
@@ -952,7 +1052,7 @@ struct AdoptionCenter: View {
         let xc = dx(proj.map(\.foot.x).reduce(0, +) / n)
         let yf = dy(proj.map(\.foot.y).reduce(0, +) / n) + 2
         let ped = PickerPedestal(look: look, width: 420)
-        ped.offset(x: xc - 210, y: yf - ped.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
+        ped.pickerKeepClear().offset(x: xc - 210, y: yf - ped.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
         if let i = picked {
             let p = proj[PickerRow.slot(ofCandidate: i)]
             let bw = CGFloat(p.bodyW) * 420
@@ -994,6 +1094,7 @@ struct AdoptionCenter: View {
                             .foregroundStyle(sel ? SK.cream : SK.ink)
                             .padding(.horizontal, 6).frame(width: chipW, height: chipH)
                             .background(Capsule().fill(sel ? SK.ink : Color.white.opacity(0.7)))
+                            .pickerKeepClear()
                             .scaleEffect(sel ? 1 : (tapped || reduce ? 1 : (breathe ? 1.05 : 1)))
                             .animation(tapped || reduce ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(Double(i) * 0.25), value: breathe)
                             .offset(x: xs[i] - x0 - chipW / 2, y: chipTop - y0)
@@ -1003,6 +1104,7 @@ struct AdoptionCenter: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .pickerKeepClear()
                 .offset(x: x0, y: y0)
                 .accessibilityLabel("\(pers.title), option \(i + 1) of 3").accessibilityHint("Opens their details")
                 .accessibilityAddTraits(sel ? .isSelected : [])
@@ -1056,6 +1158,7 @@ struct AdoptionCenter: View {
             }
         }
         .frame(width: 408, height: height)
+        .pickerKeepClear()
     }
 
     private func tabs(_ u: CGFloat) -> some View {
@@ -1370,6 +1473,7 @@ struct AdoptionCenter: View {
             else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }).frame(width: 400, height: 68) }
             else { ctaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
+        .pickerKeepClear()
     }
 
     @ViewBuilder private var ctaLabel: some View {

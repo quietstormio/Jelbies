@@ -12,6 +12,8 @@ struct PickerBackdrop: View {
     var calm: Bool
     /// Where the rays start, as a fraction of the screen height (behind the title / the Jelbie's head).
     var rayOriginY: CGFloat = 0.38
+    /// Screen rectangles of the controls and titles on the page (PickerKeepClear): a bubble fades out as it nears one, so none ever lies over a control or a title.
+    var keepClear: [CGRect] = []
 
     var body: some View {
         ZStack {
@@ -48,18 +50,49 @@ struct PickerBackdrop: View {
             let seeds: [(Double, Double, Double, Double)] = [(0.075, 0.247, 9.5, 0.0), (0.90, 0.280, 14.5, 1.7), (0.13, 0.333, 5, 3.1),
                                                               (0.932, 0.157, 6, 4.4), (0.872, 0.492, 7.5, 5.2), (0.068, 0.544, 12, 2.3)]
             let k = size.width / 440
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "PickerClearDebug") { for q in keepClear { ctx.stroke(Path(q), with: .color(.red), lineWidth: 2) } }          // capture aid: shows the rectangles the bubbles keep clear of
+            #endif
             for (fx, fy, r0, ph) in seeds {
                 let r = r0 * k
                 let dy = calm ? 0 : sin(t * 0.55 + ph) * 7 * k
                 let dx = calm ? 0 : cos(t * 0.37 + ph) * 3 * k
                 let c = CGPoint(x: size.width * fx + dx, y: size.height * fy + dy)
+                let fade = Self.clearance(of: c, radius: r, from: keepClear)
+                if fade <= 0.01 { continue }
+                ctx.opacity = fade
                 let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
                 ctx.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.22)))
                 ctx.stroke(Path(ellipseIn: rect.insetBy(dx: 0.75, dy: 0.75)), with: .color(Color.white.opacity(0.75)), lineWidth: max(1.5, r * 0.12))
                 let gr = r * 0.22
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.42 - gr, y: c.y - r * 0.42 - gr, width: gr * 2, height: gr * 2)), with: .color(Color.white.opacity(0.9)))
+                ctx.opacity = 1
             }
         }
+    }
+
+    /// 1 when the bubble is 16 pt or more from every rectangle, falling to 0 at the rectangle's edge (a bubble touching or inside one is not drawn).
+    static func clearance(of c: CGPoint, radius r: CGFloat, from rects: [CGRect]) -> Double {
+        var f = 1.0
+        for q in rects {
+            let dx = max(q.minX - c.x, 0, c.x - q.maxX), dy = max(q.minY - c.y, 0, c.y - q.maxY)
+            let d = (dx * dx + dy * dy).squareRoot() - r
+            f = min(f, Double(max(0, min(1, d / 16))))
+        }
+        return f
+    }
+}
+
+/// The frames (screen coordinates) of the controls and titles the decorative bubbles keep clear of.
+struct PickerKeepClearKey: PreferenceKey {
+    static var defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+}
+
+extension View {
+    /// Reports this view's frame so the backdrop's bubbles stay away from it.
+    func pickerKeepClear(_ on: Bool = true) -> some View {
+        background(GeometryReader { g in Color.clear.preference(key: PickerKeepClearKey.self, value: on ? [g.frame(in: .global)] : []) })
     }
 }
 

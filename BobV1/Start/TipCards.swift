@@ -143,8 +143,9 @@ struct TipOverlay: View {
         return TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let (place, pointer) = Self.standing(card, place: place, size: size, w: w, landscape: landscape)
             let heads = TipWindowHost.heads(size: size, wanted: place.faces)
-            let origin = TipPlacement.origin(place, size: size, safe: safe, heads: heads, h: h, avoidMap: TipWindowHost.mapButtons(card.id, size: size))
+            let baseOrigin = TipPlacement.origin(place, size: size, safe: safe, heads: heads, h: h, avoidMap: TipWindowHost.mapButtons(card.id, size: size))
                 ?? TipPlacement.origin(TipPlace(kind: place.kind, offset: place.offset), size: size, safe: safe, heads: [], h: h) ?? .zero
+            let origin = card.id == "spring" ? (TipWindowHost.springSlot.map { CGPoint(x: max($0.midX - w / 2, 8), y: $0.maxY - h) } ?? baseOrigin) : baseOrigin
             let room = place.kind == .bottom ? origin.y + h - safe.top - 8 : size.height - origin.y - max(safe.bottom, 8) - 12
             let view = TipCardView(card: card, width: w, pointerX: landscape ? nil : pointer, maxHeight: max(room, 160)) { TipBook.shared.dismiss() }
                 .background(GeometryReader { g in Color.clear.preference(key: TipFrameKey.self, value: g.frame(in: .global)) })
@@ -202,6 +203,8 @@ enum TipWindowHost {
     }
     /// Town-screen buttons a landscape card must not cover (set by the Town screens; empty elsewhere).
     static var landscapeMapButtons: [String: [CGRect]] = [:]
+    /// The Jelly Spring on iPad: the free band (window points) where the "spring" card may stand, set by the Spring page (nil elsewhere and on iPhone: the card keeps its own place). The card stands centred in it, its bottom on the band's bottom.
+    static var springSlot: CGRect?
     /// The Profile's Styles row in window points (published by the row; the "styles" card stands on it).
     static var stylesFrame: CGRect = .zero
 
