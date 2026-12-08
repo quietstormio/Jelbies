@@ -258,6 +258,7 @@ struct AdoptionCenter: View {
             }
             .contentShape(Rectangle())
             .gesture(swipe)
+            .onChange(of: geo.size, initial: true) { _, sz in TipWindowHost.springSlot = Self.tipSlot(sz, landscape: landscape, bigText: bigText) }
             .onPreferenceChange(PickerKeepClearKey.self) { keepClear = $0.filter { $0.width > 1 && $0.height > 1 } }
         }
         // Only the container (status bar / home indicator) is ignored: the keyboard still shrinks the space, so the naming step lifts above it.
@@ -282,6 +283,7 @@ struct AdoptionCenter: View {
             }
         }
         .onDisappear {
+            TipWindowHost.springSlot = nil
             musicTask?.cancel(); AudioHub.shared.pickerMusic(false)          // (a no-op when the room has already taken the music over)
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
@@ -324,6 +326,15 @@ struct AdoptionCenter: View {
 
     /// iPad windows (short side over 600): the outer margin the design rules ask for, M = min(40, max(24, 3 % of the width)); the scale is computed from the window minus it. Phones and small windows: 0 (unchanged).
     private static func padMargin(_ size: CGSize) -> CGFloat { HUDLayout.isPad && min(size.width, size.height) > 600 ? min(40, max(24, size.width * 0.03)) : 0 }
+
+    /// iPad: where the Spring's first-visit tip card may stand (window points; its bottom edge is the slot's bottom): clear of every control. Upright: over the stage, 12 above the info card.
+    /// Sideways: under the stage in the left pane, below the "Drag to spin" pill row. nil on iPhone, small windows and large text (the card keeps its own place).
+    static func tipSlot(_ size: CGSize, landscape: Bool, bigText: Bool) -> CGRect? {
+        guard padMargin(size) > 0, !bigText else { return nil }
+        if landscape { return CGRect(x: 0, y: 0, width: size.width / 2, height: size.height - 12) }
+        let u = min((size.width - 2 * padMargin(size)) / 440, size.height / 956)
+        return CGRect(x: 0, y: 0, width: size.width, height: (849 - 252) * u - 12)
+    }
 
     /// iPad: the coin pill's distance from the top edge (the window ignores the safe area, and the iPad status bar is ~24 pt).
     private static let padPillTop: CGFloat = 40
