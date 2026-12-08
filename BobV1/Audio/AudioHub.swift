@@ -218,7 +218,7 @@ final class AudioHub {
             Task { @MainActor in self?.slog("silenceSecondaryAudioHint"); self?.refreshOtherAudio(); self?.watchdog.nudge() }
         })
         observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.slog("media services reset"); self?.recreateSceneEngine(why: "media services reset"); self?.resumeAfterInterruption(verify: true); self?.guardNudge() }
+            Task { @MainActor in self?.handleMediaServicesReset() }
         })
         lastTick = CACurrentMediaTime()
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in Task { @MainActor in PerfMeter.span("audio.tick") { self?.tick() } } }
@@ -240,7 +240,8 @@ final class AudioHub {
 
     /// A system memory warning: drop the idle prepared effect players (they are rebuilt on demand) and the scene engine's stopping / surplus voices.
     private func relieveMemory() {
-        for (k, ps) in pool { let busy = ps.filter { $0.isPlaying }; if busy.isEmpty { pool[k] = nil } else { pool[k] = busy } }
+        // (a player handed to the play queue that has not started yet is not `isPlaying`: dropping it lost its sound, so queued players stay too)
+        for (k, ps) in pool { let busy = ps.filter { queuedPlayers.contains(ObjectIdentifier($0)) || $0.isPlaying }; if busy.isEmpty { pool[k] = nil } else { pool[k] = busy } }
         scene?.trim()
     }
 
@@ -307,9 +308,69 @@ final class AudioHub {
     }
 
     private func playAll() {
+        rebuildAfterMediaReset()          // (only after a media services reset: the session is back, the players are made again before they are started)
         for d in decks { d.player.play() }
         layer?.player.play(); ambDay?.player.play(); ambEve?.player.play()
         resumeLoops()
+    }
+
+    // MARK: media services reset (the system's audio server restarted: every AVAudioPlayer made before it is dead)
+
+    /// The reset notification arrives several times in a few milliseconds and the players must not be made while the server is still down (creating them there measured
+    /// 232 ms on the main thread): it only sets `mediaResetPending`; the ONE rebuild runs in `playAll`, i.e. once the session is back, just before the players are started again.
+    /// A reset that arrives in the background waits for the next return to the foreground (which starts the players through the same path).
+    @ObservationIgnored private var mediaResetPending = false
+    @ObservationIgnored private(set) var mediaResetRebuilds = 0
+    @ObservationIgnored private(set) var mediaResetPasses = 0          // (resume passes the notifications led to: a burst is one)
+    /// Bumped by the rebuild: an effect player that was being made on the play queue before it never joins the new pool.
+    @ObservationIgnored private var poolGeneration = 0
+    /// The notification: the first one acts at once, exactly as before (scene engine, resume pass); the others of the burst (the phone logged three in 40 ms) only count, and
+    /// 0.15 s later ONE more pass runs for them. The rebuild waits until that window is over (`rebuildAfterMediaReset`), so it runs once, after the last notification.
+    @ObservationIgnored private var mediaResetTask: Task<Void, Never>?
+    @ObservationIgnored private var mediaResetExtra = 0
+    private func mediaResetPass() {
+        mediaResetPasses += 1
+        recreateSceneEngine(why: "media services reset"); resumeAfterInterruption(verify: true); guardNudge()
+    }
+    private func handleMediaServicesReset() {
+        slog("media services reset")
+        mediaResetPending = true
+        if mediaResetTask != nil { mediaResetExtra += 1; return }
+        mediaResetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self else { return }
+            self.mediaResetTask = nil
+            if self.mediaResetExtra > 0 { self.mediaResetExtra = 0; self.mediaResetPass() }
+            else if self.mediaResetPending, self.started, self.active, !self.pendingResume { self.playAll() }          // (a pass whose players were started inside the window: rebuild now)
+        }
+        mediaResetPass()          // (after the window is open: a pass that starts the players at once, as on the mic, must not rebuild before the rest of the burst)
+    }
+    private func rebuildAfterMediaReset() {
+        guard mediaResetPending, mediaResetTask == nil else { return }
+        mediaResetPending = false
+        mediaResetRebuilds += 1
+        poolGeneration += 1
+        let t0 = CACurrentMediaTime()
+        // effects: the dead pooled players and their bookkeeping (the next `fire` of each effect makes a fresh one)
+        pool.removeAll(); creating.removeAll(); queuedPlayers.removeAll()
+        // music decks whose player is dead (made before the reset: not playing); the director starts the next track on a new player (`ensureMusic`)
+        decks.removeAll { !$0.player.isPlaying }          // (a deck started after the notification is alive and plays: it stays)
+        // the two room ambience beds and the play layer come back as new players at the same fader levels
+        ambDay = rebuiltLoop("day_room", like: ambDay)
+        ambEve = rebuiltLoop("evening_room", like: ambEve)
+        if let l = layer, l.fader.level > 0.0001 || l.fader.target > 0 { layer = rebuiltLoop("lofi_play", like: l) } else { layer = nil }          // (an idle layer is made again by its next `.layerOn`)
+        // one-shots: made on demand by their own code
+        jingle = nil; sting = nil; clips.removeAll()
+        rainPlayer = nil          // `stormBed` makes it again at the next step that wants rain
+        // loops: nothing else would make these again while their scene is still running, so a wanted one is made now
+        if scrubPlayer != nil { scrubPlayer = nil; installScrubPlayer(); if scrubWanted, let p = scrubPlayer { startScrub(p) } }
+        beachPlayer = nil; if beachWant { beachAmbience(true) }
+        crowdPlayers = []; crowdFade = -1; if crowdWant { raceCrowd(true) }
+        JLog.audio("media reset rebuild #\(mediaResetRebuilds): \(String(format: "%.0f", (CACurrentMediaTime() - t0) * 1000)) ms")
+    }
+    private func rebuiltLoop(_ name: String, like old: (player: AVAudioPlayer, fader: Fader)?) -> (player: AVAudioPlayer, fader: Fader)? {
+        guard let old, let n = loopPlayer(name) else { return nil }
+        return (n.player, old.fader)
     }
 
     /// A resume that is waiting for the off-main session setup: the ensure-music pass (and the 0.5 s re-check when asked) runs once the players have been started.
@@ -701,6 +762,17 @@ final class AudioHub {
         openingPlayers.play(url: u, name: name, target: target, fadeIn: fadeIn, music: music)
     }
 
+    /// The player came back to the app during the opening story: its music, paused by the system while the app was away, plays on from where it stopped.
+    /// Nothing happens for a story that was skipped or has ended (its players are gone), for a finished track or for the sound effects.
+    func resumeOpeningMusic() {
+        guard !muted else { return }
+        refreshOtherAudio()          // (like `playOpening`: the story's music stays silent while someone else's audio plays or the Music setting is off)
+        guard musicLevelNow > 0.01 else { return }
+        openingPlayers.resumeMusic()
+    }
+    func _adoptOpeningMusicForTest(_ name: String, _ p: AVAudioPlayer) { openingPlayers._adopt(name, p) }
+    func _drainOpeningForTest() { openingPlayers._drain() }
+
     /// Fades the opening's sounds out (a skip, or the end).
     func stopOpening(fade: TimeInterval = 0.5) {
         JLog.audio("opening stop fade=\(String(format: "%.2f", fade))")
@@ -784,6 +856,7 @@ final class AudioHub {
     }
 
     private func preloadEffects() {
+        let gen0 = poolGeneration          // (a media services reset while this runs: the players made so far are dead and must not join the pool)
         if scrubPlayer == nil, let u = url("scrub_loop_1"), let p = try? AVAudioPlayer(contentsOf: u) {
             p.numberOfLoops = -1; p.volume = 0; p.prepareToPlay(); scrubPlayer = p
         }
@@ -801,7 +874,7 @@ final class AudioHub {
                 i += 24
                 let done = batch
                 let alive: Bool = await MainActor.run {
-                    guard let self, self.started else { return false }
+                    guard let self, self.started, self.poolGeneration == gen0 else { return false }
                     for (name, p) in done.made where self.pool[name] == nil { self.pool[name] = [p] }          // a clip fired meanwhile already made its own
                     return true
                 }
@@ -816,6 +889,17 @@ final class AudioHub {
     @ObservationIgnored private(set) var scrubWanted = false
     /// Test seam: every effect that got past the guards, in order (muted hubs record nothing).
     @ObservationIgnored private(set) var _playLog: [String] = []
+
+    private func installScrubPlayer() {
+        if let u = url("scrub_loop_1"), let p = try? AVAudioPlayer(contentsOf: u) { p.numberOfLoops = -1; p.volume = 0; p.prepareToPlay(); scrubPlayer = p }
+    }
+    private func startScrub(_ p: AVAudioPlayer) {
+        let level = settings.sfxLevel * duck.gain
+        p.volume = 0
+        if !p.isPlaying { p.currentTime = 0; p.play() }
+        p.setVolume(min(1, SFX.scrubLoop.gain * level * AudioMix.sfxMaster), fadeDuration: BathSFX.scrubFade)
+        Ears.shared.noteAppSound()          // (as `scrubLoop(true)` does at the same point)
+    }
 
     /// True while the finger scrubs the soap: the loop fades in; false: it fades out and stops. Idempotent per frame.
     func scrubLoop(_ on: Bool) {
@@ -857,6 +941,26 @@ final class AudioHub {
     func _openForTest() { muted = false; started = true; active = true }
     nonisolated(unsafe) static var playedTap: ((String) -> Void)?
     func _fire(_ name: String, volume: Float = 0.7) { fire(name, volume: volume, pan: 0) }
+    /// Tests (AudioLifecycleTests): hold the play queue so a handed-over player stays queued; the media reset / memory warning seams and what they changed.
+    nonisolated(unsafe) static var _playQueueHold: DispatchSemaphore?
+    func _cancelPreloadForTest() { preloadTask?.cancel() }
+    func _mediaResetForTest() { handleMediaServicesReset() }
+    func _relieveMemoryForTest() { relieveMemory() }
+    var _mediaResetPending: Bool { mediaResetPending }
+    var _mediaResetRebuilds: Int { mediaResetRebuilds }
+    var _mediaResetPasses: Int { mediaResetPasses }
+    var _queuedCount: Int { queuedPlayers.count }
+    func _poolCount(_ name: String) -> Int { pool[name]?.count ?? 0 }
+    func _poolPlayers(_ name: String) -> [AVAudioPlayer] { pool[name] ?? [] }
+    func _stopPoolPlayers() { for ps in pool.values { for p in ps { p.stop() } } }
+    var _ambDayPlayer: AVAudioPlayer? { ambDay?.player }
+    var _ambEvePlayer: AVAudioPlayer? { ambEve?.player }
+    var _ambDayFaderLevel: Float? { ambDay?.fader.level }
+    func _setAmbDayFaderForTest(_ v: Float) { ambDay?.fader.snap(v) }
+    var _beachPlayer: AVAudioPlayer? { beachPlayer }
+    var _crowdPlayers: [AVAudioPlayer] { crowdPlayers }
+    var _scrubPlayer: AVAudioPlayer? { scrubPlayer }
+    func _installScrubForTest() { installScrubPlayer() }
     private func fire(_ name: String, volume: Float, pan: Float, rate: Float = 1) {
         Self.firedTap?(name); Self.firedVolumeTap?(name, volume)
         if Self.dryRun { return }
@@ -867,18 +971,22 @@ final class AudioHub {
         PerfProbe.end("au.pick", q0)
         if p == nil, ps.count + (creating[name] ?? 0) < 3 {          // a fourth overlapping voice is not made: a first overlap builds the player on the queue too (file read + prepare)
             creating[name, default: 0] += 1
+            let gen = poolGeneration
             Self.playQueue.async { [weak self] in
-                guard let np = try? AVAudioPlayer(contentsOf: u) else { DispatchQueue.main.async { self?.creating[name, default: 1] -= 1 }; return }
+                guard let np = try? AVAudioPlayer(contentsOf: u) else { DispatchQueue.main.async { guard let self, gen == self.poolGeneration else { return }; self.creating[name, default: 1] -= 1 }; return }
                 np.enableRate = true; np.prepareToPlay()
                 np.volume = volume; np.pan = pan; np.rate = rate; np.currentTime = 0; let ok = np.play()
-                DispatchQueue.main.async { guard let self else { return }; self.creating[name, default: 1] -= 1; self.pool[name, default: []].append(np); if ok { Self.playedTap?(name) } }
+                // (a player made before a media services reset belongs to the old, dead pool: it is not added to the new one)
+                DispatchQueue.main.async { guard let self, gen == self.poolGeneration else { return }; self.creating[name, default: 1] -= 1; self.pool[name, default: []].append(np); if ok { Self.playedTap?(name) } }
             }
             Ears.shared.noteAppSound()
         }
         guard let p else { return }
         let id = ObjectIdentifier(p)
         queuedPlayers.insert(id)
+        let hold = Self._playQueueHold
         Self.playQueue.async { [weak self] in
+            hold?.wait()
             p.volume = volume
             p.pan = pan
             p.rate = rate
@@ -1474,7 +1582,7 @@ final class AudioHub {
 
 /// Owns the opening story's players on a dedicated serial queue (not `AudioSessionQueue`: main-thread code does `.sync` on that one). A `stop`
 /// queued after a `play` always runs after it, so nothing can start after a skip.
-nonisolated private final class OpeningAudioPlayers: @unchecked Sendable {
+nonisolated final class OpeningAudioPlayers: @unchecked Sendable {
     private let queue = DispatchQueue(label: "io.mgsllc.BobV1.openingAudio", qos: .userInitiated)
     private var players: [String: AVAudioPlayer] = [:]   // queue only
     private var counter = 0                              // queue only
@@ -1494,6 +1602,29 @@ nonisolated private final class OpeningAudioPlayers: @unchecked Sendable {
             }
         }
     }
+
+    /// After a trip to the background: the music players (keys without `#`) that were paused in the middle of the track play on. A skip / the end empties
+    /// `players`, so a story that is over never restarts.
+    func resumeMusic() {
+        queue.async { [self] in
+            var music = 0
+            for (key, p) in players where !key.contains("#") {
+                music += 1
+                let was = p.isPlaying, t = p.currentTime, d = p.duration
+                var started = false
+                if !was && t > 0.05 && t < d - 0.25 { let v = p.volume; p.volume = 0; started = p.play(); p.setVolume(v, fadeDuration: started ? 1.5 : 0) }          // (the same fade-in as every other return)
+                #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+                NSLog("[audio] opening music resume %@: wasPlaying=%d t=%.1f/%.1f play()=%d nowPlaying=%d", key, was, t, d, started, p.isPlaying)
+                #endif
+            }
+            #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+            NSLog("[audio] opening music resume: %d music player(s) held", music)
+            #endif
+        }
+    }
+    /// Tests: put a player in as the music `name`, and wait for everything queued so far.
+    func _adopt(_ name: String, _ p: AVAudioPlayer) { queue.sync { players[name] = p } }
+    func _drain() { queue.sync {} }
 
     func stop(fade: TimeInterval) {
         queue.async { [self] in

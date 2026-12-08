@@ -77,6 +77,7 @@ struct OpeningStoryView: View {
 
     @State private var cameraRig = PickerCamera()          // the same close-up framing the species picker uses (PhotoCam, process-wide)
     @Environment(\.accessibilityReduceMotion) private var reduceMotionEnv
+    @Environment(\.scenePhase) private var scenePhase
 
     private var motion: Bool { !(reduceMotionEnv || A11ySettings.shared.reduceMotion) }
     private var holdBeat: Int? {
@@ -132,6 +133,7 @@ struct OpeningStoryView: View {
         }
         .task { begin() }
         .onDisappear { teardown() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { AudioHub.shared.resumeOpeningMusic() } }          // back from the background: the story's music plays on
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("opening-story")
     }
