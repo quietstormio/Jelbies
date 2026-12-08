@@ -221,15 +221,41 @@ final class GameMessageTests: XCTestCase {
         XCTAssertEqual(c.current?.text, "Hold the mic to talk", "held until the room is back"); XCTAssertTrue(seen)
     }
 
-    func testHeldRoomLineGoesStaleAndDoesNotCountAsShown() {
+    func testHeldRoomLineDoesNotGoStaleUnderAPageAndShowsWhenTheRoomIsBack() {
         let c = make()
         c.gamePage = "town"
         var seen = false
         c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", onShown: { seen = true }, now: t0)
-        c.tick(now: t0 + GameMessageCenter.staleAfter + 1)
-        XCTAssertTrue(c.queue.isEmpty); XCTAssertNil(c.current)
+        c.tick(now: t0 + 30)          // far longer than the 8 s a queued line normally waits
+        XCTAssertEqual(c.queue.count, 1, "held for the room, not stale"); XCTAssertNil(c.current); XCTAssertFalse(seen)
         c.gamePage = nil
-        XCTAssertNil(c.current); XCTAssertFalse(seen, "a hint that was never on the bar is not seen: it comes back next time in the room")
+        XCTAssertEqual(c.current?.text, "Hold the mic to talk", "shows at once when the room is back"); XCTAssertTrue(seen)
+    }
+
+    func testMicHintCutShortByAPageComesBackWithTheRoom() {
+        let c = make()
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", now: t0)
+        XCTAssertNotNil(c.current)
+        c.gamePage = "town"; XCTAssertNil(c.current); XCTAssertEqual(c.queue.count, 1)
+        c.gamePage = nil; XCTAssertEqual(c.current?.text, "Hold the mic to talk")
+        let d = make(); d.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", now: t0 - 10)
+        d.tick(now: t0)          // it ran its whole time
+        d.gamePage = "town"; d.gamePage = nil; XCTAssertNil(d.current, "a hint that was fully shown is not shown again")
+    }
+
+    func testAPageLineThatWaitsStillGoesStale() {
+        let c = make()
+        c.gamePage = "shop"; c.sheetUp = true
+        c.post("Bought Apple", identifier: "shop-bought-toast", now: t0)
+        c.tick(now: t0 + GameMessageCenter.staleAfter + 1)
+        XCTAssertTrue(c.queue.isEmpty)
+    }
+
+    func testRefusalIsNotDrawnTwiceWhenThePageShowsTheSameWords() {
+        let c = make()
+        c.gamePage = "volley"; c.pageShows["volley-partner"] = "Needs a partner."
+        c.refuse("Needs a partner."); XCTAssertNil(c.current, "the lobby already says it")
+        c.refuse("Alien is asleep."); XCTAssertEqual(c.current?.text, "Alien is asleep.", "a different text is drawn")
     }
 
     func testShownMicHintLeavesWhenAPageOpensAndItsHookAlreadyRan() {
@@ -303,11 +329,11 @@ final class GameMessageTests: XCTestCase {
             for page in ["town", "shop", "race", "show", "volley", "profile", "friends", "settings", "album", "menu"] {
                 let o = GameMessageLayout.pageAnchor(page: page, size: size, safe: safe)
                 for h in [44, 60, 110, 170] as [CGFloat] {          // one line ... a caption and a long line
-                    let frame = CGRect(x: o.x, y: o.y - h, width: GameMessageLayout.pageWidth(size), height: h)
+                    let frame = CGRect(x: o.x, y: o.y - h, width: GameMessageLayout.pageWidth(size, safeLeft: left), height: h)
                     let header = CGRect(x: 0, y: d.top + 8, width: d.w, height: 44)
                     XCTAssertFalse(frame.intersects(header), "\(page) \(d.w)x\(d.h) h\(h): line \(frame) meets the header \(header)")
                     XCTAssertLessThanOrEqual(frame.maxY, d.h - d.bottom, "\(page) \(d.w)x\(d.h): line sits over the home indicator")
-                    XCTAssertGreaterThanOrEqual(frame.minX, 0); XCTAssertLessThanOrEqual(frame.maxX, d.w)
+                    XCTAssertGreaterThanOrEqual(frame.minX, 16 + left - 0.5); XCTAssertLessThanOrEqual(frame.maxX, d.w)
                     // the page's pinned bar stands below the tip card's own place (TipPlace.of lift): the line is no lower than that card's bottom
                     let lift = TipPlace.of(page).offset
                     if lift > 0, d.w < d.h { XCTAssertLessThanOrEqual(frame.maxY, d.h - lift + 0.5, "\(page): line is over the bottom bar") }

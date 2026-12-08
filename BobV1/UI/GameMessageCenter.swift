@@ -43,10 +43,12 @@ enum GameMessageLayout {
 
     /// Where a line stands while a page is in front: the page's free bottom band, the same place its first-visit tip card uses (TipPlacement, Start/TipCards.swift): clear of the home indicator and of the page's pinned bottom bar.
     /// Returns the line's left x and its BOTTOM edge y (window points). Pure, so tests can run it for every size.
+    /// The left edge is the page's own side margin (16 pt from the safe edge, the same left edge as the Shop's cards); the bottom is the tip card's.
     static func pageAnchor(page: String, size: CGSize, safe: UIEdgeInsets) -> CGPoint {
-        TipPlacement.origin(TipPlace.of(page), size: size, safe: safe, heads: [], h: 0) ?? CGPoint(x: margin, y: size.height - safe.bottom - 12)
+        let y = TipPlacement.origin(TipPlace.of(page), size: size, safe: safe, heads: [], h: 0)?.y ?? size.height - safe.bottom - 12
+        return CGPoint(x: left(safeLeft: safe.left), y: y)
     }
-    static func pageWidth(_ size: CGSize) -> CGFloat { TipPlacement.width(size) }
+    static func pageWidth(_ size: CGSize, safeLeft: CGFloat = 0) -> CGFloat { width(size, safeLeft: safeLeft) }
 }
 
 @MainActor
@@ -72,7 +74,7 @@ final class GameMessageCenter {
         let scope: Scope
         let identifier: String
         let announce: Bool
-        let posted: Date
+        var posted: Date
         /// The screen it belongs to: the page in front when it was said (nil = the room / a scene; a room-only line is always nil, even when it was said under a page).
         var page: String? = nil
         /// A hint that stays until the player acts (VoiceOver / "Longer hints"): up to `stickyMax`, or until `dismiss(identifier:)`.
@@ -105,6 +107,8 @@ final class GameMessageCenter {
     var gamePage: String? { didSet { if oldValue != gamePage { recomputePage() } } }
     /// The menu / the Jelly Spring / the opening replace the game (ContentView).
     var menuUp = false { didSet { if oldValue != menuUp { recomputePage() } } }
+    /// Texts the page in front already shows in its own reserved place (a lobby's "why" line): a refusal with the same text is not drawn a second time. Keyed by the line's identifier.
+    @ObservationIgnored var pageShows: [String: String] = [:]
     /// The Shop's item sheet is up.
     var sheetUp = false { didSet { if oldValue != sheetUp { tick(now: clock()) } } }
     /// What is in front now: nil = the room or a scene (the bar is where it always was), else a page (the bar stands in its bottom band).
@@ -116,9 +120,14 @@ final class GameMessageCenter {
         page = new
         // a line said on another screen goes: shown lines of the old screen, queued lines that are not held for the room (a refusal always stays: it must be seen)
         func goes(_ m: Message) -> Bool { m.page != new && !(m.priority == .important && !Self.roomOnly.contains(m.identifier)) }
-        if let c = current, goes(c) { current = nil }
+        if let c = current, goes(c) {
+            current = nil
+            // the one-time mic hint that was on the bar for less than its time when a page opened (the hint's "seen" flag is already set, and its task never posts again): it goes back to waiting for the room
+            if c.identifier == "voice-tip", new != nil, let s = c.shownAt, now.timeIntervalSince(s) < c.duration { var r = c; r.shownAt = nil; queue.insert(r, at: 0) }
+        }
         if let c = caption, goes(c) { caption = nil }
         queue.removeAll { goes($0) && !Self.roomOnly.contains($0.identifier) }
+        for i in queue.indices where Self.roomOnly.contains(queue[i].identifier) { queue[i].posted = now }          // (a held room line starts its wait again when the screen changes: back in the room it shows, then the normal timing applies)
         pruneHooks()
         layoutTick &+= 1
         tick(now: now)
@@ -188,7 +197,7 @@ final class GameMessageCenter {
     func tick(now: Date = Date()) {
         if let c = current, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { current = nil }
         if let c = caption, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { caption = nil }
-        queue.removeAll { now.timeIntervalSince($0.posted) > Self.staleAfter }
+        queue.removeAll { now.timeIntervalSince($0.posted) > Self.staleAfter && !(page != nil && Self.roomOnly.contains($0.identifier)) }          // (a room-only line held under a page waits for the room: it does not go stale there)
         if current == nil, !tipShowing(), let i = queue.firstIndex(where: { canShow($0) }) { show(queue.remove(at: i), now: now) }
         pruneHooks()
         if current != nil || caption != nil || !queue.isEmpty { arm(now: now) }
@@ -198,6 +207,7 @@ final class GameMessageCenter {
     /// An empty reason still says something kind (`fallback`).
     static let fallback = "Not right now. Try again in a moment."
     func refuse(_ why: String?, now: Date = Date()) {
+        if let t = why, !t.isEmpty, pageShows.values.contains(t) { stuckSerial &+= 1; return }          // the page already says it in its own reserved line: the player sees it, no second copy on the bar
         post((why?.isEmpty == false ? why! : Self.fallback), priority: .important, identifier: "refusal", now: now)
     }
 
@@ -268,7 +278,7 @@ struct GameMessageBar: View {
                                 .transition(Self.reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 10)))
                         }
                     }
-                    .frame(maxWidth: GameMessageLayout.pageWidth(geo.size), alignment: .leading)
+                    .frame(maxWidth: GameMessageLayout.pageWidth(geo.size, safeLeft: safe.left), alignment: .leading)
                     .padding(.leading, o.x)
                     .padding(.bottom, max(0, geo.size.height - o.y))
                 }

@@ -136,7 +136,7 @@ struct ShopScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {          // while the first-time Shop tip is up, the grid ends above it: the card never covers a card to buy
             Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : 0)
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
-                .overlay(alignment: .bottom) { if shopLineUp { SK.cream.frame(height: dts.isAccessibilitySize ? 200 : 96).ignoresSafeArea(edges: .bottom) } }          // a line the Shop says stands in the bottom band: a cream strip under it, so no card shows beneath the line
+                .overlay(alignment: .bottom) { if shopLineUp { ShopLineBand(solid: dts.isAccessibilitySize ? 190 : 92) } }          // a line the Shop says stands in a bottom band: the cards scroll behind a cream that fades in, so no card edge is cut hard and none shows under the line
         }
         .background(SK.cream.ignoresSafeArea())
         .accessibilityHidden(premiumOpen)
@@ -630,5 +630,19 @@ struct ItemPicture: View {
         } else {
             ItemArt(item: item, size: size)
         }
+    }
+}
+
+/// The Shop's bottom band while it has a line up: clear to the page's cream over 24 pt, then solid down to the screen's bottom edge. Takes no touch of its own beyond hiding what it covers.
+private struct ShopLineBand: View {
+    var solid: CGFloat
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [SK.cream.opacity(0), SK.cream], startPoint: .top, endPoint: .bottom).frame(height: 24)
+            SK.cream.frame(height: solid)
+        }
+        .frame(height: solid + 24, alignment: .bottom)
+        .background(alignment: .bottom) { SK.cream.frame(height: 80).offset(y: 80).ignoresSafeArea(edges: .bottom) }          // (through the home-indicator area)
+        .transition(.opacity)
     }
 }
