@@ -315,8 +315,9 @@ struct AdoptionCenter: View {
     /// Design-space size that is 44 pt on screen at canvas scale `u` (so small controls keep a 44 pt touch target).
     private func hitMin(_ u: CGFloat) -> CGFloat { max(44, 44 / max(u, 0.1)) }
 
-    /// Largest canvas scale on an iPad-sized window (shorter side over 600 pt); unlimited on a phone.
-    private static func padCap(_ size: CGSize) -> CGFloat { min(size.width, size.height) > 600 ? 1.3 : .greatestFiniteMagnitude }
+    /// No fixed cap any more (it was 1.3 on an iPad-sized window and left a small Jelmiko in wide empty margins): the scale is whatever the measured window allows,
+    /// and the 3D stage stays sharp because `stageBlock` draws it at the bigger size (see there), not as a stretched small picture.
+    private static func padCap(_ size: CGSize) -> CGFloat { .greatestFiniteMagnitude }
 
     /// iPad: the coin pill's distance from the top edge (the window ignores the safe area, and the iPad status bar is ~24 pt).
     private static let padPillTop: CGFloat = 40
@@ -895,6 +896,7 @@ struct AdoptionCenter: View {
     private func stageBlock(_ u: CGFloat, chips: Bool = true) -> some View {
         let row = step == .pick
         let proj = rowProjection
+        let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
         return ZStack(alignment: .topLeading) {
             if row {
                 rowBackdrop(proj)
@@ -923,7 +925,7 @@ struct AdoptionCenter: View {
             }
             .animation(.easeInOut(duration: 0.3), value: showPlaceholder)
             ShowcaseStage(roster: stageRoster, focusFirst: true, fullScreen: false, cutout: true, onReady: { [gen = pageGen] m in stageReady(m, gen: gen) }, silent: row, plantedWave: Self.springPlantedWave, holdGreeting: PickerWarm.shared.holding)
-                .id(stageID).frame(width: 420, height: 420)
+                .id(stageID).frame(width: 420 * sharp, height: 420 * sharp).scaleEffect(1 / sharp, anchor: .topLeading).frame(width: 420, height: 420, alignment: .topLeading)
                 .offset(x: 10, y: 46)
                 .opacity(ready ? slideO : 0).offset(x: slideX)
                 .animation(.easeInOut(duration: 0.3), value: ready)
