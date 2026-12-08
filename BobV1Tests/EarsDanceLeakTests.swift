@@ -203,4 +203,42 @@ final class EarsDanceLeakTests: XCTestCase {
         XCTAssertEqual(before.1.launchApex, after.1.launchApex); XCTAssertEqual(Double(before.1.ticks), Double(after.1.ticks), accuracy: 1)
         XCTAssertEqual(before.2.apex, after.2.apex, accuracy: 0.02); XCTAssertEqual(Double(before.2.ticks), Double(after.2.ticks), accuracy: 4)
     }
+
+    /// dance-lineup-r1: every exit while the dancers are on their way into the formation puts everything back and leaves no walk request behind.
+    func testEveryExitMidWalkToTheFormationLeavesNothingBehind() {
+        let exits: [(String, (Room) -> Void)] = [
+            ("music stops", { $0.handle(.musicStopped); self.run($0, EarsDance.tail + 1) }),
+            ("meal lock", { $0.reactor.locks.meal = true; self.run($0, 0.5) }),
+            ("close-up", { $0.reactor.locks.focus = true; self.run($0, 0.5) }),
+            ("reset", { $0.reactor.reset($0.jellies); self.run($0, 0.5) }),
+        ]
+        for (name, apply) in exits {
+            let room = Room(count: 3); Self.keep.append(room)
+            for (i, q) in room.rigs.enumerated() {
+                q.brain.wanderRect = (SIMD2(-3.2, -1), SIMD2(3.2, 4)); q.brain.wanderRectWide = q.brain.wanderRect; q.brain.homeRoom = true
+                q.brain.resolve = { p, _ in p }
+                let st = SIMD2<Float>((Float(i) - 1) * 1.4, 0.3 + Float(i % 2) * 0.5)
+                q.brain.px = st.x; q.brain.pz = st.y; q.sim.teleport(toXZ: st); q.brain.currentPose(q.sim); q.run(0.3)
+            }
+            room.reactor.lineUpSpots = { n, _, _ in EarsLineUpTests.floorSpots(n) }
+            let anchor = room.now + 0.2
+            room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: anchor, strength: 3)))
+            var walking = false
+            for n in 0..<(60 * 20) where !walking {
+                room.run(1.0 / 60 + 1e-6)
+                if n % 30 == 29 { room.handle(.musicBeat(EarBeat(bpm: bpm, anchor: anchor, strength: 3))) }
+                walking = room.rigs.contains { if case .walk = $0.brain.script { return true } else { return false } } && !room.reactor.placing.isEmpty
+            }
+            XCTAssertTrue(walking, "\(name): reached the walk")
+            apply(room)
+            run(room, 6)
+            XCTAssertFalse(room.reactor.isDancing, "\(name): over")
+            XCTAssertTrue(room.reactor.placing.isEmpty, "\(name): no placing left")
+            for (k, q) in room.rigs.enumerated() {
+                assertDefaults(q.brain, "\(name) rig \(k)")
+                if case .goTo? = q.brain.pending { XCTFail("\(name) rig \(k): a walk request is left") }
+                XCTAssertNil(q.brain.danceDrive, "\(name) rig \(k): stepping over")
+            }
+        }
+    }
 }
