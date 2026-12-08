@@ -14,7 +14,8 @@ final class HeldControlUITests: XCTestCase {
     private var out: String { ProcessInfo.processInfo.environment["J5_OUT"] ?? "/tmp/j5_out" }
     private var app = XCUIApplication()
 
-    override func setUp() {
+    override func setUpWithError() throws {
+        guard let o = ProcessInfo.processInfo.environment["J5_OUT"], !o.isEmpty else { throw XCTSkip("J5_OUT not set: a measuring test, not a regression test") }
         continueAfterFailure = true
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
     }
@@ -40,6 +41,10 @@ final class HeldControlUITests: XCTestCase {
     }
     private let homeArgs = ["-NewGame", "bob,moss,lavender", "-NewGameCoins", "5000", "-Mute", "1", "-MainMenu", "0", "-Intro", "0", "-ClockHour", "12", "-BlobNoWander", "1"]
 
+    /// Cases A to E need the outside helper that makes the app inactive (J5_FIRE_AT, epoch seconds).
+    private func requireFire() throws {
+        guard ProcessInfo.processInfo.environment["J5_FIRE_AT"] != nil else { throw XCTSkip("J5_FIRE_AT not set") }
+    }
     private func mic() -> XCUIElement { el("voice-mic") }
     private func micValue() -> String { (mic().value as? String) ?? "?" }
     /// "Got it" style tips that can cover the HUD.
@@ -114,7 +119,8 @@ final class HeldControlUITests: XCTestCase {
 
     // MARK: A. first press of a new player (a freshly erased simulator)
 
-    func testA_FirstMicPress() {
+    func testA_FirstMicPress() throws {
+        try requireFire()
         launch(homeArgs + ["-VoiceLog", "1"])
         waitForMic()
         step("A start mic value '\(micValue())' label '\(mic().label)'")
@@ -148,7 +154,8 @@ final class HeldControlUITests: XCTestCase {
 
     // MARK: B. mic held while the app stops being active (permissions already granted by case A)
 
-    func testB_MicHeldWhileInactive() {
+    func testB_MicHeldWhileInactive() throws {
+        try requireFire()
         launch(homeArgs + ["-VoiceLog", "1", "-VoiceFakeMic", "1", "-VoiceFakeText", "sit"])      // (a fake input: the simulator cannot run real speech)
         waitForMic()
         step("B start mic value '\(micValue())' label '\(mic().label)'")
@@ -179,7 +186,8 @@ final class HeldControlUITests: XCTestCase {
         for l in ["Got it", "Okay", "OK", "Skip"] where app.buttons[l].exists && app.buttons[l].isHittable { app.buttons[l].tap(); sleep(1) }
     }
 
-    func testC_VolleyStickHeldWhileInactive() {
+    func testC_VolleyStickHeldWhileInactive() throws {
+        try requireFire()
         startVolley()
         shot("C_0_before")
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.62))
@@ -194,7 +202,8 @@ final class HeldControlUITests: XCTestCase {
         step("C done (look at C_1 / C_2: is the white stick ring still drawn with no finger down?)")
     }
 
-    func testE_VolleyHitHeldWhileInactive() {
+    func testE_VolleyHitHeldWhileInactive() throws {
+        try requireFire()
         startVolley()
         let hit = el("volley-jump")
         step("E hit button frame \(hit.frame)")
@@ -225,7 +234,8 @@ final class HeldControlUITests: XCTestCase {
     private let raceArgs = ["-SetRoster", "pip,pearl", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "1024", "-NeedsHappy", "1", "-Mute", "1",
                             "-RaceStart", "1", "-RaceStartDelay", "3", "-RaceSeed", "7", "-RaceControl", "taps"]
 
-    func testD_RaceFootHeldWhileInactive() {
+    func testD_RaceFootHeldWhileInactive() throws {
+        try requireFire()
         launch(raceArgs)
         waitForRaceGo()
         let b = el("race-left")
@@ -241,7 +251,8 @@ final class HeldControlUITests: XCTestCase {
         step("D 2 s later colour \(avg(el("race-left").screenshot()))")
     }
 
-    func testD2_ShowFootHeldWhileInactive() {
+    func testD2_ShowFootHeldWhileInactive() throws {
+        try requireFire()
         launch(["-SetRoster", "bob", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobNoWander", "1", "-ClockHour", "12", "-Mute", "1", "-WearList", "none", "-ShowStart", "1", "-RaceStartDelay", "3", "-ShowSeed", "7"])
         let left = el("show-left")
         let t0 = Date()
