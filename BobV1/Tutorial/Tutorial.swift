@@ -83,8 +83,8 @@ final class Tutorial {
         TutorialStep(id: "cuddle.rub", chapter: 1, kind: .card, title: "Rub {name}'s head.", text: "Cuddles make them happy.", place: .low, wait: .hearts),
         TutorialStep(id: "cuddle.release", chapter: 1, kind: .spot, title: "Tap Let {name} go.", text: "Do it when you're done.", target: "release", wait: .focusClosed),
         // 2 Care menu
-        TutorialStep(id: "care.heart", chapter: 2, kind: .spot, title: "Tap the heart.", text: "It opens care for {name}.", target: "care", wait: .menuOpen),
-        TutorialStep(id: "care.menu", chapter: 2, kind: .spot, title: "Care, dress-up and more are in here.", text: "Tap the heart to close.", target: "care", pinned: true, wait: .menuClosed),
+        TutorialStep(id: "care.heart", chapter: 2, kind: .spot, title: "Tap the heart.", text: "It opens {name}'s care menu.", target: "care", wait: .menuOpen),
+        TutorialStep(id: "care.menu", chapter: 2, kind: .spot, title: "Care, dress-up and more are in here.", text: "Tap the heart to close it.", target: "care", pinned: true, wait: .menuClosed),
         // 3 Go out
         TutorialStep(id: "out.go", chapter: 3, kind: .spot, title: "Tap Go out.", text: "Visit the town.", target: "goout", beside: true, wait: .townOpen),
         TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got it", place: .top, wait: .button),
@@ -95,7 +95,7 @@ final class Tutorial {
 
     /// The first-hungry reminder: heart, Feed, then the food (or, with an empty bag, the way to the Shop).
     static let hungrySteps: [TutorialStep] = [
-        TutorialStep(id: "hungry.heart", chapter: 1, kind: .spot, title: "{name} is hungry!", text: "Tap the heart to feed.", target: "care", wait: .menuOpen),
+        TutorialStep(id: "hungry.heart", chapter: 1, kind: .spot, title: "{name} is hungry!", text: "Tap the heart to feed them.", target: "care", wait: .menuOpen),
         TutorialStep(id: "hungry.feed", chapter: 1, kind: .spot, title: "Tap Feed.", target: "feed", wait: .anyTarget(["food", "feed-empty"]), missing: .back("hungry.heart")),
     ]
     static let hungryFood = TutorialStep(id: "hungry.food", chapter: 1, kind: .spot, title: "Tap a food.", text: "It goes on the tray.", target: "food", shape: .rounded(16), wait: .trayOut, missing: .advance)

@@ -63,14 +63,14 @@ final class TipBook {
         TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy. Flick a ball and they bump it back, or hold the bubble wand and they chase the bubbles."),
         TipCard(id: "shop", symbol: "bag.fill", title: "The Shop", body: "Spend JellyCoins on food, clothes and tricks. It all goes to your Bag."),
         TipCard(id: "town", symbol: "door.left.hand.open", title: "Where to?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
-        TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three live at home."),
+        TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three can live at home."),
         TipCard(id: "park", symbol: "tree.fill", title: "The Park", body: "Tap a visitor to see their card. The more they play together, the closer friends they become."),
-        TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball. Every trophy is kept here."),
+        TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball matches. Every trophy is kept here."),
         TipCard(id: "race", symbol: "flag.checkered", title: "Jelly Race", body: RaceHelp.tip),
         TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "Match today's theme with clothes from the Shop, then dance and do a trick."),
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Tap as the ring closes to hit the ball. Tap ? to learn more."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
-        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows each one."),
+        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
         TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
