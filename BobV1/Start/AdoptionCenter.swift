@@ -319,6 +319,9 @@ struct AdoptionCenter: View {
     /// and the 3D stage stays sharp because `stageBlock` draws it at the bigger size (see there), not as a stretched small picture.
     private static func padCap(_ size: CGSize) -> CGFloat { .greatestFiniteMagnitude }
 
+    /// iPad windows (short side over 600): the outer margin the design rules ask for, M = min(40, max(24, 3 % of the width)); the scale is computed from the window minus it. Phones and small windows: 0 (unchanged).
+    private static func padMargin(_ size: CGSize) -> CGFloat { HUDLayout.isPad && min(size.width, size.height) > 600 ? min(40, max(24, size.width * 0.03)) : 0 }
+
     /// iPad: the coin pill's distance from the top edge (the window ignores the safe area, and the iPad status bar is ~24 pt).
     private static let padPillTop: CGFloat = 40
 
@@ -339,10 +342,10 @@ struct AdoptionCenter: View {
     private func coverClose(_ size: CGSize, landscape: Bool, insets: EdgeInsets) -> (center: CGPoint, u: CGFloat) {
         if bigText { return (CGPoint(x: 16 + 22 + max(0, (size.width - 592) / 2), y: max(insets.top, 20) + 6 + 22), 1) }
         if landscape {
-            let us = min(size.width / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
+            let us = min((size.width - 2 * Self.padMargin(size)) / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
             return (CGPoint(x: 6 + 42 * s, y: 88 * s), s)
         }
-        let u = min(size.width / 440, size.height / 956, Self.padCap(size))
+        let u = min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         return (CGPoint(x: (size.width - 440 * u) / 2 + 42 * u, y: 88 * u), u)
     }
 
@@ -372,7 +375,7 @@ struct AdoptionCenter: View {
         // Naming with the keyboard up: the canvas keeps its width scale, drops the header, shrinks the Jelbie and stacks the name card and
         // the button right under it, so both sit above the keyboard.
         let compact = naming && kbUp
-        let u = compact ? min(size.width / 440, 1.2) : min(size.width / 440, size.height / 956, Self.padCap(size))
+        let u = compact ? min(size.width / 440, 1.2) : min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         let h = size.height / u                                   // visible design height
         let su = min(0.7, max(0, h - 352) / 470)
         let showStage = !compact || su >= 0.25
@@ -409,14 +412,15 @@ struct AdoptionCenter: View {
 
     private func landscapeLayout(_ size: CGSize) -> some View {
         let half = size.width / 2
+        let mh = (size.width - 2 * Self.padMargin(size)) / 2          // half of the window inside its margins (= half on a phone)
         let cap = Self.padCap(size)          // iPad-sized windows only; iPhone unchanged
-        let us = min(half / 440, (size.height - 8) / 470, cap)
+        let us = min(mh / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
         let landH = Self.headerHeight(more: mode == .more, rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn)
-        let ur = min((half - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
+        let ur = min((mh - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
-        let uc = min((half - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
+        let uc = min((mh - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
         return HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 stageBlock(us).frame(width: 440, height: 470, alignment: .topLeading)
