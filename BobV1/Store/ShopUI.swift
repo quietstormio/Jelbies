@@ -134,9 +134,9 @@ struct ShopScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {          // while the first-time Shop tip is up, the grid ends above it: the card never covers a card to buy
-            Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : (shopLineUp ? (dts.isAccessibilitySize ? 220 : 120) : 0))          // (a line the Shop says stands in the same band: the grid ends above it too)
+            Color.clear.frame(height: TipBook.shared.current == "shop" ? (dts.isAccessibilitySize ? 250 : 165) : 0)
                 .animation(.easeInOut(duration: 0.2), value: TipBook.shared.current)
-                .animation(.easeInOut(duration: 0.2), value: shopLineUp)
+                .overlay(alignment: .bottom) { if shopLineUp { SK.cream.frame(height: dts.isAccessibilitySize ? 200 : 96).ignoresSafeArea(edges: .bottom) } }          // a line the Shop says stands in the bottom band: a cream strip under it, so no card shows beneath the line
         }
         .background(SK.cream.ignoresSafeArea())
         .accessibilityHidden(premiumOpen)
