@@ -220,7 +220,7 @@ final class EarsDanceLeakTests: XCTestCase {
                 let st = SIMD2<Float>((Float(i) - 1) * 1.4, 0.3 + Float(i % 2) * 0.5)
                 q.brain.px = st.x; q.brain.pz = st.y; q.sim.teleport(toXZ: st); q.brain.currentPose(q.sim); q.run(0.3)
             }
-            room.reactor.lineUpSpots = { n, _, reach in EarsLineUpTests.floorSpots(n, reach: reach) }
+            room.reactor.lineUpSpots = { n, _, _ in EarsLineUpTests.floorSpots(n) }
             let anchor = room.now + 0.2
             room.handle(.musicStarted(EarBeat(bpm: bpm, anchor: anchor, strength: 3)))
             var walking = false

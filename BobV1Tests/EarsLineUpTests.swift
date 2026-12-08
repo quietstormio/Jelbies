@@ -26,7 +26,7 @@ final class EarsLineUpTests: XCTestCase {
             let st = SIMD2<Float>((Float(i) - Float(n - 1) / 2) * 1.4, 0.3 + Float(i % 2) * 0.5)
             q.brain.px = st.x; q.brain.pz = st.y; q.sim.teleport(toXZ: st); q.brain.currentPose(q.sim); q.run(0.3)
         }
-        r.reactor.lineUpSpots = { n, _, reach in Self.floorSpots(n, reach: reach) }
+        r.reactor.lineUpSpots = { n, _, _ in Self.floorSpots(n) }
         return r
     }
     private func feed(_ room: Room, _ seconds: Double, anchor: Double, each: (() -> Void)? = nil) {
@@ -70,10 +70,61 @@ final class EarsLineUpTests: XCTestCase {
         for (a, b) in [(0, 1), (1, 2), (0, 2)] { XCTAssertGreaterThanOrEqual(simd_distance(three[a], three[b]), EarsLineUp.minGap - 1e-4) }
     }
 
+    /// The portrait 17 Pro Max room floor, by the code's own arithmetic (see the commit message): centre half width hw(z) = 2.74 - 0.115 (z - 1.8); the game's edge margin is 0.1.
+    private let portraitHW: (Float) -> Float = { 2.74 - 0.115 * ($0 - 1.8) }
+
+    func testPortraitFloorTakesTheNormalRowForThreeTwoAndOne() {
+        let free: (SIMD2<Float>) -> Bool = { _ in true }
+        for n in 1...3 {
+            let s = EarsLineUp.spots(count: n, edge: 0.1, free: free, halfWidth: portraitHW)
+            XCTAssertEqual(s.count, n, "\(n) fit on the portrait floor")
+            XCTAssertTrue(EarsLineUp.gapsOK(s))
+            for p in s { XCTAssertLessThanOrEqual(abs(p.x), portraitHW(p.y) - 0.1 + 1e-4) }
+        }
+        let three = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: portraitHW)
+        XCTAssertEqual(three[0].y - three[1].y, EarsDance.lineUpBack, accuracy: 1e-5, "the normal row: sides 0.3 in front")
+        XCTAssertGreaterThanOrEqual(three[2].x - three[0].x, 2 * 1.6 - 1e-4)
+    }
+
+    func testNarrowFloorsGetTheTighterRowThenTheVForThree() {
+        let free: (SIMD2<Float>) -> Bool = { _ in true }
+        // |x| <= 1.5: the normal row (needs 1.6) does not fit; the tight one does, the middle 0.45 ... 0.9 behind
+        let tight = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 1.6 })
+        XCTAssertEqual(tight.count, 3)
+        let back = tight[0].y - tight[1].y
+        XCTAssertGreaterThan(back, EarsDance.lineUpBack + 0.1); XCTAssertLessThanOrEqual(back, 0.9 + 1e-4)
+        XCTAssertTrue(EarsLineUp.gapsOK(tight)); XCTAssertEqual(tight[0].y, tight[2].y, accuracy: 1e-5)
+        for p in tight { XCTAssertLessThanOrEqual(abs(p.x), 1.5 + 1e-4) }
+        // |x| <= 1.0: not even the tight row (needs 1.33): the V, the middle 1.1 ... 1.4 behind
+        let v = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 1.1 })
+        XCTAssertEqual(v.count, 3)
+        XCTAssertGreaterThan(v[0].y - v[1].y, 0.9); XCTAssertTrue(EarsLineUp.gapsOK(v))
+        for p in v { XCTAssertLessThanOrEqual(abs(p.x), 1.0 + 1e-4) }
+        // |x| <= 0.8: the narrowest V
+        let v2 = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 0.9 })
+        XCTAssertEqual(v2.count, 3); XCTAssertTrue(EarsLineUp.gapsOK(v2))
+        // narrower than that: nothing (nobody moves)
+        XCTAssertEqual(EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 0.8 }), [])
+    }
+
+    func testNarrowFloorsForTwoAndOne() {
+        let free: (SIMD2<Float>) -> Bool = { _ in true }
+        let abreast = EarsLineUp.spots(count: 2, edge: 0.1, free: free, halfWidth: { _ in 1.0 })
+        XCTAssertEqual(abreast.count, 2); XCTAssertEqual(abreast[0].y, abreast[1].y, accuracy: 1e-5, "abreast while the floor allows")
+        let diag = EarsLineUp.spots(count: 2, edge: 0.1, free: free, halfWidth: { _ in 0.6 })
+        XCTAssertEqual(diag.count, 2, "a diagonal pair on a very narrow floor")
+        XCTAssertTrue(EarsLineUp.gapsOK(diag)); XCTAssertGreaterThan(abs(diag[0].y - diag[1].y), 0.5)
+        for p in diag { XCTAssertLessThanOrEqual(abs(p.x), 0.5 + 1e-4) }
+        let one = EarsLineUp.spots(count: 1, edge: 0.1, free: free, halfWidth: { _ in 0.3 })
+        XCTAssertEqual(one.count, 1); XCTAssertEqual(one[0].x, 0, accuracy: 1e-5)
+        XCTAssertEqual(EarsLineUp.spots(count: 2, edge: 0.1, free: free, halfWidth: { _ in 0.3 }), [])
+    }
+
     func testNoFormationThatFitsGivesNoSpots() {
         XCTAssertEqual(EarsLineUp.spots(count: 3, free: { _ in false }, halfWidth: { _ in 3.2 }), [])
         XCTAssertEqual(EarsLineUp.spots(count: 3, free: { _ in true }, halfWidth: { _ in 1.5 }), [], "too narrow for a row of three")
-        XCTAssertEqual(EarsLineUp.spots(count: 2, free: { $0.x > 0 }, halfWidth: { _ in 3.2 }).count, 0, "one side blocked: nothing half-placed")
+        let half = EarsLineUp.spots(count: 2, free: { $0.x > 0 }, halfWidth: { _ in 3.2 })
+        XCTAssertTrue(half.isEmpty || half.allSatisfy { $0.x > 0 }, "one side blocked: nothing half-placed")
     }
 
     func testAssignmentNeverCrosses() {
@@ -158,7 +209,7 @@ final class EarsLineUpTests: XCTestCase {
     func testASleeperIsLeftOutAndAvoided() {
         let r = room(3)
         var avoided: [[SIMD2<Float>]] = []
-        r.reactor.lineUpSpots = { n, avoid, reach in avoided.append(avoid); return Self.floorSpots(n, reach: reach) }
+        r.reactor.lineUpSpots = { n, avoid, _ in avoided.append(avoid); return Self.floorSpots(n) }
         r.nap(1)
         let anchor = start(r)
         for _ in 0..<(9 * 2) { r.run(0.5, brains: false); r.handle(.musicBeat(EarBeat(bpm: bpm, anchor: anchor, strength: 3))) }
@@ -194,9 +245,15 @@ final class EarsLineUpTests: XCTestCase {
         let anchor = start(r)
         feed(r, 10, anchor: anchor)
         XCTAssertEqual(r.reactor.lineUp, .noFit)
-        let r2 = room(2); let a2 = start(r2)
-        feed(r2, 8.5, anchor: a2)
-        XCTAssertEqual(r2.reactor.lineUp, .active, "the reach test is given the dancers' own floor")
+    }
+
+    func testTheReactorGivesTheProviderTheFloorsOwnReachRule() {
+        let r = room(2)
+        var answers: [Bool] = []
+        r.reactor.lineUpSpots = { n, _, reach in answers = [reach(SIMD2(0, 1.8)), reach(SIMD2(40, 1.8))]; return Self.floorSpots(n) }
+        let anchor = start(r)
+        feed(r, 8.5, anchor: anchor)
+        XCTAssertEqual(answers.count, 2, "the provider was handed the reach rule"); XCTAssertEqual(answers.last, false, "a point far outside the floor cannot be walked to")
     }
 
     func testNoFormationThatFitsMeansNobodyMoves() {

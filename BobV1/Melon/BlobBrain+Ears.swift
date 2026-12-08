@@ -102,25 +102,50 @@ nonisolated enum EarsLineUp {
     /// A spot is at least this far from a body that will not move (a sleeper, a diner on his way).
     static let clearOfOthers: Float = 1.2
 
-    /// `n` spots (left to right; for three the middle one is second), empty when nothing fits (nobody moves).
-    static func spots(count n: Int, back: Float = EarsDance.lineUpBack, free: (SIMD2<Float>) -> Bool, halfWidth: (Float) -> Float) -> [SIMD2<Float>] {
+    /// The shapes tried, in stages (each stage widest first): the normal one, then, for a narrow floor, a tighter one with the middle dancer deeper, then a shallow V / a diagonal. Offsets from the
+    /// formation's anchor (x, z; + z = toward the camera), left to right; every pair of them is at least `minGap` apart centre to centre (checked again in `spots`).
+    /// Three: row x = -s, 0, +s with the middle `back` behind: centre-to-side distance sqrt(s^2 + back^2) >= 1.6 and side-to-side 2 s >= 1.6.
+    ///   normal  s 2.0 ... 1.6, back 0.3 (the owner's picture: the two at the sides slightly in front);
+    ///   tight   (s, back) = (1.55, 0.45) (1.5, 0.6) (1.45, 0.7) (1.4, 0.8) (1.33, 0.9): the middle up to 0.9 behind;
+    ///   V       (1.2, 1.1) (1.0, 1.3) (0.8, 1.4): a shallow V, the sides abreast 2 s apart.
+    /// Two: abreast 2.0 ... 1.6 apart; else a diagonal (dx, dz) = (1.2, 1.1) (1.0, 1.26) (0.8, 1.4), the left one in front. One: the anchor.
+    static func shapeStages(count n: Int, back: Float) -> [[[SIMD2<Float>]]] {
+        typealias V = SIMD2<Float>
+        func row(_ s: Float, _ b: Float) -> [V] { [V(-s, 0), V(0, -b), V(s, 0)] }
+        func diag(_ dx: Float, _ dz: Float) -> [V] { [V(-dx / 2, dz / 2), V(dx / 2, -dz / 2)] }
+        let tight: [(Float, Float)] = [(1.55, 0.45), (1.5, 0.6), (1.45, 0.7), (1.4, 0.8), (1.33, 0.9)]
+        let vee: [(Float, Float)] = [(1.2, 1.1), (1.0, 1.3), (0.8, 1.4)]
+        switch n {
+        case 1: return [[[V(0, 0)]]]
+        case 2: return [spacings.map { (sp: Float) -> [V] in [V(-sp / 2, 0), V(sp / 2, 0)] }, [(1.2, 1.1), (1.0, 1.26), (0.8, 1.4)].map { (d: (Float, Float)) -> [V] in diag(d.0, d.1) }]
+        case 3: return [spacings.map { (sp: Float) -> [V] in row(sp, back) }, tight.map { row($0.0, $0.1) }, vee.map { row($0.0, $0.1) }]
+        default: return []
+        }
+    }
+    static func gapsOK(_ ps: [SIMD2<Float>]) -> Bool {
+        for a in 0..<ps.count { for b in (a + 1)..<max(ps.count, a + 1) where simd_distance(ps[a], ps[b]) < minGap - 1e-4 { return false } }
+        return true
+    }
+
+    /// `n` spots (left to right; for three the middle one is second), empty when nothing fits (nobody moves). `edge`: how far inside `halfWidth(z)` a centre must stay (0.85 on the old fixed floor;
+    /// the roam floor's own half width is already a centre limit, so the game passes 0.1).
+    static func spots(count n: Int, back: Float = EarsDance.lineUpBack, edge: Float = 0.85, free: (SIMD2<Float>) -> Bool, halfWidth: (Float) -> Float) -> [SIMD2<Float>] {
         guard n >= 1, n <= 3 else { return [] }
-        func fit(_ sp: Float, _ z: Float) -> [SIMD2<Float>]? {
+        func fit(_ shape: [SIMD2<Float>], _ z: Float) -> [SIMD2<Float>]? {
+            guard gapsOK(shape) else { return nil }
             for cx in slides {
-                let ps: [SIMD2<Float>]
-                switch n {
-                case 1: ps = [SIMD2(cx, z)]
-                case 2: ps = [SIMD2(cx - sp / 2, z), SIMD2(cx + sp / 2, z)]
-                default: ps = [SIMD2(cx - sp, z), SIMD2(cx, z - back), SIMD2(cx + sp, z)]
-                }
-                guard ps.allSatisfy({ abs($0.x) <= halfWidth($0.y) - 0.85 }) else { continue }
+                let ps = shape.map { SIMD2<Float>(cx + $0.x, z + $0.y) }
+                guard ps.allSatisfy({ abs($0.x) <= halfWidth($0.y) - edge }) else { continue }
                 if ps.allSatisfy(free) { return ps }
             }
             return nil
         }
-        let sps = n == 1 ? [Float(0)] : spacings
-        for sp in sps { for z in middle { if let r = fit(sp, z) { return r } } }
-        for z in depths { for sp in sps { if let r = fit(sp, z) { return r } } }
+        for stage in shapeStages(count: n, back: back) {
+            // the widest shape that fits in the middle band of the floor, nearest the middle first ...
+            for shape in stage { for z in middle { if let r = fit(shape, z) { return r } } }
+            // ... else the nearest depth at all that takes a shape of this stage
+            for z in depths { for shape in stage { if let r = fit(shape, z) { return r } } }
+        }
         return []
     }
 
@@ -157,7 +182,7 @@ nonisolated enum EarsLineUp {
         return true
     }
 
-    /// The game's floor: free of furniture, inside the roam floor, clear of the bodies that stay (`avoid`), and a place the walk can really end at (`reach`: the brain's own floor rules leave it where it is); in the picture and clear of the HUD first, free floor only when no such formation fits.
+    /// The game's floor: free of furniture, inside the roam floor, clear of the bodies that stay (`avoid`), and a place the walk can really end at (`reach`: the floor's rules (`GameCamera.constrain`) leave it where it is); in the picture and clear of the HUD first, free floor only when no such formation fits.
     static func gameSpots(count n: Int, avoid: [SIMD2<Float>], reach: (SIMD2<Float>) -> Bool = { _ in true }) -> [SIMD2<Float>] {
         func base(_ p: SIMD2<Float>) -> Bool {
             guard FreeFloor.isFree(p, radius: bodyRadius) else { return false }
@@ -165,8 +190,9 @@ nonisolated enum EarsLineUp {
             return reach(p) && avoid.allSatisfy { simd_distance($0, p) >= clearOfOthers }
         }
         let hw: (Float) -> Float = { z in GameCamera.roamFloor?.halfWidth(at: z) ?? 2.6 }
-        let strict = spots(count: n, free: { base($0) && onScreenClear($0) && (GameCamera.roamFloor?.stopOK($0) ?? true) }, halfWidth: hw)
-        return strict.isEmpty ? spots(count: n, free: base, halfWidth: hw) : strict
+        let edge: Float = GameCamera.roamFloor != nil ? 0.1 : 0.85          // (the roam floor's half width already holds the body's side extent)
+        let strict = spots(count: n, edge: edge, free: { base($0) && onScreenClear($0) && (GameCamera.roamFloor?.stopOK($0) ?? true) }, halfWidth: hw)
+        return strict.isEmpty ? spots(count: n, edge: edge, free: base, halfWidth: hw) : strict
     }
 }
 
@@ -584,7 +610,10 @@ final class EarsReactor {
         placing = placing.filter { id, _ in jellies.contains { $0.id == id && $0.brain.ears.dancing } }
         guard lineUp == .waiting, let d = dance, d.endAt == nil, now - steadySince >= after, !locks.blocksBig else { return }
         let dancing = jellies.filter { $0.brain.ears.dancing }
-        guard !dancing.isEmpty, dancing.allSatisfy({ $0.brain.homeRoom }) else { return }
+        guard !dancing.isEmpty, dancing.allSatisfy({ $0.brain.homeRoom }) else {
+            if Self.stepLog, Int(now) != Int(now - 0.02), Int(now) % 5 == 0 { NSLog("[ears] LINEUP waiting: dancing=%d homeRoom=%@", dancing.count, dancing.map { String($0.brain.homeRoom) }.joined(separator: ",")) }
+            return
+        }
         let dancers = dancing.filter { !$0.brain.isNapping && !$0.brain.reserved }
         guard !dancers.isEmpty else { return }
         // wait (a tick at a time) for a turn in the air or a reaction to be over
@@ -594,9 +623,17 @@ final class EarsReactor {
         }
         let ids = Set(dancers.map { $0.id })
         let avoid = jellies.filter { !ids.contains($0.id) }.map { GameCare.floorPos($0.brain, $0.sim) }
-        let spots = lineUpSpots(dancers.count, avoid, { p in dancers.allSatisfy { simd_distance($0.brain.fixed(p), p) < 0.15 } })
+        let reach: (SIMD2<Float>) -> Bool = { p in          // (the floor's own rules, not the brain's `resolve`: that one also keeps him off the other bodies as they stand now)
+            let q = GameCamera.constrain(SIMD3(p.x, 0, p.y), radius: dancers.map { $0.brain.footprint }.max() ?? 0.7, lowPropScale: RoomLayout.lowPropRadiusScale)
+            return simd_distance(SIMD2(q.x, q.z), p) < 0.15
+        }
+        let spots = lineUpSpots(dancers.count, avoid, reach)
         let from = dancers.map { GameCare.floorPos($0.brain, $0.sim) }
-        guard spots.count == dancers.count else { lineUp = .noFit; note("dance: no formation fits, dancing where they stand"); return }
+        guard spots.count == dancers.count else {
+            lineUp = .noFit; note("dance: no formation fits, dancing where they stand")
+            if Self.stepLog { NSLog("[ears] LINEUP no fit for %d: halfWidth(1.8)=%.2f floorMinZ=%.2f floorMaxZ=%.2f aspect=%.3f", dancers.count, GameCamera.roamFloor?.halfWidth(at: 1.8) ?? -1, GameCamera.roamFloor?.minZ ?? -9, GameCamera.roamFloor?.maxZ ?? -9, GameCamera.aspect) }
+            return
+        }
         lineUp = .active
         let pick = EarsLineUp.assign(from: from, to: spots)
         for (i, j) in dancers.enumerated() {
