@@ -391,7 +391,7 @@ struct AdoptionCenter: View {
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
         return ZStack(alignment: .topLeading) {
-            stageBlock(u).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
+            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
             topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
@@ -905,7 +905,20 @@ struct AdoptionCenter: View {
 
     /// The pedestal (one wide one under the row), the Jelbie(s) standing on it (transparent 3D, no room), the arrows and the "Drag to spin" pill, or on the pick page the
     /// tap bands with their name chips.
-    private func stageBlock(_ u: CGFloat, chips: Bool = true) -> some View {
+    /// How far the tallest head pieces stand above the feet on the species page, in canvas units (measured on all 27 pages: only Matcha's antennas, 261, reach the colour dots; the next, Teddy's ears, stop 5 units short).
+    private static let headRise: [Int: CGFloat] = [2: 261]
+    /// The feet's canvas y on the species page (pedestal top centre): 130 (stage block) + 352.
+    private static let feetY: CGFloat = 482
+    /// Species page, portrait canvas: the scale of the Jelmiko about his feet that keeps his antennas (balls and stalks) 12 units under the colour dots; 1 for every other species.
+    private var headFit: CGFloat {
+        guard step == .species, let rise = Self.headRise[info.character] else { return 1 }
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        let dotsBottom = Self.headerTop + Self.dotsCenterY(rows: rows, tabs: tabsOn) + CGFloat(max(rows, 1)) * Self.dotCell / 2
+        return min(1, max(0.6, (Self.feetY - (dotsBottom + 12)) / rise))
+    }
+    /// The header block's top on the portrait canvas.
+    private static let headerTop: CGFloat = 70
+    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1) -> some View {
         let row = step == .pick
         let proj = rowProjection
         let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
@@ -938,6 +951,7 @@ struct AdoptionCenter: View {
             .animation(.easeInOut(duration: 0.3), value: showPlaceholder)
             ShowcaseStage(roster: stageRoster, focusFirst: true, fullScreen: false, cutout: true, onReady: { [gen = pageGen] m in stageReady(m, gen: gen) }, silent: row, plantedWave: Self.springPlantedWave, holdGreeting: PickerWarm.shared.holding)
                 .id(stageID).frame(width: 420 * sharp, height: 420 * sharp).scaleEffect(1 / sharp, anchor: .topLeading).frame(width: 420, height: 420, alignment: .topLeading)
+                .scaleEffect(fit, anchor: UnitPoint(x: 0.5, y: (352 - 46) / 420))          // (feet stay on the pedestal; 1 unless antennas would reach the dots)
                 .offset(x: 10, y: 46)
                 .opacity(ready ? slideO : 0).offset(x: slideX)
                 .animation(.easeInOut(duration: 0.3), value: ready)
