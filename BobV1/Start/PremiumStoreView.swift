@@ -252,8 +252,8 @@ struct PremiumStoreView: View {
     // MARK: the stage
 
     /// The stage is drawn in the mockup's 390 x 412 space (pedestal, glow, beam, dust, pill) scaled by `u` and anchored at the bottom and the middle: a taller stage only adds headroom.
-    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String) -> some View {
-        let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u
+    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String, lift: CGFloat = 0) -> some View {
+        let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u + lift          // (`lift` only on the iPad front: the drawing sits lower so the platform's foot stands near the stage's bottom)
         func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
         func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
         let feetY = Y(322), S = PackStageGeometry.frame * u, feetF = PackStageGeometry.feetFraction(zoom: PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize))
@@ -572,6 +572,9 @@ struct PremiumStoreView: View {
         var titleH: CGFloat { ceil(30 * ts * 1.22) }
         var subH: CGFloat { ceil(14 * ts * 1.3) }
         var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 }
+        var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More packs" line + the gap under it
+        var nonDisc: CGFloat { 40 + 70 * ts }          // a grid card's height without the pictures: padding 32, name, count, status line and two gaps
+        var floorRow: CGFloat { ceil(141 + (ts - 1.1) * 50) }          // the review's smallest row: 141 at ts 1.1, 146 at ts 1.2 (name, count, one picture of about 24 to 36 points, status line, 16-point padding all round)
     }
 
     /// nil = the phone layout (every iPhone, accessibility text sizes, an iPad window under 640 points of content width).
@@ -607,40 +610,46 @@ struct PremiumStoreView: View {
 
     private func padFront(_ f: FrontPad) -> some View {
         let p = Packs.featured
-        let moreH = ceil(18 * f.ts * 1.25) + 12, tailH: CGFloat = 16 + 56 + 12 + 44          // "More packs" + gap; the Yours row + Restore under the grid
-        let n = max(Packs.all.count - 1, 0), rows = max(1, (n + 1) / 2)
+        let tailH: CGFloat = 16 + 56 + 12 + 44          // (even pack count only) the Yours row + Restore under the grid
+        let n = max(Packs.all.count - 1, 0), rows = max(1, (n + 1) / 2), odd = n % 2 == 1
         let paneH = f.H - f.bodyTop - f.bottom
         return ZStack(alignment: .topLeading) {
             if f.sideways {
                 let lw = 0.42 * (f.contentW - f.G), rw = f.contentW - f.G - lw
                 let cardW = (rw - f.G) / 2
-                let rowH = min(228, max(128, (paneH - moreH - tailH - CGFloat(rows - 1) * f.G) / CGFloat(rows)))
+                let free = paneH - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
+                let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
+                let blockH = odd ? min(paneH, f.moreH + CGFloat(rows) * rowH + CGFloat(rows - 1) * f.G) : paneH          // an odd count: both panes are one block as high as the grid, centred between the lines
                 HStack(alignment: .top, spacing: f.G) {
-                    padFeaturedPane(p, f, width: lw, height: paneH).frame(width: lw, height: paneH)
+                    padFeaturedPane(p, f, width: lw, height: blockH).frame(width: lw, height: paneH, alignment: .center)
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) {
-                            padMoreGrid(f, rowH: rowH, cardW: cardW).padding(.bottom, 16)
-                            Spacer(minLength: 0)
-                            yoursBlock(f, rowH: rowH)
-                            restoreRow.padding(.top, 12)
+                            padMoreGrid(f, rowH: rowH, cardW: cardW, lastCell: odd).padding(.bottom, odd ? 0 : 16)
+                            if !odd {
+                                Spacer(minLength: 0)
+                                yoursBlock(f, rowH: rowH, cardW: cardW, single: false)
+                                restoreRow.padding(.top, 12)
+                            }
                         }
-                        .frame(maxWidth: .infinity, minHeight: paneH, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, minHeight: paneH, alignment: odd ? .center : .topLeading)
                     }
                     .scrollBounceBehavior(.basedOnSize).scrollPosition($frontScroll)
                     .frame(width: rw, height: paneH)
                 }
                 .padding(.leading, f.ml).padding(.top, f.bodyTop)
             } else {
-                let side = min(0.42 * f.contentW, 420)
+                let side = max(0.42 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
                 let cardW = (f.contentW - f.G) / 2
-                let free = paneH - side - 24 - moreH - tailH - CGFloat(rows - 1) * f.G
-                let rowH = min(228, max(140, free / CGFloat(rows)))
+                let free = paneH - side - 24 - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
+                let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
                         padBanner(p, f, side: side)
-                        padMoreGrid(f, rowH: rowH, cardW: cardW).padding(.top, 24).padding(.bottom, 16)
-                        yoursBlock(f, rowH: rowH)
-                        restoreRow.padding(.top, 12)
+                        padMoreGrid(f, rowH: rowH, cardW: cardW, lastCell: odd).padding(.top, 24).padding(.bottom, odd ? 0 : 16)
+                        if !odd {
+                            yoursBlock(f, rowH: rowH, cardW: cardW, single: false)
+                            restoreRow.padding(.top, 12)
+                        }
                     }
                     .padding(.horizontal, 0).frame(width: f.contentW, alignment: .topLeading)
                     .padding(.bottom, f.bottom)
@@ -654,8 +663,12 @@ struct PremiumStoreView: View {
         .frame(width: f.W, height: f.H, alignment: .topLeading)
     }
 
+    /// The stage on the iPad front: the 390 x 412 drawing is scaled up (never past what the stage can hold: the figure's cap 12 points under the top, the glow inside the width) and lowered as far as the floor glow still fits inside the frame (no hard cut). The figure then fills about 85% of the stage instead of 65%.
     private func padStage(_ p: Pack, width: CGFloat, height: CGFloat) -> some View {
-        stage(width: width, height: height, u: height / 412, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+        let u0 = height / 412
+        let k = max(1, min(1.29, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
+        let ue = u0 * k
+        return stage(width: width, height: height, u: ue, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)", lift: max(0, 18 * ue - 4))
             .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
             .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
             .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
@@ -670,19 +683,17 @@ struct PremiumStoreView: View {
         .buttonStyle(.plain).frame(width: min(480, width)).accessibilityIdentifier("premium-featured-open")
     }
 
-    /// Sideways, the left pane: the featured pack as one block centred in the pane; the stage takes the free height (never under 240).
+    /// Sideways, the left pane: the featured pack as one block exactly `height` high (the grid's block): the stage takes what the words and the button leave (never under 240).
     private func padFeaturedPane(_ p: Pack, _ f: FrontPad, width: CGFloat, height: CGFloat) -> some View {
-        let text = 16 + ceil(24 * f.ts * 1.22) + 8 + ceil(2 * 15 * f.ts * 1.25) + 8 + ceil(18 * f.ts * 1.3) + 16 + 56
-        let sh = max(240, min(width * 412 / 390, height - text))
-        return VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            padStage(p, width: width, height: sh)
+        VStack(spacing: 0) {
+            Color.clear.frame(maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
+                .overlay { GeometryReader { g in padStage(p, width: g.size.width, height: g.size.height) } }
             Text(p.title).font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream).padding(.top, 16)
             Text(p.line).font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).lineLimit(2).padding(.top, 8)
             priceLine(p, onDark: true, ts: f.ts).padding(.top, 8)
             padOpenButton(p, f, width: width).padding(.top, 16)
-            Spacer(minLength: 0)
         }
+        .frame(width: width, height: height)
     }
 
     /// Upright: the featured pack as one banner across the content width: the stage square at the left, the words and the button centred against it.
@@ -699,26 +710,42 @@ struct PremiumStoreView: View {
         }
     }
 
-    @ViewBuilder private func padMoreGrid(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat) -> some View {
+    /// "More packs" and the grid of two columns. With an odd number of cards the empty cell beside the last card holds "Yours" and "Restore purchases".
+    @ViewBuilder private func padMoreGrid(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat, lastCell: Bool) -> some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
                 Text("More packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
-                    ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH) }
+                    ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH, cardW: cardW) }
+                    if lastCell {
+                        VStack(alignment: .leading, spacing: 0) {
+                            yoursBlock(f, rowH: rowH, cardW: cardW, single: true)
+                            restoreRow.padding(.top, 12)
+                        }
+                        .frame(width: cardW, alignment: .topLeading).frame(minHeight: rowH, alignment: .topLeading)
+                    }
                 }
             }
         }
     }
 
-    /// A grid card: name and count line, the three item pictures, then the price / status line on the same left edge. The whole card is the button.
-    private func padPackCard(_ p: Pack, _ f: FrontPad, rowH: CGFloat) -> some View {
-        let d = min(88, max(40, rowH - 108))
+    /// Picture size and count for a grid card: as big as the row allows (at most 100), as many as fit in the card's width (never fewer than three, never more than the pack has).
+    private func padDiscs(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat, items: Int) -> (d: CGFloat, n: Int) {
+        let d = max(22, min(100, floor(rowH - f.nonDisc)))
+        let fit = Int(floor((cardW - 32 + 12) / (d + 12)))
+        return (d, max(min(3, items), min(items, fit)))
+    }
+
+    /// A grid card: name and count line, the item pictures, then the price / status line on the same left edge. The whole card is the button.
+    private func padPackCard(_ p: Pack, _ f: FrontPad, rowH: CGFloat, cardW: CGFloat) -> some View {
+        let items = PackTiles.clothingOrder(p)
+        let (d, n) = padDiscs(f, rowH: rowH, cardW: cardW, items: items.count)
         return Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(p.title).font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
                 Text(PackText.count(p)).font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
                 Spacer(minLength: 8)
-                HStack(spacing: 12) { ForEach(Array(PackTiles.clothingOrder(p).prefix(3)), id: \.self) { disc($0, size: d) } }
+                HStack(spacing: 12) { ForEach(Array(items.prefix(n)), id: \.self) { disc($0, size: d) } }
                 Spacer(minLength: 8)
                 priceLine(p, onDark: true, ts: f.ts, compact: true).lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -831,9 +858,9 @@ struct PremiumStoreView: View {
         PackDiscArt(picture: PackArt.image(l), size: size)
     }
 
-    private var yours: some View { yoursBlock(nil, rowH: 0) }
+    private var yours: some View { yoursBlock(nil, rowH: 0, cardW: 0, single: false) }
 
-    private func yoursBlock(_ f: FrontPad?, rowH: CGFloat) -> some View {
+    private func yoursBlock(_ f: FrontPad?, rowH: CGFloat, cardW: CGFloat, single: Bool) -> some View {
         let mine = Packs.all.filter { store.owns(pack: $0) }
         return VStack(alignment: .leading, spacing: 12) {
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { yoursOpen.toggle() } } label: {
@@ -848,8 +875,10 @@ struct PremiumStoreView: View {
             .buttonStyle(.plain).accessibilityIdentifier("premium-yours")
             if yoursOpen {
                 if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)).padding(.horizontal, 16) }
-                if let f {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: f.G), GridItem(.flexible())], alignment: .leading, spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH) } }
+                if let f, single {
+                    VStack(spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH, cardW: cardW) } }          // (in the grid's empty cell: one column of cards under the row)
+                } else if let f {
+                    LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH, cardW: cardW) } }
                 } else {
                     ForEach(mine) { packCard($0) }
                 }
