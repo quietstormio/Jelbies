@@ -15,6 +15,9 @@ struct VolleyChrome: View {
     @State private var stickOrigin: CGPoint?
     @State private var stickKnob: CGSize = .zero
     @State private var hitDown = false
+    /// True while a finger is on the stick / hit button; SwiftUI resets it on a CANCELLED touch too (`onEnded` does not run then).
+    @GestureState private var stickTouching = false
+    @GestureState private var hitTouching = false
     /// The double tap on your teammate (VolleyDoubleTap): when a finger came down, and the pair of taps so far.
     @State private var tapDown: Date?
     @State private var doubleTap = VolleyDoubleTap()
@@ -145,6 +148,7 @@ struct VolleyChrome: View {
                     ZStack {
                         Color.clear.contentShape(Rectangle())
                             .gesture(DragGesture(minimumDistance: 0)
+                                .updating($stickTouching) { _, state, _ in state = true }
                                 .onChanged { v in
                                     guard !assisted else { return }
                                     if stickOrigin == nil { stickOrigin = v.startLocation }
@@ -158,6 +162,13 @@ struct VolleyChrome: View {
                                 .onEnded { _ in stickOrigin = nil; stickKnob = .zero; care.volleyStick(.zero) })
                             .simultaneousGesture(tapWatch(g.size))
                             .padding(.top, 110)
+                            .onChange(of: stickTouching) { _, now in
+                                guard !now, stickOrigin != nil else { return }          // (a normal lift has cleared it in onEnded)
+                                stickOrigin = nil; stickKnob = .zero; care.volleyStick(.zero)
+#if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+                                NSLog("[touch] volley stick let go after a cancelled touch")
+#endif
+                            }
                         if let o = stickOrigin {
                             ZStack {
                                 Circle().fill(Color.white.opacity(0.22)).frame(width: 118, height: 118)
@@ -285,6 +296,7 @@ struct VolleyChrome: View {
             .animation(.easeOut(duration: 0.08), value: hitDown)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($hitTouching) { _, state, _ in state = true }
                 .onChanged { v in
                     if !hitDown { hitDown = true; aimShown = nil; care.volleyTap(touched: v.time) }
                     let dx = v.translation.width, dy = v.translation.height
@@ -294,6 +306,13 @@ struct VolleyChrome: View {
                     }
                 }
                 .onEnded { _ in hitDown = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !hitDown { aimShown = nil } } })
+            .onChange(of: hitTouching) { _, now in
+                guard !now, hitDown else { return }          // (a normal lift has cleared it in onEnded)
+                hitDown = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !hitDown { aimShown = nil } }
+#if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+                NSLog("[touch] volley hit button let go after a cancelled touch")
+#endif
+            }
             .background { Button("") { care.volleyTap() }.keyboardShortcut(.space, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }
             .accessibilityElement().accessibilityLabel(volley.ui.hitLabel).accessibilityIdentifier("volley-jump").accessibilityAddTraits(.isButton)
             .accessibilityHint("Tap to hit. The move depends on the touch: bump, set, spike, dig or block. Swipe the button to aim: up deep, down short, left or right to the sides.")

@@ -233,6 +233,7 @@ struct FootButton: View {
     var liveValue: String?
     let action: () -> Void
     @State private var down = false
+    @GestureState private var touching = false          // reset by SwiftUI when the touch ends OR is cancelled
 
     var body: some View {
         VStack(spacing: 8) {
@@ -256,8 +257,16 @@ struct FootButton: View {
         .animation(.easeOut(duration: 0.08), value: down)
         .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .gesture(DragGesture(minimumDistance: 0)
+            .updating($touching) { _, state, _ in state = true }
             .onChanged { _ in if !down { down = true; action() } }
             .onEnded { _ in down = false })
+        .onChange(of: touching) { _, now in
+            guard !now, down else { return }          // (a normal lift has cleared it in onEnded)
+            down = false
+#if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+            NSLog("[touch] race foot button let go after a cancelled touch")
+#endif
+        }
         .background {
             if let key { Button("") { action() }.keyboardShortcut(key, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }          // hardware keyboard / Full Keyboard Access
         }

@@ -455,6 +455,7 @@ struct DanceFootButton: View {
     let live: Bool
     let press: (Int) -> Void
     @State private var down = false
+    @GestureState private var touching = false          // reset by SwiftUI when the touch ends OR is cancelled
     private var color: Color { foot == 0 ? SK.sky : SK.pink }
     private var plate: some View {
         let fill: Color = down ? FocusStyle.pink.opacity(0.55) : SK.cream
@@ -472,7 +473,14 @@ struct DanceFootButton: View {
         .scaleEffect(down ? 0.96 : 1).opacity(live ? 1 : 0.55)
         .animation(.easeOut(duration: 0.08), value: down)
         .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !down { down = true; press(foot) } }.onEnded { _ in down = false })      // fires on touch DOWN
+        .gesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true }.onChanged { _ in if !down { down = true; press(foot) } }.onEnded { _ in down = false })      // fires on touch DOWN
+        .onChange(of: touching) { _, now in
+            guard !now, down else { return }          // (a normal lift has cleared it in onEnded)
+            down = false
+#if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+            NSLog("[touch] show foot button let go after a cancelled touch")
+#endif
+        }
         .background { Button("") { press(foot) }.keyboardShortcut(foot == 0 ? .leftArrow : .rightArrow, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }
         .accessibilityElement().accessibilityLabel("\(foot == 0 ? "Left" : "Right") foot").accessibilityValue(live ? "" : "waiting")
         .accessibilityIdentifier(foot == 0 ? "show-left" : "show-right").accessibilityAddTraits(.isButton).accessibilityAction { press(foot) }

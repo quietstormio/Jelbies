@@ -509,9 +509,13 @@ private struct MicInput: ViewModifier {
     let slashed: Bool
     let listening: Bool
     @Binding var down: Bool
+    /// True while a finger is on the button. SwiftUI resets it when the touch ENDS or is CANCELLED (the system takes it: Control Centre, a call, the app
+    /// going to the background); `onEnded` does not run on a cancel, so this is how a cancelled hold is noticed.
+    @GestureState private var touching = false
 
     private var gesture: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($touching) { _, state, _ in state = true }
             .onChanged { _ in
                 guard !down else { return }
                 down = true
@@ -530,6 +534,20 @@ private struct MicInput: ViewModifier {
     func body(content: Content) -> some View {
         content
             .gesture(gesture)
+            .onChange(of: touching) { _, now in
+                // The touch went away but `onEnded` never ran (a normal lift has already cleared `down`): let go. A held listen is CANCELLED, never released (a
+                // half-heard command must not run); tap-to-talk (no finger needed) and the slashed mic only clear the flag.
+                guard !now, down else { return }
+                // One main-queue hop later, and look again: if a normal lift's `onEnded` runs after this callback, it has cleared `down` by then and nothing happens.
+                DispatchQueue.main.async {
+                    guard !touching, down else { return }
+                    down = false
+                    if !slashed && !VoiceCoordinator.tapMode { voice.cancel() }
+#if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
+                    NSLog("[touch] mic let go after a cancelled touch")
+#endif
+                }
+            }
             .background {
                 Button("") { toggle() }.keyboardShortcut(.space, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)          // hardware keyboard
             }
