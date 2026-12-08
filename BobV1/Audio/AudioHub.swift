@@ -324,31 +324,37 @@ final class AudioHub {
     @ObservationIgnored private(set) var mediaResetPasses = 0          // (resume passes the notifications led to: a burst is one)
     /// Bumped by the rebuild: an effect player that was being made on the play queue before it never joins the new pool.
     @ObservationIgnored private var poolGeneration = 0
-    /// The notification: only a flag, and ONE resume pass 0.3 s later however many notifications arrive in between (the phone logged three in 40 ms; with the mic or Ears
-    /// holding the session each pass would start the players, and so rebuild, at once).
+    /// The notification: the first one acts at once, exactly as before (scene engine, resume pass); the others of the burst (the phone logged three in 40 ms) only count, and
+    /// 0.15 s later ONE more pass runs for them. The rebuild waits until that window is over (`rebuildAfterMediaReset`), so it runs once, after the last notification.
     @ObservationIgnored private var mediaResetTask: Task<Void, Never>?
+    @ObservationIgnored private var mediaResetExtra = 0
+    private func mediaResetPass() {
+        mediaResetPasses += 1
+        recreateSceneEngine(why: "media services reset"); resumeAfterInterruption(verify: true); guardNudge()
+    }
     private func handleMediaServicesReset() {
         slog("media services reset")
         mediaResetPending = true
-        guard mediaResetTask == nil else { return }
+        if mediaResetTask != nil { mediaResetExtra += 1; return }
+        mediaResetPass()
         mediaResetTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(150))
             guard let self else { return }
             self.mediaResetTask = nil
-            self.mediaResetPasses += 1
-            self.recreateSceneEngine(why: "media services reset"); self.resumeAfterInterruption(verify: true); self.guardNudge()
+            if self.mediaResetExtra > 0 { self.mediaResetExtra = 0; self.mediaResetPass() }
+            else if self.mediaResetPending, self.started, self.active, !self.pendingResume { self.playAll() }          // (a pass whose players were started inside the window: rebuild now)
         }
     }
     private func rebuildAfterMediaReset() {
-        guard mediaResetPending else { return }
+        guard mediaResetPending, mediaResetTask == nil else { return }
         mediaResetPending = false
         mediaResetRebuilds += 1
         poolGeneration += 1
         let t0 = CACurrentMediaTime()
         // effects: the dead pooled players and their bookkeeping (the next `fire` of each effect makes a fresh one)
         pool.removeAll(); creating.removeAll(); queuedPlayers.removeAll()
-        // music decks whose player is dead (all of them: they were made before the reset); the director starts the next track on a new player (`ensureMusic`)
-        decks.removeAll()
+        // music decks whose player is dead (made before the reset: not playing); the director starts the next track on a new player (`ensureMusic`)
+        decks.removeAll { !$0.player.isPlaying }          // (a deck started after the notification is alive and plays: it stays)
         // the two room ambience beds and the play layer come back as new players at the same fader levels
         ambDay = rebuiltLoop("day_room", like: ambDay)
         ambEve = rebuiltLoop("evening_room", like: ambEve)

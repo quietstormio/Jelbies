@@ -72,7 +72,7 @@ final class AudioLifecycleTests: XCTestCase {
         XCTAssertTrue(done)
         try? await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertEqual(hub._mediaResetRebuilds, 1)
-        XCTAssertEqual(hub._mediaResetPasses, 1, "the three notifications led to ONE resume pass (the 0.3 s coalescing)")
+        XCTAssertEqual(hub._mediaResetPasses, 2, "three notifications: the first acts at once, the other two share ONE more pass (not three)")
     }
 
     /// A reset that arrives in the background is rebuilt on the next return to the foreground (not in the background, not twice).
