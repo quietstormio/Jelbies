@@ -721,7 +721,7 @@ struct PremiumStoreView: View {
                     if lastCell {
                         VStack(alignment: .leading, spacing: 0) {          // one card the size of the cell: Yours on top, the opened list between (it scrolls inside), Restore at the bottom
                             yoursBlock(f, rowH: max(100, rowH - 40), cardW: cardW - 32, single: true)
-                            Spacer(minLength: 0)
+                            if yoursOpen { Spacer(minLength: 0) } else { padYoursMiddle(f) }
                             restoreRow
                         }
                         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 2)
@@ -730,6 +730,20 @@ struct PremiumStoreView: View {
                 }
             }
         }
+    }
+
+    /// The free middle of the Yours card while its list is closed: nothing owned = a bag and one line; packs owned = their names (the symbol and line go first when the cell is too short).
+    private func padYoursMiddle(_ f: FrontPad) -> some View {
+        let mine = Packs.all.filter { store.owns(pack: $0) }
+        let muted = Lux.cream.opacity(0.72)
+        let line = Text(mine.isEmpty ? "Packs you buy show up here." : mine.map(\.title).joined(separator: ", "))
+            .font(Lux.font(15 * f.ts, .medium)).foregroundStyle(muted).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
+        return ViewThatFits(in: .vertical) {
+            VStack(spacing: 8) { Image(systemName: "bag").font(.system(size: 40, weight: .regular)).foregroundStyle(muted).accessibilityHidden(true); line }
+            line
+            Color.clear.frame(height: 1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Picture size and count for a grid card: as big as the row allows (at most 100), as many as fit in the card's width (never fewer than three, never more than the pack has).
