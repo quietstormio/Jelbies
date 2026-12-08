@@ -126,6 +126,7 @@ final class AudioHub {
     /// Always on, few lines (session set, a track asked for, interruption / route / media reset): the phone's console shows the live session and the levels that decide audibility.
     /// `outputVolume` 0 + category `ambient` is the silent switch or the volume down; `playAndRecord` ignores the switch.
     private func slog(_ what: String) {
+        if flightHeld { return }          // (`-MicVariant inFlight`: no session reads while a switch is in flight)
         let s = AVAudioSession.sharedInstance()
         JLog.audio("\(what) | cat=\(s.category.rawValue) opts=\(s.categoryOptions.rawValue) vol=\(String(format: "%.2f", s.outputVolume)) other=\(s.isOtherAudioPlaying) mic=\(micSession) ears=\(earsSession) scene=\(director.scene) active=\(active)")
         NSLog("[audio] %@ | category=%@ options=%lu outputVolume=%.2f otherAudio=%d silenceHint=%d | musicOn=%d musicVol=%.2f level=%.3f duck=%.2f danceGain=%.2f stormDuck=%.2f resumeFade=%.2f muted=%d started=%d active=%d mic=%d ears=%d scene=%@",
@@ -210,6 +211,10 @@ final class AudioHub {
         observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
             PerfMeter.span("route.observer") {
             let why = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) ?? 99
+            if MicSessionTuning.quietRoute {          // `-MicVariant quietRoute`: no session reads, no log on main; only the two nudges
+                Task { @MainActor in self?.watchdog.nudge(); self?.guardNudge() }
+                return
+            }
             let out = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
             Task { @MainActor in PerfMeter.span("route.task") { self?.slog("route change reason=\(why) outputs=\(out)"); self?.watchdog.nudge(); self?.guardNudge() } }
             }          // a headphone / Bluetooth change can stop the players without a notification: re-check soon
@@ -248,16 +253,19 @@ final class AudioHub {
     /// `offMain`: the mic just let go of the session (every release). The category switch + reactivation are synchronous IPC to mediaserverd and
     /// stalled the main thread (the game loop) for a visible hitch on every mic release, so that path runs them on `AudioSessionQueue` (ordered
     /// before the next mic activation, which uses the same queue) and only the result comes back to the main actor.
-    private func setUpSession(offMain: Bool = false, trace: PressTrace? = nil) {
+    private func setUpSession(offMain: Bool = false, trace: PressTrace? = nil, micRelease: Bool = false) {
         guard !micSession, !earsSession else { return }
         refreshOtherAudio()
         let plan = SessionPolicy.plan(musicOn: settings.musicOn, otherAudioPlaying: otherAudioPlaying, micActive: false)
         if offMain {
             sessionRetry?.cancel()
             let gen = PutBackGate.shared.enqueue()
+            // `-MicVariant inFlight`: the mic's put-back is a switch in flight too (set here, before the queue hop; ended inside the queue block on every path)
+            let flight: Int? = (micRelease && MicSessionTuning.inFlight) ? SessionFlight.shared.begin() : nil
             sessionRetry = Task { @MainActor [weak self] in
                 let ok: Bool = await withCheckedContinuation { c in
                     AudioSessionQueue.shared.async {
+                        defer { if let flight { SessionFlight.shared.end(flight) } }
                         // a mic press that came in before this ran voids it: no `.ambient` bounce in front of the next `.playAndRecord`
                         guard PutBackGate.shared.shouldRun(gen) else { trace?.putBackOutcome = "voided"; trace?.mark(.putBack); c.resume(returning: true); return }
                         let ok = Self.applySession(plan)
@@ -410,7 +418,7 @@ final class AudioHub {
     /// Reads whether another app is making sound (and the system's silence hint) and re-levels the game's music.
     private func refreshOtherAudio() {
         PerfMeter.span("audio.refreshOther") {
-        guard !muted else { return }
+        guard !muted, !flightHeld else { return }
         let s = AVAudioSession.sharedInstance()
         let now = s.isOtherAudioPlaying || s.secondaryAudioShouldBeSilencedHint
         if now != otherAudioPlaying { otherAudioPlaying = now; applyLevels(); refreshNowPlaying() }
@@ -486,6 +494,7 @@ final class AudioHub {
     /// no-stuck-r1 (dev builds' stuck detector, Dev/StuckDetector.swift): music that should be heard (started, in front, not muted, music on, not in a gap between songs, no mic) and whether any of it is playing.
     var stuckMusicProbe: (wanted: Bool, playing: Bool, why: String) {
         let wanted = started && active && !muted && musicLevelNow > 0.01 && director.gapLeft == nil && !micSession && !otherAudioPlaying
+        if flightHeld { return (false, false, "mic switch in flight") }          // (`-MicVariant inFlight`: no player read)
         let scenePlays = director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false
         return (wanted, deckPlaying || scenePlays, "scene=\(director.scene) sceneTrack=\(director.sceneTrack?.rawValue ?? "-") decks=\(decks.count) deckPlaying=\(deckPlaying) scenePlays=\(scenePlays) level=\(musicLevelNow)")
     }
@@ -550,7 +559,7 @@ final class AudioHub {
         let tr = MicTrace.recording ? MicTrace.latest : nil
         if earsSession { Ears.shared.voiceResume(); tr?.putBackOutcome = "none-ears"; tr?.mark(.putBack) }          // (Ears owns the session: no put-back runs)
         guard started else { if !earsSession { tr?.putBackOutcome = "no-hub"; tr?.mark(.putBack) }; return false }
-        setUpSession(offMain: true, trace: tr)
+        setUpSession(offMain: true, trace: tr, micRelease: true)
         return true
     }
     /// Bob starts / stops listening: everything ducks to silence and returns after a short settle.
@@ -567,6 +576,29 @@ final class AudioHub {
         }
     }
     var isDucked: Bool { duck.isDucked || duck.listening }
+
+    // MARK: `-MicVariant inFlight`: no main-thread call into a player / the session / the scene engine while a mic switch is in flight
+    /// True only with the variant on AND a press / release switch in flight (the cap is 1.5 s). Always false otherwise.
+    private var flightHeld: Bool { MicSessionTuning.inFlight && SessionFlight.shared.isSet() }
+    /// Music events asked for during the flight, performed in order when it ends. Time the mixed calls (`scene.update`, crowd) did not get.
+    @ObservationIgnored private var flightEvents: [MusicEvent] = []
+    @ObservationIgnored private var flightDt = 0.0
+    @ObservationIgnored private var flightWasHeld = false
+    @ObservationIgnored private var flightLevelsDirty = false
+    /// The press, before the switch is asked for: the duck's gain goes to silence and the levels are written NOW (while the main thread may still talk to the players).
+    func micCutBeforeSwitch() {
+        guard MicSessionTuning.inFlight, started, active, !micSession else { return }
+        duck.snapToFloor()
+        applyLevels()
+    }
+    /// The first tick after the flight: catch the skipped work up.
+    private func flightCatchUp(dt: Double) {
+        flightWasHeld = false
+        let ev = flightEvents; flightEvents = []
+        if !ev.isEmpty { perform(ev) }
+        refreshOtherAudio()
+        applyLevels()
+    }
 
     /// Music is on and audible (the Jellies sway to it).
     var musicAudible: Bool { started && !muted && musicLevelNow > 0.05 }
@@ -966,6 +998,7 @@ final class AudioHub {
         if Self.dryRun { return }
         guard let u = url(name) else { return }
         let q0 = PerfProbe.begin()
+        if flightHeld { return }          // (`-MicVariant inFlight`: an effect asked for during a mic switch (~1 s) is dropped: its pool pick reads isPlaying on main)
         let ps = pool[name] ?? []
         var p = ps.first(where: { !queuedPlayers.contains(ObjectIdentifier($0)) && !$0.isPlaying })
         PerfProbe.end("au.pick", q0)
@@ -1384,6 +1417,7 @@ final class AudioHub {
     }
 
     private func perform(_ events: [MusicEvent]) {
+        if flightHeld { flightEvents += events; return }          // (`-MicVariant inFlight`: a track start / stop waits for the switch to return)
         defer { refreshNowPlaying() }
         for e in events {
             eventLog.append(e); if eventLog.count > 40 { eventLog.removeFirst() }
@@ -1438,18 +1472,22 @@ final class AudioHub {
             let step = Float(dt) / (danceTarget < danceGain ? 1.0 : 2.0)
             danceGain = danceTarget < danceGain ? max(danceTarget, danceGain - step) : min(danceTarget, danceGain + step)
         }
+        let held = flightHeld
+        if held { flightWasHeld = true; flightDt += dt }
+        else if flightWasHeld { flightCatchUp(dt: dt) }
         var inp = input
         inp.phase = DayPhase.of(hour: DayClock.shared.hour)
         inp.bedtime = SleepHours.isNight(hour: DayClock.shared.hour)
         // the crossfade into the next song is timed from the player that really plays the current one (a frame hitch must not outrun the file)
-        if let cur = director.current, let d = PerfMeter.sub("audio.tick.read", { decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) }) { director.syncElapsed(PerfMeter.sub("audio.tick.read") { d.player.currentTime }) }
+        if !held, let cur = director.current, let d = PerfMeter.sub("audio.tick.read", { decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) }) { director.syncElapsed(PerfMeter.sub("audio.tick.read") { d.player.currentTime }) }
         let modeBefore = director.mode
         let ev = director.update(dt: dt, input: inp)
         musicDiag(ev, from: modeBefore, bedtime: inp.bedtime, napping: inp.allNapping)
         perform(ev)
         resumeFade = min(1, resumeFade + Float(dt) / Self.resumeFadeSeconds)
         homeAmbience = HomeAmbience.slew(homeAmbience, scene: director.scene, dt: dt)
-        if !micSession, musicLevelNow > 0.01 {
+        if held { watchdog.reset() }
+        else if !micSession, musicLevelNow > 0.01 {
             let wantsRoom = director.scene == .none && director.current != nil && director.gapLeft == nil
             let roomHeard = PerfMeter.sub("audio.tick.read") { deckPlaying }
             let wantsScene = director.sceneTrack != nil && director.scene != .none && !director.scene.isSilentScreen
@@ -1462,9 +1500,12 @@ final class AudioHub {
         sceneGuardTick(dt: dt)
         mainSlew.update(mode: director.modeGain(playing: input.playing), duck: director.duckGain, dt: dt)
         for i in decks.indices { decks[i].fader.update(dt: dt) }
-        scene?.update(dt: dt)
+        let carried = held ? 0 : flightDt          // (time the scene engine / crowd did not get during a flight; 0 without the variant)
+        if !held { scene?.update(dt: dt + carried) }
         layer?.fader.update(dt: dt); ambDay?.fader.update(dt: dt); ambEve?.fader.update(dt: dt)
-        tickCrowd(dt: dt)
+        if held { return }          // (`-MicVariant inFlight`: the faders and the duck kept their clocks; no player / scene engine call, no level write until the switch has returned)
+        tickCrowd(dt: dt + carried)
+        flightDt = 0
         decks.removeAll { d in
             if d.fader.level <= 0.0001 && d.fader.target == 0 { PerfMeter.sub("audio.tick.stop") { d.player.stop() }; return true }
             return false
@@ -1490,6 +1531,7 @@ final class AudioHub {
     @ObservationIgnored private var guardLevelLog = -100.0
     private func sceneGuardTick(dt: Double) {
         guard MusicWatchdog.on else { return }
+        if flightHeld { guardBad = 0; guardCategoryBad = 0; return }          // (`-MicVariant inFlight`: no scene / session read while a mic switch is in flight)
         guardClock += dt
         guard guardClock >= Self.guardCheckEvery else { return }
         let elapsed = guardClock; guardClock = 0
@@ -1558,6 +1600,7 @@ final class AudioHub {
 
     private func applyLevels() {
         guard started else { return }
+        if flightHeld { return }          // (`-MicVariant inFlight`: no player volume write / read; the first tick after the flight writes every level once)
         let m = musicLevelNow * duck.gain * AudioMix.music * danceGain * stormDuck * resumeFade
         let main = Float(mainSlew.gain)
         var loud: Float = 0

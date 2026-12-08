@@ -15,6 +15,8 @@ nonisolated struct DuckState: Equatable, Sendable {
     var isDucked: Bool { gain < 0.999 }
 
     mutating func micOpened() { listening = true }
+    /// `-MicVariant inFlight`: the gain drops to the floor at once (not `listening`: a press that does not open lets it rise again).
+    mutating func snapToFloor() { gain = floor }
     mutating func micClosed() { listening = false; sinceClose = 0 }
 
     @discardableResult
