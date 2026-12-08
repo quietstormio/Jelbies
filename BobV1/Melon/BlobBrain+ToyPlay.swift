@@ -171,7 +171,7 @@ extension BlobBrain {
         if foot?.kind == .minigoal, let ball = f.feet.first(where: { $0.kind == .soccerball }) { foot = ball }
         guard let foot, let mv = foot.kind.activeInteraction else { return }
         let id = foot.uid
-        if f.available(foot) {
+        if f.available(foot), !toyBallCrowded(foot) {
             if foot.kind.isBallLike, toyTryPass(sim) { return }
             parkGateRejected = -1
             if decorStart(mv, sim, only: nil, uid: id) { idleState.cooldown = max(idleState.cooldown, 3); return }
@@ -212,7 +212,7 @@ extension BlobBrain {
         let uid = foot.uid
         if clock >= toy.checkAt {
             toy.checkAt = clock + 0.4
-            if f.available(foot), toyFirstInQueue(uid) {
+            if f.available(foot), toyFirstInQueue(uid), !toyBallCrowded(foot) {
                 toy.waitUID = -1
                 if let mv = foot.kind.activeInteraction, decorStart(mv, sim, only: nil, uid: uid) { toy.tookTurn += 1; idleState.cooldown = max(idleState.cooldown, 3) }
                 else { toy.waitUID = uid; toy.checkAt = clock + 0.8 }          // (his way in is not free yet - the one before him is still stepping off: keep waiting; the deadline ends it)
@@ -236,6 +236,16 @@ extension BlobBrain {
         }
         return true
     }
+
+    /// toy-fix-r1 (G4): a loose ball with a housemate standing at it (the one who just played it, still beside it) is not taken yet: the next one waits at the watch spot until he has stepped away, so two bodies never meet at the ball.
+    /// (Waiters stand 1.15+ from the piece and do not count; only a body within 1.25 of the ball does.)
+    private func toyBallCrowded(_ foot: DecorFoot) -> Bool {
+        guard Self.ballQueueOn, foot.kind.isBallLike else { return false }
+        let c = DecorField.shared.position(foot)
+        return toyPeers.contains { $0.toy.waitUID != foot.uid && simd_distance($0.position, c) < 1.25 }
+    }
+    /// The switch for the above (dev `-BallQueue 0` puts the old behaviour back, for before / after pictures).
+    nonisolated(unsafe) static var ballQueueOn: Bool = !(DevArgs.enabled && UserDefaults.standard.object(forKey: "BallQueue") != nil && UserDefaults.standard.integer(forKey: "BallQueue") == 0)
 
     /// A spot outside the piece to watch from: on the side he comes from, 1.1+ from its edge, clear of the user's spot and of the other waiter.
     func toyWatchSpot(_ foot: DecorFoot) -> SIMD2<Float>? {
