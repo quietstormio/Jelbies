@@ -669,6 +669,7 @@ struct PremiumStoreView: View {
         let k = max(1, min(1.29, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
         let ue = u0 * k
         return stage(width: width, height: height, u: ue, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)", lift: max(0, 18 * ue - 4))
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: min(0.2, 24 / max(height, 1))), .init(color: .black, location: max(0.7, 1 - 48 / max(height, 1))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))          // (the stage's top 24 and bottom 48 points fade out: no hard edge of the box, no flat cut of the floor glow)
             .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
             .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
             .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
@@ -718,11 +719,13 @@ struct PremiumStoreView: View {
                 LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
                     ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH, cardW: cardW) }
                     if lastCell {
-                        VStack(alignment: .leading, spacing: 0) {
-                            yoursBlock(f, rowH: rowH, cardW: cardW, single: true)
-                            restoreRow.padding(.top, 12)
+                        VStack(alignment: .leading, spacing: 0) {          // one card the size of the cell: Yours on top, the opened list between (it scrolls inside), Restore at the bottom
+                            yoursBlock(f, rowH: max(100, rowH - 40), cardW: cardW - 32, single: true)
+                            Spacer(minLength: 0)
+                            restoreRow
                         }
-                        .frame(width: cardW, alignment: .topLeading).frame(minHeight: rowH, alignment: .topLeading)
+                        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 2)
+                        .frame(width: cardW, height: rowH, alignment: .topLeading).background(glass)
                     }
                 }
             }
@@ -731,9 +734,11 @@ struct PremiumStoreView: View {
 
     /// Picture size and count for a grid card: as big as the row allows (at most 100), as many as fit in the card's width (never fewer than three, never more than the pack has).
     private func padDiscs(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat, items: Int) -> (d: CGFloat, n: Int) {
-        let d = max(22, min(100, floor(rowH - f.nonDisc)))
-        let fit = Int(floor((cardW - 32 + 12) / (d + 12)))
-        return (d, max(min(3, items), min(items, fit)))
+        let dmax = max(22, min(100, floor(rowH - f.nonDisc)))
+        let inner = cardW - 32
+        let n = max(min(3, items), min(items, Int(((inner + 12) / (dmax + 12)).rounded())))
+        let d = min(dmax, (inner - 12 * CGFloat(n - 1)) / CGFloat(n))          // the row of pictures fills the card's inner width
+        return (d, n)
     }
 
     /// A grid card: name and count line, the item pictures, then the price / status line on the same left edge. The whole card is the button.
@@ -870,13 +875,13 @@ struct PremiumStoreView: View {
                     Spacer()
                     Image(systemName: "chevron.down").rotationEffect(.degrees(yoursOpen ? 180 : 0)).foregroundStyle(Lux.gold)
                 }
-                .padding(.horizontal, 16).frame(minHeight: 56).background(glass).contentShape(Rectangle())
+                .padding(.horizontal, single ? 0 : 16).frame(minHeight: 56).background { if !single { glass } }.contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityIdentifier("premium-yours")
             if yoursOpen {
-                if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)).padding(.horizontal, 16) }
+                if mine.isEmpty { Text("Nothing yet.").font(Lux.font(14, .medium)).foregroundStyle(Lux.cream.opacity(0.75)).padding(.horizontal, single ? 0 : 16) }
                 if let f, single {
-                    VStack(spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH, cardW: cardW) } }          // (in the grid's empty cell: one column of cards under the row)
+                    ScrollView(.vertical) { VStack(spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH, cardW: cardW) } } }          // (in the grid's empty cell: one column of cards under the row, scrolling inside the cell)
                 } else if let f {
                     LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) { ForEach(mine) { padPackCard($0, f, rowH: rowH, cardW: cardW) } }
                 } else {
