@@ -6,8 +6,8 @@
 //    EarsReactor dispatches detector events to the Jellies in the room with the locks (meal, close-up approach, bath, voice, training, race) and
 //                drives the dance. THE DANCE (ears-twostep-r1) is ONE simple move, a TWO-STEP side to side on the beat, WHERE THEY STAND: step right, together,
 //                step left, together (four beats, every Jelly on the same beat, in unison): small steps with a real foot lift through the Show's step engine
-//                (`danceLaunch`: feet never slide or cross) and a body shift small enough that the legs stay attached. No walk to a row, no routines, no hops
-//                or spins. The beat is the sway clock (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so nothing pops) and the steps
+//                (`danceLaunch`: feet never slide or cross) and a body shift small enough that the legs stay attached. No routines, no hops
+//                or spins. (dance-lineup-r1: after `EarsDance.lineUpAfter` seconds of steady music they walk, with the plain locked walk, into a formation and go on dancing there: `EarsLineUp`.) The beat is the sway clock (Audio/EarsSway.swift: a free-running clock steered by the tempo tracker, so nothing pops) and the steps
 //                are timed on it, so they go on at the clock's own tempo through a lost beat (the clock coasts) until the music stops; before the first beat is heard the clock
 //                runs at its slow idle tempo. When the music stops they finish the step, close their feet and go back to normal life. Sleeping
 //                Jellies only stir unless it is very loud. Cooldowns are the detector's. The music-note thought bubble above each dancer is drawn by
@@ -74,6 +74,100 @@ nonisolated enum EarsDance {
     /// The side shift of the body (u, commanded, in the body's frame: + = screen right) on the step out. The soft body follows part of it; the EarsTwoStepTests
     /// measure what the eye sees and that the feet stay attached.
     static let shift: Float = 0.05
+    /// dance-lineup-r1: seconds of steady music (the dance on, no end pending) before the dancers walk into the formation; the middle one of three stands this far behind the two at the sides (toward the back of the room).
+    static let lineUpAfter: Double = 8
+    static let lineUpBack: Float = 0.3
+    /// A walk to the spot is given up after this long (he dances where he stands); the turn to the camera likewise.
+    static let walkGiveUp: Float = 14
+    static let turnGiveUp: Float = 3
+}
+
+/// dance-lineup-r1: where the dancers stand once the music has been steady for a while, and who goes where. One: the centre. Two: side by side. Three: a row across, the two at the sides slightly in
+/// front (toward the camera), the middle one `EarsDance.lineUpBack` behind them. Pure placement; the reactor walks them there with the plain walk. `-EarsLineUp 0` switches it off (today's dance in place).
+nonisolated enum EarsLineUp {
+    private static let env = ProcessInfo.processInfo.environment
+    static var on: Bool = {
+        if let e = env["EARSLINEUP"] { return e != "0" }
+        guard DevArgs.enabled, let v = UserDefaults.standard.string(forKey: "EarsLineUp") else { return true }
+        return !["0", "no", "false", "off"].contains(v.lowercased())
+    }()
+    /// Centre-to-centre spacings tried (widest first) and the least any two may be apart.
+    static let spacings: [Float] = [2.0, 1.9, 1.8, 1.7, 1.6]
+    static let minGap: Float = 1.6
+    /// Depths (z of the side spots; the call spot is 2.4): the middle of the floor first, then any.
+    static let middle: [Float] = [1.8, 2.0, 1.6, 2.2, 1.4]
+    static let depths: [Float] = [2.0, 1.8, 1.6, 2.2, 1.4, 1.2, 0.8, 0.4]
+    static let slides: [Float] = [0, -0.4, 0.4, -0.8, 0.8]
+    static let bodyRadius: Float = 0.8
+    /// A spot is at least this far from a body that will not move (a sleeper, a diner on his way).
+    static let clearOfOthers: Float = 1.2
+
+    /// `n` spots (left to right; for three the middle one is second), empty when nothing fits (nobody moves).
+    static func spots(count n: Int, back: Float = EarsDance.lineUpBack, free: (SIMD2<Float>) -> Bool, halfWidth: (Float) -> Float) -> [SIMD2<Float>] {
+        guard n >= 1, n <= 3 else { return [] }
+        func fit(_ sp: Float, _ z: Float) -> [SIMD2<Float>]? {
+            for cx in slides {
+                let ps: [SIMD2<Float>]
+                switch n {
+                case 1: ps = [SIMD2(cx, z)]
+                case 2: ps = [SIMD2(cx - sp / 2, z), SIMD2(cx + sp / 2, z)]
+                default: ps = [SIMD2(cx - sp, z), SIMD2(cx, z - back), SIMD2(cx + sp, z)]
+                }
+                guard ps.allSatisfy({ abs($0.x) <= halfWidth($0.y) - 0.85 }) else { continue }
+                if ps.allSatisfy(free) { return ps }
+            }
+            return nil
+        }
+        let sps = n == 1 ? [Float(0)] : spacings
+        for sp in sps { for z in middle { if let r = fit(sp, z) { return r } } }
+        for z in depths { for sp in sps { if let r = fit(sp, z) { return r } } }
+        return []
+    }
+
+    /// For each dancer (index into `from`) the index of his spot: the assignment with the least total walking distance, which never has two paths crossing (a crossing could be uncrossed to a shorter total).
+    static func assign(from: [SIMD2<Float>], to spots: [SIMD2<Float>]) -> [Int] {
+        let n = from.count
+        guard n == spots.count, n > 0 else { return [] }
+        var best = Array(0..<n), bestCost = Float.infinity
+        func go(_ k: Int, _ cur: inout [Int], _ used: inout [Bool], _ cost: Float) {
+            if cost >= bestCost { return }
+            if k == n { bestCost = cost; best = cur; return }
+            for s in 0..<n where !used[s] {
+                used[s] = true; cur.append(s)
+                go(k + 1, &cur, &used, cost + simd_distance(from[k], spots[s]))
+                cur.removeLast(); used[s] = false
+            }
+        }
+        var cur = [Int](), used = [Bool](repeating: false, count: n)
+        go(0, &cur, &used, 0)
+        return best
+    }
+
+    /// The body (and a little either side) is inside the picture and clear of the HUD rails, as the room camera sees the floor.
+    static func onScreenClear(_ p: SIMD2<Float>) -> Bool {
+        let asp = GameCamera.aspect
+        let size = CGSize(width: CGFloat(1000 * asp), height: 1000)
+        let rails = HUDLayout.railRects(aspect: asp)
+        for dx: Float in [-0.6, 0, 0.6] {
+            guard let sp = GameCamera.screenPoint(floor: SIMD2(p.x + dx, p.y), size: size) else { return false }
+            let f = CGPoint(x: sp.x / size.width, y: sp.y / size.height)
+            if f.x < 0.03 || f.x > 0.97 || f.y < 0.2 || f.y > 0.92 { return false }
+            for r in rails where r.insetBy(dx: -0.01, dy: -0.03).contains(f) { return false }
+        }
+        return true
+    }
+
+    /// The game's floor: free of furniture, inside the roam floor, clear of the bodies that stay (`avoid`), and a place the walk can really end at (`reach`: the brain's own floor rules leave it where it is); in the picture and clear of the HUD first, free floor only when no such formation fits.
+    static func gameSpots(count n: Int, avoid: [SIMD2<Float>], reach: (SIMD2<Float>) -> Bool = { _ in true }) -> [SIMD2<Float>] {
+        func base(_ p: SIMD2<Float>) -> Bool {
+            guard FreeFloor.isFree(p, radius: bodyRadius) else { return false }
+            guard p.y <= (GameCamera.roamFloor?.maxZ ?? 5) - 0.3, p.y >= (GameCamera.roamFloor?.minZ ?? -2) + 0.3 else { return false }
+            return reach(p) && avoid.allSatisfy { simd_distance($0, p) >= clearOfOthers }
+        }
+        let hw: (Float) -> Float = { z in GameCamera.roamFloor?.halfWidth(at: z) ?? 2.6 }
+        let strict = spots(count: n, free: { base($0) && onScreenClear($0) && (GameCamera.roamFloor?.stopOK($0) ?? true) }, halfWidth: hw)
+        return strict.isEmpty ? spots(count: n, free: base, halfWidth: hw) : strict
+    }
 }
 
 /// The two-step: four steps, one a beat (every second beat on a fast song). The body goes to one side on the step out, stays there for the foot that closes up
@@ -220,6 +314,25 @@ final class EarsReactor {
         var resume: Int?
     }
 
+    /// dance-lineup-r1: one dancer's walk into the formation: close the feet, walk (the plain `.goTo`), turn to the camera; then he steps again where he stands.
+    struct Placing {
+        enum Phase { case closing, walking, turning }
+        var spot: SIMD2<Float>
+        var phase: Phase = .closing
+        var t: Float = 0
+        var lastAsk: Float = -10
+        var asks = 0
+        var turned = false
+    }
+    enum LineUpState { case waiting, active, noFit }
+
+    /// Seconds of steady music before the formation (nil = off: today's dance in place, nothing else touched). Tests pin it.
+    var lineUpAfter: Double? = EarsLineUp.on ? EarsDance.lineUpAfter : nil
+    /// Where the formation goes (count, bodies that stay, whether a walk can end at a point) -> spots; the game's floor by default, tests give their own.
+    var lineUpSpots: (Int, [SIMD2<Float>], (SIMD2<Float>) -> Bool) -> [SIMD2<Float>] = { EarsLineUp.gameSpots(count: $0, avoid: $1, reach: $2) }
+    private(set) var lineUp = LineUpState.waiting
+    private var steadySince: Double = 0
+    private(set) var placing: [Int: Placing] = [:]
     var locks = Locks()
     /// Another worker's lock (the race): read every tick.
     var extraLock: () -> Bool = { false }
@@ -325,11 +438,15 @@ final class EarsReactor {
             if dance == nil {
                 dance = Dance(beat: b, started: now); sway.reset(); onDance(true); note("dance on \(b.map { "\($0.bpm) bpm" } ?? "no beat")")
                 steppers.removeAll(); skips.removeAll(); events.removeAll(); closing.removeAll(); launched.removeAll(); originK = nil
+                steadySince = now; lineUp = .waiting; placing.removeAll()
                 if let st = store { firstDance = st.integer(forKey: Self.firstKey) % EarsDanceTwo.dances; st.set((firstDance + 1) % EarsDanceTwo.dances, forKey: Self.firstKey) }
                 else { firstDance = memoryFirst; memoryFirst = (memoryFirst + 1) % EarsDanceTwo.dances }
                 if Self.stepLog { NSLog("[ears] DANCE start (two-step)") }
             }
-            else { dance?.endAt = nil; dance?.beat = b ?? dance?.beat }
+            else {
+                if dance?.endAt != nil, lineUp == .waiting { steadySince = now }          // (the music came back in the tail: the wait starts again)
+                dance?.endAt = nil; dance?.beat = b ?? dance?.beat
+            }
             if let b { sway.hear(b, now: now) }
             for j in awake {
                 j.brain.ears.dancing = true; danced[ObjectIdentifier(j.brain)] = j.brain; j.brain.face(.joyArc, hold: 1.6); j.brain.blushBump(hold: 2.4, peak: 0.5)          // the dance: "^^" eyes and a blush
@@ -428,6 +545,7 @@ final class EarsReactor {
     private func driveDance(_ jellies: [Jelly], dt: Float, now: Double) {
         guard let d = dance else { return }
         sway.tick(dt: Double(dt))
+        updateLineUp(jellies, now: now)
         // the last `fade` seconds of the tail ease the sway out
         let tailK = Float(d.endAt.map { min(1, max(0, ($0 - now) / EarsDance.fade)) } ?? 1)
         let beatOK = d.endAt == nil
@@ -440,6 +558,7 @@ final class EarsReactor {
             brain.idleState.cooldown = max(brain.idleState.cooldown, 1.5)
             var sr = steppers[j.id] ?? Stepper(mark: brain.position)
             let free: Bool = { if case .none = brain.script, brain.pending == nil, !brain.gait.isBusy { return true } else { return false } }()
+            if placing[j.id] != nil, driveLineUp(j, &sr, free: free, dt: dt, tailK: tailK, beatOK: beatOK) { steppers[j.id] = sr; continue }          // (closing up / walking in / turning: no steps, no `blocked()` freeing)
             if beatOK, sway.settled || brain.danceDrive != nil || sr.spinning { driveTwoStep(j, &sr, now: now, dt: dt) }          // (a clock still catching up with the first beat waits: the first steps would be rushed)
             else if brain.danceDrive != nil, !beatOK { closeStance(j, &sr); releaseArms(brain, &sr) }
             else { sr.k = nil; sr.resume = nil; sr.blocked = 0; if !brain.gait.isBusy { resetAir(brain) }; releaseArms(brain, &sr) }
@@ -455,6 +574,82 @@ final class EarsReactor {
             } else { brain.ears.clear() }
             steppers[j.id] = sr
         }
+    }
+
+    // MARK: the formation (dance-lineup-r1)
+
+    /// Once per dance, after `lineUpAfter` s of steady music (no end pending), in the home room only, with nobody mid-spin: the dancers who are free get their spots and start to walk.
+    private func updateLineUp(_ jellies: [Jelly], now: Double) {
+        guard let after = lineUpAfter else { return }
+        placing = placing.filter { id, _ in jellies.contains { $0.id == id && $0.brain.ears.dancing } }
+        guard lineUp == .waiting, let d = dance, d.endAt == nil, now - steadySince >= after, !locks.blocksBig else { return }
+        let dancing = jellies.filter { $0.brain.ears.dancing }
+        guard !dancing.isEmpty, dancing.allSatisfy({ $0.brain.homeRoom }) else { return }
+        let dancers = dancing.filter { !$0.brain.isNapping && !$0.brain.reserved }
+        guard !dancers.isEmpty else { return }
+        // wait (a tick at a time) for a turn in the air or a reaction to be over
+        for j in dancers {
+            if anims[j.id] != nil || steppers[j.id]?.spinning == true { return }
+            if case .spin = j.brain.script { return }
+        }
+        let ids = Set(dancers.map { $0.id })
+        let avoid = jellies.filter { !ids.contains($0.id) }.map { GameCare.floorPos($0.brain, $0.sim) }
+        let spots = lineUpSpots(dancers.count, avoid, { p in dancers.allSatisfy { simd_distance($0.brain.fixed(p), p) < 0.15 } })
+        let from = dancers.map { GameCare.floorPos($0.brain, $0.sim) }
+        guard spots.count == dancers.count else { lineUp = .noFit; note("dance: no formation fits, dancing where they stand"); return }
+        lineUp = .active
+        let pick = EarsLineUp.assign(from: from, to: spots)
+        for (i, j) in dancers.enumerated() {
+            let spot = spots[pick[i]]
+            if dancers.count == 1, simd_distance(from[i], spot) < 0.4 { continue }          // (already at the centre)
+            placing[j.id] = Placing(spot: spot)
+        }
+        note("dance: formation of \(dancers.count)")
+        if Self.stepLog { NSLog("[ears] LINEUP go spots=%@ from=%@", spots.map { String(format: "(%.2f,%.2f)", $0.x, $0.y) }.joined(separator: " "), from.map { String(format: "(%.2f,%.2f)", $0.x, $0.y) }.joined(separator: " ")) }
+    }
+
+    /// One tick of one dancer's way into the formation. True while he is closing up / walking / turning (the caller skips the steps and the sway); false once he is placed (or the walk was given up): he steps again from where he stands.
+    private func driveLineUp(_ j: Jelly, _ sr: inout Stepper, free: Bool, dt: Float, tailK: Float, beatOK: Bool) -> Bool {
+        guard var pl = placing[j.id] else { return false }
+        let b = j.brain
+        pl.t += dt
+        func fade() {
+            sr.gain = max(0, sr.gain - dt / EarsDance.fadeToSteps)
+            if sr.gain > 0 {
+                let g = sr.gain * tailK, amp = b.amplitude
+                b.ears.write(pitch: 0, roll: sway.roll(maxRoll: EarsDance.sway) * g * amp, squash: 1 - (1 - sway.squash(depth: EarsDance.bob)) * g * amp)
+            } else { b.ears.clear() }
+        }
+        func done(_ why: String) { placing[j.id] = nil; if Self.stepLog { NSLog("[ears] LINEUP %d %@ at (%.2f,%.2f)", j.id, why, GameCare.floorPos(b, j.sim).x, GameCare.floorPos(b, j.sim).y) } }
+        switch pl.phase {
+        case .closing:
+            fade()
+            if b.danceDrive != nil {
+                if pl.t < EarsDance.closeGiveUp { closeStance(j, &sr); releaseArms(b, &sr) } else { stopSteps(b); releaseArms(b, &sr) }
+                placing[j.id] = pl
+                return true
+            }
+            sr.k = nil; sr.resume = nil; sr.apart = false; sr.blocked = 0
+            releaseArms(b, &sr)
+            if free { pl.phase = .walking; pl.t = 0 }
+        case .walking:
+            fade()
+            let here = GameCare.floorPos(b, j.sim)
+            if simd_distance(here, pl.spot) < 0.3, free { pl.phase = .turning; pl.t = 0 }
+            else if free, beatOK, pl.t - pl.lastAsk >= 1, pl.asks < 12 { pl.lastAsk = pl.t; pl.asks += 1; b.requestNow(.goTo(pl.spot)) }
+            else if pl.t > EarsDance.walkGiveUp { done("gave up the walk"); return false }
+            else if !beatOK, free { done("music ended on the way"); return false }
+        case .turning:
+            fade()
+            let off = abs(wrapAngle(b.yaw - b.faceCameraYaw()))
+            if !pl.turned, free {
+                pl.turned = true
+                if off > 0.3 { b.startTurn(to: b.faceCameraYaw(), sim: j.sim) } else { done("placed"); return false }
+            } else if pl.turned, free, off < 0.4 || pl.t > EarsDance.turnGiveUp { done("placed"); return false }
+            else if pl.t > EarsDance.turnGiveUp + 2 { done("placed"); return false }
+        }
+        placing[j.id] = pl
+        return true
     }
 
     /// The two-step of one dancer, one beat (one step) at a time on the sway clock: the foot leaves the floor `swingFrac` of a step before its beat and plants ON it (the Show's step
@@ -499,7 +694,7 @@ final class EarsReactor {
         let origin = originK ?? 0, yaw = wrapAngle(b.yaw - b.faceCameraYaw())
         let slot = EarsDanceTwo.slot(k: k, origin: origin, first: firstDance, blockSteps: EarsDanceTwo.blockSteps(every: every))
         var which = slot.dance
-        if which == 2, k < origin { which = 0 }          // (dance 3 as the session's first: the two-step until the first full phrase begins, so a spin never starts out of the blue)
+        if which == 2, k < origin || lineUp == .active { which = 0 }          // (in the formation the turning dance is the two-step: everyone faces the camera and no arm swings out)
         var c3 = 0
         let spec: DanceStepSpec, apart: Bool
         switch which {
@@ -616,6 +811,8 @@ final class EarsReactor {
 
     private func endDance(_ jellies: [Jelly]) {
         dance = nil
+        for j in jellies where placing[j.id] != nil { if case .goTo? = j.brain.pending { j.brain.pending = nil } }          // (a walk not yet begun is dropped; one under way ends by itself)
+        placing.removeAll(); lineUp = .waiting
         for j in jellies {
             let b = j.brain
             // feet out to the side (or a step in the air): finish it and close up after the dance (`closing`, ticked below); otherwise the stepping script just ends
