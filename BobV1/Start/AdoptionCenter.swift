@@ -246,7 +246,7 @@ struct AdoptionCenter: View {
                 PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
-                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { landscapeLayout(geo.size) } else { portraitLayout(geo.size) }
+                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else { portraitLayout(geo.size) }
                     if HUDLayout.isPad, mode == .more, !landscape, !bigText {          // iPad portrait: the coin pill sits in the top-right corner, clear of the title and the status bar
                         dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
@@ -331,7 +331,10 @@ struct AdoptionCenter: View {
     /// Sideways: under the stage in the left pane, below the "Drag to spin" pill row. nil on iPhone, small windows and large text (the card keeps its own place).
     static func tipSlot(_ size: CGSize, landscape: Bool, bigText: Bool) -> CGRect? {
         guard padMargin(size) > 0, !bigText else { return nil }
-        if landscape { return CGRect(x: 0, y: 0, width: size.width / 2, height: size.height - 12) }
+        if landscape {
+            let L = padLand(size, landH: headerHeight(more: true, rows: 1, tabs: true), pick: false)
+            return CGRect(x: L.m, y: 0, width: L.pane, height: L.stageY + 426 * L.us - 8)          // (above the "Drag to spin" pill row: 426 design units down the stage)
+        }
         let u = min((size.width - 2 * padMargin(size)) / 440, size.height / 956)
         return CGRect(x: 0, y: 0, width: size.width, height: (849 - 252) * u - 12)
     }
@@ -395,14 +398,14 @@ struct AdoptionCenter: View {
         let showStage = !compact || su >= 0.25
         let stageS: CGFloat = compact ? su : 1
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
-        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? Self.nameCardH : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
+        let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? (HUDLayout.isPad ? Self.padNameCardH : Self.nameCardH) : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - Self.pickStageLift          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - (HUDLayout.isPad ? 0 : Self.pickStageLift)          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
         return ZStack(alignment: .topLeading) {
-            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).offset(y: compact ? 100 : pickTight ? pickStageY : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
+            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).scaleEffect(HUDLayout.isPad && pickTight ? 1.2 : HUDLayout.isPad && padNaming ? 1.15 : 1, anchor: UnitPoint(x: 0.5, y: (pickTight ? Self.pickStageBottom : 430) / 470)).offset(y: compact ? 100 : pickTight ? pickStageY : padNaming ? 170 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
             topBar(pill: !HUDLayout.isPad, u: u)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
@@ -423,6 +426,53 @@ struct AdoptionCenter: View {
     private static let pickStageLift: CGFloat = 54
     private static let pickStageBottom: CGFloat = 385
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
+    /// iPad: the naming card is as tall as its content (26 + prompt 23...46 + 14 + field 56 + 14 + ideas 36 = 169...192) plus a little, so nothing hangs empty under "Ideas".
+    private static let padNameCardH: CGFloat = 196
+
+    /// iPad sideways (window short side over 600): the two panes, in window points. Right column = the header, card and button (440 design units wide, scale `ur`), its card's right edge on W - M,
+    /// centred vertically and with the same top on every step; left pane = what is left (W - 2M - G - card), the stage scaled to fill its width (species / naming: design span 22...418, the arrows
+    /// move in to 22 and 374; pick page: span 10...430).
+    struct PadLand {
+        var m: CGFloat, ur: CGFloat, cardW: CGFloat, pane: CGFloat, us: CGFloat, stageX: CGFloat, stageY: CGFloat, colX: CGFloat, colY: CGFloat, colH: CGFloat
+    }
+    static func padLand(_ size: CGSize, landH: CGFloat, pick: Bool) -> PadLand {
+        let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
+        let colH = landH + 252 + 68 + 12
+        let ur = min(((size.width - 2 * m) / 2 - 20) / 440, (size.height - 2 * m) / colH)
+        let cardW = 408 * ur
+        let pane = size.width - 2 * m - g - cardW
+        let x0: CGFloat = pick ? 10 : 22, span: CGFloat = pick ? 420 : 396
+        let us = min(pane / span, (size.height - 2 * m) / 470)
+        return PadLand(m: m, ur: ur, cardW: cardW, pane: pane, us: us,
+                       stageX: m + (pane - span * us) / 2 - x0 * us, stageY: (size.height - 470 * us) / 2,
+                       colX: size.width - m - 424 * ur, colY: (size.height - colH * ur) / 2, colH: colH)
+    }
+
+    /// iPad sideways: see `PadLand`. The title block starts on the same line on every step; the stage fills the left pane.
+    private func padLandscapeLayout(_ size: CGSize) -> some View {
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        let landH = Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn)
+        let pick = step == .pick
+        let headH = step == .species ? landH : min(landH, 150)          // (no tabs / dots on the pick and naming steps: the card moves up under the title, the title keeps its place)
+        let L = Self.padLand(size, landH: landH, pick: pick)
+        let cardH: CGFloat = naming ? Self.padNameCardH : pick ? Self.pickCardH : 252
+        return ZStack(alignment: .topLeading) {
+            stageBlock(L.us, tight: !pick).frame(width: 440, height: 470, alignment: .topLeading)
+                .scaleEffect(L.us, anchor: .topLeading).frame(width: 440 * L.us, height: 470 * L.us, alignment: .topLeading)
+                .offset(x: L.stageX, y: L.stageY)
+            topBar(pill: false, u: 1).frame(width: 440, height: 130, alignment: .topLeading).offset(x: 6)
+            VStack(spacing: 6) {
+                headerBlock.frame(width: 440, height: headH, alignment: .top)
+                sheetCard(L.ur, height: cardH).frame(width: 408, height: cardH)
+                cta.frame(width: 400, height: 68)
+            }
+            .frame(width: 440, height: L.colH, alignment: .top)
+            .scaleEffect(L.ur, anchor: .topLeading).frame(width: 440 * L.ur, height: L.colH * L.ur, alignment: .topLeading)
+            .offset(x: L.colX, y: L.colY)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
+    }
 
     private func landscapeLayout(_ size: CGSize) -> some View {
         let half = size.width / 2
@@ -929,7 +979,7 @@ struct AdoptionCenter: View {
     }
     /// The header block's top on the portrait canvas.
     private static let headerTop: CGFloat = 70
-    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1) -> some View {
+    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false) -> some View {
         let row = step == .pick
         let proj = rowProjection
         let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
@@ -974,8 +1024,8 @@ struct AdoptionCenter: View {
             if step == .species {
                 Rectangle().fill(Color.clear).contentShape(Rectangle()).frame(width: 330, height: 260)
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
-                roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: 14, y: 399 - 130 - 22)
-                roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: 382, y: 399 - 130 - 22)
+                roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: tight ? 22 : 14, y: 399 - 130 - 22)
+                roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
                 dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
                 bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
             } else if row {
