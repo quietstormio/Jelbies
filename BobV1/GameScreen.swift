@@ -1496,6 +1496,7 @@ struct GameScreen: View {
                 j.grime.sparkle = 0.5; j.grime.dirt = 0
             }
         }
+        if DevArgs.enabled, d.integer(forKey: "ToySeed") != 0 { for k in BallToy.kinds { model.care.store.grant(k.storeID) }; model.care.store.grant("toy-bubbleWand") }          // capture aid: -ToySeed 1 owns the toys, so the Play row has toys to show and scroll
         guard d.integer(forKey: "StoreSeed") != 0 else { return }
         let care = model.care
         care.store.grantStarterIfNeeded()
@@ -1815,6 +1816,7 @@ struct CareMenu: View {
                     .tutorialTarget("feed-empty", shape: .rounded(16))
             }
         }
+        .toyMenuAutoClose(enabled: kind == .toy) { if picker == .toy { withAnimation(Self.spring) { picker = nil } } }          // (the toy menu: closes itself after 1.5 s with no touch on it)
     }
 
     /// The unfolded picker / chip row under a row (Feed, Drink, Play, Tricks, Compete).
