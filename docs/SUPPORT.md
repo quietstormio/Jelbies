@@ -11,9 +11,9 @@
 - **Jelly Race, Jelly Show and Jelly Volleyball:** go out to compete and earn JellyCoins.
 
 ## The mic is not working
-A grown-up can turn the microphone on in your phone's Settings, under Jelmiko. Turn on Microphone and Speech Recognition.
+A grown-up can turn the microphone on in your device's Settings, under Jelmiko. Turn on Microphone and Speech Recognition.
 
-The first time you use your voice, the phone needs to download a small speech pack. Stay online once, then it works offline.
+The first time you use your voice, the device needs to download a small speech pack. Connect to the internet once. After that, it works offline.
 
 ## How do I start over?
 Open Settings in the game and tap Reset save, then hold the red button. This erases your Jelmiko, JellyCoins and items for good.
