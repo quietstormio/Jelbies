@@ -57,7 +57,7 @@ extension BlobBrain {
     static let tossCrouch: Float = 0.20
     static let tossCrownRise: Float = 0.42
     /// The side lean of a planned kick's wind-up and snap (rad).
-    static let tossLeanAmount: Float = 0.22
+    static let tossLeanAmount: Float = 0          // (play-spread-r1: was 0.22 rad of side lean: a kicker now FACES where the ball goes, so a sideways roll only made it read as a kick to the side)
 
     /// How far the header's hop travels toward the way he faces (m). 0.012 = the 1 cm hop that only gives the hop its heading; beach-aim-r1 sets a little more while the beach ball is live, because the bodies stay where they are and each hop landed about 0.2 m behind its take-off.
     nonisolated(unsafe) static var tossHopStep: Float = 0.012
@@ -133,6 +133,12 @@ extension BlobBrain {
         guard !feet.active else { idleState.toss.stage = 1; idleState.phaseT = 0; return }
         idleState.toss.stage = 1; idleState.phaseT = 0
         idleFootStep(reach: SoccerTuning.stompReach, rate: SoccerTuning.stompRate, peak: SoccerTuning.stompPeak)
+    }
+    /// play-spread-r1: a stand still being WALKED to is given up (the ball went elsewhere): stopped at once between steps.
+    func tossWalkRelease(_ sim: SoftBody, _ skinner: Skinner) {
+        guard idleState.kind == .tossBump, idleState.toss.walking, !idleState.toss.header, !idleState.toss.foot, !feet.active else { return }
+        abortAll(sim, skinner)
+        tossFaceYaw = nil
     }
     /// Has a header approach going (walking, turning, ready or crouching): the controller may re-aim or release it.
     var tossHeaderApproach: Bool { idleState.kind == .tossBump && idleState.toss.header }
@@ -229,7 +235,7 @@ extension BlobBrain {
         case 6:          // a planned kick: stands ready on the line facing where it will go (held with turn steps) until the ball is nearly here
             if idleState.yielding || s.abort || t > 3.5 { idleState.toss = s; idleFinish(skinner); return }
             _ = turnSteps(goal: idleState.goalYaw, tol: 0.10)
-            if s.go, !feet.active { s.stage = 5; idleState.phaseT = 0 }
+            if s.go, !feet.active, abs(wrapAngle(idleState.goalYaw - yaw)) < 0.15 { s.stage = 5; idleState.phaseT = 0 }          // (play-spread-r1: the wind-up starts once he faces where the ball will go)
         case 3:          // a header: stands ready on the player's line (held on it with turn steps) until the ball is nearly here
             if idleState.yielding || s.abort || t > 3.5 { idleState.toss = s; idleFinish(skinner); return }
             _ = turnSteps(goal: idleState.goalYaw, tol: 0.10)

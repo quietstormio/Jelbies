@@ -18,9 +18,9 @@ nonisolated enum BoutMath {
     /// The first this many touches of a bout are never aimed out of reach.
     nonisolated(unsafe) static var safeTouches = 2
     /// A spot nobody else stands nearer than this to (bodies keep apart).
-    static let keepAway: Float = 2.0
+    static var keepAway: Float { PlayTuning.scatter ? 2.4 : 2.0 }
     /// A ball never comes down further out sideways than this (a wide landscape floor: a ball against a side wall is not reachable from behind).
-    static let sideLimit: Float = 2.5
+    static var sideLimit: Float { PlayTuning.scatter ? 4.6 : 2.5 }
 
     /// A spot `0.6...1.2` from where the receiver stands (`miss`: 2.2...2.8, out of reach), inside the floor, at least `keepAway` from everybody else.
     static func pickFree(near c: SIMD2<Float>, keepOff: [SIMD2<Float>], miss: Bool, reach: (Float) -> Float, zlo: Float, zhi: Float, rnd: () -> Float) -> SIMD2<Float> {
@@ -116,8 +116,9 @@ extension PlayToss {
         let zr = Self.bodyZ()
         let zs = jellies.filter { !$0.free }.compactMap { home[$0.id]?.y }
         let zc = zs.isEmpty ? j.pos.y : zs.reduce(0, +) / Float(zs.count)
-        let zlo = max(zr.lowerBound + 0.25, TossTuning.zBack + 3.0, zc - 1.6)          // (a ball on the floor needs room behind it for the one who sends it back)
-        let zhi = max(min(zr.upperBound - 0.25, catchZ() - 1.3, zc + 1.0), zlo + 0.5)          // (the row's own depth: the ball is never aimed into the far back or the front band)
+        let sc = PlayTuning.scatter          // (play-spread-r1: the Jelmiko stand anywhere on the floor: the aim band is the floor's, not the row's)
+        let zlo = max(zr.lowerBound + 0.25, TossTuning.zBack + (sc ? 2.2 : 3.0), sc ? -9 : zc - 1.6)          // (a ball on the floor needs room behind it for the one who sends it back)
+        let zhi = max(min(zr.upperBound - 0.25, sc ? 9 : catchZ() - 1.3, sc ? 9 : zc + 1.0), zlo + 0.5)          // (the row's own depth: the ball is never aimed into the far back or the front band)
         let r = ball.radius, g = TossTuning.gravity
         var from = ball.pos
         from.y = max(from.y, j.headTop + r * 0.8)

@@ -58,6 +58,7 @@ extension GameCare {
         clearHighlight()
         applyPlayWorld()
         play.onEvent = { [weak self] e in self?.playFeedback(e) }
+        play.wantsNet = net && kind == .soccerball && !park.inScene          // (play-spread-r1: the spots keep room behind the line for the net)
         play.begin(ball: kind, title: kind.title, jellies: playJellies())
         if net, kind == .soccerball, !park.inScene {          // (play-net-r1: the net comes with the soccer ball; the sleepers stay where they are, the net keeps off them)
             let line = Set(playJellies().map(\.id))
