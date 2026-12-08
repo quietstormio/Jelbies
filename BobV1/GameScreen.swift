@@ -729,6 +729,12 @@ struct GameScreen: View {
                 if let uid = care.store.placedDecor.first(where: { $0.kind == k })?.uid, let at = DecorField.shared.foot(uid).map({ DecorField.shared.position($0) }) {
                     let a = care.raceBook.actors.compactMap { a in a.brain.map { (a, $0) } }.min { simd_distance($0.1.position, at) < simd_distance($1.1.position, at) }
                     if let (act, b) = a { NSLog("[placetoys] kick %@ %@", nm, b.startCommandedDecor(move, only: k, act.sim, act.skinner) ? "ok" : "REFUSED") }
+                    if DevArgs.enabled, UserDefaults.standard.bool(forKey: "EmoteLog"), let foot = DecorField.shared.foot(uid) {          // (toy-fix-r1: where every body stands against the piece's footprint edge, every 0.5 s for 30 s)
+                        for k in 0..<60 {
+                            await sleep(0.5)
+                            for x in care.raceBook.actors.compactMap({ $0.brain }) { NSLog("[toybody] k=%d id=%d species=%d pos=%.2f,%.2f edgeDist=%.2f", k, x.steerID, x.species, x.position.x, x.position.y, foot.distance(x.position)) }
+                        }
+                    }
                 }
             }
             // capture aid (toy-sweep-r1): -ToyPutAway "<kind>" -ToyPutAwayAfter <seconds>: the double tap's put-away (the same call the gesture makes) on that toy after the delay
@@ -742,7 +748,13 @@ struct GameScreen: View {
             for _ in 0..<400 where LaunchGate.shared.visible || care.playJellies().isEmpty { await sleep(0.1) }
             await sleep(2.5)
             let mode = d.integer(forKey: "PlayDemo")
-            if mode != 3 { for k in (mode == 5 ? [DecorKind.ball, .soccerball] : [DecorKind.ball, .soccerball, .beachball]) { care.store.grant(k.storeID) }; if mode == 2 { care.store.grant("toy-bubbleWand") } }          // (-PlayDemo 5: only the bouncy and soccer balls, so the picker shows the Soccer net card without scrolling)
+            if mode == 2, d.integer(forKey: "PlayDemoToys") > 0 {          // (toy-fix-r1: `-PlayDemoToys n` owns only the first n toys of the picker: ball, soccer ball, net, beach ball, hacky sack, wand)
+                let ids: [String] = [DecorKind.ball.storeID, DecorKind.soccerball.storeID, DecorKind.minigoal.storeID, DecorKind.beachball.storeID, DecorKind.footbag.storeID, "toy-bubbleWand"]
+                for (i, id) in ids.enumerated() {          // (exactly the first n: a save from an earlier launch keeps its counts, so the others are taken away)
+                    if i < d.integer(forKey: "PlayDemoToys") { if care.store.count(id) < 1 { care.store.grant(id) } }
+                    else if care.store.count(id) > 0 { care.store.saved.counts[id] = nil; care.store.save() }
+                }
+            } else if mode != 3 { for k in (mode == 5 ? [DecorKind.ball, .soccerball] : [DecorKind.ball, .soccerball, .beachball]) { care.store.grant(k.storeID) }; if mode == 2 { care.store.grant("toy-bubbleWand") } }          // (-PlayDemo 5: only the bouncy and soccer balls, so the picker shows the Soccer net card without scrolling)
             if mode >= 2, mode <= 3 || mode == 5 {
                 withAnimation(CareMenu.spring) { open.wrappedValue = true; picker.wrappedValue = .toy }
             } else {
@@ -1748,7 +1760,9 @@ struct CareMenu: View {
         let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale)          // what the HUD row leaves beside the left rail (margins 16 x 2, rail 62, gaps, the menu's own padding)
         let noFood = kind == .food && entries.isEmpty          // an empty bag: say where food comes from
         let pad = HUDLayout.isPad
-        let chipW: CGFloat = 108          // iPad: chips of one fixed width, so the row's width is known up front (the measured width lagged and clipped the first chip)
+        let toyRow = kind == .toy          // (toy-fix-r1 G1: the Play strip too has cards of one fixed width on a phone, so the menu column is made as wide as the strip up front: the measured width lagged and the column clipped the strip's first cards)
+        let chipW: CGFloat = pad ? 108 : 84          // iPad: chips of one fixed width, so the row's width is known up front (the measured width lagged and clipped the first chip)
+        let fixedRow = pad || toyRow
         let padRowW = CGFloat(entries.count) * chipW + CGFloat(max(0, entries.count - 1)) * 10 + 16
         let noToys = kind == .toy && entries.isEmpty          // no toy bought yet: the button goes to the Shop's Toys tab
         return VStack(spacing: 2) {
@@ -1769,12 +1783,13 @@ struct CareMenu: View {
                                 }
                             }
                             .opacity(e.out ? 0.45 : 1)
-                            Text(e.name).jFont(pad ? 14 : 11, .semibold).foregroundStyle(Self.brown).lineLimit(1).minimumScaleFactor(pad ? 0.7 : 1)
-                                .frame(maxWidth: pad ? chipW - 12 : nil)
+                            Text(e.name).jFont(pad ? 14 : 11, .semibold).foregroundStyle(Self.brown).lineLimit(1).minimumScaleFactor(fixedRow ? 0.7 : 1)
+                                .frame(maxWidth: fixedRow ? chipW - 12 : nil)
                                 .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Self.cream))
                         }
                     }
                     .buttonStyle(.plain)
+                    .frame(width: toyRow && !pad ? chipW : nil)
                     .tutorialTarget(kind == .food && i == 0 ? "food" : nil, shape: .rounded(16))
                     .accessibilityIdentifier(e.ident)
                     .accessibilityLabel(e.count.map { $0 == 0 ? "\(e.name), none left" : "\(e.name), \($0) left" } ?? e.name)
@@ -1784,7 +1799,7 @@ struct CareMenu: View {
             .padding(.horizontal, 8).padding(.vertical, 8)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
         }
-        .frame(width: min(pad ? padRowW : max(pickerWidth, 1), cap))
+        .frame(width: min(fixedRow ? padRowW : max(pickerWidth, 1), cap))
         .padding(.trailing, 0)
         }
             if noToys {
