@@ -71,6 +71,21 @@ struct GameScreen: View {
         return town != nil || settingsOpen
         #endif
     }
+    /// The screen in front of the room for the message bar (UI/GameMessageCenter.swift): nil in the room and in every scene; ids as the tip cards' `TipPlace.of`.
+    private var messagePage: String? {
+        if model.care.wallAlbumOpen || PhotoMode.shared.albumOpen { return "album" }
+        if settingsOpen { return "settings" }
+        guard let t = town else { return nil }
+        switch t {
+        case .town: return "town"
+        case .shop: return "shop"
+        case .track: return "race"
+        case .studio: return "show"
+        case .condition: return "profile"
+        case .friends: return "friends"
+        case .volley: return "volley"
+        }
+    }
     private var a11yMotionReduced: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     private var cleaning: Bool { model.care.bath.active }
     private var racing: Bool { model.care.tripActive || model.care.play.active }          // (Play mode hides the HUD like a trip: Done is its way out)
@@ -471,8 +486,9 @@ struct GameScreen: View {
         .onChange(of: model.care.show.active) { was, on in if was && !on { cameHomeNudge() } }
         .onChange(of: model.care.volley.active) { was, on in if was && !on { cameHomeNudge() } }
         .onChange(of: model.care.park.active) { was, on in if was && !on { cameHomeNudge() } }
+        .onChange(of: messagePage) { _, p in GameMessageCenter.shared.gamePage = p }          // lines belong to the screen they were said on
         .onChange(of: covered) { _, c in model.coverUp = c; model.care.roomCovered = c }          // a full-screen screen hides the room: the stage renders at 5 fps until it closes (MelonController.applyFrameRate)
-        .onAppear { model.coverUp = covered; model.care.roomCovered = covered; DayClock.shared.setOutingRate(outing) }
+        .onAppear { GameMessageCenter.shared.gamePage = messagePage; model.coverUp = covered; model.care.roomCovered = covered; DayClock.shared.setOutingRate(outing) }
         .onChange(of: bagOpen) { _, on in model.care.select.sheetOpen = on || rosterOpen || bookOpen; if !on { bagTab = nil; bagWho = nil } }
         .overlay { RoomSwitchVeil(care: model.care) }
         .overlay { if MoveClockOverlay.on { MoveClockView() } }          // (-MoveClockOverlay 1: the game clock of the logs, for cutting strips)

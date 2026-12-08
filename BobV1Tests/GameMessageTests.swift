@@ -12,6 +12,7 @@ final class GameMessageTests: XCTestCase {
     private func make(tip: Bool = false) -> GameMessageCenter {
         let c = GameMessageCenter()
         c.autoSchedule = false
+        c.clock = { Date(timeIntervalSince1970: 1_000_001) }
         c.tipShowing = { tip }
         return c
     }
@@ -192,5 +193,152 @@ final class GameMessageTests: XCTestCase {
             if rx.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { offenders.append("\(rel): own message overlay") }
         }
         XCTAssertTrue(offenders.isEmpty, "own overlays left: \(offenders)")
+    }
+
+    // MARK: lines belong to the screen they were said on (M1)
+
+    func testRoomLineIsDroppedWhenAPageComesInFront() {
+        let c = make()
+        c.post("Cuddled up", identifier: "cuddle-notice", now: t0)
+        c.post("A park line", identifier: "park-toast", now: t0)
+        c.post("Grooming done", identifier: "groom-toast", now: t0)
+        c.post("Splash", icon: "speaker.wave.2.fill", priority: .caption, identifier: "caption", announce: false, now: t0)
+        XCTAssertEqual(c.current?.text, "Cuddled up"); XCTAssertNotNil(c.caption)
+        c.gamePage = "shop"
+        XCTAssertNil(c.current, "a room line does not stay up over a page"); XCTAssertNil(c.caption)
+        XCTAssertTrue(c.queue.isEmpty, "queued room lines (not held for the room) go with it")
+        XCTAssertEqual(c.page, "shop")
+    }
+
+    func testRoomOnlyLineSaidUnderAPageNeverShowsThereAndShowsWhenTheRoomIsBack() {
+        let c = make()
+        c.gamePage = "shop"
+        var seen = false
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", onShown: { seen = true }, now: t0)
+        XCTAssertNil(c.current, "the mic hint never shows on the Shop"); XCTAssertEqual(c.queue.count, 1); XCTAssertFalse(seen)
+        c.tick(now: t0 + 3); XCTAssertNil(c.current)
+        c.gamePage = nil
+        XCTAssertEqual(c.current?.text, "Hold the mic to talk", "held until the room is back"); XCTAssertTrue(seen)
+    }
+
+    func testHeldRoomLineDoesNotGoStaleUnderAPageAndShowsWhenTheRoomIsBack() {
+        let c = make()
+        c.gamePage = "town"
+        var seen = false
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", onShown: { seen = true }, now: t0)
+        c.tick(now: t0 + 30)          // far longer than the 8 s a queued line normally waits
+        XCTAssertEqual(c.queue.count, 1, "held for the room, not stale"); XCTAssertNil(c.current); XCTAssertFalse(seen)
+        c.gamePage = nil
+        XCTAssertEqual(c.current?.text, "Hold the mic to talk", "shows at once when the room is back"); XCTAssertTrue(seen)
+    }
+
+    func testMicHintCutShortByAPageComesBackWithTheRoom() {
+        let c = make()
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", now: t0)
+        XCTAssertNotNil(c.current)
+        c.gamePage = "town"; XCTAssertNil(c.current); XCTAssertEqual(c.queue.count, 1)
+        c.gamePage = nil; XCTAssertEqual(c.current?.text, "Hold the mic to talk")
+        let d = make(); d.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", now: t0 - 10)
+        d.tick(now: t0)          // it ran its whole time
+        d.gamePage = "town"; d.gamePage = nil; XCTAssertNil(d.current, "a hint that was fully shown is not shown again")
+    }
+
+    func testAPageLineThatWaitsStillGoesStale() {
+        let c = make()
+        c.gamePage = "shop"; c.sheetUp = true
+        c.post("Bought Apple", identifier: "shop-bought-toast", now: t0)
+        c.tick(now: t0 + GameMessageCenter.staleAfter + 1)
+        XCTAssertTrue(c.queue.isEmpty)
+    }
+
+    func testRefusalIsNotDrawnTwiceWhenThePageShowsTheSameWords() {
+        let c = make()
+        c.gamePage = "volley"; c.pageShows["volley-partner"] = "Needs a partner."
+        c.refuse("Needs a partner."); XCTAssertNil(c.current, "the lobby already says it")
+        c.refuse("Alien is asleep."); XCTAssertEqual(c.current?.text, "Alien is asleep.", "a different text is drawn")
+    }
+
+    func testShownMicHintLeavesWhenAPageOpensAndItsHookAlreadyRan() {
+        let c = make()
+        var seen = false
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", onShown: { seen = true }, now: t0)
+        XCTAssertTrue(seen)
+        c.gamePage = "shop"; XCTAssertNil(c.current)
+    }
+
+    func testPageLineShowsOnItsPageAndAnotherPageDropsIt() {
+        let c = make()
+        c.gamePage = "shop"
+        c.post("Premium packs are at the bottom", identifier: "premium-banner-closed-toast", now: t0)
+        XCTAssertEqual(c.current?.text, "Premium packs are at the bottom"); XCTAssertEqual(c.current?.page, "shop")
+        c.gamePage = "town"
+        XCTAssertNil(c.current, "a Shop line is not left over the Town map")
+    }
+
+    func testRefusalsStillShowOnThePageAndSurviveTheirPageClosing() {
+        let c = make()
+        c.gamePage = "race"
+        c.refuse("Violet is too tired to race")
+        XCTAssertEqual(c.current?.text, "Violet is too tired to race"); XCTAssertEqual(c.page, "race")
+        c.gamePage = nil
+        XCTAssertEqual(c.current?.text, "Violet is too tired to race", "a refusal is always seen (NoSilentRefusal)")
+        let d = make(); d.gamePage = "town"
+        d.refuse("The Spring is closed"); XCTAssertEqual(d.current?.text, "The Spring is closed")
+    }
+
+    func testMenuIsAPageToo() {
+        let c = make()
+        c.post("Cuddled up", identifier: "cuddle-notice", now: t0)
+        c.menuUp = true; XCTAssertNil(c.current); XCTAssertEqual(c.page, "menu")
+        c.post("Welcome home, Pip!", identifier: "welcome-home", now: t0 + 0.1)
+        XCTAssertNil(c.current)
+        c.menuUp = false; XCTAssertEqual(c.current?.text, "Welcome home, Pip!"); XCTAssertNil(c.page)
+    }
+
+    func testBoughtToastWaitsForTheItemSheetAndGoesStaleIfItStaysUp() {
+        let c = make()
+        c.gamePage = "shop"; c.sheetUp = true
+        c.post("Bought Apple", identifier: "shop-bought-toast", now: t0)
+        XCTAssertNil(c.current); XCTAssertEqual(c.queue.count, 1)
+        c.sheetUp = false
+        XCTAssertEqual(c.current?.text, "Bought Apple", "shown on the Shop once the sheet closes")
+        let d = make(); d.gamePage = "shop"; d.sheetUp = true
+        d.post("Bought Apple", identifier: "shop-bought-toast", now: t0)
+        d.tick(now: t0 + GameMessageCenter.staleAfter + 1)
+        d.sheetUp = false; XCTAssertNil(d.current, "a line that went stale while the sheet was up is dropped")
+    }
+
+    func testRoomIsExactlyAsBefore() {
+        let c = make()
+        for id in ["voice-tip", "cuddle-notice", "park-toast", "refusal", "caption"] { XCTAssertNil(c.page, id) }
+        c.post("Hold the mic to talk", priority: .chatty, identifier: "voice-tip", now: t0)
+        XCTAssertEqual(c.current?.text, "Hold the mic to talk")
+        XCTAssertEqual(GameMessageLayout.top(safeTop: 62), 62 + GameMessageLayout.hudBottom)
+    }
+
+    /// A page line's frame never meets the page's header row (back button + title, 44 pt at safeTop + 8) nor the home indicator, nor the page's pinned bottom bar, on every size and both ways.
+    func testPageLineClearsTheHeaderAndTheBottomBarOnEverySize() {
+        struct Dev { let w: CGFloat, h: CGFloat, top: CGFloat, bottom: CGFloat }
+        let upright = [Dev(w: 375, h: 667, top: 20, bottom: 0), Dev(w: 402, h: 874, top: 62, bottom: 34), Dev(w: 440, h: 956, top: 62, bottom: 34), Dev(w: 744, h: 1133, top: 24, bottom: 20), Dev(w: 1032, h: 1376, top: 24, bottom: 20)]
+        var devs = upright
+        for d in upright { devs.append(Dev(w: d.h, h: d.w, top: d.w < 700 ? 0 : d.top, bottom: d.w < 700 ? 21 : d.bottom)) }
+        for d in devs {
+            let size = CGSize(width: d.w, height: d.h)
+            let left: CGFloat = d.w > d.h && d.w < 1000 ? 62 : 0
+            let safe = UIEdgeInsets(top: d.top, left: left, bottom: d.bottom, right: left)
+            for page in ["town", "shop", "race", "show", "volley", "profile", "friends", "settings", "album", "menu"] {
+                let o = GameMessageLayout.pageAnchor(page: page, size: size, safe: safe)
+                for h in [44, 60, 110, 170] as [CGFloat] {          // one line ... a caption and a long line
+                    let frame = CGRect(x: o.x, y: o.y - h, width: GameMessageLayout.pageWidth(size, safeLeft: left), height: h)
+                    let header = CGRect(x: 0, y: d.top + 8, width: d.w, height: 44)
+                    XCTAssertFalse(frame.intersects(header), "\(page) \(d.w)x\(d.h) h\(h): line \(frame) meets the header \(header)")
+                    XCTAssertLessThanOrEqual(frame.maxY, d.h - d.bottom, "\(page) \(d.w)x\(d.h): line sits over the home indicator")
+                    XCTAssertGreaterThanOrEqual(frame.minX, 16 + left - 0.5); XCTAssertLessThanOrEqual(frame.maxX, d.w)
+                    // the page's pinned bar stands below the tip card's own place (TipPlace.of lift): the line is no lower than that card's bottom
+                    let lift = TipPlace.of(page).offset
+                    if lift > 0 { XCTAssertLessThanOrEqual(frame.maxY, d.h - lift + 0.5, "\(page): line is over the bottom bar") }
+                }
+            }
+        }
     }
 }
