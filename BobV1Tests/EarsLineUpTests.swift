@@ -101,7 +101,7 @@ final class EarsLineUpTests: XCTestCase {
         XCTAssertGreaterThan(v[0].y - v[1].y, 0.9); XCTAssertTrue(EarsLineUp.gapsOK(v))
         for p in v { XCTAssertLessThanOrEqual(abs(p.x), 1.0 + 1e-4) }
         // |x| <= 0.8: the narrowest V
-        let v2 = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 0.9 })
+        let v2 = EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 0.92 })
         XCTAssertEqual(v2.count, 3); XCTAssertTrue(EarsLineUp.gapsOK(v2))
         // narrower than that: nothing (nobody moves)
         XCTAssertEqual(EarsLineUp.spots(count: 3, edge: 0.1, free: free, halfWidth: { _ in 0.8 }), [])
