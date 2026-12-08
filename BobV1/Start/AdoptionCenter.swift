@@ -442,8 +442,8 @@ struct AdoptionCenter: View {
     static func padLand(_ size: CGSize, landH: CGFloat, pick: Bool, naming: Bool = false) -> PadLand {
         let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
         let colH = landH + 252 + 68 + 12
-        // the pick page's three-Jelmiko row is width-bound, so its card column is kept at phone size (scale 1: the card's tiles and text are the phone's, nothing can truncate) and the stage pane gets the rest
-        let ur = min(((size.width - 2 * m) / 2 - 20) / 440, (size.height - 2 * m) / colH, pick ? 1 : .infinity)
+        // the pick page's three-Jelmiko row is width-bound, so its card column is capped at scale 1.2 on the large iPads, 1 on the mini (the card keeps its design width, so nothing can truncate) and the stage pane gets the rest
+        let ur = min(((size.width - 2 * m) / 2 - 20) / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.2 : 1) : .infinity)
         let cardW = 408 * ur
         let pane = size.width - 2 * m - g - cardW
         // naming: no arrows, so the span is the platform and a little (55...385) and the Jelmiko grows again, up to the window's height
