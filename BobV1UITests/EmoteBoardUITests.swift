@@ -55,4 +55,46 @@ final class EmoteBoardUITests: XCTestCase {
             }
         }
     }
+
+    /// emote-mix-r2: 8 frames spread over the WHOLE forced emote (start to end) for each kind in EB_KINDS and the pair EB_PAIR (default bob,pearl): <EB_OUT>/<EB_TAG>_<kind>_f0...f7.png + <kind>.sheetspan (wall seconds).
+    func testSheet() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let out = env["EB_OUT"], !out.isEmpty, let kindsEnv = env["EB_KINDS"], !kindsEnv.isEmpty else { throw XCTSkip("EB_OUT / EB_KINDS not set") }
+        let pair = env["EB_PAIR"] ?? "bob,pearl", tag = env["EB_TAG"] ?? "p"
+        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        for kind in kindsEnv.split(separator: ",").map(String.init) {
+            let log = out + "/" + tag + "_" + kind + ".demolog"
+            try? FileManager.default.removeItem(atPath: log)
+            let app = XCUIApplication()
+            app.launchArguments += ["-NewGame", pair, "-MainMenu", "0", "-AutoContinue", "1", "-Intro", "0", "-Mute", "1", "-NeedsHappy", "1", "-ClockHour", "14", "-ContactDemo", kind, "-ContactDemoDelay", "4"]
+            app.launchEnvironment["CONTACTDEMO_LOG"] = log
+            app.launch()
+            _ = app.buttons["care-menu"].waitForExistence(timeout: 90)
+            func epoch(_ key: String) -> Double? {
+                guard let txt = try? String(contentsOfFile: log, encoding: .utf8), let r = txt.range(of: key + "=", options: .backwards) else { return nil }
+                return Double(txt[r.upperBound...].prefix(while: { $0 != "\n" && $0 != " " }))
+            }
+            var frames: [(t: Double, png: Data)] = []
+            let t0 = Date()
+            var startSeen: Double?
+            while Date().timeIntervalSince(t0) < 150 {
+                let now = Date().timeIntervalSince1970
+                if startSeen == nil { startSeen = epoch("startEpoch") }
+                if let e = epoch("endEpoch"), now > e + 0.5 { break }
+                if let txt = try? String(contentsOfFile: log, encoding: .utf8), txt.contains("started=0") { break }
+                if startSeen != nil {
+                    frames.append((now, XCUIScreen.main.screenshot().pngRepresentation))
+                    if frames.count > 140 { frames = frames.enumerated().filter { $0.offset % 2 == 0 }.map { $0.element } }
+                }
+            }
+            app.terminate()
+            guard !frames.isEmpty, let s0 = startSeen else { try? "no frames".write(toFile: out + "/" + tag + "_" + kind + ".none", atomically: true, encoding: .utf8); continue }
+            let e0 = epoch("endEpoch") ?? frames.last!.t
+            try? "start=\(s0) end=\(e0) wall=\(e0 - s0) frames=\(frames.count)".write(toFile: out + "/" + tag + "_" + kind + ".sheetspan", atomically: true, encoding: .utf8)
+            for i in 0..<8 {
+                let want = s0 + (e0 - s0) * (Double(i) + 0.5) / 8
+                if let f = frames.min(by: { abs($0.t - want) < abs($1.t - want) }) { try? f.png.write(to: URL(fileURLWithPath: out + "/" + tag + "_" + kind + "_f\(i).png")) }
+            }
+        }
+    }
 }
