@@ -19,6 +19,8 @@ nonisolated enum PairMix {
         guard let v = UserDefaults.standard.string(forKey: "PairMixOld") else { return false }
         return !["0", "no", "false", "off", "new"].contains(v.lowercased())
     }
+    /// env PAIRMIX_LOG=1 (dev builds): one NSLog line per counted start and per family pick, for measuring.
+    static let logOn: Bool = DevArgs.enabled && ProcessInfo.processInfo.environment["PAIRMIX_LOG"] == "1"
     /// The look-alike family: two upright bodies side by side facing the camera (cheekSquish and bellyBounce have weight 0 already).
     static let family: Set<SocialKind> = [.nuzzle, .boop, .cuddleLean, .swayHug, .highFive, .whisperGiggle, .sitTogether, .cheekSquish, .bellyBounce]
     /// After a family start this many further pair sessions start before the next family kind may be picked (a family kind at most once in `window` pair sessions).
@@ -48,6 +50,7 @@ extension BlobBrain {
         let room = pairMixRoom()
         let tick = (room.map { $0.socialBook.pairTick }.max() ?? 0) + 1
         for b in room { b.socialBook.pairTick = tick; if PairMix.family.contains(kind) { b.socialBook.familyTick = tick } }
+        if PairMix.logOn { NSLog("[pairmix] start tick=%d kind=%@ family=%d by=%d room=%@ game=%.1f", tick, kind.rawValue, PairMix.family.contains(kind) ? 1 : 0, steerID, room.map { String($0.steerID) }.sorted().joined(separator: ","), variety.now))
     }
 
     /// True while the family may not be picked in this room: fewer than 5 pair sessions have started since the last family start, or a family kind is planned and not started yet.
@@ -64,7 +67,10 @@ extension BlobBrain {
 
     /// Zeroes the family's weights in a pick table (rows stay, so the table's size and order are the old ones); if that leaves nothing, the table stays as it was.
     func pairMixLimit(_ w: inout [(SocialKind, Float)]) {
-        guard !PairMix.old, pairMixFamilyBlocked() else { return }
+        guard !PairMix.old else { return }
+        let blocked = pairMixFamilyBlocked()
+        if PairMix.logOn { NSLog("[pairmix] pick by=%d blocked=%d tickMax=%d fam=%@", steerID, blocked ? 1 : 0, ([self] + socialOthers()).map { $0.socialBook.pairTick }.max() ?? -1, ([self] + socialOthers()).map { String($0.socialBook.familyTick ?? -1) }.joined(separator: ",")) }
+        guard blocked else { return }
         var z = w
         for i in z.indices where PairMix.family.contains(z[i].0) { z[i].1 = 0 }
         if z.reduce(0, { $0 + $1.1 }) > 0 { w = z }
