@@ -30,10 +30,12 @@ final class PairMixSpeciesTests: XCTestCase {
         casts.append(("Matcha+Teddy", [2, 4])); casts.append(("Teddy+Matcha", [4, 2]))
         var fails: [String] = []
         for k in SocialKind.newPair { for c in casts {
+            NSLog("[pairmix] begin %@ %@", k.rawValue, c.0)
             let r = PairProbe.run(kind: k, cast: c.1, castName: c.0, maxSec: 45)
             PairProbe.tearDownGlobals()
             rows.append(Self.row(r) + String(format: "\t%.1f", r.footSlide * 100))
             let tag = "\(k.rawValue) \(c.0)"
+            NSLog("[pairmix] done %@ started=%d completed=%d skin=%.1f", tag, r.started ? 1 : 0, r.completed ? 1 : 0, r.minSkin * 100)
             if !(r.started && r.completed) { fails.append("\(tag): did not run to its end") }
             if r.minSkin < 0 { fails.append("\(tag): skins overlap \(r.minSkin * 100) cm") }
         } }
