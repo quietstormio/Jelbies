@@ -116,6 +116,46 @@ final class DiningGroup {
         return m
     }
     static let holdMax: Float = 7
+    /// `-MealHoldRing 0` (env `MEAL_HOLD_RING=0` for tests) = the lane hold of 947c1546: with three diners bunched together the pairwise waits can form a ring (0 waits for 1, 1 for 2, 2 for 0) and all three stand until `holdMax`.
+    nonisolated(unsafe) static var holdRing: Bool = !((DevArgs.enabled && UserDefaults.standard.object(forKey: "MealHoldRing") != nil && UserDefaults.standard.integer(forKey: "MealHoldRing") == 0) || ProcessInfo.processInfo.environment["MEAL_HOLD_RING"] == "0")
+    /// Who waits for whom at the start of a line-up (a function of the floors, the stands and who is eligible, so a test can call it without a room): diner i waits (stands where he is) until every diner in `lanes[i]` is at his stand.
+    /// Each pair of diners whose lanes pass closer than `laneClear` gets one waiter. `breakRings`: while the waits contain a ring that can never end (waiting only on each other, nobody within 0.4 of his stand),
+    /// the diner of the ring with the SHORTEST straight walk (ties: the lower index) stops waiting for the ring's members; nobody else's waits change.
+    static func laneWaits(floors: [SIMD2<Float>], stands: [SIMD2<Float>], eligible: [Int], breakRings: Bool) -> [Int: [Int]] {
+        var lanes: [Int: [Int]] = [:]
+        // (who waits: if one lane passes the OTHER's stand, the other would have to be walked round once he stands there, so the one whose lane passes it goes first and the other waits;
+        //  with both or neither, the longer walk waits)
+        func passes(_ i: Int, _ j: Int) -> Bool { segmentGap(floors[i], stands[i], stands[j], stands[j]) < laneClear }
+        for i in eligible { for j in eligible where j != i {
+            guard segmentGap(floors[i], stands[i], floors[j], stands[j]) < laneClear else { continue }
+            let li = simd_distance(floors[i], stands[i]), lj = simd_distance(floors[j], stands[j])
+            let iPassesJ = passes(i, j), jPassesI = passes(j, i)
+            let iWaits = iPassesJ == jPassesI ? (li > lj || (li == lj && i > j)) : jPassesI
+            if iWaits { lanes[i, default: []].append(j) }
+        } }
+        if breakRings {
+            while true {
+                let ring = lockedRing(lanes, floors: floors, stands: stands)
+                guard let r = ring.min(by: { a, b in
+                    let da = simd_distance(floors[a], stands[a]), db = simd_distance(floors[b], stands[b])
+                    return da != db ? da < db : a < b
+                }) else { break }
+                let rest = (lanes[r] ?? []).filter { !ring.contains($0) }
+                lanes[r] = rest.isEmpty ? nil : rest
+            }
+        }
+        return lanes
+    }
+    /// The held diners that can never be released: none within 0.4 of his stand (`arrived`), and each waits for another of them.
+    static func lockedRing(_ lanes: [Int: [Int]], floors: [SIMD2<Float>], stands: [SIMD2<Float>]) -> Set<Int> {
+        var s = Set(lanes.keys.filter { simd_distance(floors[$0], stands[$0]) >= 0.4 })
+        var changed = true
+        while changed {
+            changed = false
+            for i in s.sorted() where !(lanes[i] ?? []).contains(where: { s.contains($0) }) { s.remove(i); changed = true }
+        }
+        return s
+    }
     /// feeding-old-r1 (the owner 2026-11-18: "if it\'s better for them to line up then the tray"): LINE UP FIRST. With no tray on the floor the three walk straight to their places (left to right,
     /// ending in the place\'s yaw, with the lane rules); the tray pops once all stand there (or 3 s after the second one if the third is late, `lateGrace`), and each eats at once and leaves when done.
     /// `-MealTrayFirst 1` = the tray at the order, as in 3f941ded. The café (forcedOrigin) never lines up first: its table is out already.
@@ -485,16 +525,7 @@ final class DiningGroup {
         var lanes: [Int: [Int]] = [:]
         if Self.straightWalk, Self.laneHold, forcedOrigin == nil, trayOut || lineup {
             let eligible = brains.indices.filter { !released[$0] && (lineup || floor($0).y <= stands[placeOf[$0]].y + GameCare.popTolerance) }
-            // (who waits: if one lane passes the OTHER's stand, the other would have to be walked round once he stands there, so the one whose lane passes it goes first and the other waits;
-            //  with both or neither, the longer walk waits)
-            func passes(_ i: Int, _ j: Int) -> Bool { Self.segmentGap(floor(i), stands[placeOf[i]], stands[placeOf[j]], stands[placeOf[j]]) < Self.laneClear }
-            for i in eligible { for j in eligible where j != i {
-                guard Self.segmentGap(floor(i), stands[placeOf[i]], floor(j), stands[placeOf[j]]) < Self.laneClear else { continue }
-                let li = simd_distance(floor(i), stands[placeOf[i]]), lj = simd_distance(floor(j), stands[placeOf[j]])
-                let iPassesJ = passes(i, j), jPassesI = passes(j, i)
-                let iWaits = iPassesJ == jPassesI ? (li > lj || (li == lj && i > j)) : jPassesI
-                if iWaits { lanes[i, default: []].append(j) }
-            } }
+            lanes = Self.laneWaits(floors: brains.indices.map { floor($0) }, stands: brains.indices.map { stands[placeOf[$0]] }, eligible: eligible, breakRings: Self.holdRing && lineup)
         }
         heldFront = !lineup && DiningLayout.ends && sideSet && frontCount() > 0
         for i in brains.indices where !released[i] {

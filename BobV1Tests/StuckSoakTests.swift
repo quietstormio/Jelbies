@@ -29,7 +29,7 @@ final class StuckSoakTests: XCTestCase {
         let room = SoakRoom(count: count, landscape: landscape, seed: seed)
         defer { room.teardown(); StallLedger.on = false; StallLedger.writeFile = true; StallLedger.store = false; StallLedger.shared.sceneOverride = nil; StallLedger.shared.reset() }
         room.floorHeader()
-        let switches = "switches: seed=\(seed) count=\(count) n=\(n) landscape=\(landscape) toys=\(toys) homeSeats=\(DiningGroup.homeSeats) orderedPlaces=\(DiningGroup.orderedPlaces) laneHold=\(DiningGroup.laneHold) endsLayout=\(DiningGroup.endsLayout) rolling=\(DiningGroup.rolling) trayAtOrder=\(DiningGroup.trayAtOrder) variance=\(DiningGroup.variance) pickBudget=inf pace=0.56+9 sink=\(env["SOAK_NOSINK"] == "1" ? "off" : "on")"
+        let switches = "switches: seed=\(seed) count=\(count) n=\(n) landscape=\(landscape) toys=\(toys) homeSeats=\(DiningGroup.homeSeats) orderedPlaces=\(DiningGroup.orderedPlaces) laneHold=\(DiningGroup.laneHold) holdRing=\(DiningGroup.holdRing) endsLayout=\(DiningGroup.endsLayout) rolling=\(DiningGroup.rolling) trayAtOrder=\(DiningGroup.trayAtOrder) variance=\(DiningGroup.variance) pickBudget=inf pace=0.56+9 sink=\(env["SOAK_NOSINK"] == "1" ? "off" : "on")"
         room.ev("switches", -1, switches)
         if env["SOAK_NOSINK"] == "1" { MealTrace.sink = nil }
         let path = out + "/" + tag + ".tsv"
