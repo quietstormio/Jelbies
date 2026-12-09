@@ -20,6 +20,7 @@ extension GameCare {
     func tickFeature(_ a: JellyActor, brain b: BlobBrain, hideAll: Bool, instant: Bool = false, dt: Float) {
         let f = a.profile?.feature ?? JellyRoster.feature(slot: a.id)
         b.feature = f
+        if let pr = a.profile { b.sigAdopt(pr.character) }          // (the roster id for the carried signature countdown, BlobBrain+SigMoves2.swift)
         b.pandaInk = (a.profile?.character ?? JellyRoster.character(a.id)) == JellyRoster.pandaID
         b.species = JellyRoster.species(a.profile?.character ?? JellyRoster.character(a.id))          // (the signature moves' guard: BlobBrain+SigMoves.swift)
         features.setWingTint(a.id, WhiteWing.hasLook(a.profile?.character ?? JellyRoster.character(a.id)) ? WhiteWing.wingTint : nil)

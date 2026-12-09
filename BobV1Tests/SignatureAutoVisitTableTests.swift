@@ -27,6 +27,8 @@ final class SignatureAutoVisitTableTests: XCTestCase {
             return r
         }
         var lines: [String] = []
+        for old in [true, false] {
+        SigMoves.old = old; defer { SigMoves.old = false }
         for (hourName, hour) in [("midday", 12.0), ("21:00", 21.0), ("01:00", 1.0)] {
             let nv = Self.night(hour: hour)
             for mood in [IdleMood.okay, .happy] {
@@ -38,7 +40,7 @@ final class SignatureAutoVisitTableTests: XCTestCase {
                             let g = Array(rigs.prefix(n))
                             for (i, r) in g.enumerated() {
                                 r.brain.seed = UInt64(v + 1) &* 0x9E3779B97F4A7C15 &+ UInt64(i) &* 7919
-                                r.brain.sigUrge = .greatestFiniteMagnitude; r.brain.idleMood = mood; r.brain.idleNight = nv.night; r.brain.idleDeepNight = nv.deep
+                                r.brain.sigUrge = .greatestFiniteMagnitude; r.brain.sigKey = nil; r.brain.idleMood = mood; r.brain.idleNight = nv.night; r.brain.idleDeepNight = nv.deep
                                 r.brain.socialOthers = { g.map(\.brain) }
                                 if r.brain.idleState.kind != nil { r.brain.idleFinish(r.skinner) }
                             }
@@ -55,9 +57,10 @@ final class SignatureAutoVisitTableTests: XCTestCase {
                         }
                         cells.append("\(minutes) min: \(Int((Double(seen) / 2).rounded())) % (\(String(format: "%.2f", Double(moves) / 200)) moves)")
                     }
-                    lines.append("[table] \(hourName) night \(String(format: "%.2f", nv.night)) deep \(nv.deep) mood \(mood) Jelmiko \(n): " + cells.joined(separator: " | "))
+                    lines.append("[table] \(old ? "OLD" : "NEW") \(hourName) night \(String(format: "%.2f", nv.night)) deep \(nv.deep) mood \(mood) Jelmiko \(n): " + cells.joined(separator: " | "))
                 }
             }
+        }
         }
         for l in lines { print(l) }
         if let out = ProcessInfo.processInfo.environment["SIGTABLE_OUT"] { try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8) }
