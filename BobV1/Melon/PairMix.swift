@@ -50,7 +50,7 @@ extension BlobBrain {
         let room = pairMixRoom()
         let tick = (room.map { $0.socialBook.pairTick }.max() ?? 0) + 1
         for b in room { b.socialBook.pairTick = tick; if PairMix.family.contains(kind) { b.socialBook.familyTick = tick } }
-        if PairMix.logOn { NSLog("[pairmix] start tick=%d kind=%@ family=%d by=%d room=%@ game=%.1f", tick, kind.rawValue, PairMix.family.contains(kind) ? 1 : 0, steerID, room.map { String($0.steerID) }.sorted().joined(separator: ","), variety.now))
+        if PairMix.logOn { NSLog("[pairmix] start tick=%d kind=%@ family=%d by=%d room=%@ game=%.1f", tick, kind.rawValue, PairMix.family.contains(kind) ? 1 : 0, steerID, room.map { String($0.steerID) }.sorted().joined(separator: ","), variety.now) }
     }
 
     /// True while the family may not be picked in this room: fewer than 5 pair sessions have started since the last family start, or a family kind is planned and not started yet.
