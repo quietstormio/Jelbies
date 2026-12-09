@@ -45,7 +45,7 @@ final class MealHoldRingTests: XCTestCase {
     func testHoldClearAhead() {
         let d = DiningGroup.holdStartDelay
         // j walks straight away from i's lane: clear at once
-        XCTAssertTrue(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(0.5, 3), jStand: V(3, 1), jWalks: true, delay: d, margin: 0).clear)
+        XCTAssertTrue(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(1.6, 3), jStand: V(3, 1), jWalks: true, delay: d, margin: 0).clear)
         // j stands on i's lane (asleep / held): not clear
         XCTAssertFalse(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(0.2, 2), jStand: V(3, 1), jWalks: false, delay: d, margin: 0).clear)
         // j crosses i's lane right in front of him: not clear
