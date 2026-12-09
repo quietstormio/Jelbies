@@ -120,7 +120,7 @@ final class DiningGroup {
     nonisolated(unsafe) static var holdRing: Bool = !((DevArgs.enabled && UserDefaults.standard.object(forKey: "MealHoldRing") != nil && UserDefaults.standard.integer(forKey: "MealHoldRing") == 0) || ProcessInfo.processInfo.environment["MEAL_HOLD_RING"] == "0")
     /// Who waits for whom at the start of a line-up (a function of the floors, the stands and who is eligible, so a test can call it without a room): diner i waits (stands where he is) until every diner in `lanes[i]` is at his stand.
     /// Each pair of diners whose lanes pass closer than `laneClear` gets one waiter. `breakRings`: while the waits contain a ring that can never end (waiting only on each other, nobody within 0.4 of his stand),
-    /// the diner of the ring with the SHORTEST straight walk (ties: the lower index) stops waiting for the ring's members; nobody else's waits change.
+    /// the diner of the ring whose straight lane is clearest of the other bodies (clearance capped at `laneClear`; then the shortest walk, then the lower index) stops waiting for the ring's members; nobody else's waits change. (First try: the shortest walk alone: 4 of 150 meals in the hug scenario ended early, the walker had to pass a standing body.)
     static func laneWaits(floors: [SIMD2<Float>], stands: [SIMD2<Float>], eligible: [Int], breakRings: Bool) -> [Int: [Int]] {
         var lanes: [Int: [Int]] = [:]
         // (who waits: if one lane passes the OTHER's stand, the other would have to be walked round once he stands there, so the one whose lane passes it goes first and the other waits;
@@ -136,7 +136,15 @@ final class DiningGroup {
         if breakRings {
             while true {
                 let ring = lockedRing(lanes, floors: floors, stands: stands)
+                // (the one who goes must not have to walk through a body that stands: his straight lane's clearance from the others' floors, capped at `laneClear`, comes first; then the shortest walk, then the lower index)
+                func clearance(_ r: Int) -> Float {
+                    var m = laneClear
+                    for o in eligible where o != r { m = min(m, pointSegmentGap(floors[o], floors[r], stands[r])) }
+                    return m
+                }
                 guard let r = ring.min(by: { a, b in
+                    let ca = clearance(a), cb = clearance(b)
+                    if ca != cb { return ca > cb }
                     let da = simd_distance(floors[a], stands[a]), db = simd_distance(floors[b], stands[b])
                     return da != db ? da < db : a < b
                 }) else { break }
@@ -145,6 +153,12 @@ final class DiningGroup {
             }
         }
         return lanes
+    }
+    /// Distance from point p to the segment a-b.
+    static func pointSegmentGap(_ p: SIMD2<Float>, _ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float {
+        let d = b - a, l = simd_dot(d, d)
+        let t = l > 0 ? max(0, min(1, simd_dot(p - a, d) / l)) : 0
+        return simd_distance(p, a + d * t)
     }
     /// The held diners that can never be released: none within 0.4 of his stand (`arrived`), and each waits for another of them.
     static func lockedRing(_ lanes: [Int: [Int]], floors: [SIMD2<Float>], stands: [SIMD2<Float>]) -> Set<Int> {
