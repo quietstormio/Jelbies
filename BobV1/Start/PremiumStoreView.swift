@@ -499,9 +499,9 @@ struct PremiumStoreView: View {
         return PadPack(n: n, tw: tw, s: s, blockW: blockW(n, s), ah: ah)
     }
 
-    private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?) -> [AnyView] {
+    private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?, forceClothes: Bool = false) -> [AnyView] {
         let owned = PackBarState.isOwned(p, store: store)
-        if tab == 0 || !p.hasTricks {
+        if forceClothes || tab == 0 || !p.hasTricks {
             return PackTiles.clothingOrder(p).map { l in
                 let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
                 return AnyView(tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
@@ -514,26 +514,65 @@ struct PremiumStoreView: View {
     }
 
     /// Every piece of the pack on view at once (no sideways scrolling): rows of `pad.n`, every tile as tall as the tallest of its row.
-    private func padGrid(_ p: Pack, _ pad: PadPack) -> some View {
+    /// The Clothes grid is always laid out (hidden on the Tricks tab), so the area under the switch is the same size on both tabs and the words and the switch never move when the tab changes;
+    /// the tricks then fill that same area (`padTrickBlock`).
+    @ViewBuilder private func padGrid(_ p: Pack, _ pad: PadPack) -> some View {
         let tricks = !(tab == 0 || !p.hasTricks)
-        let count = tricks ? p.tricks.count : PackTiles.clothingOrder(p).count
-        var n = pad.n, s = pad.s, w: CGFloat? = pad.tw
-        if tricks, count > 0, count < pad.n {          // a few tricks: the tiles share the block's width and grow with it, so the block still fills its column
-            n = count
-            let tw = (pad.blockW - CGFloat(n - 1) * 12) / CGFloat(n)
-            s = 2.0
-            while s > sc, PackTileMetrics.width(for: p, scale: s) > tw || 125 * s > pad.ah { s -= 0.05 }
-            s = max(s, sc); w = tw
-        }
-        let items = tileItems(p, scale: s, width: w)
-        let rows = stride(from: 0, to: items.count, by: n).map { Array(items[$0 ..< min($0 + n, items.count)].enumerated()) }
-        return Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+        let items = tileItems(p, scale: pad.s, width: pad.tw, forceClothes: true)
+        let rows = stride(from: 0, to: items.count, by: pad.n).map { Array(items[$0 ..< min($0 + pad.n, items.count)].enumerated()) }
+        let clothes = Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 GridRow { ForEach(row, id: \.offset) { _, v in v } }
             }
         }
         .fixedSize(horizontal: false, vertical: true)          // (its natural height: the free space goes between the blocks, not into the tiles)
-        .frame(width: pad.blockW, alignment: .leading).frame(maxWidth: .infinity)
+        .frame(width: pad.blockW, alignment: .leading)
+        if tricks {
+            clothes.hidden().overlay { GeometryReader { g in padTrickBlock(p, size: g.size) } }.frame(maxWidth: .infinity)
+        } else {
+            clothes.frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The tricks of a pack filling `size` (the Clothes grid's area): the arrangement (columns) whose cards cover the most of the area, a card at most 300 tall, the block centred in the area.
+    private func padTrickBlock(_ p: Pack, size: CGSize) -> some View {
+        let n = max(1, p.tricks.count), g: CGFloat = 12, cap: CGFloat = 300
+        func card(_ c: Int) -> CGSize {
+            let r = (n + c - 1) / c
+            return CGSize(width: (size.width - CGFloat(c - 1) * g) / CGFloat(c), height: min(cap, (size.height - CGFloat(r - 1) * g) / CGFloat(r)))
+        }
+        func score(_ c: Int) -> CGFloat { let s = card(c); return s.width * s.height - abs(s.width - s.height) * 0.01 }          // (the most area; the squarer one on a tie)
+        let cols = (1...n).max { score($0) < score($1) } ?? 1
+        let cs = card(cols), rows = stride(from: 0, to: p.tricks.count, by: cols).map { Array(p.tricks[$0 ..< min($0 + cols, p.tricks.count)]) }
+        return VStack(spacing: g) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: g) { ForEach(Array(row.enumerated()), id: \.offset) { _, tr in padTrickCard(title: tr.title, symbol: ShowTrickInfo.symbol(tr), on: playing == tr, id: "premium-play-\(tr.rawValue)", size: cs) { play(tr) } } }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    /// One trick card of `size`. A wide card (over 1.4 x its height) puts the picture on the left and the name beside it; a squarer one stacks them. Both grow with the card: the picture up to 2 x today's size.
+    private func padTrickCard(title: String, symbol: String, on: Bool, id: String, size: CGSize, action: @escaping () -> Void) -> some View {
+        let base = 66 * sc, sideways = size.width > 1.4 * size.height
+        let disc = sideways ? min(base * 2, size.height * 0.62) : min(base * 2, size.width * 0.58, size.height * 0.5)
+        let k = max(1, min(2, disc / base)), fs = 13 * sc * k * (sideways ? 1.2 : 0.95)
+        let name = Text(title).font(Lux.font(fs, .heavy)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        return Button { AudioHub.shared.uiTap(); action() } label: {
+            Group {
+                if sideways { HStack(spacing: 28 * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.leading) } }
+                else { VStack(spacing: 10 * sc * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.center) } }
+            }
+            .padding(12 * sc).frame(width: size.width, height: size.height)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
+            .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "play.fill").font(.system(size: 9 * sc * k, weight: .black)).foregroundStyle(Lux.ink)
+                    .frame(width: 20 * sc * k, height: 20 * sc * k).background(Circle().fill(Lux.gold)).padding(8 * sc * k)
+            }
+        }
+        .buttonStyle(.plain).accessibilityLabel("\(title), play").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
     }
 
     private func padPackPage(_ p: Pack, size: CGSize, name: String) -> AnyView {
