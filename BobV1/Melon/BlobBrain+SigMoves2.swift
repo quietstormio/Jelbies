@@ -106,6 +106,7 @@ extension BlobBrain {
             if DevArgs.enabled, UserDefaults.standard.double(forKey: "SigUrge") > 0 { sigUrge = Float(UserDefaults.standard.double(forKey: "SigUrge")) + Float(steerID % 4) * 4 }          // (capture aid: `-SigUrge 6` = the first signature move after 6 idle seconds)
         }          // (each Jelmiko its own first time)
         sigUrge -= dt
+        if SigMoves.logOn { sigAwakeT += dt }
     }
 
     /// The scheduler hook (idleMaybeStart): a due urge starts the species' own move. Never while a friend's is up, never in a crowd of fast movers.
@@ -134,7 +135,7 @@ extension BlobBrain {
         if k == .alienHover, group.isEmpty, !matchaMates.isEmpty, DevArgs.enabled, UserDefaults.standard.integer(forKey: "HoverForce") > 1 { sigUrge = 0.5; return false }          // (capture aid: `-HoverForce 2` waits until every Matcha is free rather than hovering alone)
         sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? SigMoves.happyFactor : 1.0)
         if group.isEmpty { guard idleStart(k, sim) else { sigUrge = 20; return false } }
-        if SigMoves.logOn { print("[sig] start \(k) id \(sigKey ?? -1) hour \(String(format: "%.2f", DayClock.shared.hour)) game \(String(format: "%.0f", SigMoves.clock()))") }          // (a refused start tries again soon, not after a whole gap)
+        if SigMoves.logOn { print("[sig] start \(k) id \(sigKey ?? -1) hour \(String(format: "%.2f", DayClock.shared.hour)) game \(String(format: "%.0f", SigMoves.clock())) awake \(String(format: "%.0f", sigAwakeT)) s") }          // (a refused start tries again soon, not after a whole gap)
         if !group.isEmpty {
             // (the gather first: nobody hovers yet. Every free Matcha walks to its place on a small circle, then `hoverGatherTick` starts them all together. The Hover gap, the household cap and
             //  everyone's next urge are only stamped once the unison Hover really starts: a gather that cancels costs nobody their turn.)

@@ -331,6 +331,7 @@ final class BlobBrain {
     }
     /// The Jelmiko's own roster id (set by GameCare.tickFeature from its profile; nil for park visitors and bare test rigs).
     var sigKey: Int?
+    var sigAwakeT: Float = 0          // (only counted with -SigLog 1: the seconds the countdown has run, for the dev log)
     var hoverHold = false          // (a Matcha called to the Hover circle: no new idle is picked until the gather is over)
     var hoverLast: Double = -1e9          // (SigMoves.clock second of Matcha's last on-its-own Hover: the rare move waits 25 minutes between two)
     var sigTouchedNow = false
