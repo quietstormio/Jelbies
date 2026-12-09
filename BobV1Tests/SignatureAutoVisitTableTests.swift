@@ -66,3 +66,11 @@ final class SignatureAutoVisitTableTests: XCTestCase {
         if let out = ProcessInfo.processInfo.environment["SIGTABLE_OUT"] { try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8) }
     }
 }
+
+/// Proof that the old switch reaches the test host (`TEST_RUNNER_SIGAUTO_OLD=1` on xcodebuild arrives as `SIGAUTO_OLD=1` in the host): run alone, it prints the value the process started with.
+@MainActor
+final class SignatureAutoSwitchProbeTests: XCTestCase {
+    func testPrintTheSwitchTheHostStartedWith() {
+        print("[switch] env SIGAUTO_OLD=\(ProcessInfo.processInfo.environment["SIGAUTO_OLD"] ?? "unset") SigMoves.old=\(SigMoves.old) autoFirst=\(SigMoves.autoFirst) autoGap=\(SigMoves.autoGap)")
+    }
+}
