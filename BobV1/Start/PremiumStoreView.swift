@@ -311,6 +311,7 @@ struct PremiumStoreView: View {
 
     private func packPage(_ p: Pack, size: CGSize, landscape: Bool) -> some View {
         let name = "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)"
+        if landscape, PadLayout.isPad, size.width >= 900, !dts.isAccessibilitySize { return padPackPage(p, size: size, name: name) }
         if landscape {
             let leftW = size.width * 0.46
             let u = max(0.55, min(size.height / 412, leftW / 390))
@@ -355,7 +356,7 @@ struct PremiumStoreView: View {
 
     /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
     /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
-    private func lowerBlocks(_ p: Pack, compact: Bool = false) -> some View {
+    private func lowerBlocks(_ p: Pack, compact: Bool = false, pad: PadPack? = nil) -> some View {
         let big = dts.isAccessibilitySize && !compact
         let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
         let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
@@ -368,6 +369,7 @@ struct PremiumStoreView: View {
         let line = Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
         let switchRow = segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16)
         return VStack(alignment: .leading, spacing: 0) {
+            if pad != nil { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
                 if big {
                     title; if p.hasTricks { switchRow }
@@ -375,14 +377,16 @@ struct PremiumStoreView: View {
                     eyebrowRow; title; line; if p.hasTricks { switchRow }
                 }
             }
-            .frame(maxWidth: column).frame(maxWidth: .infinity)
-            tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16))
+            .frame(maxWidth: pad.map { $0.blockW + 32 } ?? column).frame(maxWidth: .infinity)
+            if pad != nil { Spacer(minLength: 12) }
+            if let pad { padGrid(p, pad) } else { tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16)) }
+            if pad != nil { Spacer(minLength: 0) }
             if big {
                 VStack(alignment: .leading, spacing: 0) { eyebrowRow.padding(.top, 16); line }
-                    .frame(maxWidth: column).frame(maxWidth: .infinity)
+                    .frame(maxWidth: pad.map { $0.blockW + 32 } ?? column).frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, compact ? 12 : 8).padding(.bottom, compact ? 4 : 12)
+        .padding(.top, pad != nil ? 0 : (compact ? 12 : 8)).padding(.bottom, compact ? 4 : 12)
     }
 
     private var segmented: some View {
@@ -430,15 +434,16 @@ struct PremiumStoreView: View {
 
     private enum Badge { case check, play }
 
-    private func tile(title: String, picture: UIImage?, symbol: String?, on: Bool, badge: Badge, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button { AudioHub.shared.uiTap(); action() } label: {
+    private func tile(title: String, picture: UIImage?, symbol: String?, on: Bool, badge: Badge, label: String, id: String, scale: CGFloat? = nil, width: CGFloat? = nil, action: @escaping () -> Void) -> some View {
+        let sc = scale ?? self.sc          // (an iPad pack page grid passes its own, bigger scale)
+        return Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
                 PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
-                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(dts.isAccessibilitySize ? 4 : 2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (round 3: at the biggest sizes a three-word title ("Black and gold beanie") takes three lines instead of ending in "...")
+                Text(title).font(Lux.font(13 * max(sc, self.sc), .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(dts.isAccessibilitySize ? 4 : 2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (round 3: at the biggest sizes a three-word title ("Black and gold beanie") takes three lines instead of ending in "...")
                     .fixedSize(horizontal: false, vertical: true)          // (one size for every label: it wraps between words, never shrinks; the tiles are as wide as the widest word needs (PackTileMetrics))
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
-            .frame(width: PackTileMetrics.width(for: pack ?? Packs.featured, scale: sc), alignment: .top).frame(minHeight: 124 * sc, maxHeight: .infinity, alignment: .top)          // (every tile as tall as the tallest in the row)
+            .frame(width: width ?? PackTileMetrics.width(for: pack ?? Packs.featured, scale: sc), alignment: .top).frame(minHeight: 124 * sc, maxHeight: .infinity, alignment: .top)          // (every tile as tall as the tallest in the row)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
             .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
@@ -455,10 +460,100 @@ struct PremiumStoreView: View {
         .buttonStyle(.plain).accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
     }
 
+    // MARK: iPad pack page (sideways, 900 points or wider)
+
+    /// The iPad pack page's tile grid: `n` columns of tiles `tw` wide drawn at scale `s`; the block is `blockW` wide and the words above it and the buy bar below share its edges.
+    struct PadPack { var n: Int, tw: CGFloat, s: CGFloat, blockW: CGFloat, ah: CGFloat }
+
+    /// The grid is sized from the Clothes tab (the pack's pieces), so the header and the switch do not move when the tab changes: as many columns as fit at today's tile size, then the tiles grow
+    /// (picture, words, padding together) until the block is as wide as the column or the rows are as tall as the free height allows.
+    private func padPackLayout(_ p: Pack, availW aw: CGFloat, availH ah: CGFloat) -> PadPack {
+        let count = max(1, PackTiles.clothingOrder(p).count), gap: CGFloat = 12
+        let minW = PackTileMetrics.width(for: p, scale: sc)
+        let maxN = max(1, min(4, Int((aw + gap) / (minW + gap)), count))
+        func waste(_ n: Int) -> CGFloat { let r = (count + n - 1) / n; return CGFloat(r * n - count) + CGFloat(r) * 0.5 }          // empty cells, and a little for every row: 7 pieces make 4 + 3, 9 make 3 x 3
+        func tileH(_ k: CGFloat) -> CGFloat { 92 * k + 31.2 * max(k, sc) + 3 }          // a tile's height at scale k: picture, paddings and a two-line label (the label never gets smaller than today's iPad size)
+        func fits(_ n: Int) -> Bool { let r = CGFloat((count + n - 1) / n); return r * tileH(1) + (r - 1) * gap <= ah }
+        let n = (max(1, min(3, maxN))...maxN).min { (fits($0) ? 0 : 100) + waste($0) < (fits($1) ? 0 : 100) + waste($1) } ?? maxN
+        let rows = CGFloat((count + n - 1) / n)
+        var s: CGFloat = 2.0          // the biggest scale that keeps the block inside the column and every row on view; down to the phone's tile size when the window is short
+        while s > 1.0, CGFloat(n) * PackTileMetrics.width(for: p, scale: max(s, sc)) + CGFloat(n - 1) * gap > aw || rows * tileH(s) + (rows - 1) * gap > ah { s -= 0.05 }
+        s = max(s, 1.0)
+        let tw = PackTileMetrics.width(for: p, scale: max(s, sc))
+        return PadPack(n: n, tw: tw, s: s, blockW: CGFloat(n) * tw + CGFloat(n - 1) * gap, ah: ah)
+    }
+
+    private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?) -> [AnyView] {
+        let owned = PackBarState.isOwned(p, store: store)
+        if tab == 0 || !p.hasTricks {
+            return PackTiles.clothingOrder(p).map { l in
+                let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
+                return AnyView(tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
+                                    id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)", scale: s, width: w) {
+                    if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
+                })
+            }
+        }
+        return p.tricks.map { t in AnyView(tile(title: t.title, picture: nil, symbol: ShowTrickInfo.symbol(t), on: playing == t, badge: .play, label: "\(t.title), play", id: "premium-play-\(t.rawValue)", scale: s, width: w) { play(t) }) }
+    }
+
+    /// Every piece of the pack on view at once (no sideways scrolling): rows of `pad.n`, every tile as tall as the tallest of its row.
+    private func padGrid(_ p: Pack, _ pad: PadPack) -> some View {
+        let tricks = !(tab == 0 || !p.hasTricks)
+        let count = tricks ? p.tricks.count : PackTiles.clothingOrder(p).count
+        var n = pad.n, s = pad.s, w: CGFloat? = pad.tw
+        if tricks, count > 0, count < pad.n {          // a few tricks: the tiles share the block's width and grow with it, so the block still fills its column
+            n = count
+            let tw = (pad.blockW - CGFloat(n - 1) * 12) / CGFloat(n)
+            s = 2.0
+            while s > sc, PackTileMetrics.width(for: p, scale: s) > tw || 125 * s > pad.ah { s -= 0.05 }
+            s = max(s, sc); w = tw
+        }
+        let items = tileItems(p, scale: s, width: w)
+        let rows = stride(from: 0, to: items.count, by: n).map { Array(items[$0 ..< min($0 + n, items.count)].enumerated()) }
+        return Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow { ForEach(row, id: \.offset) { _, v in v } }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)          // (its natural height: the free space goes between the blocks, not into the tiles)
+        .frame(width: pad.blockW, alignment: .leading).frame(maxWidth: .infinity)
+    }
+
+    private func padPackPage(_ p: Pack, size: CGSize, name: String) -> AnyView {
+        let M = min(40, max(24, size.width * 0.03))
+        let leftW = (size.width * 0.48).rounded(), rightW = size.width - leftW
+        let chipsBottom = max(inset.top, 8) + 3 + 44 + 8          // the Back button and the chips' row
+        let free = size.height - chipsBottom - M
+        let u = max(0.55, min(free / 290, (leftW - 2 * M) / 300))          // the Jelmiko, pedestal and glow are about 265 x 300 of the stage's 390 x 412 drawing
+        let y0 = chipsBottom + (free - 265 * u) / 2 - 143 * u          // the visible part (head top at 143, pill bottom at 408) is centred in the free height
+        let lift = y0 - (size.height - 412 * u)
+        let barH = 135 * sc / 1.35 + max(inset.bottom, 12) - 24 + 0
+        let aw = rightW - max(inset.right, 0) - 2 * M
+        let ah = size.height - barH - inset.top - (p.hasTricks ? 176 : 139) - 12          // (the words, and the switch when there is one, take about 139 / 176; the bar about 135)
+        let lay = padPackLayout(p, availW: aw, availH: ah)
+        return AnyView(HStack(spacing: 0) {
+            stage(width: leftW, height: size.height, u: u, interactive: true, label: name, lift: lift)
+                .overlay(alignment: .top) {
+                    HStack(spacing: 12) { backButton; jellyChips }
+                        .padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + M).padding(.trailing, 8)
+                }
+                .frame(width: leftW)
+            VStack(spacing: 0) {
+                ViewThatFits(in: .vertical) {          // everything fits: the words, the grid and the free space above, between and below them in three equal parts; else the block scrolls
+                    lowerBlocks(p, compact: true, pad: lay).padding(.trailing, max(inset.right, 0)).padding(.top, inset.top).frame(maxHeight: .infinity)
+                    ScrollView(.vertical) { lowerBlocks(p, compact: true, pad: lay).padding(.trailing, max(inset.right, 0)).padding(.top, inset.top) }.scrollBounceBehavior(.basedOnSize)
+                }
+                bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0), width: lay.blockW + 32)
+            }
+            .frame(maxWidth: .infinity)
+        })
+    }
+
     // MARK: the bar
 
     /// Pinned, opaque, a 1 pt gold hairline on top. The buy buttons, the quiet capsules and the one line under them (the mockup's exact texts).
-    private func bar(_ p: Pack, bottomInset: CGFloat, trailingInset: CGFloat) -> some View {
+    private func bar(_ p: Pack, bottomInset: CGFloat, trailingInset: CGFloat, width: CGFloat? = nil) -> some View {
         let state = PackBarState.of(p, store: store)
         return VStack(spacing: 8) {
             if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
@@ -499,7 +594,7 @@ struct PremiumStoreView: View {
             }
         }
         .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
-        .frame(maxWidth: column).frame(maxWidth: .infinity)
+        .frame(maxWidth: width ?? column).frame(maxWidth: .infinity)
         .padding(.trailing, trailingInset)
         .background(Lux.midnight.overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 1) })
     }
