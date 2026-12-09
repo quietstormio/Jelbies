@@ -1,7 +1,7 @@
 //
 //  PairMix.swift
 //  emote-mix-r2 (2026-12-09): the two-Jelmiko emotes mostly look alike (two upright bodies side by side facing the camera). Two changes to the PICK only (no animation, stance, sound or timing change):
-//    1 the four pair kinds of 11-20 (orbit, upDown, jumpTurns, spinTogether) lost their pick weights in c67b29ae: orbit and upDown (face to face / circling) are back at 1.3 each, only where the variety layer
+//    1 the four pair kinds of 11-20 (orbit, upDown, jumpTurns, spinTogether) lost their pick weights in c67b29ae: orbit (one circles the other) is back at 1.3; upDown stays at 0 (its stills are the side-by-side picture, 12-09 decision), only where the variety layer
 //      runs (`anticsEnabled`: home room and park). jumpTurns and spinTogether stay at weight 0 until their gap suites over all 27 species and their real-app sheets are clean (see `restored`).
 //    2 a room-level limit on the look-alike family: after one of its kinds STARTS, the family's pick weight is 0 for the room's next 5 pair-session starts (a family kind at most once in any 6 pair sessions).
 //      The count belongs to the room (all brains of `socialOthers`), counts sessions in `newSession` (two bodies, no group kind, no `look`), resets when the roster changes, uses no clock and no random.
@@ -26,7 +26,7 @@ nonisolated enum PairMix {
     /// After a family start this many further pair sessions start before the next family kind may be picked (a family kind at most once in `window` pair sessions).
     static let window = 6
     /// The four kinds of 11-20 (BlobSocial+Pair2.swift), one line each. jumpTurns / spinTogether at 0: they start from the side-by-side line; they come back only after proof (EM2_RESULT.md).
-    static let restoredAll: [(SocialKind, Float)] = [(.orbit, 1.3), (.upDown, 1.3), (.jumpTurns, 0), (.spinTogether, 0)]
+    static let restoredAll: [(SocialKind, Float)] = [(.orbit, 1.3), (.upDown, 0), (.jumpTurns, 0), (.spinTogether, 0)]
     /// What `socialFriendWeights` appends after `FriendTuning.base`: nothing with the old switch, never a zero row.
     static var restored: [(SocialKind, Float)] { old ? [] : restoredAll.filter { $0.1 > 0 } }
     /// Counts as a pair session for the limit: two bodies, not a group kind, not the 12 s glance.

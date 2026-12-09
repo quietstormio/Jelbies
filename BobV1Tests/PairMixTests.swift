@@ -1,7 +1,7 @@
 //
 //  PairMixTests.swift
-//  emote-mix-r2 (PairMix.swift): the look-alike family never starts twice within 6 pair sessions of a room (also at maximum closeness and when grumpy), orbit and upDown are picked,
-//  jumpTurns / spinTogether are at weight 0, and with the old switch the table is today's (none of the four, no limit).
+//  emote-mix-r2 (PairMix.swift): the look-alike family never starts twice within 6 pair sessions of a room (also at maximum closeness and when grumpy), orbit is picked,
+//  upDown / jumpTurns / spinTogether are at weight 0, and with the old switch the table is today's (none of the four, no limit).
 //  A long seeded pick sequence runs the same table steps as `socialMaybeStart` (base row, `socialPlayWeights`, no-repeat filter, `varietyScaleSocial`, `pairMixLimit`, weighted draw, `newSession`).
 //
 
@@ -109,13 +109,14 @@ final class PairMixTests: XCTestCase {
         XCTAssertEqual(new.filter { !SocialKind.newPair.contains($0.0) }.map { "\($0.0.rawValue)=\($0.1)" }, old.map { "\($0.0.rawValue)=\($0.1)" }, "the new table is today's plus the restored rows, nothing else changes")
         var raw: [(SocialKind, Float)] = []
         a.socialFriendWeights(into: &raw, partner: o, grumpy: false, night: 0, fastOK: true)
-        for k in [SocialKind.orbit, .upDown] { XCTAssertEqual(raw.first { $0.0 == k }?.1 ?? 0, 1.3, accuracy: 0.001, "\(k) in the pick table at 1.3 (housemates, happy)"); XCTAssertNotNil(new.first { $0.0 == k }, "\(k) survives to the final table") }
+        XCTAssertEqual(raw.first { $0.0 == .orbit }?.1 ?? 0, 1.3, accuracy: 0.001, "orbit in the pick table at 1.3 (housemates, happy)"); XCTAssertNotNil(new.first { $0.0 == .orbit }, "orbit survives to the final table")
+        XCTAssertNil(new.first { $0.0 == .upDown }, "upDown stays out (12-09 decision)")
         XCTAssertNil(new.first { $0.0 == .jumpTurns }, "jumpTurns stays out until proven")
         XCTAssertNil(new.first { $0.0 == .spinTogether }, "spinTogether stays out until proven")
         // each restored kind is really picked in a long sequence
         let seq = run(room(3, close: 1, mood: .happy), n: 1500, limit: true)
         XCTAssertGreaterThan(seq.filter { $0 == .orbit }.count, 20, "orbit is picked")
-        XCTAssertGreaterThan(seq.filter { $0 == .upDown }.count, 20, "upDown is picked")
+        for k in [SocialKind.upDown, .jumpTurns, .spinTogether] { XCTAssertEqual(seq.filter { $0 == k }.count, 0, "\(k) is never picked by the table") }
         // no animal-free anticsEnabled: the table at the Park-less / lab brain (no variety layer) is unchanged
         a.anticsEnabled = false
         var w: [(SocialKind, Float)] = []
