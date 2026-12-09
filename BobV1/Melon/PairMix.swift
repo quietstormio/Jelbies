@@ -21,9 +21,10 @@ nonisolated enum PairMix {
     }
     /// env PAIRMIX_LOG=1 (dev builds): one NSLog line per counted start and per family pick, for measuring.
     static let logOn: Bool = DevArgs.enabled && ProcessInfo.processInfo.environment["PAIRMIX_LOG"] == "1"
-    /// The look-alike family: kinds where the two stand next to each other in one place for most of the emote (the nine side-by-side kinds, cheekSquish and bellyBounce already at weight 0, and from EM2c backToBack, mirrorDance,
-    /// danceOff, twirl, chestBump, squabble). peekaboo stays out (one stands behind the other); greet stays out (a one-second hello).
-    static let family: Set<SocialKind> = [.nuzzle, .boop, .cuddleLean, .swayHug, .highFive, .whisperGiggle, .sitTogether, .cheekSquish, .bellyBounce, .backToBack, .mirrorDance, .danceOff, .twirl, .chestBump, .squabble]
+    /// The look-alike family: kinds where the emote itself lines the two up next to each other across the screen (measured: nuzzle, backToBack, highFive, boop, swayHug, cuddleLean, sitTogether are across the screen in
+    /// every session; cheekSquish and bellyBounce, weight 0 already, and whisperGiggle likewise). From EM2c also backToBack. NOT in it: mirrorDance, danceOff, twirl, chestBump, squabble (they stand at whatever angle they met),
+    /// peekaboo (one behind the other), greet (a one-second hello).
+    static let family: Set<SocialKind> = [.nuzzle, .boop, .cuddleLean, .swayHug, .highFive, .whisperGiggle, .sitTogether, .cheekSquish, .bellyBounce, .backToBack]
     /// Measuring: how often the limit found nothing left and the old table was used (also logged with PAIRMIX_LOG=1).
     nonisolated(unsafe) static var fallbacks = 0
     /// After a family start this many further pair sessions start before the next family kind may be picked (a family kind at most once in `window` pair sessions).
