@@ -60,7 +60,7 @@ final class StuckSoakTests: XCTestCase {
             _ = rng0.next()
             DiningGroup.varianceSeed = seed &* 1000 &+ UInt64(k) &+ (drink ? 500000 : 0)
             var pickRNG = SoakRNG(seed &* 7777 &+ UInt64(k))
-            DiningSet.pickOpen = { opts in opts.isEmpty ? nil : opts[pickRNG.int(opts.count)] }
+            DiningSpot.pickOpen = { opts in opts.isEmpty ? nil : opts[pickRNG.int(opts.count)] }
             // 1. free time; maybe one body is put to sleep, maybe one is full
             for id in forcedSleepers { care.wakeSleeper(id, groggy: false, fast: true) }
             forcedSleepers = []
@@ -230,7 +230,7 @@ final class MealRecorder {
         parts.append("reserves=\(reserves)")
         parts.append("diners=\(ids)")
         parts.append("feeders=\(feeders)")
-        let neverAte = feeders.filter { (piecesFor[$0] ?? 0) > 0 && ((piecesFor[$0] ?? 0) - (lastLeft[$0] ?? 0)) <= 0 }
+        let neverAte = feeders.filter { firstBite[$0] == nil }
         parts.append("neverate=\(neverAte)")
         room.ev("meal-end", -1, parts.joined(separator: " "))
         for id in ids {

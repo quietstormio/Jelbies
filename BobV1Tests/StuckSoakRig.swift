@@ -86,7 +86,7 @@ final class SoakRoom {
         Self.keep.append(care); Self.keep.append(contentsOf: actors)
         SigMoves.clock = { [unowned self] in 1000 + Double(self.t) }
         PlayerPresence.lastCheckIn = -1000
-        MealTrace.sink = { [unowned self] line in self.ev("mt", -1, line) }
+        MealTrace.sink = { [unowned self] line in if !line.hasPrefix("pos ") { self.ev("mt", -1, line) } }
     }
 
     func teardown() {
