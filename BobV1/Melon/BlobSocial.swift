@@ -150,6 +150,8 @@ struct SocialBook {
     /// EmoteSpot.swift: the pair walks to its meeting spots first (`meet`, on the initiator), the partner waits on his (`meetHeldBy` = the initiator's id).
     var meet: (kind: SocialKind, id: Int, t: Float)?
     var meetHeldBy = -1
+    /// PairMix.swift: the room's pair-session count and the count at the last look-alike start, mirrored on every brain of the room (reset when the roster changes).
+    var pairTick = 0, familyTick: Int? = nil, roomKey: [Int] = []
     /// Wake-up greeting: a Jelly in the room woke (`greetWho`); after `wakeGreet` seconds this one looks at him and hops (`greetHop`).
     var wakeGreet: Float = -1
     var greetWho = -1
@@ -366,6 +368,7 @@ extension BlobBrain {
         social = s; o.social = s
         if let c = third { s.c = c; s.idC = c.steerID; c.social = s; c.socialBook.glanceDone = false }
         socialBook.started[kind, default: 0] += 1
+        if third == nil { pairMixNoteStart(kind) }          // (PairMix.swift: counts the room's pair sessions for the look-alike limit)
         socialBook.drought = 0; o.socialBook.drought = 0; socialBook.invite = nil; o.socialBook.invite = nil
         socialBook.droughtLimit = rand(SocialTuning.droughtRange.0, SocialTuning.droughtRange.1) * parkSocialWaitMul; o.socialBook.droughtLimit = rand(SocialTuning.droughtRange.0, SocialTuning.droughtRange.1) * o.parkSocialWaitMul
         socialBook.wakeGreet = -1; o.socialBook.wakeGreet = -1
@@ -481,6 +484,7 @@ extension BlobBrain {
             if kept.count >= 4 { w = kept } else if let last = socialBook.lastKind { w.removeAll { $0.0 == last } }
         }
         varietyScaleSocial(&w, partner: o)
+        if anticsEnabled { pairMixLimit(&w) }          // (PairMix.swift: a look-alike kind at most once in 6 pair sessions of the room)
         let total = w.reduce(0) { $0 + $1.1 }
         var x = rand() * total
         var kind = w[0].0
