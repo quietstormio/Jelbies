@@ -557,6 +557,7 @@ final class DiningGroup {
         MealTrace.log("end gaveUp=\(gaveUp) trayDespawn=\(!keepTable) inBoxTicks=\(inBoxTicks) sim-age=\(age)")
         if !keepTable { dining.despawn() }
         state = .idle; requested = false
+        if StallLedger.on { StallLedger.shared.mealHold = [] }
         for (i, b) in brains.enumerated() where i < savedFinished.count {
             b.peerGap = savedGap[i]
             if i < released.count, released[i] { continue }          // (already handed back: his hooks, reserve and idle block are his own again)
@@ -713,6 +714,7 @@ final class DiningGroup {
         varBoard.clock = age
         if age > GameCare.mealTimeout { MealTrace.log("giveup reason=timeout"); end(); gaveUp = true; return }
         traceTick()
+        if StallLedger.on { StallLedger.shared.mealHold = Set(held.compactMap { brains.indices.contains($0) ? brains[$0].steerID : nil }) }          // (stuck-meal-r1: measuring only, the ledger learns who is held)
         if Self.quietPlaces { updateQuiet() }
         for i in brains.indices where releasedT.indices.contains(i) && released.indices.contains(i) && released[i] { releasedT[i] += dt }
         switch state {
