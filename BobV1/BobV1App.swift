@@ -16,7 +16,7 @@ struct BobV1App: App {
         #if !DEBUG
         if DevArgs.enabled { NSLog("[jelbies] DEV ARGS ENABLED in a non-Debug build: never ship this to the App Store") }
         #endif
-        LaunchTiming.mark("app init"); StartFlow.applyLaunchArguments(); PlayTime.shared.bootstrap(hasSave: StartFlow.hasSave()); PerfMeter.configure(); PhotoAlbum.register(); FootLog.configure(); MoveLog.configure(); SpringStore.shared.start()
+        LaunchTiming.mark("app init"); StartFlow.applyLaunchArguments(); PlayTime.shared.bootstrap(hasSave: StartFlow.hasSave()); PerfMeter.configure(); PhotoAlbum.register(); FootLog.configure(); MoveLog.configure(); StallLedger.configure(); SpringStore.shared.start()
         #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
         GlitchProbe.configure()          // glitch-hunt-r1: -GlitchProbe 1 (Melon/GlitchProbe.swift)
         #endif

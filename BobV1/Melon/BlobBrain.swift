@@ -792,7 +792,7 @@ final class BlobBrain {
         planCool = max(0, planCool - dt)
         var ht = CACurrentMediaTime()
         defer { skinner.collarEdgeAllowed = !walkGaitNow }          // (walk-lock: the glitch-hunt collar fade never touches the locked walk / run; Skinning.swift)
-        defer { if EmoteSpot.logOn { emoteSpotLog(dt) }; var et = CACurrentMediaTime(); expressionTick(sim, skinner, dt); HopDiag.lap(.tkExpr, &et); if MoveLog.on { MoveLog.shared.sample(self, dt: dt) }; storySample(dt) }          // the face layer runs on every path out of the tick (it yields to whatever owns the face)
+        defer { if EmoteSpot.logOn { emoteSpotLog(dt) }; var et = CACurrentMediaTime(); expressionTick(sim, skinner, dt); HopDiag.lap(.tkExpr, &et); if MoveLog.on { MoveLog.shared.sample(self, dt: dt) }; if StallLedger.on { StallLedger.shared.sample(self, dt: dt) }; storySample(dt) }          // the face layer runs on every path out of the tick (it yields to whatever owns the face)
         applyBagFloor(sim, skinner)
         sinceWave += dt; sincePlay += dt; joyAge += dt; hmphAge += dt
         centreDwellTick(dt); mixOwnTick()
@@ -1633,8 +1633,8 @@ final class BlobBrain {
         let s = simd_dot(feet.pos[stance] - (root + rotXZ(geom.off[stance], yaw)), u)    // how far the stance foot leads
         let exact = !intermediate && social != nil && ContactTouchMemory.exact.contains(steerID)          // (a stance walk: the destination is the touch spot, 1 cm)
         if D < (exact ? 0.01 : 0.06) && abs(s) < 0.08 && !intermediate { return 1 }
-        if scriptT > 14 + D / 0.25 { MoveLog.note(.pinned, who: steerID, at: position); return 1 }          // (MoveLog: a walk that timed out)
-        if stuckT > 1.5 { MoveLog.note(.pinned, who: steerID, at: position); return 2 }
+        if scriptT > 14 + D / 0.25 { MoveLog.note(.pinned, who: steerID, at: position, extra: "walkTimeout"); return 1 }          // (MoveLog: a walk that timed out)
+        if stuckT > 1.5 { MoveLog.note(.pinned, who: steerID, at: position, extra: "stuckT"); return 2 }
         // A stance walk that ends in a posture other than 'facing the partner' (side by side, facing the camera) turns into it during the last steps - an arc into the pose - so nobody squares up in place at contact
         // (the turn on the spot at touching range sweeps the wide axis through the partner, and the wall / the parting retreat pushes the pair apart again).
         var errF: Float = 0, finalTurn = false
@@ -1736,14 +1736,14 @@ final class BlobBrain {
             // stuck detector: an autonomous walk whose root has not moved 0.12 u in 3 s (a half turn on the spot takes ~1.7 s) is dropped and re-picked
             if simd_distance(SIMD2(px, pz), walkStallRoot) > 0.12 { walkStallRoot = SIMD2(px, pz); walkStallT = 0 } else { walkStallT += dt }
             if walkStallT > 3.0, job == nil, !commanded, pending == nil {
-                walkStallT = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position)
+                walkStallT = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position, extra: "stall3sRepick")
                 step(after: .none, sim, giveUp: true); restTimer = 0.25
                 return
             }
             // a requested walk (come, the meal, a stand at a piece) that has made no progress for 3 s plans its route afresh (round whatever blocks it)
             // (move-crowd-r1: while a PEER holds the leg (`heldByPeer`) the re-plan keeps `steerWait`: resetting it every 3 s meant the 6 s standing patience of `steerTarget` never ran out and the walker
             //  stood forever beside a body inside the leg's margin; now the patience ends and the walk goes on, the stander asked aside by makeRoom / the spring. `-MoveCrowd 0` = the old reset.)
-            if walkStallT > 3.0, job != nil || commanded { walkStallT = 0; route = []; if !(MoveCrowd.on && heldByPeer && crowdStandOffKeep) { steerWait = 0 }; steerGiveUp = false; stuckT = 0; stuckRepicks += 1 }
+            if walkStallT > 3.0, job != nil || commanded { walkStallT = 0; route = []; if !(MoveCrowd.on && heldByPeer && crowdStandOffKeep) { steerWait = 0 }; steerGiveUp = false; stuckT = 0; stuckRepicks += 1; if StallLedger.on { StallLedger.event(.replan, who: steerID, why: "stall3sRequested") } }
             if !feet.active {
                 if walkFinal { walkFinal = false; step(after: then, sim); return }
                 let pF = PerfProbe.begin(); let fl = flourishMaybe(sim, skinner, target: target); PerfProbe.end("rs.flourishMaybe", pF)
@@ -1752,7 +1752,7 @@ final class BlobBrain {
                 if board != nil { publishToBoard(pos: position) }          // (the walk-board: once per step, after the route is settled; nothing reads it)
                 guard let eff = effOpt else {
                     steerWait += dt; gaitPose(sway: waddleRoll, bob: 0.12); if Self.walkPolish != 0 { walkPolishPose(amplitude) }; armWalkWant = 1
-                    if steerGiveUp { steerGiveUp = false; steerWait = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position); step(after: .none, sim, giveUp: true); restTimer = 0.25 }
+                    if steerGiveUp { steerGiveUp = false; steerWait = 0; stuckRepicks += 1; MoveLog.note(.pinned, who: steerID, at: position, extra: "steerGiveUp"); step(after: .none, sim, giveUp: true); restTimer = 0.25 }
                     else if steerWait > 0.25, heldByPeer, slideFootHoldStands { steerWait = 0; slideFootStand(sim) }          // (park-slide-r4: held on the slide's foot, he stands and waits: no walk on the spot)
                     return
                 }
