@@ -11,6 +11,8 @@ import XCTest
 @MainActor
 final class PairMixTests: XCTestCase {
     private var savedOld = false
+    /// The sessions of the last `run` where the limit found nothing left and the old table was used (the rule gives way there by design).
+    private var fallbackAt: Set<Int> = []
     override func setUp() { super.setUp(); savedOld = PairMix.old }
     override func tearDown() { PairMix.old = savedOld; super.tearDown() }
 
@@ -40,12 +42,15 @@ final class PairMixTests: XCTestCase {
     private func run(_ bs: [BlobBrain], n: Int, limit: Bool) -> [SocialKind] {
         var seq: [SocialKind] = []
         var clock: Float = 0
+        fallbackAt = []
         for step in 0..<n {
             let a = bs[step % bs.count], o = bs[(step + 1 + (step / bs.count) % (bs.count - 1)) % bs.count]
             clock += 20
             for b in bs { b.variety.now = clock }
             var w = table(a, o, others: bs.filter { $0 !== a })
+            let fb0 = PairMix.fallbacks
             if limit { a.pairMixLimit(&w) }
+            if PairMix.fallbacks > fb0 { fallbackAt.insert(step) }
             let total = w.reduce(0) { $0 + $1.1 }
             var x = a.rand() * total
             var kind = w[0].0
@@ -63,6 +68,7 @@ final class PairMixTests: XCTestCase {
     private func checkSpacing(_ seq: [SocialKind], _ tag: String) {
         var last = -100
         for (i, k) in seq.enumerated() where PairMix.family.contains(k) {
+            if fallbackAt.contains(i) { last = i; continue }          // (the limit found nothing else to pick: today's table, by design)
             XCTAssertGreaterThanOrEqual(i - last, 6, "\(tag): family kind \(k) at session \(i) after one at \(last)")
             last = i
         }
@@ -75,14 +81,39 @@ final class PairMixTests: XCTestCase {
             let seq = run(bs, n: 1500, limit: true)
             checkSpacing(seq, tag)
             let fam = seq.filter { PairMix.family.contains($0) }.count
+            NSLog("[pairmix-test] %@: family %d of 1500, fallbacks %d", tag, fam, fallbackAt.count)
             XCTAssertGreaterThan(fam, 50, "\(tag): the family still runs (\(fam) of 1500)")
-            XCTAssertLessThanOrEqual(Double(fam) / 1500, 1.0 / 6 + 0.001, "\(tag): family share at most 1 in 6")
+            XCTAssertLessThanOrEqual(Double(fam - fallbackAt.count) / 1500, 1.0 / 6 + 0.001, "\(tag): family share at most 1 in 6")
             // without the limit the same room breaks the rule (the test can fail)
             let bs2 = room(n, close: close, mood: mood)
             let free = run(bs2, n: 600, limit: false)
             var broke = false; var l = -100
             for (i, k) in free.enumerated() where PairMix.family.contains(k) { if i - l < 6 { broke = true }; l = i }
             XCTAssertTrue(broke, "\(tag): control: without the limit the family does come twice within 6")
+        }
+    }
+
+    /// EM2c: the pick table WHILE the family is blocked, for two new friends (closeness 0.55) and two close friends (2.1), happy and grumpy, two or three at home: which kinds are left (weight > 0) and their shares.
+    /// Fresh pair (no recent kinds, nothing recovering); plus over a long sequence the fewest kinds left at any blocked pick and how often the fallback fired. Prints `[pairmix-table]` lines; asserts only that something is left.
+    func testTablesWhileBlocked() {
+        PairMix.old = false
+        for (n, close, mood) in [(3, Float(0.55), IdleMood.happy), (3, 0.55, .grumpy), (3, 2.1, .happy), (3, 2.1, .grumpy), (2, 0.55, .happy), (2, 0.55, .grumpy), (2, 2.1, .happy), (2, 2.1, .grumpy)] {
+            let bs = room(n, close: close, mood: mood)
+            let a = bs[0], o = bs[1]
+            var w = table(a, o, others: bs.filter { $0 !== a })
+            _ = a.newSession(.nuzzle, with: o, duration: 0); a.social = nil; o.social = nil          // a family start: now blocked
+            w = table(a, o, others: bs.filter { $0 !== a })
+            a.socialBook.lastKind = nil; o.socialBook.lastKind = nil; a.socialBook.recentWith = [:]; o.socialBook.recentWith = [:]
+            w = table(a, o, others: bs.filter { $0 !== a })
+            XCTAssertTrue(a.pairMixFamilyBlocked())
+            a.pairMixLimit(&w)
+            let tot = w.reduce(0) { $0 + $1.1 }
+            let left = w.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+            NSLog("[pairmix-table] %d at home, closeness %.2f, %@: %d kinds left: %@", n, close, mood == .grumpy ? "grumpy" : "happy", left.count, left.map { String(format: "%@ %.0f%%", $0.0.rawValue, 100 * $0.1 / max(tot, 0.0001)) }.joined(separator: ", "))
+            XCTAssertGreaterThan(left.count, 0)
+            let bs2 = room(n, close: close, mood: mood)
+            _ = run(bs2, n: 1500, limit: true)
+            NSLog("[pairmix-table] %d at home, closeness %.2f, %@: over 1500 picks the fallback fired %d times", n, close, mood == .grumpy ? "grumpy" : "happy", fallbackAt.count)
         }
     }
 

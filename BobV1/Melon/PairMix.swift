@@ -21,8 +21,11 @@ nonisolated enum PairMix {
     }
     /// env PAIRMIX_LOG=1 (dev builds): one NSLog line per counted start and per family pick, for measuring.
     static let logOn: Bool = DevArgs.enabled && ProcessInfo.processInfo.environment["PAIRMIX_LOG"] == "1"
-    /// The look-alike family: two upright bodies side by side facing the camera (cheekSquish and bellyBounce have weight 0 already).
-    static let family: Set<SocialKind> = [.nuzzle, .boop, .cuddleLean, .swayHug, .highFive, .whisperGiggle, .sitTogether, .cheekSquish, .bellyBounce]
+    /// The look-alike family: kinds where the two stand next to each other in one place for most of the emote (the nine side-by-side kinds, cheekSquish and bellyBounce already at weight 0, and from EM2c backToBack, mirrorDance,
+    /// danceOff, twirl, chestBump, squabble). peekaboo stays out (one stands behind the other); greet stays out (a one-second hello).
+    static let family: Set<SocialKind> = [.nuzzle, .boop, .cuddleLean, .swayHug, .highFive, .whisperGiggle, .sitTogether, .cheekSquish, .bellyBounce, .backToBack, .mirrorDance, .danceOff, .twirl, .chestBump, .squabble]
+    /// Measuring: how often the limit found nothing left and the old table was used (also logged with PAIRMIX_LOG=1).
+    nonisolated(unsafe) static var fallbacks = 0
     /// After a family start this many further pair sessions start before the next family kind may be picked (a family kind at most once in `window` pair sessions).
     static let window = 6
     /// The four kinds of 11-20 (BlobSocial+Pair2.swift), one line each. jumpTurns / spinTogether at 0: they start from the side-by-side line; they come back only after proof (EM2_RESULT.md).
@@ -50,6 +53,7 @@ extension BlobBrain {
         let room = pairMixRoom()
         let tick = (room.map { $0.socialBook.pairTick }.max() ?? 0) + 1
         for b in room { b.socialBook.pairTick = tick; if PairMix.family.contains(kind) { b.socialBook.familyTick = tick } }
+        if PairMix.logOn { NSLog("[pairmix] startpath %@", Thread.callStackSymbols.dropFirst(2).prefix(7).map { String($0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first ?? "?").prefix(70) }.joined(separator: " < ")) }
         if PairMix.logOn { NSLog("[pairmix] start tick=%d kind=%@ family=%d by=%d room=%@ game=%.1f", tick, kind.rawValue, PairMix.family.contains(kind) ? 1 : 0, steerID, room.map { String($0.steerID) }.sorted().joined(separator: ","), variety.now) }
     }
 
@@ -73,6 +77,6 @@ extension BlobBrain {
         guard blocked else { return }
         var z = w
         for i in z.indices where PairMix.family.contains(z[i].0) { z[i].1 = 0 }
-        if z.reduce(0, { $0 + $1.1 }) > 0 { w = z }
+        if z.reduce(0, { $0 + $1.1 }) > 0 { w = z } else { PairMix.fallbacks += 1; if PairMix.logOn { NSLog("[pairmix] fallback by=%d (the limit would leave nothing: old table)", steerID) } }
     }
 }

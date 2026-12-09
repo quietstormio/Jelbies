@@ -490,6 +490,7 @@ extension BlobBrain {
         var kind = w[0].0
         for (k, wt) in w { if x < wt { kind = k; break }; x -= wt }
         if anticsEnabled { socialBook.lastKind = kind }
+        if PairMix.logOn { NSLog("[pairmix] picked kind=%@ by=%d", kind.rawValue, steerID) }
         for (a, b) in [(self, o), (o, self)] { var r = a.socialBook.recentWith[b.steerID] ?? []; r.append(kind); a.socialBook.recentWith[b.steerID] = Array(r.suffix(3)) }
         if MeetLog.on { MeetLog.pick(self, o, kind, how: o.socialFree ? "free" : "invite") }
         if emoteMeetPlan(kind, with: o) { varietyNoteSocial(kind, with: o); return true }          // (EmoteSpot.swift: both walk to a spot first, the pair starts there)
