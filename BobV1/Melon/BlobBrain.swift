@@ -326,7 +326,12 @@ final class BlobBrain {
     /// Which species this Jelmiko is (JellyRoster.species; -1 = not told): set by the room (GameCare+Features) and the stage every tick. The signature moves of BlobBrain+SigMoves.swift are guarded by it.
     var species = -1
     /// Seconds of idle until this Jelmiko's own signature move happens on its own (BlobBrain+SigMoves2.swift; greatestFiniteMagnitude = not started yet).
-    var sigUrge: Float = .greatestFiniteMagnitude
+    var sigUrge: Float = .greatestFiniteMagnitude {
+        didSet { if let k = sigKey, !SigMoves.old, sigUrge < .greatestFiniteMagnitude { SigMoves.carry[k] = sigUrge } }          // (carried across a rebuilt room: SigMoves.carry)
+    }
+    /// The Jelmiko's own roster id (set by GameCare.tickFeature from its profile; nil for park visitors and bare test rigs).
+    var sigKey: Int?
+    var sigAwakeT: Float = 0          // (only counted with -SigLog 1: the seconds the countdown has run, for the dev log)
     var hoverHold = false          // (a Matcha called to the Hover circle: no new idle is picked until the gather is over)
     var hoverLast: Double = -1e9          // (SigMoves.clock second of Matcha's last on-its-own Hover: the rare move waits 25 minutes between two)
     var sigTouchedNow = false
