@@ -34,16 +34,17 @@ final class StuckSoakTests: XCTestCase {
         switch name {
         case "meal": runMeals(room, n: n, drink: false, toys: toys, seed: seed, path: path)
         case "drink": runMeals(room, n: n, drink: true, toys: toys, seed: seed, path: path)
+        case "single": runSingles(room, n: n, drink: env["SOAK_DRINK"] == "1", seed: seed, path: path)
+        case "toys":
+            let secs = Float(env["SOAK_SECONDS"] ?? "1200") ?? 1200
+            runToys(room, seconds: secs, toys: toys.isEmpty ? ["beach", "ball"] : toys, seed: seed, forced: env["SOAK_FORCED"] == "1")
+        case "music": runMusic(room, rounds: n, seed: seed)
+        case "play": runPlay(room, throws: n, seed: seed)
+        case "mix": runMix(room, seconds: Float(env["SOAK_SECONDS"] ?? "1200") ?? 1200, seed: seed, path: path)
         default: XCTFail("scenario \(name) not built")
         }
         room.writeLog(path, append: FileManager.default.fileExists(atPath: path))
         print("SOAK wrote \(path) game seconds \(room.t) \(switches)")
-    }
-
-    // MARK: toys
-
-    func putToys(_ room: SoakRoom, _ toys: [String]) {
-        // (filled in with the toy scenario)
     }
 
     // MARK: group meals / drinks

@@ -40,6 +40,7 @@ final class SoakRoom {
     var out: [String] = []
     var musicOn = false
     var earsOn = false
+    var reactor: EarsReactor?
     var observers: [() -> Void] = []
     var prevStuck = [Float](repeating: 0, count: 12)
     var prevReplans = 0, prevGiveUps = 0
@@ -160,7 +161,7 @@ final class SoakRoom {
             care.tick(brain: b, renderer: nil, dt: dt, sim: a.sim)
         }
         // Ears (the sound reactions), when a scenario plays music
-        if earsOn { Ears.shared.tick(actors: actors, care: care, dt: dt) }
+        if earsOn, let rc = reactor { rc.update(care: care); rc.tick(jellies: actors.compactMap { a in a.brain.map { EarsReactor.Jelly(id: a.id, brain: $0, sim: a.sim) } }, dt: dt, now: Double(t)) }
         // otherTick + tickOthers (only with more than one body, as the stage)
         if count > 1 {
             for a in actors.dropFirst() {
