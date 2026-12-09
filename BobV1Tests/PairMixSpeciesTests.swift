@@ -29,7 +29,8 @@ final class PairMixSpeciesTests: XCTestCase {
         for i in 0..<27 { casts.append(("s\(i)+s\((i + 1) % 27)", [i, (i + 1) % 27])); casts.append(("s\(i)+s\((i + 13) % 27)", [i, (i + 13) % 27])) }
         casts.append(("Matcha+Teddy", [2, 4])); casts.append(("Teddy+Matcha", [4, 2]))
         var fails: [String] = []
-        for k in SocialKind.newPair { for c in casts {
+        let only = (ProcessInfo.processInfo.environment["PAIR_KINDS"] ?? "").split(separator: ",").map(String.init)          // (optional: a comma list of kinds, default all four)
+        for k in SocialKind.newPair where only.isEmpty || only.contains(k.rawValue) { for c in casts {
             NSLog("[pairmix] begin %@ %@", k.rawValue, c.0)
             let r = PairProbe.run(kind: k, cast: c.1, castName: c.0, maxSec: 45, bySpecies: true)
             PairProbe.tearDownGlobals()
