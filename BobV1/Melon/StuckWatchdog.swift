@@ -81,24 +81,24 @@ final class StuckWatchdog {
                 if L < GameCareGap.value * 0.8 || other >= 0 {
                     let share: Float = iYield ? 1 : 0.35
                     if movable(b) { b.unstickNudge(away * Self.nudgeSpeed * dt * share, maxStep: Self.nudgeSpeed * dt) }
-                    pushes += 1
+                    pushes += 1; if StallLedger.on { StallLedger.event(.push, who: b.steerID) }
                 }
                 // 2. re-plan: the yielder takes a detour spot round the blocker
                 if s >= Self.replanAt, !replanned[i], iYield || !movable(o) {
                     replanned[i] = true
                     if let spot = detour(i, around: j, pos: pos, brains: brains, n: n), b.pending == nil, !b.commanded || b.job != nil {
-                        b.route = []; b.requestNow(.goTo(spot)); replans += 1
+                        b.route = []; b.requestNow(.goTo(spot)); replans += 1; if StallLedger.on { StallLedger.event(.replan, who: b.steerID, why: "detour") }
                     }
                 }
             } else if b.tryingToMove, s >= Self.replanAt, !replanned[i] {
                 // boxed in by a wall or a piece of decor: a waypoint that leaves the pocket toward his goal, else the route is dropped and planned afresh
-                replanned[i] = true; replans += 1
+                replanned[i] = true; replans += 1; if StallLedger.on { StallLedger.event(.replan, who: b.steerID, why: "pocket") }
                 if let spot = goalWaypoint(i, pos: pos, brains: brains, n: n), b.pending == nil { b.route = []; b.requestNow(.goTo(spot)) }
                 else { b.route = []; b.steerWait = 0; b.steerGiveUp = false; b.stuckT = 0 }
             }
             // 3. give up the target
             if s >= Self.giveUpAt, !gaveUp[i], b.tryingToMove {
-                gaveUp[i] = true; giveUps += 1
+                gaveUp[i] = true; giveUps += 1; if StallLedger.on { StallLedger.event(.giveUp, who: b.steerID, why: "watchdog") }
                 b.unstickGiveUp()
             }
         }
