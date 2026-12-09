@@ -539,7 +539,12 @@ final class DiningGroup {
         var lanes: [Int: [Int]] = [:]
         if Self.straightWalk, Self.laneHold, forcedOrigin == nil, trayOut || lineup {
             let eligible = brains.indices.filter { !released[$0] && (lineup || floor($0).y <= stands[placeOf[$0]].y + GameCare.popTolerance) }
-            lanes = Self.laneWaits(floors: brains.indices.map { floor($0) }, stands: brains.indices.map { stands[placeOf[$0]] }, eligible: eligible, breakRings: Self.holdRing && lineup)
+            let fl = brains.indices.map { floor($0) }, sd = brains.indices.map { stands[placeOf[$0]] }
+            lanes = Self.laneWaits(floors: fl, stands: sd, eligible: eligible, breakRings: Self.holdRing && lineup)
+            if Self.holdRing, lineup {          // (trace only, and only in a meal with a ring: who stopped waiting)
+                let plain = Self.laneWaits(floors: fl, stands: sd, eligible: eligible, breakRings: false)
+                if plain != lanes { MealTrace.log("ring break: waits before \(plain.sorted { $0.key < $1.key }) after \(lanes.sorted { $0.key < $1.key })") }
+            }
         }
         heldFront = !lineup && DiningLayout.ends && sideSet && frontCount() > 0
         for i in brains.indices where !released[i] {
