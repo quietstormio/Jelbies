@@ -31,7 +31,7 @@ final class PairMixSpeciesTests: XCTestCase {
         var fails: [String] = []
         for k in SocialKind.newPair { for c in casts {
             NSLog("[pairmix] begin %@ %@", k.rawValue, c.0)
-            let r = PairProbe.run(kind: k, cast: c.1, castName: c.0, maxSec: 45)
+            let r = PairProbe.run(kind: k, cast: c.1, castName: c.0, maxSec: 45, bySpecies: true)
             PairProbe.tearDownGlobals()
             rows.append(Self.row(r) + String(format: "\t%.1f", r.footSlide * 100))
             let tag = "\(k.rawValue) \(c.0)"
