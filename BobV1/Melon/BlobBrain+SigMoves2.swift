@@ -38,8 +38,19 @@ extension SigMoves {
             return k
         }
     }
-    static let autoGap: ClosedRange<Float> = 480...720          // seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-03: rare, 8-12 minutes)
-    static let autoFirst: ClosedRange<Float> = 240...420
+    /// The old numbers and gates (8-12 min gap, 4-7 min first wait, never in the evening / at night, nothing carried across a rebuilt brain) come back with `-SigAutoOld 1` / env `SIGAUTO_OLD=1`. Tests set it directly.
+    nonisolated(unsafe) static var old: Bool = ProcessInfo.processInfo.environment["SIGAUTO_OLD"] == "1" || (DevArgs.enabled && UserDefaults.standard.integer(forKey: "SigAutoOld") == 1)
+    /// `-SigLog 1` (dev builds): a line for every signature move that starts on its own.
+    static let logOn: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SigLog") == 1
+    /// Seconds of idle between two of a Jelmiko's own signature moves (owner 2026-12-09: "a little more", 6-9 minutes; was 8-12 on 12-03).
+    static var autoGap: ClosedRange<Float> { old ? 480...720 : 360...540 }
+    /// The first wait of a brain that has no carried countdown (was 4-7 minutes).
+    static var autoFirst: ClosedRange<Float> { old ? 240...420 : 75...150 }
+    /// The countdown carried across a rebuilt room (adoption, a new session): Jelmiko's own roster id -> seconds left. In memory only: an app launch starts fresh. Never holds the "not started" value.
+    nonisolated(unsafe) static var carry: [Int: Float] = [:]
+    /// A restored countdown is never under this (no move the instant the room appears).
+    static let carryMin: Float = 20
+    static func resetCarry() { carry.removeAll() }
     /// Matcha's Hover on its own: the share of its now-and-then moves, and the least seconds between two.
     static let hoverShare: Float = 0.25, hoverGap: Double = 25 * 60, hoverGroupShare: Float = 0.5
     /// The unison Hover's start barrier: each member waits (after its turn to the camera) until all are ready, then they rise on the same tick.
@@ -70,7 +81,20 @@ extension BlobBrain {
     /// The urge clock's condition: at home or in the park, awake and well (the clock runs while he does other things, like a park visitor always busy playing; the move itself waits for a quiet moment).
     var sigAutoAwake: Bool {
         (homeRoom || outingPlay) && autonomy && !held && attached && (!sleepLocked || outingPlay) && !sigTouchedNow && !chat.active && !race.active && !napping && !isSleeping
-            && idleMood != .grumpy && idleNight < 0.5 && idleDeepNight < 0.5 && !idleBlocked && runMoveDemo == nil
+            && idleMood != .grumpy && sigNightOK && !idleBlocked && runMoveDemo == nil
+    }
+    /// Old: never in the evening or at night. New: an awake Jelmiko may at any hour, but not one who is ordered to bed or has a housemate settling down / asleep (bedtime is theirs).
+    var sigNightOK: Bool {
+        if SigMoves.old { return idleNight < 0.5 && idleDeepNight < 0.5 }
+        return !commandedGoodnight && !bedtimeUnderway
+    }
+
+    /// The roster id reaches the brain here (GameCare.tickFeature): a countdown carried from an earlier room build continues (never under 20 s).
+    func sigAdopt(_ key: Int) {
+        guard sigKey != key else { return }
+        sigKey = key
+        guard !SigMoves.old, let v = SigMoves.carry[key] else { return }
+        sigUrge = max(SigMoves.carryMin, v)
     }
 
     /// Counted down every tick while it would be allowed (flapHopTick's sibling): the idle seconds between two signature moves.
@@ -82,6 +106,7 @@ extension BlobBrain {
             if DevArgs.enabled, UserDefaults.standard.double(forKey: "SigUrge") > 0 { sigUrge = Float(UserDefaults.standard.double(forKey: "SigUrge")) + Float(steerID % 4) * 4 }          // (capture aid: `-SigUrge 6` = the first signature move after 6 idle seconds)
         }          // (each Jelmiko its own first time)
         sigUrge -= dt
+        if SigMoves.logOn { sigAwakeT += dt }
     }
 
     /// The scheduler hook (idleMaybeStart): a due urge starts the species' own move. Never while a friend's is up, never in a crowd of fast movers.
@@ -109,7 +134,8 @@ extension BlobBrain {
            matchaMates.allSatisfy({ $0.hoverMateFree }) { group = matchaMates }
         if k == .alienHover, group.isEmpty, !matchaMates.isEmpty, DevArgs.enabled, UserDefaults.standard.integer(forKey: "HoverForce") > 1 { sigUrge = 0.5; return false }          // (capture aid: `-HoverForce 2` waits until every Matcha is free rather than hovering alone)
         sigUrge = rand(SigMoves.autoGap.lowerBound, SigMoves.autoGap.upperBound) * (idleMood == .happy ? SigMoves.happyFactor : 1.0)
-        if group.isEmpty { guard idleStart(k, sim) else { sigUrge = 20; return false } }          // (a refused start tries again soon, not after a whole gap)
+        if group.isEmpty { guard idleStart(k, sim) else { sigUrge = 20; return false } }
+        if SigMoves.logOn { print("[sig] start \(k) id \(sigKey ?? -1) hour \(String(format: "%.2f", DayClock.shared.hour)) game \(String(format: "%.0f", SigMoves.clock())) awake \(String(format: "%.0f", sigAwakeT)) s") }          // (a refused start tries again soon, not after a whole gap)
         if !group.isEmpty {
             // (the gather first: nobody hovers yet. Every free Matcha walks to its place on a small circle, then `hoverGatherTick` starts them all together. The Hover gap, the household cap and
             //  everyone's next urge are only stamped once the unison Hover really starts: a gather that cancels costs nobody their turn.)

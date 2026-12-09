@@ -1,8 +1,8 @@
 //
 //  SignatureAutoTests.swift
 //  Signature moves on their own during play (owner 2026-12-02: "ensure they do their special moves sometimes during gameplay. Park and home and stuff"): BlobBrain+SigMoves2.swift's scheduler
-//  (`sigAutoCount` / `sigAutoMaybeStart`). At home and in the park an idle, awake, not-grumpy Jelmiko does its OWN move now and then (about every 8-12 idle minutes, happier 6-9; at most one anywhere per 90 s);
-//  never while something else is going on (held, asleep, racing, walking, a command, the night, a friend doing theirs); never two at the same moment.
+//  (`sigAutoCount` / `sigAutoMaybeStart`). At home and in the park an idle, awake, not-grumpy Jelmiko does its OWN move now and then (2026-12-09: first one after 75-150 s, then every 6-9 idle minutes, happier 4.5-6.75; at any hour while awake; at most one anywhere per 90 s);
+//  never while something else is going on (held, asleep, racing, walking, a command, a friend doing theirs; asleep at any hour); never two at the same moment.
 //
 
 import XCTest
@@ -12,8 +12,8 @@ import QuartzCore
 
 @MainActor
 final class SignatureAutoTests: XCTestCase {
-    override func setUp() { super.setUp(); EmoteFeetTests.reset(); simNow = 0; SigMoves.lastHouseholdStart = -1e9; SigMoves.clock = { [unowned self] in self.simNow } }
-    override func tearDown() { SigMoves.clock = { CACurrentMediaTime() }; SigMoves.lastHouseholdStart = -1e9; EmoteFeetTests.reset(); super.tearDown() }
+    override func setUp() { super.setUp(); EmoteFeetTests.reset(); simNow = 0; SigMoves.old = false; SigMoves.resetCarry(); SigMoves.lastHouseholdStart = -1e9; SigMoves.clock = { [unowned self] in self.simNow } }
+    override func tearDown() { SigMoves.old = false; SigMoves.resetCarry(); SigMoves.clock = { CACurrentMediaTime() }; SigMoves.lastHouseholdStart = -1e9; EmoteFeetTests.reset(); super.tearDown() }
     private var simNow: Double = 0
 
     private func rig(_ species: Int, home: Bool = true, park: Bool = false, mood: IdleMood = .happy) -> MotionRig {
@@ -40,9 +40,9 @@ final class SignatureAutoTests: XCTestCase {
                     r.brain.idleFinish(r.skinner)
                 }
             }
-            XCTAssertGreaterThanOrEqual(starts.count, 5, "species \(sp): at least ~5 of its own moves in an idle hour (got \(starts.count))")
-            XCTAssertLessThanOrEqual(starts.count, 12, "species \(sp): rare (got \(starts.count))")
-            XCTAssertGreaterThanOrEqual(gaps.min() ?? 999, 355, "species \(sp): never twice within ~6 minutes (min gap \(gaps.min() ?? 0) s)")
+            XCTAssertGreaterThanOrEqual(starts.count, 7, "species \(sp): at least ~7 of its own moves in an idle hour (got \(starts.count))")
+            XCTAssertLessThanOrEqual(starts.count, 15, "species \(sp): rare (got \(starts.count))")
+            XCTAssertGreaterThanOrEqual(gaps.min() ?? 999, 269, "species \(sp): never twice within 4.5 minutes (happy 360 x 0.75) (min gap \(gaps.min() ?? 0) s)")
             for k0 in starts { let k = (sp == JellyRoster.lemonLimeID && k0 == .bounce) ? IdleKind.zestyBounce : k0          // (Fizzy's zesty bounce runs as the happy bounce)
                 XCTAssertTrue(SigMoves.autoKinds(species: sp, canRoar: r.brain.canRoar).contains(k) || SigMoves.owner[k] == sp, "species \(sp) started someone else's \(k)") }
         }
@@ -56,7 +56,7 @@ final class SignatureAutoTests: XCTestCase {
         }
         let happy = count(.happy), okay = count(.okay), grumpy = count(.grumpy)
         print("[auto] two idle hours: happy \(happy), okay \(okay), grumpy \(grumpy)")
-        XCTAssertGreaterThan(happy, okay); XCTAssertGreaterThanOrEqual(okay, 6, "an okay Jelmiko still does it every 8-12 minutes"); XCTAssertEqual(grumpy, 0, "a grumpy Jelmiko never does it")
+        XCTAssertGreaterThan(happy, okay); XCTAssertGreaterThanOrEqual(okay, 6, "an okay Jelmiko still does it every 6-9 minutes"); XCTAssertEqual(grumpy, 0, "a grumpy Jelmiko never does it")
     }
 
     /// The cooldown: a move that just ran cannot start again at once (the kind cools for a minute with antics on).
@@ -73,7 +73,7 @@ final class SignatureAutoTests: XCTestCase {
     func testNothingFiresDuringBlockedActivities() {
         let blockers: [(String, (MotionRig) -> Void)] = [
             ("held (reserved: a meal, a game)", { $0.brain.reserved = true }), ("asleep (sleepLocked)", { $0.brain.sleepLocked = true }), ("napping", { $0.brain.napping = true }), ("sleeping", { _ = $0.brain.idleStart(.sleep, $0.sim) }),
-            ("racing", { $0.brain.race.active = true }), ("night", { $0.brain.idleNight = 1 }), ("deep night", { $0.brain.idleDeepNight = 1 }), ("a command", { $0.brain.commanded = true }), ("a finger on him (cuddle / close-up)", { $0.brain.sigTouchedNow = true }), ("a cafe chat", { $0.brain.chat.hold = 1 }),
+            ("racing", { $0.brain.race.active = true }), ("ordered to bed", { $0.brain.commandedGoodnight = true }), ("a housemate settling down at night", { r in let f = self.rig(JellyRoster.berryID); _ = f.brain.idleStart(.sleep, f.sim); r.brain.idleNight = 1; r.brain.socialOthers = { [f.brain] }; self.keep.append(f) }), ("a command", { $0.brain.commanded = true }), ("a finger on him (cuddle / close-up)", { $0.brain.sigTouchedNow = true }), ("a cafe chat", { $0.brain.chat.hold = 1 }),
             ("a preview stage", { $0.brain.idleBlocked = true }), ("a demo run", { $0.brain.runMoveDemo = .sway }), ("grumpy", { $0.brain.idleMood = .grumpy }),
             ("not home, not in the park (a trip, the tray out, the bath)", { $0.brain.homeRoom = false; $0.brain.outingPlay = false }),
             ("mid-walk", { $0.brain.request(.goTo(SIMD2(1.4, 0.4))); for _ in 0..<5 { $0.tick() } }),
@@ -125,9 +125,108 @@ final class SignatureAutoTests: XCTestCase {
         XCTAssertTrue(started, "pickAutonomous -> idleMaybeStart -> sigAutoMaybeStart")
     }
 
+    // MARK: 2026-12-09 "a little more": first wait 75-150 s, gap 6-9 min, any hour while awake, the countdown carried across a rebuilt room, one switch for the old behaviour
+
+    /// (a) Three Jelmiko at home for three hours: each one's own gap is never under 270 s (360 x 0.75), the household never has two starts within 90 s, and it is not a flood.
+    func testThreeHoursOfThreeJelmikoNeverSpam() {
+        let all = [rig(JellyRoster.cocoaID), rig(JellyRoster.berryID), rig(JellyRoster.rubyID)]
+        for r in all { r.brain.socialOthers = { all.map(\.brain) } }
+        var starts: [[Double]] = [[], [], []], household: [Double] = []
+        for t in 0..<(3 * 3600) {
+            simNow = Double(t)
+            for (i, r) in all.enumerated() {
+                r.brain.sigAutoCount(1)
+                if r.brain.sigAutoMaybeStart(r.sim) { starts[i].append(Double(t)); household.append(Double(t)) }
+            }
+            if t % 3 == 2 { for r in all where r.brain.idleState.kind != nil { r.brain.idleFinish(r.skinner) } }
+        }
+        let gaps = starts.flatMap { zip($0, $0.dropFirst()).map { $1 - $0 } }
+        print("[auto] 3 hours x 3 Jelmiko: starts \(starts.map(\.count)), min own gap \(gaps.min() ?? 0) s, min household gap \(zip(household, household.dropFirst()).map { $1 - $0 }.min() ?? 0) s")
+        XCTAssertGreaterThanOrEqual(gaps.min() ?? 999, 270, "a Jelmiko's own gap is never under 360 x 0.75")
+        XCTAssertGreaterThanOrEqual(zip(household, household.dropFirst()).map { $1 - $0 }.min() ?? 999, 90, "household cap")
+        for s in starts { XCTAssertGreaterThanOrEqual(s.count, 15); XCTAssertLessThanOrEqual(s.count, 36) }
+    }
+
+    /// (b) At 21:00 and 01:00 an awake Jelmiko does its move (every species); an asleep / napping / sleep-locked one never does.
+    func testAwakeDoesItAtNightAsleepNever() {
+        let species = Self.ownersSpecies + [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.tigerID, 1]
+        for hour in [21.0, 1.0] {
+            let nv = SignatureAutoVisitTableTests.night(hour: hour)
+            for sp in species {
+                let r = rig(sp); r.brain.idleNight = nv.night; r.brain.idleDeepNight = nv.deep
+                r.brain.sigUrge = 0; SigMoves.lastHouseholdStart = -1e9
+                XCTAssertTrue(r.brain.sigAutoMaybeStart(r.sim), "hour \(hour), species \(sp): an awake one does its move")
+            }
+            let asleep: [(String, (MotionRig) -> Void)] = [("sleeping", { _ = $0.brain.idleStart(.sleep, $0.sim) }), ("napping", { $0.brain.napping = true }), ("sleep-locked", { $0.brain.sleepLocked = true })]
+            for (name, f) in asleep {
+                let r = rig(JellyRoster.cocoaID); r.brain.idleNight = nv.night; r.brain.idleDeepNight = nv.deep
+                f(r); r.brain.sigUrge = 0
+                XCTAssertFalse(r.brain.sigAutoMaybeStart(r.sim), "hour \(hour): \(name) never does it")
+                r.brain.sigUrge = 100; r.brain.sigAutoCount(10)
+                XCTAssertGreaterThanOrEqual(r.brain.sigUrge, 99.9, "hour \(hour): the clock waits while \(name)")
+            }
+        }
+    }
+
+    /// First wait 75-150 s (+ the small stagger), and a Jelmiko that has done one waits the new 6-9 minutes (happy x 0.75).
+    func testFirstWaitAndGapNumbers() {
+        for mood in [IdleMood.okay, .happy] {
+            var firsts: [Float] = [], gaps: [Float] = []
+            for v in 0..<100 {
+                let r = rig(JellyRoster.cocoaID, mood: mood); r.brain.seed = UInt64(v + 1) &* 0x9E3779B97F4A7C15
+                r.brain.sigAutoCount(0); firsts.append(r.brain.sigUrge)
+                r.brain.sigUrge = 0; SigMoves.lastHouseholdStart = -1e9
+                XCTAssertTrue(r.brain.sigAutoMaybeStart(r.sim)); gaps.append(r.brain.sigUrge)
+            }
+            XCTAssertGreaterThanOrEqual(firsts.min()!, 75); XCTAssertLessThanOrEqual(firsts.max()!, 150 + 28 + 0.01)
+            let f: Float = mood == .happy ? 0.75 : 1
+            XCTAssertGreaterThanOrEqual(gaps.min()!, 360 * f - 0.01); XCTAssertLessThanOrEqual(gaps.max()!, 540 * f + 0.01)
+        }
+    }
+
+    /// (c) A room rebuilt mid-countdown (a new brain for the same roster id) continues it, and never fires within 20 s of the rebuild; another id and a fresh app start with the first wait.
+    func testARebuiltBrainContinuesTheCountdown() {
+        let a = rig(JellyRoster.cocoaID); a.brain.sigAdopt(7)
+        a.brain.sigAutoCount(1)
+        a.brain.sigUrge = 150; a.brain.sigAutoCount(30)
+        let left = a.brain.sigUrge
+        XCTAssertEqual(left, 120, accuracy: 0.01)
+        let b = rig(JellyRoster.cocoaID); b.brain.sigAdopt(7)          // (the rebuilt room: a new brain, the same roster id)
+        XCTAssertEqual(b.brain.sigUrge, 120, accuracy: 0.01, "the wait continues where it was")
+        let c = rig(JellyRoster.cocoaID); c.brain.sigAdopt(8); c.brain.sigAutoCount(1)
+        XCTAssertGreaterThanOrEqual(c.brain.sigUrge, 74, "another Jelmiko: its own first wait"); XCTAssertLessThanOrEqual(c.brain.sigUrge, 180)
+        // nearly due when the room was left: never within 20 s of the rebuild
+        let d = rig(JellyRoster.berryID); d.brain.sigAdopt(9); d.brain.sigUrge = 2
+        let e = rig(JellyRoster.berryID); e.brain.sigAdopt(9)
+        XCTAssertGreaterThanOrEqual(e.brain.sigUrge, 20)
+        var fired = false
+        for s in 0..<19 { simNow = Double(s); e.brain.sigAutoCount(1); if e.brain.sigAutoMaybeStart(e.sim) { fired = true } }
+        XCTAssertFalse(fired, "no move in the first 19 s after the rebuild")
+        // an app launch starts fresh
+        SigMoves.resetCarry()
+        let f = rig(JellyRoster.cocoaID); f.brain.sigAdopt(7); f.brain.sigAutoCount(1)
+        XCTAssertGreaterThanOrEqual(f.brain.sigUrge, 74)
+        // a "not started" brain is never stored
+        let g = rig(JellyRoster.cocoaID); g.brain.sigAdopt(11)
+        XCTAssertNil(SigMoves.carry[11])
+    }
+
+    /// (d) `-SigAutoOld 1` (SigMoves.old): the old numbers and the night gate are back, and nothing is carried.
+    func testTheOldSwitchBringsBackTheOldNumbersAndGates() {
+        SigMoves.old = true
+        XCTAssertEqual(SigMoves.autoGap, 480...720); XCTAssertEqual(SigMoves.autoFirst, 240...420)
+        let r = rig(JellyRoster.cocoaID); r.brain.sigAdopt(5); r.brain.sigAutoCount(1)
+        XCTAssertGreaterThanOrEqual(r.brain.sigUrge, 239); XCTAssertNil(SigMoves.carry[5], "the old behaviour carries nothing")
+        for (n, d) in [(Float(1), Float(0)), (0, 1)] {
+            let o = rig(JellyRoster.cocoaID); o.brain.idleNight = n; o.brain.idleDeepNight = d; o.brain.sigUrge = 0
+            XCTAssertFalse(o.brain.sigAutoMaybeStart(o.sim), "old: never in the evening or at night")
+            o.brain.sigUrge = 100; o.brain.sigAutoCount(10); XCTAssertGreaterThanOrEqual(o.brain.sigUrge, 99.9)
+        }
+    }
+
     // MARK: Matcha's Hover is rare, and the trio does it together
 
-    /// Three simulated idle hours, Matcha alone: its own move fires every 8-12 minutes, about one in four is the Hover, never two within 25 minutes.
+    /// Three simulated idle hours, Matcha alone: its own move fires every 6-9 minutes, about one in four is the Hover, never two within 25 minutes.
     func testMatchaHoverIsRareAndSpacedOut() {
         var totals: [Int] = [], minGapAll = Double.infinity, antennas = 0
         for seed in 0..<6 {
@@ -145,7 +244,7 @@ final class SignatureAutoTests: XCTestCase {
             totals.append(hovers.count); minGapAll = min(minGapAll, zip(hovers, hovers.dropFirst()).map { $1 - $0 }.min() ?? .infinity)
         }
         print("[auto] Matcha Hovers in 3 idle hours over 6 seeds: \(totals), antenna shakes \(antennas), min Hover gap \(minGapAll) s")
-        for n in totals { XCTAssertLessThanOrEqual(n, 6); }
+        for n in totals { XCTAssertLessThanOrEqual(n, 7, "25-minute gap: at most 7 in 3 hours"); }
         XCTAssertGreaterThanOrEqual(totals.reduce(0, +), 6, "it does happen"); XCTAssertGreaterThan(antennas, totals.reduce(0, +), "the Antenna shake stays the usual one")
         XCTAssertGreaterThanOrEqual(minGapAll, 25 * 60, "never two Hovers within 25 minutes")
     }
@@ -203,7 +302,7 @@ final class SignatureAutoTests: XCTestCase {
             XCTAssertLessThan(facing.max() ?? 9, 0.1, "each is set to face the middle")
             XCTAssertTrue(g.allSatisfy { $0.brain.idleState.kind == nil }, "all landed and are free to wander")
             XCTAssertTrue(g.allSatisfy { $0.brain.hoverLast == simNow }, "the 25-minute Hover gap is stamped on ALL \(n) Matcha"); XCTAssertEqual(SigMoves.lastHouseholdStart, simNow, "the group counts as one start for the 90 s household cap")
-            XCTAssertTrue(g.allSatisfy { $0.brain.sigUrge > 300 && !$0.brain.hoverHold }, "every Matcha waits a full gap for its next urge and is released")
+            XCTAssertTrue(g.allSatisfy { $0.brain.sigUrge >= 269.9 && !$0.brain.hoverHold }, "every Matcha waits a full gap for its next urge and is released")
         }
     }
 

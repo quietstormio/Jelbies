@@ -18,6 +18,7 @@ final class RoomWatchTests: XCTestCase {
     override func setUp() { BlobBrain.pickBudgetSeconds = .infinity }
     override func tearDown() {
         MoveLog.on = false; MoveLog.writeFile = true
+        StallLedger.on = false; StallLedger.writeFile = true; StallLedger.store = false; StallLedger.shared.sceneOverride = nil; StallLedger.shared.reset()
         BlobBrain.pickBudgetSeconds = BlobBrain.defaultPickBudgetSeconds
         DecorField.shared.clear(); HopscotchLine.shared.prune(keeping: [])
         GameCamera.endPark(count: 3); _ = GameCamera.camera(aspect: 440.0 / 956.0)
@@ -174,6 +175,10 @@ final class RoomWatchTests: XCTestCase {
         if perfOn { PerfProbe.reset(); PerfProbe.on = true }
         MoveCrowd.travelStats = (0, 0, 0, 0); MoveCrowd.travelAborts = []
         MoveLog.shared.reset(); MoveLog.shared.tag = "roomwatch \(tagName)"; MoveLog.writeFile = false; MoveLog.on = true
+        // stuck-measure-r1: the stall ledger. STALL_LEDGER=1 turns it on; anything else turns it OFF explicitly (the app's default is on in dev builds). RW_WATCHDOG=1 ticks a StuckWatchdog as MelonStage does (the lab has none).
+        let ledgerOn = env["STALL_LEDGER"] == "1", watchdogOn = env["RW_WATCHDOG"] == "1"
+        StallLedger.shared.reset(); StallLedger.shared.tag = tagName; StallLedger.shared.seed = "\(seed)"; StallLedger.shared.sceneOverride = "home"; StallLedger.writeFile = false; StallLedger.store = true; StallLedger.on = ledgerOn
+        let watchdog = StuckWatchdog()
         // RW_PACE=<wall s per sim s> (e.g. 0.56) + RW_PACE_OFFSET (wall s the process had already run, 9): the check-in gate (`BlobBrain+Emotes2.swift`: 75 s on the WALL clock) is driven from the sim clock, so the run repeats
         let pace = Double(env["RW_PACE"] ?? "") ?? 0, paceOff = Double(env["RW_PACE_OFFSET"] ?? "") ?? 9
         var ciWritten: Double = -1000, ciVirtual: Double?
@@ -208,6 +213,7 @@ final class RoomWatchTests: XCTestCase {
         }
 
         for k in 0..<ticks {
+            if watchdogOn { watchdog.tick(pos: lab.snapshot, brains: lab.rigs.map { Optional($0.brain) }, dt: dt) }          // (as MelonStage.hopTick: after the peer snapshot and makeRoom, before the brains tick)
             lab.tick(watching: false); buildProfiles()
             let t = Float(k + 1) * dt
             if pace > 0 {
@@ -509,6 +515,7 @@ final class RoomWatchTests: XCTestCase {
         }
         for i in 0..<n { closeEp(i, Float(ticks) * dt) }
         for (key, o) in overState { overs.append("\(tagName)\t\(key / 10)-\(key % 10)\t\(f(o.t0))\topen\t\(f(o.depth * 100, 1))\t\(o.intended ? 1 : 0)\t\(o.tag)") }
+        if ledgerOn { StallLedger.shared.finish() }
         MoveLog.on = false
         for r in lab.rigs { r.brain.abortScript(r.sim, r.skinner) }
 
@@ -525,12 +532,15 @@ final class RoomWatchTests: XCTestCase {
         try w("sec", "tag\tt\t(x z cat kind speed) per rig", secs)
         try w("mixsamples", "tag\tsess\tkind\tscope\tt\tphase\tsessT\tphaseT\trig\tx\tz\tyaw\tfaceCamYaw\tcamX\tcamZ\twinPath\twinDisp\twinYawDeg\tgapL\tgapR\twinGapMaxL\twinGapMaxR\tidleKind\tperched\tactivity\tcrew", mixRows)
         try SigMoves.owner.keys.map { $0.rawValue }.sorted().joined(separator: "\n").write(toFile: "\(out)/\(tagName)_sigkinds.txt", atomically: true, encoding: .utf8)
+        if ledgerOn { try w("stall", StallLedger.header, StallLedger.shared.rows) }
         let mt = MoveLog.shared.total
         var sum: [String] = []
         sum.append("tag \(tagName) seconds \(seconds) n \(n) watching \(watching) wall \(Int(Date().timeIntervalSince(wallStart))) s gapNilFallbacks \(gapNil)")
         sum.append("SWITCHES seed \(seed) n \(n) seconds \(seconds) mood \(moodName) pace \(pace) paceOffset \(paceOff) hashing \(env["SWIFT_DETERMINISTIC_HASHING"] ?? "UNSET") sleep \(sleepOn) rails \(rails) watching \(watching) music \(musicOn) force \(forceKind?.rawValue ?? "-") budgetDefault \(defaultBudget) species \(speciesIDs.prefix(n))")
         sum.append("movelog counts per name: " + zip(MoveLog.names, mt.n).map { "\($0)=\($1)" }.joined(separator: " ") + " bump(standing/one walking/both walking)=\(mt.bump) gameSec \(mt.gameSec)")
         sum.append("groupfix circle=\(GroupFix.circleOn) leave=\(GroupFix.leaveOn) circleExtra=\(GroupFix.circleExtra) outwardHops=\(GroupFix.outwardTried) fellBack=\(GroupFix.outwardFell)")          // (group-emotes-r1: proves which switches this run had)
+        sum.append("stallLedger on=\(ledgerOn) watchdog on=\(watchdogOn) pushes \(watchdog.pushes) replans \(watchdog.replans) giveUps \(watchdog.giveUps)")
+        if ledgerOn { sum.append(StallLedger.shared.summaryText) }
         sum.append("movelog summary: " + MoveLog.shared.summary)
         sum.append("floor \(MoveLog.floorText)")
         sum.append("walkSec \(mt.walkSec) walkN \(mt.walkN) picks \(lab.rigs.map { "\($0.brain.pickCount)/\($0.brain.pickTimeoutCount)" }) music \(musicOn) flags budgetDefault \(defaultBudget) rails \(rails) mood \(moodName) sleep \(sleepOn)")
