@@ -41,6 +41,23 @@ final class MealHoldRingTests: XCTestCase {
         XCTAssertEqual(freed, [2], "diner 2 (walk 2.03, lane clearance 1.44) goes, not diner 0 (shortest walk 1.36, clearance 0.1): \(today) -> \(fixed)")
     }
 
+    /// The predicted-clear release (Part 2b): a pure function of the positions.
+    func testHoldClearAhead() {
+        let d = DiningGroup.holdStartDelay
+        // j walks straight away from i's lane: clear at once
+        XCTAssertTrue(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(0.5, 3), jStand: V(3, 1), jWalks: true, delay: d, margin: 0).clear)
+        // j stands on i's lane (asleep / held): not clear
+        XCTAssertFalse(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(0.2, 2), jStand: V(3, 1), jWalks: false, delay: d, margin: 0).clear)
+        // j crosses i's lane right in front of him: not clear
+        XCTAssertFalse(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(-3, 2), jStand: V(3, 2), jWalks: true, delay: d, margin: 0).clear)
+        // j crossed long ago (nearly at his stand, far from i's lane)
+        XCTAssertTrue(DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(2.9, 2), jStand: V(3, 2), jWalks: true, delay: d, margin: 0).clear)
+        // a wider margin never turns a clear pair into a clearer one: monotone
+        let a = DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(1.2, 2.5), jStand: V(3, 1), jWalks: true, delay: d, margin: 0)
+        let b = DiningGroup.holdClearAhead(iFloor: V(0, 3), iStand: V(0, 1), jFloor: V(1.2, 2.5), jStand: V(3, 1), jWalks: true, delay: d, margin: 0.15)
+        XCTAssertTrue(!b.clear || a.clear)
+    }
+
     /// 10 000 seeded bunched triples: never a ring with the fix; identical to today whenever today has no ring.
     func testRandomTriples() {
         var g = SoakRNG(20261209)

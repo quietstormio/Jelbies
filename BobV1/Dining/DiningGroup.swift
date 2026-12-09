@@ -116,6 +116,29 @@ final class DiningGroup {
         return m
     }
     static let holdMax: Float = 7
+    /// `-MealHoldAhead 0` (env `MEAL_HOLD_AHEAD=0` for tests) = the lane hold as of the ring fix. On (line-up mode only): (2a) a held diner really waits where he stands: a roaming walk / run / slide under way ends at the hold's start;
+    /// (2b) he is let go when the way is PREDICTED clear (`holdClearAhead`), not when the other has arrived. `MEAL_HOLD_AHEAD_WIDE=1` = the one wider try (longer start delay, more margin).
+    nonisolated(unsafe) static var holdAhead: Bool = !((DevArgs.enabled && UserDefaults.standard.object(forKey: "MealHoldAhead") != nil && UserDefaults.standard.integer(forKey: "MealHoldAhead") == 0) || ProcessInfo.processInfo.environment["MEAL_HOLD_AHEAD"] == "0")
+    nonisolated(unsafe) static var holdAheadWide: Bool = ProcessInfo.processInfo.environment["MEAL_HOLD_AHEAD_WIDE"] == "1"
+    /// He starts to walk this long after the prediction says go (turning on the spot), and the closest the two may come: `laneClear` + margin, never more than their stands' own gap - 0.05.
+    static var holdStartDelay: Float { holdAheadWide ? 1.0 : 0.6 }
+    static var holdMargin: Float { holdAheadWide ? 0.15 : 0 }
+    /// Both walk straight to their stands at `walkSpeed` (the speed `hurryLate` uses): diner i after `holdStartDelay`; diner j from now when `jWalks`, else he stands where he is. Returns the closest the two come
+    /// from the moment i starts until both are at rest, and whether that is clear (a pure function of the positions, so a test can call it).
+    static func holdClearAhead(iFloor: SIMD2<Float>, iStand: SIMD2<Float>, jFloor: SIMD2<Float>, jStand: SIMD2<Float>, jWalks: Bool, delay: Float, margin: Float) -> (clear: Bool, gap: Float) {
+        let v = walkSpeed
+        let li = simd_distance(iFloor, iStand), lj = jWalks ? simd_distance(jFloor, jStand) : 0
+        let total = max(delay + li / v, lj / v) + 0.3
+        var gap = Float.infinity, t = delay
+        while t <= total {
+            let pi = li > 0 ? iFloor + (iStand - iFloor) * min(1, max(0, (t - delay) * v / li)) : iFloor
+            let pj = (jWalks && lj > 0) ? jFloor + (jStand - jFloor) * min(1, t * v / lj) : (jWalks ? jStand : jFloor)
+            gap = min(gap, simd_distance(pi, pj))
+            t += 0.05
+        }
+        let need = min(laneClear + margin, simd_distance(iStand, jStand) - 0.05)
+        return (gap >= need, gap)
+    }
     /// `-MealHoldRing 0` (env `MEAL_HOLD_RING=0` for tests) = the lane hold of 947c1546: with three diners bunched together the pairwise waits can form a ring (0 waits for 1, 1 for 2, 2 for 0) and all three stand until `holdMax`.
     nonisolated(unsafe) static var holdRing: Bool = !((DevArgs.enabled && UserDefaults.standard.object(forKey: "MealHoldRing") != nil && UserDefaults.standard.integer(forKey: "MealHoldRing") == 0) || ProcessInfo.processInfo.environment["MEAL_HOLD_RING"] == "0")
     /// Who waits for whom at the start of a line-up (a function of the floors, the stands and who is eligible, so a test can call it without a room): diner i waits (stands where he is) until every diner in `lanes[i]` is at his stand.
@@ -550,7 +573,14 @@ final class DiningGroup {
         for i in brains.indices where !released[i] {
             // a diner who starts at or behind his stand line walks straight to his stand (`startSitting`: the dine request walks, squares up on the way and eats); only one who has to come round uses the approach point
             if lineup {
-                if lanes[i] != nil { held.insert(i); heldFor[i] = lanes[i] ?? []; brains[i].mealFaceYaw = nil; MealTrace.log("diner \(memberIDs[i]) held for lanes of " + (lanes[i] ?? []).map { "\(memberIDs[$0])" }.joined(separator: ",")); continue }
+                if lanes[i] != nil {
+                    held.insert(i); heldFor[i] = lanes[i] ?? []; brains[i].mealFaceYaw = nil; MealTrace.log("diner \(memberIDs[i]) held for lanes of " + (lanes[i] ?? []).map { "\(memberIDs[$0])" }.joined(separator: ","))
+                    let b = brains[i]
+                    if Self.holdAhead, b.job == nil, b.social == nil, b.isWalkScript || (b.idleState.kind.map { BlobBrain.travelKinds.contains($0) } ?? false) {          // (2a: a roaming walk / run / slide under way ends where he stands)
+                        MealTrace.log("diner \(memberIDs[i]) hold stops his roaming move (\(b.scriptKindName)/\(b.idleState.kind?.rawValue ?? "-"))"); b.requestHard(.goTo(floor(i)))
+                    }
+                    continue
+                }
                 MealTrace.log("diner \(memberIDs[i]) lines up place=\(placeOf[i]) from=(\(floor(i).x),\(floor(i).y))"); brains[i].callToMeal(.goTo(approachPoint(blob: i)))
             } else if Self.straightWalk, forcedOrigin == nil, trayOut, floor(i).y <= stands[placeOf[i]].y + GameCare.popTolerance {
                 if heldFront || lanes[i] != nil {
@@ -791,8 +821,21 @@ final class DiningGroup {
             if !held.isEmpty {
                 for i in held.sorted() where !started[i] {
                     func arrived(_ j: Int) -> Bool { released[j] || ((started[j] || lineup) && simd_distance(floor(j), stands[placeOf[j]]) < 0.4) }
-                    let free = age > Self.holdMax || ((!heldFront || frontCount() == 0) && (heldFor[i] ?? []).allSatisfy(arrived))
+                    let byArrival = (!heldFront || frontCount() == 0) && (heldFor[i] ?? []).allSatisfy(arrived)
+                    var ahead: String?
+                    if Self.holdAhead, lineup, !byArrival, age <= Self.holdMax, age >= 0.3 {          // (2b: the way is predicted clear: both walk straight to their stands)
+                        var worst = Float.infinity, ok = true, standing = false
+                        for j in heldFor[i] ?? [] where !arrived(j) {
+                            let jWalks = !held.contains(j) && !brains[j].mealWaking && !brains[j].isSleeping && !brains[j].isNapping
+                            if !jWalks { standing = true }
+                            let r = Self.holdClearAhead(iFloor: floor(i), iStand: stands[placeOf[i]], jFloor: floor(j), jStand: stands[placeOf[j]], jWalks: jWalks, delay: Self.holdStartDelay, margin: Self.holdMargin)
+                            worst = min(worst, r.gap); if !r.clear { ok = false }
+                        }
+                        if ok { ahead = "ahead gap=\(worst) otherStanding=\(standing)" }
+                    }
+                    let free = age > Self.holdMax || byArrival || ahead != nil
                     if free {
+                        MealTrace.log("diner \(memberIDs[i]) hold end: " + (ahead ?? (age > Self.holdMax ? "cap" : "arrived")))
                         held.remove(i)
                         if lineup { brains[i].mealFaceYaw = placeYaw(placeOf[i]); MealTrace.log("diner \(memberIDs[i]) lines up (released from hold) place=\(placeOf[i])"); brains[i].callToMeal(.goTo(approachPoint(blob: i))) }
                         else { started[i] = true; MealTrace.log("diner \(memberIDs[i]) straight start (released from hold) place=\(placeOf[i])"); startSitting(i) }
