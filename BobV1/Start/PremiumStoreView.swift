@@ -439,7 +439,7 @@ struct PremiumStoreView: View {
         return Button { AudioHub.shared.uiTap(); action() } label: {
             VStack(spacing: 8 * sc) {
                 PackDiscArt(picture: picture, symbol: symbol, size: 66 * sc)
-                Text(title).font(Lux.font(13 * max(sc, self.sc), .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(dts.isAccessibilitySize ? 4 : 2).dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (round 3: at the biggest sizes a three-word title ("Black and gold beanie") takes three lines instead of ending in "...")
+                Text(title).font(Lux.font(13 * sc, .heavy)).foregroundStyle(Lux.cream).multilineTextAlignment(.center).lineLimit(dts.isAccessibilitySize ? 4 : (scale != nil ? 3 : 2)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (round 3: at the biggest sizes a three-word title ("Black and gold beanie") takes three lines instead of ending in "...")
                     .fixedSize(horizontal: false, vertical: true)          // (one size for every label: it wraps between words, never shrinks; the tiles are as wide as the widest word needs (PackTileMetrics))
             }
             .padding(.top, 12 * sc).padding(.horizontal, 8 * sc).padding(.bottom, 8 * sc)
@@ -465,22 +465,38 @@ struct PremiumStoreView: View {
     /// The iPad pack page's tile grid: `n` columns of tiles `tw` wide drawn at scale `s`; the block is `blockW` wide and the words above it and the buy bar below share its edges.
     struct PadPack { var n: Int, tw: CGFloat, s: CGFloat, blockW: CGFloat, ah: CGFloat }
 
-    /// The grid is sized from the Clothes tab (the pack's pieces), so the header and the switch do not move when the tab changes: as many columns as fit at today's tile size, then the tiles grow
-    /// (picture, words, padding together) until the block is as wide as the column or the rows are as tall as the free height allows.
+    /// The grid is sized from the Clothes tab (the pack's pieces), so the header and the switch do not move when the tab changes. It tries 3, 4 and 5 columns; for each it finds the biggest tile scale (picture, words,
+    /// padding together, down to the phone's tile size) whose block fits the column and whose rows all fit the free height, and keeps the layout with the biggest tiles (fewest empty cells on a tie).
+    /// When even the phone's tile size does not fit, the most columns that fit across are used at the phone's size and the page scrolls (see `padPackPage`).
     private func padPackLayout(_ p: Pack, availW aw: CGFloat, availH ah: CGFloat) -> PadPack {
         let count = max(1, PackTiles.clothingOrder(p).count), gap: CGFloat = 12
-        let minW = PackTileMetrics.width(for: p, scale: sc)
-        let maxN = max(1, min(4, Int((aw + gap) / (minW + gap)), count))
-        func waste(_ n: Int) -> CGFloat { let r = (count + n - 1) / n; return CGFloat(r * n - count) + CGFloat(r) * 0.5 }          // empty cells, and a little for every row: 7 pieces make 4 + 3, 9 make 3 x 3
-        func tileH(_ k: CGFloat) -> CGFloat { 92 * k + 31.2 * max(k, sc) + 3 }          // a tile's height at scale k: picture, paddings and a two-line label (the label never gets smaller than today's iPad size)
-        func fits(_ n: Int) -> Bool { let r = CGFloat((count + n - 1) / n); return r * tileH(1) + (r - 1) * gap <= ah }
-        let n = (max(1, min(3, maxN))...maxN).min { (fits($0) ? 0 : 100) + waste($0) < (fits($1) ? 0 : 100) + waste($1) } ?? maxN
-        let rows = CGFloat((count + n - 1) / n)
-        var s: CGFloat = 2.0          // the biggest scale that keeps the block inside the column and every row on view; down to the phone's tile size when the window is short
-        while s > 1.0, CGFloat(n) * PackTileMetrics.width(for: p, scale: max(s, sc)) + CGFloat(n - 1) * gap > aw || rows * tileH(s) + (rows - 1) * gap > ah { s -= 0.05 }
-        s = max(s, 1.0)
-        let tw = PackTileMetrics.width(for: p, scale: max(s, sc))
-        return PadPack(n: n, tw: tw, s: s, blockW: CGFloat(n) * tw + CGFloat(n - 1) * gap, ah: ah)
+        func lines(_ k: CGFloat) -> CGFloat {          // the most lines any label of the pack needs at scale k (two at least; a long name like "Sunset rimless shades" in a narrow tile takes three, never "...")
+            let size = PackTileMetrics.labelSize(scale: k)
+            var f = UIFont.systemFont(ofSize: size, weight: .heavy)
+            if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: size) }
+            let w = PackTileMetrics.width(for: p, scale: k) - 16 * k
+            let most = (p.clothing.map(\.title) + p.tricks.map(\.title)).map { ($0 as NSString).boundingRect(with: CGSize(width: w, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: f], context: nil).height / f.lineHeight }.max() ?? 2
+            return min(3, max(2, ceil(most - 0.1)))
+        }
+        func tileH(_ k: CGFloat) -> CGFloat { 92 * k + 15.6 * k * lines(k) + 3 }          // a tile's height at scale k: picture, paddings and the label
+        func blockW(_ n: Int, _ k: CGFloat) -> CGFloat { CGFloat(n) * PackTileMetrics.width(for: p, scale: k) + CGFloat(n - 1) * gap }
+        func rows(_ n: Int) -> CGFloat { CGFloat((count + n - 1) / n) }
+        func fits(_ n: Int, _ k: CGFloat) -> Bool { blockW(n, k) <= aw && rows(n) * tileH(k) + (rows(n) - 1) * gap <= ah }
+        var best: (n: Int, s: CGFloat, waste: Int)?
+        for n in 3...5 where n <= max(3, count) {
+            var s: CGFloat = 2.0
+            while s > 1.0, !fits(n, s) { s -= 0.05 }
+            s = max(s, 1.0)
+            guard fits(n, s) else { continue }
+            let waste = Int(rows(n)) * n - count
+            if let b = best, b.s > s || (b.s == s && b.waste <= waste) { continue }
+            best = (n, s, waste)
+        }
+        let n: Int, s: CGFloat
+        if let best { n = best.n; s = best.s }
+        else { n = (3...5).filter { $0 <= max(3, count) && blockW($0, 1.0) <= aw }.max() ?? 3; s = 1.0 }          // nothing fits: the page scrolls
+        let tw = PackTileMetrics.width(for: p, scale: s)
+        return PadPack(n: n, tw: tw, s: s, blockW: blockW(n, s), ah: ah)
     }
 
     private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?) -> [AnyView] {
@@ -530,8 +546,13 @@ struct PremiumStoreView: View {
         let lift = y0 - (size.height - 412 * u)
         let barH = 135 * sc / 1.35 + max(inset.bottom, 12) - 24 + 0
         let aw = rightW - max(inset.right, 0) - 2 * M
-        let ah = size.height - barH - inset.top - (p.hasTricks ? 176 : 139) - 12          // (the words, and the switch when there is one, take about 139 / 176; the bar about 135)
-        let lay = padPackLayout(p, availW: aw, availH: ah)
+        let ah = size.height - barH - inset.top - (p.hasTricks ? 176 : 139) - 30          // (30 = a little spare so a row never ends at the bar; the words, and the switch when there is one, take about 139 / 176; the bar about 135)
+        var lay = padPackLayout(p, availW: aw, availH: ah)
+        let size15 = JFont.scaledSize(15 * sc)
+        var f15 = UIFont.systemFont(ofSize: size15, weight: .medium)
+        if let d = f15.fontDescriptor.withDesign(.rounded) { f15 = UIFont(descriptor: d, size: size15) }
+        let lineH = f15.lineHeight, descH = (p.line as NSString).boundingRect(with: CGSize(width: lay.blockW, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: f15], context: nil).height
+        if descH > lineH * 1.5 { lay = padPackLayout(p, availW: aw, availH: ah - lineH) }          // (the description wraps to a second line: the header is one line taller, so the grid gets that much less; the 139 / 176 above count one line)
         return AnyView(HStack(spacing: 0) {
             stage(width: leftW, height: size.height, u: u, interactive: true, label: name, lift: lift)
                 .overlay(alignment: .top) {
@@ -542,7 +563,8 @@ struct PremiumStoreView: View {
             VStack(spacing: 0) {
                 ViewThatFits(in: .vertical) {          // everything fits: the words, the grid and the free space above, between and below them in three equal parts; else the block scrolls
                     lowerBlocks(p, compact: true, pad: lay).padding(.trailing, max(inset.right, 0)).padding(.top, inset.top).frame(maxHeight: .infinity)
-                    ScrollView(.vertical) { lowerBlocks(p, compact: true, pad: lay).padding(.trailing, max(inset.right, 0)).padding(.top, inset.top) }.scrollBounceBehavior(.basedOnSize)
+                    ScrollView(.vertical) { lowerBlocks(p, compact: true, pad: lay).padding(.trailing, max(inset.right, 0)).padding(.top, inset.top).padding(.bottom, 32) }.scrollBounceBehavior(.basedOnSize)
+                        .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 32) })          // (no tile ends in a hard edge above the bar: it fades, so a partly seen row reads as "more below")
                 }
                 bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0), width: lay.blockW + 32)
             }
