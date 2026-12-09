@@ -543,24 +543,37 @@ struct PremiumStoreView: View {
         }
         func score(_ c: Int) -> CGFloat { let s = card(c); return s.width * s.height - abs(s.width - s.height) * 0.01 }          // (the most area; the squarer one on a tie)
         let cols = (1...n).max { score($0) < score($1) } ?? 1
-        let cs = card(cols), rows = stride(from: 0, to: p.tricks.count, by: cols).map { Array(p.tricks[$0 ..< min($0 + cols, p.tricks.count)]) }
+        let cs = card(cols)
+        let m = trickCardMetrics(cs)
+        var nameW: CGFloat?
+        if m.sideways {          // a wide card: every name gets the width of the widest name, so the pictures share one column and the names start on one line
+            let fp = UIFont.systemFont(ofSize: m.fs, weight: .heavy), f = fp.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: m.fs) } ?? fp
+            let widest = p.tricks.map { ($0.title as NSString).size(withAttributes: [.font: f]).width }.max() ?? 0
+            nameW = min(ceil(widest * 1.04) + 2, max(0, cs.width - 24 * sc - m.disc - 28 * m.k))
+        }
+        let rows = stride(from: 0, to: p.tricks.count, by: cols).map { Array(p.tricks[$0 ..< min($0 + cols, p.tricks.count)]) }
         return VStack(spacing: g) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: g) { ForEach(Array(row.enumerated()), id: \.offset) { _, tr in padTrickCard(title: tr.title, symbol: ShowTrickInfo.symbol(tr), on: playing == tr, id: "premium-play-\(tr.rawValue)", size: cs) { play(tr) } } }
+                HStack(spacing: g) { ForEach(Array(row.enumerated()), id: \.offset) { _, tr in padTrickCard(title: tr.title, symbol: ShowTrickInfo.symbol(tr), on: playing == tr, id: "premium-play-\(tr.rawValue)", size: cs, nameWidth: nameW) { play(tr) } } }
             }
         }
         .frame(width: size.width, height: size.height)
     }
 
     /// One trick card of `size`. A wide card (over 1.4 x its height) puts the picture on the left and the name beside it; a squarer one stacks them. Both grow with the card: the picture up to 2 x today's size.
-    private func padTrickCard(title: String, symbol: String, on: Bool, id: String, size: CGSize, action: @escaping () -> Void) -> some View {
+    private func trickCardMetrics(_ size: CGSize) -> (sideways: Bool, disc: CGFloat, k: CGFloat, fs: CGFloat) {
         let base = 66 * sc, sideways = size.width > 1.4 * size.height
         let disc = sideways ? min(base * 2, size.height * 0.62) : min(base * 2, size.width * 0.58, size.height * 0.5)
-        let k = max(1, min(2, disc / base)), fs = 13 * sc * k * (sideways ? 1.2 : 0.95)
+        let k = max(1, min(2, disc / base))
+        return (sideways, disc, k, 13 * sc * k * (sideways ? 1.2 : 0.95))
+    }
+
+    private func padTrickCard(title: String, symbol: String, on: Bool, id: String, size: CGSize, nameWidth: CGFloat? = nil, action: @escaping () -> Void) -> some View {
+        let (sideways, disc, k, fs) = trickCardMetrics(size)
         let name = Text(title).font(Lux.font(fs, .heavy)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         return Button { AudioHub.shared.uiTap(); action() } label: {
             Group {
-                if sideways { HStack(spacing: 28 * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.leading) } }
+                if sideways { HStack(spacing: 28 * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.leading).frame(width: nameWidth, alignment: .leading) } }
                 else { VStack(spacing: 10 * sc * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.center) } }
             }
             .padding(12 * sc).frame(width: size.width, height: size.height)
