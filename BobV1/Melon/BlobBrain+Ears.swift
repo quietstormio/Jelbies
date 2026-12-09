@@ -572,6 +572,11 @@ final class EarsReactor {
         guard let d = dance else { return }
         sway.tick(dt: Double(dt))
         updateLineUp(jellies, now: now)
+        if StallLedger.on, !(placing.isEmpty && StallLedger.shared.lineUp.isEmpty) {          // (stuck-measure-r1: measuring only, the ledger learns who has a formation spot)
+            var m: [Int: SIMD2<Float>] = [:]
+            for (id, pl) in placing { if let j = jellies.first(where: { $0.id == id }) { m[j.brain.steerID] = pl.spot } }
+            StallLedger.shared.lineUp = m
+        }
         // the last `fade` seconds of the tail ease the sway out
         let tailK = Float(d.endAt.map { min(1, max(0, ($0 - now) / EarsDance.fade)) } ?? 1)
         let beatOK = d.endAt == nil

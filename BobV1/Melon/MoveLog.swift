@@ -110,6 +110,7 @@ final class MoveLog {
 
     /// A counted moment from the walk code (a push, a pinned walk).
     static func note(_ k: Kind, who: Int = -1, at: SIMD2<Float>? = nil, extra: String = "") {
+        if k == .pinned, StallLedger.on { StallLedger.event(.giveUp, who: who, why: extra.isEmpty ? "pinned" : extra) }          // (stuck-measure-r1: the stall ledger reads the stuck rules even with the move log off)
         guard on else { return }; shared.total.n[k.rawValue] += 1; shared.window.n[k.rawValue] += 1
         if k == .push || k == .pinned { shared.noteLog.append((shared.clock, k, who)) }
         if eventLines { shared.line("ev \(names[k.rawValue]) wall \(String(format: "%.2f", Date().timeIntervalSince1970)) game \(String(format: "%.2f", shared.clock)) id \(who) at \(at.map { String(format: "%.2f %.2f", $0.x, $0.y) } ?? "-") \(extra)") }
