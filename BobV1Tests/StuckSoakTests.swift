@@ -24,8 +24,10 @@ final class StuckSoakTests: XCTestCase {
         let landscape = env["SOAK_LANDSCAPE"] == "1"
         let toys = (env["SOAK_TOYS"] ?? "").split(separator: ",").map(String.init)
         let tag = "\(name)_c\(count)\(landscape ? "L" : "P")\(toys.isEmpty ? "" : "T")_s\(seed)" + (env["SOAK_TAG"].map { "_" + $0 } ?? "")
+        let ledgerOn = env["SOAK_LEDGER"] == "1"          // (stuck-meal-r1: the stall ledger, rows to <log>.ledger.tsv; off = nothing changes)
+        StallLedger.shared.reset(); StallLedger.shared.tag = name; StallLedger.shared.seed = "\(seed)"; StallLedger.shared.sceneOverride = "home"; StallLedger.writeFile = false; StallLedger.store = true; StallLedger.on = ledgerOn
         let room = SoakRoom(count: count, landscape: landscape, seed: seed)
-        defer { room.teardown() }
+        defer { room.teardown(); StallLedger.on = false; StallLedger.writeFile = true; StallLedger.store = false; StallLedger.shared.sceneOverride = nil; StallLedger.shared.reset() }
         room.floorHeader()
         let switches = "switches: seed=\(seed) count=\(count) n=\(n) landscape=\(landscape) toys=\(toys) homeSeats=\(DiningGroup.homeSeats) orderedPlaces=\(DiningGroup.orderedPlaces) laneHold=\(DiningGroup.laneHold) endsLayout=\(DiningGroup.endsLayout) rolling=\(DiningGroup.rolling) trayAtOrder=\(DiningGroup.trayAtOrder) variance=\(DiningGroup.variance) pickBudget=inf pace=0.56+9 sink=\(env["SOAK_NOSINK"] == "1" ? "off" : "on")"
         room.ev("switches", -1, switches)
@@ -41,9 +43,14 @@ final class StuckSoakTests: XCTestCase {
         case "music": runMusic(room, rounds: n, seed: seed)
         case "play": runPlay(room, throws: n, seed: seed)
         case "mix": runMix(room, seconds: Float(env["SOAK_SECONDS"] ?? "1200") ?? 1200, seed: seed, path: path)
+        case _ where Self.mealScenarios.contains(name): runMealScn(room, scn: name, n: n, seed: seed, path: path)
         default: XCTFail("scenario \(name) not built")
         }
         room.writeLog(path, append: FileManager.default.fileExists(atPath: path))
+        if ledgerOn {
+            StallLedger.shared.finish()
+            try? ([StallLedger.header] + StallLedger.shared.rows).joined(separator: "\n").appending("\n").write(toFile: path + ".ledger.tsv", atomically: true, encoding: .utf8)
+        }
         print("SOAK wrote \(path) game seconds \(room.t) \(switches)")
     }
 
@@ -197,11 +204,11 @@ final class MealRecorder {
             }
         }
         // the end: the sitting is over and no order / queue / tray remains
-        if order != nil, !finished, (room.t - (order ?? 0)) > 0.5, wasActive || care.groupWanted == nil, !g.isActive, care.groupWanted == nil, care.groupQueue.isEmpty, !care.trayOut {
+        if order != nil, !finished, care.afterRelease == nil, (room.t - (order ?? 0)) > 0.5, wasActive || care.groupWanted == nil, !g.isActive, care.groupWanted == nil, care.groupQueue.isEmpty, !care.trayOut {
             finished = true; endT = room.t; room.ev("meal-over", -1, "gaveUp=\(g.gaveUp) reserves=\(g.reserves)")
         }
         // a sitting that never began and has no order any more
-        if order != nil, !finished, !wasActive, care.groupWanted == nil, !care.groupActive, (room.t - (order ?? 0)) > 1 {
+        if order != nil, !finished, care.afterRelease == nil, !wasActive, care.groupWanted == nil, !care.groupActive, (room.t - (order ?? 0)) > 1 {
             finished = true; endT = room.t; room.ev("meal-over", -1, "never-started")
         }
     }
