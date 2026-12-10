@@ -100,6 +100,7 @@ struct CareScroller<Content: View, Footer: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.bottom)
             .frame(width: size?.width, height: size.map { min($0.height, max(120, avail - reserved) + 2 * m) })
+            .transaction(value: size) { $0.animation = nil }          // the column takes its new height at once: on the paw's spring it overshot, and every row bobbed a few points as the menu opened
             .padding(-m)
             footer()
         }

@@ -1029,6 +1029,25 @@ struct GameScreen: View {
             await sleep(4)
             care.tapJelly(d.integer(forKey: "HUDHighlight"))
         }
+        // capture aid: -CareMenuTour <file> waits for that file, then walks the group care menu the way a player does: open, Feed options, Drink options, Play options, close.
+        // The host clock of each step goes to <file>.tour (the options open through the same picker state the rows use).
+        if let go = d.string(forKey: "CareMenuTour") {
+            for _ in 0..<1200 where !FileManager.default.fileExists(atPath: go) { await sleep(0.1) }
+            func mark(_ what: String) {
+                let line = "\(what) \(Date().timeIntervalSince1970)\n"
+                if let h = FileHandle(forWritingAtPath: go + ".tour") ?? { FileManager.default.createFile(atPath: go + ".tour", contents: nil); return FileHandle(forWritingAtPath: go + ".tour") }() {
+                    h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close()
+                }
+            }
+            for _ in 0..<2 {
+                mark("open"); withAnimation(CareMenu.spring) { open.wrappedValue = true }; await sleep(2)
+                for (name, k) in [("feed", ConsumableKind.food), ("drink", .drink), ("play", .toy)] {
+                    mark(name); picker.wrappedValue = k; await sleep(2.2)
+                }
+                mark("close"); withAnimation(CareMenu.spring) { open.wrappedValue = false }; await sleep(2.5)
+            }
+            mark("end")
+        }
         if d.string(forKey: "HUDMenu") == "open" {
             await sleep(5)
             withAnimation(CareMenu.spring) { open.wrappedValue = true }
@@ -1674,7 +1693,7 @@ struct CareMenu: View {
         // A phone on its side has no room for the picker row AND every other row: while Feed / Drink is unfolded only those two rows stay (Play, Bedtime come back when it folds).
         let all = HUDMenu.visibleItems(mode, care: care)
         let items = tight && trickRow ? all.filter { $0 == .tricks }          // (a phone on its side: only the Tricks row and its chips fit)
-            : tight && picker != nil ? all.filter { picker == .toy ? $0 == .play : ($0 == .feed || $0 == .drink) } : all
+            : all          // (the Feed / Drink / Play options no longer live inside the column, so no row is ever sent away to make room for them)
         CareScroller(natural: $careNatural, reserved: tight ? 58 : 72 * padScale) {
             VStack(alignment: .trailing, spacing: rowGap) {
                 if open {
@@ -1685,9 +1704,13 @@ struct CareMenu: View {
                 }
             }
             .padding(.bottom, open ? rowGap : 0)          // the gap between the rows and the paw (the paw is outside the scroll)
+            .transaction { $0.animation = nil }          // (the column's own layout is never animated: on the paw's spring the gap and the rows moved a few points while the menu opened; each row fades by its own transition)
         } footer: {
             mainButton
         }
+        .transaction(value: open) { $0.animation = nil }          // opening / closing never springs the column's layout (it bobbed ~10 pt for 3 frames); the rows fade by their own transitions and the paw animates itself
+        // The Feed / Drink / Play options sit OUTSIDE the column, in one fixed place: above the rows (a phone held upright) or beside them (a phone on its side). The five rows never move for them.
+        .overlay(alignment: pickerAlignment) { pickerOverlay }
         .onChange(of: open) { _, isOpen in
             if !isOpen { picker = nil; competeRow = false; trickRow = false; quickOpen = false }
             else if UIAccessibility.isVoiceOverRunning { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focusedRow = HUDMenu.visibleItems(mode, care: care).first } }      // focus moves into the opened rows
@@ -1713,6 +1736,25 @@ struct CareMenu: View {
             }
             withAnimation(Self.spring) { open = true; picker = k }
         }
+    }
+
+    private var pickerAlignment: Alignment { tight ? .topLeading : .topTrailing }
+    /// The Feed / Drink / Play options, drawn over the room next to the column (never inside it).
+    @ViewBuilder private var pickerOverlay: some View {
+        if open, let k = picker {
+            let size = pickerSize
+            pickerRow(kind: k)
+                .fixedSize(horizontal: false, vertical: true)          // (the sideways scroll would otherwise take the column's whole height)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { pickerSize = $0 }
+                .background { pickerTip(k) }
+                .offset(x: tight ? -(size.width + 12) : 0, y: tight ? 0 : -(size.height + 8))          // upright: just above the top row; on its side: just left of the column
+                .opacity(size == .zero ? 0 : 1)          // (not drawn until measured, so it never shows in the wrong place)
+                .transition(.opacity.animation(.easeOut(duration: 0.14)))
+        }
+    }
+    @State private var pickerSize: CGSize = .zero
+    @ViewBuilder private func pickerTip(_ k: ConsumableKind) -> some View {
+        if k == .food { TipAnchor("feed") } else if k == .toy { TipAnchor("play") }
     }
 
     /// A chip of an unfolded row: springs out in order, fades out in place quickly with no bounce. Reduce Motion: fade only.
@@ -1771,7 +1813,7 @@ struct CareMenu: View {
     /// The Feed / Drink picker: ONE row of picture cards that scrolls sideways when it is wider than the screen.
     private func pickerRow(kind: ConsumableKind) -> some View {
         let entries = pickEntries(kind)
-        let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale)          // what the HUD row leaves beside the left rail (margins 16 x 2, rail 62, gaps, the menu's own padding)
+        let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale - (tight ? (careNatural?.width ?? 170) + 36 : 0))          // what the HUD row leaves beside the left rail (margins 16 x 2, rail 62, gaps, the menu's own padding); on its side the options sit left of the column, so its width comes off too
         let noFood = kind == .food && entries.isEmpty          // an empty bag: say where food comes from
         let pad = HUDLayout.isPad
         let toyRow = kind == .toy          // (toy-fix-r1 G1: the Play strip too has cards of one fixed width on a phone, so the menu column is made as wide as the strip up front: the measured width lagged and the column clipped the strip's first cards)
@@ -1850,9 +1892,6 @@ struct CareMenu: View {
 
     /// The unfolded picker / chip row under a row (Feed, Drink, Play, Tricks, Compete).
     @ViewBuilder private func unfolded(under item: HUDItem) -> some View {
-        if picker == .food, item == .feed { pickerRow(kind: .food).background { TipAnchor("feed") } }
-        if picker == .drink, item == .drink { pickerRow(kind: .drink) }
-        if picker == .toy, item == .play { pickerRow(kind: .toy).background { TipAnchor("play") } }
         if competeRow, item == .compete { competeChips }
         if trickRow, item == .tricks { trickChips.background { TipAnchor("tricks") } }
     }
@@ -1983,6 +2022,7 @@ struct CareMenu: View {
 
     private func row(_ item: HUDItem, count: Int, index: Int) -> some View {
         let fromBottom = count - 1 - index          // 0 = nearest the main button
+        let optionsOpen = (picker == .food && item == .feed) || (picker == .drink && item == .drink) || (picker == .toy && item == .play)
         let on = HUDMenu.enabled(item, mode, care: care)
         let title = HUDMenu.title(item, mode, care: care)
         let reason = HUDMenu.disabledReason(item, mode, care: care)
@@ -2002,6 +2042,7 @@ struct CareMenu: View {
                     .frame(width: iconSize, height: iconSize)
                     .background(Circle().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.22), radius: 7, y: 3))
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                    .overlay { if optionsOpen { Circle().strokeBorder(FocusStyle.pink, lineWidth: 3) } }          // the row whose options are open keeps a pink ring, so the strip above reads as belonging to it
             }
             .opacity(on ? 1 : 0.45)
         }
@@ -2012,15 +2053,8 @@ struct CareMenu: View {
         .accessibilityLabel(HUDMenu.spokenLabel(item, mode, care: care))
         .accessibilityHint(reason ?? "")
         .accessibilityFocused($focusedRow, equals: item)
-        .transition(calm ? .asymmetric(insertion: .opacity, removal: .opacity.animation(Self.fadeOut)) : .asymmetric(
-            insertion: quickOpen ? .opacity.animation(.easeOut(duration: 0.12))          // opened by a pick: all rows together, no travel
-                : .scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity)
-                .combined(with: .offset(y: 24 + CGFloat(fromBottom) * 10))
-                .animation(Self.spring.delay(Double(fromBottom) * 0.05)),
-            // closing is calm: each row fades out where it is (a slight shrink toward its icon edge and a few points of drift), no travel, no overlap
-            removal: .scale(scale: 0.9, anchor: .trailing).combined(with: .opacity)
-                .combined(with: .offset(y: 4))
-                .animation(Self.fadeOut)))
+        // All five rows come and go together, each fading in place: no travel, no scale, no stagger, so a row is never half hidden behind the paw and the rows always land on the same spots.
+        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.14)), removal: .opacity.animation(Self.fadeOut)))
     }
 
     /// The Jelbie's name capsule (individual mode), left of the paw. The cross lets go of the highlight.
@@ -2074,6 +2108,7 @@ struct CareMenu: View {
                         .rotationEffect(.degrees(open ? 0 : -90))
                         .scaleEffect(open ? 1 : 0.4)
                 }
+                .animation(Self.spring, value: open)          // (the heart <-> X turn keeps its spring)
                 .foregroundStyle(Color.white)
                 .frame(width: tight ? 58 : 72 * padScale, height: tight ? 58 : 72 * padScale)
                 .contentShape(Circle())
