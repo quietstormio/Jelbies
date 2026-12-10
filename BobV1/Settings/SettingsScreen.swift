@@ -75,10 +75,10 @@ struct SettingsScreen: View {
         .animation(.easeInOut(duration: 0.2), value: confirmReset)
         .tipHold("settings")          // no tip card over Settings
         .sheet(isPresented: $showA11y) {
-            AccessibilitySettingsView { showA11y = false }.presentationBackground(SK.cream)
+            AccessibilitySettingsView { showA11y = false }.padSheetSizing().presentationBackground(SK.cream)          // iPad: a proper page-sized sheet (the default form sheet opened as a small box); no-op on iPhone
         }
-        .sheet(isPresented: $showPrivacy) { PrivacyPage { showPrivacy = false }.presentationBackground(SK.cream) }
-        .sheet(isPresented: $showSupport) { SupportPage { showSupport = false }.presentationBackground(SK.cream) }
+        .sheet(isPresented: $showPrivacy) { PrivacyPage { showPrivacy = false }.padSheetSizing().presentationBackground(SK.cream) }
+        .sheet(isPresented: $showSupport) { SupportPage { showSupport = false }.padSheetSizing().presentationBackground(SK.cream) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings-screen")
         .accessibilityAction(.escape) { close() }
