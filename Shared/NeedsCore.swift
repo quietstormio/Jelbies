@@ -107,7 +107,10 @@ nonisolated enum GrimeTuning {
     /// Dirt gained per 5 minutes of NORMAL roaming, and the world units that is (measured average roaming speed 0.198 u/s x 300 s, see TimeAwayTests; was 0.149 / 45 before the 2026-10-21 room-movement round, so the dirt per MINUTE is unchanged; 11-05: 0.02 -> 0.014 so they stay clean about 40% longer;
     /// 2026-11-15: 0.014 -> 0.0119, the user's "They get dirty too fast make it 15% slower": the first smudge (dirt 0.05) comes after about 21 minutes of normal roaming, was about 18. Time away is not touched).
     /// Exertion (run / zoomies / slide / scoot) is `exertionMul` times faster per unit walked.
-    static let dirtPer5Min: Float = 0.0119
+    /// 2026-12-09, the user: "They also get dirty too fast, make it a little slower": every walking / running gain is divided by `dirtSlowdown` (1.4: each tier takes 1.4x as long; first smudge after about 29 minutes of normal roaming).
+    /// The ONE knob for active dirt: dirtPerUnit, the exertion gain, WashQuality.roamSeconds all follow. Time away (awayDirt / awayDirtMax) is a separate rule and is not scaled.
+    static let dirtSlowdown: Float = 1.4
+    static let dirtPer5Min: Float = 0.0119 / dirtSlowdown
     static let roamUnitsPer5Min: Float = 60
     static let dirtPerUnit: Float = dirtPer5Min / roamUnitsPer5Min
     static let exertionMul: Float = 3
