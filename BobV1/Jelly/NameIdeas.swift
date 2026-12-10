@@ -34,6 +34,8 @@ nonisolated enum NameIdeas {
         24: ["Sapphire", "Azure", "Indigo", "Cobalt", "Navy", "Royal", "Sky", "Marine", "Denim", "Blue", "Cosmo", "Lapis"],
         25: ["Daydream", "Violet", "Lilac", "Orchid", "Plum", "Iris", "Mystic", "Lavender", "Grape", "Wisteria", "Dream", "Crystal"],
         26: ["Penny", "Copper", "Bronze", "Rusty", "Amber", "Chestnut", "Bell", "Medal", "Ginger", "Autumn", "Brass", "Toffee"],
+        27: ["Rose Gold", "Rosa", "Rosy", "Coral", "Petal", "Peach", "Dawn", "Ember", "Honey", "Glow", "Salmon", "Rosette"],
+        28: ["Titanium", "Titan", "Steel", "Slate", "Anvil", "Atlas", "Storm", "Granite", "Flint", "Cobalt", "Iron", "Bolt"],
         7: ["Tiger", "Stripes", "Tango", "Ginger", "Marmalade", "Pumpkin", "Rory", "Mango", "Paprika", "Whiskers", "Cheddar", "Rumble"],
         8: ["Berry", "Strawberry", "Jam", "Sundae", "Blossom", "Sweetie", "Bloom", "Smoothie", "Parfait", "Lollipop", "Fraise", "Jubilee"],
         12: ["Opal", "Prism", "Rainbow", "Iris", "Fizz", "Pastel", "Bubbles", "Candy", "Sorbet", "Gleam", "Swirl", "Confetti"],

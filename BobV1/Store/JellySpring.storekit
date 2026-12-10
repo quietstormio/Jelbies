@@ -333,6 +333,36 @@
       "type": "NonConsumable"
     },
     {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "A55D96C9-14B9-48B5-8634-B36E120386FE",
+      "localizations": [
+        {
+          "description": "Adopt Rose Gold from the Jelly Spring, free, for good.",
+          "displayName": "Rose Gold",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.rose-gold",
+      "referenceName": "Rose Gold",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "15DAD3B0-F98A-4970-BB90-5D5EF1F65A72",
+      "localizations": [
+        {
+          "description": "Adopt Titanium from the Jelly Spring, free, for good.",
+          "displayName": "Titanium",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.titanium",
+      "referenceName": "Titanium",
+      "type": "NonConsumable"
+    },
+    {
       "displayPrice": "9.99",
       "familyShareable": false,
       "internalID": "9568D2B7-4DD3-4CEB-9541-B48D73842ED9",

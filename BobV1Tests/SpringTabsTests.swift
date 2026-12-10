@@ -1,6 +1,6 @@
 //
 //  SpringTabsTests.swift
-//  The Spring's Classics / Critters / Fades / Gems / Shinies tabs: every one of the 27 is in exactly one tab with the exact membership below, the page list is grouped by tab
+//  The Spring's Classics / Critters / Fades / Gems / Shinies tabs: every one of the 29 is in exactly one tab with the exact membership below, the page list is grouped by tab
 //  (no bouncing), and the release state (flag off) hides what is empty.
 //
 
@@ -17,7 +17,7 @@ final class SpringTabsTests: XCTestCase {
         .critters: [4, 6, 7, 13, 14, 15],
         .fades: [16, 19, 20, 22, 21],
         .gems: [12, 17, 23, 24, 25, 9],
-        .shinies: [10, 11, 26, 5],
+        .shinies: [10, 11, 26, 5, 27, 28],
     ]
 
     func testTitlesAndOrder() {
@@ -35,7 +35,7 @@ final class SpringTabsTests: XCTestCase {
             XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == t }.map(\.id), Self.expected[t], "\(t.title)")
             for id in Self.expected[t]! { XCTAssertEqual(SpeciesInfo.springTab(of: id), t, "species \(id)") }
         }
-        XCTAssertEqual(Self.expected.values.map(\.count).reduce(0, +), 27)
+        XCTAssertEqual(Self.expected.values.map(\.count).reduce(0, +), 29)
         XCTAssertEqual(SpeciesInfo.of(4).name, "Teddy"); XCTAssertEqual(SpeciesInfo.of(21).name, "Fizzy Pop"); XCTAssertEqual(SpeciesInfo.of(26).name, "Penny")
     }
 
@@ -64,7 +64,7 @@ final class SpringTabsTests: XCTestCase {
     func testLaunchListIsGroupedAndHidesNothingItNeeds() {
         TestAllSpecies.enabled = false
         let pages = SpeciesInfo.pages(includingSpecial: true)
-        XCTAssertEqual(pages, [0, 1, 3, 2, 18, 4, 6, 7, 13, 19, 12, 10, 5])
+        XCTAssertEqual(pages, [0, 1, 3, 2, 18, 4, 6, 7, 13, 19, 12, 10, 5, 27, 28])
         checkGrouped(pages)
         XCTAssertEqual(SpeciesInfo.springTabs(pages: pages).map(\.tab), SpringTab.allCases)
     }

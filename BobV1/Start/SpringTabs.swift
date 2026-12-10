@@ -20,14 +20,14 @@ nonisolated enum SpringTab: Int, CaseIterable, Sendable {
 extension SpeciesInfo {
     /// THE ONE TABLE: every species id (JellyRoster ids) with its tab, in Spring page order (tab by tab, inside a tab in this order). A hand-written list, not derived from anything else.
     /// Classics: 0 Blue, 1 Lemon Drop, 3 Taro, 2 Matcha, 8 Berry, 18 Stargazer. Critters: 4 Teddy, 6 Panda, 7 Tiger, 13 Moomoo, 14 Cocoa, 15 Rosie.
-    /// Fades: 16 Sunset, 19 Sugar Cloud, 20 Ocean, 22 Lagoon, 21 Fizzy Pop. Gems: 12 Opal, 17 Ruby, 23 Clover, 24 Sapphire, 25 Daydream, 9 Marble. Shinies: 10 Goldie, 11 Silver, 26 Penny, 5 Pearl.
+    /// Fades: 16 Sunset, 19 Sugar Cloud, 20 Ocean, 22 Lagoon, 21 Fizzy Pop. Gems: 12 Opal, 17 Ruby, 23 Clover, 24 Sapphire, 25 Daydream, 9 Marble. Shinies: 10 Goldie, 11 Silver, 26 Penny, 5 Pearl, 27 Rose Gold, 28 Titanium.
     static let springLayout: [(id: Int, tab: SpringTab)] = {
         let t: [(id: Int, tab: SpringTab)] = [
             (0, .classics), (1, .classics), (3, .classics), (2, .classics), (8, .classics), (18, .classics),
             (4, .critters), (6, .critters), (7, .critters), (13, .critters), (14, .critters), (15, .critters),
             (16, .fades), (19, .fades), (20, .fades), (22, .fades), (21, .fades),
             (12, .gems), (17, .gems), (23, .gems), (24, .gems), (25, .gems), (9, .gems),
-            (10, .shinies), (11, .shinies), (26, .shinies), (5, .shinies),
+            (10, .shinies), (11, .shinies), (26, .shinies), (5, .shinies), (27, .shinies), (28, .shinies),
         ]
         // Fail loudly: all of 0..<knownCount, each exactly once.
         precondition(t.count == JellyRoster.knownCount && Set(t.map(\.id)) == Set(0..<JellyRoster.knownCount), "springLayout must list every species id exactly once")

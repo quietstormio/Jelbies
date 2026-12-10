@@ -53,6 +53,8 @@ nonisolated enum JellyPalette {
         case "sapphire": return Color(.sRGB, red: 0.141, green: 0.286, blue: 0.784)
         case "amethyst": return Color(.sRGB, red: 0.604, green: 0.271, blue: 0.839)
         case "bronze": return Color(.sRGB, red: 0.722, green: 0.412, blue: 0.180)
+        case "rosegold": return Color(.sRGB, red: 0.940, green: 0.670, blue: 0.620)
+        case "titanium": return Color(.sRGB, red: 0.330, green: 0.372, blue: 0.440)
         case "pink": return Color(.sRGB, red: 0.95, green: 0.62, blue: 0.74)
         default: return Color(.sRGB, red: 0.96, green: 0.70, blue: 0.66)
         }
@@ -92,6 +94,8 @@ nonisolated enum JellyPalette {
         case "sapphire": return Color(.sRGB, red: 0.110, green: 0.223, blue: 0.612)
         case "amethyst": return Color(.sRGB, red: 0.471, green: 0.211, blue: 0.654)
         case "bronze": return Color(.sRGB, red: 0.563, green: 0.321, blue: 0.140)
+        case "rosegold": return Color(.sRGB, red: 0.733, green: 0.523, blue: 0.484)
+        case "titanium": return Color(.sRGB, red: 0.257, green: 0.290, blue: 0.343)
         default: return Color(.sRGB, red: 0.72, green: 0.42, blue: 0.40)
         }
     }

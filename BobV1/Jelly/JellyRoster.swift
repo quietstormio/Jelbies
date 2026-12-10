@@ -74,7 +74,7 @@ nonisolated enum JellyRoster {
     /// The species' own names (what the Adoption Center offers as the default).
     static let baseNames = ["Bob", "Pip", "Moss", "Lavender", "Teddy", "Pearl", "Panda", "Tiger", "Berry",
                                     "Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon",
-                                    "Clover", "Sapphire", "Daydream", "Penny"]
+                                    "Clover", "Sapphire", "Daydream", "Penny", "Rose Gold", "Titanium"]
     /// The most letters a Jelmiko's name can have (the naming field's limit). 13: "Sugar Cloud 2" (the 11-letter base name and a number) is the longest default.
     static let nameLimit = 13
     /// The names the lineup species wore before the 11-30 rename: still accepted when said aloud or typed as a launch argument (display text only; nothing saved changed).
@@ -97,8 +97,10 @@ nonisolated enum JellyRoster {
     /// until their family is made.
     static let marbleID = 9, goldID = 10, silverID = 11, opalID = 12, mooID = 13, cocoaID = 14, blushID = 15, sunsetID = 16, rubyID = 17
     static let midnightID = 18, cottonCandyID = 19, oceanID = 20, lemonLimeID = 21, lagoonID = 22, emeraldID = 23, sapphireID = 24, amethystID = 25, bronzeID = 26
+    /// The two newest metals (Shinies tab, 12-10): Rose Gold 27 and Titanium 28 (FinishLook modes 108 / 109).
+    static let roseGoldID = 27, titaniumID = 28
     /// Every character id that exists (the four on offer + Teddy, Pearl, Panda + Tiger, Berry + the 18 lineup characters; Opal (12) is a Jelly Spring special, the rest are not offered yet).
-    static let knownCount = 27
+    static let knownCount = 29
     /// Pearl (character 5): the white winged Jelbie (WhiteWing.swift): Lavender's wings re-tinted pearl, a soft white body. Like Teddy it is a special species
     /// bought in the Jelly Spring (not in the intro, the starter roster or any generator); a roster also gets him by `-SetRoster` / `-NewGame` / a save.
     static let pearlID = 5
@@ -364,7 +366,7 @@ nonisolated enum JellyRoster {
         case opalID, sunsetID, cottonCandyID, oceanID, lemonLimeID, lagoonID: return GradientLook.palette(species(instance))
         case mooID, cocoaID, blushID: return CowLook.palette(species(instance))
         case marbleID, midnightID: return LineupLook.palette(species(instance))          // (Marble 121 / Midnight 131: MarbleLook.swift; the flesh stays LineupLook's)
-        case goldID, silverID, bronzeID, rubyID, emeraldID, sapphireID, amethystID: return FinishLook.palette(species(instance))
+        case goldID, silverID, bronzeID, rubyID, emeraldID, sapphireID, amethystID, roseGoldID, titaniumID: return FinishLook.palette(species(instance))
         case marbleID...bronzeID: return LineupLook.palette(species(instance))
         default: return nil
         }
@@ -384,7 +386,7 @@ nonisolated enum JellyRoster {
         case berryID: return BerryLook.swatch
         case opalID, sunsetID, cottonCandyID, oceanID, lemonLimeID, lagoonID: return GradientLook.swatch(species(instance))
         case mooID, cocoaID, blushID: return CowLook.swatch(species(instance))
-        case goldID, silverID, bronzeID, rubyID, emeraldID, sapphireID, amethystID: return FinishLook.swatch(species(instance))
+        case goldID, silverID, bronzeID, rubyID, emeraldID, sapphireID, amethystID, roseGoldID, titaniumID: return FinishLook.swatch(species(instance))
         case marbleID...bronzeID: return LineupLook.swatch(species(instance))
         default: return SIMD3(0.70, 0.83, 0.945)
         }

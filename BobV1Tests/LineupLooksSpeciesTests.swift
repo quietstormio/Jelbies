@@ -11,17 +11,17 @@ import simd
 
 @MainActor
 final class LineupLooksSpeciesTests: XCTestCase {
-    static let names = ["Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon", "Clover", "Sapphire", "Daydream", "Penny"]
-    static let ids = Array(9...26)
-    static let gradients: [Int: Float] = [16: 81, 19: 82, 20: 83, 21: 84, 22: 85, 13: 91, 14: 93, 15: 95, 10: 101, 11: 102, 26: 103, 17: 104, 23: 105, 24: 106, 25: 107, 9: 121, 18: 131]          // (13 / 14 / 15 = the cow family, CowLook.swift)
+    static let names = ["Marble", "Goldie", "Silver", "Opal", "Moomoo", "Cocoa", "Rosie", "Sunset", "Ruby", "Stargazer", "Sugar Cloud", "Ocean", "Fizzy Pop", "Lagoon", "Clover", "Sapphire", "Daydream", "Penny", "Rose Gold", "Titanium"]
+    static let ids = Array(9...28)
+    static let gradients: [Int: Float] = [16: 81, 19: 82, 20: 83, 21: 84, 22: 85, 13: 91, 14: 93, 15: 95, 10: 101, 11: 102, 26: 103, 17: 104, 23: 105, 24: 106, 25: 107, 27: 108, 28: 109, 9: 121, 18: 131]          // (13 / 14 / 15 = the cow family, CowLook.swift)
 
     func testIdentity() {
-        XCTAssertEqual(JellyRoster.knownCount, 27)
-        XCTAssertEqual(JellyRoster.baseNames.count, 27)
-        XCTAssertEqual(Array(JellyRoster.baseNames[9...26]), Self.names)
+        XCTAssertEqual(JellyRoster.knownCount, 29)
+        XCTAssertEqual(JellyRoster.baseNames.count, 29)
+        XCTAssertEqual(Array(JellyRoster.baseNames[9...28]), Self.names)
         let constants = [JellyRoster.marbleID, JellyRoster.goldID, JellyRoster.silverID, JellyRoster.opalID, JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID,
                          JellyRoster.sunsetID, JellyRoster.rubyID, JellyRoster.midnightID, JellyRoster.cottonCandyID, JellyRoster.oceanID, JellyRoster.lemonLimeID,
-                         JellyRoster.lagoonID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID]
+                         JellyRoster.lagoonID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
         XCTAssertEqual(constants, Self.ids)
         XCTAssertEqual(JellyRoster.characterCount, 4, "not offered: the intro / Jelly Spring pickers still show four")
         for id in Self.ids {

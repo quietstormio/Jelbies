@@ -25,14 +25,15 @@ final class SignatureMoveTests: XCTestCase {
     static let all: [(kind: IdleKind, species: Int, title: String)] = [
         (.pearlyWings, JellyRoster.pearlID, "Pearly wings"), (.rainbowGlow, JellyRoster.opalID, "Rainbow glow"), (.puddingJiggle, JellyRoster.mooID, "Patchy jiggle"),
         (.goldenGleam, JellyRoster.goldID, "Golden gleam"), (.moonlitSway, JellyRoster.midnightID, "Moonlit sway"), (.candySwirl, JellyRoster.cottonCandyID, "Candy swirl"),
-        (.antennaShake, 2, "Antenna shake")]
+        (.antennaShake, 2, "Antenna shake"), (.roseGleam, JellyRoster.roseGoldID, "Rose gleam")]          // (Rose Gold: Goldie's gleam under its own kind)
     /// Wave 2 (the held-back specials) and Berry: kind, species, title, FxSweep mode (0 = none), sparkle style (0 = none).
     static let wave2: [(kind: IdleKind, species: Int, title: String, fx: Int, style: Int)] = [
         (.cosySnuggle, JellyRoster.cocoaID, "Cosy snuggle", 14, 5), (.rosyBlush, JellyRoster.blushID, "Rosy blush", 13, 6), (.sunsetGlow, JellyRoster.sunsetID, "Sunset glow", 5, 0),
         (.tideSway, JellyRoster.oceanID, "Tide sway", 6, 8), (.lagoonGlow, JellyRoster.lagoonID, "Lagoon glow", 7, 17), (.ribbonSwirl, JellyRoster.marbleID, "Ribbon swirl", 8, 9),
         (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Fizzy bounce", 0, 16),
         (.cloverLuck, JellyRoster.emeraldID, "Clover glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream glow", 16, 14),
-        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18), (.blueFlash, 0, "Blue flash", 18, 0)]
+        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18), (.blueFlash, 0, "Blue flash", 18, 0),
+        (.titaniumShine, JellyRoster.titaniumID, "Titanium shine", 9, 10)]          // (Titanium: Silver's mirror shine under its own kind)
     /// Matcha's second row (owner 2026-12-03: "the big stretch is boring"): not a first-row signature, so it is kept out of `everything` (whose rows are checked as row 1).
     static let hoverMove: (kind: IdleKind, species: Int, title: String) = (.alienHover, 2, "Hover")
     static var everything: [(kind: IdleKind, species: Int, title: String)] { all + wave2.map { ($0.kind, $0.species, $0.title) } }

@@ -165,6 +165,8 @@ nonisolated enum JellyCandidates {
         case JellyRoster.sapphireID: return [62, 66, 76, 80, 44]
         case JellyRoster.amethystID: return [70, 64, 88, 50, 42]
         case JellyRoster.bronzeID: return [66, 60, 62, 46, 82]
+        case JellyRoster.roseGoldID: return [74, 86, 80, 42, 46]
+        case JellyRoster.titaniumID: return [48, 54, 62, 78, 88]
         default: return [50, 50, 50, 50, 50]
         }
     }
@@ -177,12 +179,12 @@ nonisolated enum JellyCandidates {
         case JellyRoster.goldID, JellyRoster.rubyID, JellyRoster.bronzeID: return "donut"
         case JellyRoster.silverID, JellyRoster.sapphireID, JellyRoster.tigerID: return "sushi"
         case JellyRoster.midnightID, JellyRoster.amethystID: return "cookie"
-        case JellyRoster.marbleID, JellyRoster.lemonLimeID: return "popsicle"
+        case JellyRoster.marbleID, JellyRoster.lemonLimeID, JellyRoster.roseGoldID: return "popsicle"
         case JellyRoster.emeraldID: return "onigiri"
         case JellyRoster.oceanID: return "sushi"
         case JellyRoster.lagoonID: return "popsicle"
         case 3, JellyRoster.teddyID: return "cookie"
-        case 2, JellyRoster.pearlID: return "onigiri"
+        case 2, JellyRoster.pearlID, JellyRoster.titaniumID: return "onigiri"
         case JellyRoster.opalID: return "popsicle"          // the store's Ice pop
         default: return nil
         }

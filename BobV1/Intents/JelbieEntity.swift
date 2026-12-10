@@ -37,7 +37,7 @@ nonisolated enum JelbieRoster {
     }
     /// SPECIES id -> colour name (Bob blue, Pip yellow, Moss green, Lavender lavender), the same as WidgetBridge.colorName (which is main-actor bound).
     static func colorName(_ id: Int) -> String { ["blue", "yellow", "green", "lavender", "teddy", "pearl", "panda", "tiger", "berry",
-                                                         "marble", "gold", "silver", "opal", "moo", "cocoa", "blush", "sunset", "ruby", "midnight", "cottoncandy", "ocean", "lemonlime", "lagoon", "emerald", "sapphire", "amethyst", "bronze"][min(max(id, 0), 26)] }
+                                                         "marble", "gold", "silver", "opal", "moo", "cocoa", "blush", "sunset", "ruby", "midnight", "cottoncandy", "ocean", "lemonlime", "lagoon", "emerald", "sapphire", "amethyst", "bronze", "rosegold", "titanium"][min(max(id, 0), 28)] }
     /// A loose name match: case-insensitive, prefix or contained ("bob", "Bobby" -> Bob).
     static func match(_ text: String, in list: [JelbieEntity]) -> [JelbieEntity] {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

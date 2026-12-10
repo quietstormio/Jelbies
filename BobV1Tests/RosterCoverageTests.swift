@@ -28,7 +28,7 @@ final class RosterCoverageTests: XCTestCase {
     /// Not in the park pool (yet): the player's own Jelmiko of that species still plays there; no visitor of it exists.
     static let parkHeldBack: [Int: String] = {
         var d: [Int: String] = [:]
-        for id in [JellyRoster.opalID, JellyRoster.mooID, JellyRoster.cottonCandyID, JellyRoster.goldID, JellyRoster.midnightID] { d[id] = "launch special without a park visitor (the park shows only the player's own)" }
+        for id in [JellyRoster.opalID, JellyRoster.mooID, JellyRoster.cottonCandyID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID] { d[id] = "launch special without a park visitor (the park shows only the player's own)" }
         for id in [9, 11, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26] { d[id] = "held back from 1.0 with the species" }
         d[JellyRoster.berryID] = "held back from 1.0: never for sale"
         return d
@@ -55,7 +55,7 @@ final class RosterCoverageTests: XCTestCase {
     // MARK: the loop
 
     func testEverySpeciesIsCovered() throws {
-        XCTAssertEqual(JellyRoster.knownCount, 27, "the roster is 27 species: update the decision lists above (and the clips / moves) before this number changes")
+        XCTAssertEqual(JellyRoster.knownCount, 29, "the roster is 29 species: update the decision lists above (and the clips / moves) before this number changes")
         let pool = ParkPool.all()
         let poolSpecies = Set(pool.compactMap(\.species))
         let onSale = Set(SpeciesInfo.pages(includingSpecial: true))
@@ -103,7 +103,7 @@ final class RosterCoverageTests: XCTestCase {
             XCTAssertFalse(onSale.contains(id) && Self.springHeldBack[id] != nil, "\(tag): both on sale and held back")
             table.append("\(id) \(name) | sig \"\(row.title)\" \(row.move) | rare \(rare ? "yes" : "classic-only") | park \(park) | spring \(spring) | fit \(JellyRoster.feature(id))")
         }
-        print("[roster] 27 species:\n" + table.joined(separator: "\n"))
+        print("[roster] 29 species:\n" + table.joined(separator: "\n"))
         // unique signature moves: the Roar family is the only shared group
         for (move, who) in byMove where who.count > 1 { XCTAssertEqual(Set(who), [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.tigerID], "\(move) is shared by \(who) and it is not the Roar family") }
         XCTAssertEqual(byMove.filter { $0.value.count > 1 }.count, 1, "exactly one shared signature move (Roar)")

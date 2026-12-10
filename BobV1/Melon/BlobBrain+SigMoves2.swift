@@ -26,7 +26,7 @@ import QuartzCore
 
 extension SigMoves {
     /// The wave-2 kinds (and Berry): started through `sigBegin` / `runWave2`.
-    static let wave2: Set<IdleKind> = [.cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom, .blueFlash]
+    static let wave2: Set<IdleKind> = [.cosySnuggle, .rosyBlush, .sunsetGlow, .tideSway, .lagoonGlow, .ribbonSwirl, .mirrorShine, .rubyGlow, .zestyBounce, .cloverLuck, .sapphireGlow, .daydreamFloat, .pennyShine, .berryBloom, .blueFlash, .titaniumShine]
     /// Every kind that counts as "a signature move is up" (the crowd rule: two Jelmiko never do theirs at the same moment).
     static var allSig: Set<IdleKind> { Set(owner.keys).union([.roar, .tailWag]) }
     /// What a species does on its own now and then (the scheduler): its new move, the bears' roar, Pip's tail wag. (Side-eye and Taro's flutter hop are in the ordinary pools already.)
@@ -222,7 +222,7 @@ extension BlobBrain {
             twist = 0.34 * env * sinf(2 * .pi * 0.5 * t) * a; pitch += 0.02 * env * sinf(2 * .pi * 1.0 * t) * a
             if w2Once(0, t, at: 0) { face(.happy, hold: T) }
             play(1, 0.4, .sparkle, 0.45, 1.0); play(2, 1.6, .sparkle, 0.35, 1.3)
-        case .mirrorShine:
+        case .mirrorShine, .titaniumShine:          // (Titanium: the very same mirror shine)
             sigFX.style = 10
             let p = sigBand2(t, 0.9, 1.9)
             sigFX.body = p > 0 ? 90 + p : 0

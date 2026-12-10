@@ -53,7 +53,7 @@ nonisolated enum JelbieA11yText {
         if character == JellyRoster.pandaID { return "white with black patches round the eyes, round black bear ears, black arms and feet and a puffy black tail" }
         if character == JellyRoster.tigerID { return "orange with rust stripes on the crown, the cheeks and across the back" }
         if character == JellyRoster.berryID { return "pink with cream seeds and a leafy green top" }
-        switch character {          // the lineup characters (look phase, 2026-11-18; ids 9...26)
+        switch character {          // the lineup characters (look phase, 2026-11-18; ids 9...28)
         case JellyRoster.marbleID: return "aqua with milky white ribbons swirled through the body and across the face"
         case JellyRoster.goldID: return "polished liquid gold with bright highlights and a few sparkles"
         case JellyRoster.silverID: return "polished chrome silver with bright highlights"
@@ -72,6 +72,8 @@ nonisolated enum JelbieA11yText {
         case JellyRoster.sapphireID: return "royal blue with a polished shine and a few sparkles"
         case JellyRoster.amethystID: return "purple with a polished shine and a few sparkles"
         case JellyRoster.bronzeID: return "polished bronze with warm highlights"
+        case JellyRoster.roseGoldID: return "polished pink gold with bright highlights and a few sparkles"
+        case JellyRoster.titaniumID: return "polished dark gunmetal grey with a cool blue sheen and a few sparkles"
         default: break
         }
         switch JellyRoster.feature(character) {

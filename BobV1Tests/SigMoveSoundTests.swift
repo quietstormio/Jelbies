@@ -18,7 +18,7 @@ final class SigMoveSoundTests: XCTestCase {
     static let replaced: [Int: Set<String>] = [
         0: ["sparkle"], 1: ["emote_tail"], 2: ["wobble", "boop", "sparkle"], 3: ["jump", "squish"], 4: ["emote_roar"], 5: ["sparkle"], 6: ["emote_roar"], 7: ["emote_roar"],
         8: ["boop", "sparkle"], 9: ["sparkle"], 10: ["sparkle"], 11: ["sparkle"], 12: ["sparkle"], 13: ["squish"], 14: ["boop"], 15: ["sparkle"], 16: ["sparkle"], 17: ["boop"],
-        18: ["sparkle"], 19: ["sparkle"], 20: ["bubblepop"], 21: ["bubblepop"], 22: ["sparkle"], 23: ["sparkle", "boop"], 24: ["sparkle"], 25: ["sparkle"], 26: ["coin", "sparkle"],
+        18: ["sparkle"], 19: ["sparkle"], 20: ["bubblepop"], 21: ["bubblepop"], 22: ["sparkle"], 23: ["sparkle", "boop"], 24: ["sparkle"], 25: ["sparkle"], 26: ["coin", "sparkle"], 27: ["sparkle"], 28: ["sparkle"],
     ]
     /// The clip lengths (README.txt of the review folder), seconds.
     static let lengths: [String: Double] = [
@@ -183,6 +183,8 @@ final class SigMoveSoundTests: XCTestCase {
         (24, "Sapphire glow", 3.367, ["idle.sapphireGlow@-1.000"]),
         (25, "Daydream glow", 3.367, ["idle.daydreamFloat@-1.000"]),
         (26, "Penny shine", 3.067, ["idle.pennyShine@-1.000"]),
+        (27, "Rose gleam", 3.167, ["idle.roseGleam@-1.000"]),
+        (28, "Titanium shine", 3.067, ["idle.titaniumShine@-1.000"]),
         (2, "Hover", 3.367, ["idle.alienHover@-1.000", "sfx.boop@2.967"]),
         (5, "Flutter hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
     ]
