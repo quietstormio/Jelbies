@@ -95,7 +95,7 @@ struct RosterPanel: View {
                         }
                         .frame(height: contentH > 0 ? min(contentH, avail) : avail)
                         .scrollBounceBehavior(.basedOnSize)
-                        .scrollEdgeFade()
+                        .scrollEdgeFadeVertical()
                     }
                     .padding(12)
                     .frame(width: width)

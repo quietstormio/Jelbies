@@ -151,7 +151,7 @@ struct SpringBundleSheet: View {
             }
             .padding(.horizontal, 22).padding(.top, pinFooter ? 20 : 24).padding(.bottom, 16).frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
         }
-        .scrollEdgeFade()
+        .scrollEdgeFadeVertical()
         .safeAreaInset(edge: .bottom, spacing: 0) {          // phone: the buy button, Restore purchases and Done stay pinned and whole; the eight scroll above them
             if pinFooter { footer(state).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream) }
         } }
