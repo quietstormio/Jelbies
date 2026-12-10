@@ -43,7 +43,7 @@ nonisolated enum SkinAbout {
         24: ("Royal blue with a polished shine.", "Calm, loyal and good at keeping secrets."),
         25: ("Bright purple with a polished shine.", "Curious, creative and full of ideas."),
         26: ("Shiny bronze with warm highlights.", "Sturdy, friendly and glad to see you."),
-        27: ("Shiny pink gold with warm highlights.", "Warm, gentle and happiest when it is praised."),
+        27: ("Shiny pink gold from top to toe.", "Sweet, gentle and glows when praised."),
         28: ("Dark shiny gunmetal with a cool blue sheen.", "Steady, tough and never in a hurry."),
     ]
 
