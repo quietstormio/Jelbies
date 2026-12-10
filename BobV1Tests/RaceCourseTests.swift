@@ -374,7 +374,7 @@ final class CourseModelTests: XCTestCase {
     func testFinalStretchMusicNearTheFinishOnEveryCourse() {
         for t in Self.tiers {
             let f = RaceFlow()
-            f.cue = { _ in }; f.jingle = { _ in }; f.autoRate = 6
+            f.cue = { _ in }; f.jingle = { _, _ in }; f.autoRate = 6
             f.progress.records[.puddle] = CourseProgress.Record(races: 9, wins: 9, topTwo: 9); f.progress.records[.ripple] = f.progress.records[.puddle]; f.progress.records[.splash] = f.progress.records[.puddle]; f.progress.records[.wave] = f.progress.records[.puddle]; f.progress.records[.tsunami] = f.progress.records[.puddle]
             f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 3, course: t)
             var sawRace = false, sawFinal = false, finalAt: Float?
@@ -448,11 +448,11 @@ final class CourseProgressionTests: XCTestCase {
         // the lobby's pick and the race's start accept it
         let care = GameCare(jellyCount: 1, persistent: false)
         XCTAssertTrue(care.chooseCourse(.whirlpool)); XCTAssertEqual(care.race.courseTier, .whirlpool); XCTAssertFalse(care.chooseCourse(.tsunami))
-        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _ in }
+        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _, _ in }
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .whirlpool)
         XCTAssertEqual(f.sim?.course.tier, .whirlpool, "RaceFlow.begin accepts the Whirlpool with no Tsunami win")
         f.abort()
-        let g = RaceFlow(); g.cue = { _ in }; g.jingle = { _ in }
+        let g = RaceFlow(); g.cue = { _ in }; g.jingle = { _, _ in }
         g.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .tsunami)
         XCTAssertEqual(g.sim?.course.tier, .puddle, "the Tsunami is still locked: the Puddle")
         g.abort()
@@ -491,7 +491,7 @@ final class CourseProgressionTests: XCTestCase {
             XCTAssertFalse(f.active)
         }
         let w = DropsWallet(persists: false)
-        let f = RaceFlow(); f.rivalSource = Slow(); f.cue = { _ in }; f.jingle = { _ in }; f.autoRate = 6; f.wallet = w
+        let f = RaceFlow(); f.rivalSource = Slow(); f.cue = { _ in }; f.jingle = { _, _ in }; f.autoRate = 6; f.wallet = w
         f.courseTier = .wave
         run(f)
         XCTAssertEqual(f.progress.record(.puddle).wins, 1, "Wave was locked: the race ran on the Puddle")

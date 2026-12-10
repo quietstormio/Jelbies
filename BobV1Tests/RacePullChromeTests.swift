@@ -147,7 +147,7 @@ final class RacePullChromeTests: XCTestCase {
     private func pullRace(_ assist: RaceAssist, course: CourseTier = .puddle, seed: UInt64 = 5, wait live: Bool = true) -> RaceFlow {
         A11ySettings.shared.raceAssist = assist
         let f = RaceFlow()
-        f.cue = { _ in }; f.jingle = { _ in }
+        f.cue = { _ in }; f.jingle = { _, _ in }
         f.recentRivals = nil
         f.control = .pull
         for b in CourseTier.allCases where b.index < course.index { f.progress.records[b] = CourseProgress.Record(races: 1, wins: 1, topTwo: 1) }          // (the courses below are won: this one is open)

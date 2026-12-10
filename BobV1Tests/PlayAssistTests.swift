@@ -24,7 +24,7 @@ final class PlayAssistTests: XCTestCase {
     private func startRace(_ assist: RaceAssist, wallet: DropsWallet? = nil) -> RaceFlow {
         A11ySettings.shared.raceAssist = assist
         let f = RaceFlow()
-        f.cue = { _ in }; f.jingle = { _ in }
+        f.cue = { _ in }; f.jingle = { _, _ in }
         f.wallet = wallet
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5)
         var n = 0

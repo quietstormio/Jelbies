@@ -368,7 +368,7 @@ final class AudioHub {
         ambEve = rebuiltLoop("evening_room", like: ambEve)
         if let l = layer, l.fader.level > 0.0001 || l.fader.target > 0 { layer = rebuiltLoop("lofi_play", like: l) } else { layer = nil }          // (an idle layer is made again by its next `.layerOn`)
         // one-shots: made on demand by their own code
-        jingle = nil; sting = nil; clips.removeAll()
+        cancelPendingJingle(); jingle = nil; sting = nil; clips.removeAll()
         rainPlayer = nil          // `stormBed` makes it again at the next step that wants rain
         // loops: nothing else would make these again while their scene is still running, so a wanted one is made now
         if scrubPlayer != nil { scrubPlayer = nil; installScrubPlayer(); if scrubWanted, let p = scrubPlayer { startScrub(p) } }
@@ -538,6 +538,7 @@ final class AudioHub {
             micSession = false          // the mic engine died with the background; a stale flag would skip setUpSession on return
             for d in decks { d.player.pause() }
             layer?.player.pause(); ambDay?.player.pause(); ambEve?.player.pause()
+            cancelPendingJingle()          // (a delayed race-win jingle must not start after the app came back)
             scene?.pause(); jingle?.pause()
             beachPlayer?.pause(); for p in crowdPlayers where p.isPlaying { p.pause() }
             for ps in pool.values { for p in ps where p.isPlaying { p.stop() } }
@@ -732,17 +733,34 @@ final class AudioHub {
     }
 
     /// A result jingle (trimmed, faded at its end). Follows the music setting.
-    func playJingle(_ j: Jingle) {
-        guard !muted, started, active else { return }
+    /// `after` > 0 (the race win: Race/RaceFlow.swift, RaceWinAudio) starts it that many seconds from now, once the effect before it has finished; the
+    /// mute / background / level checks are made when it starts, and `cancelPendingJingle` (the race leaving, the app backgrounding) drops it.
+    func playJingle(_ j: Jingle, after delay: TimeInterval = 0) {
+        jingleWork?.cancel(); jingleWork = nil
+        if delay > 0 {
+            let w = DispatchWorkItem { [weak self] in self?.jingleWork = nil; self?.playJingle(j) }
+            jingleWork = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
+            return
+        }
+        guard !muted, started, active else { diag("jingle:\(j.rawValue)", nil, muted ? "muted" : (started ? "inactive" : "notStarted")); return }
         let level = musicLevelNow * duck.gain
         guard level > 0.01, let u = url(j.rawValue), let p = try? AVAudioPlayer(contentsOf: u) else { return }
         jingle?.stop()
+        diag("jingle:\(j.rawValue)", nil, nil, v: min(1, level * 0.7))
         p.volume = min(1, level * 0.7)
         p.prepareToPlay(); p.play()
         jingle = p
         DispatchQueue.main.asyncAfter(deadline: .now() + max(j.trim - 0.4, 0.1)) { [weak p] in p?.setVolume(0, fadeDuration: 0.4) }
         DispatchQueue.main.asyncAfter(deadline: .now() + j.trim) { [weak p] in p?.stop() }
     }
+
+    /// The result jingle waiting for its start (a delayed `playJingle`).
+    @ObservationIgnored private var jingleWork: DispatchWorkItem?
+    /// Drops a delayed result jingle that has not started yet (the screen it belonged to is gone). A jingle already playing is left alone.
+    func cancelPendingJingle() { jingleWork?.cancel(); jingleWork = nil }
+    /// Tests: a delayed jingle is waiting.
+    var jinglePending: Bool { jingleWork != nil }
 
     // MARK: intro sting
 
