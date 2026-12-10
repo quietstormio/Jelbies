@@ -184,7 +184,7 @@ struct MainMenuView: View {
     private var confirmCard: some View {
         ZStack {
             Color.white.opacity(0.6).ignoresSafeArea().onTapGesture { confirmNew = false }
-            ScrollView {
+            GeometryReader { geo in ScrollView {          // the card sits in the middle of the SAFE area (never under the clock / battery); it scrolls only when it is taller
             VStack(spacing: 12) {
                 Text("Start over?").font(CloudTheme.font(26, .bold)).foregroundStyle(CloudTheme.ink).accessibilityAddTraits(.isHeader)
                 Text("Your Jelmiko, JellyCoins and items will be gone for good once you bring a new Jelmiko home. Press and hold the red button to confirm.").font(CloudTheme.font(16, .medium)).foregroundStyle(CloudTheme.ink.opacity(0.8))
@@ -200,7 +200,9 @@ struct MainMenuView: View {
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .frame(maxWidth: .infinity)
-            }
+            .padding(.top, geo.safeAreaInsets.top).padding(.bottom, geo.safeAreaInsets.bottom)
+            .frame(minHeight: geo.size.height)
+            } }
             .scrollBounceBehavior(.basedOnSize)          // large text / landscape: the card scrolls instead of clipping its buttons
         }
     }
