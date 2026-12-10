@@ -120,6 +120,9 @@ struct SpringBundleSheet: View {
     var buy: () -> Void
     var close: () -> Void
     @State private var restoring = false
+    @Environment(\.verticalSizeClass) private var vsc
+    /// The smallest phones (SE, a phone on its side): the sheet is short, so the buy button, Restore purchases and Done stay pinned and whole and the eight scroll above them.
+    private var pinFooter: Bool { !PadLayout.isPad && UIScreen.main.bounds.height < 760 }
     private var pz: CGFloat { PadLayout.isPad ? 1.5 : 1 }          // iPad: the sheet is a page card, so its words, dots and button grow with it
     @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
@@ -144,29 +147,13 @@ struct SpringBundleSheet: View {
                         .accessibilityElement(children: .combine).accessibilityLabel("\(info.name)\(has ? ", yours" : "")")
                     }
                 }
-                switch state {
-                case .hidden:
-                    Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
-                        .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56 * pz)
-                case .buy(let price, let owned):
-                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
-                case .pending(let price):
-                    bundleButton(caption: "WAITING FOR APPROVAL", price: price, enabled: false)
-                case .full(let price):
-                    bundleButton(caption: "HOME AND CAMP ARE FULL", price: price, enabled: false)
-                }
-                if let n = store.notice { Text(n).font(SK.font(14 * pz, .semibold)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center) }
-                Button {
-                    restoring = true
-                    Task { await store.restore(); restoring = false }
-                } label: {
-                    Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(SK.font(16 * pz, .bold)).foregroundStyle(SK.ink).underline()
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
-                Button("Done") { close() }.font(SK.font(16 * pz, .heavy)).foregroundStyle(SK.ink.opacity(0.6)).frame(minHeight: 44).accessibilityIdentifier("spring-sheet-done")
+                if !pinFooter { footer(state) }          // iPad and tall phones: the footer scrolls with the page, as before
             }
             .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 16).frame(maxWidth: 520 * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height)
+        }
+        .scrollEdgeFade()
+        .safeAreaInset(edge: .bottom, spacing: 0) {          // phone: the buy button, Restore purchases and Done stay pinned and whole; the eight scroll above them
+            if pinFooter { footer(state).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 520).frame(maxWidth: .infinity).background(SK.cream) }
         } }
         .background(SK.cream.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
@@ -182,6 +169,44 @@ struct SpringBundleSheet: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SpringCaptureTap"))) { n in if n.userInfo?["what"] as? String == "sheetbuy" { gate = true } }          // capture aid (simulator only)
         #endif
         .accessibilityIdentifier("spring-bundle-sheet")
+    }
+
+    @ViewBuilder private func footer(_ state: SpringStates.Bundle) -> some View {
+        VStack(spacing: 16 * pz) {
+                switch state {
+                case .hidden:
+                    Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
+                        .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56 * pz)
+                case .buy(let price, let owned):
+                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
+                case .pending(let price):
+                    bundleButton(caption: "WAITING FOR APPROVAL", price: price, enabled: false)
+                case .full(let price):
+                    bundleButton(caption: "HOME AND CAMP ARE FULL", price: price, enabled: false)
+                }
+                if let n = store.notice { Text(n).font(SK.font(14 * pz, .semibold)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center) }
+                if vsc == .compact { HStack(spacing: 28) {          // a phone on its side: Restore purchases and Done share one row (the height is short)
+                Button {
+                    restoring = true
+                    Task { await store.restore(); restoring = false }
+                } label: {
+                    Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(SK.font(16 * pz, .bold)).foregroundStyle(SK.ink).underline()
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
+                Button("Done") { close() }.font(SK.font(16 * pz, .heavy)).foregroundStyle(SK.ink.opacity(0.6)).frame(minHeight: 44).accessibilityIdentifier("spring-sheet-done")
+                } } else {
+                Button {
+                    restoring = true
+                    Task { await store.restore(); restoring = false }
+                } label: {
+                    Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(SK.font(16 * pz, .bold)).foregroundStyle(SK.ink).underline()
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
+                Button("Done") { close() }.font(SK.font(16 * pz, .heavy)).foregroundStyle(SK.ink.opacity(0.6)).frame(minHeight: 44).accessibilityIdentifier("spring-sheet-done")
+                }
+        }
     }
 
     private func bundleButton(caption: String, price: String, enabled: Bool) -> some View {
