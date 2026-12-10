@@ -219,7 +219,7 @@ struct ShopScreen: View {
                         DropsPill(wallet: care.bath.wallet)
                     }
                     .padding(.horizontal, 16).padding(.top, 8)
-                    tabScroller
+                    tabScroller.scrollEdgeFade()          // the tab row fades where more tabs wait (iPad upright cut "Rooms" at the edge)
                         .padding(.bottom, 32)          // the wave's crests reach 14 pt above the header's bottom edge (WavyBottom): 18 pt of clear pink stays under the tabs (was 12)
                 }
             }

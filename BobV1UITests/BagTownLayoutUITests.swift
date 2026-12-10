@@ -56,6 +56,37 @@ final class BagTownLayoutUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(card.frame.minY, header.maxY - 0.5, "the empty card sits below the top bar")
         XCTAssertTrue(app.window_screenContains(app.buttons["camp-home"].frame), "Home inside the screen")
     }
+
+    /// iPad pictures (own simulator): env BAGTOWN_SHOT = cafe | bag | shop | privacy | support; BAGTOWN_LANDSCAPE=1 turns the iPad sideways through XCUIDevice.
+    @MainActor
+    func testPadShot() throws {
+        let kind = ProcessInfo.processInfo.environment["BAGTOWN_SHOT"] ?? ""
+        try XCTSkipIf(kind.isEmpty, "BAGTOWN_SHOT not set")
+        var args: [String] = ["-StoreSeed", "1", "-WearSeed", "2", "-LooksSeed", "1", "-WearAging", "1"]
+        switch kind {
+        case "cafe": args += ["-CafeAuto", "menu", "-CafeHunger", "hungry,hungry,hungry"]
+        case "bag": args += ["-StoreOpen", "bag", "-StoreTab", "wear"]
+        case "shop": args += ["-StoreOpen", "shop", "-StoreTab", "wear"]
+        case "privacy", "support": args += ["-SettingsOpen", "1"]
+        default: break
+        }
+        let app = XCUIApplication()
+        app.launchArguments += ["-SetRoster", "bob,pip,moss", "-Jelbies.started.v1", "YES", "-MainMenu", "0", "-Intro", "0", "-Mute", "1", "-ClockHour", "12", "-BlobDrops.v1", "1024", "-BlobNoWander", "1"] + args
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        app.launch()
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        sleep(3)
+        if kind == "privacy" || kind == "support" {
+            let btn = app.buttons[kind == "privacy" ? "settings-privacy" : "settings-support"]
+            _ = btn.waitForExistence(timeout: 40)
+            var n = 0
+            while !btn.isHittable, n < 6 { app.swipeUp(); n += 1 }
+            sleep(2)
+            btn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        sleep(UInt32(ProcessInfo.processInfo.environment["BAGTOWN_WAIT"] ?? "14") ?? 14)
+        shot("pad_\(kind)")
+    }
 }
 
 private extension XCUIApplication {
