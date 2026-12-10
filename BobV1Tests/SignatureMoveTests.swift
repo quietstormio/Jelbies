@@ -41,7 +41,7 @@ final class SignatureMoveTests: XCTestCase {
     static func runKind(_ k: IdleKind) -> IdleKind { k == .zestyBounce ? .bounce : k }
 
     func testOnlyTheOwnerCanPlayEachMove() {
-        XCTAssertEqual(SigMoves.owner.count, 23)
+        XCTAssertEqual(SigMoves.owner.count, 25)
         for m in Self.everything + [Self.hoverMove] {
             XCTAssertEqual(SigMoves.owner[m.kind], m.species)
             for sp in [0, 1, 3, 4, 5, 7, 8, 12, m.species, (m.species + 1) % JellyRoster.knownCount] {          // (a spread of species: the starters, the bears, Pearl and all the wave-1 six, a few more specials)

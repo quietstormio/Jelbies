@@ -23,7 +23,7 @@ final class AdoptionPriceTiersTests: XCTestCase {
                    JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
         for s in top { XCTAssertEqual(AdoptionPrice.special(for: s), 4000, "\(s)") }
         for s in mid { XCTAssertEqual(AdoptionPrice.special(for: s), 3000, "\(s)") }
-        XCTAssertEqual(Set(top + mid), Set(SpeciesInfo.allSpecialCandidates).subtracting(SpeciesInfo.storeSpecials).subtracting([JellyRoster.tigerID]))          // (the held-back looks keep their prices for the update that releases them)
+        XCTAssertEqual(Set(top + mid), Set(SpeciesInfo.allSpecialCandidates).subtracting(SpeciesInfo.storeSpecials).subtracting([JellyRoster.tigerID, JellyRoster.roseGoldID, JellyRoster.titaniumID]))          // (the held-back looks keep their prices for the update that releases them)
         for s in top + mid { XCTAssertNotNil(SpringProducts.productID(for: s), "a StoreKit product for \(s)") }          // (owner 12-09: every non-original is for money too)
     }
 

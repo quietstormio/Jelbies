@@ -46,7 +46,7 @@ final class SigMoveSoundTests: XCTestCase {
         let all = SFX.allCases.filter(\.isSigMove)
         XCTAssertEqual(all.count, 28)
         XCTAssertEqual(Set(SigMoveSound.clips.map(\.sfx)), Set(all), "every clip has a row and every row a clip")
-        XCTAssertEqual(SigMoveSound.clips.count, 28)
+        XCTAssertEqual(SigMoveSound.clips.count, 30)
         for c in all {
             XCTAssertEqual(c.firstTake, 1)
             let secs = try clipSeconds(c)
@@ -93,7 +93,7 @@ final class SigMoveSoundTests: XCTestCase {
             report.append("\(c.species)|\(c.title)|\(clip.sfx.rawValue)|start=\(clip.start)|req@\(mine.first?.t ?? -1)|dur=\(String(format: "%.3f", rec.duration))|len=\(String(format: "%.2f", secs))")
         }
         print("SIGMOVE_TABLE\n" + report.joined(separator: "\n") + "\nSIGMOVE_TABLE_END")
-        XCTAssertEqual(report.count, 28)
+        XCTAssertEqual(report.count, 30)
     }
 
     func testFizzysOrdinaryBounceHasNoClipAndKeepsItsHops() {
@@ -207,7 +207,7 @@ final class SigMoveSoundTests: XCTestCase {
         try await Task.sleep(nanoseconds: 800_000_000)
         let mine = played.filter { $0.key.hasPrefix("sigmove_") }
         print("SIGMOVE_PLAYED \(mine.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")) total=\(mine.values.reduce(0, +)) of \(ran)")
-        XCTAssertEqual(ran, 28)
+        XCTAssertEqual(ran, 30)
         for c in SFX.allCases.filter(\.isSigMove) { XCTAssertEqual(mine["\(c.rawValue)_1"], 1, "\(c.rawValue) played \(mine["\(c.rawValue)_1"] ?? 0) times") }
     }
 }

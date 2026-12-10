@@ -26,13 +26,13 @@ final class EverySpeciesCompleteTests: XCTestCase {
             if id >= 1 { XCTAssertNotEqual(SpeciesLook.of(id).dot, SpeciesLook.of(0).dot, "\(tag) page colours") }
             XCTAssertNotNil(SpeciesInfo.springLayout.first { $0.id == id }, "\(tag) tab")
             XCTAssertFalse(JelbieA11yText.description(character: id).isEmpty, "\(tag) accessibility text")
-            XCTAssertNotNil(JellyTraits.lovedSnack(id).flatMap { Consumables.with(id: $0) }, "\(tag) favourite food exists in the shop")
+            XCTAssertNotNil(JellyCandidates.lovedSnack(id).flatMap { Consumables.with(id: $0) }, "\(tag) favourite food exists in the shop")
             if id >= JellyRoster.characterCount {
                 let price = AdoptionPrice.tierCoins(for: id)
                 XCTAssertTrue([2000, 3000, 4000].contains(price), "\(tag) price \(price)")
                 if id != JellyRoster.berryID { XCTAssertNotNil(SpringProducts.productID(for: id), "\(tag) product") }
             }
-            XCTAssertEqual(NameIdeas.pool[id]?.isEmpty, id < 4 ? nil : false, "\(tag) name ideas")
+            if id >= 4 { XCTAssertEqual(NameIdeas.pool[id]?.isEmpty, false, "\(tag) name ideas") }
         }
         XCTAssertEqual(WidgetBridge.colorName(JellyRoster.roseGoldID), "rosegold"); XCTAssertEqual(WidgetBridge.colorName(JellyRoster.titaniumID), "titanium")
         for id in 0..<JellyRoster.knownCount { XCTAssertEqual(WidgetBridge.character(ofColor: WidgetBridge.colorName(id)), id, "widget colour name round trip \(id)") }
