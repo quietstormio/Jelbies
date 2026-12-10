@@ -63,7 +63,10 @@ final class RaceFlow {
     /// How many races have been started (tests).
     private(set) var started = 0
     /// The result song. 1st: `.win` the moment the player crosses the line; 2nd / 3rd: `.winChill` the same moment (no confetti); a later place or no finish: the lose / win jingle at the results (settle).
-    @ObservationIgnored var jingle: (Jingle) -> Void = { AudioHub.shared.playJingle($0) }
+    /// The second argument is how long to wait before the song starts (0 = now): a first place waits for the finish effect (`RaceWinAudio`).
+    @ObservationIgnored var jingle: (Jingle, TimeInterval) -> Void = { AudioHub.shared.playJingle($0, after: $1) }
+    /// Drops a song still waiting for its start (the race screen is going).
+    @ObservationIgnored var jingleCancel: () -> Void = { AudioHub.shared.cancelPendingJingle() }
     /// The result song already started at the finish line (settle never plays a second one).
     @ObservationIgnored private(set) var finishJingleFired = false
     /// The first-time race tip card is up and holds the countdown until the player closes it (Got it). Only a pull race the player has not seen the card of (TipBook "race").
@@ -229,7 +232,7 @@ final class RaceFlow {
     /// "Back home" on the placings card.
     func goHome() {
         guard phase == .racing, hasResults, !leaving else { return }
-        leaving = true
+        leaving = true; jingleCancel()
         phase = .fade; fadeDest = .room; fadeStage = .out; holdT = 0; swapped = false
     }
 
@@ -239,7 +242,7 @@ final class RaceFlow {
     /// "Go home" in the middle of the race: the usual fade home with no settlement (no Drops, trophy, points or stats) and no win.
     func forfeit() {
         guard canForfeit else { return }
-        forfeited = true; settled = true; leaving = true
+        forfeited = true; settled = true; leaving = true; jingleCancel()
         phase = .fade; fadeDest = .room; fadeStage = .out; holdT = 0; swapped = false
     }
 
@@ -376,7 +379,7 @@ final class RaceFlow {
         if place == 1, !s.playerLeadsAtFinish { place = 2 }
         guard let j = Self.finishJingle(place: place) else { return }
         finishJingleFired = true
-        jingle(j)
+        jingle(j, place == 1 ? RaceWinAudio.jingleDelay : 0)          // (first place: the finish effect plays alone, the win song follows it; 2nd / 3rd as before)
     }
 
     /// The placings are in: Drops and Upgrade points by place, once.
@@ -398,7 +401,7 @@ final class RaceFlow {
             progress.record(tier: s.course.tier, place: place)
             awards = trophies.recordRace(character: playerCharacter, tier: s.course.tier, place: place)
             unlockedNow = progress.unlockedTiers.first { !open.contains($0) }
-            if !finishJingleFired { jingle(place <= 2 || !awards.trophies.isEmpty ? .win : .lose) }          // (1st / 2nd / 3rd already had theirs at the line)
+            if !finishJingleFired { jingle(place <= 2 || !awards.trophies.isEmpty ? .win : .lose, 0) }          // (1st / 2nd / 3rd already had theirs at the line)
             if awards.completesSet { onSetComplete() }
         }
         announceRaceResult()
@@ -437,7 +440,7 @@ final class RaceFlow {
     private func finishTrip() {
         let won = !forfeited && (sim?.playerWon ?? false)
         let id = playerID
-        phase = .off; leaving = false
+        phase = .off; leaving = false; jingleCancel()
         sim = nil
         onReturned(id, won)
     }
@@ -446,12 +449,25 @@ final class RaceFlow {
     func abort() {
         guard phase != .off else { return }
         if cameraBlend > 0 || swapped && fadeDest == .track { onSwap(.room) }
-        tutorialPending = false; cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; winHoldT = nil
+        tutorialPending = false; cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; winHoldT = nil; jingleCancel()
     }
 }
 
 /// The three race sound cues (AudioHub maps them to existing effects for now; dedicated sounds are added later under the same names).
 enum RaceCue: Equatable { case countdownBeep, go, finish }
+
+/// The first-place sounds at the line (owner 12-09: "the music and another sound effect play at the same time ... play the winning sound effect first then the music").
+/// The finish effect (`race_finish_N`) plays alone; the win song (`results_win_2`) starts when it is over, plus a small gap.
+nonisolated enum RaceWinAudio {
+    /// The longest `race_finish_N` take (race_finish_1 = 2.019 s, race_finish_2 = 1.856 s; the whole file, tail included: a test checks it against the bundle).
+    static let finishEffectLength: TimeInterval = 2.02
+    static let gap: TimeInterval = 0.15
+    /// Seconds from the line (where the effect starts) to the win song's start.
+    static var jingleDelay: TimeInterval {
+        if DevArgs.enabled, UserDefaults.standard.bool(forKey: "RaceWinNoDelay") { return 0 }          // (capture aid, developer arguments only: the old timing, for a before / after take)
+        return finishEffectLength + gap
+    }
+}
 
 /// What the race view draws (republished only when it changes).
 struct RaceUI: Equatable {

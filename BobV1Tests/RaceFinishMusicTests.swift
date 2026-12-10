@@ -5,6 +5,7 @@
 //
 
 import XCTest
+import AVFoundation
 import simd
 @testable import BobV1
 
@@ -18,18 +19,18 @@ final class RaceFinishMusicTests: XCTestCase {
         }
     }
 
-    private struct Run { var songs: [Jingle]; var atSongPhase: [SimPhaseSnapshot]; var place: Int?; var f: RaceFlow }
+    private struct Run { var songs: [Jingle]; var delays: [TimeInterval]; var atSongPhase: [SimPhaseSnapshot]; var place: Int?; var f: RaceFlow }
     private struct SimPhaseSnapshot { var results: Bool; var settled: Bool; var finished: Bool }
 
     private func run(strong: Int, playerWaddle: Float) -> Run {
         let f = RaceFlow(); f.rivalSource = Rivals(strong: strong); f.cue = { _ in }; f.recentRivals = nil; f.autoRate = 6
         f.wallet = DropsWallet(persists: false); f.onSwap = { _ in }
-        var songs: [Jingle] = [], snaps: [SimPhaseSnapshot] = []
-        f.jingle = { [unowned f] j in songs.append(j); snaps.append(SimPhaseSnapshot(results: f.sim?.phase == .results, settled: f.settled, finished: f.sim?.playerFinished ?? false)) }
+        var songs: [Jingle] = [], snaps: [SimPhaseSnapshot] = [], delays: [TimeInterval] = []
+        f.jingle = { [unowned f] j, d in delays.append(d); songs.append(j); snaps.append(SimPhaseSnapshot(results: f.sim?.phase == .results, settled: f.settled, finished: f.sim?.playerFinished ?? false)) }
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: playerWaddle, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 3, seed: 5, course: .puddle)
         for _ in 0..<(60 * 200) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
         XCTAssertTrue(f.hasResults)
-        return Run(songs: songs, atSongPhase: snaps, place: f.sim?.playerPlace, f: f)
+        return Run(songs: songs, delays: delays, atSongPhase: snaps, place: f.sim?.playerPlace, f: f)
     }
 
     func testFirstPlaceWinSongAtTheLineOnce() {
@@ -39,6 +40,72 @@ final class RaceFinishMusicTests: XCTestCase {
         XCTAssertEqual(r.atSongPhase.first?.finished, true, "he had crossed the line")
         XCTAssertEqual(r.atSongPhase.first?.settled, false, "it started before the settlement")
         XCTAssertTrue(r.f.finishJingleFired)
+    }
+
+    /// Owner 12-09: the finish effect and the win song must not sound together. The song's start (delay after the line, where the effect starts) is not before the
+    /// effect's end: the longest bundled race_finish take, plus the gap.
+    func testFirstPlaceWinSongWaitsForTheFinishEffect() throws {
+        let r = run(strong: 0, playerWaddle: 0.9)
+        XCTAssertEqual(r.delays, [RaceWinAudio.jingleDelay], "the win song is asked with the delay")
+        var longest = 0.0
+        for n in 1...2 {
+            let u = try XCTUnwrap(Bundle.main.url(forResource: "race_finish_\(n)", withExtension: "m4a"))
+            let f = try AVAudioFile(forReading: u)
+            longest = max(longest, Double(f.length) / f.processingFormat.sampleRate)
+        }
+        XCTAssertGreaterThanOrEqual(RaceWinAudio.finishEffectLength, longest, "the assumed effect length covers every take (\(longest) s)")
+        XCTAssertGreaterThanOrEqual(r.delays[0], longest + 0.15 - 0.001, "music start >= effect end + the gap")
+        XCTAssertLessThan(r.delays[0], 2.6, "still a prompt song")
+    }
+
+    /// 2nd / 3rd place and the results songs keep their start (no delay).
+    func testOtherPlacesStartAtOnce() {
+        for strong in [1, 2] { XCTAssertEqual(run(strong: strong, playerWaddle: 0.5).delays, [0]) }
+    }
+
+    /// Going home / a forfeit / an abort drops a song still waiting.
+    func testLeavingCancelsAWaitingSong() {
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.recentRivals = nil; f.autoRate = 6
+        f.wallet = DropsWallet(persists: false); f.onSwap = { _ in }; f.jingle = { _, _ in }
+        var cancels = 0; f.jingleCancel = { cancels += 1 }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 3, seed: 5, course: .puddle)
+        for _ in 0..<(60 * 200) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
+        let before = cancels
+        f.goHome()
+        XCTAssertGreaterThan(cancels, before, "goHome cancels the waiting song")
+        let g = RaceFlow(); var c2 = 0; g.jingleCancel = { c2 += 1 }
+        g.abort()          // (not started: nothing to cancel)
+        XCTAssertEqual(c2, 0)
+    }
+
+    /// The hub: a delayed song is pending, can be cancelled, and never starts after a cancel.
+    @MainActor func testHubDelayedSongCancel() {
+        let hub = AudioHub.shared
+        hub.playJingle(.win, after: 5); XCTAssertTrue(hub.jinglePending)
+        hub.cancelPendingJingle(); XCTAssertFalse(hub.jinglePending)
+    }
+
+    /// The real hub's schedule, wall clock: a first-place finish asks for the finish effect, then the win song; the song's request comes after the effect has ended
+    /// (the hub is muted under XCTest, so the requests are seen by their drop reason; the timing is the real `DispatchQueue` one).
+    func testRealHubFinishEffectThenSongTimeline() throws {
+        var log: [(String, Double)] = []
+        let t0 = CACurrentMediaTime()
+        AudioHub.dropTap = { what, _ in if what == "play:race_finish" || what.hasPrefix("jingle:") { log.append((what, CACurrentMediaTime() - t0)) } }
+        defer { AudioHub.dropTap = nil; AudioHub.shared.cancelPendingJingle() }
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.recentRivals = nil; f.autoRate = 6          // (cue and jingle: the real AudioHub)
+        f.wallet = DropsWallet(persists: false); f.onSwap = { _ in }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 3, seed: 5, course: .puddle)
+        for _ in 0..<(60 * 200) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
+        XCTAssertTrue(f.hasResults)
+        let tEffect = try XCTUnwrap(log.first { $0.0 == "play:race_finish" }?.1)
+        XCTAssertFalse(log.contains { $0.0.hasPrefix("jingle:") }, "the song does not start together with the effect")
+        let e = expectation(description: "song"); DispatchQueue.main.asyncAfter(deadline: .now() + RaceWinAudio.jingleDelay + 0.6) { e.fulfill() }
+        wait(for: [e], timeout: 5)
+        let tSong = try XCTUnwrap(log.first { $0.0.hasPrefix("jingle:") }?.1)
+        print("RACEWIN-TIMELINE", log.map { String(format: "%@ @ %.3f s", $0.0, $0.1 - tEffect) }.joined(separator: " | "))
+        XCTAssertGreaterThanOrEqual(tSong - tEffect, 2.02 + 0.15 - 0.01, "the song starts after the longest finish effect plus the gap")
+        XCTAssertLessThan(tSong - tEffect, 2.17 + 0.5)
+        XCTAssertEqual(log.filter { $0.0.hasPrefix("jingle:") }.count, 1, "one song")
     }
 
     func testSecondAndThirdPlaceChillSongAtTheLineOnce() {
@@ -53,7 +120,7 @@ final class RaceFinishMusicTests: XCTestCase {
 
     func testIdlePlayerKeepsTodaysResultsJingle() {
         let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.recentRivals = nil
-        var songs: [Jingle] = []; f.jingle = { songs.append($0) }
+        var songs: [Jingle] = []; f.jingle = { j, _ in songs.append(j) }
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         for _ in 0..<(60 * 300) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }); if f.hasResults { break } }
         XCTAssertTrue(f.hasResults)
@@ -73,7 +140,7 @@ final class RaceFinishMusicTests: XCTestCase {
     // MARK: the tip card
 
     func testTipCardHoldsTheCountdownUntilGotIt() {
-        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.jingle = { _ in }; f.recentRivals = nil
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.jingle = { _, _ in }; f.recentRivals = nil
         f.control = .pull
         var seen = 0
         f.tutorialNeeded = { true }; f.tutorialSeen = { seen += 1 }
@@ -94,7 +161,7 @@ final class RaceFinishMusicTests: XCTestCase {
     }
 
     func testNoTipCardWhenSeenOrTapsControl() {
-        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _ in }; f.recentRivals = nil
+        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _, _ in }; f.recentRivals = nil
         f.tutorialNeeded = { false }; f.control = .pull
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         XCTAssertFalse(f.tutorialPending)

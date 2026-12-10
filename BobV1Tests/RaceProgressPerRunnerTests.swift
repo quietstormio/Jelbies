@@ -56,7 +56,7 @@ final class RaceProgressPerRunnerTests: XCTestCase {
     /// The race from the lobby: the lobby binds the runner it shows; a course he has not opened falls back to his highest open one, and his own win announces his next course.
     func testTheRaceRunsOnTheRunnersHighestOpenCourseAndHisWinOpensTheNext() {
         struct Slow: RivalSource { func rivals(count: Int, player: RacerStats, playerTint: SIMD3<Float>, seed: UInt64) -> [Rival] { (0..<count).map { Rival(name: "R\($0)", tint: .one, stats: RacerStats(waddle: 0.15, focus: 1)) } } }
-        let f = RaceFlow(); f.rivalSource = Slow(); f.cue = { _ in }; f.jingle = { _ in }; f.autoRate = 6; f.wallet = DropsWallet(persists: false)
+        let f = RaceFlow(); f.rivalSource = Slow(); f.cue = { _ in }; f.jingle = { _, _ in }; f.autoRate = 6; f.wallet = DropsWallet(persists: false)
         win(f.trophies, 1, CourseTier.allCases)
         f.progress.bind(runner: 1, trophies: f.trophies)
         f.courseTier = .tsunami          // the champion's pick

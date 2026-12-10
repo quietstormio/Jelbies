@@ -305,7 +305,7 @@ final class BondHookTests: XCTestCase {
     private func raceResult(auto: Float?, slot: Int) -> GameCare {
         let c = GameCare(jellyCount: 3, persistent: false, defaults: UserDefaults(suiteName: "BondHookTests.race.\(UUID().uuidString)")!); Self.keep.append(c)
         let f = c.race
-        f.rivalSource = SlowRivals(); f.cue = { _ in }; f.jingle = { _ in }; f.autoRate = auto; f.onSwap = { _ in }
+        f.rivalSource = SlowRivals(); f.cue = { _ in }; f.jingle = { _, _ in }; f.autoRate = auto; f.onSwap = { _ in }
         let prof = c.jelly(slot)!
         f.stats = prof.stats; f.playerCharacter = prof.character
         f.begin(playerID: slot, name: prof.name, player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(prof.character), rivalCount: 2, seed: 5, course: .puddle)
