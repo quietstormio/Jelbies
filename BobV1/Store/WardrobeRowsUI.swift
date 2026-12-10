@@ -92,6 +92,8 @@ struct SavedLooksRow: View {
     var headingColor: Color
     var idPrefix: String
     var onApplied: () -> Void = {}
+    /// A short phone (the Bag): the heading is a small caption over ONE row (Save look, Edit, then the look tiles), so the clothing below gets the height.
+    var compactRow = false
     @State private var editing = false
     @State private var renaming: SavedLook?
     @State private var nameText = ""
@@ -103,7 +105,20 @@ struct SavedLooksRow: View {
 
     var body: some View {
         let looks = book.looks
-        VStack(alignment: .leading, spacing: Space.rowTight) {
+        VStack(alignment: .leading, spacing: compactRow ? 2 : Space.rowTight) {
+            if compactRow {
+                Text("Saved looks").font(SK.font(15, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .center, spacing: Space.chipGap) {
+                        pill("Save look", on: false, id: "save") { save() }.disabled(!canSave).opacity(canSave ? 1 : 0.5)
+                        if !looks.isEmpty { pill(editing ? "Done" : "Edit", on: editing, id: "edit") { editing.toggle() } }
+                        ForEach(looks) { tile($0) }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                .scrollBounceBehavior(.basedOnSize).scrollEdgeFade()
+                .accessibilityIdentifier("\(idPrefix)looks-row")
+            } else {
             HStack(spacing: Space.chipGap) {
                 Text("Saved looks").font(SK.font(17, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.rowTight)
@@ -117,6 +132,7 @@ struct SavedLooksRow: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .accessibilityIdentifier("\(idPrefix)looks-row")
+            }
             }
             if let note {
                 Text(note).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 8)
