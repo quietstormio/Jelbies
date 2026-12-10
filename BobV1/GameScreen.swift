@@ -226,6 +226,7 @@ struct GameScreen: View {
                     if !focus.isActive, !cleaning, !racing {
                         HStack(spacing: 8) { SleepUntilMorningButton(care: model.care); Spacer() }
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudInfoH = $0; updateMessageTop() }
+                            .frame(height: landscapeHUD ? 0 : nil, alignment: .top)          // (a phone on its side: the "Sleep until morning" button hangs below the top bar at the LEFT, beside the care column, and takes no height from it: with it in the flow the column lost a row at night)
                     }
                     Spacer()
                     if focus.showsDock {
@@ -274,7 +275,7 @@ struct GameScreen: View {
             }
             .jHUDCap()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { HUDLayout.measuredInsets = UIEdgeInsets(top: g.safeAreaInsets.top, left: g.safeAreaInsets.leading, bottom: g.safeAreaInsets.bottom, right: g.safeAreaInsets.trailing); HUDLayout.measuredSize = CGSize(width: $0.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing, height: $0.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom) }
-            .environment(\.a11yAvailableHeight, max(120, g.size.height - 16 - hudTopH - hudInfoH - 24    // 16 = HUD vertical padding, 24 = VStack gaps; then the paw's lift
+            .environment(\.a11yAvailableHeight, max(120, g.size.height - 16 - hudTopH - (landscapeHUD ? 0 : hudInfoH) - 24    // (a phone on its side: the "Sleep until morning" button sits at the LEFT, beside the column, so it takes no height from it) 16 = HUD vertical padding, 24 = VStack gaps; then the paw's lift
                 - HUDLayout.lift(size: CGSize(width: g.size.width, height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom), safeBottom: g.safeAreaInsets.bottom, compact: landscapeHUD)))
             }.photoHidden()
             .opacity(model.care.nightSkipOn || model.care.arranging ? 0 : 1)          // "Sleep until morning": the HUD is away until the morning has been shown; arranging the room hides it too
@@ -1692,14 +1693,12 @@ struct CareMenu: View {
     var body: some View {
         // A phone on its side has no room for the picker row AND every other row: while Feed / Drink is unfolded only those two rows stay (Play, Bedtime come back when it folds).
         let all = HUDMenu.visibleItems(mode, care: care)
-        let items = tight && trickRow ? all.filter { $0 == .tricks }          // (a phone on its side: only the Tricks row and its chips fit)
-            : all          // (the Feed / Drink / Play options no longer live inside the column, so no row is ever sent away to make room for them)
+        let items = all          // (the Feed / Drink / Play options and the Tricks / Compete chips no longer live inside the column, so no row is ever sent away to make room for them)
         CareScroller(natural: $careNatural, reserved: tight ? 58 : 72 * padScale) {
             VStack(alignment: .trailing, spacing: rowGap) {
                 if open {
                     ForEach(Array(items.enumerated()), id: \.element.rawValue) { index, item in
                         row(item, count: items.count, index: index)
-                        unfolded(under: item)
                     }
                 }
             }
@@ -1739,20 +1738,48 @@ struct CareMenu: View {
     }
 
     private var pickerAlignment: Alignment { tight ? .topLeading : .topTrailing }
-    /// The Feed / Drink / Play options, drawn over the room next to the column (never inside it).
+    /// The Feed / Drink / Play options and the Tricks / Compete chips, drawn over the room next to the column (never inside it).
     @ViewBuilder private var pickerOverlay: some View {
-        if open, let k = picker {
+        if open, picker != nil || trickRow || competeRow {
             let size = pickerSize
-            pickerRow(kind: k)
+            stripContent
                 .fixedSize(horizontal: false, vertical: true)          // (the sideways scroll would otherwise take the column's whole height)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { pickerSize = $0 }
-                .background { pickerTip(k) }
                 .offset(x: tight ? -(size.width + 12) : 0, y: tight ? 0 : -(size.height + 8))          // upright: just above the top row; on its side: just left of the column
                 .opacity(size == .zero ? 0 : 1)          // (not drawn until measured, so it never shows in the wrong place)
                 .transition(.opacity.animation(.easeOut(duration: 0.14)))
         }
     }
+    @ViewBuilder private var stripContent: some View {
+        if let k = picker { pickerRow(kind: k).background { pickerTip(k) } }
+        else if trickRow { trickChips.background { TipAnchor("tricks") } }
+        else if competeRow { competeChips }
+    }
     @State private var pickerSize: CGSize = .zero
+    /// The width the unfolded Tricks / Compete chips want (they scroll sideways inside their own strip when the screen is narrower).
+    @State private var chipsWidth: CGFloat = 0
+    /// What the strip may take: the HUD row less the left rail and gaps, and on its side less the column the strip sits beside.
+    private var stripCap: CGFloat { max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale - (tight ? (careNatural?.width ?? 170) + 36 : 0)) }
+    /// A strip of chips: scrolls sideways inside its own bounds, a soft fade (22 pt) on a side that has more beyond it, and a clear gap before the column's label.
+    private func chipStrip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            content()
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
+        }
+        .frame(width: min(max(chipsWidth, 1), stripCap))
+        .onScrollGeometryChange(for: StripEdges.self) { g in
+            StripEdges(lead: g.contentOffset.x + g.contentInsets.leading > 1, trail: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 1)
+        } action: { _, e in stripEdges = e }
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [stripEdges.lead ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: 22)
+                Rectangle().fill(Color.black)
+                LinearGradient(colors: [.black, stripEdges.trail ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: 22)
+            }
+        }
+        .padding(.trailing, 8)
+    }
     private struct StripEdges: Equatable { var lead = false, trail = false }
     @State private var stripEdges = StripEdges()
     @ViewBuilder private func pickerTip(_ k: ConsumableKind) -> some View {
@@ -1902,39 +1929,29 @@ struct CareMenu: View {
         .toyMenuAutoClose(enabled: kind == .toy) { if picker == .toy { withAnimation(Self.spring) { picker = nil } } }          // (the toy menu: closes itself after 1.5 s with no touch on it)
     }
 
-    /// The unfolded picker / chip row under a row (Feed, Drink, Play, Tricks, Compete).
-    @ViewBuilder private func unfolded(under item: HUDItem) -> some View {
-        if competeRow, item == .compete { competeChips }
-        if trickRow, item == .tricks { trickChips.background { TipAnchor("tricks") } }
-    }
-
     /// Tricks unfolds into ONE row of chips that scrolls sideways: the tricks this Jelbie knows (tap = he does it now), then the locked ones
     /// (dimmed, with the price; tap opens the Shop's Tricks tab). A single reason line shows when he cannot perform right now.
     private var trickChips: some View {
         let id: Int = { if case .individual(let n) = mode { return n }; return care.targetJelly }()
         let chips = care.trickMenu(jelly: id)
         let blocker = care.trickBlocker(jelly: id)
-        let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale)
         return VStack(alignment: .trailing, spacing: 4) {
             if let blocker {
                 Text(blocker).jFont(12, .bold).foregroundStyle(Self.brown)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 16).fill(Self.cream))
+                    .padding(.trailing, 8)
                     .accessibilityIdentifier("hud-tricks-blocker")
             }
-            ScrollView(.horizontal, showsIndicators: false) {
+            chipStrip {
                 HStack(spacing: 10) {
                     ForEach(Array(chips.enumerated()), id: \.element.id) { i, c in
                         trickChip(c, jelly: id, blocked: blocker != nil, index: i)
                     }
                 }
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
             }
-            .frame(width: min(max(pickerWidth, 1), cap))
         }
-        .frame(maxWidth: cap, alignment: .trailing)
-        .padding(.trailing, 0)
+        .frame(maxWidth: stripCap, alignment: .trailing)
     }
 
     private func trickChip(_ c: GameCare.TrickChip, jelly id: Int, blocked: Bool, index i: Int) -> some View {
@@ -1988,7 +2005,7 @@ struct CareMenu: View {
         let opts: [(String, String, TownScreen, Bool, String)] = [("Jelly Race", Self.raceSymbol, .track, care.canRace(jelly: id), "hud-compete-track"),
                                                                     ("Jelly Show", "sparkles", .studio, care.canShow(jelly: id), "hud-compete-show"),
                                                                     ("Jelly Volleyball", UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", .volley, care.canVolley(jelly: id), "hud-compete-volley")]
-        return HStack(spacing: 10) {
+        return chipStrip { HStack(spacing: 10) {
             ForEach(Array(opts.enumerated()), id: \.offset) { i, o in
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap()
@@ -2009,8 +2026,7 @@ struct CareMenu: View {
                 .accessibilityIdentifier(o.4).accessibilityLabel(o.0)
                 .transition(chipTransition(i))
             }
-        }
-        .padding(.trailing, 8)
+        } }
     }
 
     private func tap(_ item: HUDItem) {
@@ -2034,7 +2050,7 @@ struct CareMenu: View {
 
     private func row(_ item: HUDItem, count: Int, index: Int) -> some View {
         let fromBottom = count - 1 - index          // 0 = nearest the main button
-        let optionsOpen = (picker == .food && item == .feed) || (picker == .drink && item == .drink) || (picker == .toy && item == .play)
+        let optionsOpen = (picker == .food && item == .feed) || (picker == .drink && item == .drink) || (picker == .toy && item == .play) || (trickRow && item == .tricks) || (competeRow && item == .compete)
         let on = HUDMenu.enabled(item, mode, care: care)
         let title = HUDMenu.title(item, mode, care: care)
         let reason = HUDMenu.disabledReason(item, mode, care: care)
