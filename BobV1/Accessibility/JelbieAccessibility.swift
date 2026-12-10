@@ -73,7 +73,7 @@ nonisolated enum JelbieA11yText {
         case JellyRoster.amethystID: return "purple with a polished shine and a few sparkles"
         case JellyRoster.bronzeID: return "polished bronze with warm highlights"
         case JellyRoster.roseGoldID: return "polished pink gold with bright highlights and a few sparkles"
-        case JellyRoster.titaniumID: return "polished dark gunmetal grey with a cool blue sheen and a few sparkles"
+        case JellyRoster.titaniumID: return "polished dark grey metal with a cool sheen and a few sparkles"
         default: break
         }
         switch JellyRoster.feature(character) {

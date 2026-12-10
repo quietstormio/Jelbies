@@ -44,7 +44,7 @@ nonisolated enum SkinAbout {
         25: ("Bright purple with a polished shine.", "Curious, creative and full of ideas."),
         26: ("Shiny bronze with warm highlights.", "Sturdy, friendly and glad to see you."),
         27: ("Shiny pink gold from top to toe.", "Sweet, gentle and glows when praised."),
-        28: ("Dark shiny gunmetal with a cool blue sheen.", "Steady, tough and never in a hurry."),
+        28: ("Shiny dark grey from top to toe.", "Steady, tough and never in a hurry."),
     ]
 
     /// Colour sentences of the colour variants of the four starters: look id -> variant title ("Soft", "Deep", the rare jewel tone, an old exclusive) -> sentence.
