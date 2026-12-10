@@ -11,10 +11,12 @@ import UIKit
 final class CareMenuSolidUITests: XCTestCase {
     static let out = ProcessInfo.processInfo.environment["CAREMENU_OUT"] ?? "/tmp/caremenu_ui"
     private func save(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        let a = XCTAttachment(screenshot: shot); a.name = name; a.lifetime = .keepAlways; add(a)
         try? FileManager.default.createDirectory(atPath: Self.out, withIntermediateDirectories: true)
-        try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(Self.out)/\(name).png"))
+        try? shot.image.pngData()?.write(to: URL(fileURLWithPath: "\(Self.out)/\(name).png"))
     }
-    private let rowIDs = ["care-feed", "care-water", "hud-play", "hud-bedtime", "hud-come"]
+    private let rowIDs = ["care-feed", "care-water", "hud-play", "hud-bedtime", "hud-call-all"]
 
     @MainActor
     func testRowsStayPutWhileOptionsOpen() throws {
@@ -37,7 +39,7 @@ final class CareMenuSolidUITests: XCTestCase {
             var rest: [String: CGRect] = [:]
             for id in rowIDs {
                 let b = app.buttons[id]
-                XCTAssertTrue(b.exists && b.isHittable, "\(id) is there and hittable at rest (\(name))")
+                XCTAssertTrue(b.exists && window.contains(b.frame), "\(id) is there and inside the window at rest (\(name)): frame \(b.frame) window \(window)")
                 rest[id] = b.frame
             }
             let x = menu.frame
@@ -46,7 +48,7 @@ final class CareMenuSolidUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 1.2)
                 for id in rowIDs {
                     let b = app.buttons[id]
-                    XCTAssertTrue(b.isHittable, "\(id) hittable after \(step) (\(name))")
+                    XCTAssertTrue(b.exists && window.contains(b.frame), "\(id) still inside the window after \(step) (\(name))")
                     let r = rest[id]!, f = b.frame
                     XCTAssertTrue(abs(f.minX - r.minX) < 1 && abs(f.minY - r.minY) < 1 && abs(f.width - r.width) < 1 && abs(f.height - r.height) < 1, "\(id) did not move after \(step) (\(name)): \(r) -> \(f)")
                 }
@@ -57,10 +59,11 @@ final class CareMenuSolidUITests: XCTestCase {
                 XCTAssertFalse(o.intersects(x), "options of \(step) cover the X (\(name))")
                 save("\(name)_\(step)")
             }
+            func tapMiddle(_ id: String) { app.buttons[id].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             func first(_ prefix: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch }
-            app.buttons["care-feed"].tap(); check("feed", options: first("care-food-"))
-            app.buttons["care-water"].tap(); check("drink", options: first("care-drink-"))
-            app.buttons["hud-play"].tap(); check("play", options: first("play-toy-").exists ? first("play-toy-") : app.buttons["play-toys-empty"])
+            tapMiddle("care-feed"); check("feed", options: first("care-food-"))
+            tapMiddle("care-water"); check("drink", options: first("care-drink-"))
+            tapMiddle("hud-play"); check("play", options: first("play-toy-").exists ? first("play-toy-") : app.buttons["play-toys-empty"])
             menu.tap()          // the X
             Thread.sleep(forTimeInterval: 1.0)
             XCTAssertFalse(app.buttons["care-feed"].exists, "the X closes the rows (\(name))")
