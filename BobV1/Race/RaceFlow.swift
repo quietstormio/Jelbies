@@ -71,6 +71,8 @@ final class RaceFlow {
     @ObservationIgnored private(set) var finishJingleFired = false
     /// The first-time race tip card is up and holds the countdown until the player closes it (Got it). Only a pull race the player has not seen the card of (TipBook "race").
     private(set) var tutorialPending = false
+    /// This race showed the first-time card (set at the race start, stays true after Got it, cleared by the next start): the countdown hint would repeat the card, so it stays away.
+    private(set) var tutorialThisRace = false
     /// Whether this race shows the card (tests set it; the app: not a unit-test host, the "race" tip not seen).
     @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") }
     @ObservationIgnored var tutorialSeen: () -> Void = { TipBook.shared.markSeen("race") }
@@ -225,6 +227,7 @@ final class RaceFlow {
         }
         if control == .pull, autoRate != nil { sim?.autoHopPlayer = true }          // (capture aid: with -RaceAuto the model plays the pull player)
         tutorialPending = control == .pull && tutorialNeeded()
+        tutorialThisRace = tutorialPending
         if control == .pull { refreshUI() }          // (so the pull chrome, not the foot buttons, is up from the first frame of the fade-in)
         started += 1
     }

@@ -249,6 +249,21 @@ final class RacePullChromeTests: XCTestCase {
         XCTAssertEqual(f.ui.streak, 0, "a trip breaks the streak")
     }
 
+    func testCountdownHintLeavesWhenTheTipCardIsThisRace() {
+        var ui = RaceUI(); ui.phase = .countdown; ui.pull = true
+        XCTAssertNil(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 0, tutorialThisRace: true))
+        XCTAssertNil(RacePullTopText.hint(ui, assist: .oneButton, autoJump: false, barHints: 0, tutorialThisRace: true))
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 0, tutorialThisRace: false), "Pull down anywhere. Let go in the green!")
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .oneButton, autoJump: false, barHints: 0, tutorialThisRace: false), "Press Hop to hop along!")
+        ui.phase = .running; ui.stalled = true
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 0, tutorialThisRace: true), "Pull down and let go!")
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .oneButton, autoJump: false, barHints: 0, tutorialThisRace: true), "Press Hop!")
+        ui.stalled = false; ui.hurdleAhead = true
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 1, tutorialThisRace: true), "Green clears the bar!")
+        ui.stalled = false; ui.hurdleAhead = false; ui.stumbling = true; ui.tripped = true; ui.playerName = ""
+        XCTAssertEqual(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 0, tutorialThisRace: true), "Whoops! A trip!")
+    }
+
     func testHintsNeverTeachTapsAndFollowTheAssist() {
         var ui = RaceUI(); ui.phase = .countdown; ui.pull = true
         XCTAssertEqual(RacePullTopText.hint(ui, assist: .off, autoJump: false, barHints: 0), "Pull down anywhere. Let go in the green!")

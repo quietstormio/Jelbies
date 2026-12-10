@@ -407,13 +407,13 @@ private struct RacePullThumbDemo: View {
 
 /// What the one slot under the title pill says (pure, so it can be tested).
 enum RacePullTopText {
-    /// The hint for the state, nil for none. `barHints`: the bar hints shown so far this race (the first three bars only).
-    static func hint(_ ui: RaceUI, assist: RaceAssist, autoJump: Bool, barHints: Int) -> String? {
+    /// The hint for the state, nil for none. `barHints`: the bar hints shown so far this race (the first three bars only). `tutorialThisRace`: the first-time tip card is (or was) shown this race, so the countdown hint, which repeats it, is left out.
+    static func hint(_ ui: RaceUI, assist: RaceAssist, autoJump: Bool, barHints: Int, tutorialThisRace: Bool = false) -> String? {
         if ui.stumbling, ui.tripped { return ui.playerName.isEmpty ? "Whoops! A trip!" : "Whoops! \(ui.playerName) tripped" }
         let button = assist == .oneButton          // (the one-button assist: there is no pull, the Hop button is the control)
         if ui.stalled { return assist == .auto ? nil : button ? "Press Hop!" : "Pull down and let go!" }
         if ui.hurdleAhead, assist != .auto, !autoJump, barHints <= 3 { return button ? "Hop to clear the bar!" : "Green clears the bar!" }
-        if ui.phase == .countdown { return assist == .auto ? nil : button ? "Press Hop to hop along!" : "Pull down anywhere. Let go in the green!" }
+        if ui.phase == .countdown { if tutorialThisRace { return nil }; return assist == .auto ? nil : button ? "Press Hop to hop along!" : "Pull down anywhere. Let go in the green!" }
         return nil          // (no bend hint: the pull model has no reason to ease off in a bend for the player)
     }
 }
@@ -443,7 +443,7 @@ struct RacePullTopRow: View {
                 }
                 .id(p.id)
                 .accessibilityHidden(true)
-            } else if let h = RacePullTopText.hint(ui, assist: race.assist, autoJump: A11ySettings.shared.autoJump, barHints: barHints) {
+            } else if let h = RacePullTopText.hint(ui, assist: race.assist, autoJump: A11ySettings.shared.autoJump, barHints: barHints, tutorialThisRace: race.tutorialThisRace) {
                 Text(h)
                     .playFont(15, .semibold)
                     .foregroundStyle(CareMenu.brown)
