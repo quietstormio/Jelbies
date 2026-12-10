@@ -49,6 +49,14 @@ final class ProfileStableTests: XCTestCase {
         }
     }
 
+    func testSleepChipShowsNoClockTime() {
+        for hour in stride(from: 0.0, to: 24.0, by: 0.25) {
+            let night = SleepHours.isNight(hour: hour)
+            XCTAssertEqual(ProfileWords.sleep(asleep: true, hour: hour).value, night ? "Asleep" : "Napping", "asleep @\(hour)")
+            XCTAssertEqual(ProfileWords.sleep(asleep: false, hour: hour).value, night ? "Sleepy" : "Awake", "awake @\(hour)")
+        }
+    }
+
     func testEveryChipValueTakesTheSameHeight() {
         var chips: [ProfileWords.Chip] = []
         for hour in stride(from: 0.0, to: 24.0, by: 0.5) { chips.append(ProfileWords.sleep(asleep: true, hour: hour)); chips.append(ProfileWords.sleep(asleep: false, hour: hour)) }

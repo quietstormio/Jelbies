@@ -41,31 +41,12 @@ enum ProfileWords {
         }
     }
 
-    /// Sleep from the shared sleeping hours (`SleepHours`, the lock screen card's rule) on the game clock hour.
+    /// Sleep from the shared sleeping hours (`SleepHours`, the lock screen card's rule) on the game clock hour. No clock time is ever shown.
     static func sleep(asleep: Bool, hour: Double) -> Chip {
         let night = SleepHours.isNight(hour: hour)
-        if asleep {
-            if night { return Chip(title: "Sleep", value: "Asleep \u{00B7} up around \(clock(wakeHour(after: hour), round: 30))", icon: "moon.zzz.fill", tone: .good) }
-            return Chip(title: "Sleep", value: "Napping", icon: "moon.zzz.fill", tone: .good)
-        }
+        if asleep { return Chip(title: "Sleep", value: night ? "Asleep" : "Napping", icon: "moon.zzz.fill", tone: .good) }
         if night { return Chip(title: "Sleep", value: "Sleepy", icon: "moon.fill", tone: .soon) }
-        if DayMath.wrap(hour) >= 17 { return Chip(title: "Sleep", value: "Bedtime around \(clock(bedHour(after: hour), round: 10))", icon: "moon.stars.fill", tone: .good) }
         return Chip(title: "Sleep", value: "Awake", icon: "sun.max.fill", tone: .good)
-    }
-
-    /// The hour the night they are in (or the next one) ends, in whole minutes after `hour` (may pass 24).
-    static func wakeHour(after hour: Double) -> Double {
-        var t = hour, n = 0
-        while !SleepHours.isNight(hour: DayMath.wrap(t)), n < 36 * 60 { t += 1.0 / 60; n += 1 }
-        n = 0
-        while SleepHours.isNight(hour: DayMath.wrap(t)), n < 36 * 60 { t += 1.0 / 60; n += 1 }
-        return t
-    }
-    /// The hour the next night begins.
-    static func bedHour(after hour: Double) -> Double {
-        var t = hour, n = 0
-        while !SleepHours.isNight(hour: DayMath.wrap(t)), n < 36 * 60 { t += 1.0 / 60; n += 1 }
-        return t
     }
     /// The Profile's short status line (Siri and the widget keep `JellyStatus.sentence`): no needs / one need = the full sentence; two or more = "Berry needs you: hungry and thirsty."
     /// (at most two reasons, the most urgent first; the Right now chips show the rest).
@@ -84,13 +65,6 @@ enum ProfileWords {
             }
         }
         return "\(s.name) needs you: \(worst.joined(separator: " and "))."
-    }
-    /// "7 AM", "8:20 PM": rounded to `round` minutes.
-    static func clock(_ h: Double, round step: Int) -> String {
-        let total = Int((DayMath.wrap(h) * 60 / Double(step)).rounded()) * step
-        let m = total % 60, hh = (total / 60) % 24
-        let h12 = hh % 12 == 0 ? 12 : hh % 12
-        return m == 0 ? "\(h12) \(hh < 12 ? "AM" : "PM")" : "\(h12):\(String(format: "%02d", m)) \(hh < 12 ? "AM" : "PM")"
     }
 }
 
