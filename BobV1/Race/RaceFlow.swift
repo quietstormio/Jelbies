@@ -379,7 +379,7 @@ final class RaceFlow {
         if place == 1, !s.playerLeadsAtFinish { place = 2 }
         guard let j = Self.finishJingle(place: place) else { return }
         finishJingleFired = true
-        jingle(j, place == 1 ? RaceWinAudio.jingleDelay : 0)          // (first place: the finish effect plays alone, the win song follows it; 2nd / 3rd as before)
+        jingle(j, RaceWinAudio.jingleDelay)          // (1st, 2nd, 3rd: the finish effect plays alone, the song follows it)
     }
 
     /// The placings are in: Drops and Upgrade points by place, once.

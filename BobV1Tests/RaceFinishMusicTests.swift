@@ -58,9 +58,13 @@ final class RaceFinishMusicTests: XCTestCase {
         XCTAssertLessThan(r.delays[0], 2.6, "still a prompt song")
     }
 
-    /// 2nd / 3rd place and the results songs keep their start (no delay).
-    func testOtherPlacesStartAtOnce() {
-        for strong in [1, 2] { XCTAssertEqual(run(strong: strong, playerWaddle: 0.5).delays, [0]) }
+    /// 2nd / 3rd place: the chill song waits for the finish effect too (same delay as the win song).
+    func testPodiumChillSongWaitsForTheFinishEffect() {
+        for strong in [1, 2] {
+            let r = run(strong: strong, playerWaddle: 0.5)
+            XCTAssertEqual(r.songs, [.winChill]); XCTAssertEqual(r.delays, [RaceWinAudio.jingleDelay], "place \(strong + 1)")
+            XCTAssertGreaterThanOrEqual(r.delays[0], 2.019 + 0.15 - 0.001)
+        }
     }
 
     /// Going home / a forfeit / an abort drops a song still waiting.
