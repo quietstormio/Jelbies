@@ -30,6 +30,7 @@ struct WardrobeFilterBar: View {
             .padding(.horizontal, 2)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollEdgeFade()
         .frame(minHeight: Space.tapMin)
         .accessibilityIdentifier("\(idPrefix)chips")
     }

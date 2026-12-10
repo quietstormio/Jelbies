@@ -627,7 +627,7 @@ struct BagSheet: View {
                     }.buttonStyle(.plain).accessibilityLabel("Close bag").accessibilityIdentifier("bag-close")
                 }
                 .background { if fromHUD, tab == .wear { TipAnchor("dress", delay: 0.4) } }
-                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: [who], emptyLabel: "Empty slot", portraitCap: vsc == .compact ? 84 : 140, sideBySide: vsc == .compact, showNote: false, pick: { who = $0 })
+                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: [who], emptyLabel: "Empty slot", portraitCap: vsc == .compact ? 84 : HUDLayout.isShortPhone ? 104 : 140, sideBySide: vsc == .compact, showNote: false, pick: { who = $0 })
                 if HUDLayout.isPad, typeSize < .xxxLarge {          // iPad (larger type falls back to the scrolling row below so labels never truncate): all six tabs share the card's width (no clipped "Ro" at the edge); the label shrinks a touch if it must
                     HStack(spacing: 6) {
                         ForEach(tabs) { t in
@@ -645,7 +645,7 @@ struct BagSheet: View {
                                 .padding(.horizontal, 12).frame(minHeight: 44).background(Capsule().fill(t == tab ? SK.honey : Color.white.opacity(0.8)))
                         }.buttonStyle(.plain).accessibilityIdentifier("bag-tab-\(t.rawValue.lowercased())").id(t)
                     }
-                }.onAppear { proxy.scrollTo(tab, anchor: .center) } } }
+                }.onAppear { proxy.scrollTo(tab, anchor: .center) } }.scrollEdgeFade() }
                 }
                 let list = entries(tab)
                 if tab == .wear { wearTab }

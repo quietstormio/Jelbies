@@ -561,7 +561,7 @@ struct GameScreen: View {
         }
         .sheet(isPresented: Binding(get: { bagOpen && !HUDLayout.isPad }, set: { bagOpen = $0 })) {
             BagSheet(care: model.care, who: bagWho ?? model.care.targetJelly, tab: bagTab) { bagOpen = false }
-                .presentationDetents(vsc == .compact ? [.large] : [.large, .medium])
+                .presentationDetents(vsc == .compact || HUDLayout.isShortPhone ? [.large] : [.large, .medium])          // a short phone (SE) has no half height: it showed one sliced row
                 .padSheetSizing()
                 .presentationDragIndicator(.visible)
                 .presentationBackground(SK.cream)
