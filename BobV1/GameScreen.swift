@@ -1799,7 +1799,7 @@ struct CareMenu: View {
     /// The Feed / Drink picker: ONE row of picture cards that scrolls sideways when it is wider than the screen.
     private func pickerRow(kind: ConsumableKind) -> some View {
         let entries = pickEntries(kind)
-        let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale - (tight ? (careNatural?.width ?? 170) + 12 : 0))          // what the HUD row leaves beside the left rail (margins 16 x 2, rail 62, gaps, the menu's own padding); on its side the options sit left of the column, so its width comes off too
+        let cap = max(160, (windowWidth > 0 ? windowWidth : 390) - 150 * padScale - (tight ? (careNatural?.width ?? 170) + 36 : 0))          // what the HUD row leaves beside the left rail (margins 16 x 2, rail 62, gaps, the menu's own padding); on its side the options sit left of the column, so its width comes off too
         let noFood = kind == .food && entries.isEmpty          // an empty bag: say where food comes from
         let pad = HUDLayout.isPad
         let toyRow = kind == .toy          // (toy-fix-r1 G1: the Play strip too has cards of one fixed width on a phone, so the menu column is made as wide as the strip up front: the measured width lagged and the column clipped the strip's first cards)
@@ -2008,6 +2008,7 @@ struct CareMenu: View {
 
     private func row(_ item: HUDItem, count: Int, index: Int) -> some View {
         let fromBottom = count - 1 - index          // 0 = nearest the main button
+        let optionsOpen = (picker == .food && item == .feed) || (picker == .drink && item == .drink) || (picker == .toy && item == .play)
         let on = HUDMenu.enabled(item, mode, care: care)
         let title = HUDMenu.title(item, mode, care: care)
         let reason = HUDMenu.disabledReason(item, mode, care: care)
@@ -2027,6 +2028,7 @@ struct CareMenu: View {
                     .frame(width: iconSize, height: iconSize)
                     .background(Circle().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.22), radius: 7, y: 3))
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                    .overlay { if optionsOpen { Circle().strokeBorder(FocusStyle.pink, lineWidth: 3) } }          // the row whose options are open keeps a pink ring, so the strip above reads as belonging to it
             }
             .opacity(on ? 1 : 0.45)
         }
