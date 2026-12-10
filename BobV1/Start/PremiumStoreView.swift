@@ -124,6 +124,7 @@ struct PremiumStoreView: View {
     @State private var chipsW: CGFloat = 0
     @State private var frontScroll = ScrollPosition()
     @State private var rowW: CGFloat = 0
+    @State private var bundleSheet = false          // the Spring's bundle sheet, opened from the bundle card (the same view the Spring's chip opens)
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
     private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
@@ -161,6 +162,11 @@ struct PremiumStoreView: View {
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
+        .sheet(isPresented: $bundleSheet) {
+            SpringBundleSheet(store: store, home: home.count, camp: JellyCamp.load(home: home).count, buy: { Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } } }, close: { bundleSheet = false })
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }
+        .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .onAppear {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)
@@ -712,23 +718,28 @@ struct PremiumStoreView: View {
         let v = 24 + max(max(inset.top, 0), max(inset.bottom, 0))
         return HStack(alignment: .top, spacing: 24) {
             VStack(spacing: 12) {
-                Color.clear.frame(maxWidth: .infinity, minHeight: 72, maxHeight: 240)
+                Color.clear.frame(maxWidth: .infinity, minHeight: 72, maxHeight: 240).layoutPriority(-1)          // takes all the height the words and the button leave (cap 240)
                     .overlay { GeometryReader { g in
-                        stage(width: g.size.width, height: g.size.height, u: max(0.05, min(g.size.height / 412, g.size.width / 390)), interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
-                            .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
-                            .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
-                            .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
-                            .accessibilityIdentifier("premium-stage")
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
+                        Group {
+                            if g.size.height >= 160 { padStage(p, width: g.size.width, height: g.size.height, fadeTop: 4, fadeBottom: 24) }          // (the iPad stage: the figure scaled up to fill the box)
+                            else {          // (a short box, the smallest phones: the plain drawing, the cap never touches the top)
+                                stage(width: g.size.width, height: g.size.height, u: max(0.05, min(g.size.height / 412, g.size.width / 390)), interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                                    .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                                    .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
+                                    .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
+                                    .accessibilityIdentifier("premium-stage")
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
+                            }
+                        }
                     } }
                 VStack(spacing: 4) {
                     Text(p.title).font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
                     Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     priceLine(p, onDark: true).padding(.top, 4)
                 }
-                .frame(maxWidth: .infinity).padding(.horizontal, 8)
+                .frame(maxWidth: .infinity).padding(.horizontal, 8).fixedSize(horizontal: false, vertical: true)
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-                    Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+                    Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56).background(Capsule().fill(Lux.goldGradient))
                 }
                 .buttonStyle(.plain).padding(.horizontal, 8).accessibilityIdentifier("premium-featured-open")
             }
@@ -818,7 +829,7 @@ struct PremiumStoreView: View {
     private func padFront(_ f: FrontPad) -> some View {
         let p = Packs.featured
         let tailH: CGFloat = 16 + 56 + 12 + 44          // (even pack count only) the Yours row + Restore under the grid
-        let n = max(Packs.all.count - 1, 0), rows = max(1, (n + 1) / 2), odd = n % 2 == 1
+        let n = Packs.all.count, rows = max(1, (n + 1) / 2), odd = n % 2 == 1          // (the cards: the other packs and the bundle card in front of them)
         let paneH = f.H - f.bodyTop - f.bottom
         return ZStack(alignment: .topLeading) {
             if f.sideways {
@@ -871,12 +882,12 @@ struct PremiumStoreView: View {
     }
 
     /// The stage on the iPad front: the 390 x 412 drawing is scaled up (never past what the stage can hold: the figure's cap 12 points under the top, the glow inside the width) and lowered as far as the floor glow still fits inside the frame (no hard cut). The figure then fills about 85% of the stage instead of 65%.
-    private func padStage(_ p: Pack, width: CGFloat, height: CGFloat) -> some View {
+    private func padStage(_ p: Pack, width: CGFloat, height: CGFloat, fadeTop: CGFloat = 24, fadeBottom: CGFloat = 48) -> some View {
         let u0 = height / 412
         let k = max(1, min(1.29, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
         let ue = u0 * k
         return stage(width: width, height: height, u: ue, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)", lift: max(0, 18 * ue - 4))
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: min(0.2, 24 / max(height, 1))), .init(color: .black, location: max(0.7, 1 - 48 / max(height, 1))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))          // (the stage's top 24 and bottom 48 points fade out: no hard edge of the box, no flat cut of the floor glow)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: min(0.2, fadeTop / max(height, 1))), .init(color: .black, location: max(0.7, 1 - fadeBottom / max(height, 1))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))          // (the stage's top 24 and bottom 48 points fade out: no hard edge of the box, no flat cut of the floor glow)
             .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
             .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
             .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
@@ -924,6 +935,7 @@ struct PremiumStoreView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("More packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
+                    padBundleCard(f, rowH: rowH, cardW: cardW)
                     ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH, cardW: cardW) }
                     if lastCell {
                         VStack(alignment: .leading, spacing: 0) {          // one card the size of the cell: Yours on top, the opened list between (it scrolls inside), Restore at the bottom
@@ -1002,6 +1014,7 @@ struct PremiumStoreView: View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
                 Text("More packs").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                bundleCard
                 ForEach(Packs.all.dropFirst()) { packCard($0) }
             }
         }
@@ -1067,6 +1080,70 @@ struct PremiumStoreView: View {
             .padding(16).frame(maxWidth: .infinity, minHeight: 76).background(glass)
         }
         .buttonStyle(.plain).accessibilityIdentifier("premium-card-\(p.slug)")
+    }
+
+    // MARK: the Jelmiko bundle card (first in the list; opens the Spring's bundle sheet)
+
+    private var bundleOwned: Bool { store.ownsAll }
+    private var bundleSpeciesShown: [Int] { Array(SpringProducts.bundleSpecies.prefix(3)) }
+    private func bundleDot(_ species: Int, size: CGFloat) -> some View {
+        Circle().fill(SpeciesInfo.of(species).look.dot).frame(width: size, height: size).overlay(Circle().strokeBorder(Color.white, lineWidth: max(2, size / 12))).accessibilityHidden(true)
+    }
+    private var bundleA11y: String {
+        let state = bundleOwned ? "yours" : (store.moneyAvailable ? (store.bundlePrice.map { "\($0). Costs real money" } ?? "not available right now") : "not available right now")
+        return "All 8 specials, 8 Jelmiko, \(state)"
+    }
+    /// Right-hand state of the bundle card: the same words the pack cards use ("Yours", the price over "Costs real money", "Not available right now").
+    @ViewBuilder private func bundleState(ts: CGFloat = 1, stacked: Bool) -> some View {
+        if bundleOwned {
+            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font(15 * ts, .heavy)).foregroundStyle(Lux.gold)
+        } else if store.moneyAvailable, let price = store.bundlePrice {
+            if stacked {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(price).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.cream)
+                    Text("Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Text(price).font(Lux.font(15 * ts, .black)).foregroundStyle(Lux.cream)
+                    Text("\u{00B7} Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                }
+            }
+        } else {
+            Text("Not available right now").font(Lux.font((stacked ? 14 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
+        }
+    }
+
+    private var bundleCard: some View {
+        Button { AudioHub.shared.uiTap(); bundleSheet = true } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("All 8 specials").font(Lux.font(18, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("8 Jelmiko").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                    HStack(spacing: 8) { ForEach(bundleSpeciesShown, id: \.self) { bundleDot($0, size: 36) } }
+                }
+                Spacer(minLength: 8)
+                bundleState(stacked: true).frame(maxWidth: 150, alignment: .trailing).layoutPriority(-1)
+            }
+            .padding(16).frame(maxWidth: .infinity, minHeight: 76).background(glass)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(bundleA11y).accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-card-bundle")
+    }
+
+    private func padBundleCard(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat) -> some View {
+        let (d, n) = padDiscs(f, rowH: rowH, cardW: cardW, items: 3)
+        return Button { AudioHub.shared.uiTap(); bundleSheet = true } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("All 8 specials").font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
+                Text("8 Jelmiko").font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
+                Spacer(minLength: 8)
+                HStack(spacing: 12) { ForEach(Array(bundleSpeciesShown.prefix(n)), id: \.self) { bundleDot($0, size: d) } }
+                Spacer(minLength: 8)
+                bundleState(ts: f.ts, stacked: false).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(16).frame(maxWidth: .infinity, minHeight: rowH, maxHeight: rowH, alignment: .topLeading).background(glass)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(bundleA11y).accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-card-bundle")
     }
 
     /// The card's price, stacked at the right so "Costs real money" never wraps beside it.
