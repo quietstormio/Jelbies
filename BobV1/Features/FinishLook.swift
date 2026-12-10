@@ -19,8 +19,8 @@ nonisolated enum FinishLook {
         JellyRoster.emeraldID: Look(flesh: SIMD3(0.122, 0.710, 0.478), mode: 105, metal: false),
         JellyRoster.sapphireID: Look(flesh: SIMD3(0.141, 0.286, 0.784), mode: 106, metal: false),
         JellyRoster.amethystID: Look(flesh: SIMD3(0.604, 0.271, 0.839), mode: 107, metal: false),
-        JellyRoster.roseGoldID: Look(flesh: SIMD3(0.940, 0.670, 0.620), mode: 108, metal: true),
-        JellyRoster.titaniumID: Look(flesh: SIMD3(0.330, 0.372, 0.440), mode: 109, metal: true),
+        JellyRoster.roseGoldID: Look(flesh: SIMD3(0.910, 0.600, 0.520), mode: 108, metal: true),
+        JellyRoster.titaniumID: Look(flesh: SIMD3(0.420, 0.440, 0.475), mode: 109, metal: true),
     ]
     static var ids: [Int] { [JellyRoster.goldID, JellyRoster.silverID, JellyRoster.bronzeID, JellyRoster.rubyID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.roseGoldID, JellyRoster.titaniumID] }
     static func palette(_ id: Int) -> Palette? {

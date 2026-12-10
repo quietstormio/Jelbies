@@ -348,10 +348,10 @@ struct SpeciesLook {
                                    card: Color(hex: 0xFAF6FC), rowHi: Color(hex: 0xEBD9FA), padTop: Color(hex: 0xF2ECF7), glow: Color(hex: 0x6A2FA0))
         case JellyRoster.bronzeID: return SpeciesLook(top: Color(hex: 0xF0C79A), bottom: Color(hex: 0xC27A3A), dot: Color(hex: 0xB86F2F), tabFill: Color(hex: 0xF8E2CB), tabLine: Color(hex: 0xDDAE80),
                                    card: Color(hex: 0xFCF6EF), rowHi: Color(hex: 0xF8E2CB), padTop: Color(hex: 0xF4EBE2), glow: Color(hex: 0x8A4F1E))
-        case JellyRoster.roseGoldID: return SpeciesLook(top: Color(hex: 0xF7CFC4), bottom: Color(hex: 0xE39A8E), dot: Color(hex: 0xD98578), tabFill: Color(hex: 0xFBE3DC), tabLine: Color(hex: 0xEDB0A4),
-                                   card: Color(hex: 0xFDF6F3), rowHi: Color(hex: 0xFBE3DC), padTop: Color(hex: 0xF6ECE8), glow: Color(hex: 0xB0625A))
-        case JellyRoster.titaniumID: return SpeciesLook(top: Color(hex: 0xB9C3D2), bottom: Color(hex: 0x6F7E94), dot: Color(hex: 0x5E6C82), tabFill: Color(hex: 0xDDE3EC), tabLine: Color(hex: 0x9AA6B8),
-                                   card: Color(hex: 0xF5F7FA), rowHi: Color(hex: 0xDDE3EC), padTop: Color(hex: 0xE9EDF2), glow: Color(hex: 0x3F4C63))
+        case JellyRoster.roseGoldID: return SpeciesLook(top: Color(hex: 0xF8DDD0), bottom: Color(hex: 0xE2AE98), dot: Color(hex: 0xB76E79), tabFill: Color(hex: 0xFCEBE2), tabLine: Color(hex: 0xE3B3A2),
+                                   card: Color(hex: 0xFDF6F3), rowHi: Color(hex: 0xFCEBE2), padTop: Color(hex: 0xF6ECE8), glow: Color(hex: 0xB0625A))
+        case JellyRoster.titaniumID: return SpeciesLook(top: Color(hex: 0xCDD1D7), bottom: Color(hex: 0x8A9099), dot: Color(hex: 0x5A6068), tabFill: Color(hex: 0xE6E8EC), tabLine: Color(hex: 0xA4A9B1),
+                                   card: Color(hex: 0xF5F7FA), rowHi: Color(hex: 0xE6E8EC), padTop: Color(hex: 0xE9EDF2), glow: Color(hex: 0x3F4C63))
         case JellyRoster.tigerID: return SpeciesLook(top: Color(hex: 0xFFD3A8), bottom: Color(hex: 0xF9A25E), dot: Color(hex: 0xE97A12), tabFill: Color(hex: 0xFFE4C8), tabLine: Color(hex: 0xF2B07A),
                                    card: Color(hex: 0xFFF6EC), rowHi: Color(hex: 0xFFE4C8), padTop: Color(hex: 0xF8EDE3), glow: Color(hex: 0xC4561F))          // (TigerLook: bright orange; the dot is a deeper, fuller orange than Sunset's salmon)
         case JellyRoster.berryID: return SpeciesLook(top: Color(hex: 0xFFC2CF), bottom: Color(hex: 0xF27C98), dot: Color(hex: 0xE5567A), tabFill: Color(hex: 0xFFE0E8), tabLine: Color(hex: 0xF29BB0),
