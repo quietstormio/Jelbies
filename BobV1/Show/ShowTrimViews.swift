@@ -46,7 +46,7 @@ struct TurnChip: View {
     var height: CGFloat = 46
     var font: CGFloat = 17
     var body: some View {
-        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 8)
+        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 6)          // (0.5: "Turn 1 · Tumble's go" shrinks to fit a 105 pt chip on the smallest phone instead of ending in "…")
             .frame(maxWidth: .infinity, minHeight: height * scale)
             .background(Capsule().fill(now ? ShowUI.gold : SK.cream.opacity(0.95)))
             .overlay(Capsule().strokeBorder(now ? ShowUI.goldDeep : .clear, lineWidth: 3))

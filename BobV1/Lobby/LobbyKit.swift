@@ -72,14 +72,14 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     header.padding(.top, 10).padding(.bottom, 8)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 0) {
-                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                             VStack(spacing: 0) { whyLine; bar }.padding(.top, 6).modifier(BarBand())
                         }
-                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                     }
                     .padding(.bottom, 2)
                 }
-                .padding(.horizontal, landscapeInset)
+                .padding(.horizontal, max(landscapeInset, Space.gutter))          // (a phone on its side: never flush against the screen edge; the safe area is already outside this)
             } else if PadLayout.isPad {
                 VStack(spacing: 0) {
                     header.padding(.top, 8).padding(.horizontal, 16)
@@ -299,6 +299,7 @@ struct LobbyCarousel<Content: View>: View {
                     .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: true)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)
             .padding(.horizontal, bleed ? -16 : 0)
             .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }
         }
@@ -600,6 +601,10 @@ struct LobbySheet<Content: View>: View {
     /// iPad only: the widest the centred card gets (default 680).
     var padMaxWidth: CGFloat = 680
     func padWidth(_ w: CGFloat) -> Self { var c = self; c.padMaxWidth = w; return c }
+    /// A phone: a bar that stays under the scrolling body (the sheet's main button), so it is never below the fold. Not used on iPad (the card is as tall as its content).
+    var footer: AnyView?
+    func pinnedFooter<V: View>(_ v: V?, height: CGFloat) -> Self { var c = self; c.footer = v.map { AnyView($0) }; c.footerHeight = height; return c }
+    var footerHeight: CGFloat = 0
     init(title: String, full: Bool = false, close: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.title = title; self.full = full; self.close = close; self.content = content() }
 
     var body: some View {
@@ -626,8 +631,10 @@ struct LobbySheet<Content: View>: View {
                     .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { close() } })
                     ScrollView { content.padding(.bottom, full || pad ? 0 : 94).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollEdgeFadeVertical()
                         .onPreferenceChange(SheetContentHeight.self) { contentH = $0 }
-                        .modifier(SheetScrollHeight(full: full && !pad, height: contentH, cap: (pad ? padCap : g.size.height - 2) - 118))
+                        .modifier(SheetScrollHeight(full: full && !pad, height: contentH, cap: (pad ? padCap : g.size.height - 2) - 118 - (pad || footer == nil ? 0 : footerHeight + 8)))
+                    if let footer, !pad { footer.padding(.top, 8) }
                 }
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
                 .frame(maxWidth: pad ? padMaxWidth : .infinity)
@@ -716,4 +723,10 @@ private struct SheetScrollHeight: ViewModifier {
     func body(content: Content) -> some View {
         if full { content.frame(maxHeight: .infinity) } else { content.frame(height: min(max(height, 1), cap)) }
     }
+}
+
+/// `scrollEdgeFade()` only when `on`.
+struct FadeIf: ViewModifier {
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View { if on { content.scrollEdgeFade() } else { content } }
 }
