@@ -111,17 +111,20 @@ final class SpringStore {
 
     // MARK: derived
 
-    func owns(_ species: Int) -> Bool { owned.contains(species) }
-    var ownsAll: Bool { Set(SpringProducts.species).isSubset(of: owned) }
-    var ownedCount: Int { owned.intersection(SpringProducts.species).count }
+    func owns(_ species: Int) -> Bool { owned.contains(species) || previewOwned.contains(species) }
+    var ownsAll: Bool { Set(SpringProducts.bundleSpecies).isSubset(of: owned.union(previewOwned)) }
+    var ownedCount: Int { owned.union(previewOwned).intersection(SpringProducts.bundleSpecies).count }
     /// The shop price text, always the App Store's own (`Product.displayPrice`); nil = no such product (the Spring then shows coins only).
-    func price(for species: Int) -> String? { SpringProducts.productID(for: species).flatMap { products[$0]?.displayPrice } }
-    var bundlePrice: String? { products[SpringProducts.bundleID]?.displayPrice }
+    func price(for species: Int) -> String? {
+        if let p = SpringProducts.productID(for: species).flatMap({ products[$0]?.displayPrice }) { return p }
+        return previewOn && SpringProducts.slugs[species] != nil ? Self.previewTierPrice(species) : nil          // REMOVE BEFORE APP STORE (layout preview)
+    }
+    var bundlePrice: String? { products[SpringProducts.bundleID]?.displayPrice ?? (previewOn ? "$9.99" : nil) }
     func isPending(_ species: Int) -> Bool { SpringProducts.productID(for: species).map { pendingIDs.contains($0) } ?? false }
     var isBundlePending: Bool { pendingIDs.contains(SpringProducts.bundleID) }
     func isBusy(_ id: String?) -> Bool { id.map { busyIDs.contains($0) } ?? false }
     /// Nothing is for sale (products did not load): the Spring looks exactly as it did before money.
-    var moneyAvailable: Bool { availability == .available }
+    var moneyAvailable: Bool { availability == .available || previewOn }
 
 
     // MARK: premium packs
@@ -156,6 +159,7 @@ final class SpringStore {
     }
 
     private func purchase(_ id: String) async -> Outcome {
+        if previewOn, products[id] == nil, packProducts[id] == nil, let req = previewItem(for: id) { return await previewPurchase(id, req) }          // REMOVE BEFORE APP STORE
         guard let product = products[id] ?? packProducts[id] else { return .unavailable }
         guard !busyIDs.contains(id), !pendingIDs.contains(id) else { return .pending }
         busyIDs.insert(id); defer { busyIDs.remove(id) }
@@ -190,4 +194,36 @@ final class SpringStore {
         await refreshEntitlements()
         return ok
     }
+
+    // MARK: REMOVE BEFORE APP STORE: layout preview (only with the phone test unlock AND no products loaded)
+    // The owner walks the whole buying flow on a phone where the App Store has no products: the price shows as the tier's text, a tap runs the real game-side steps
+    // (parent gate, busy state), a stand-in card takes the place of Apple's payment sheet, and "Pretend it's paid" owns the item for this run only (memory; never the cache or StoreKit).
+    struct PreviewRequest: Equatable { let name: String; let price: String }
+    /// True only while the test unlock is on and the App Store gave us nothing. With products loaded, or the unlock off, none of the preview exists.
+    var previewOn: Bool { TestAllSpecies.enabled && products.isEmpty }
+    private(set) var previewOwned: Set<Int> = []
+    /// The stand-in card on screen (nil = none).
+    var previewRequest: PreviewRequest?
+    @ObservationIgnored private var previewContinuation: CheckedContinuation<Bool, Never>?
+    static func previewTierPrice(_ species: Int) -> String {
+        switch AdoptionPrice.tierCoins(for: species) { case 4000: return "$2.99"; case 3000: return "$1.99"; default: return "$0.99" }
+    }
+    private func previewItem(for id: String) -> PreviewRequest? {
+        if id == SpringProducts.bundleID { return PreviewRequest(name: "All 8 specials", price: "$9.99") }
+        guard let sp = SpringProducts.species(forProductID: id) else { return nil }
+        return PreviewRequest(name: SpeciesInfo.of(sp).name, price: Self.previewTierPrice(sp))
+    }
+    private func previewPurchase(_ id: String, _ req: PreviewRequest) async -> Outcome {
+        guard !busyIDs.contains(id) else { return .pending }
+        busyIDs.insert(id); defer { busyIDs.remove(id) }
+        notice = nil
+        previewRequest = req
+        let paid = await withCheckedContinuation { previewContinuation = $0 }
+        previewRequest = nil
+        guard paid else { return .cancelled }
+        if id == SpringProducts.bundleID { previewOwned.formUnion(SpringProducts.bundleSpecies) }
+        else if let sp = SpringProducts.species(forProductID: id) { previewOwned.insert(sp) }
+        return .success
+    }
+    func answerPreview(paid: Bool) { previewContinuation?.resume(returning: paid); previewContinuation = nil }
 }

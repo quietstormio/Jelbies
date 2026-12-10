@@ -95,7 +95,7 @@ final class PackStoreTests: XCTestCase {
     func testPackProductsLoadWithStoreKitPrices() async {
         let store = freshStore(); await store.loadProducts()
         XCTAssertTrue(store.packsLoaded); XCTAssertEqual(store.packProducts.count, Packs.all.count)
-        XCTAssertEqual(store.products.count, 9, "the nine specials stay apart from the packs")
+        XCTAssertEqual(store.products.count, SpringProducts.allIDs.count, "the specials stay apart from the packs")
         for p in Packs.all { XCTAssertEqual(store.price(for: p), store.packProducts[p.productID]?.displayPrice); XCTAssertNotNil(store.price(for: p)) }
         XCTAssertEqual(store.price(for: capital)?.contains("2.99"), true)
     }

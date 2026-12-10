@@ -513,6 +513,10 @@ enum AdoptionPrice {
                                             JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
     static func special(for species: Int) -> Int {
         if TestAllSpecies.enabled { return 0 }          // REMOVE BEFORE APP STORE (phone test unlock)
+        return tierCoins(for: species)
+    }
+    /// The coin tier of a special (2,000 / 3,000 / 4,000), ignoring the test unlock: the cash tier ($0.99 / $1.99 / $2.99) follows it.
+    static func tierCoins(for species: Int) -> Int {
         if rareSpecialSpecies.contains(species) || laterTopSpecies.contains(species) { return rareSpecial }
         return midSpecialSpecies.contains(species) || laterMidSpecies.contains(species) ? midSpecial : special
     }
