@@ -1,0 +1,68 @@
+//
+//  HUDPanelFitUITests.swift
+//  HUD panels (Sound, Siri & Lock Screen, roster) never drag the HUD with them or cover the pink heart: the top pills and the heart keep the very
+//  same frames with a panel open as closed, each panel stays inside the screen, and the heart stays tappable. Run upright and sideways.
+//
+
+import XCTest
+
+final class HUDPanelFitUITests: XCTestCase {
+    private func launch(_ orient: UIDeviceOrientation) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-Mute", "1", "-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-SkipIntro", "1", "-Jelbies.started.v1", "YES", "-BlobNoWander", "1"]
+        app.launch()
+        XCUIDevice.shared.orientation = orient
+        sleep(6)
+        return app
+    }
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    private let hudIds = ["settings-button", "sound-button", "roster-button", "care-menu"]
+
+    private func check(_ orient: UIDeviceOrientation) {
+        let app = launch(orient)
+        let screen = app.windows.firstMatch.frame
+        for id in hudIds { XCTAssertTrue(el(app, id).waitForExistence(timeout: 10), id) }
+        let before = hudIds.map { el(app, $0).frame }
+
+        el(app, "sound-button").tap(); sleep(1)
+        let sound = el(app, "sound-panel")
+        XCTAssertTrue(sound.waitForExistence(timeout: 5))
+        XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(sound.frame), "sound panel \(sound.frame) inside \(screen)")
+        XCTAssertEqual(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the sound panel open")
+        XCTAssertFalse(sound.frame.intersects(el(app, "care-menu").frame.insetBy(dx: 8, dy: 8)), "sound panel covers the heart")
+        let extras = app.buttons["Siri and Lock Screen"].firstMatch
+        if !extras.waitForExistence(timeout: 3) { XCTFail(app.debugDescription); return }
+        var tries = 0
+        while !extras.isHittable && tries < 4 {          // drag from the title text (a slider under the finger would take the drag)
+            let t = app.staticTexts["Sound"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            t.press(forDuration: 0.1, thenDragTo: t.withOffset(CGVector(dx: 0, dy: -200))); tries += 1; sleep(1)
+        }
+        XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(extras.frame), "the Siri row scrolls into view inside the panel")
+        extras.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
+        let panel = el(app, "extras-panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(panel.frame), "extras panel \(panel.frame) inside \(screen)")
+        XCTAssertEqual(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the Siri panel open")
+        XCTAssertFalse(panel.frame.intersects(el(app, "care-menu").frame.insetBy(dx: 8, dy: 8)), "Siri panel covers the heart")
+        app.terminate()
+    }
+
+    private func checkRoster(_ orient: UIDeviceOrientation) {
+        let app = launch(orient)
+        let screen = app.windows.firstMatch.frame
+        let before = hudIds.map { el(app, $0).frame }
+        el(app, "roster-button").tap(); sleep(1)
+        let panel = el(app, "roster-panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(panel.frame), "roster panel \(panel.frame) inside \(screen)")
+        let heart = el(app, "care-menu").frame
+        XCTAssertLessThanOrEqual(panel.frame.maxY, heart.minY + 0.5, "roster panel ends above the heart \(heart)")
+        XCTAssertEqual(el(app, "settings-button").frame, before[0]); XCTAssertEqual(el(app, "care-menu").frame, before[3])
+        app.terminate()
+    }
+
+    @MainActor func testSoundAndSiriPortrait() { check(.portrait) }
+    @MainActor func testSoundAndSiriLandscape() { check(.landscapeLeft) }
+    @MainActor func testRosterPortrait() { checkRoster(.portrait) }
+    @MainActor func testRosterLandscape() { checkRoster(.landscapeLeft) }
+}

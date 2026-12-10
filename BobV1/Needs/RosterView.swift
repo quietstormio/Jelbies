@@ -60,7 +60,8 @@ struct RosterPanel: View {
             let width = landscape ? min(g.size.width * 0.6, 460) : min(g.size.width - 32, 340)          // landscape: at most ~60% of the width, top-right
             let top: CGFloat = 52
             let chrome: CGFloat = 24 + 8 + 28          // padding, spacing, header
-            let avail = max(120, g.size.height - top - 16 - chrome)
+            let heartClear = 72 * HUDLayout.padScale(size: CGSize(width: g.size.width, height: g.size.height)) + 20          // the pink heart / X sits alone at the bottom right: the panel ends above it
+            let avail = max(120, g.size.height - top - heartClear - chrome)
             ZStack(alignment: .topTrailing) {
                 if open {
                     Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.22)
@@ -93,6 +94,7 @@ struct RosterPanel: View {
                         }
                         .frame(height: contentH > 0 ? min(contentH, avail) : avail)
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollEdgeFade()
                     }
                     .padding(12)
                     .frame(width: width)

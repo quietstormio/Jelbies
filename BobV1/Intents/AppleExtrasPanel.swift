@@ -15,6 +15,12 @@ struct AppleExtrasPanel: View {
     private var tint: Color { ThemeStore.shared.controlAccent }
 
     var body: some View {
+        HUDPanelFit { panel }
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(red: 0.97, green: 0.94, blue: 0.88)).shadow(color: .black.opacity(0.2), radius: 6, y: 3))
+            .accessibilityIdentifier("extras-panel")
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Siri & Lock Screen").jFont(17, .bold).foregroundStyle(ink)
@@ -33,7 +39,7 @@ struct AppleExtrasPanel: View {
             }
             .tint(tint).accessibilityIdentifier("extras-nap-toggle")
             Text("When the Jelmiko sleep (in the evening, or “goodnight”), a quiet card on the Lock Screen says when they are up.")
-                .jFont(12, .medium).foregroundStyle(ink.opacity(0.65))
+                .jFont(12, .medium).fixedSize(horizontal: false, vertical: true).foregroundStyle(ink.opacity(0.65))
 
             Divider().overlay(ink.opacity(0.15))
 
@@ -41,7 +47,7 @@ struct AppleExtrasPanel: View {
             SiriTipView(intent: CheckOnJelbiesIntent(), isVisible: $tipVisible)
                 .siriTipViewStyle(.automatic)
             Text("Feed, water, goodnight and race work too.")
-                .jFont(12, .medium).foregroundStyle(ink.opacity(0.65))
+                .jFont(12, .medium).fixedSize(horizontal: false, vertical: true).foregroundStyle(ink.opacity(0.65))
             HStack {
                 Spacer()
                 GatedButton(action: { ParentGateActions.openShortcuts() }) {
@@ -53,7 +59,5 @@ struct AppleExtrasPanel: View {
         }
         .padding(16)
         .frame(width: 300)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(red: 0.97, green: 0.94, blue: 0.88)).shadow(color: .black.opacity(0.2), radius: 6, y: 3))
-        .accessibilityIdentifier("extras-panel")
     }
 }
