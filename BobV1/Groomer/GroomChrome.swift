@@ -113,24 +113,41 @@ struct GroomChrome: View {
             } else {
                 // iPhone: the card hugs its content (a flexible maxHeight frame took the whole proposal and left a cream band above and below);
                 // same width cap and height cap as before, and it scrolls when the content is taller than the cap.
-                let cap: CGFloat = vsc == .compact ? 330 : 620
-                ScrollView(.vertical, showsIndicators: false) {
-                    pickerContent
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { padContentH = $0 }
+                GeometryReader { geo in
+                let cap: CGFloat = vsc == .compact ? max(200, geo.size.height - 24) : 620          // sideways: the card may use the screen's height
+                let btnH: CGFloat = 64          // "Not now" is pinned under the scrolling tiers, always whole and on screen
+                VStack(spacing: 0) {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        pickerContent(withCancel: false)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { padContentH = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollEdgeFadeVertical()          // a soft fade on the side with more
+                    .frame(height: padContentH > 0 ? min(padContentH, cap - btnH) : cap - btnH)
+                    cancelButton.padding(.bottom, 12).frame(height: btnH - 12 + 12, alignment: .top)
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 .frame(maxWidth: 460)
-                .frame(height: padContentH > 0 ? min(padContentH, cap) : cap)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
                 .padding(.horizontal, 16)
                 .opacity(padContentH > 0 ? 1 : 0)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("groom-picker")
+                .frame(width: geo.size.width, height: geo.size.height)
+                }
             }
         }
         .transition(.opacity)
     }
 
-    private var pickerContent: some View {
+    private var cancelButton: some View {
+        Button { AudioHub.shared.uiTap(); groom.cancelPicker() } label: {
+            Text("Not now").font(SK.font(16, .heavy)).foregroundStyle(SK.mutedStrong).padding(.horizontal, 22).frame(minHeight: 44)
+                .background(Capsule().fill(Color.white.opacity(0.8)))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("groom-cancel")
+    }
+
+    private var pickerContent: some View { pickerContent(withCancel: true) }
+    private func pickerContent(withCancel: Bool) -> some View {
                 VStack(spacing: 12) {
                     HStack {
                         Image(systemName: "bubbles.and.sparkles.fill").font(.system(size: 20, weight: .heavy)).foregroundStyle(SK.ink)
@@ -181,13 +198,9 @@ struct GroomChrome: View {
                     if let r = groom.refusal {
                         Text(r).font(SK.font(14, .heavy)).foregroundStyle(SK.pinkStrong).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("groom-refusal")
                     }
-                    Button { AudioHub.shared.uiTap(); groom.cancelPicker() } label: {
-                        Text("Not now").font(SK.font(16, .heavy)).foregroundStyle(SK.mutedStrong).padding(.horizontal, 22).frame(minHeight: 44)
-                            .background(Capsule().fill(Color.white.opacity(0.8)))
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("groom-cancel")
+                    if withCancel { cancelButton }
                 }
-                .padding(16)
+                .padding(withCancel ? EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16) : EdgeInsets(top: 16, leading: 16, bottom: 4, trailing: 16))
     }
 }
 

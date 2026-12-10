@@ -195,6 +195,24 @@ struct ParkChrome: View {
         .accessibilityIdentifier("park-friends")
     }
 
+    private func pickChip(_ j: JellyProfile, snug: Bool) -> some View {
+        let on = park.picked.contains(j.id)
+        return Button {
+            AudioHub.shared.uiTap()
+            if on { if park.picked.count > 1 { park.picked.removeAll { $0 == j.id } } }
+            else { park.picked.append(j.id); park.picked.sort() }
+        } label: {
+            HStack(spacing: snug ? 5 : 7) {
+                Circle().fill(jellyTint(j.id)).frame(width: snug ? 18 : 22, height: snug ? 18 : 22).overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5))
+                Text(j.name).font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .bold)).foregroundStyle(SK.ink)
+            }
+            .padding(.horizontal, snug ? 8 : 12).frame(minHeight: 44)
+            .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
+        }
+        .buttonStyle(.plain).accessibilityLabel(j.name).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("park-pick-\(j.id)")
+    }
+
     /// Who comes along: a chip per Jelbie (all on to start), then Go.
     private var picker: some View {
         ZStack {
@@ -206,25 +224,10 @@ struct ParkChrome: View {
                     Spacer(minLength: 0)
                 }
                 Text("Pick one to three. Visitors are there to meet.").font(SK.font(13, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    ForEach(care.jellies, id: \.id) { j in
-                        let on = park.picked.contains(j.id)
-                        Button {
-                            AudioHub.shared.uiTap()
-                            if on { if park.picked.count > 1 { park.picked.removeAll { $0 == j.id } } }
-                            else { park.picked.append(j.id); park.picked.sort() }
-                        } label: {
-                            HStack(spacing: 7) {
-                                Circle().fill(jellyTint(j.id)).frame(width: 22, height: 22).overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5))
-                                Text(j.name).font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
-                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .bold)).foregroundStyle(SK.ink)
-                            }
-                            .padding(.horizontal, 12).frame(minHeight: 44)
-                            .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
-                        }
-                        .buttonStyle(.plain).accessibilityLabel(j.name).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("park-pick-\(j.id)")
-                    }
-                    Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {          // the names are never cut: full chips, then snugger ones, then a wrapping grid
+                    HStack(spacing: 8) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: false) }; Spacer(minLength: 0) }
+                    HStack(spacing: 6) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: true) }; Spacer(minLength: 0) }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: true) } }
                 }
                 HStack(spacing: 10) {
                     Button { AudioHub.shared.uiTap(); park.cancelPicker() } label: {
