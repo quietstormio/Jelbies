@@ -1,6 +1,7 @@
 //
 //  GameCare+SkipNight.swift
 //  "Sleep until morning": a cosy ~4 s cut-scene that skips the rest of the night on the game clock (never forced; the player can play through the night).
+//    (timings below are the old ones; see NightSkipTuning: the sweep is now hidden under a full cover 5.6-7.6 and the cover fades out slowly 7.6-10.6, eased)
 //    0.0-1.4  the room dims, everybody is asked to bed (the usual goodnight / sleep code, with the new sleep fidgets)
 //    1.4-2.2  the view fades to a starry night with Zzz; anybody still up is put down while it is hidden
 //    2.2      the clock jumps to 7:00 on the next Day; the needs / dirt catch up gently (the time-away curve: never starve); a sleepover guest is told to leave
@@ -12,7 +13,10 @@ import Foundation
 
 enum NightSkipTuning {
     /// bedtime 0-1.5 (HUD fades out, room dims, everybody settles) | sleeping 1.5-4.8 (dim hold, lullaby fades in) | night to morning 4.8-7.6 (stars, jump at 5.6, 2 s time-lapse) | morning 7.6-9.1 (wake, HUD back)
-    static let dimEnd: Float = 1.5, sleepEnd: Float = 4.8, starsEnd: Float = 5.6, jumpAt: Float = 5.6, starsFade: Float = 6.2, wakeAt: Float = 7.6, total: Float = 9.1
+    /// The whole clock sweep (jump 5.6, `lapse` 2 s) runs under the FULL cover (5.6-7.6); only then does the cover fade slowly (7.6-10.6, eased) onto the morning room, so the windows and the room light arrive together.
+    static let dimEnd: Float = 1.5, sleepEnd: Float = 4.8, starsEnd: Float = 5.6, jumpAt: Float = 5.6, starsFade: Float = 7.6, wakeAt: Float = 7.6, total: Float = 10.6
+    /// A tap fast-forwards the cut-scene at this speed (every ease and the hidden sweep still run, just quicker).
+    static let tapSpeed: Float = 3
     static let lapse: Double = 2.0
     /// A tap is ignored for the first second; the lullaby fades in over `musicFade` as the Jelbies settle.
     static let tapAfter: Float = 1.0, musicFade: TimeInterval = 1.5
@@ -26,6 +30,8 @@ struct NightSkipState {
     var t: Float = 0
     var reduce = false
     var timeDone = false, woke = false
+    /// 1, or `tapSpeed` after a tap.
+    var speed: Float = 1
     /// 0...1 black-navy cover (dim -> full), and 0...1 how much of the starry art shows through it.
     var cover: Double = 0
     var stars: Double = 0
@@ -50,39 +56,45 @@ extension GameCare {
         CaptionCenter.shared.post("Lullaby, then morning birds")
     }
 
-    /// A tap during the cut-scene: finish everything now.
-    /// `force` (the app came back from the background) skips the first-second tap lock.
+    /// A tap during the cut-scene: run the rest of it quickly (the cover still eases in, the morning arrives under it, the cover eases out).
+    /// `force` (the app came back from the background) finishes everything now, with no sweep.
     func skipNightCutscene(force: Bool = false) {
         guard nightSkip.active, force || nightSkip.t >= NightSkipTuning.tapAfter else { return }
         AudioHub.shared.stopClip(Self.nightClip, fade: 0.4)
-        nightSkip.t = nightSkip.reduce ? NightSkipTuning.rmTotal : NightSkipTuning.total
-        tickNightSkip(dt: 0)
+        if force {
+            nightSkip.speed = 1000
+            nightSkip.t = nightSkip.reduce ? NightSkipTuning.rmTotal : NightSkipTuning.total
+            tickNightSkip(dt: 0)
+        } else { nightSkip.speed = NightSkipTuning.tapSpeed }
     }
 
     func tickNightSkip(dt: Float) {
         guard nightSkip.active else { return }
         var s = nightSkip
-        s.t += dt
+        s.t += dt * s.speed
         let T = NightSkipTuning.self
+        func ease(_ x: Float) -> Double { let u = Double(min(max(x, 0), 1)); return u * u * (3 - 2 * u) }
+        let fast = s.speed > 1          // a tap / return from the background: no visible sweep, whatever the cover shows
         if s.reduce {
-            let up = Double(min(s.t / T.rmIn, 1)), down = Double(1 - min(max((s.t - T.rmWake) / (T.rmTotal - T.rmWake), 0), 1))
+            let up = ease(s.t / T.rmIn), down = 1 - ease((s.t - T.rmWake) / (T.rmTotal - T.rmWake))
             s.cover = s.t < T.rmWake ? up : down; s.stars = 0
             if s.t >= T.rmIn, !s.timeDone { nightSkip = s; morningArrives(sweep: false); s = nightSkip }
             if s.t >= T.rmWake, !s.woke { nightSkip = s; wakeForMorning(); s = nightSkip }
             if s.t >= T.rmTotal { s.cover = 0; s.active = false }
         } else {
             let t = s.t
-            if t < T.dimEnd { s.cover = T.dimOpacity * Double(t / T.dimEnd); s.stars = 0 }
+            if t < T.dimEnd { s.cover = T.dimOpacity * ease(t / T.dimEnd); s.stars = 0 }
             else if t < T.sleepEnd { s.cover = T.dimOpacity; s.stars = 0 }
-            else if t < T.starsEnd { let f = Double((t - T.sleepEnd) / (T.starsEnd - T.sleepEnd)); s.cover = T.dimOpacity + (1 - T.dimOpacity) * f; s.stars = f }
+            else if t < T.starsEnd { let f = ease((t - T.sleepEnd) / (T.starsEnd - T.sleepEnd)); s.cover = T.dimOpacity + (1 - T.dimOpacity) * f; s.stars = f }
             else if t < T.starsFade { s.cover = 1; s.stars = 1 }
-            else { let f = Double(min((t - T.starsFade) / (T.total - T.starsFade), 1)); s.cover = 1 - f * f * (3 - 2 * f); s.stars = max(0, 1 - f * 1.4) }
+            else { let fl = (t - T.starsFade) / (T.total - T.starsFade); s.cover = 1 - ease(fl); s.stars = 1 - ease(fl / 0.45) }
             if t >= T.starsEnd - 0.2, !s.timeDone { nightSkip = s; putEveryoneDown() ; s = nightSkip }
-            if t >= T.jumpAt, !s.timeDone { nightSkip = s; morningArrives(sweep: true); s = nightSkip }
+            if t >= T.jumpAt, !s.timeDone { nightSkip = s; morningArrives(sweep: !fast); s = nightSkip }
             if t >= T.wakeAt, !s.woke { nightSkip = s; wakeForMorning(); s = nightSkip }
             if t >= T.total { s.cover = 0; s.stars = 0; s.active = false }
         }
         nightSkip = s
+        if fast, s.timeDone, DayClock.shared.isLapsing { DayClock.shared.endLapse() }          // (a tap while the hidden sweep runs: the hour is already 7:00, stop drawing the sweep)
     }
 
     /// Anybody still on their feet lies down at once, while the cover hides it.
@@ -110,6 +122,7 @@ extension GameCare {
         nightSkip.timeDone = true
         putEveryoneDown()
         DayClock.shared.skipToMorning(duration: NightSkipTuning.lapse, sweep: sweep)
+        if !sweep { DayClock.shared.endLapse() }
         for j in jellies {
             j.needs.applyInAppTime(seconds: GameClockTuning.skippedNightAway); j.needs.save()
             j.grime.applyAway(seconds: GameClockTuning.skippedNightAway); j.grime.save()
