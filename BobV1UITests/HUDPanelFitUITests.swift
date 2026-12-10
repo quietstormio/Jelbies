@@ -62,6 +62,24 @@ final class HUDPanelFitUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The care menu's strips and the panels must not fight over the HUD: the same frames with or without a Sound panel open / close first.
+    private func careFrames(viaSound: Bool, _ orient: UIDeviceOrientation) -> [CGRect] {
+        let app = launch(orient)
+        if viaSound {
+            el(app, "sound-button").tap(); sleep(1)
+            let close = app.buttons["Close sound settings"].firstMatch
+            if close.waitForExistence(timeout: 3) { close.tap() }; sleep(1)
+        }
+        el(app, "care-menu").tap(); sleep(1)
+        let tricks = el(app, "voice-tricks")
+        if tricks.exists, tricks.isHittable { tricks.tap(); sleep(1) }
+        let f = hudIds.map { el(app, $0).frame } + [el(app, "voice-tricks").frame]
+        app.terminate()
+        return f
+    }
+    @MainActor func testSoundThenCareMenuFramesUnchangedPortrait() { XCTAssertEqual(careFrames(viaSound: true, .portrait), careFrames(viaSound: false, .portrait)) }
+    @MainActor func testSoundThenCareMenuFramesUnchangedLandscape() { XCTAssertEqual(careFrames(viaSound: true, .landscapeLeft), careFrames(viaSound: false, .landscapeLeft)) }
+
     @MainActor func testSoundAndSiriPortrait() { check(.portrait) }
     @MainActor func testSoundAndSiriLandscape() { check(.landscapeLeft) }
     @MainActor func testRosterPortrait() { checkRoster(.portrait) }
