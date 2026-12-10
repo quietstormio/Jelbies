@@ -686,7 +686,7 @@ struct PremiumStoreView: View {
         let landscape = landscapeIn && !(PadLayout.isPad && size.width < 900)          // an iPad window under 900 points wide keeps the one column (the two phone panes are crushed there)
         let cw = landscape ? (size.width - max(inset.left, 0) - max(inset.right, 0)) * 0.44 : size.width - 32
         let pad = frontPad(size)
-        let page: AnyView = pad != nil ? AnyView(padFront(pad!)) : AnyView(phoneFront(p, cw: cw, landscape: landscape))
+        let page: AnyView = pad != nil ? AnyView(padFront(pad!)) : (landscape ? AnyView(phoneSideways(p, cw: cw, size: size)) : AnyView(phoneFront(p, cw: cw, landscape: false)))
         return page
         // The featured Jelmiko turns when dragged sideways. The gesture sits on the list itself and runs together with its scrolling (a gesture on the stage would take the touch from the
         // list), and it only counts a touch that began on the stage: the list keeps every vertical drag.
@@ -705,6 +705,44 @@ struct PremiumStoreView: View {
             }
             #endif
         }
+    }
+
+    /// Sideways (phone, or an iPad window too narrow for the iPad layout): the left pane is the featured pack as one block centred both ways (the stage shrinks first, the words and the button never), and does not scroll; the right pane scrolls the title and the other packs on its own.
+    private func phoneSideways(_ p: Pack, cw: CGFloat, size: CGSize) -> some View {
+        let v = 24 + max(max(inset.top, 0), max(inset.bottom, 0))
+        return HStack(alignment: .top, spacing: 24) {
+            VStack(spacing: 12) {
+                Color.clear.frame(maxWidth: .infinity, minHeight: 72, maxHeight: 240)
+                    .overlay { GeometryReader { g in
+                        stage(width: g.size.width, height: g.size.height, u: max(0.05, min(g.size.height / 412, g.size.width / 390)), interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                            .accessibilityElement().accessibilityLabel("\(JellyRoster.nameOf(wearer)) wearing the \(p.title)")
+                            .accessibilityHint("Swipe up or down to turn the Jelmiko. Double tap to reset the view.")
+                            .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
+                            .accessibilityIdentifier("premium-stage")
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
+                    } }
+                VStack(spacing: 4) {
+                    Text(p.title).font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
+                    Text(p.line).font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    priceLine(p, onDark: true).padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity).padding(.horizontal, 8)
+                Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
+                    Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+                }
+                .buttonStyle(.plain).padding(.horizontal, 8).accessibilityIdentifier("premium-featured-open")
+            }
+            .frame(width: cw, height: max(size.height - 2 * v, 100), alignment: .center)
+            .padding(.top, v)
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 24) { header; moreAndYours }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64).padding(.bottom, max(inset.bottom, 16) + 16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollPosition($frontScroll)
+        }
+        .padding(.leading, max(inset.left, 0) + 24)
     }
 
     /// The phone front page (and an iPad window too narrow for the iPad layout, or at accessibility text sizes): one column, as it always was.
