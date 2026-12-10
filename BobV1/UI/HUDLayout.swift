@@ -50,6 +50,9 @@ enum HUDLayout {
         vsc == .compact || (isPad && size.width > size.height)
     }
 
+    /// An iPhone SE-class screen (long side under 700 pt, 667 on the SE): sheets that would sit at half height there show one sliced row, so they open full height.
+    static var isShortPhone: Bool { !isPad && max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 700 }
+
     /// The HUD's measured size (the game screen's geometry, window not display), kept by GameScreen for the roam floor's rail cut-outs. Zero until measured.
     nonisolated(unsafe) static var measuredSize: CGSize = .zero { didSet { if oldValue != measuredSize { measuredRevision &+= 1 } } }
     /// The HUD's safe-area insets (leading / bottom / trailing, points) as GameScreen measures them; with `measuredSize` they place the phone's real button rectangles (`railRects(aspect:)`).

@@ -84,31 +84,11 @@ struct ShopScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if tab == .wear {
-                SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in ShopTab.wear.items.contains { $0.wear?.slot == s } }, idPrefix: "shop-slot-")
-                    .padding(.horizontal, 16).padding(.top, 8)
-            }
-            if tab == .wear {
-                let t = ShopShowTheme.today
-                HStack(spacing: 8) {
-                    Image(systemName: "star.fill").font(.system(size: 12 * sc, weight: .black)).foregroundStyle(ShowUI.goldDeep)
-                    Text(ShopShowTheme.banner(t)).font(SK.font(13 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ShowUI.tag(t.main).opacity(0.35)))
-                .padding(.horizontal, 16).padding(.top, 8)
-                .accessibilityElement(children: .combine).accessibilityIdentifier("shop-show-banner")
-            }
-            if tab == .food {          // what a power-up is and the favourite food rule, in one line (Store/FavouriteFood.swift)
-                Text(FavouriteFood.shopLine).font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.top, 8)
-                    .accessibilityIdentifier("shop-food-power-line")
-            }
+            if !wide { tabExtras }          // (sideways on a phone they scroll with the list instead: header + chips + banner left no room for a single item)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
+                        if wide { tabExtras }
                         if bannerShown {
                             PremiumBanner(sc: sc, onOpen: { premiumRequest = $0 }, onClose: closePremiumBanner)          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab, until closed
                                 .transition(.opacity)
@@ -158,39 +138,91 @@ struct ShopScreen: View {
         .onAppear { AudioHub.shared.play(.storeOpen); if let t = ShopTab.pending { ShopTab.pending = nil; tab = t } }
     }
 
-    private var header: some View {
-        VStack(spacing: 22) {          // (was 10: the pills row sat tight under the subtitle)
-            HStack(spacing: 10) {
-                Button { AudioHub.shared.uiTap(); back() } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .black)).foregroundStyle(SK.ink)
-                        .frame(width: 44, height: 44).background(Circle().fill(SK.cream))
-                }
-                .buttonStyle(.plain).accessibilityLabel("Back").accessibilityIdentifier("shop-back")
-                VStack(alignment: .leading, spacing: 4) {          // (was 0: the subtitle sat tight under the title)
-                    Text("Shop").font(SK.font(28, .black)).foregroundStyle(.white)
-                    Text("Spend your JellyCoins on goodies").font(SK.font(12, .bold)).foregroundStyle(.white.opacity(0.9))
-                }
-                Spacer()
-                DropsPill(wallet: care.bath.wallet)
+    /// The Wear tab's slot chips and Jelly Show line, the Food tab's power-up line.
+    @ViewBuilder private var tabExtras: some View {
+            if tab == .wear {
+                SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in ShopTab.wear.items.contains { $0.wear?.slot == s } }, idPrefix: "shop-slot-")
+                    .padding(.horizontal, 16).padding(.top, 8)
             }
-            .padding(.horizontal, 16).padding(.top, 8)
-            ScrollView(.horizontal, showsIndicators: false) {
+            if tab == .wear {
+                let t = ShopShowTheme.today
                 HStack(spacing: 8) {
-                    ForEach(ShopTab.shown) { t in
-                        Button {
-                            if t != tab { AudioHub.shared.play(.pageTurn); withAnimation(.easeInOut(duration: 0.15)) { tab = t } }
-                        } label: {
-                            Text(t.rawValue).font(SK.font(pad ? 20 : 15, .heavy)).foregroundStyle(SK.ink)
-                                .padding(.horizontal, pad ? 26 : 16).frame(minHeight: pad ? 56 : 44)
-                                .background(Capsule().fill(t == tab ? SK.honey : SK.cream.opacity(0.92)))
-                        }
-                        .buttonStyle(.plain).accessibilityIdentifier("shop-tab-\(t.rawValue.lowercased())")
-                        .accessibilityAddTraits(t == tab ? .isSelected : [])
-                    }
+                    Image(systemName: "star.fill").font(.system(size: 12 * sc, weight: .black)).foregroundStyle(ShowUI.goldDeep)
+                    Text(ShopShowTheme.banner(t)).font(SK.font(13 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ShowUI.tag(t.main).opacity(0.35)))
+                .padding(.horizontal, 16).padding(.top, 8)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("shop-show-banner")
             }
-            .padding(.bottom, 32)          // the wave's crests reach 14 pt above the header's bottom edge (WavyBottom): 18 pt of clear pink stays under the tabs (was 12)
+            if tab == .food {          // what a power-up is and the favourite food rule, in one line (Store/FavouriteFood.swift)
+                Text(FavouriteFood.shopLine).font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    .accessibilityIdentifier("shop-food-power-line")
+            }
+    }
+
+    private var backButton: some View {
+        Button { AudioHub.shared.uiTap(); back() } label: {
+            Image(systemName: "chevron.left").font(.system(size: 17, weight: .black)).foregroundStyle(SK.ink)
+                .frame(width: 44, height: 44).background(Circle().fill(SK.cream))
+        }
+        .buttonStyle(.plain).accessibilityLabel("Back").accessibilityIdentifier("shop-back")
+    }
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {          // (was 0: the subtitle sat tight under the title)
+            Text("Shop").font(SK.font(28, .black)).foregroundStyle(.white)
+            Text("Spend your JellyCoins on goodies").font(SK.font(12, .bold)).foregroundStyle(.white.opacity(0.9))
+        }
+    }
+    private var tabScroller: some View {
+        ScrollViewReader { proxy in
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(ShopTab.shown) { t in
+                    Button {
+                        if t != tab { AudioHub.shared.play(.pageTurn); withAnimation(.easeInOut(duration: 0.15)) { tab = t } }
+                    } label: {
+                        Text(t.rawValue).font(SK.font(pad ? 20 : 15, .heavy)).foregroundStyle(SK.ink)
+                            .padding(.horizontal, pad ? 26 : 16).frame(minHeight: pad ? 56 : 44)
+                            .background(Capsule().fill(t == tab ? SK.honey : SK.cream.opacity(0.92)))
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("shop-tab-\(t.rawValue.lowercased())")
+                    .accessibilityAddTraits(t == tab ? .isSelected : []).id(t)
+                }
+            }
+            .padding(.horizontal, wide ? 4 : 16)
+        }
+        .onAppear { if wide { proxy.scrollTo(tab, anchor: .center) } }
+        .onChange(of: tab) { _, t in if wide { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(t, anchor: .center) } } }
+        }
+    }
+
+    private var header: some View {
+        Group {
+            if wide {          // sideways on a phone: back, title, the tabs (they scroll, with a fade) and the Drops pill share ONE row, so the list gets the height (the stacked header left no room for a single item)
+                HStack(spacing: 10) {
+                    backButton
+                    titleBlock
+                    tabScroller.scrollEdgeFade().frame(maxWidth: .infinity)
+                    DropsPill(wallet: care.bath.wallet).fixedSize()
+                }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 22)
+            } else {
+                VStack(spacing: 22) {          // (was 10: the pills row sat tight under the subtitle)
+                    HStack(spacing: 10) {
+                        backButton
+                        titleBlock
+                        Spacer()
+                        DropsPill(wallet: care.bath.wallet)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    tabScroller.scrollEdgeFade()          // the tab row fades where more tabs wait (iPad upright cut "Rooms" at the edge)
+                        .padding(.bottom, 32)          // the wave's crests reach 14 pt above the header's bottom edge (WavyBottom): 18 pt of clear pink stays under the tabs (was 12)
+                }
+            }
         }
         .background(SK.pinkStrong.clipShape(WavyBottom()).ignoresSafeArea(edges: [.top, .horizontal]))
         .padding(.bottom, 4)

@@ -617,7 +617,7 @@ struct BagSheet: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: HUDLayout.isShortPhone ? 8 : 14) {
                 HStack {
                     Text("Bag").font(SK.font(30, .black)).foregroundStyle(SK.ink)
                     Spacer()
@@ -627,7 +627,7 @@ struct BagSheet: View {
                     }.buttonStyle(.plain).accessibilityLabel("Close bag").accessibilityIdentifier("bag-close")
                 }
                 .background { if fromHUD, tab == .wear { TipAnchor("dress", delay: 0.4) } }
-                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: [who], emptyLabel: "Empty slot", portraitCap: vsc == .compact ? 84 : 140, sideBySide: vsc == .compact, showNote: false, pick: { who = $0 })
+                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: [who], emptyLabel: "Empty slot", portraitCap: HUDLayout.isShortPhone ? 52 : vsc == .compact ? 84 : 140, sideBySide: vsc == .compact || HUDLayout.isShortPhone, showNote: false, pick: { who = $0 })
                 if HUDLayout.isPad, typeSize < .xxxLarge {          // iPad (larger type falls back to the scrolling row below so labels never truncate): all six tabs share the card's width (no clipped "Ro" at the edge); the label shrinks a touch if it must
                     HStack(spacing: 6) {
                         ForEach(tabs) { t in
@@ -645,7 +645,7 @@ struct BagSheet: View {
                                 .padding(.horizontal, 12).frame(minHeight: 44).background(Capsule().fill(t == tab ? SK.honey : Color.white.opacity(0.8)))
                         }.buttonStyle(.plain).accessibilityIdentifier("bag-tab-\(t.rawValue.lowercased())").id(t)
                     }
-                }.onAppear { proxy.scrollTo(tab, anchor: .center) } } }
+                }.onAppear { proxy.scrollTo(tab, anchor: .center) } }.scrollEdgeFade() }
                 }
                 let list = entries(tab)
                 if tab == .wear { wearTab }
@@ -764,7 +764,7 @@ struct BagSheet: View {
                     Text(note).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(SK.honey.opacity(0.9))).accessibilityIdentifier("bag-wear-note")
                 }
-                SavedLooksRow(care: care, who: who, headingColor: SK.ink, idPrefix: "bag-") { wearNote = nil }
+                SavedLooksRow(care: care, who: who, headingColor: SK.ink, idPrefix: "bag-", compactRow: HUDLayout.isShortPhone) { wearNote = nil }
                 WardrobeRows(sections: layout.rows, more: layout.more, moreOpen: $wearMoreOpen, headingColor: SK.ink, idPrefix: "bag-wear-") { look in
                     if let item = StoreCatalog.item(wearing: look) { wearTile(item) }
                 }
