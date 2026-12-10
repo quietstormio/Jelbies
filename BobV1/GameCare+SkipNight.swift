@@ -15,7 +15,10 @@ enum NightSkipTuning {
     /// bedtime 0-1.5 (HUD fades out, room dims, everybody settles) | sleeping 1.5-4.8 (dim hold, lullaby fades in) | night to morning 4.8-7.6 (stars, jump at 5.6, 2 s time-lapse) | morning 7.6-9.1 (wake, HUD back)
     /// The whole clock sweep (jump 5.6, `lapse` 2 s) runs under the FULL cover (5.6-7.6); only then does the cover fade slowly (7.6-10.6, eased) onto the morning room, so the windows and the room light arrive together.
     static let dimEnd: Float = 1.5, sleepEnd: Float = 4.8, starsEnd: Float = 5.6, jumpAt: Float = 5.6, starsFade: Float = 7.6, wakeAt: Float = 7.6, total: Float = 10.6
-    /// A tap fast-forwards the cut-scene at this speed (every ease and the hidden sweep still run, just quicker).
+    /// A tap: the cover eases to fully opaque (at the pace of the untapped scene's own darkening, 0.2 s at least), the clock lands behind it, then the SAME slow eased fade-out as the untapped ending runs (it is never shortened).
+    static let tapCoverPerUnit: Float = 1.8          // seconds to close the whole cover (0.55 -> 1 takes 0.8 s, as in the untapped scene); never under tapCoverMin
+    static let tapCoverMin: Float = 0.2
+    /// Reduce Motion only: a tap runs the rest of its (already short, eased) fade at this speed.
     static let tapSpeed: Float = 3
     static let lapse: Double = 2.0
     /// A tap is ignored for the first second; the lullaby fades in over `musicFade` as the Jelbies settle.
@@ -30,8 +33,11 @@ struct NightSkipState {
     var t: Float = 0
     var reduce = false
     var timeDone = false, woke = false
-    /// 1, or `tapSpeed` after a tap.
+    /// 1; `tapSpeed` after a Reduce Motion tap; huge on a return from the background.
     var speed: Float = 1
+    /// A tap in the full cut-scene: seconds since the tap, and the cover / stars it started from.
+    var tapped = false
+    var tapT: Float = 0, tapDur: Float = 0, tapCover0: Double = 0, tapStars0: Double = 0
     /// 0...1 black-navy cover (dim -> full), and 0...1 how much of the starry art shows through it.
     var cover: Double = 0
     var stars: Double = 0
@@ -61,7 +67,13 @@ extension GameCare {
     func skipNightCutscene(force: Bool = false) {
         guard nightSkip.active, force || nightSkip.t >= NightSkipTuning.tapAfter else { return }
         AudioHub.shared.stopClip(Self.nightClip, fade: 0.4)
+        if !force, !nightSkip.reduce {
+            guard !nightSkip.tapped, nightSkip.t < NightSkipTuning.starsFade else { return }          // (a second tap, or a tap during the fade-out: nothing)
+            nightSkip.tapped = true; nightSkip.tapT = 0; nightSkip.tapDur = max(NightSkipTuning.tapCoverMin, NightSkipTuning.tapCoverPerUnit * Float(1 - nightSkip.cover)); nightSkip.tapCover0 = nightSkip.cover; nightSkip.tapStars0 = nightSkip.stars
+            return
+        }
         if force {
+            nightSkip.tapped = false
             nightSkip.speed = 1000
             nightSkip.t = nightSkip.reduce ? NightSkipTuning.rmTotal : NightSkipTuning.total
             tickNightSkip(dt: 0)
@@ -74,7 +86,22 @@ extension GameCare {
         s.t += dt * s.speed
         let T = NightSkipTuning.self
         func ease(_ x: Float) -> Double { let u = Double(min(max(x, 0), 1)); return u * u * (3 - 2 * u) }
-        let fast = s.speed > 1          // a tap / return from the background: no visible sweep, whatever the cover shows
+        let fast = s.speed > 1          // a return from the background (or a Reduce Motion tap): no visible sweep, whatever the cover shows
+        if s.tapped, !s.reduce {
+            // a tap: cover (and stars) ease to full, the morning lands behind it, then the normal fade-out runs from its start
+            s.tapT += dt
+            let f = ease(s.tapT / s.tapDur)
+            s.cover = s.tapCover0 + (1 - s.tapCover0) * f; s.stars = s.tapStars0 + (1 - s.tapStars0) * f
+            if s.tapT >= s.tapDur {
+                nightSkip = s
+                if !nightSkip.timeDone { morningArrives(sweep: false) }
+                DayClock.shared.endLapse()
+                s = nightSkip
+                s.tapped = false; s.t = T.starsFade; s.cover = 1; s.stars = 1
+            }
+            nightSkip = s
+            return
+        }
         if s.reduce {
             let up = ease(s.t / T.rmIn), down = 1 - ease((s.t - T.rmWake) / (T.rmTotal - T.rmWake))
             s.cover = s.t < T.rmWake ? up : down; s.stars = 0
