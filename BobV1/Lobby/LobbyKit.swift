@@ -31,6 +31,41 @@ extension View {
     }
 }
 
+// MARK: - Scroll edge fade
+
+/// Which ends of a scroll view still have content beyond them.
+struct ScrollMore: Equatable { var lead = false, trail = false }
+
+/// A soft fade on an edge of a scroll view that has more content beyond it (the care menu strip's model: no fade on an edge with nothing more that way), so a card or label is never cut hard.
+struct ScrollEdgeFade: ViewModifier {
+    var axis: Axis = .vertical
+    var length: CGFloat = 22
+    @State private var more = ScrollMore()
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: ScrollMore.self) { g in
+                if axis == .vertical {
+                    return ScrollMore(lead: g.contentOffset.y + g.contentInsets.top > 1, trail: g.contentOffset.y + g.containerSize.height < g.contentSize.height - 1)
+                }
+                return ScrollMore(lead: g.contentOffset.x + g.contentInsets.leading > 1, trail: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 1)
+            } action: { _, m in more = m }
+            .mask {
+                let a = LinearGradient(colors: [more.lead ? .clear : .black, .black], startPoint: axis == .vertical ? .top : .leading, endPoint: axis == .vertical ? .bottom : .trailing)
+                let b = LinearGradient(colors: [.black, more.trail ? .clear : .black], startPoint: axis == .vertical ? .top : .leading, endPoint: axis == .vertical ? .bottom : .trailing)
+                if axis == .vertical {
+                    VStack(spacing: 0) { a.frame(height: length); Rectangle().fill(Color.black); b.frame(height: length) }
+                } else {
+                    HStack(spacing: 0) { a.frame(width: length); Rectangle().fill(Color.black); b.frame(width: length) }
+                }
+            }
+    }
+}
+
+extension View {
+    /// A soft fade on the side(s) of this scroll view that has more content beyond it.
+    func scrollEdgeFade(_ axis: Axis = .vertical, length: CGFloat = 22) -> some View { modifier(ScrollEdgeFade(axis: axis, length: length)) }
+}
+
 // MARK: - Screen frame
 
 /// Header on top, a scrolling body (one column in portrait; two in landscape), the muted reason line and the pinned bottom bar.
@@ -72,14 +107,14 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     header.padding(.top, 10).padding(.bottom, 8)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 0) {
-                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade(length: 14)
                             VStack(spacing: 0) { whyLine; bar }.padding(.top, 6).modifier(BarBand())
                         }
-                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade(length: 14)
                     }
                     .padding(.bottom, 2)
                 }
-                .padding(.horizontal, landscapeInset)
+                .padding(.horizontal, max(landscapeInset, Space.gutter))          // (a phone on its side: never flush against the screen edge; the safe area is already outside this)
             } else if PadLayout.isPad {
                 VStack(spacing: 0) {
                     header.padding(.top, 8).padding(.horizontal, 16)
@@ -600,6 +635,10 @@ struct LobbySheet<Content: View>: View {
     /// iPad only: the widest the centred card gets (default 680).
     var padMaxWidth: CGFloat = 680
     func padWidth(_ w: CGFloat) -> Self { var c = self; c.padMaxWidth = w; return c }
+    /// A phone: a bar that stays under the scrolling body (the sheet's main button), so it is never below the fold. Not used on iPad (the card is as tall as its content).
+    var footer: AnyView?
+    func pinnedFooter<V: View>(_ v: V?, height: CGFloat) -> Self { var c = self; c.footer = v.map { AnyView($0) }; c.footerHeight = height; return c }
+    var footerHeight: CGFloat = 0
     init(title: String, full: Bool = false, close: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.title = title; self.full = full; self.close = close; self.content = content() }
 
     var body: some View {
@@ -626,8 +665,10 @@ struct LobbySheet<Content: View>: View {
                     .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { close() } })
                     ScrollView { content.padding(.bottom, full || pad ? 0 : 94).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollEdgeFade()
                         .onPreferenceChange(SheetContentHeight.self) { contentH = $0 }
-                        .modifier(SheetScrollHeight(full: full && !pad, height: contentH, cap: (pad ? padCap : g.size.height - 2) - 118))
+                        .modifier(SheetScrollHeight(full: full && !pad, height: contentH, cap: (pad ? padCap : g.size.height - 2) - 118 - (pad || footer == nil ? 0 : footerHeight + 8)))
+                    if let footer, !pad { footer.padding(.top, 8) }
                 }
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
                 .frame(maxWidth: pad ? padMaxWidth : .infinity)
