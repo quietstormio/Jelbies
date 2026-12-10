@@ -244,6 +244,9 @@ final class DayClock {
         jump(by: delta, duration: 2.6, sweep: true)
     }
 
+    /// Ends a running time-lapse at once (the hour is already the target; only the drawn sweep stops).
+    func endLapse() { lapse = nil }
+
     /// "Sleep until morning": 7:00 on the next Day (or the same morning before 7:00). `sweep` runs the time-lapse (sunrise); Reduce Motion passes false.
     func skipToMorning(duration: Double = 2.0, sweep: Bool = true) {
         let here = hour
