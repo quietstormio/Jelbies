@@ -70,7 +70,7 @@ struct AdoptionCenter: View {
     @State private var tab: PickerTab = .about
     /// Where the controls and titles are on screen: the backdrop's bubbles keep away from them.
     @State private var keepClear: [CGRect] = []
-    /// The Spring's page-dot tab (Original / Wildlife / Metal / Gradient; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
+    /// The Spring's page-dot tab (Classics / Critters / Fades / Gems / Shinies; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
     @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
     @State private var selectedMove = 0
@@ -598,7 +598,7 @@ struct AdoptionCenter: View {
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             let dp = dotPages
             VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
-                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 360).padding(.bottom, 2) }
+                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 400).padding(.bottom, 2) }
                 ForEach(Array(Self.dotRows(dp.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {
                         ForEach(row, id: \.self) { k in
@@ -844,7 +844,7 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
-            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 330, height: Self.tabH).offset(x: 55, y: Self.tabsTop).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 400, height: Self.tabH).offset(x: 20, y: Self.tabsTop).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
     }
 
@@ -864,15 +864,15 @@ struct AdoptionCenter: View {
         .onTapGesture { jump(to: i) }
     }
 
-    /// The small tab strip: Original / Wildlife / Metal / Gradient (only those with a page), the current page's tab filled.
-    // (The strip's text stops growing at 1.15x so the four words fit their pills at every text size; the default size is unchanged.)
+    /// The small tab strip: Classics / Critters / Fades / Gems / Shinies (only those with a page), the current page's tab filled.
+    // (The strip's text stops growing at 1.15x so the five words fit their pills at every text size; the default size is unchanged.)
     private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
                 let on = entry.tab == spTab
                 Button { selectSpringTab(entry.tab) } label: {
                     Text(entry.tab.title).font(JFont.scaled(font, on ? .heavy : .bold, cap: 1.15)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
-                        .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
+                        .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
                         .frame(maxWidth: .infinity, minHeight: height)
                         .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.38)))
                         .contentShape(Capsule())
