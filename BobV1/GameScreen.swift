@@ -1690,10 +1690,11 @@ struct CareMenu: View {
                 }
             }
             .padding(.bottom, open ? rowGap : 0)          // the gap between the rows and the paw (the paw is outside the scroll)
-            .transaction(value: open) { $0.animation = nil }          // (the gap is set at once: animated on the paw's spring it moved every row by a few points while the menu opened)
+            .transaction { $0.animation = nil }          // (the column's own layout is never animated: on the paw's spring the gap and the rows moved a few points while the menu opened; each row fades by its own transition)
         } footer: {
             mainButton
         }
+        .transaction(value: open) { $0.animation = nil }          // opening / closing never springs the column's layout (it bobbed ~10 pt for 3 frames); the rows fade by their own transitions and the paw animates itself
         // The Feed / Drink / Play options sit OUTSIDE the column, in one fixed place: above the rows (a phone held upright) or beside them (a phone on its side). The five rows never move for them.
         .overlay(alignment: pickerAlignment) { pickerOverlay }
         .onChange(of: open) { _, isOpen in
@@ -1727,14 +1728,17 @@ struct CareMenu: View {
     /// The Feed / Drink / Play options, drawn over the room next to the column (never inside it).
     @ViewBuilder private var pickerOverlay: some View {
         if open, let k = picker {
-            let side = tight
+            let size = pickerSize
             pickerRow(kind: k)
+                .fixedSize(horizontal: false, vertical: true)          // (the sideways scroll would otherwise take the column's whole height)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { pickerSize = $0 }
                 .background { pickerTip(k) }
-                .alignmentGuide(HorizontalAlignment.leading) { (d: ViewDimensions) -> CGFloat in side ? d[HorizontalAlignment.trailing] + 12 : d[HorizontalAlignment.leading] }
-                .alignmentGuide(VerticalAlignment.top) { (d: ViewDimensions) -> CGFloat in side ? d[VerticalAlignment.top] : d[VerticalAlignment.bottom] + 8 }
+                .offset(x: tight ? -(size.width + 12) : 0, y: tight ? 0 : -(size.height + 8))          // upright: just above the top row; on its side: just left of the column
+                .opacity(size == .zero ? 0 : 1)          // (not drawn until measured, so it never shows in the wrong place)
                 .transition(.opacity.animation(.easeOut(duration: 0.14)))
         }
     }
+    @State private var pickerSize: CGSize = .zero
     @ViewBuilder private func pickerTip(_ k: ConsumableKind) -> some View {
         if k == .food { TipAnchor("feed") } else if k == .toy { TipAnchor("play") }
     }
@@ -2088,6 +2092,7 @@ struct CareMenu: View {
                         .rotationEffect(.degrees(open ? 0 : -90))
                         .scaleEffect(open ? 1 : 0.4)
                 }
+                .animation(Self.spring, value: open)          // (the heart <-> X turn keeps its spring)
                 .foregroundStyle(Color.white)
                 .frame(width: tight ? 58 : 72 * padScale, height: tight ? 58 : 72 * padScale)
                 .contentShape(Circle())
