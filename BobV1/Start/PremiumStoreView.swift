@@ -164,7 +164,7 @@ struct PremiumStoreView: View {
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .sheet(isPresented: $bundleSheet) {
             SpringBundleSheet(store: store, home: home.count, camp: JellyCamp.load(home: home).count, buy: { Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } } }, close: { bundleSheet = false })
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).padSheetSizing()
         }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .onAppear {

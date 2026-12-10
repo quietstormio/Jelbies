@@ -113,25 +113,26 @@ struct SpringBundleSheet: View {
     var buy: () -> Void
     var close: () -> Void
     @State private var restoring = false
+    private var pz: CGFloat { PadLayout.isPad ? 1.5 : 1 }          // iPad: the sheet is a page card, so its words, dots and button grow with it
     @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
     var body: some View {
         let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.bundleSpecies.count, pending: store.isBundlePending, home: home, camp: camp)
-        ScrollView {
-            VStack(spacing: 16) {
-                Text("All 8 specials").font(SK.font(26, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
+        GeometryReader { geo in ScrollView {          // (centred in the sheet when it is taller than its content: the iPad page card)
+            VStack(spacing: 16 * pz) {
+                Text("All 8 specials").font(SK.font(26 * pz, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 Text("Adopt any of them free, for good. Or keep saving coins: every special stays on sale for JellyCoins.")
-                    .font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                let cols = [GridItem(.adaptive(minimum: 62), spacing: 10)]
-                LazyVGrid(columns: cols, spacing: 12) {
+                    .font(SK.font(15 * pz, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                let cols = [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz)]
+                LazyVGrid(columns: cols, spacing: 12 * pz) {
                     ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s)
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottomTrailing) {
-                                Circle().fill(info.look.dot).frame(width: 34, height: 34).overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
-                                if has { Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(SK.ink, SK.mint).background(Circle().fill(.white)).offset(x: 4, y: 4) }
+                                Circle().fill(info.look.dot).frame(width: 34 * pz, height: 34 * pz).overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
+                                if has { Image(systemName: "checkmark.circle.fill").font(.system(size: 16 * pz)).foregroundStyle(SK.ink, SK.mint).background(Circle().fill(.white)).offset(x: 4, y: 4) }
                             }
-                            Text(info.name).font(SK.font(12.5, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(info.name).font(SK.font(12.5 * pz, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .accessibilityElement(children: .combine).accessibilityLabel("\(info.name)\(has ? ", yours" : "")")
                     }
@@ -139,7 +140,7 @@ struct SpringBundleSheet: View {
                 switch state {
                 case .hidden:
                     Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
-                        .font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56)
+                        .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56 * pz)
                 case .buy(let price, let owned):
                     bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
                 case .pending(let price):
@@ -147,19 +148,19 @@ struct SpringBundleSheet: View {
                 case .full(let price):
                     bundleButton(caption: "HOME AND CAMP ARE FULL", price: price, enabled: false)
                 }
-                if let n = store.notice { Text(n).font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center) }
+                if let n = store.notice { Text(n).font(SK.font(14 * pz, .semibold)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center) }
                 Button {
                     restoring = true
                     Task { await store.restore(); restoring = false }
                 } label: {
-                    Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(SK.font(16, .bold)).foregroundStyle(SK.ink).underline()
+                    Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(SK.font(16 * pz, .bold)).foregroundStyle(SK.ink).underline()
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
-                Button("Done") { close() }.font(SK.font(16, .heavy)).foregroundStyle(SK.ink.opacity(0.6)).frame(minHeight: 44).accessibilityIdentifier("spring-sheet-done")
+                Button("Done") { close() }.font(SK.font(16 * pz, .heavy)).foregroundStyle(SK.ink.opacity(0.6)).frame(minHeight: 44).accessibilityIdentifier("spring-sheet-done")
             }
-            .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 16).frame(maxWidth: 520).frame(maxWidth: .infinity)
-        }
+            .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 16).frame(maxWidth: 520 * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height)
+        } }
         .background(SK.cream.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
             Button { AudioHub.shared.uiTap(); close() } label: {
@@ -179,14 +180,14 @@ struct SpringBundleSheet: View {
     private func bundleButton(caption: String, price: String, enabled: Bool) -> some View {
         Button { AudioHub.shared.uiTap(); gate = true } label: {
             VStack(spacing: 0) {
-                Text(caption).font(SK.font(10.5, .heavy)).tracking(0.8).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(caption).font(SK.font(10.5 * pz, .heavy)).tracking(0.8).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
                 HStack(spacing: 6) {
-                    if !enabled, store.isBundlePending { Image(systemName: "hourglass").font(.system(size: 17, weight: .black)) }
+                    if !enabled, store.isBundlePending { Image(systemName: "hourglass").font(.system(size: 17 * pz, weight: .black)) }
                     Text("Buy all 8 \u{00B7} \(price)")
                 }
-                .font(SK.font(22, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+                .font(SK.font(22 * pz, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 63)
+            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 63 * pz)
             .background(Capsule().fill(SK.honeyDeep))
             .background(Capsule().fill(Color(hex: 0xC99A1E)).offset(y: 5))
             .padding(.bottom, 5)

@@ -313,7 +313,7 @@ struct AdoptionCenter: View {
         #endif
         .sheet(isPresented: $bundleSheet) {
             SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false })
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).padSheetSizing()
         }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")
