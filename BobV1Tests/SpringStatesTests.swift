@@ -56,4 +56,9 @@ final class SpringStatesTests: XCTestCase {
         XCTAssertEqual(SpringStates.pickText(.choose), "Pick one of the three")
         XCTAssertFalse(SpringStates.enabled(.choose))
     }
+
+    func testUnavailableMoneyStateIsNotEnabled() {
+        XCTAssertFalse(SpringStates.moneyEnabled(.unavailable))
+        XCTAssertEqual(SpringStates.money(owned: false, price: nil, pending: false, home: 1, camp: 0), .hidden, "the pure state is unchanged; the page maps hidden to unavailable on a product page")
+    }
 }

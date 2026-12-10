@@ -32,6 +32,7 @@ struct SpringChoiceRow: View {
         switch money {
         case .pending: return "WAITING FOR APPROVAL"
         case .full: return "HOME AND CAMP FULL"
+        case .unavailable: return "OR BUY"
         default: return "OR BUY"
         }
     }
@@ -46,7 +47,7 @@ struct SpringChoiceRow: View {
             pill(id: "adopt-money", caption: moneyCaption, enabled: SpringStates.moneyEnabled(money), fill: SK.honeyDeep, lip: Color(hex: 0xC99A1E), text: SK.ink, action: buyMoney) {
                 HStack(spacing: 6) {
                     if case .pending = money { Image(systemName: "hourglass").font(.system(size: 17, weight: .black)) }
-                    Text(moneyPrice)
+                    Text(money == .unavailable ? "Not available" : moneyPrice)
                 }
             }
         }
@@ -73,7 +74,7 @@ struct SpringChoiceRow: View {
 
 /// A small pill that sits under the Spring's room line: "Rare find", "Yours", or the bundle.
 struct SpringTag: View {
-    enum Kind: Equatable { case rareFind, yours, bundle(String), bundleOwned }
+    enum Kind: Equatable { case rareFind, yours, bundle(String), bundleOwned, bundleUnavailable }
     let kind: Kind
     var onBundle: () -> Void = { }
 
@@ -84,6 +85,9 @@ struct SpringTag: View {
         case .bundle(let price):
             Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "All 8 \u{00B7} \(price)", fill: Color.white, id: "spring-tag-bundle") }
                 .buttonStyle(.plain).accessibilityLabel("All 8 specials, \(price)").accessibilityHint("Opens the bundle")
+        case .bundleUnavailable:          // products did not load: the chip still opens the sheet, which says "Not available right now" (and has Restore)
+            Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "All 8 \u{00B7} not available", fill: Color.white.opacity(0.7), id: "spring-tag-bundle") }
+                .buttonStyle(.plain).accessibilityLabel("All 8 specials, not available right now").accessibilityHint("Opens the bundle")
         case .bundleOwned:
             Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "Restore", fill: Color.white, id: "spring-tag-restore") }
                 .buttonStyle(.plain).accessibilityLabel("Restore purchases")
@@ -112,7 +116,7 @@ struct SpringBundleSheet: View {
     @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
     var body: some View {
-        let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.species.count, pending: store.isBundlePending, home: home, camp: camp)
+        let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.bundleSpecies.count, pending: store.isBundlePending, home: home, camp: camp)
         ScrollView {
             VStack(spacing: 16) {
                 Text("All 8 specials").font(SK.font(26, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
@@ -120,7 +124,7 @@ struct SpringBundleSheet: View {
                     .font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 let cols = [GridItem(.adaptive(minimum: 62), spacing: 10)]
                 LazyVGrid(columns: cols, spacing: 12) {
-                    ForEach(SpringProducts.species, id: \.self) { s in
+                    ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s)
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottomTrailing) {
@@ -137,7 +141,7 @@ struct SpringBundleSheet: View {
                     Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
                         .font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56)
                 case .buy(let price, let owned):
-                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.species.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
+                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
                 case .pending(let price):
                     bundleButton(caption: "WAITING FOR APPROVAL", price: price, enabled: false)
                 case .full(let price):
@@ -165,6 +169,10 @@ struct SpringBundleSheet: View {
             .buttonStyle(.plain).padding(.top, 10).padding(.trailing, 12).accessibilityLabel("Close").accessibilityIdentifier("spring-sheet-close")
         }
         .parentGate(isPresented: $gate) { buy() }
+        .modifier(SpringPreviewPaymentCard(store: store))          // REMOVE BEFORE APP STORE (layout preview)
+        #if targetEnvironment(simulator)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SpringCaptureTap"))) { n in if n.userInfo?["what"] as? String == "sheetbuy" { gate = true } }          // capture aid (simulator only)
+        #endif
         .accessibilityIdentifier("spring-bundle-sheet")
     }
 
@@ -221,5 +229,40 @@ struct RareDotGlow: View {
         }
         .frame(width: 26, height: 26)
         .allowsHitTesting(false)
+    }
+}
+
+/// REMOVE BEFORE APP STORE (layout preview, only with the phone test unlock and no App Store products): the stand-in for Apple's payment sheet.
+struct SpringPreviewPaymentCard: ViewModifier {
+    let store: SpringStore
+    var enabled = true
+    func body(content: Content) -> some View {
+        content.overlay {
+            if enabled, let req = store.previewRequest {
+                ZStack {
+                    Color.black.opacity(0.45).ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        Text("Apple\u{2019}s payment sheet opens here").font(SK.font(20, .black)).foregroundStyle(SK.ink).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 2) {
+                            Text(req.name).font(SK.font(18, .heavy)).foregroundStyle(SK.ink)
+                            Text(req.price).font(SK.font(30, .black)).foregroundStyle(SK.ink)
+                        }
+                        Text("Test build: nothing is charged").font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.7))
+                        Button { AudioHub.shared.uiTap(); store.answerPreview(paid: true) } label: {
+                            Text("Pretend it\u{2019}s paid").font(SK.font(20, .black)).foregroundStyle(SK.ink)
+                                .frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(SK.honeyDeep))
+                        }.buttonStyle(.plain).accessibilityIdentifier("preview-pay")
+                        Button { AudioHub.shared.uiTap(); store.answerPreview(paid: false) } label: {
+                            Text("Cancel").font(SK.font(17, .bold)).foregroundStyle(SK.ink.opacity(0.75)).underline().frame(minWidth: 44, minHeight: 44)
+                        }.buttonStyle(.plain).accessibilityIdentifier("preview-cancel")
+                    }
+                    .padding(22).frame(maxWidth: 340)
+                    .background(RoundedRectangle(cornerRadius: 26).fill(SK.cream).shadow(color: .black.opacity(0.25), radius: 12, y: 4))
+                    .padding(24)
+                }
+                .accessibilityIdentifier("preview-payment-card")
+            }
+        }
     }
 }
