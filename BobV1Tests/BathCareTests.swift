@@ -37,7 +37,7 @@ final class BathCareTests: XCTestCase {
         let secs = WashTier.allCases.map { secondsUntilDirty($0) }
         for i in 1..<secs.count { XCTAssertGreaterThan(secs[i], secs[i - 1], "\(WashTier.allCases[i]): \(secs)") }
         for (i, tier) in WashTier.allCases.enumerated() { XCTAssertEqual(secs[i] / secs[0], tier.cleanMul, accuracy: tier.cleanMul * 0.03, "\(tier)") }
-        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: 30, "plain: about 21 minutes of roaming, as before")
+        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: 30, "plain: about 29 minutes of roaming (was 21 before 12-09)")
         XCTAssertGreaterThan(secondsUntilDirty(.spaQuick), secondsUntilDirty(Soap.mint.tier), "Quick Splash beats the Mint soap")
     }
 
