@@ -1029,6 +1029,25 @@ struct GameScreen: View {
             await sleep(4)
             care.tapJelly(d.integer(forKey: "HUDHighlight"))
         }
+        // capture aid: -CareMenuTour <file> waits for that file, then walks the group care menu the way a player does: open, Feed options, Drink options, Play options, close.
+        // The host clock of each step goes to <file>.tour (the options open through the same picker state the rows use).
+        if let go = d.string(forKey: "CareMenuTour") {
+            for _ in 0..<1200 where !FileManager.default.fileExists(atPath: go) { await sleep(0.1) }
+            func mark(_ what: String) {
+                let line = "\(what) \(Date().timeIntervalSince1970)\n"
+                if let h = FileHandle(forWritingAtPath: go + ".tour") ?? { FileManager.default.createFile(atPath: go + ".tour", contents: nil); return FileHandle(forWritingAtPath: go + ".tour") }() {
+                    h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close()
+                }
+            }
+            for _ in 0..<2 {
+                mark("open"); withAnimation(CareMenu.spring) { open.wrappedValue = true }; await sleep(2)
+                for (name, k) in [("feed", ConsumableKind.food), ("drink", .drink), ("play", .toy)] {
+                    mark(name); picker.wrappedValue = k; await sleep(2.2)
+                }
+                mark("close"); withAnimation(CareMenu.spring) { open.wrappedValue = false }; await sleep(2.5)
+            }
+            mark("end")
+        }
         if d.string(forKey: "HUDMenu") == "open" {
             await sleep(5)
             withAnimation(CareMenu.spring) { open.wrappedValue = true }
