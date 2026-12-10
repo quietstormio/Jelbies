@@ -43,14 +43,24 @@ struct CafeChrome: View {
                 }
                 if cafe.listOpen, !cardHidden {
                     if vsc == .compact {
-                        HStack { Spacer(); CafeOrderCard(care: care, compact: true, maxHeight: g.size.height - 64).frame(width: min(400, g.size.width * (HUDLayout.isShortPhone ? 0.55 : 0.46))).padding(.top, 58).padding(.bottom, 6).padding(.trailing, 8) }
+                        HStack(spacing: 0) {          // the menu is centred under the top bar (equal margins left and right); the receipt keeps the right-hand panel
+                            if cafe.phase != .menu { Spacer(minLength: 0) }
+                            CafeOrderCard(care: care, compact: true, maxHeight: g.size.height - 64).frame(width: cafe.phase == .menu ? min(g.size.width - 24, 760) : min(400, g.size.width * (HUDLayout.isShortPhone ? 0.55 : 0.46))).padding(.top, 58).padding(.bottom, 6).padding(.trailing, cafe.phase == .menu ? 0 : 8)
+                        }
+                        .frame(maxWidth: .infinity)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     } else if HUDLayout.isPad && g.size.width > g.size.height {
-                        // iPad landscape: the card sits on the right so the Jelbies at the table stay in view (a full-width bottom card hid the lower half of them)
-                        // 520 pt wide at 1.25x (about 650 pt covered, readable on a 13-inch iPad); the scale does not change layout size, so the height cap is (free height) / scale
+                        // iPad landscape: the menu is CENTRED at iPad scale (1.25), two columns, nothing scrolls; the receipt keeps the right-hand panel so the Jelbies at the table stay in view
                         let padScale: CGFloat = 1.25
                         let free = max(200, g.size.height - 72 - (cafe.phase == .done ? 160 : 70))
-                        HStack { Spacer(); CafeOrderCard(care: care, compact: true, maxHeight: free / padScale).frame(width: min(520, g.size.width * 0.42)).scaleEffect(padScale, anchor: .trailing).padding(.top, 72).padding(.bottom, cafe.phase == .done ? 150 : 16).padding(.trailing, 12) }
+                        let menu = cafe.phase == .menu
+                        let w = menu ? min(g.size.width - 24, 940) / padScale : min(520, g.size.width * 0.42)
+                        HStack(spacing: 0) {
+                            if !menu { Spacer(minLength: 0) }
+                            CafeOrderCard(care: care, compact: true, maxHeight: free / padScale).frame(width: w).scaleEffect(padScale, anchor: menu ? .top : .trailing)
+                                .padding(.top, 72).padding(.bottom, cafe.phase == .done ? 150 : 16).padding(.trailing, menu ? 0 : 12)
+                        }
+                        .frame(maxWidth: .infinity, alignment: menu ? .center : .trailing)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     } else {
                         // the scale does not change the layout size, so cap the layout height at (share of the screen) / scale: the card never COVERS more than that share
@@ -148,10 +158,22 @@ struct CafeOrderCard: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            slimHeader          // pinned: the title, stamp card and daily special never scroll away
-            ViewThatFits(in: .vertical) {
-                scrolled
-                ScrollView(.vertical, showsIndicators: false) { scrolled }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+            if twoColumn { wideHeader } else { slimHeader }          // pinned: the title, stamp card and daily special never scroll away
+            if twoColumn {
+                HStack(alignment: .top, spacing: 10) {          // sideways on a phone: the diners on the left (the only part that may scroll), Food and Drinks whole on the right
+                    ViewThatFits(in: .vertical) {          // the card hugs its rows; only when they cannot fit does this column scroll
+                        VStack(spacing: 4) { ForEach(ids, id: \.self) { row($0) } }
+                        ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 4) { ForEach(ids, id: \.self) { row($0) } } }
+                            .scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
+                    }
+                    .frame(width: 232)
+                    strip.frame(maxWidth: .infinity)
+                }
+            } else {
+                ViewThatFits(in: .vertical) {
+                    scrolled
+                    ScrollView(.vertical, showsIndicators: false) { scrolled }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                }
             }
             footer
         }
@@ -167,6 +189,24 @@ struct CafeOrderCard: View {
             who = ids.first(where: { picks[$0] == nil }) ?? ids.first ?? 0
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("cafe-menu")
+    }
+
+    /// Compact height while ordering: two columns (diners | Food and Drinks), so nothing needs a scroll for the items and prices.
+    private var twoColumn: Bool { compact && editing }
+
+    /// The two-column header: title, daily special and stamp card on one row (a refusal or full-note line goes under it).
+    private var wideHeader: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(cafe.stamps.isFull && editing ? "Free order!" : "Café menu").font(SK.font(17, .black)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
+                if refusal ?? cafe.cardRefusal == nil { specialLine }
+                Spacer(minLength: 2)
+                stampRow
+            }
+            if let r = refusal ?? cafe.cardRefusal {
+                Text(r).font(SK.font(11, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).lineLimit(2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-refusal")
+            }
+        }
     }
 
     private var scrolled: some View {
