@@ -591,7 +591,7 @@ struct TrickRound: View {
                         VStack(spacing: 8) {
                             turns
                             Spacer(minLength: 0)
-                            bottomStack(full: full, rowCap: size.height >= 400 ? 4 : 3, burstHeight: 40)
+                            bottomStack(full: full, rowCap: 4, burstHeight: 40)
                         }
                         .frame(width: size.width * 0.5)
                     }
@@ -646,6 +646,10 @@ struct TrickRound: View {
             else { Color.clear.frame(height: (compact ? 46 : 50) * sc) }          // (the action slot: kept so the strip stays where it is while nothing is asked of him)
         }
     }
+    /// A trick row on a phone on its side: 48 pt, 44 (the tap minimum) on the smallest phones so all four moves fit without scrolling.
+    /// The smallest phones (375 pt wide or tall): the entrant banner is a little tighter so a long trick name still shows whole.
+    static var smallPhone: Bool { min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 }
+    static var compactRowH: CGFloat { smallPhone ? 44 : 48 }
     private var toastHeight: CGFloat { (compact ? 36 : 40) * sc }
 
     private var skipButton: some View {
@@ -680,14 +684,14 @@ struct TrickRound: View {
         if rivalsOn, let n = show.rivalNow, let s = show.sim {
             let r = s.rivals[n.rival], t = n.turn, stars = ShowTrickInfo.difficulty(t.trick)
             Button { AudioHub.shared.uiTap(); show.skipCurrentRival() } label: {
-                HStack(spacing: 8 * sc) {
-                    Text(r.name).font(SK.font(16 * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(t.trick.title).font(SK.font(14 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)          // (both shrink together: a long trick name never ends in "…")
+                HStack(spacing: (Self.smallPhone ? 5 : 8) * sc) {
+                    Text(r.name).font(SK.font((Self.smallPhone ? 15 : 16) * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(t.trick.title).font(SK.font((Self.smallPhone ? 13 : 14) * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)          // (both shrink together: a long trick name never ends in "…")
                     StarRow(n: stars, size: 11 * sc)
                     Spacer(minLength: 2)
                     Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font(20 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
                 }
-                .padding(.horizontal, 14 * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
+                .padding(.horizontal, (Self.smallPhone ? 11 : 14) * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
                 .background(Capsule().fill(SK.cream.opacity(0.97)))
                 .overlay(Capsule().strokeBorder(ShowUI.lilac, lineWidth: 2))
             }
@@ -776,7 +780,7 @@ struct TrickRound: View {
         let live = show.pickLive          // (his go: full colour; before it the cards are dim and a tap queues the move)
         let cap = rowCap ?? 4
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: compact ? 5 : 6) { ForEach(known, id: \.rawValue) { t in row(t, live: live) } }.padding(.vertical, 2)
+            VStack(spacing: compact ? (Self.compactRowH < 48 ? 4 : 5) : 6) { ForEach(known, id: \.rawValue) { t in row(t, live: live) } }.padding(.vertical, 2)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: Self.menuHeight(rows: min(known.count, cap), compact: compact, scale: sc))
@@ -785,7 +789,7 @@ struct TrickRound: View {
     }
     /// The rows' height (54 pt, 48 on a phone on its side, 6 / 5 pt gaps: the trick menu is as low and as small as it can be, the stage keeps the screen above it).
     static func menuHeight(rows: Int, compact: Bool, scale: CGFloat = 1) -> CGFloat {
-        let row: CGFloat = (compact ? 48 : 54) * scale, gap: CGFloat = compact ? 5 : 6
+        let row: CGFloat = (compact ? Self.compactRowH : 54) * scale, gap: CGFloat = compact ? (Self.compactRowH < 48 ? 4 : 5) : 6
         let shown = CGFloat(max(rows, 1))
         return shown * row + (shown - 1) * gap + 4
     }
@@ -809,7 +813,7 @@ struct TrickRound: View {
                 else if let tag { Text(tag.title).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.tag(tag))) }
                 Text("+\(pts)").font(SK.font(24 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 52 * sc, alignment: .trailing)
             }
-            .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? 48 : 54) * sc)
+            .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? Self.compactRowH : 54) * sc)
             .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(0.97)))
             .overlay { if queued { RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).strokeBorder(ShowUI.gold, lineWidth: 3) } }
             .opacity(queued ? 1 : (!live ? 0.55 : (used ? 0.6 : 1)))
@@ -895,7 +899,7 @@ struct ResultsScreen: View {
                     HStack {
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
-                            ScrollView { groups(podiumK: 0.7, rowGap: Space.rowTight, groupGap: Space.row).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade()
+                            ScrollView { groups(podiumK: 0.7, rowGap: Space.rowTight, groupGap: Space.row).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                             buttons.padding(.top, Space.row).padding(.bottom, Space.gutter)
                         }
                         .frame(width: g.size.width * 0.5)
@@ -909,7 +913,7 @@ struct ResultsScreen: View {
                             column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade()
+                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                         }
                         buttons.padding(.top, Space.row)
                     }
