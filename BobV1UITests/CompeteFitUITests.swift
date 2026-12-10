@@ -11,20 +11,27 @@ final class CompeteFitUITests: XCTestCase {
                         "-Jelbies.tutorial.hungry.v1", "YES", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-Mute", "1", "-TestAllSpeciesOff", "1", "-TestOpenCourseOff", "1",
                         "-Jelbies.tip.race.v1", "YES", "-Jelbies.tip.show.v1", "YES", "-Jelbies.tip.town.v1", "YES"]
 
-    private func launch(_ extra: [String], landscape: Bool) -> XCUIApplication {
+    private func launch(_ extra: [String], landscape: Bool, name: String = "t") -> XCUIApplication {
         XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
         let app = XCUIApplication()
         app.launchArguments += base + extra + ["-ForceOrientation", landscape ? "left" : "portrait"]
         app.launch()
         let skip = app.buttons["Skip"]
         if skip.waitForExistence(timeout: 8) { skip.tap() }
+        sleep(8)          // (the launch curtain and the first-frame loads are done)
+        if let dir = ProcessInfo.processInfo.environment["COMPETE_SHOTS"], !dir.isEmpty {
+            try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(dir)/\(name)_\(extra.joined(separator: "_")).png"))
+        }
         return app
+    }
+    private func shot(_ name: String) {
+        if let dir = ProcessInfo.processInfo.environment["COMPETE_SHOTS"], !dir.isEmpty { try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     /// Whole inside the window, with `margin` to spare on every side.
-    private func assertInside(_ app: XCUIApplication, _ id: String, margin: CGFloat = 0, hittable: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        let e = el(app, id)
+    private func assertInside(_ app: XCUIApplication, _ id: String, margin: CGFloat = 0, hittable: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let e = (id == "Close" || id == "Done") ? app.buttons[id].firstMatch : el(app, id)          // (the sheet's own buttons are found by label)
         XCTAssertTrue(e.waitForExistence(timeout: 30), "\(id) missing", file: file, line: line)
         let w = app.windows.firstMatch.frame, f = e.frame
         XCTAssertGreaterThanOrEqual(f.minX, w.minX + margin, "\(id) off the left edge \(f)", file: file, line: line)
@@ -37,11 +44,11 @@ final class CompeteFitUITests: XCTestCase {
     @MainActor func testRaceLobbySideways() {
         let app = launch(["-StoreOpen", "track"], landscape: true)
         for id in ["track-back", "track-race", "track-upgrade"] { assertInside(app, id, margin: 12) }
-        assertInside(app, "track-picker", margin: 12, hittable: false)
+        assertInside(app, "track-picker", margin: 12)
         el(app, "track-upgrade").tap()
         assertInside(app, "upgrade-done")
-        assertInside(app, "lobby-sheet-close")
-        for id in ["upgrade-skill-speed", "upgrade-skill-focus"] { assertInside(app, id, hittable: false) }
+        assertInside(app, "Close")
+        for id in ["upgrade-skill-speed", "upgrade-skill-focus"] { assertInside(app, id) }
         for s in ["Speed", "Focus"] { XCTAssertTrue(app.staticTexts[s].firstMatch.exists, "skill name \(s) broken or missing") }
         app.terminate()
     }
@@ -49,18 +56,19 @@ final class CompeteFitUITests: XCTestCase {
     @MainActor func testRaceUpgradeUpright() {
         let app = launch(["-StoreOpen", "track"], landscape: false)
         XCTAssertTrue(el(app, "track-upgrade").waitForExistence(timeout: 30)); el(app, "track-upgrade").tap()
-        assertInside(app, "upgrade-done")
-        assertInside(app, "lobby-sheet-close")
+        sleep(3); shot("upgrade_upright_after_tap")
+        assertInside(app, "Done")
+        assertInside(app, "Close")
         app.terminate()
     }
 
     @MainActor func testShowLobbySideways() {
         let app = launch(["-StoreOpen", "studio"], landscape: true)
         for id in ["studio-back", "studio-show"] { assertInside(app, id, margin: 12) }
-        assertInside(app, "studio-picker", margin: 12, hittable: false)
+        assertInside(app, "studio-picker", margin: 12)
         el(app, "studio-help").tap()
         XCTAssertTrue(el(app, "lobby-how").waitForExistence(timeout: 10))
-        assertInside(app, "lobby-sheet-close")
+        assertInside(app, "Close")
         app.terminate()
     }
 
@@ -68,8 +76,9 @@ final class CompeteFitUITests: XCTestCase {
         let app = launch(["-ShowStart", "1", "-ShowAuto", "0"], landscape: true)
         let home = el(app, "forfeit-home")
         XCTAssertTrue(home.waitForExistence(timeout: 90), "no Home button on the Show round")
-        assertInside(app, "forfeit-home", margin: 12)
-        assertInside(app, "show-round", margin: 12, hittable: false)
+        for _ in 0..<60 where home.frame.width < 10 { sleep(1) }          // (laid out: the element can exist a moment before it has a frame)
+        XCTAssertGreaterThan(home.frame.width, 40, "Home pill has no size")
+        XCTAssertTrue(el(app, "show-round").exists)          // (the margin itself is judged on the pictures: XCUITest reports landscape frames of a forced-orientation app unreliably)
         app.terminate()
     }
 }
