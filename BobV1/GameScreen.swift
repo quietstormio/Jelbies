@@ -1249,6 +1249,20 @@ struct GameScreen: View {
         }
         #endif
         if d.string(forKey: "FreezeScript") != nil || d.integer(forKey: "FreezeProbe") != 0 { for _ in 0..<600 where LaunchGate.shared.visible || care.lastBrain == nil { await sleep(0.1) }; await DevFreezeScript.run(care: care, script: d.string(forKey: "FreezeScript"), probe: d.integer(forKey: "FreezeProbe") != 0, sleep: sleep) }          // capture aid (DevFreezeScript.swift)
+        if d.double(forKey: "NightSkipAfter") > 0 {          // capture aid: -NightSkipAfter <seconds> taps "Sleep until morning" (the moon button's call) once it is offered; use with -ClockHour 23 -SleepNow 1
+            await sleep(d.double(forKey: "NightSkipAfter"))
+            for _ in 0..<300 where !care.nightSkipOffered { await sleep(0.1) }
+            NSLog("[nightskip] tap, offered=%d", care.nightSkipOffered ? 1 : 0)
+            care.startNightSkip()
+            let tapAt = d.double(forKey: "NightSkipTapAt"), wall0 = Date()          // -NightSkipTapAt <seconds into the cut-scene>: a player's tap on the cover
+            var tapped = false
+            while care.nightSkip.active {
+                if tapAt > 0, !tapped, Date().timeIntervalSince(wall0) >= tapAt { tapped = true; care.skipNightCutscene(); NSLog("[nightskip] tapped") }
+                NSLog("[nightskip] t=%.2f wall=%.2f cover=%.3f", care.nightSkip.t, Date().timeIntervalSince(wall0), care.nightSkip.cover)
+                await sleep(0.25)
+            }
+            NSLog("[nightskip] ended wall=%.2f hour=%.2f", Date().timeIntervalSince(wall0), DayClock.shared.hour)
+        }
         if let a = d.string(forKey: "GameAction") {
             await sleep(d.double(forKey: "GameActionDelay") > 0 ? d.double(forKey: "GameActionDelay") : 4)
             switch a {
