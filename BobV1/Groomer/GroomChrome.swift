@@ -113,18 +113,22 @@ struct GroomChrome: View {
             } else {
                 // iPhone: the card hugs its content (a flexible maxHeight frame took the whole proposal and left a cream band above and below);
                 // same width cap and height cap as before, and it scrolls when the content is taller than the cap.
-                let cap: CGFloat = vsc == .compact ? 330 : 620
+                GeometryReader { geo in
+                let cap: CGFloat = vsc == .compact ? max(200, geo.size.height - 24) : 620          // sideways: the card may use the screen's height (330 left the top tier and Not now below its edge)
                 ScrollView(.vertical, showsIndicators: false) {
                     pickerContent
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { padContentH = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollEdgeFadeVertical()          // a soft fade on the side with more
                 .frame(maxWidth: 460)
                 .frame(height: padContentH > 0 ? min(padContentH, cap) : cap)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
                 .padding(.horizontal, 16)
                 .opacity(padContentH > 0 ? 1 : 0)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("groom-picker")
+                .frame(width: geo.size.width, height: geo.size.height)
+                }
             }
         }
         .transition(.opacity)
