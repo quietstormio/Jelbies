@@ -56,7 +56,8 @@ final class HUDPanelFitUITests: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(panel.frame), "roster panel \(panel.frame) inside \(screen)")
         let heart = el(app, "care-menu").frame
-        XCTAssertLessThanOrEqual(panel.frame.maxY, heart.minY + 0.5, "roster panel ends above the heart \(heart)")
+        XCTAssertTrue(panel.frame.maxY <= heart.minY + 0.5 || panel.frame.maxX <= heart.minX + 0.5, "roster panel clear of the heart \(heart)")
+        if orient != .portrait { for id in 0..<3 { XCTAssertTrue(panel.frame.insetBy(dx: -1, dy: -1).contains(el(app, "roster-card-\(id)").frame), "roster card \(id) shows without scrolling sideways: \(el(app, "roster-card-\(id)").frame) in \(panel.frame)") } }
         XCTAssertEqual(el(app, "settings-button").frame, before[0]); XCTAssertEqual(el(app, "care-menu").frame, before[3])
         app.terminate()
     }
