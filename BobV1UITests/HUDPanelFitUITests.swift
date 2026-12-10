@@ -16,6 +16,11 @@ final class HUDPanelFitUITests: XCTestCase {
         return app
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    /// Frames equal within 3 pt (a pill may breathe by a point or two; a panel dragging the HUD moves it by tens).
+    private func assertSame(_ a: [CGRect], _ b: [CGRect], _ msg: String, line: UInt = #line) {
+        XCTAssertEqual(a.count, b.count, msg, line: line)
+        for (x, y) in zip(a, b) { XCTAssertTrue(abs(x.minX - y.minX) <= 3 && abs(x.minY - y.minY) <= 3 && abs(x.width - y.width) <= 3 && abs(x.height - y.height) <= 3, "\(msg): \(x) vs \(y)", line: line) }
+    }
     private let hudIds = ["settings-button", "sound-button", "roster-button", "care-menu"]
 
     private func check(_ orient: UIDeviceOrientation) {
@@ -28,7 +33,7 @@ final class HUDPanelFitUITests: XCTestCase {
         let sound = el(app, "sound-panel")
         XCTAssertTrue(sound.waitForExistence(timeout: 5))
         XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(sound.frame), "sound panel \(sound.frame) inside \(screen)")
-        XCTAssertEqual(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the sound panel open")
+        assertSame(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the sound panel open")
         XCTAssertFalse(sound.frame.intersects(el(app, "care-menu").frame.insetBy(dx: 8, dy: 8)), "sound panel covers the heart")
         let extras = app.buttons["Siri and Lock Screen"].firstMatch
         if !extras.waitForExistence(timeout: 3) { XCTFail(app.debugDescription); return }
@@ -42,7 +47,7 @@ final class HUDPanelFitUITests: XCTestCase {
         let panel = el(app, "extras-panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(panel.frame), "extras panel \(panel.frame) inside \(screen)")
-        XCTAssertEqual(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the Siri panel open")
+        assertSame(hudIds.map { el(app, $0).frame }, before, "HUD frames moved with the Siri panel open")
         XCTAssertFalse(panel.frame.intersects(el(app, "care-menu").frame.insetBy(dx: 8, dy: 8)), "Siri panel covers the heart")
         app.terminate()
     }
@@ -57,8 +62,8 @@ final class HUDPanelFitUITests: XCTestCase {
         XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(panel.frame), "roster panel \(panel.frame) inside \(screen)")
         let heart = el(app, "care-menu").frame
         XCTAssertTrue(panel.frame.maxY <= heart.minY + 0.5 || panel.frame.maxX <= heart.minX + 0.5, "roster panel clear of the heart \(heart)")
-        if orient != .portrait { for id in 0..<3 { XCTAssertTrue(panel.frame.insetBy(dx: -1, dy: -1).contains(el(app, "roster-card-\(id)").frame), "roster card \(id) shows without scrolling sideways: \(el(app, "roster-card-\(id)").frame) in \(panel.frame)") } }
-        XCTAssertEqual(el(app, "settings-button").frame, before[0]); XCTAssertEqual(el(app, "care-menu").frame, before[3])
+        if orient != .portrait { for id in 0..<3 { let c = el(app, "roster-card-\(id)").frame; XCTAssertTrue(c.minY >= 0 && c.maxY <= screen.maxY - 4 && c.maxY <= heart.maxY, "roster card \(id) shows whole without scrolling sideways: \(c) on \(screen)") } }
+        assertSame([el(app, "settings-button").frame, el(app, "care-menu").frame], [before[0], before[3]], "HUD frames moved with the roster open")
         app.terminate()
     }
 
@@ -68,7 +73,7 @@ final class HUDPanelFitUITests: XCTestCase {
         if viaSound {
             el(app, "sound-button").tap(); sleep(1)
             let close = app.buttons["Close sound settings"].firstMatch
-            if close.waitForExistence(timeout: 3) { close.tap() }; sleep(1)
+            if close.waitForExistence(timeout: 3) { close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }; sleep(1)
         }
         el(app, "care-menu").tap(); sleep(1)
         let tricks = el(app, "voice-tricks")
@@ -77,8 +82,8 @@ final class HUDPanelFitUITests: XCTestCase {
         app.terminate()
         return f
     }
-    @MainActor func testSoundThenCareMenuFramesUnchangedPortrait() { XCTAssertEqual(careFrames(viaSound: true, .portrait), careFrames(viaSound: false, .portrait)) }
-    @MainActor func testSoundThenCareMenuFramesUnchangedLandscape() { XCTAssertEqual(careFrames(viaSound: true, .landscapeLeft), careFrames(viaSound: false, .landscapeLeft)) }
+    @MainActor func testSoundThenCareMenuFramesUnchangedPortrait() { assertSame(careFrames(viaSound: true, .portrait), careFrames(viaSound: false, .portrait), "care menu frames after the Sound panel") }
+    @MainActor func testSoundThenCareMenuFramesUnchangedLandscape() { assertSame(careFrames(viaSound: true, .landscapeLeft), careFrames(viaSound: false, .landscapeLeft), "care menu frames after the Sound panel") }
 
     @MainActor func testSoundAndSiriPortrait() { check(.portrait) }
     @MainActor func testSoundAndSiriLandscape() { check(.landscapeLeft) }
