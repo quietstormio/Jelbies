@@ -1753,6 +1753,8 @@ struct CareMenu: View {
         }
     }
     @State private var pickerSize: CGSize = .zero
+    private struct StripEdges: Equatable { var lead = false, trail = false }
+    @State private var stripEdges = StripEdges()
     @ViewBuilder private func pickerTip(_ k: ConsumableKind) -> some View {
         if k == .food { TipAnchor("feed") } else if k == .toy { TipAnchor("play") }
     }
@@ -1856,7 +1858,17 @@ struct CareMenu: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
         }
         .frame(width: min(fixedRow ? padRowW : max(pickerWidth, 1), cap))
-        .padding(.trailing, 0)
+        .onScrollGeometryChange(for: StripEdges.self) { g in          // more to scroll to on which side (drawing only)
+            StripEdges(lead: g.contentOffset.x + g.contentInsets.leading > 1, trail: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 1)
+        } action: { _, e in stripEdges = e }
+        .mask {          // a soft fade (22 pt) on a side that has more content beyond it, so a card or label is never cut hard (and none when there is nothing more that way)
+            HStack(spacing: 0) {
+                LinearGradient(colors: [stripEdges.lead ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: 22)
+                Rectangle().fill(Color.black)
+                LinearGradient(colors: [.black, stripEdges.trail ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: 22)
+            }
+        }
+        .padding(.trailing, 8)          // the strip stops short of the Feed label / button column with a clear gap
         }
             if noToys {
                 Button {
