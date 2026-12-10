@@ -1038,7 +1038,7 @@ struct ConditionScreen: View {
                     .background(GeometryReader { g in Color.clear.preference(key: StylesBodyHeightKey.self, value: g.size.height) })
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .scrollEdgeFade()
+                .scrollEdgeFadeVertical()
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
             .accessibilityIdentifier("condition-styles-sheet")

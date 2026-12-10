@@ -31,41 +31,6 @@ extension View {
     }
 }
 
-// MARK: - Scroll edge fade
-
-/// Which ends of a scroll view still have content beyond them.
-struct ScrollMore: Equatable { var lead = false, trail = false }
-
-/// A soft fade on an edge of a scroll view that has more content beyond it (the care menu strip's model: no fade on an edge with nothing more that way), so a card or label is never cut hard.
-struct ScrollEdgeFade: ViewModifier {
-    var axis: Axis = .vertical
-    var length: CGFloat = 22
-    @State private var more = ScrollMore()
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: ScrollMore.self) { g in
-                if axis == .vertical {
-                    return ScrollMore(lead: g.contentOffset.y + g.contentInsets.top > 1, trail: g.contentOffset.y + g.containerSize.height < g.contentSize.height - 1)
-                }
-                return ScrollMore(lead: g.contentOffset.x + g.contentInsets.leading > 1, trail: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 1)
-            } action: { _, m in more = m }
-            .mask {
-                let a = LinearGradient(colors: [more.lead ? .clear : .black, .black], startPoint: axis == .vertical ? .top : .leading, endPoint: axis == .vertical ? .bottom : .trailing)
-                let b = LinearGradient(colors: [.black, more.trail ? .clear : .black], startPoint: axis == .vertical ? .top : .leading, endPoint: axis == .vertical ? .bottom : .trailing)
-                if axis == .vertical {
-                    VStack(spacing: 0) { a.frame(height: length); Rectangle().fill(Color.black); b.frame(height: length) }
-                } else {
-                    HStack(spacing: 0) { a.frame(width: length); Rectangle().fill(Color.black); b.frame(width: length) }
-                }
-            }
-    }
-}
-
-extension View {
-    /// A soft fade on the side(s) of this scroll view that has more content beyond it.
-    func scrollEdgeFade(_ axis: Axis = .vertical, length: CGFloat = 22) -> some View { modifier(ScrollEdgeFade(axis: axis, length: length)) }
-}
-
 // MARK: - Screen frame
 
 /// Header on top, a scrolling body (one column in portrait; two in landscape), the muted reason line and the pinned bottom bar.
@@ -107,10 +72,10 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     header.padding(.top, 10).padding(.bottom, 8)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 0) {
-                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade(length: 14)
+                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                             VStack(spacing: 0) { whyLine; bar }.padding(.top, 6).modifier(BarBand())
                         }
-                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade(length: 14)
+                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                     }
                     .padding(.bottom, 2)
                 }
@@ -334,6 +299,7 @@ struct LobbyCarousel<Content: View>: View {
                     .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: true)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)
             .padding(.horizontal, bleed ? -16 : 0)
             .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }
         }
@@ -665,7 +631,7 @@ struct LobbySheet<Content: View>: View {
                     .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { close() } })
                     ScrollView { content.padding(.bottom, full || pad ? 0 : 94).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
                         .scrollBounceBehavior(.basedOnSize)
-                        .scrollEdgeFade()
+                        .scrollEdgeFadeVertical()
                         .onPreferenceChange(SheetContentHeight.self) { contentH = $0 }
                         .modifier(SheetScrollHeight(full: full && !pad, height: contentH, cap: (pad ? padCap : g.size.height - 2) - 118 - (pad || footer == nil ? 0 : footerHeight + 8)))
                     if let footer, !pad { footer.padding(.top, 8) }
@@ -757,4 +723,10 @@ private struct SheetScrollHeight: ViewModifier {
     func body(content: Content) -> some View {
         if full { content.frame(maxHeight: .infinity) } else { content.frame(height: min(max(height, 1), cap)) }
     }
+}
+
+/// `scrollEdgeFade()` only when `on`.
+struct FadeIf: ViewModifier {
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View { if on { content.scrollEdgeFade() } else { content } }
 }
