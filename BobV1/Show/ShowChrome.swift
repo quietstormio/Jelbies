@@ -582,6 +582,7 @@ struct TrickRound: View {
                     // and the menu (or Skip); the title and the round pips sit at the top left
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 8) {
+                            if show.canForfeit { ForfeitHomePill(care: care) }          // (the Home pill, top left, as in the other rounds and upright)
                             SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
                             if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.38) }          // (the empty corner under the title, above the performer: not over a Jelmiko)
                             Spacer(minLength: 0)
@@ -590,11 +591,11 @@ struct TrickRound: View {
                         VStack(spacing: 8) {
                             turns
                             Spacer(minLength: 0)
-                            bottomStack(full: full, rowCap: 3, burstHeight: 40)
+                            bottomStack(full: full, rowCap: size.height >= 400 ? 4 : 3, burstHeight: 40)
                         }
                         .frame(width: size.width * 0.5)
                     }
-                    .padding(.top, 14).padding(.bottom, 4)
+                    .padding(.horizontal, Space.gutter).padding(.top, 10).padding(.bottom, 8)          // (inside the side safe area, a clear margin; nothing touches the bottom edge)
                 } else if PadLayout.isPad && size.width > size.height {
                     // iPad landscape: the stage fills the left ~55% (the camera frame puts the Jelmiko there); chips, toast, strip and the menu / Skip are a clear right column
                     VStack(spacing: 8) {
@@ -680,8 +681,8 @@ struct TrickRound: View {
             let r = s.rivals[n.rival], t = n.turn, stars = ShowTrickInfo.difficulty(t.trick)
             Button { AudioHub.shared.uiTap(); show.skipCurrentRival() } label: {
                 HStack(spacing: 8 * sc) {
-                    Text(r.name).font(SK.font(16 * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(t.trick.title).font(SK.font(14 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(-1)
+                    Text(r.name).font(SK.font(16 * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(t.trick.title).font(SK.font(14 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)          // (both shrink together: a long trick name never ends in "…")
                     StarRow(n: stars, size: 11 * sc)
                     Spacer(minLength: 2)
                     Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font(20 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
@@ -894,11 +895,12 @@ struct ResultsScreen: View {
                     HStack {
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
-                            ScrollView { groups(podiumK: 0.7, rowGap: Space.rowTight, groupGap: Space.row).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize)
+                            ScrollView { groups(podiumK: 0.7, rowGap: Space.rowTight, groupGap: Space.row).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade()
                             buttons.padding(.top, Space.row).padding(.bottom, Space.gutter)
                         }
                         .frame(width: g.size.width * 0.5)
                     }
+                    .padding(.trailing, Space.gutter)          // (a phone on its side: a clear margin inside the side safe area)
                 } else {
                     VStack(spacing: 0) {
                         // the ribbon stays right under the creature; whatever room is left goes between it and the podium (never between rows). When the groups do not fit 24 apart they
@@ -907,7 +909,7 @@ struct ResultsScreen: View {
                             column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize)
+                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFade()
                         }
                         buttons.padding(.top, Space.row)
                     }
@@ -946,7 +948,7 @@ struct ResultsScreen: View {
         }
         .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, compact ? 14 : 0)
+        .padding(.top, compact ? 14 : 0).padding(.leading, compact ? Space.gutter : 0)
     }
 
     /// The place, said once, as a ribbon under the creature.

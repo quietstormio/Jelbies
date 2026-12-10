@@ -713,7 +713,8 @@ struct StudioScreen: View {
 
     private func setHow(_ on: Bool) { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { howOpen = on } }
 
-    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? 160 : (PadLayout.isPad ? 192 : 168) }
+    /// A phone on its side is 160 tall; the smallest phones (375 pt) get a shorter stage so the ranks and prizes under it show.
+    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? (min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 ? 128 : 160) : (PadLayout.isPad ? 192 : 168) }
 
     /// The stage card: the Jelbie under a spotlight, the day's theme, his slot chips either side.
     private var stageCard: some View {
@@ -1007,19 +1008,20 @@ struct ConditionScreen: View {
     var body: some View {
         let p = care.jelly(who)
         if sheetMode {
-            VStack(spacing: 12) {
+            VStack(spacing: compact ? 8 : 12) {
                 VStack(spacing: 12) {
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: compact ? .center : .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Jelly Show styles").font(SK.font(22, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
                             Text(ConditionGuide.subtitle).font(SK.font(13, .bold)).foregroundStyle(SK.muted).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("condition-subtitle")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        if compact, care.jellies.count > 1 { WhoRow(care: care, who: $who) }          // (a phone on its side: the Jelmiko pills share the title's row, so the jars get the height)
                         Button { AudioHub.shared.uiTap(); back() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(.white.opacity(0.85))) }
                             .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("styles-close")
                     }
-                    if care.jellies.count > 1 { WhoRow(care: care, who: $who) }
+                    if !compact, care.jellies.count > 1 { WhoRow(care: care, who: $who) }
                 }
                 .background(GeometryReader { g in Color.clear.preference(key: StylesHeadHeightKey.self, value: g.size.height) })
                 ScrollView(showsIndicators: false) {
@@ -1036,6 +1038,7 @@ struct ConditionScreen: View {
                     .background(GeometryReader { g in Color.clear.preference(key: StylesBodyHeightKey.self, value: g.size.height) })
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollEdgeFade()
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
             .accessibilityIdentifier("condition-styles-sheet")
@@ -1160,7 +1163,7 @@ struct ConditionScreen: View {
                     VStack(spacing: 8) {
                         Button { AudioHub.shared.uiTap(); jarOpen = t } label: {
                             JellyJar(tag: t, level: grown ? v : max(0, v - gain), previous: max(0, v - gain), grew: gain > 0.004 && grown, target: target?.level, targetTag: i == last ? target?.rank.title : nil, dim: 1, number: ShowUI.pts(v), plate: false)
-                                .frame(height: compact ? 96 : dts >= .xxLarge ? 160 : 210)
+                                .frame(height: compact ? 84 : dts >= .xxLarge ? 160 : 210)
                         }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .ignore)
