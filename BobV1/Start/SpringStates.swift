@@ -81,7 +81,8 @@ nonisolated enum SpringStates {
 
     /// The money button on a special's pick page.
     enum Money: Equatable {
-        case hidden                  // products not loaded (offline / not set up): coins only, exactly as before money
+        case hidden                  // no money for this page at all (not one of the eight StoreKit specials, or not the More Spring)
+        case unavailable             // a StoreKit special whose products did not load (offline / not set up): the button is there, greyed, "Not available"
         case buy(String)             // the App Store's own price text (Product.displayPrice)
         case pending(String)         // Ask to Buy: waiting for a grown-up
         case full(String)            // home and Camp are both full: disabled, says why

@@ -194,8 +194,9 @@ struct AdoptionCenter: View {
     private var owns: Bool { mode == .more && info.isSpecial && store.owns(info.character) }
     /// What the money button says for this page (hidden unless a special is for sale and the products loaded, or it is owned).
     private var moneyState: SpringStates.Money {
-        guard mode == .more, info.isSpecial, !TestAllSpecies.enabled else { return .hidden }          // (test unlock: no real-money button)
-        return SpringStates.money(owned: owns, price: store.moneyAvailable ? store.price(for: info.character) : nil, pending: store.isPending(info.character), home: home.count, camp: camp.count)
+        guard mode == .more, info.isSpecial, SpringProducts.slugs[info.character] != nil else { return .hidden }          // (only the eight StoreKit specials; the test unlock does not hide it: the phone shows what a player sees)
+        let m = SpringStates.money(owned: owns, price: store.moneyAvailable ? store.price(for: info.character) : nil, pending: store.isPending(info.character), home: home.count, camp: camp.count)
+        return m == .hidden ? .unavailable : m          // (products not loaded: the button stays, greyed "Not available")
     }
     /// The coin half of the two-choice row.
     private var coinChoice: SpringChoiceRow.Coin {
@@ -210,9 +211,10 @@ struct AdoptionCenter: View {
     private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
     /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
     @ViewBuilder private var bundleChip: some View {
-        if mode == .more, info.isSpecial, !TestAllSpecies.enabled, step == .species, store.moneyAvailable, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
+        if mode == .more, info.isSpecial, step == .species, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
             if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
-            else if let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
+            else if store.moneyAvailable, let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
+            else { SpringTag(kind: .bundleUnavailable) { bundleSheet = true } }
         }
     }
     private func buyMoney() {
@@ -298,6 +300,9 @@ struct AdoptionCenter: View {
             case "bring": if naming { bringHome() }
             case "pick": if step == .species { toPick() }
             case "bundle": bundleSheet = true
+            case "pay": store.answerPreview(paid: true)          // (layout preview stand-in card)
+            case "cancel": store.answerPreview(paid: false)
+            case "closebundle": bundleSheet = false
             case "about": tab = .about
             case "tricks": tab = .moves
             case "move0", "move1", "move2":
@@ -310,6 +315,7 @@ struct AdoptionCenter: View {
             SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false })
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
+        .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")
     }
 

@@ -123,6 +123,216 @@
       "type": "NonConsumable"
     },
     {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "467745CB-DE35-4D9C-AA3F-0E1B96F38950",
+      "localizations": [
+        {
+          "description": "Adopt Marble from the Jelly Spring, free, for good.",
+          "displayName": "Marble",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.marble",
+      "referenceName": "Marble",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "111317D3-FD1B-45FD-9F15-CE97A16BC546",
+      "localizations": [
+        {
+          "description": "Adopt Silver from the Jelly Spring, free, for good.",
+          "displayName": "Silver",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.silver",
+      "referenceName": "Silver",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "06AE98F5-DF59-4E2B-859B-86DF908B3D26",
+      "localizations": [
+        {
+          "description": "Adopt Ruby from the Jelly Spring, free, for good.",
+          "displayName": "Ruby",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.ruby",
+      "referenceName": "Ruby",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "58CAD0C4-7D63-45CB-AFF5-42FD685FD1DC",
+      "localizations": [
+        {
+          "description": "Adopt Sapphire from the Jelly Spring, free, for good.",
+          "displayName": "Sapphire",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.sapphire",
+      "referenceName": "Sapphire",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "690646F5-4918-4DDD-9A30-0E5D2188B72C",
+      "localizations": [
+        {
+          "description": "Adopt Cocoa from the Jelly Spring, free, for good.",
+          "displayName": "Cocoa",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.cocoa",
+      "referenceName": "Cocoa",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "435B254D-01FB-4023-BE4B-C32298DFCE47",
+      "localizations": [
+        {
+          "description": "Adopt Rosie from the Jelly Spring, free, for good.",
+          "displayName": "Rosie",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.blush",
+      "referenceName": "Rosie",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "2B72E53E-D9BA-45E0-932F-E6D51BF67CE6",
+      "localizations": [
+        {
+          "description": "Adopt Sunset from the Jelly Spring, free, for good.",
+          "displayName": "Sunset",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.sunset",
+      "referenceName": "Sunset",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "7CAFBADA-D958-4865-8BFF-F1741AA6284E",
+      "localizations": [
+        {
+          "description": "Adopt Ocean from the Jelly Spring, free, for good.",
+          "displayName": "Ocean",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.ocean",
+      "referenceName": "Ocean",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "1173C83D-C0B9-4C5C-AF98-0ACD67B209C4",
+      "localizations": [
+        {
+          "description": "Adopt Lagoon from the Jelly Spring, free, for good.",
+          "displayName": "Lagoon",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.lagoon",
+      "referenceName": "Lagoon",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "CE71A23A-8EA6-4551-AF75-F0824A21DB45",
+      "localizations": [
+        {
+          "description": "Adopt Fizzy Pop from the Jelly Spring, free, for good.",
+          "displayName": "Fizzy Pop",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.lemon-lime",
+      "referenceName": "Fizzy Pop",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "240D5CF5-8859-4B75-A6DC-8C648E8A0956",
+      "localizations": [
+        {
+          "description": "Adopt Clover from the Jelly Spring, free, for good.",
+          "displayName": "Clover",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.emerald",
+      "referenceName": "Clover",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "3AB75341-C142-4FA0-A369-670974F0F5AF",
+      "localizations": [
+        {
+          "description": "Adopt Daydream from the Jelly Spring, free, for good.",
+          "displayName": "Daydream",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.amethyst",
+      "referenceName": "Daydream",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "4986FDDB-77F9-42DB-9783-EE90897F7DC0",
+      "localizations": [
+        {
+          "description": "Adopt Penny from the Jelly Spring, free, for good.",
+          "displayName": "Penny",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.bronze",
+      "referenceName": "Penny",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "489C9EEB-C394-47F0-AC6C-2CFF6EA5796C",
+      "localizations": [
+        {
+          "description": "Adopt Tiger from the Jelly Spring, free, for good.",
+          "displayName": "Tiger",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.tiger",
+      "referenceName": "Tiger",
+      "type": "NonConsumable"
+    },
+    {
       "displayPrice": "9.99",
       "familyShareable": false,
       "internalID": "9568D2B7-4DD3-4CEB-9541-B48D73842ED9",
@@ -231,8 +441,8 @@
   "settings": {
     "_failTransactionsEnabled": false,
     "_locale": "en_US",
-    "_storefront": "USA",
-    "_storeKitErrors": []
+    "_storeKitErrors": [],
+    "_storefront": "USA"
   },
   "subscriptionGroups": [],
   "version": {

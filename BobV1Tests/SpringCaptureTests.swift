@@ -49,6 +49,7 @@ final class SpringCaptureTests: XCTestCase {
                 if let v = kv["p"].flatMap(Double.init) { d.set(v, forKey: "PackTransitionFreeze") } else { d.removeObject(forKey: "PackTransitionFreeze") }
             case "state":
                 session.disableDialogs = true; session.askToBuyEnabled = false
+                if let u = kv["unlock"] { TestAllSpecies.enabled = u == "1" }          // (the phone's test unlock; under XCTest it starts off)
                 if kv["phase"] == "room" || kv["save"] == "1" { StartFlow.applyNewGame(text: "bob", coins: (Int(kv["coins"] ?? "5000") ?? 5000) + n); for id in TipBook.ids { TipBook.shared.markSeen(id) } }          // a clean save with exactly this balance (wipes the old room's copies)
                 session.clearTransactions(); store.pendingIDs = []
                 let owned = kv["owned"] ?? "none"
