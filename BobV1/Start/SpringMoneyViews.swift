@@ -129,11 +129,11 @@ struct SpringBundleSheet: View {
     var body: some View {
         let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.bundleSpecies.count, pending: store.isBundlePending, home: home, camp: camp)
         GeometryReader { geo in ScrollView {          // (centred in the sheet when it is taller than its content: the iPad page card)
-            VStack(spacing: 16 * pz) {
+            VStack(spacing: (pinFooter ? 10 : 16) * pz) {
                 Text("All 8 specials").font(SK.font(26 * pz, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 Text("Adopt any of them free, for good. Or keep saving coins: every special stays on sale for JellyCoins.")
                     .font(SK.font(15 * pz, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                let cols = [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz)]
+                let cols = vsc == .compact && pinFooter ? Array(repeating: GridItem(.flexible(), spacing: 4), count: 8) : [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz)]          // a phone on its side: the eight in ONE row
                 LazyVGrid(columns: cols, spacing: 12 * pz) {
                     ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s)
@@ -142,18 +142,18 @@ struct SpringBundleSheet: View {
                                 Circle().fill(info.look.dot).frame(width: 34 * pz, height: 34 * pz).overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
                                 if has { Image(systemName: "checkmark.circle.fill").font(.system(size: 16 * pz)).foregroundStyle(SK.ink, SK.mint).background(Circle().fill(.white)).offset(x: 4, y: 4) }
                             }
-                            Text(info.name).font(SK.font(12.5 * pz, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(info.name).font(SK.font(12.5 * pz, .bold)).foregroundStyle(SK.ink).lineLimit(pinFooter ? 2 : 1).minimumScaleFactor(pinFooter ? 0.9 : 0.7).multilineTextAlignment(.center)
                         }
                         .accessibilityElement(children: .combine).accessibilityLabel("\(info.name)\(has ? ", yours" : "")")
                     }
                 }
                 if !pinFooter { footer(state) }          // iPad and tall phones: the footer scrolls with the page, as before
             }
-            .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 16).frame(maxWidth: 520 * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height)
+            .padding(.horizontal, 22).padding(.top, pinFooter ? 20 : 24).padding(.bottom, 16).frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
         }
         .scrollEdgeFade()
         .safeAreaInset(edge: .bottom, spacing: 0) {          // phone: the buy button, Restore purchases and Done stay pinned and whole; the eight scroll above them
-            if pinFooter { footer(state).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 520).frame(maxWidth: .infinity).background(SK.cream) }
+            if pinFooter { footer(state).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream) }
         } }
         .background(SK.cream.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
