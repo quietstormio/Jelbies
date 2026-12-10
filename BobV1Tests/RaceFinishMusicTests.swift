@@ -150,6 +150,7 @@ final class RaceFinishMusicTests: XCTestCase {
         f.tutorialNeeded = { true }; f.tutorialSeen = { seen += 1 }
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         XCTAssertTrue(f.tutorialPending)
+        XCTAssertTrue(f.tutorialThisRace)
         for _ in 0..<(60 * 30) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }) }          // 30 s on the track
         XCTAssertEqual(f.phase, .racing)
         XCTAssertEqual(f.ui.phase, .countdown, "still waiting: the countdown never started")
@@ -158,6 +159,7 @@ final class RaceFinishMusicTests: XCTestCase {
         f.dismissTutorial()
         XCTAssertEqual(seen, 1)
         XCTAssertFalse(f.tutorialPending)
+        XCTAssertTrue(f.tutorialThisRace, "stays true through this race's countdown")
         for _ in 0..<(60 * 8) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }) }
         XCTAssertNotEqual(f.ui.phase, .countdown, "after Got it the countdown ran")
         f.dismissTutorial()
@@ -169,6 +171,7 @@ final class RaceFinishMusicTests: XCTestCase {
         f.tutorialNeeded = { false }; f.control = .pull
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
         XCTAssertFalse(f.tutorialPending)
+        XCTAssertFalse(f.tutorialThisRace)
         f.abort()
         f.tutorialNeeded = { true }; f.control = .taps
         f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
