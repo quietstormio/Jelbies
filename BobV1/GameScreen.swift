@@ -333,13 +333,13 @@ struct GameScreen: View {
                     withAnimation(.easeInOut(duration: 0.25)) { town = .shop }
                 }, openExtras: { withAnimation(CareMenu.spring) { soundOpen = false; extrasOpen = true } }) { withAnimation(CareMenu.spring) { soundOpen = false } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 16).padding(.top, 52)
+                    .padding(.leading, 16).padding(.top, 52).padding(.bottom, 8)
                     .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
             }
             if extrasOpen {
                 AppleExtrasPanel(live: LiveActivities.shared) { withAnimation(CareMenu.spring) { extrasOpen = false } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 16).padding(.top, 52)
+                    .padding(.leading, 16).padding(.top, 52).padding(.bottom, 8)
                     .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
             }
         }

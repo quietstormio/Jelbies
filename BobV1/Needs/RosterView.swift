@@ -60,7 +60,9 @@ struct RosterPanel: View {
             let width = landscape ? min(g.size.width * 0.6, 460) : min(g.size.width - 32, 340)          // landscape: at most ~60% of the width, top-right
             let top: CGFloat = 52
             let chrome: CGFloat = 24 + 8 + 28          // padding, spacing, header
-            let avail = max(120, g.size.height - top - 16 - chrome)
+            let heartW = 72 * HUDLayout.padScale(size: CGSize(width: g.size.width, height: g.size.height)) + 20          // the pink heart / X sits alone at the bottom right: the panel stays clear of it
+            let heartClear: CGFloat = landscape ? 16 : heartW          // upright: it ends above the heart; sideways it stands LEFT of the heart (full height for all the cards)
+            let avail = max(120, g.size.height - top - heartClear - chrome)
             ZStack(alignment: .topTrailing) {
                 if open {
                     Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.22)
@@ -93,6 +95,7 @@ struct RosterPanel: View {
                         }
                         .frame(height: contentH > 0 ? min(contentH, avail) : avail)
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollEdgeFadeVertical()
                     }
                     .padding(12)
                     .frame(width: width)
@@ -100,7 +103,7 @@ struct RosterPanel: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous).fill(HUDGlass.opaque.opacity(0.9))
                             .shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.2), radius: 6, y: 2)
                     }
-                    .padding(.top, top).padding(.trailing, 16)
+                    .padding(.top, top).padding(.trailing, landscape ? 16 + heartW : 16)
                     .transition(.scale(scale: 0.4, anchor: .topTrailing).combined(with: .opacity))
                     .accessibilityIdentifier("roster-panel")
                 }
@@ -112,6 +115,9 @@ struct RosterPanel: View {
 
 struct BlobCard: View {
     @Environment(\.dynamicTypeSize) private var dts
+    @Environment(\.verticalSizeClass) private var vsc
+    /// A phone on its side (~400 pt tall): the card is tight so all three Jelmiko show without scrolling.
+    private var compact: Bool { vsc == .compact && !dts.isAccessibilitySize }
     let blob: SelectBlob
     let needs: BlobNeeds
     var perks: [(kind: PerkKind, left: TimeInterval)] = []          // active power-ups (Perks model), shown as chips with the time left
@@ -155,7 +161,7 @@ struct BlobCard: View {
 
     @ViewBuilder private var card: some View {
         let shown = perks.first(where: { $0.kind == openPerk })?.kind
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: compact ? 2 : 6) {
                 let moodChip = Text(needs.mood.word)
                     .jFont(12, .semibold).foregroundStyle(FocusStyle.brown)
                     .lineLimit(1).fixedSize()
@@ -182,7 +188,7 @@ struct BlobCard: View {
                 meters { ForEach(NeedKind.allCases, id: \.rawValue) { k in meter(k) } }          // the three bars only; no word rows
                     .frame(maxWidth: .infinity)
                 if perks.isEmpty {
-                    Text("No Boosts").jFont(12, .medium).foregroundStyle(FocusStyle.brown.opacity(0.75))
+                    if !compact { Text("No Boosts").jFont(12, .medium).foregroundStyle(FocusStyle.brown.opacity(0.75)) }          // (sideways the line is dropped when there is nothing to say)
                 } else {
                     PerkWrapRow(spacing: 6, lineSpacing: 4) {          // natural-width chips that wrap instead of truncating
                         ForEach(perks, id: \.kind.rawValue) { p in
@@ -207,7 +213,7 @@ struct BlobCard: View {
                 }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.bottom, 8).padding(.top, profile != nil ? Self.buttonInset : 8)          // with the button, the 36 pt name row starts at the button's inset
+        .padding(.horizontal, 12).padding(.bottom, compact ? 5 : 8).padding(.top, profile != nil ? Self.buttonInset : 8)          // with the button, the 36 pt name row starts at the button's inset
         .background(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous).fill(Color.white.opacity(0.6)))
         .overlay(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous).strokeBorder(needs.wantedNeed != nil ? FocusStyle.pink.opacity(0.55) : Color.clear, lineWidth: 1.5))
         .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))

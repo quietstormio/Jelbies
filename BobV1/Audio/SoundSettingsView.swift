@@ -22,6 +22,12 @@ struct SoundSettingsPanel: View {
     private var theme = ThemeStore.shared
 
     var body: some View {
+        HUDPanelFit { panel }
+            .cloudCard(radius: 24)
+            .accessibilityIdentifier("sound-panel")
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: tight ? 6 : 12) {
             HStack {
                 Text("Sound").font(CloudTheme.font(20 * k, .bold)).foregroundStyle(ink)
@@ -52,8 +58,6 @@ struct SoundSettingsPanel: View {
         }
         .padding(tight ? 12 : 16 * k)
         .frame(width: tight ? 300 : 270 * k)
-        .cloudCard(radius: 24)
-        .accessibilityIdentifier("sound-panel")
     }
 
     private var nowPlayingRow: some View {
