@@ -28,7 +28,7 @@ final class PreviewIDTests: XCTestCase {
 
     func testInvalidIDs() {
         let b = JellyRoster.previewBase
-        XCTAssertFalse(JellyRoster.isValid(b + JellyRoster.knownCount), "species 27 does not exist")
+        XCTAssertFalse(JellyRoster.isValid(b + JellyRoster.knownCount), "species 29 does not exist")
         XCTAssertFalse(JellyRoster.isValid(b + 99))
         XCTAssertFalse(JellyRoster.isValid(b + JellyRoster.previewSlots * 100), "slot 3 does not exist")
         XCTAssertFalse(JellyRoster.isValid(b + 500))

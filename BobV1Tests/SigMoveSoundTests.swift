@@ -18,7 +18,7 @@ final class SigMoveSoundTests: XCTestCase {
     static let replaced: [Int: Set<String>] = [
         0: ["sparkle"], 1: ["emote_tail"], 2: ["wobble", "boop", "sparkle"], 3: ["jump", "squish"], 4: ["emote_roar"], 5: ["sparkle"], 6: ["emote_roar"], 7: ["emote_roar"],
         8: ["boop", "sparkle"], 9: ["sparkle"], 10: ["sparkle"], 11: ["sparkle"], 12: ["sparkle"], 13: ["squish"], 14: ["boop"], 15: ["sparkle"], 16: ["sparkle"], 17: ["boop"],
-        18: ["sparkle"], 19: ["sparkle"], 20: ["bubblepop"], 21: ["bubblepop"], 22: ["sparkle"], 23: ["sparkle", "boop"], 24: ["sparkle"], 25: ["sparkle"], 26: ["coin", "sparkle"],
+        18: ["sparkle"], 19: ["sparkle"], 20: ["bubblepop"], 21: ["bubblepop"], 22: ["sparkle"], 23: ["sparkle", "boop"], 24: ["sparkle"], 25: ["sparkle"], 26: ["coin", "sparkle"], 27: ["sparkle"], 28: ["sparkle"],
     ]
     /// The clip lengths (README.txt of the review folder), seconds.
     static let lengths: [String: Double] = [
@@ -46,7 +46,7 @@ final class SigMoveSoundTests: XCTestCase {
         let all = SFX.allCases.filter(\.isSigMove)
         XCTAssertEqual(all.count, 28)
         XCTAssertEqual(Set(SigMoveSound.clips.map(\.sfx)), Set(all), "every clip has a row and every row a clip")
-        XCTAssertEqual(SigMoveSound.clips.count, 28)
+        XCTAssertEqual(SigMoveSound.clips.count, 30)
         for c in all {
             XCTAssertEqual(c.firstTake, 1)
             let secs = try clipSeconds(c)
@@ -93,7 +93,7 @@ final class SigMoveSoundTests: XCTestCase {
             report.append("\(c.species)|\(c.title)|\(clip.sfx.rawValue)|start=\(clip.start)|req@\(mine.first?.t ?? -1)|dur=\(String(format: "%.3f", rec.duration))|len=\(String(format: "%.2f", secs))")
         }
         print("SIGMOVE_TABLE\n" + report.joined(separator: "\n") + "\nSIGMOVE_TABLE_END")
-        XCTAssertEqual(report.count, 28)
+        XCTAssertEqual(report.count, 30)
     }
 
     func testFizzysOrdinaryBounceHasNoClipAndKeepsItsHops() {
@@ -183,6 +183,8 @@ final class SigMoveSoundTests: XCTestCase {
         (24, "Sapphire glow", 3.367, ["idle.sapphireGlow@-1.000"]),
         (25, "Daydream glow", 3.367, ["idle.daydreamFloat@-1.000"]),
         (26, "Penny shine", 3.067, ["idle.pennyShine@-1.000"]),
+        (27, "Rose gleam", 3.167, ["idle.roseGleam@-1.000"]),
+        (28, "Titanium shine", 3.067, ["idle.titaniumShine@-1.000"]),
         (2, "Hover", 3.367, ["idle.alienHover@-1.000", "sfx.boop@2.967"]),
         (5, "Flutter hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
     ]
@@ -205,7 +207,7 @@ final class SigMoveSoundTests: XCTestCase {
         try await Task.sleep(nanoseconds: 800_000_000)
         let mine = played.filter { $0.key.hasPrefix("sigmove_") }
         print("SIGMOVE_PLAYED \(mine.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")) total=\(mine.values.reduce(0, +)) of \(ran)")
-        XCTAssertEqual(ran, 28)
+        XCTAssertEqual(ran, 30)
         for c in SFX.allCases.filter(\.isSigMove) { XCTAssertEqual(mine["\(c.rawValue)_1"], 1, "\(c.rawValue) played \(mine["\(c.rawValue)_1"] ?? 0) times") }
     }
 }

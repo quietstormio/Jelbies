@@ -37,6 +37,7 @@ enum SigMoves {
                                          .lagoonGlow: JellyRoster.lagoonID, .ribbonSwirl: JellyRoster.marbleID, .mirrorShine: JellyRoster.silverID, .rubyGlow: JellyRoster.rubyID,
                                          .zestyBounce: JellyRoster.lemonLimeID, .cloverLuck: JellyRoster.emeraldID, .sapphireGlow: JellyRoster.sapphireID, .daydreamFloat: JellyRoster.amethystID,
                                          .pennyShine: JellyRoster.bronzeID, .berryBloom: JellyRoster.berryID,
+                                         .roseGleam: JellyRoster.roseGoldID, .titaniumShine: JellyRoster.titaniumID,
                                          .blueFlash: 0]          // (2 = Matcha, the green Jelmiko: wave 1's seventh, the owner's extra ask)
     /// Seconds of the move after the turn to the camera.
     static func length(_ k: IdleKind) -> Float {
@@ -44,7 +45,7 @@ enum SigMoves {
         case .pearlyWings: return 2.8
         case .rainbowGlow: return 2.8
         case .puddingJiggle: return 2.6
-        case .goldenGleam: return 3.0
+        case .goldenGleam, .roseGleam: return 3.0
         case .moonlitSway: return 3.2
         case .antennaShake: return 2.7
         case .zestyBounce: return 2.6
@@ -132,7 +133,7 @@ extension BlobBrain {
         case .pearlyWings: runPearl(t, env, a)
         case .rainbowGlow: runOpal(t, env, a)
         case .puddingJiggle: runMoo(t, env, a)
-        case .goldenGleam: runGoldie(t, env, a)
+        case .goldenGleam, .roseGleam: runGoldie(t, env, a)          // (Rose Gold: the very same gleam)
         case .moonlitSway: runStargazer(t, env, a)
         case .antennaShake: runAntennas(t, env, a)
         case .alienHover: runHover(t, env, a)

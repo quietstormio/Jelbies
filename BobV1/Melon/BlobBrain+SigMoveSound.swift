@@ -51,6 +51,8 @@ enum SigMoveSound {
         Clip(species: JellyRoster.sapphireID, kind: .sapphireGlow, sfx: .sigSapphireGlow, start: 1.75),
         Clip(species: JellyRoster.amethystID, kind: .daydreamFloat, sfx: .sigDaydreamGlow, start: 0.50),
         Clip(species: JellyRoster.bronzeID, kind: .pennyShine, sfx: .sigPennyShine, start: 0.80),
+        Clip(species: JellyRoster.roseGoldID, kind: .roseGleam, sfx: .sigGoldenGleam, start: 1.05),          // (the existing Goldie / Silver clips again: no new sound)
+        Clip(species: JellyRoster.titaniumID, kind: .titaniumShine, sfx: .sigMirrorShine, start: 1.25),
     ]
 
     /// The clip of `species` (a JellyRoster species id) for this move; nil = none (that species' other moves, a shared move done by someone else).

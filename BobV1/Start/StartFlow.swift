@@ -504,9 +504,9 @@ enum AdoptionPrice {
     /// Three special tiers (owner 2026-12-01): 2,000 / 3,000 / 4,000 coins, with the cash prices $0.99 / $1.99 / $2.99 (Store/JellySpring.storekit). `special(for:)` is the ONE source of
     /// truth; `special` is the base tier (what a call without a species pays), `midSpecial` the middle, `rareSpecial` the "really special" top tier (the sparkle tag).
     static let special = 2000, midSpecial = 3000, rareSpecial = 4000
-    /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer.
+    /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer, Rose Gold, Titanium.
     static let midSpecialSpecies: Set<Int> = [JellyRoster.mooID, JellyRoster.cottonCandyID]
-    static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID]
+    static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
     /// The 13 later looks (coins only, no StoreKit product yet): 4,000 = Marble, Silver, Ruby, Sapphire; 3,000 = Cocoa, Rosie (Blush), Sunset, Ocean, Lagoon, Fizzy Pop, Clover, Daydream, Penny.
     static let laterTopSpecies: Set<Int> = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
     static let laterMidSpecies: Set<Int> = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID,

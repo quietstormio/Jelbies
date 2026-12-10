@@ -11,11 +11,11 @@ final class TestAllSpeciesTests: XCTestCase {
     override func setUp() { saved = TestAllSpecies.enabled }
     override func tearDown() { TestAllSpecies.enabled = saved }
 
-    func testOnOffersAll27DistinctSpeciesAtZeroCoins() {
+    func testOnOffersAll29DistinctSpeciesAtZeroCoins() {
         TestAllSpecies.enabled = true
         let pages = SpeciesInfo.pages(includingSpecial: true)
-        XCTAssertEqual(JellyRoster.knownCount, 27)
-        XCTAssertEqual(pages.count, 27)
+        XCTAssertEqual(JellyRoster.knownCount, 29)
+        XCTAssertEqual(pages.count, 29)
         XCTAssertEqual(Set(pages), Set(0..<JellyRoster.knownCount))
         for s in pages {
             let info = SpeciesInfo.of(s)
@@ -33,7 +33,7 @@ final class TestAllSpeciesTests: XCTestCase {
         TestAllSpecies.enabled = false
         let pages = SpeciesInfo.pages(includingSpecial: true)
         XCTAssertEqual(Set(pages).count, pages.count)
-        XCTAssertEqual(pages.count, 4 + SpeciesInfo.storeSpecials.count + 1)          // starters + the eight store specials + Tiger
+        XCTAssertEqual(pages.count, 4 + SpeciesInfo.storeSpecials.count + 3)          // starters + the eight store specials + Tiger + Rose Gold + Titanium
         XCTAssertFalse(pages.contains(JellyRoster.berryID))
         XCTAssertFalse(pages.contains(JellyRoster.cocoaID))
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 2000)

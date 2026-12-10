@@ -59,6 +59,8 @@ nonisolated enum WidgetTheme {
         case "sapphire": return Color(.sRGB, red: 0.135, green: 0.275, blue: 0.753)
         case "amethyst": return Color(.sRGB, red: 0.580, green: 0.260, blue: 0.805)
         case "bronze": return Color(.sRGB, red: 0.693, green: 0.396, blue: 0.173)
+        case "rosegold": return Color(.sRGB, red: 0.880, green: 0.590, blue: 0.530)
+        case "titanium": return Color(.sRGB, red: 0.390, green: 0.410, blue: 0.445)
         case "pink": return Color(.sRGB, red: 0.95, green: 0.55, blue: 0.70)
         default: return Color(.sRGB, red: 0.96, green: 0.66, blue: 0.62)
         }

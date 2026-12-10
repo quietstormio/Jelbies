@@ -23,7 +23,7 @@ final class AdoptionPriceTiersTests: XCTestCase {
                    JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
         for s in top { XCTAssertEqual(AdoptionPrice.special(for: s), 4000, "\(s)") }
         for s in mid { XCTAssertEqual(AdoptionPrice.special(for: s), 3000, "\(s)") }
-        XCTAssertEqual(Set(top + mid), Set(SpeciesInfo.allSpecialCandidates).subtracting(SpeciesInfo.storeSpecials).subtracting([JellyRoster.tigerID]))          // (the held-back looks keep their prices for the update that releases them)
+        XCTAssertEqual(Set(top + mid), Set(SpeciesInfo.allSpecialCandidates).subtracting(SpeciesInfo.storeSpecials).subtracting([JellyRoster.tigerID, JellyRoster.roseGoldID, JellyRoster.titaniumID]))          // (the held-back looks keep their prices for the update that releases them)
         for s in top + mid { XCTAssertNotNil(SpringProducts.productID(for: s), "a StoreKit product for \(s)") }          // (owner 12-09: every non-original is for money too)
     }
 
@@ -31,8 +31,8 @@ final class AdoptionPriceTiersTests: XCTestCase {
         let tiers: [(coins: Int, species: [Int])] = [
             (2000, [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.pearlID]),
             (3000, [JellyRoster.mooID, JellyRoster.cottonCandyID]),
-            (4000, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID])]
-        XCTAssertEqual(Set(tiers.flatMap(\.species)), SpeciesInfo.storeSpecials, "the three tiers cover exactly the eight specials with a StoreKit product")
+            (4000, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID])]
+        XCTAssertEqual(Set(tiers.flatMap(\.species)), SpeciesInfo.storeSpecials.union([JellyRoster.roseGoldID, JellyRoster.titaniumID]), "the three tiers cover exactly the eight bundle specials plus the two new Shinies")
         for t in tiers {
             for s in t.species {
                 XCTAssertEqual(AdoptionPrice.special(for: s), t.coins)
@@ -41,6 +41,6 @@ final class AdoptionPriceTiersTests: XCTestCase {
                 XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: true, species: s))
             }
         }
-        XCTAssertEqual(AdoptionPrice.rareSpecialSpecies, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID], "the sparkle tag is the top tier")
+        XCTAssertEqual(AdoptionPrice.rareSpecialSpecies, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID], "the sparkle tag is the top tier")
     }
 }

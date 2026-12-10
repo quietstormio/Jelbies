@@ -17,7 +17,7 @@ final class TigerBerrySpeciesTests: XCTestCase {
         XCTAssertEqual(JellyRoster.berryID, 8)
         XCTAssertEqual(JellyRoster.baseNames[7], "Tiger")
         XCTAssertEqual(JellyRoster.baseNames[8], "Berry")
-        XCTAssertEqual(JellyRoster.knownCount, 27)
+        XCTAssertEqual(JellyRoster.knownCount, 29)
         XCTAssertEqual(JellyRoster.baseNames.count, JellyRoster.knownCount)
         XCTAssertEqual(JellyRoster.characterCount, 4, "not offered: the intro / Jelly Spring pickers still show four")
         for id in Self.both {

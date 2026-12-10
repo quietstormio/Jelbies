@@ -14,10 +14,10 @@ nonisolated enum SpringProducts {
     /// The STABLE key of each special that has a product (never the display name: the lineup was renamed on 11-30). EVERY non-original look that can be a Spring page has one (owner 12-09:
     /// "for money they all should be for real money except the originals"); only Berry 8 (never for sale) has none. A test pins this to `SpeciesInfo.allSpecialCandidates` minus Berry.
     /// Cash tiers follow `AdoptionPrice.special(for:)`: $0.99 / 2,000 coins: teddy, panda, pearl, tiger. $1.99 / 3,000: moo, cotton-candy, cocoa, blush, sunset, ocean, lagoon, lemon-lime, emerald, amethyst, bronze.
-    /// $2.99 / 4,000: opal, gold, midnight, marble, silver, ruby, sapphire.
+    /// $2.99 / 4,000: opal, gold, midnight, marble, silver, ruby, sapphire, rose-gold, titanium.
     static let slugs: [Int: String] = [4: "teddy", 5: "pearl", 6: "panda", 12: "opal", 13: "moo", 10: "gold", 18: "midnight", 19: "cotton-candy",
                                        9: "marble", 11: "silver", 14: "cocoa", 15: "blush", 16: "sunset", 17: "ruby", 20: "ocean", 21: "lemon-lime", 22: "lagoon",
-                                       23: "emerald", 24: "sapphire", 25: "amethyst", 26: "bronze", 7: "tiger"]
+                                       23: "emerald", 24: "sapphire", 25: "amethyst", 26: "bronze", 7: "tiger", 27: "rose-gold", 28: "titanium"]
     /// The eight the bundle ("All 8", $9.99) unlocks: the 1.0 launch specials. The later looks are bought one by one.
     static let bundleSpecies: [Int] = [4, 5, 6, 12, 13, 10, 18, 19]
 

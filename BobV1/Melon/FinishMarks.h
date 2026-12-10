@@ -1,7 +1,7 @@
 //
 //  FinishMarks.h
 //  The "finish" family's paint (Gold 10, Silver 11, Bronze 26 = the metals; Ruby 17, Emerald 23, Sapphire 24, Amethyst 25 = the jewels; FinishLook.swift) for the matte, bath and jersey
-//  body shaders. Body modes 101 Gold, 102 Silver, 103 Bronze, 104 Ruby, 105 Emerald, 106 Sapphire, 107 Amethyst (tone 10, shape mode 1...7). The whole body is one draw.
+//  body shaders. Body modes 101 Gold, 102 Silver, 103 Bronze, 104 Ruby, 105 Emerald, 106 Sapphire, 107 Amethyst, 108 Rose Gold, 109 Titanium (tone 10, shape mode 1...9). The whole body is one draw.
 //  Every look wears a few tiny white sparkle stars on the surface (fixed spots of the rest body, so they ride it). The metals add a polished mirror sheen: a studio-like banded
 //  reflection (bright overhead band, dark horizon, soft bounce below) mixed into the jelly body colour. The jewels keep their deep saturated glossy jelly and only add the stars.
 //  THE TINTS BELOW ARE MIRRORED IN FinishLook.swift (sRGB 0...1): the two must match.
@@ -23,10 +23,10 @@ static float finishStar(float3 p, float3 dk, float sz) {
     return saturate(arms + core);
 }
 
-// bm 1...3 = Gold, Silver, Bronze; 4...7 = Ruby, Emerald, Sapphire, Amethyst. `col` = the shaded jelly body colour (the palette's flesh, lit); N the world normal, V the unit vector to the eye, Q the rest point.
+// bm 1...3 = Gold, Silver, Bronze; 4...7 = Ruby, Emerald, Sapphire, Amethyst; 8 = Rose Gold, 9 = Titanium. `col` = the shaded jelly body colour (the palette's flesh, lit); N the world normal, V the unit vector to the eye, Q the rest point.
 static float3 finishPaint(float3 col, float3 Q, float bm, float3 N, float3 V) {
-    if (bm < 3.5) {          // the metals: a polished mirror sheen
-        float3 tint = bm < 1.5 ? float3(1.00, 0.78, 0.28) : (bm < 2.5 ? float3(0.86, 0.89, 0.96) : float3(0.84, 0.47, 0.22));
+    if (bm < 3.5 || bm > 7.5) {          // the metals (Gold, Silver, Bronze, Rose Gold 8, Titanium 9): a polished mirror sheen
+        float3 tint = bm < 1.5 ? float3(1.00, 0.78, 0.28) : (bm < 2.5 ? float3(0.86, 0.89, 0.96) : (bm < 3.5 ? float3(0.84, 0.47, 0.22) : (bm < 8.5 ? float3(1.00, 0.69, 0.56) : float3(0.50, 0.53, 0.59))));
         float3 R = reflect(-V, N);
         float hz = R.y;
         float sky = smoothstep(0.05, 0.75, hz);                                  // the bright overhead softbox
@@ -42,13 +42,13 @@ static float3 finishPaint(float3 col, float3 Q, float bm, float3 N, float3 V) {
     }
     // the jelly look's warm / cool rim band must not tint these looks: near the silhouette the colour goes back to the look's own hue (anchor = the palette flesh, FinishLook.swift) at the shaded brightness
     float3 anchor = bm < 1.5 ? float3(0.941, 0.761, 0.235) : bm < 2.5 ? float3(0.788, 0.808, 0.839) : bm < 3.5 ? float3(0.722, 0.412, 0.180) : bm < 4.5 ? float3(0.784, 0.137, 0.310)
-                  : bm < 5.5 ? float3(0.122, 0.710, 0.478) : bm < 6.5 ? float3(0.141, 0.286, 0.784) : float3(0.604, 0.271, 0.839);
+                  : bm < 5.5 ? float3(0.122, 0.710, 0.478) : bm < 6.5 ? float3(0.141, 0.286, 0.784) : bm < 7.5 ? float3(0.604, 0.271, 0.839) : bm < 8.5 ? float3(0.910, 0.600, 0.520) : float3(0.420, 0.440, 0.475);
     float ndv = saturate(dot(N, V));
     float lumC = dot(col, float3(0.2126, 0.7152, 0.0722)), lumA = dot(anchor, float3(0.2126, 0.7152, 0.0722));
     col = mix(col, anchor * (lumC / max(lumA, 1.0e-3)), smoothstep(0.55, 0.15, ndv) * 0.9);
     // the drawing's colour: the jelly shading above lifts and drifts every body (ruby toward pink, sapphire toward sky), so each look is pulled back to the drawing's tone (a per-channel gain on the shaded colour)
     float3 gain = bm < 1.5 ? float3(0.935, 0.81, 0.58) : bm < 2.5 ? float3(0.86, 0.91, 0.956) : bm < 3.5 ? float3(0.755, 0.55, 0.45) : bm < 4.5 ? float3(0.72, 0.29, 0.27)
-                : bm < 5.5 ? float3(0.98, 0.81, 0.65) : bm < 6.5 ? float3(0.27, 0.39, 0.72) : float3(0.52, 0.29, 0.68);
+                : bm < 5.5 ? float3(0.98, 0.81, 0.65) : bm < 6.5 ? float3(0.27, 0.39, 0.72) : bm < 7.5 ? float3(0.52, 0.29, 0.68) : bm < 8.5 ? float3(0.94, 0.78, 0.70) : float3(0.68, 0.70, 0.74);
     col *= gain;
     // the darker lower band round the body (the drawings' shaded belly band) and, on the back, the big soft gloss highlight
     float3 pb = normalize((Q - float3(0.0, 0.725, 0.0)) / float3(0.55, 0.62, 0.55));

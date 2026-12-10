@@ -41,12 +41,14 @@ struct SpeciesInfo {
     /// THE ONE LAUNCH LIST (economy-r1, 1.0 "only a few special looks at first"): the species ids the Jelly Spring sells. Add an id here to release a held-back look in an update.
     /// 1.0: Teddy 4, Pearl 5, Panda 6, Opal 12, Moo 13, Gold 10, Midnight 18, Cotton Candy 19. Held back: Marble 9, Silver 11, Cocoa 14, Blush 15, Sunset 16, Ruby 17, Ocean 20, Lemon-Lime 21,
     /// Lagoon 22, Emerald 23, Sapphire 24, Amethyst 25, Bronze 26. (Tiger 7 and Berry 8 are never for sale.) A save that already owns a held-back look keeps it: only the SALE list is cut.
-    /// The eight that have a StoreKit product (a cash price beside the coins): Teddy, Pearl, Panda, Opal, Moo, Gold, Midnight, Cotton Candy.
+    /// The eight that have a StoreKit product AND are in the bundle: Teddy, Pearl, Panda, Opal, Moo, Gold, Midnight, Cotton Candy (the bundle stays these eight).
+    /// Also on sale at launch, singly (12-10): Rose Gold 27 and Titanium 28 (4,000 coins or $2.99 each, not in the bundle) and Tiger 7 (coins only).
     static let storeSpecials: Set<Int> = [4, 5, 6, 12, 13, 10, 18, 19]
+    static let singleLaunchSpecials: Set<Int> = [JellyRoster.tigerID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
     /// Back to the launch eight (12-02). To release held-back looks in an update, add their ids (e.g. `storeSpecials.union([9, 11])`): the page dots lay themselves out in one or two rows (AdoptionCenter.dotRows).
     /// Capture aid (simulator / dev builds only, `-SpringAllSpecials 1`): every look that could be sold is a Spring page, so the held-back species' moves can be filmed from the Special Moves tab.
     static let captureAll: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SpringAllSpecials") != 0
-    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : storeSpecials.union([JellyRoster.tigerID]) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
+    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : storeSpecials.union(singleLaunchSpecials) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
     /// Every look that could be sold, in page order (the tab-grouped `springLayout`, minus the four starters); `special` is this list cut to `launchSpecials`.
     static var allSpecialCandidates: [Int] { springLayout.map(\.id).filter { $0 >= JellyRoster.characterCount && ($0 != JellyRoster.berryID || captureAll || TestAllSpecies.enabled) } }          // (SpringTabs.springLayout order: grouped by tab)
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
@@ -58,7 +60,7 @@ struct SpeciesInfo {
     }
     static let cowIDs = [JellyRoster.mooID, JellyRoster.cocoaID, JellyRoster.blushID]
     static let lineupRestIDs = [JellyRoster.marbleID, JellyRoster.goldID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.midnightID,
-                                JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID]
+                                JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.sapphireID, JellyRoster.amethystID, JellyRoster.bronzeID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
     static let gradientIDs = [JellyRoster.sunsetID, JellyRoster.cottonCandyID, JellyRoster.oceanID, JellyRoster.lagoonID]
     /// The picker pages: the four starters, then (when adopting more, not the free first gift) the four specials.
     static func pages(includingSpecial: Bool) -> [Int] { includingSpecial ? order + special : order }
@@ -260,6 +262,20 @@ struct SpeciesInfo {
                     bestAt: "Sporty", bestAtKey: .sporty, loves: "Donut", traits: [66, 60, 62, 46, 82],
                     moves: [SpeciesMoveInfo(title: "Penny shine", subtitle: "Signature move", icon: "medal.fill", move: .idle(.pennyShine))],
                     emotes: [.idle(.pennyShine), .face(.hopeful), .blink, .hop, .blink]),
+        // shinies-two (2026-12-10): Rose Gold 27 and Titanium 28, the two newest metals. Their signature moves are Goldie's gleam and Silver's mirror shine under their own kind (no new animation, no new sound).
+        SpeciesInfo(character: JellyRoster.roseGoldID, name: "Rose Gold", epithet: "The glowy one",
+                    signature: "Rose gleam", signatureIcon: "sparkles",
+                    lore: "Woke up in the last pink light of a sunset, still warm. Rose Golds glow a little brighter when someone is kind to them.",
+                    bestAt: "Sweet", bestAtKey: .sweet, loves: "Ice pop", traits: [74, 86, 80, 42, 46],
+                    moves: [SpeciesMoveInfo(title: "Rose gleam", subtitle: "Signature move", icon: "sparkles", move: .idle(.roseGleam)),
+                            SpeciesMoveInfo(title: "Twirl", subtitle: "A dreamy spin", icon: "arrow.triangle.2.circlepath", move: .idle(.tail))],
+                    emotes: [.idle(.roseGleam), .face(.hopeful), .blink, .idle(.sway), .hop]),
+        SpeciesInfo(character: JellyRoster.titaniumID, name: "Titanium", epithet: "The tough one",
+                    signature: "Titanium shine", signatureIcon: "sparkle",
+                    lore: "Woke up in a quiet workshop, cool and smooth to the touch. Titaniums never give up on a game, and they are the last to get tired.",
+                    bestAt: "Sporty", bestAtKey: .sporty, loves: "Onigiri", traits: [48, 54, 62, 78, 88],
+                    moves: [SpeciesMoveInfo(title: "Titanium shine", subtitle: "Signature move", icon: "sparkle", move: .idle(.titaniumShine))],
+                    emotes: [.idle(.titaniumShine), .blink, .face(.focused), .hop, .blink]),
     ]
 
     /// The mockup's palette for the picker screen (saturated page colours sampled from the design boards; purple follows the same family).
@@ -332,6 +348,10 @@ struct SpeciesLook {
                                    card: Color(hex: 0xFAF6FC), rowHi: Color(hex: 0xEBD9FA), padTop: Color(hex: 0xF2ECF7), glow: Color(hex: 0x6A2FA0))
         case JellyRoster.bronzeID: return SpeciesLook(top: Color(hex: 0xF0C79A), bottom: Color(hex: 0xC27A3A), dot: Color(hex: 0xB86F2F), tabFill: Color(hex: 0xF8E2CB), tabLine: Color(hex: 0xDDAE80),
                                    card: Color(hex: 0xFCF6EF), rowHi: Color(hex: 0xF8E2CB), padTop: Color(hex: 0xF4EBE2), glow: Color(hex: 0x8A4F1E))
+        case JellyRoster.roseGoldID: return SpeciesLook(top: Color(hex: 0xF8DDD0), bottom: Color(hex: 0xE2AE98), dot: Color(hex: 0xB76E79), tabFill: Color(hex: 0xFCEBE2), tabLine: Color(hex: 0xE3B3A2),
+                                   card: Color(hex: 0xFDF6F3), rowHi: Color(hex: 0xFCEBE2), padTop: Color(hex: 0xF6ECE8), glow: Color(hex: 0xB0625A))
+        case JellyRoster.titaniumID: return SpeciesLook(top: Color(hex: 0xCDD1D7), bottom: Color(hex: 0x8A9099), dot: Color(hex: 0x5A6068), tabFill: Color(hex: 0xE6E8EC), tabLine: Color(hex: 0xA4A9B1),
+                                   card: Color(hex: 0xF5F7FA), rowHi: Color(hex: 0xE6E8EC), padTop: Color(hex: 0xE9EDF2), glow: Color(hex: 0x3F4C63))
         case JellyRoster.tigerID: return SpeciesLook(top: Color(hex: 0xFFD3A8), bottom: Color(hex: 0xF9A25E), dot: Color(hex: 0xE97A12), tabFill: Color(hex: 0xFFE4C8), tabLine: Color(hex: 0xF2B07A),
                                    card: Color(hex: 0xFFF6EC), rowHi: Color(hex: 0xFFE4C8), padTop: Color(hex: 0xF8EDE3), glow: Color(hex: 0xC4561F))          // (TigerLook: bright orange; the dot is a deeper, fuller orange than Sunset's salmon)
         case JellyRoster.berryID: return SpeciesLook(top: Color(hex: 0xFFC2CF), bottom: Color(hex: 0xF27C98), dot: Color(hex: 0xE5567A), tabFill: Color(hex: 0xFFE0E8), tabLine: Color(hex: 0xF29BB0),

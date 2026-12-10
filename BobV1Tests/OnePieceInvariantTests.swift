@@ -100,6 +100,7 @@ final class OnePieceInvariantTests: XCTestCase {
         .mirrorShine: Entry(seconds: 5, chars: [0], species: JellyRoster.silverID), .rubyGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.rubyID), .zestyBounce: Entry(seconds: 5, chars: [0], species: JellyRoster.lemonLimeID),
         .cloverLuck: Entry(seconds: 5, chars: [0], species: JellyRoster.emeraldID), .sapphireGlow: Entry(seconds: 5, chars: [0], species: JellyRoster.sapphireID), .daydreamFloat: Entry(seconds: 5, chars: [0], species: JellyRoster.amethystID),
         .pennyShine: Entry(seconds: 5, chars: [0], species: JellyRoster.bronzeID), .berryBloom: Entry(seconds: 5, chars: [0], species: JellyRoster.berryID), .blueFlash: Entry(seconds: 5, chars: [0], species: 0),
+        .roseGleam: Entry(seconds: 6, chars: [0], species: JellyRoster.roseGoldID), .titaniumShine: Entry(seconds: 5, chars: [0], species: JellyRoster.titaniumID),
                  // (stage 3 prototypes: TrickAcro.swift, BlobBrain+Moonwalk.swift)
     ]
 

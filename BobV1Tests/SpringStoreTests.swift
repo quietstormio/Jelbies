@@ -34,8 +34,8 @@ final class SpringStoreTests: XCTestCase {
     // MARK: ids
 
     func testSlugTableCoversExactlyTheLaunchSpecials() {
-        let n = SpringProducts.slugs.count          // every non-original look except Berry: the 8 launch specials + Tiger + the 13 held-back looks = 22
-        XCTAssertEqual(n, 22)
+        let n = SpringProducts.slugs.count          // every non-original look except Berry: the 8 launch specials + Tiger + Rose Gold + Titanium + the 13 held-back looks = 24
+        XCTAssertEqual(n, 24)
         XCTAssertEqual(Set(SpringProducts.slugs.keys), Set(SpeciesInfo.allSpecialCandidates).union([JellyRoster.tigerID]).subtracting([JellyRoster.berryID]))
         XCTAssertTrue(SpeciesInfo.storeSpecials.isSubset(of: Set(SpringProducts.slugs.keys)))
         XCTAssertEqual(Set(SpringProducts.bundleSpecies), SpeciesInfo.storeSpecials, "the bundle still covers the eight launch specials")

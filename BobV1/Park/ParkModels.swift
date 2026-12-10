@@ -220,7 +220,7 @@ nonisolated enum ParkWords {
     /// Names a visitor may never take: the species and look names the game uses (a species' own name, a rare jewel tone, a lineup look) and the default pet name.
     static let lookNames = ["Blue", "Lemon Drop", "Matcha", "Taro", "Teddy", "Pearl", "Panda", "Opal", "Moomoo", "Sugar Cloud", "Goldie", "Stargazer", "Cocoa", "Rosie", "Sunset", "Ocean",
                             "Lagoon", "Marble", "Silver", "Ruby", "Fizzy Pop", "Clover", "Sapphire", "Daydream", "Penny", "Deep Sea", "Honey", "Jade", "Violet", "Bob",
-                            "Amber", "Emerald", "Amethyst", "Gold", "Midnight", "Bronze", "Blush", "Moo", "Cotton Candy", "Lemon-Lime"]
+                            "Amber", "Emerald", "Amethyst", "Gold", "Midnight", "Bronze", "Blush", "Moo", "Cotton Candy", "Lemon-Lime", "Rose Gold", "Titanium"]
     /// Every hand-written visitor name: the stock pool, the spare list, the extras and the 400+ in ParkWordLists, without the look names, no duplicates (compared lower case).
     static let allNames: [String] = {
         func letters(_ n: String) -> String { String(n.lowercased().filter { $0.isLetter }) }          // ("Jelly Bean" and "Jellybean" are one name)

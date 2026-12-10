@@ -70,7 +70,7 @@ struct AdoptionCenter: View {
     @State private var tab: PickerTab = .about
     /// Where the controls and titles are on screen: the backdrop's bubbles keep away from them.
     @State private var keepClear: [CGRect] = []
-    /// The Spring's page-dot tab (Original / Wildlife / Metal / Gradient; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
+    /// The Spring's page-dot tab (Classics / Critters / Fades / Gems / Shinies; SpringTabs.swift). Always the tab of the current page unless the player just tapped another one.
     @State private var spTab: SpringTab
     /// The Tricks tab's highlighted row: the one the player tapped last (the first until then); back to the first on a new page.
     @State private var selectedMove = 0
@@ -490,6 +490,12 @@ struct AdoptionCenter: View {
         .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
     }
 
+    /// Clear space kept above and below the sideways iPhone's right column: the larger of the window's own top / bottom safe inset and 6 pt.
+    private static var slimEdge: CGFloat {
+        let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }
+        return max(6, w?.safeAreaInsets.bottom ?? 0, w?.safeAreaInsets.top ?? 0)
+    }
+
     private func landscapeLayout(_ size: CGSize) -> some View {
         let half = size.width / 2
         let mh = (size.width - 2 * Self.padMargin(size)) / 2          // half of the window inside its margins (= half on a phone)
@@ -522,16 +528,19 @@ struct AdoptionCenter: View {
                     .scaleEffect(uc, anchor: .top)
                     .frame(width: 440 * uc, height: compactH * uc, alignment: .top)
                 } else {
-                    let headH: CGFloat = landH, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = 6
-                    let colH: CGFloat = naming || step == .pick ? headH + cardH + ctaH + gap * 2 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
+                    let slim = !HUDLayout.isPad && step == .species          // the sideways iPhone's species page: the compact title block, the parts summed (nothing is cut by the bottom edge)
+                    let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+                    let headH: CGFloat = slim ? Self.compactHeaderHeight(rows: rows, tabs: tabsOn) : landH, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = slim ? 12 : 6
+                    let colH: CGFloat = naming || step == .pick || slim ? headH + cardH + ctaH + gap * 2 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
+                    let urS = slim ? min((mh - 20) / 440, (size.height - 2 * Self.slimEdge) / colH, cap) : ur
                     VStack(spacing: gap) {
-                        headerBlock.frame(width: 440, height: headH, alignment: .top)
+                        headerBlockView(compact: slim).frame(width: 440, height: headH, alignment: .top)
                         sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
                         cta.frame(width: 400, height: ctaH)
                     }
                     .frame(width: 440, height: colH, alignment: .top)
-                    .scaleEffect(ur, anchor: .top)
-                    .frame(width: 440 * ur, height: colH * ur, alignment: .top)
+                    .scaleEffect(urS, anchor: .top)
+                    .frame(width: 440 * urS, height: colH * urS, alignment: .top)
                 }
             }
             .frame(width: half, height: size.height)
@@ -598,7 +607,7 @@ struct AdoptionCenter: View {
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             let dp = dotPages
             VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
-                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 360).padding(.bottom, 2) }
+                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 400).padding(.bottom, 2) }
                 ForEach(Array(Self.dotRows(dp.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {
                         ForEach(row, id: \.self) { k in
@@ -792,19 +801,27 @@ struct AdoptionCenter: View {
     }
 
     /// Overline, name, epithet and the four colour dots (design: overline y 18, name y 61, epithet y 104, dots y 134 in this 150-high block).
-    private var headerBlock: some View {
-        ZStack(alignment: .top) {
+    private var headerBlock: some View { headerBlockView(compact: false) }
+
+    /// The sideways iPhone's right pane (12-10, owner: "that's too close ... ensure it all fits"): the same title block pulled up (no empty band above "THE JELLY SPRING"), airier between the tabs, the dots and the card.
+    /// Design units: overline 9, name 42, epithet 82, tabs 104...132, dots 146...172 (one row), then the card 12 below, the button 12 under it.
+    static func compactDotsTop(tabs: Bool) -> CGFloat { tabs ? 146 : 104 }
+    static func compactHeaderHeight(rows: Int, tabs: Bool) -> CGFloat { compactDotsTop(tabs: tabs) + CGFloat(max(rows, 1)) * dotCell }
+
+    private func headerBlockView(compact: Bool) -> some View {
+        let tabsTopY: CGFloat = compact ? 104 : Self.tabsTop
+        return ZStack(alignment: .top) {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.2).foregroundStyle(look.onPage.opacity(0.78))
-                .fixedSize().pickerKeepClear().frame(height: 20).position(x: 220, y: 18)
+                .fixedSize().pickerKeepClear().frame(height: 20).position(x: 220, y: compact ? 9 : 18)
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
-                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: 61)
+                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: compact ? 42 : 61)
                 HStack(spacing: 8) {
                     Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
                     if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours) }
                 }
-                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: step == .pick ? 101 : 104)
+                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: compact ? 82 : (step == .pick ? 101 : 104))
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
@@ -830,7 +847,7 @@ struct AdoptionCenter: View {
                 }
             }
             .pickerKeepClear(step == .species)
-            .position(x: 221, y: Self.dotsCenterY(rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn))
+            .position(x: 221, y: compact ? Self.compactDotsTop(tabs: tabsOn) + CGFloat(max(dotsScroll ? 1 : Self.dotRows(dotPages.count).count, 1)) * Self.dotCell / 2 : Self.dotsCenterY(rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn))
             .opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species)
             .accessibilityHidden(true)
         }
@@ -844,7 +861,7 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
-            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 330, height: Self.tabH).offset(x: 55, y: Self.tabsTop).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 400, height: Self.tabH).offset(x: 20, y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
     }
 
@@ -864,15 +881,15 @@ struct AdoptionCenter: View {
         .onTapGesture { jump(to: i) }
     }
 
-    /// The small tab strip: Original / Wildlife / Metal / Gradient (only those with a page), the current page's tab filled.
-    // (The strip's text stops growing at 1.15x so the four words fit their pills at every text size; the default size is unchanged.)
+    /// The small tab strip: Classics / Critters / Fades / Gems / Shinies (only those with a page), the current page's tab filled.
+    // (The strip's text stops growing at 1.15x so the five words fit their pills at every text size; the default size is unchanged.)
     private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
                 let on = entry.tab == spTab
                 Button { selectSpringTab(entry.tab) } label: {
                     Text(entry.tab.title).font(JFont.scaled(font, on ? .heavy : .bold, cap: 1.15)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
-                        .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
+                        .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
                         .frame(maxWidth: .infinity, minHeight: height)
                         .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.38)))
                         .contentShape(Capsule())
