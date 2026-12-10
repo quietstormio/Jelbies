@@ -89,7 +89,7 @@ struct CampChrome: View {
                 }
                 if park.phase == .playing {
                     TipAnchor("camp", ready: !ui.members.isEmpty, delay: 0.8)          // the first-time tip: once somebody is at Camp
-                    if ui.members.isEmpty, ui.sheet == .none { emptyCard }
+                    if ui.members.isEmpty, ui.sheet == .none { emptyCard(wide: wide) }
                     if let c = selectedCreature, ui.sheet == .none, !ui.moving {
                         if wide { HStack { Spacer(); card(c).frame(width: min(320, g.size.width * 0.37)).padding(.top, 70).padding(.bottom, 90).padding(.trailing, 8) } }
                         else { VStack { Spacer(); card(c).padding(.horizontal, 10).padding(.bottom, 14) } }
@@ -212,7 +212,7 @@ struct CampChrome: View {
         .transition(.opacity)
     }
 
-    private var emptyCard: some View {
+    private func emptyCard(wide: Bool) -> some View {
         VStack {
             Spacer()
             VStack(spacing: 8) {
@@ -223,8 +223,9 @@ struct CampChrome: View {
             .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 360)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.22), radius: 8, y: 3))
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("camp-empty")
-            Spacer().frame(height: 170)
+            Spacer().frame(height: wide ? 0 : 170)
         }
+        .padding(.top, wide ? 58 : 0).padding(.bottom, wide ? 92 : 0)          // sideways: the card sits between the top bar and the Drop off / Home buttons, never over the bar
     }
 
     // MARK: sheets (they read the SAVED lists)
