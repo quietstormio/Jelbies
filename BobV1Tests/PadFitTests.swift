@@ -38,4 +38,60 @@ final class PadFitTests: XCTestCase {
         let plain = UIHostingController(rootView: PadScaled(scale: 1) { Color.red.frame(width: 200, height: 100) })
         XCTAssertEqual(plain.sizeThatFits(in: CGSize(width: 1000, height: 1000)).width, 200, accuracy: 0.5)
     }
+
+    // MARK: - the continuous page scale (PadFillLayout.largestScale)
+
+    func testLargestScaleIsContinuousAndRoundedDown() {
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: { $0 <= 1.3634 }), 1.363, accuracy: 0.0005)
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: { $0 <= 1.8 }), 1.8, accuracy: 0.0005, "everything fits: the top")
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: { $0 <= 1.5 }), 1.5, accuracy: 0.0015, "exactly on a step: never above it")
+        XCTAssertLessThanOrEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: { $0 <= 1.5 }), 1.5)
+    }
+
+    func testLargestScaleSkipsAGapAndHonoursTheFloor() {
+        // fit is not monotone: true on [1.0, 1.2] and [1.5, 1.52] (the scan finds the upper island first)
+        let island: (CGFloat) -> Bool = { ($0 >= 1.0 && $0 <= 1.2) || ($0 >= 1.5 && $0 <= 1.52) }
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: island), 1.52, accuracy: 0.002)
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1, fits: { _ in false }), 1, "nothing fits: minScale")
+        XCTAssertEqual(PadFillLayout.largestScale(maxScale: 1.8, minScale: 1.3, fits: { _ in false }), 1.3, "nothing fits: minScale 1.3")
+        var asked: [CGFloat] = []
+        let s = PadFillLayout.largestScale(maxScale: 1.8, minScale: 1.3, fits: { asked.append($0); return $0 <= 1.2 })
+        XCTAssertEqual(s, 1.3, "a page that fits only below the floor lands on the floor")
+        XCTAssertGreaterThanOrEqual(asked.min() ?? 9, 1.3 - 1e-6, "never asked about a scale under 1.3")
+    }
+
+    // MARK: - the equal bands (PadTwoColumnLayout.split)
+
+    func testSplitMakesTheTwoBandsEqual() {
+        let r = PadTwoColumnLayout.split(H: 900, hdr: 60, btn: 74, why: 24, headerInset: 4, lmin: 300, lmax: 500, rmin: 280, rmax: 520)
+        XCTAssertEqual(r.colsH, 500, accuracy: 0.001, "the columns grow to the smaller maximum")
+        let above = r.y1 - (60 - 4), below = (900 - 74) - (r.y1 + r.colsH)
+        XCTAssertEqual(above, r.V, accuracy: 0.001); XCTAssertEqual(below, r.V, accuracy: 0.001)
+        XCTAssertEqual(above, below, accuracy: 0.001, "equal bands above and below the columns")
+    }
+
+    func testSplitClampsTheColumnsAndKeepsRoomForTheWhyLine() {
+        let tall = PadTwoColumnLayout.split(H: 2000, hdr: 60, btn: 74, why: 24, headerInset: 4, lmin: 300, lmax: 500, rmin: 280, rmax: 520)
+        XCTAssertEqual(tall.colsH, 500, accuracy: 0.001, "never above the columns' maximum")
+        let tight = PadTwoColumnLayout.split(H: 60 + 74 + 300 + 2 * 28 - 4, hdr: 60, btn: 74, why: 24, headerInset: 4, lmin: 300, lmax: 500, rmin: 280, rmax: 520)
+        XCTAssertEqual(tight.colsH, 300, accuracy: 0.001, "never under the larger minimum")
+        XCTAssertGreaterThanOrEqual(tight.V, 24 + 4 - 0.001, "at the page's own minimum height the band still holds the why line")
+        let mid = PadTwoColumnLayout.split(H: 60 + 74 + 400 + 90, hdr: 60, btn: 74, why: 24, headerInset: 4, lmin: 300, lmax: 500, rmin: 280, rmax: 520)
+        XCTAssertGreaterThanOrEqual(mid.V, 28 - 0.001)
+        XCTAssertGreaterThanOrEqual(mid.colsH, 300); XCTAssertLessThanOrEqual(mid.colsH, 500)
+        let odd = PadTwoColumnLayout.split(H: 900, hdr: 60, btn: 74, why: 24, headerInset: 4, lmin: 200, lmax: 350, rmin: 400, rmax: 380)
+        XCTAssertEqual(odd.colsH, 400, accuracy: 0.001, "a maximum under the minimum never wins")
+    }
+
+    // MARK: - the carousel and the plan log
+
+    func testPlanLogIsOffWithoutTheDevSwitch() {
+        let name = "PadFitTests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        d.set("1", forKey: "PadPlanLog")
+        XCTAssertNil(PadPlanLog.target(devArgs: false, defaults: d))
+        XCTAssertEqual(PadPlanLog.target(devArgs: true, defaults: d), "1")
+        d.set("0", forKey: "PadPlanLog")
+        XCTAssertNil(PadPlanLog.target(devArgs: true, defaults: d))
+    }
 }

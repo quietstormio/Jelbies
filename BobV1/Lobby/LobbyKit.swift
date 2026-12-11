@@ -104,12 +104,13 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
 
     /// Sideways on iPad: header, two columns (place picker left, Jelmiko picker and stats right), the bar across the full width at the bottom (PadTwoColumnLayout). (was: both columns reach the bottom margin (the picker takes the right column's free height).
     private func padTwoColumnPage() -> some View {
-        // PadTwoColumnLayout takes EXACTLY four children, in this order: header, left column, right column, bar
-        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
+        // PadTwoColumnLayout takes EXACTLY five children, in this order: header, left column, right column, buttons, why line
+        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section) {
             header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
             left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
             right.padding(.top, -Space.row).frame(maxWidth: .infinity, alignment: .top)          // (-12: the callers pad the right block 12 pt from the top, the left column has no such padding: the two headings share one baseline)
-            VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            VStack(spacing: 0) { bar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            whyLine.padding(.horizontal, Space.gutter)
         }
         .environment(\.lobbyFillHeight, true)
     }
@@ -157,9 +158,9 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     if g.size.width > g.size.height {
                         ViewThatFits(in: .vertical) {          // sideways: two columns (place picker and bar left, Jelmiko picker and stats right), the old scrolling page as the last fall-back
                             if let c = gridColumns {          // the grid: every card visible, only if the page still lands at 1.3 or more with cards of at least 130 pt
-                                PadPageFill(window: g.size, minDesignWidth: max(736, 2 * (CGFloat(c) * 140 - 10) + 56), minScale: 1.3) { padTwoColumnPage().environment(\.lobbyGrid, true) }
+                                PadPageFill(window: g.size, minDesignWidth: max(736, 2 * (CGFloat(c) * 140 - 10) + 56), minScale: 1.3, continuous: true) { padTwoColumnPage().environment(\.lobbyGrid, true) }
                             }
-                            PadPageFill(window: g.size, minDesignWidth: 736) { padTwoColumnPage() }
+                            PadPageFill(window: g.size, minDesignWidth: 736, continuous: true) { padTwoColumnPage() }
                             padScrollingPage
                         }
                         .frame(maxHeight: .infinity)

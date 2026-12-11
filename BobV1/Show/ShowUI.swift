@@ -661,7 +661,7 @@ struct StudioScreen: View {
         GeometryReader { g in
             // the same arrangement, laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits (PadFit.swift, PadPageFill); the page below is the fall-back
             ViewThatFits(in: .vertical) {
-                PadPageFill(window: g.size, minDesignWidth: 736) { padLandscapeFilled }
+                PadPageFill(window: g.size, minDesignWidth: 736, continuous: true) { padLandscapeFilled }
                 padLandscapeScrolling
             }
             .frame(maxHeight: .infinity)
@@ -670,17 +670,14 @@ struct StudioScreen: View {
     }
 
     private var padLandscapeFilled: some View {
-        // PadTwoColumnLayout takes EXACTLY four children, in this order: header, left column, right column, bar
-        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
+        // PadTwoColumnLayout takes EXACTLY five children, in this order: header, left column, right column, buttons, why line
+        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section) {
             lobbyHeader.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
             leftColumn.frame(maxWidth: .infinity, alignment: .topLeading)
             rightColumn.frame(maxWidth: .infinity, alignment: .topLeading)
-            VStack(spacing: 0) {
-                Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
-                enterBar
-            }
-            .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            VStack(spacing: 0) { enterBar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8).padding(.horizontal, Space.gutter)
         }
         .environment(\.lobbyFillHeight, true)
     }

@@ -120,16 +120,39 @@ struct PadFillLayout: Layout {
     /// A page that is only wanted at this scale or larger (the grid arrangement of the two-column lobbies): asked for its height with none proposed, it reports the height it needs AT this scale
     /// (and an impossible height when the design window at this scale would be narrower than `minDesignWidth`), so a `ViewThatFits` falls through to the next arrangement. 1 = any scale.
     var minScale: CGFloat = 1
+    /// The sideways two-column lobbies: the scale is the continuous largest one that fits (`largestScale`), not a multiple of 0.05. false = the old 0.05 scan (the upright pages stay as they were).
+    var continuous = false
     private static let step: CGFloat = 0.05
 
-    /// The scale chosen for `child` in `window` (1 when nothing fits). Scanned from `maxScale` down in 0.05 steps.
-    static func scale(for child: LayoutSubview, window: CGSize, maxScale: CGFloat, minDesignWidth: CGFloat) -> CGFloat {
+    /// The largest scale in [`minScale`, `maxScale`] for which `fits` is true: a plain scan down from `maxScale` in 0.05 steps to the first that fits (fit is not strictly monotone), then 12 bisections between
+    /// that step and the one above it (or `maxScale`), rounded DOWN to 0.001. Nothing fits: `minScale`.
+    static func largestScale(maxScale: CGFloat, minScale: CGFloat, fits: (CGFloat) -> Bool) -> CGFloat {
+        var s0: CGFloat?
+        var i = 0
+        while true {
+            let s = maxScale - CGFloat(i) * step
+            if s < minScale - 1e-6 { break }
+            if fits(s) { s0 = s; break }
+            i += 1
+        }
+        guard let base = s0 else { return minScale }
+        var lo = base
+        if base < maxScale - 1e-6 {
+            var hi = min(base + step, maxScale)
+            for _ in 0..<12 { let mid = (lo + hi) / 2; if fits(mid) { lo = mid } else { hi = mid } }
+        }
+        return max(floor(lo * 1000 + 1e-6) / 1000, minScale)
+    }
+
+    /// The scale chosen for `child` in `window` (1 when nothing fits). Scanned from `maxScale` down in 0.05 steps; `continuous`: then refined (see `largestScale`), never under `minScale`.
+    static func scale(for child: LayoutSubview, window: CGSize, maxScale: CGFloat, minDesignWidth: CGFloat, minScale: CGFloat = 1, continuous: Bool = false) -> CGFloat {
         guard window.width > 0, window.height > 0 else { return 1 }
         func fits(_ s: CGFloat) -> Bool {
             let dw = window.width / s
             if s > 1, dw < minDesignWidth { return false }
             return child.sizeThatFits(ProposedViewSize(width: dw, height: nil)).height <= window.height / s + 0.5
         }
+        if continuous { return largestScale(maxScale: maxScale, minScale: max(minScale, 1), fits: fits) }
         // the largest scale that fits, scanning down from `maxScale` (a plain scan: fit is not strictly monotone, a narrower design window can make a page taller)
         let n = Int(((maxScale - 1) / step).rounded())
         for i in stride(from: n, to: 0, by: -1) where fits(1 + CGFloat(i) * step) { return 1 + CGFloat(i) * step }
@@ -149,7 +172,8 @@ struct PadFillLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let c = subviews.first else { return }
         let size = CGSize(width: bounds.width, height: bounds.height)
-        let s = Self.scale(for: c, window: size, maxScale: maxScale, minDesignWidth: minDesignWidth)
+        let s = Self.scale(for: c, window: size, maxScale: maxScale, minDesignWidth: minDesignWidth, minScale: minScale, continuous: continuous)
+        if continuous { PadPlanLog.log(String(format: "PADPLAN s=%.3f W/s=%.1f H/s=%.1f", s, size.width / s, size.height / s)) }
         c.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: size.width / s, height: size.height / s))
     }
 }
@@ -171,10 +195,12 @@ struct PadPageFill<Content: View>: View {
     /// The page is never laid out narrower than this at a scale above 1 (the two-column sideways lobbies: two columns of at least 340 pt, so 736).
     var minDesignWidth: CGFloat = 440
     var minScale: CGFloat = 1
+    /// The sideways two-column lobbies: the continuous scale (see `PadFillLayout.continuous`).
+    var continuous = false
     @ViewBuilder var content: () -> Content
     @State private var ready = false
     var body: some View {
-        PadFillLayout(window: window, minDesignWidth: minDesignWidth, minScale: minScale) {
+        PadFillLayout(window: window, minDesignWidth: minDesignWidth, minScale: minScale, continuous: continuous) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).modifier(PadFillScale(target: window.width))
         }
         .opacity(ready ? 1 : 0)
@@ -184,41 +210,69 @@ struct PadPageFill<Content: View>: View {
 }
 
 
-/// The sideways iPad lobby page: header on top, two equal columns under it, the bar across the full width at the bottom. Four children in this order: header, left, right, bar.
-/// The columns are both given the same height: from their natural height (the larger of the two) up to the smaller of what the two can grow to (their flexible pictures have caps);
-/// whatever is still left over stays between the columns and the bar, never inside a column. The header and the bar are inset by their own padding; only the columns are inset by `gutter`.
+/// `-PadPlanLog <path or 1>` (dev arguments only): one line per placement of the sideways lobby page (scale, columns, bands) printed, and appended to the file when a path is given. Read once.
+enum PadPlanLog {
+    static func target(devArgs: Bool, defaults: UserDefaults) -> String? {
+        guard devArgs, let v = defaults.string(forKey: "PadPlanLog"), !v.isEmpty, v != "0" else { return nil }
+        return v
+    }
+    static let path: String? = target(devArgs: DevArgs.enabled, defaults: .standard)
+    static func log(_ line: @autoclosure () -> String) {
+        guard let p = path else { return }
+        let l = line()
+        print(l)
+        if p.hasPrefix("/"), let d = (l + "\n").data(using: .utf8) {
+            if let h = FileHandle(forWritingAtPath: p) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: URL(fileURLWithPath: p)) }
+        }
+    }
+}
+
+/// The sideways iPad lobby page: header on top, two equal columns under it, the bar across the full width at the bottom. FIVE children in this order: header, left, right, buttons, why line.
+/// The columns are both given the same height: from their natural height (the larger of the two) up to the smaller of what the two can grow to (their flexible pictures have caps).
+/// What is left over is split into two EQUAL visible bands: from the header's back button down to the columns, and from the columns down to the buttons (the why line, always reserved, sits inside the
+/// lower band and counts in it). The header and the bar are inset by their own padding; only the columns are inset by `gutter`.
 struct PadTwoColumnLayout: Layout {
-    var gutter: CGFloat, section: CGFloat, headerGap: CGFloat, barGap: CGFloat
+    var gutter: CGFloat, section: CGFloat
+    /// The header block ends this far under the back button's bottom edge.
+    var headerInset: CGFloat = 4
     private func colW(_ w: CGFloat) -> CGFloat { max((w - 2 * gutter - section) / 2, 1) }
-    private struct M { var hdr: CGFloat, bar: CGFloat, minC: CGFloat, maxC: CGFloat }
+
+    /// The column height and the band: `H` the page height, `hdr` / `btn` / `why` the measured blocks, `l*` / `r*` the columns' least and largest heights. `colsH` = the columns' height, `V` = the visible band above and
+    /// below them (back button bottom -> column top, column bottom -> button top), `y1` = the columns' top from the page top. The lower band holds the why line: `V` is never under `why + 4` while the columns are at their least.
+    static func split(H: CGFloat, hdr: CGFloat, btn: CGFloat, why: CGFloat, headerInset: CGFloat, lmin: CGFloat, lmax: CGFloat, rmin: CGFloat, rmax: CGFloat) -> (colsH: CGFloat, V: CGFloat, y1: CGFloat) {
+        let minC = max(lmin, rmin), maxC = max(minC, min(lmax, rmax)), vMin = why + 4
+        let free = H - hdr - btn
+        let colsH = min(max(free - (2 * vMin - headerInset), minC), maxC)
+        let V = (free - colsH + headerInset) / 2
+        return (colsH, V, hdr + V - headerInset)
+    }
+
+    private struct M { var hdr: CGFloat, btn: CGFloat, why: CGFloat, lmin: CGFloat, lmax: CGFloat, rmin: CGFloat, rmax: CGFloat }
     private func measure(_ w: CGFloat, _ s: Subviews) -> M {
         let cw = colW(w)
-        let hdr = s[0].sizeThatFits(ProposedViewSize(width: w, height: nil)).height
-        let bar = s[3].sizeThatFits(ProposedViewSize(width: w, height: nil)).height
-        let lmin = s[1].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height
-        let rmin = s[2].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height
-        let lmax = s[1].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height
-        let rmax = s[2].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height
-        let minC = max(lmin, rmin)
-        return M(hdr: hdr, bar: bar, minC: minC, maxC: max(minC, min(lmax, rmax)))
+        let one = ProposedViewSize(width: w, height: nil)
+        return M(hdr: s[0].sizeThatFits(one).height, btn: s[3].sizeThatFits(one).height, why: s[4].sizeThatFits(one).height,
+                 lmin: s[1].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height, lmax: s[1].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height,
+                 rmin: s[2].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height, rmax: s[2].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        assert(subviews.count == 4, "PadTwoColumnLayout takes exactly four children: header, left, right, bar")
-        guard subviews.count == 4 else { return .zero }
+        assert(subviews.count == 5, "PadTwoColumnLayout takes exactly five children: header, left, right, buttons, why line")
+        guard subviews.count == 5 else { return .zero }
         let w = proposal.width ?? 800
         if let h = proposal.height { return CGSize(width: w, height: h) }
-        let m = measure(w, subviews)
-        return CGSize(width: w, height: m.hdr + headerGap + m.minC + barGap + m.bar)
+        let m = measure(w, subviews), vMin = m.why + 4
+        return CGSize(width: w, height: m.hdr + (vMin - headerInset) + max(m.lmin, m.rmin) + vMin + m.btn)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 4 else { return }
+        guard subviews.count == 5 else { return }
         let w = bounds.width, cw = colW(w), m = measure(w, subviews)
-        let colsH = min(max(bounds.height - m.hdr - headerGap - barGap - m.bar, m.minC), m.maxC)
-        let spare = max(bounds.height - m.hdr - headerGap - barGap - m.bar - colsH, 0)          // what is left over: half above the columns, half below them (never one band)
-        let y1 = bounds.minY + m.hdr + headerGap + spare / 2
+        let p = Self.split(H: bounds.height, hdr: m.hdr, btn: m.btn, why: m.why, headerInset: headerInset, lmin: m.lmin, lmax: m.lmax, rmin: m.rmin, rmax: m.rmax)
+        PadPlanLog.log(String(format: "PADPLAN cw=%.1f lmin/lmax/rmin/rmax=%.1f/%.1f/%.1f/%.1f colsH=%.1f V=%.1f", cw, m.lmin, m.lmax, m.rmin, m.rmax, p.colsH, p.V))
+        let y1 = bounds.minY + p.y1
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.hdr))
-        subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))
-        subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))
-        subviews[3].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.bar), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.bar))
+        subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: p.colsH))
+        subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: p.colsH))
+        subviews[3].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.btn), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.btn))
+        subviews[4].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.btn - m.why), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.why))
     }
 }
