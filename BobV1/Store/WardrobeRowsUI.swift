@@ -8,18 +8,38 @@ import SwiftUI
 
 /// Filter chips: All, Hats, Faces, Shoes, Clothes (the ones with goods). The same capsule as the Shop's slot chips; the row scrolls when it does not fit (a small phone, a narrow column).
 struct WardrobeFilterBar: View {
+    /// iPad Dress up: the chips wrap onto more lines and are all whole, instead of one sideways-scrolling row (false = every other place).
+    var wrap = false
     @Binding var filter: WardrobeFilter
     var available: [WardrobeFilter]
     var idPrefix: String
     var body: some View {
+        if wrap {
+            FlowLayout(spacing: Space.chipGap) {
+                ForEach(available, id: \.rawValue) { f in
+                    let on = filter == f
+                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { filter = f } } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: f.symbol).font(.system(size: wrap ? 14 : 12, weight: .heavy))
+                            Text(f.title).font(SK.font(wrap ? 15 : 13, .heavy))
+                        }
+                        .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: Space.tapMin)
+                        .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)\(f.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2)
+            .accessibilityIdentifier("\(idPrefix)chips")
+        } else {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.chipGap) {
                 ForEach(available, id: \.rawValue) { f in
                     let on = filter == f
                     Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { filter = f } } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: f.symbol).font(.system(size: 12, weight: .heavy))
-                            Text(f.title).font(SK.font(13, .heavy))
+                            Image(systemName: f.symbol).font(.system(size: wrap ? 14 : 12, weight: .heavy))
+                            Text(f.title).font(SK.font(wrap ? 15 : 13, .heavy))
                         }
                         .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: Space.tapMin)
                         .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
@@ -33,6 +53,7 @@ struct WardrobeFilterBar: View {
         .scrollEdgeFade()
         .frame(minHeight: Space.tapMin)
         .accessibilityIdentifier("\(idPrefix)chips")
+        }
     }
 }
 

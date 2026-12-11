@@ -374,6 +374,7 @@ struct WardrobeStrip: View {
                 }
                 .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 30)
             }
+            .modifier(VerticalFadeIf(on: wrapColumns != nil))
             .accessibilityIdentifier("wardrobe-grid")
             .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
         }
@@ -410,6 +411,12 @@ struct WardrobeStrip: View {
     static func shownTag(_ look: WearLook, _ theme: ShowTheme) -> WearTag? {
         look.tags.first(where: { $0 == theme.main }) ?? look.tags.first(where: { $0 == theme.friend }) ?? look.tags.first
     }
+}
+
+/// The shared soft vertical edge fade, only when `on` (iPad's wrapping grid).
+struct VerticalFadeIf: ViewModifier {
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View { if on { content.scrollEdgeFadeVertical() } else { content } }
 }
 
 /// What a Dress up card looks like (no game state: the picture loads itself from the shared mini-render cache). The picture is a square as wide as the card
@@ -934,9 +941,11 @@ struct DressUpScreen: View {
     static func isPadUpright(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?, pad: Bool = HUDLayout.isPad) -> Bool { pad && height > width && vSize != .compact }
     /// Columns of the clothes grid: cards about 150 pt wide (4 on the mini, 6 on the 13-inch upright).
     static func padColumns(width: CGFloat) -> Int { max(3, Int(((width + Space.row) / (150 + Space.row)).rounded())) }
+    /// iPad sideways: whole cards in the right column, 3 across when they are at least about 130 pt wide (the 13-inch), fewer on the narrower mini column.
+    static func sideColumns(width: CGFloat) -> Int { max(2, min(3, Int(((width - 16 + Space.row) / (130 + Space.row)).rounded(.down)))) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
-    private func rule(big: Bool = false, pad: CGFloat = 1) -> some View {
+    private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
                 .font(SK.font(big ? 17 : 12, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
@@ -944,8 +953,8 @@ struct DressUpScreen: View {
         }
         .frame(maxWidth: .infinity)
     }
-    private var chips: some View {
-        WardrobeFilterBar(filter: $filter, available: WardrobeFilter.available(owned: StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear)), idPrefix: "wardrobe-slot-")
+    private func chips(wrap: Bool = false) -> some View {
+        WardrobeFilterBar(wrap: wrap, filter: $filter, available: WardrobeFilter.available(owned: StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear)), idPrefix: "wardrobe-slot-")
     }
     private var grid: some View {
         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -961,11 +970,13 @@ struct DressUpScreen: View {
                         header
                         DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * 0.43).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
-                        chips
+                        chips(wrap: true)
                         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else if Self.isSplit(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
+                    let pad = HUDLayout.isPad
+                    let colW = pad ? (g.size.width * 0.42).rounded() : min(430, g.size.width * 0.46)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 6) {
                             header
@@ -973,14 +984,18 @@ struct DressUpScreen: View {
                             rule(big: HUDLayout.isPad)
                         }
                         .frame(maxWidth: .infinity)
-                        VStack(spacing: 8) { chips; grid }.frame(width: min(430, g.size.width * 0.46))
+                        VStack(spacing: 8) {
+                            chips(wrap: pad)
+                            if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.sideColumns(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
+                        }
+                        .frame(width: colW)
                     }
                 } else {
                     VStack(spacing: 6) {
                         header
                         DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: Self.figureHeight(containerHeight: g.size.height))
                         rule()
-                        chips
+                        chips()
                         grid
                     }
                 }
