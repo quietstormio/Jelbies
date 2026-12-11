@@ -132,7 +132,8 @@ final class CardKeepOutTests: XCTestCase {
         let cam = GameCamera.camera(aspect: aspect)
         let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction
         let r = d / 2 + CardKeepOutTuning.ringExtra + CardKeepOutTuning.ringClear
-        let f = CardKeepOutField(viewProj: cam.viewProj, size: size, card: card, bounds: GameCamera.roamRectWide, onFloor: floorRule, ring: (r, d))
+        let top = CGRect(x: 50, y: 124, width: 340, height: 310)          // (the intro card on a Pro Max upright)
+        let f = CardKeepOutField(viewProj: cam.viewProj, size: size, card: top, bounds: GameCamera.roamRectWide, onFloor: floorRule, ring: (r, d))
         XCTAssertTrue(f.ringOK, "portrait phone: the ring rule leaves a 1.0 x 0.8 m patch")
         var blockedCells = 0
         for j in 0..<f.nz { for i in 0..<f.nx {
