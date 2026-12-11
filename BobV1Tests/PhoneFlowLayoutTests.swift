@@ -59,4 +59,12 @@ final class PhoneFlowLayoutTests: XCTestCase {
         _ = host(Celebration(name: "Bob", toCamp: false, probe: { upright = $0 }), size: CGSize(width: 375, height: 667))
         XCTAssertEqual(upright.midX, 375 / 2, accuracy: 1, "upright the line stays centred on the screen as before")
     }
+
+    /// The shoe try-on frame holds the tallest species (Matcha's antenna balls at their largest) with a margin, and the soles with room for both shoes.
+    func testShoeFrameHoldsTheTallestHeadPieceAndTheShoes() {
+        let top = MelonController.shoeFrameFocus + MelonController.shoeFrameSpan / 2, bottom = MelonController.shoeFrameFocus - MelonController.shoeFrameSpan / 2
+        XCTAssertGreaterThanOrEqual(top, MelonController.tallestHeadTop + 0.02, "the antenna balls end inside the frame with a margin")
+        XCTAssertLessThanOrEqual(bottom, -0.5, "the soles and both shoes are inside the frame")
+        XCTAssertGreaterThan(MelonController.shoeFrameSpan, 2.2, "not tighter than the old frame that cut Matcha's antennae")
+    }
 }
