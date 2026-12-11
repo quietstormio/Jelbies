@@ -82,8 +82,8 @@ struct SpringTag: View {
 
     var body: some View {
         switch kind {
-        case .rareFind: chip("sparkles", "Rare find", fill: SK.honey, id: "spring-tag-rare")
-        case .yours: chip("checkmark.seal.fill", "Yours", fill: SK.mint, id: "spring-tag-yours")
+        case .rareFind: chip("sparkles", "Rare find", fill: SK.honey, id: "spring-tag-rare", small: true)
+        case .yours: chip("checkmark.seal.fill", "Yours", fill: SK.mint, id: "spring-tag-yours", small: true)
         case .bundle(let price):
             Button { AudioHub.shared.uiTap(); onBundle() } label: {
                 ViewThatFits(in: .horizontal) {          // the words never truncate: the full line, then a smaller one (a long price such as "US$12.99"), then just "All 8"
@@ -103,8 +103,8 @@ struct SpringTag: View {
     }
 
     /// `fixed`: a font size, the text is then measured at its full width (never scaled or cut: the caller offers a smaller variant instead); nil = the old shrink-to-fit.
-    private func chip(_ symbol: String, _ text: String, fill: Color, id: String, fixed: CGFloat? = nil, tap: Bool = false) -> some View {
-        let f: CGFloat? = fixed.map { max($0, 11.5 / max(u, 0.1)) }          // (a 13 pt design size on a 0.7 canvas is 9 pt on screen)
+    private func chip(_ symbol: String, _ text: String, fill: Color, id: String, fixed: CGFloat? = nil, tap: Bool = false, small: Bool = false) -> some View {
+        let f: CGFloat? = fixed.map { max($0, 11.5 / max(u, 0.1)) } ?? (small ? max(13, 11.5 / max(u, 0.1)) : nil)          // (a 13 pt design size on a 0.7 canvas is 9 pt on screen)
         let grow = tap ? max(0, (44 / max(u, 0.1) - 28) / 2) : 0
         return HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: f.map { $0 - 1 } ?? 12, weight: .bold))

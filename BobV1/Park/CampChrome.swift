@@ -273,9 +273,9 @@ struct CampChrome: View {
                     }
                 }
                 Button { if let p = picked { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); go(p) } } label: {
-                    Text(button).font(SK.font(22, .black)).foregroundStyle(picked == nil ? Color(hex: 0x6B5648) : .white).frame(maxWidth: .infinity, minHeight: pick.go).background(Capsule().fill(picked == nil ? Color(hex: 0xE6DCCB) : brown))          // (waiting for a pick: dark words on a pale pill, about 5 : 1, not white on pale grey)
+                    Text(button).font(SK.font(22, .black)).frame(maxWidth: .infinity, minHeight: pick.go)
                 }
-                .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-go")          // (not `.disabled`: that greys the words a second time; the tap does nothing until somebody is picked)
+                .buttonStyle(CampGoStyle(brown: brown)).disabled(picked == nil).accessibilityIdentifier("camp-sheet-go")          // (it is `.disabled` for VoiceOver; the style draws the waiting look itself, so the words are not dimmed twice)
                 Button { AudioHub.shared.uiTap(); ui.sheet = .none } label: { Text("Not now").font(SK.font(18, .heavy)).foregroundStyle(SK.muted).frame(minHeight: 44) }
                     .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-cancel")
             }
@@ -314,5 +314,17 @@ struct CampChrome: View {
             .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).ignoresSafeArea(edges: .bottom))
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// "Swap" / "Send to Camp": dark brown with white words, or (until somebody is picked) dark words on a pale pill, about 5 : 1. Reads `isEnabled`, so the system does not grey it a second time.
+private struct CampGoStyle: ButtonStyle {
+    let brown: Color
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(enabled ? Color.white : Color(hex: 0x6B5648))
+            .background(Capsule().fill(enabled ? brown : Color(hex: 0xE6DCCB)))
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
