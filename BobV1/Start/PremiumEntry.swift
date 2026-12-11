@@ -40,15 +40,15 @@ struct PremiumBanner: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits and new tricks. Premium packs. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
-        .overlay(alignment: .topTrailing) { closeBadge.offset(x: 8 + 9, y: -8 - 9) }
+        .overlay(alignment: .topTrailing) { closeBadge.offset(x: 13 * sc, y: -13 * sc) }          // (the badge's centre sits 9 pt in from the corner: mostly on the card, 10+ pt from the screen edge)
         .padding(.horizontal, 16).padding(.top, 20)
     }
 
-    /// A 26 pt cream badge half outside the corner, inside a 44 pt tap area.
+    /// A 30 pt cream badge on the corner (centre 9 pt inside it), inside a 44 pt tap area.
     private var closeBadge: some View {
         Button(action: onClose) {
-            Image(systemName: "xmark").font(.system(size: 11 * sc, weight: .bold)).foregroundStyle(SK.ink)
-                .frame(width: 26 * sc, height: 26 * sc)
+            Image(systemName: "xmark").font(.system(size: 13 * sc, weight: .bold)).foregroundStyle(SK.ink)
+                .frame(width: 30 * sc, height: 30 * sc)
                 .background(Circle().fill(SK.cream))
                 .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
                 .frame(width: 44 * sc, height: 44 * sc)
