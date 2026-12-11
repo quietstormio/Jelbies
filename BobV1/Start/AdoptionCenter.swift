@@ -210,11 +210,11 @@ struct AdoptionCenter: View {
     /// The two-choice row replaces the single coin button on a special's pick page when money is for sale and it is not owned.
     private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
     /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
-    @ViewBuilder private var bundleChip: some View {
+    @ViewBuilder private func bundleChip(_ u: CGFloat) -> some View {
         if mode == .more, info.isSpecial, step == .species, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
-            if store.ownsAll { SpringTag(kind: .bundleOwned) { bundleSheet = true } }
-            else if store.moneyAvailable, let bp = store.bundlePrice { SpringTag(kind: .bundle(bp)) { bundleSheet = true } }
-            else { SpringTag(kind: .bundleUnavailable) { bundleSheet = true } }
+            if store.ownsAll { SpringTag(kind: .bundleOwned, u: u) { bundleSheet = true } }
+            else if store.moneyAvailable, let bp = store.bundlePrice { SpringTag(kind: .bundle(bp), u: u) { bundleSheet = true } }
+            else { SpringTag(kind: .bundleUnavailable, u: u) { bundleSheet = true } }
         }
     }
     private func buyMoney() {
@@ -324,7 +324,11 @@ struct AdoptionCenter: View {
     /// Larger text than the default: the fixed design canvas cannot hold it, so the page becomes a scrolling column (see flowLayout).
     private var bigText: Bool { dts > .large }
     /// Design-space size that is 44 pt on screen at canvas scale `u` (so small controls keep a 44 pt touch target).
+    /// The small grey label above a fact (4.5 : 1 on the tile's pale fill).
+    private static let labelInk = Color(hex: 0x6F5F52)
     private func hitMin(_ u: CGFloat) -> CGFloat { max(44, 44 / max(u, 0.1)) }
+    /// Design-space font size that is at least `real` pt on screen at canvas scale `u` (the phone canvas is drawn at 0.7 on an SE, so a 12 pt design label would be 8.4 pt).
+    private func fs(_ base: CGFloat, real: CGFloat, _ u: CGFloat) -> CGFloat { max(base, real / max(u, 0.1)) }
 
     /// No fixed cap any more (it was 1.3 on an iPad-sized window and left a small Jelmiko in wide empty margins): the scale is whatever the measured window allows,
     /// and the 3D stage stays sharp because `stageBlock` draws it at the bigger size (see there), not as a stretched small picture.
@@ -415,9 +419,9 @@ struct AdoptionCenter: View {
         return ZStack(alignment: .topLeading) {
             Group {
             stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).scaleEffect(HUDLayout.isPad && pickTight ? 1.2 : HUDLayout.isPad && padNaming ? 1.15 : 1, anchor: UnitPoint(x: 0.5, y: (pickTight ? Self.pickStageBottom : 430) / 470)).offset(y: (compact ? 100 : pickTight ? pickStageY : padNaming ? 170 : 130) - (compact ? 0 : celebrationLift(size, landscape: false) / u)).animation(.easeOut(duration: 0.25), value: celebrating).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
-            headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
+            headerBlock(u).frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
-            cta.frame(width: 400, height: 68).offset(x: 20, y: ctaY)
+            cta(u).frame(width: 400, height: 68).offset(x: 20, y: ctaY)
             }.offset(y: padDy)
             topBar(pill: !HUDLayout.isPad, u: u)
         }
@@ -535,9 +539,9 @@ struct AdoptionCenter: View {
                 .offset(x: L.stageX, y: L.stageY - celebrationLift(size, landscape: true)).animation(.easeOut(duration: 0.25), value: celebrating)
             topBar(pill: false, u: 1).frame(width: 440, height: 130, alignment: .topLeading).offset(x: 6)
             VStack(spacing: 6) {
-                headerBlock.frame(width: 440, height: headH, alignment: .top)
+                headerBlock(L.ur).frame(width: 440, height: headH, alignment: .top)
                 sheetCard(L.ur, height: cardH).frame(width: 408, height: cardH)
-                cta.frame(width: 400, height: 68)
+                cta(L.ur).frame(width: 400, height: 68)
             }
             .frame(width: 440, height: colH, alignment: .top)
             .scaleEffect(L.ur, anchor: .topLeading).frame(width: 440 * L.ur, height: colH * L.ur, alignment: .topLeading)
@@ -565,7 +569,9 @@ struct AdoptionCenter: View {
         let us = min(mh / 440, (size.height - 8) / 470, cap)
         let rowX: CGFloat = 0
         let landH = Self.headerHeight(more: mode == .more, rows: dotsScroll ? 1 : Self.dotRows(dotPages.count).count, tabs: tabsOn)
-        let ur = min((mh - 20) / 440, (size.height - 12) / (naming ? landH + Self.nameCardH + 80 : step == .pick ? landH + Self.pickCardH + 80 : 500 + rowX), cap)
+        let edgeL: CGFloat = HUDLayout.isPad ? 6 : max(20, Self.slimEdge)          // an iPhone on its side: 20 pt of clear floor under the button (the home-bar strip is not part of the page)
+        let gapN: CGFloat = HUDLayout.isPad ? 6 : 18          // card to button: at least 12 pt on screen
+        let ur = min((mh - 20) / 440, (size.height - 2 * edgeL) / (naming ? landH + Self.nameCardH + 68 + 2 * gapN : step == .pick ? landH + Self.pickCardH + 68 + 2 * gapN : 500 + rowX), cap)
         let compact = naming && kbUp
         let compactH = Self.nameCardCompactH + 6 + 68
         let uc = min((mh - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
@@ -586,7 +592,7 @@ struct AdoptionCenter: View {
                 if compact {
                     VStack(spacing: 6) {
                         sheetCard(uc, height: Self.nameCardCompactH).frame(width: 408, height: Self.nameCardCompactH)
-                        cta.frame(width: 400, height: 68)
+                        cta(uc).frame(width: 400, height: 68)
                     }
                     .frame(width: 440, height: compactH, alignment: .top)
                     .scaleEffect(uc, anchor: .top)
@@ -594,13 +600,13 @@ struct AdoptionCenter: View {
                 } else {
                     let slim = !HUDLayout.isPad && step == .species          // the sideways iPhone's species page: the compact title block, the parts summed (nothing is cut by the bottom edge)
                     let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
-                    let headH: CGFloat = slim ? Self.compactHeaderHeight(rows: rows, tabs: tabsOn) : landH, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = slim ? 12 : 6
+                    let headH: CGFloat = slim ? Self.compactHeaderHeight(rows: rows, tabs: tabsOn) : landH, cardH: CGFloat = naming ? Self.nameCardH : step == .pick ? Self.pickCardH : 252, ctaH: CGFloat = 68, gap: CGFloat = slim ? 20 : gapN
                     let colH: CGFloat = naming || step == .pick || slim ? headH + cardH + ctaH + gap * 2 : 500 + rowX          // naming: the sum of the stacked parts (a snug card, the column centred), so it cannot clip
-                    let urS = slim ? min((mh - 20) / 440, (size.height - 2 * Self.slimEdge) / colH, cap) : ur
+                    let urS = slim ? min((mh - 20) / 440, (size.height - 2 * edgeL) / colH, cap) : ur
                     VStack(spacing: gap) {
-                        headerBlockView(compact: slim).frame(width: 440, height: headH, alignment: .top)
-                        sheetCard(ur, height: cardH).frame(width: 408, height: cardH)
-                        cta.frame(width: 400, height: ctaH)
+                        headerBlockView(compact: slim, u: urS).frame(width: 440, height: headH, alignment: .top)
+                        sheetCard(urS, height: cardH).frame(width: 408, height: cardH)
+                        cta(urS).frame(width: 400, height: ctaH)
                     }
                     .frame(width: 440, height: colH, alignment: .top)
                     .scaleEffect(urS, anchor: .top)
@@ -671,7 +677,7 @@ struct AdoptionCenter: View {
             let glowing = Self.glowingSpecies(order, mode: mode, now: ctx.date)
             let dp = dotPages
             VStack(spacing: 4) {          // (as many rows as the width needs: 21 pt per dot here, the same balanced split as the canvas dots)
-                if tabsOn { springTabStrip(height: 30, font: 13).frame(maxWidth: 400).padding(.bottom, 2) }
+                if tabsOn { springTabStrip(height: 30, font: 13, u: 1).frame(maxWidth: 400).padding(.bottom, 2) }
                 ForEach(Array(Self.dotRows(dp.count, perRow: max(1, Int((width + 4) / 25))).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {
                         ForEach(row, id: \.self) { k in
@@ -747,7 +753,7 @@ struct AdoptionCenter: View {
 
     private func flowTile(_ title: String, dot: Color?, value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(SK.font(12.5, .bold)).foregroundStyle(Color(hex: 0x8D7C6E))
+            Text(title).font(SK.font(12.5, .bold)).foregroundStyle(Self.labelInk)
             HStack(spacing: 6) {
                 if let dot { Circle().fill(dot).frame(width: 13, height: 13) }
                 Text(value).font(SK.font(19, .black)).foregroundStyle(SK.ink)
@@ -768,7 +774,7 @@ struct AdoptionCenter: View {
                             .frame(width: 38, height: 38).background(Circle().fill(on ? Color.white : SK.ink.opacity(0.07)))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
-                            Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
+                            Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.8))
                         }
                         Spacer(minLength: 4)
                         Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
@@ -789,7 +795,7 @@ struct AdoptionCenter: View {
         Group {
             if naming { flowCtaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
             else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, stacked: true, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }) }
-            else { flowCtaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
+            else { flowCtaButton(ctaLabel(1), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
 
@@ -865,27 +871,27 @@ struct AdoptionCenter: View {
     }
 
     /// Overline, name, epithet and the four colour dots (design: overline y 18, name y 61, epithet y 104, dots y 134 in this 150-high block).
-    private var headerBlock: some View { headerBlockView(compact: false) }
+    private func headerBlock(_ u: CGFloat) -> some View { headerBlockView(compact: false, u: u) }
 
     /// The sideways iPhone's right pane (12-10, owner: "that's too close ... ensure it all fits"): the same title block pulled up (no empty band above "THE JELLY SPRING"), airier between the tabs, the dots and the card.
     /// Design units: overline 9, name 42, epithet 82, tabs 104...132, dots 146...172 (one row), then the card 12 below, the button 12 under it.
     static func compactDotsTop(tabs: Bool) -> CGFloat { tabs ? 146 : 104 }
     static func compactHeaderHeight(rows: Int, tabs: Bool) -> CGFloat { compactDotsTop(tabs: tabs) + CGFloat(max(rows, 1)) * dotCell }
 
-    private func headerBlockView(compact: Bool) -> some View {
-        let tabsTopY: CGFloat = compact ? 104 : Self.tabsTop
+    private func headerBlockView(compact: Bool, u: CGFloat) -> some View {
+        let tabsTopY: CGFloat = compact ? 110 : Self.tabsTop
         return ZStack(alignment: .top) {
-            Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(13, .heavy)).tracking(2.2).foregroundStyle(look.onPage.opacity(0.78))
-                .fixedSize().pickerKeepClear().frame(height: 20).position(x: 220, y: compact ? 9 : 18)
+            Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(fs(13, real: 11.5, u), .heavy)).tracking(u < 0.9 ? 0.4 : 2.2).foregroundStyle(look.onPage.opacity(0.92))
+                .fixedSize().pickerKeepClear().frame(height: 20).position(x: (mode == .more && !compact && !HUDLayout.isPad) ? 212 : 220, y: compact ? 9 : 18)
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
                 Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: compact ? 42 : 61)
                 HStack(spacing: 8) {
-                    Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
-                    if rareTagOn { SpringTag(kind: .rareFind) }          // beside the subtitle, clear of the Jelmiko
-                    if owns, step != .naming { SpringTag(kind: .yours) }
+                    Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.94)).lineLimit(1).minimumScaleFactor(0.75)
+                    if rareTagOn { SpringTag(kind: .rareFind, u: u) }          // beside the subtitle, clear of the Jelmiko
+                    if owns, step != .naming { SpringTag(kind: .yours, u: u) }
                 }
-                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: compact ? 82 : (step == .pick ? 101 : 104))
+                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: compact ? 82 : (step == .pick ? 101 : (tabsOn ? 98 : 104)))
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
@@ -925,7 +931,7 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
-            if tabsOn { springTabStrip(height: Self.tabH, font: 13).frame(width: 400, height: Self.tabH).offset(x: 20, y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13, u: u).frame(width: compact ? 424 : 400, height: Self.tabH).offset(x: compact ? 8 : 20, y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
     }
 
@@ -947,16 +953,17 @@ struct AdoptionCenter: View {
 
     /// The small tab strip: Classics / Critters / Fades / Gems / Shinies (only those with a page), the current page's tab filled.
     // (The strip's text stops growing at 1.15x so the five words fit their pills at every text size; the default size is unchanged.)
-    private func springTabStrip(height: CGFloat, font: CGFloat) -> some View {
-        HStack(spacing: 4) {
+    private func springTabStrip(height: CGFloat, font: CGFloat, u: CGFloat) -> some View {
+        let grow = max(0, (hitMin(u) - height) / 2)          // the pills keep their look; the touch area is 44 pt on screen
+        return HStack(spacing: 4) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
                 let on = entry.tab == spTab
                 Button { selectSpringTab(entry.tab) } label: {
-                    Text(entry.tab.title).font(JFont.scaled(font, on ? .heavy : .bold, cap: 1.15)).foregroundStyle(on ? SK.ink : SK.ink.opacity(0.7))
+                    Text(entry.tab.title).font(JFont.scaled(fs(font, real: 11.5, u), on ? .heavy : .bold, cap: 1.15)).foregroundStyle(SK.ink)
                         .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
                         .frame(maxWidth: .infinity, minHeight: height)
-                        .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.38)))
-                        .contentShape(Capsule())
+                        .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.58)))          // (dark text on a lighter pill: 4.5 : 1 on the dark backdrops too)
+                        .padding(.vertical, grow).contentShape(Rectangle()).padding(.vertical, -grow)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(entry.tab.title), \(entry.pages.count) Jelmiko").accessibilityAddTraits(on ? .isSelected : [])
@@ -979,7 +986,7 @@ struct AdoptionCenter: View {
     /// The epithet line ends at y 118 in the header block (centre 104, 28 high); the dots start at least 7 pt under it, one row or two (the rows grow downward, never up into the text).
     static let epithetBottom: CGFloat = 118, dotsTop: CGFloat = 125
     /// The Spring's tab strip sits where the dots start (125), 28 high; the dots drop 34 to make room (only when the strip shows).
-    static let tabsTop: CGFloat = 122, tabH: CGFloat = 28, tabsExtra: CGFloat = 34
+    static let tabsTop: CGFloat = 126, tabH: CGFloat = 28, tabsExtra: CGFloat = 38
     static func dotsCenterY(rows: Int, tabs: Bool = false) -> CGFloat { dotsTop + (tabs ? tabsExtra : 0) + CGFloat(max(rows, 1)) * dotCell / 2 }
     /// The header's design height: 150 for one row of dots, taller for a second (landscape stacks it in a column of this height).
     static func headerHeight(more: Bool, rows: Int, tabs: Bool = false) -> CGFloat { (more ? (rows > 1 ? 184 : 172) : 150) + (tabs ? tabsExtra : 0) }
@@ -1126,7 +1133,7 @@ struct AdoptionCenter: View {
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
                 if !bottomRowHidden {          // a phone on its side while the adoption line shows: that row is the line's place
                     dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
-                    bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                    bundleChip(u).pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
                 }
             } else if row {
                 rowBands(proj, u: u, chips: chips)
@@ -1238,7 +1245,7 @@ struct AdoptionCenter: View {
                 tabs(u).offset(x: 14, y: 23)
                 Group {
                     switch tab {
-                    case .about: aboutTab
+                    case .about: aboutTab(u)
                     case .moves: movesTab(u)
                     }
                 }
@@ -1254,7 +1261,7 @@ struct AdoptionCenter: View {
         HStack(spacing: 0) {
             ForEach(PickerTab.allCases, id: \.rawValue) { t in
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeOut(duration: 0.18)) { tab = t } } label: {
-                    Text(t.title).font(SK.font(16, tab == t ? .heavy : .bold)).foregroundStyle(tab == t ? SK.ink : SK.ink.opacity(0.62))
+                    Text(t.title).font(SK.font(16, tab == t ? .heavy : .bold)).foregroundStyle(tab == t ? SK.ink : SK.ink.opacity(0.8))
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background(Capsule().fill(tab == t ? look.tabFill : Color.clear))
                         .overlay(Capsule().strokeBorder(tab == t ? look.tabLine : Color.clear, lineWidth: 1.5))
@@ -1268,7 +1275,7 @@ struct AdoptionCenter: View {
         .background(Capsule().fill(SK.ink.opacity(0.06)))
     }
 
-    private var aboutTab: some View {
+    private func aboutTab(_ u: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             // the text takes the first size that fits its 64-high box (16 pt, then 15, then 14 pt), so even a 3-line About never reaches the tiles below it
             ViewThatFits(in: .vertical) {
@@ -1277,9 +1284,9 @@ struct AdoptionCenter: View {
                 aboutText(14, spacing: 2)
             }
             .frame(width: 345, height: 64, alignment: .topLeading).offset(x: 22, y: 76)
-            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt).offset(x: 14, y: 150)
-            tile("Signature", dot: nil, value: info.signature).offset(x: 145, y: 150)
-            tile("Loves", dot: nil, value: info.loves).offset(x: 277, y: 150)
+            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u).offset(x: 14, y: 150)
+            tile("Signature", dot: nil, value: info.signature, u: u).offset(x: 145, y: 150)
+            tile("Loves", dot: nil, value: info.loves, u: u).offset(x: 277, y: 150)
         }
     }
 
@@ -1289,9 +1296,9 @@ struct AdoptionCenter: View {
     }
 
     /// One fact tile: the label on one shared baseline (top-aligned), the value at one size that wraps to two lines instead of shrinking; the three tiles are the same height.
-    private func tile(_ title: String, dot: Color?, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(SK.font(12.5, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(1)
+    private func tile(_ title: String, dot: Color?, value: String, u: CGFloat = 1) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(SK.font(fs(12.5, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
                 if let dot { Circle().fill(dot).frame(width: 13, height: 13).padding(.top, 4) }          // (centred on the first line of the value)
                 Text(value).font(SK.font(17, .black)).foregroundStyle(SK.ink).lineSpacing(2).lineLimit(2)
@@ -1299,7 +1306,7 @@ struct AdoptionCenter: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 10)
+        .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 8)
         .frame(width: 117, height: 90, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
@@ -1319,7 +1326,7 @@ struct AdoptionCenter: View {
                         Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
-                            Text(m.subtitle).font(SK.font(15, .semibold)).foregroundStyle(SK.ink.opacity(0.6))
+                            Text(m.subtitle).font(SK.font(fs(15, real: 11.5, u), .semibold)).foregroundStyle(SK.ink.opacity(0.8))
                         }
                         .offset(x: 61, y: (h - 40) / 2)
                         Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
@@ -1377,13 +1384,13 @@ struct AdoptionCenter: View {
     }
 
     /// One fact tile of the pick card: the small label ABOVE the value, both allowed a second line (a long snack name or a larger text size never overlaps or clips). Two share a row.
-    private func pickTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String) -> some View {
+    private func pickTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String, u: CGFloat = 1) -> some View {
         HStack(alignment: .center, spacing: 8) {
             if let symbol { Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tint).frame(width: 22) }
             if let dot { Circle().fill(dot).frame(width: 18, height: 18).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(SK.font(12, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                Text(value).font(SK.font(15.5, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(SK.font(fs(12, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
+                Text(value).font(SK.font(fs(15.5, real: 11, u), .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -1397,15 +1404,23 @@ struct AdoptionCenter: View {
     private func showStyleColor(_ p: JellyPersonality) -> Color { WearTag(rawValue: p.showStyle.lowercased()).map { ShowUI.tag($0) } ?? SK.ink }
 
     /// The card's tile with the chip on top, then the small label, then the value (three share a row: each value may take two lines, never truncated).
-    private func stackTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 19, weight: .bold)).foregroundStyle(tint).frame(height: 22, alignment: .leading) }
-            if let dot { Circle().fill(dot).frame(width: 20, height: 20).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)).frame(height: 22, alignment: .leading) }
-            Text(title).font(SK.font(12, .bold)).foregroundStyle(Color(hex: 0x8D7C6E)).lineLimit(1).minimumScaleFactor(0.75)
+    private func stackTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String, u: CGFloat = 1) -> some View {
+        let small = u < 0.9          // a small phone: the chip sits beside the label (which may take two lines), so the label stays at 11 pt and is never cut
+        let chip: AnyView = symbol.map { AnyView(Image(systemName: $0).font(.system(size: small ? 17 : 19, weight: .bold)).foregroundStyle(tint).frame(height: 20, alignment: .leading)) }
+            ?? dot.map { AnyView(Circle().fill($0).frame(width: small ? 16 : 20, height: small ? 16 : 20).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)).frame(height: 20, alignment: .leading)) }
+            ?? AnyView(EmptyView())
+        let label = Text(title).font(SK.font(fs(12, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk)
+        return VStack(alignment: .leading, spacing: 2) {
+            if small {
+                HStack(alignment: .top, spacing: 4) { chip.frame(width: 19, alignment: .leading); label.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+            } else {
+                chip
+                label.lineLimit(1).minimumScaleFactor(0.92)
+            }
             Text(value).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).padding(.vertical, 9)
+        .padding(.horizontal, small ? 6 : 10).padding(.vertical, small ? 6 : 9)
         .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
@@ -1423,13 +1438,13 @@ struct AdoptionCenter: View {
                     if c.variant?.rare == true, let left = RareOffers.timeLeft(species: pick) { Text(RareOffers.endsText(left)).font(SK.font(11, .bold)).foregroundStyle(SK.ink.opacity(0.62)).frame(width: 84, alignment: .trailing).offset(x: 408 - 16 - 56 - 8 - 84, y: 29).accessibilityIdentifier("adopt-rare-ends") }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
                     HStack(alignment: .top, spacing: 8) {
-                        stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
-                        stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
-                        stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle)
+                        stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
+                        stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
+                        stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
                     }
                     .frame(width: 380, height: 96).offset(x: 14, y: 94)
                     if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
-                        pickTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature)
+                        pickTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature, u: u)
                             .frame(width: 380, height: 60).offset(x: 14, y: 198)
                     }
                 }
@@ -1556,18 +1571,18 @@ struct AdoptionCenter: View {
         }
     }
 
-    private var cta: some View {
+    private func cta(_ u: CGFloat) -> some View {
         Group {
             if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
             else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }).frame(width: 400, height: 68) }
-            else { ctaButton(ctaLabel, enabled: ctaEnabled, id: ctaID) { ctaAction() } }
+            else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
         .pickerKeepClear()
     }
 
-    @ViewBuilder private var ctaLabel: some View {
+    @ViewBuilder private func ctaLabel(_ u: CGFloat) -> some View {
         switch step {
-        case .species: speciesLabel
+        case .species: speciesLabel(u)
         case .naming: Text(namingText)
         case .pick:
             switch pickState {
@@ -1585,7 +1600,7 @@ struct AdoptionCenter: View {
         let coins = mode == .first ? 0 : AdoptionPrice.next(home: home.count, camp: camp.count, rare: false, special: info.isSpecial, species: info.character)
         return SpringStates.speciesButton(first: mode == .first, owned: owns, coins: coins, wallet: wallet.count, home: home.count, camp: camp.count, money: money)
     }
-    @ViewBuilder private var speciesLabel: some View {
+    @ViewBuilder private func speciesLabel(_ u: CGFloat) -> some View {
         let b = speciesButton
         VStack(spacing: 1) {
             HStack(spacing: 8) {
@@ -1597,7 +1612,7 @@ struct AdoptionCenter: View {
                 case nil: EmptyView()
                 }
             }
-            if let n = b.note { Text(n).font(SK.font(12.5, .bold)).opacity(0.8) }
+            if let n = b.note { Text(n).font(SK.font(fs(12.5, real: 11.5, u), .bold)).opacity(0.9) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(speciesButtonA11y(b))
     }
