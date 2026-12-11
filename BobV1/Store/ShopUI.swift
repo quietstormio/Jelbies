@@ -142,8 +142,9 @@ struct ShopScreen: View {
     @ViewBuilder private var tabExtras: some View {
             if tab == .wear {
                 SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in ShopTab.wear.items.contains { $0.wear?.slot == s } }, idPrefix: "shop-slot-")
-                    .scrollEdgeFade()          // (a chip that runs on past the edge fades, never ends in a hard cut)
-                    .padding(.horizontal, 16).padding(.top, 8)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)          // (the row runs to the screen edges: the next chip peeks there as the hint, and a chip that fits is never dimmed)
+                    .scrollEdgeFade(width: 12)
+                    .padding(.top, 8)
             }
             if tab == .wear {
                 let t = ShopShowTheme.today
