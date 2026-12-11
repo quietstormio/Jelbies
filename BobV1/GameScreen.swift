@@ -2266,7 +2266,7 @@ struct HomePanelSlot: ViewModifier {
                 let top: CGFloat = self.top ?? max(52, (8 + 46 * ps + 6).rounded())          // under the (scaled) top-left pills
                 let bottom: CGFloat = rail && !landscape ? 8 + HUDTuning.railCapsuleHeight * ps + 12 : 8
                 content
-                    .padCard(window: win, free: CGSize(width: g.size.width - leading - 16, height: g.size.height - top - bottom), maxShare: CGSize(width: 0.5, height: 1), scrolls: true)
+                    .padCard(window: win, free: CGSize(width: g.size.width - leading - 16, height: g.size.height - top - bottom), maxShare: CGSize(width: 0.5, height: 1), scrolls: true, trailing: trailing)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trailing ? .topTrailing : .topLeading)
                     .padding(trailing ? .trailing : .leading, leading).padding(.top, top).padding(.bottom, bottom)
             }
