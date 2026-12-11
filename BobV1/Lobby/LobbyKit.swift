@@ -254,6 +254,7 @@ struct LobbyCarouselCard<Art: View>: View {
     var wins = 0
     let art: Art
     @ScaledMetric(relativeTo: .body) private var scaledW: CGFloat = 150
+    @Environment(\.verticalSizeClass) private var vsc
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
@@ -268,7 +269,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .frame(height: (w - 16) * artH / 134)
+            .frame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
