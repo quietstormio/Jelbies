@@ -40,7 +40,8 @@ final class PhoneFlowLayoutTests: XCTestCase {
         XCTAssertEqual(big.height, priceSize(width: 400, note: nil, price: 1500).height, accuracy: 0.5, "four digits too")
     }
 
-    func testCelebrationCaptionIsOneLineUnderTheStageWhenSideways() {
+    func testCelebrationCaptionIsOneLineUnderTheStageWhenSideways() throws {
+        try XCTSkipIf(HUDLayout.isPad, "the phone's sideways path; the iPad's own is pinned by PadFirstRunTests.testCelebrationSidewaysStaysInTheStagePane")
         for size in [CGSize(width: 667, height: 375), CGSize(width: 932, height: 430)] {
             for text in [("Bob", false), ("Lavender", true), ("Sugar Cloud 2", true)] {
                 var frame = CGRect.zero
