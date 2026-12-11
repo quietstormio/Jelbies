@@ -162,10 +162,13 @@ struct SettingsScreen: View {
                 Label(hub.nowPlaying.line, systemImage: "music.note").font(CloudTheme.font(14, .medium)).foregroundStyle(ink.opacity(0.8)).lineLimit(2)
                 Spacer(minLength: 8)
                 Button { hub.skipTrack() } label: {
-                    Label("Skip", systemImage: "forward.fill").font(CloudTheme.font(14, .bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 12).frame(minHeight: 36).background(Capsule().fill(CloudTheme.deepJelly))
+                    let can = hub.nowPlaying.canSkip          // (a solid dark pill with white text when it works, a solid pale pill with dark text when not: never a faded copy)
+                    Label("Skip", systemImage: "forward.fill").font(CloudTheme.font(14, .bold)).foregroundStyle(can ? Color.white : CloudTheme.caption)
+                        .padding(.horizontal, 12).frame(minHeight: 36).background(Capsule().fill(can ? CloudTheme.buttonBottom : CloudTheme.mist))
+                        .overlay(Capsule().strokeBorder(CloudTheme.caption.opacity(can ? 0 : 0.35), lineWidth: 1))
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!hub.nowPlaying.canSkip).opacity(hub.nowPlaying.canSkip ? 1 : 0.4)
+                .buttonStyle(.plain).disabled(!hub.nowPlaying.canSkip)
                 .accessibilityLabel("Skip song").accessibilityIdentifier("settings-skip")
             }
             slider("Sound effects", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
