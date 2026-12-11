@@ -59,15 +59,41 @@ final class PadFirstRunTests: XCTestCase {
     /// The upright celebration line is the phone's line times the card scale (1 on a phone), centred in the window.
     func testCelebrationLineIsCardScaled() {
         let size = UIScreen.main.bounds.size
+        let up = CGSize(width: min(size.width, size.height), height: max(size.width, size.height))
         var line = CGRect.zero, ref = CGRect.zero
-        host(Celebration(name: "Bob", toCamp: false, probe: { line = $0 }), size: size)
-        host(Text(SpringStates.celebrationText(name: "Bob", toCamp: false)).font(SK.font(28, .black)).fixedSize().onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ref = $0 }, size: size)
-        let win = HUDLayout.padWindowSize
-        let s = win.width > win.height ? 1 : HUDLayout.padCardScale(size: win)          // (sideways on an iPad the line keeps its phone size: it would run onto the naming card)
+        host(Celebration(name: "Bob", toCamp: false, probe: { line = $0 }), size: up)
+        host(Text(SpringStates.celebrationText(name: "Bob", toCamp: false)).font(SK.font(28, .black)).fixedSize().onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ref = $0 }, size: up)
+        let s = HUDLayout.padCardScale(size: HUDLayout.padWindowSize)
         XCTAssertGreaterThan(line.width, 20)
         XCTAssertEqual(line.height, ref.height * s, accuracy: 3 + ref.height * 0.06, "line height = phone height x \(s)")
-        XCTAssertEqual(line.midX, size.width / 2, accuracy: 2, "centred")
-        XCTAssertEqual(line.midY, size.height / 2, accuracy: 40, "same place (about the middle of the window: the safe area shifts it a little)")
+        XCTAssertEqual(line.midX, up.width / 2, accuracy: 2, "centred")
         if !HUDLayout.isPad { XCTAssertEqual(s, 1) }
+    }
+
+    /// iPad sideways: one line in the stage pane, under the pedestal, never reaching the card column, at the card scale. Names from short to the longest the field takes.
+    func testCelebrationSidewaysStaysInTheStagePane() throws {
+        try XCTSkipUnless(HUDLayout.isPad, "iPad only (the phone's sideways line is pinned by PhoneFlowLayoutTests)")
+        let s = UIScreen.main.bounds.size
+        let win = CGSize(width: max(s.width, s.height), height: min(s.width, s.height))
+        let landH: CGFloat = 150
+        let L = AdoptionCenter.padLand(win, landH: landH, pick: false, naming: true)
+        let spot = AdoptionCenter.padCelebrationSpot(win, landH: landH, pick: false, naming: true)
+        for (name, camp) in [("Bob", false), ("Lavender", true), ("Sugar Cloud 2 Plus", true)] {
+            var line = CGRect.zero
+            host(Celebration(name: name, toCamp: camp, stageWidth: 2 * spot.x, captionY: spot.y, captionX: spot.x, captionW: spot.width, probe: { line = $0 }).ignoresSafeArea(), size: win)
+            XCTAssertGreaterThan(line.width, 20, "laid out \(name)")
+            XCTAssertLessThanOrEqual(line.maxX, L.colX - 8, "clear of the card column \(name): \(line)")
+            XCTAssertGreaterThanOrEqual(line.minX, L.m, "inside the left margin \(name): \(line)")
+            XCTAssertEqual(line.midX, spot.x, accuracy: 3, "centred on the pedestal column \(name)")
+            XCTAssertEqual(line.midY, spot.y, accuracy: 4, "at the caption line \(name)")
+            XCTAssertLessThanOrEqual(line.height, 40 * HUDLayout.padCardScale(size: win), "one line \(name): \(line)")
+            XCTAssertLessThanOrEqual(line.maxY, win.height - 8, "above the bottom edge \(name)")
+        }
+    }
+
+    func testIntroLogoMomentUsesTheCurtainWidth() throws {
+        try XCTSkipUnless(HUDLayout.isPad)
+        let s = CGSize(width: 1032, height: 1376)
+        XCTAssertEqual(LaunchCurtainArt.logoWidth(s), min(s.width * 0.8, 360 * max(s.width / 440, 0.8), 560 * HUDLayout.padCardScale(size: s)), accuracy: 0.01)
     }
 }
