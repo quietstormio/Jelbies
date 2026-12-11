@@ -9,14 +9,14 @@ import SwiftUI
 
 struct SoapPickCard: View {
     let care: GameCare
-    let ps: CGFloat
     let landscape: Bool
     let width: CGFloat
+    let window: CGSize          // the window (the card is laid out at its phone size and drawn bigger on iPad by `.padCard`, centred)
 
     var body: some View {
         let choices = care.soapChoices
         let pre = care.preselectedSoap
-        let tile: CGFloat = max(88, min((landscape ? 108 : 112) * ps, (width - 32 - 28 - 16 * ps) / 3))
+        let tile: CGFloat = max(88, min(landscape ? 108 : 112, (width - 32 - 28 - 16) / 3))
         ZStack {
             Color.black.opacity(0.28).ignoresSafeArea().onTapGesture { care.dismissSoapCard() }
             VStack(spacing: landscape ? 4 : 10) {
@@ -32,7 +32,7 @@ struct SoapPickCard: View {
                 let rows = stride(from: 0, to: choices.count, by: 3).map { Array(choices[$0..<min($0 + 3, choices.count)]) }
                 VStack(spacing: landscape ? 4 : 10) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: 6 * ps) { ForEach(row, id: \.rawValue) { soapTile($0, width: tile, picked: $0 == pre) } }
+                        HStack(spacing: 6) { ForEach(row, id: \.rawValue) { soapTile($0, width: tile, picked: $0 == pre) } }
                     }
                 }
             }
@@ -40,6 +40,7 @@ struct SoapPickCard: View {
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CareMenu.cream).shadow(color: .black.opacity(0.25), radius: 14, y: 4))
             .fixedSize()
             .accessibilityElement(children: .contain).accessibilityIdentifier("soap-card")
+            .padCard(window: window, centered: true)
         }
     }
 
@@ -47,7 +48,7 @@ struct SoapPickCard: View {
         Button { care.chooseSoap(soap) } label: {
             VStack(spacing: landscape ? 2 : 4) {
                 SoapBarArt(soap: soap, size: width * (landscape ? 0.44 : 0.5))
-                Text(soap.name).playFont(12 * ps, .bold).foregroundStyle(CareMenu.brown).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
+                Text(soap.name).playFont(12, .bold).foregroundStyle(CareMenu.brown).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
                 chip(soap)
                 status(soap)
             }
