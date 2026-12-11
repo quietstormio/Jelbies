@@ -373,26 +373,37 @@ struct LobbyBadgeButton: View {
 }
 
 /// The explainer: the one CoachCard, set beside the badge that was tapped, with a tap-anywhere catcher behind it. Used as a full-screen overlay by the lobby.
+/// The card is placed from its MEASURED height: under the badge when it fits above the pinned bar (over the runner's face, never over the course info or the prize chips),
+/// else above it; its pointer tip stands just off the badge disc. On an iPad it stays inside the lobby's centred column.
 struct LobbyBadgeExplainer: View {
     let tap: LobbyBadgeTap
     let course: String
     var dismiss: () -> Void
+    @State private var cardHeight: CGFloat = 104
+    /// Room kept free at the bottom for the pinned Upgrade / Go race bar.
+    private static let barRoom: CGFloat = 96
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
             let origin = geo.frame(in: .global).origin
             let w = Coach.width(size)
             let badge = tap.frame.offsetBy(dx: -origin.x, dy: -origin.y)
-            // 24 pt corners need the card to stay 16 pt inside the screen; the pointer's tip is under the badge's centre.
-            let x = min(max(badge.midX - w / 2, Coach.inset), max(size.width - w - Coach.inset, Coach.inset))
-            let below = badge.maxY + 70 < size.height * 0.75
-            let y = below ? badge.maxY + 6 + Coach.spacing : max(badge.minY - 6 - Coach.spacing - 130, 8)
+            // The lobby column: the whole screen on a phone, the centred column on an iPad.
+            let colW = PadLayout.isPad ? min(size.width, PadLayout.wideColumn) : size.width
+            let colMin = (size.width - colW) / 2, colMax = colMin + colW
+            // The badge sits near the card's leading corner (a crown top-left of its tile, a trophy top-right); the card slides back only to stay inside the column.
+            let x = min(max(badge.midX - min(40, w / 2), colMin + Coach.inset), max(colMax - w - Coach.inset, colMin + Coach.inset))
+            // The badge's hit area is 44 pt around a 26 pt disc: the tip stands about 4 pt off the disc (the 12 pt pointer reaches 11 pt out of the card).
+            let reach = (Coach.minTap - 26) / 2 - 4 - 11
+            let below = badge.maxY - reach + cardHeight <= size.height - Self.barRoom
+            let y = below ? badge.maxY - reach : max(badge.minY + reach - cardHeight, 8)
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { dismiss() }
                     .accessibilityLabel("Close").accessibilityAddTraits(.isButton).accessibilityIdentifier("badge-explainer-dismiss")
                 CoachCard(symbol: LobbyBadgeText.symbol(tap.kind), title: LobbyBadgeText.title(tap.kind),
                           text: LobbyBadgeText.body(tap.kind, name: tap.name, won: tap.won, course: course),
                           pointer: (up: below, x: badge.midX - x), width: w, identifier: "badge-explainer")
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                     .offset(x: x, y: y)
                     .onTapGesture { dismiss() }
             }
