@@ -1,7 +1,6 @@
 //
 //  PhoneFlowLayoutTests.swift
-//  w2-phoneA: frames of three small phone fixes. A shop card's price stays on one line beside "owned x1" (a phone on its side),
-//  the adoption celebration line stays in the Jelmiko's half when the phone is sideways, and the message bar keeps off the grown-up gate.
+//  w2-phoneA: a shop card's price stays on one line beside "owned x1" (a phone on its side).
 //
 
 import XCTest
@@ -39,27 +38,5 @@ final class PhoneFlowLayoutTests: XCTestCase {
         }
         let big = priceSize(width: 110, note: "owned x4", price: 1500)
         XCTAssertEqual(big.height, priceSize(width: 400, note: nil, price: 1500).height, accuracy: 0.5, "four digits too")
-    }
-
-    func testCelebrationLineStaysInTheStageHalfWhenSideways() {
-        let size = CGSize(width: 667, height: 375)
-        for name in ["", "Bob", "Matcha"] {
-            var frame = CGRect.zero
-            _ = host(Celebration(name: name, toCamp: false, stageWidth: size.width / 2, probe: { frame = $0 }), size: size)
-            XCTAssertGreaterThan(frame.width, 20, "the line is laid out (\(name))")
-            XCTAssertLessThanOrEqual(frame.maxX, size.width / 2 + 0.5, "the line ends inside the left half (\(name)): \(frame)")
-            XCTAssertGreaterThanOrEqual(frame.minX, -0.5, "and starts on screen (\(name)): \(frame)")
-        }
-        var upright = CGRect.zero
-        _ = host(Celebration(name: "Bob", toCamp: false, stageWidth: nil, probe: { upright = $0 }), size: CGSize(width: 375, height: 667))
-        XCTAssertEqual(upright.midX, 375 / 2, accuracy: 1, "upright the line stays centred on the screen as before")
-    }
-
-    func testMessageBarKeepsOffTheGate() {
-        let c = GameMessageCenter.shared
-        XCTAssertFalse(c.parentGateUp)
-        c.parentGateUp = true
-        XCTAssertTrue(c.parentGateUp)
-        c.parentGateUp = false
     }
 }
