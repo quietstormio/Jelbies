@@ -16,7 +16,7 @@ struct BathChrome: View {
     @Environment(\.verticalSizeClass) private var vsc
     @State private var viewSize = CGSize(width: 1, height: 2)          // measured, so iPad landscape (vsc is .regular there) gets the landscape layout
     @State private var pulse = false
-    private var ps: CGFloat { HUDLayout.padScale(size: viewSize) }          // 1 on iPhone; ~1.1-1.3 on iPad
+    private var padS: CGFloat { HUDLayout.padCardScale(size: viewSize) }          // the iPad helper's scale (PadFit.swift): 1 on iPhone; ~1.25 (mini) to 1.5 (13-inch) on iPad. The tool row / hint / Help / Next are laid out at PHONE size and drawn at it
 
     /// "Next": the stage's goal is met; the player moves on when ready (nothing advances by itself).
     private var nextButton: some View {
@@ -47,7 +47,7 @@ struct BathChrome: View {
                 .animation(.easeInOut(duration: 0.2), value: bath.stageComplete)
                 .transition(.opacity)
             }
-            if care.soapPrompt != nil { SoapPickCard(care: care, ps: ps, landscape: HUDLayout.isLandscape(vsc: vsc, size: viewSize), width: viewSize.width).transition(.opacity) }
+            if care.soapPrompt != nil { SoapPickCard(care: care, landscape: HUDLayout.isLandscape(vsc: vsc, size: viewSize), width: viewSize.width, window: viewSize).transition(.opacity) }
             Color.white.opacity(Double(bath.wipe))          // the fade to white; the world swaps only while this is fully opaque
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -99,21 +99,22 @@ struct BathChrome: View {
         VStack(spacing: 0) {
             HStack { Spacer(); cancelButton }
             Spacer()
-            VStack(spacing: 12) {
-                promptPill
-                if bath.phase == .finish {
-                    doneButton
-                } else {
-                    toolBar
-                    helpButton
+            VStack(spacing: 12 * padS) {          // (the gaps and the bottom margin grow with the iPad scale: Space tokens outside a scaled card; x1 on iPhone)
+                PadScaled(scale: padS) {          // (prompt, tool row, Help: one group drawn bigger on iPad, same place and order; the progress bar below stays full width)
+                    VStack(spacing: 12) {
+                        promptPill
+                        if bath.phase == .finish { doneButton } else { toolBar; helpButton }
+                    }
+                }
+                if bath.phase != .finish {
                     ProgressBar(value: bath.progress)
                         .frame(height: 6)
                         .padding(.horizontal, 24)
                         .accessibilityIdentifier("bath-progress")
-                    if bath.stageComplete { nextButton }
+                    if bath.stageComplete { PadScaled(scale: padS) { nextButton } }
                 }
             }
-            .padding(.bottom, 14)
+            .padding(.bottom, 14 * padS)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
     }
@@ -125,15 +126,18 @@ struct BathChrome: View {
             VStack { HStack { Spacer(); cancelButton }; Spacer() }
             HStack {
                 Spacer()
-                VStack(spacing: 8 * ps) {
-                    promptPill
-                    if bath.phase == .finish { doneButton } else {
-                        toolBar
-                        helpButton
-                        if bath.stageComplete { nextButton }
+                PadScaled(scale: padS) {          // the right column drawn bigger on iPad; it stays at the right edge, the tub stays clear
+                    VStack(spacing: 8) {
+                        promptPill
+                        if bath.phase == .finish { doneButton } else {
+                            toolBar
+                            helpButton
+                            if bath.stageComplete { nextButton }
+                        }
                     }
+                    .frame(width: 200)
                 }
-                .frame(width: 200 * ps)
+                .padding(.trailing, HUDLayout.isPad ? max(0, Space.gutter * padS - 12) : 0)          // iPad: the right margin is the gutter x scale (16 x 1.25 .. 1.5), not the phone's 12
             }
             if bath.phase != .finish {
                 VStack {
@@ -158,9 +162,9 @@ struct BathChrome: View {
                     Image(systemName: bath.assistScrub ? "hand.raised.slash.fill" : "hand.point.up.left.fill")
                     Text(bath.assistScrub ? "Stop helping" : "Help me scrub")
                 }
-                .playFont(16 * ps, .bold)
+                .playFont(16, .bold)
                 .foregroundStyle(CareMenu.brown)
-                .padding(.horizontal, 22 * ps).frame(minHeight: 48 * ps)
+                .padding(.horizontal, 22).frame(minHeight: 48)
                 .background(Capsule().fill(bath.assistScrub ? Color.white : CareMenu.cream).shadow(color: .black.opacity(0.15), radius: 5, y: 2))
             }
             .buttonStyle(.plain)
@@ -172,13 +176,13 @@ struct BathChrome: View {
     }
 
     private var toolBar: some View {
-        HStack(alignment: .top, spacing: 6 * ps) {          // three equal columns, so a long soap name ("Chamomile Soap") never runs under its neighbour
+        HStack(alignment: .top, spacing: 6) {          // three equal columns, so a long soap name ("Chamomile Soap") never runs under its neighbour
             ForEach(Array(Self.tools.enumerated()), id: \.offset) { _, t in
                 let on = bath.phase == t.0
-                VStack(spacing: 8 * ps) {          // (clear of the circle, which grows 10% when lit)
+                VStack(spacing: 8) {          // (clear of the circle, which grows 10% when lit)
                     Image(systemName: UIImage(systemName: t.2) != nil ? t.2 : "circle.fill")
-                        .font(.system(size: 18 * ps, weight: .semibold))
-                        .frame(width: 44 * ps, height: 44 * ps)
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
                         .background(Circle().fill(on ? Color.white : CareMenu.cream).shadow(color: .black.opacity(on ? 0.25 : 0.1), radius: on ? 7 : 3, y: 2))
                         .overlay(Circle().strokeBorder(on ? Color(red: 0.36, green: 0.62, blue: 0.95) : Color.white.opacity(0.5), lineWidth: on ? 2.5 : 1))
                         .scaleEffect(on ? 1.1 : 1)
@@ -189,7 +193,7 @@ struct BathChrome: View {
                             }
                         }
                     Text(t.0 == .soap ? (HUDLayout.isLandscape(vsc: vsc, size: viewSize) ? "Soap" : "\(bath.soap == .jelly ? "Jelly" : bath.soap.scent) Soap") : t.1)          // (the picked soap's name; landscape: the right column is narrow)
-                        .playFont(11 * ps, .semibold, relativeTo: .caption)
+                        .playFont(11, .semibold, relativeTo: .caption)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(CareMenu.cream))
@@ -204,7 +208,7 @@ struct BathChrome: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .frame(maxWidth: 340 * ps)
+        .frame(maxWidth: 340)
         .padding(.top, 8).padding(.bottom, 4)          // (room for the lit circle's growth and its shadow)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bath-toolbar")

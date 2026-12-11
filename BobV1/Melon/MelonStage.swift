@@ -1502,7 +1502,11 @@ final class MelonController: NSObject, MTKViewDelegate {
     func headSnapshot(_ key: HeadPortraitKey) -> UIImage? { renderSnapshot(look: nil, jelly: key.jelly, headPortrait: key) }
 
     /// The shoe try-on camera: the aim point above the floor and the height of the view, in world units (the whole Jelmiko, shoes inside the frame).
-    static let shoeFrameFocus: Float = 0.5, shoeFrameSpan: Float = 2.2
+    /// The frame is worked out for the TALLEST species (Matcha, species 2: antennas with balls, reaching up to (crown + length x featureScale 1.25) x sizeScale 1.05 = about 1.93; Teddy's ears stop 5 canvas units short):
+    /// its top is `focus + span / 2` = 1.95 and its bottom -0.6 (both shoes whole under the soles at 0). Every other species is shorter, so every species fits with a margin above the head piece.
+    static let shoeFrameFocus: Float = 0.675, shoeFrameSpan: Float = 2.55
+    /// World height of the tallest head piece (see above), for the test that pins the frame.
+    static var tallestHeadTop: Float { Float((BobForm.top + AntennaBean.length * 1.25 + AntennaBean.ballR * 1.25) * 1.05) }
     private func renderSnapshot(look: WearLook?, jelly id: Int, headPortrait hp: HeadPortraitKey?) -> UIImage? {
         let tA = CACurrentMediaTime()
         defer { if look != nil { WearPreviewLog.write("snapshot-total ms=\(Int((CACurrentMediaTime() - tA) * 1000)) size=\(lastRW)x\(lastRH)") } }
