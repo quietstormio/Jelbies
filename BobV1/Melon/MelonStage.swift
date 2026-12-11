@@ -1037,6 +1037,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         #if DEBUG
         return true
         #else
+        guard DevArgs.enabled else { return false }          // (store build: a saved PerfLog / Perf / AudioLog value never turns the per-second block on; the saved value is left alone)
         return (PerfMeter.on && !PerfMeter.measuring) || AudioHub.audioLog || UserDefaults.standard.bool(forKey: "Perf") || (UserDefaults.standard.bool(forKey: "PerfLog") && !PerfMeter.measuring)          // (a stored true from an earlier `-PerfLog 1` launch does not bring the per-second block back in the measuring build)
         #endif
     }()
