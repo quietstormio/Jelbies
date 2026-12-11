@@ -65,6 +65,41 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
     }
 
+    /// The iPad page at its design size (upright and sideways alike: measured on the 13-inch race lobby, the one column leaves a 5 % empty band sideways, the two-column arrangement 16 %):
+    /// header at the top, the bar at the bottom, the gaps between the blocks take the free height (Spacer minimums are the `Space` tokens).
+    private func padPage() -> some View {
+        VStack(spacing: 0) {
+            header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
+            Spacer(minLength: Space.headerGap)
+            left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading).padding(.horizontal, Space.gutter)
+            Spacer(minLength: max(sectionGap, Space.groupTight))
+            right.padding(.horizontal, Space.gutter)
+            Spacer(minLength: Space.groupTight)
+            VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+        }
+    }
+
+    /// The iPad fall-back (even scale 1 does not fit: big text): the body scrolls, the bar stays pinned.
+    private var padScrollingPage: some View {
+        VStack(spacing: 0) {
+            header.padding(.top, 8).padding(.horizontal, 16)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
+                        if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
+                        right
+                    }
+                    .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8 + contentBottom)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).modifier(BarBand())
+            }
+        }
+        .padColumn(PadLayout.wideColumn)
+    }
+
     var body: some View {
         Group {
             if vsc == .compact {
@@ -81,38 +116,15 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                 }
                 .padding(.horizontal, max(landscapeInset, Space.gutter))          // (a phone on its side: never flush against the screen edge; the safe area is already outside this)
             } else if PadLayout.isPad {
-                VStack(spacing: 0) {
-                    header.padding(.top, 8).padding(.horizontal, 16)
+                GeometryReader { g in
+                    // iPad: the page is laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits without scrolling (PadFit.swift, PadPageFill);
+                    // the old scrolling page is the fall-back for big text sizes
                     ViewThatFits(in: .vertical) {
-                        // everything fits: the content sits right under the header with the bar just below it (no empty band above the content)
-                        VStack(spacing: 0) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
-                                if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
-                                right
-                            }
-                            .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 20)
-                            VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6)
-                            Spacer(minLength: 0)
-                        }
-                        // too tall (landscape iPad, big text): scroll the body, bar pinned
-                        VStack(spacing: 0) {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
-                                    if sectionGap > 0 { Color.clear.frame(height: sectionGap) }
-                                    right
-                                }
-                                .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8 + contentBottom)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .scrollBounceBehavior(.basedOnSize)
-                            VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).modifier(BarBand())
-                        }
+                        PadPageFill(window: g.size) { padPage() }
+                        padScrollingPage
                     }
                     .frame(maxHeight: .infinity)
                 }
-                .padColumn(PadLayout.wideColumn)
             } else {
                 VStack(spacing: 0) {
                     header.padding(.top, 8).padding(.horizontal, 16)

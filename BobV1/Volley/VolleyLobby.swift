@@ -93,7 +93,7 @@ struct VolleyLobby: View {
         let open = book.unlockedTiers.count
         return VStack(alignment: .leading, spacing: 0) {
             LobbyLabelRow(title: "Court", trailing: "\(open) of \(VolleyTier.allCases.count) open")
-            LobbyCarousel(bleed: !compact, scrollTo: book.chosen.index >= 2 ? "tier-\(book.chosen.rawValue)" : nil) {
+            LobbyCarousel(bleed: !compact && !PadLayout.isPad, scrollTo: book.chosen.index >= 2 ? "tier-\(book.chosen.rawValue)" : nil) {
                 ForEach(VolleyTier.allCases, id: \.rawValue) { t in courtCard(t).id("tier-\(t.rawValue)") }
             }
             .accessibilityIdentifier("volley-courts")

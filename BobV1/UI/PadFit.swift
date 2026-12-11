@@ -105,3 +105,73 @@ extension View {
         modifier(PadCardModifier(window: window, free: free, maxShare: maxShare, scrolls: scrolls, centered: centered, trailing: trailing))
     }
 }
+
+// MARK: - A whole PAGE that fills the iPad window (additive; nothing above changes)
+
+/// Lays ONE child out in a smaller "design window" and reports the whole window as its own size: it picks the LARGEST scale `s` from `maxScale` down to 1 for which the child, laid out at
+/// width `window.width / s` (never under `minDesignWidth`), is no taller than `window.height / s`, and places it in that design window. The child must carry `PadFillScale` (it draws itself `s`
+/// times bigger; `s` is read back from the width the child was given), so there is exactly ONE live copy of the page: the layout only MEASURES the same view at a few widths.
+/// With a definite height proposed it is the window; with none (a `ViewThatFits` asking) it reports the child's natural height at scale 1, so `ViewThatFits` can fall back to a scrolling page when
+/// even scale 1 does not fit.
+struct PadFillLayout: Layout {
+    var window: CGSize
+    var maxScale: CGFloat = 1.8
+    var minDesignWidth: CGFloat = 440
+    private static let step: CGFloat = 0.05
+
+    /// The scale chosen for `child` in `window` (1 when nothing fits). Fit is monotone in practice (a smaller scale gives a wider, shorter window), so this is a binary search over 0.05 steps.
+    static func scale(for child: LayoutSubview, window: CGSize, maxScale: CGFloat, minDesignWidth: CGFloat) -> CGFloat {
+        guard window.width > 0, window.height > 0 else { return 1 }
+        func fits(_ s: CGFloat) -> Bool {
+            let dw = window.width / s
+            if s > 1, dw < minDesignWidth { return false }
+            return child.sizeThatFits(ProposedViewSize(width: dw, height: nil)).height <= window.height / s + 0.5
+        }
+        let n = Int(((maxScale - 1) / step).rounded())
+        var lo = 0, hi = n          // index i = scale 1 + i * step; find the largest i that fits (0 = scale 1 when none does)
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if fits(1 + CGFloat(mid) * step) { lo = mid } else { hi = mid - 1 }
+        }
+        return 1 + CGFloat(lo) * step
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? window.width
+        guard let c = subviews.first else { return CGSize(width: w, height: proposal.height ?? 0) }
+        if let h = proposal.height { return CGSize(width: w, height: h) }
+        return CGSize(width: w, height: c.sizeThatFits(ProposedViewSize(width: w, height: nil)).height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let c = subviews.first else { return }
+        let size = CGSize(width: bounds.width, height: bounds.height)
+        let s = Self.scale(for: c, window: size, maxScale: maxScale, minDesignWidth: minDesignWidth)
+        c.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: size.width / s, height: size.height / s))
+    }
+}
+
+/// Draws its view `target / its own laid-out width` times bigger from the top-leading corner (the width `PadFillLayout` gave it is `target / s`). Hit targets match what is drawn.
+struct PadFillScale: GeometryEffect {
+    var target: CGFloat
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard size.width > 0, target > 0 else { return ProjectionTransform(.identity) }
+        let s = target / size.width
+        return ProjectionTransform(CGAffineTransform(scaleX: s, y: s))
+    }
+}
+
+/// A page that fills `window` on iPad at the largest scale (up to 1.8) where it fits without scrolling. Put it first in a `ViewThatFits(in: .vertical)` with the scrolling page as the last child.
+/// The content is shown once the page has settled (a couple of frames: pickers inside measure their own width), so it never jumps while the lobby opens. iPhone: not used.
+struct PadPageFill<Content: View>: View {
+    let window: CGSize
+    @ViewBuilder var content: () -> Content
+    @State private var ready = false
+    var body: some View {
+        PadFillLayout(window: window) {
+            content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).modifier(PadFillScale(target: window.width))
+        }
+        .opacity(ready ? 1 : 0)
+        .allowsHitTesting(ready)
+        .task { try? await Task.sleep(nanoseconds: 250_000_000); ready = true }
+    }
+}

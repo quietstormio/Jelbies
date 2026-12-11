@@ -651,6 +651,37 @@ struct StudioScreen: View {
     /// iPad landscape only: the stage, ranks and prizes on the left, the contestant picker and the Show-ready card on the right, the Enter bar right under them
     /// (LobbyScreen's one capped column leaves wide empty sides and a gap above the button).
     private var padLandscape: some View {
+        GeometryReader { g in
+            // the same arrangement, laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits (PadFit.swift, PadPageFill); the page below is the fall-back
+            ViewThatFits(in: .vertical) {
+                PadPageFill(window: g.size) { padLandscapeFilled }
+                padLandscapeScrolling
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .background(LobbyTheme.studio.background.ignoresSafeArea())
+    }
+
+    private var padLandscapeFilled: some View {
+        VStack(spacing: 0) {
+            lobbyHeader.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
+            Spacer(minLength: Space.headerGap)
+            HStack(alignment: .top, spacing: Space.section) {
+                leftColumn.frame(maxWidth: .infinity, alignment: .leading)
+                rightColumn.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Space.gutter)
+            Spacer(minLength: Space.groupTight)
+            VStack(spacing: 0) {
+                Text(blocker ?? " ").font(SK.font(12, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
+                enterBar
+            }
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+        }
+    }
+
+    private var padLandscapeScrolling: some View {
         VStack(spacing: 0) {
             lobbyHeader.padding(.top, 8).padding(.horizontal, 24)
             // when both columns fit they take their natural height (so the Enter bar sits right under them); only if they do not fit do they scroll

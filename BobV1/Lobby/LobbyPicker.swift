@@ -450,6 +450,8 @@ struct LobbyStatGroup: Identifiable {
 }
 
 struct LobbyStatRowView: View {
+    /// iPad: the width of the one-line label column (the longest label, "about 150 of 300 entrants about 177", is about 215 pt at 12 pt heavy).
+    static let padNoteWidth: CGFloat = 220
     let row: LobbyStatRow
     /// Name and number on one line, the bar under them: for three columns.
     var stacked = false
@@ -476,7 +478,11 @@ struct LobbyStatRowView: View {
         HStack(spacing: 8) {
             Text(row.label).font(SK.font(14.5, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7).frame(width: min(labelW, 120), alignment: .leading)
             LobbyBar(value: row.value, color: row.color, height: 10).frame(minWidth: 24)
-            if let n = row.note {
+            if let n = row.note, PadLayout.isPad, !typeSize.isAccessibilitySize {
+                // iPad: every right-hand label on ONE line at one size, in one column of the same width on every row (the phone's 126 pt column wrapped the long ones)
+                Text(n.replacingOccurrences(of: "\n", with: " ")).font(SK.font(12, .heavy)).foregroundStyle(SK.muted).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .frame(width: Self.padNoteWidth, alignment: .leading)
+            } else if let n = row.note {
                 Text(n).font(SK.font(12, .heavy)).foregroundStyle(SK.muted).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     .frame(width: typeSize.isAccessibilitySize ? 120 : 126, alignment: .leading)
             } else {

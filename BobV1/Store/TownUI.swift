@@ -500,7 +500,7 @@ struct TrackPanel: View {
         ZStack {
             LobbyScreen(header: AnyView(LobbyHeader(title: "Jelly Race", wallet: care.bath.wallet, backID: "track-back", helpID: "track-help", back: back, help: { setHow(true) })),
                         why: blocker, whyID: "track-why") {
-                CoursePicker(care: care, runner: prof?.character ?? who, bleed: !compact, hint: hint)
+                CoursePicker(care: care, runner: prof?.character ?? who, bleed: !compact && !PadLayout.isPad, hint: hint)
             } right: {
                 runnerCard(prof).padding(.top, compact ? 0 : 12)
             } bar: {
