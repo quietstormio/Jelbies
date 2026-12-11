@@ -354,7 +354,7 @@ struct ItemSheet: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
                 .padding(.horizontal, 20)
-            } else if HUDLayout.isPad || typeSize.isAccessibilitySize {
+            } else if HUDLayout.isPad || typeSize.isAccessibilitySize || HUDLayout.isShortPhone {
                 // iPad, the largest text sizes on a phone, and the short phones (the SE: the sheet is 560 high there and the footer used to be sliced): the picture, name and effect scroll; the quantity / who-for / Buy are pinned in a footer outside the scroll so the Buy is always on screen
                 VStack(spacing: 0) {
                     ScrollView {
