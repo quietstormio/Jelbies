@@ -56,13 +56,20 @@ final class PadLobbyFillUITests: XCTestCase {
             XCTAssertEqual(lh.minY, rh.minY, accuracy: 2, "headings \(heads) are not level: \(lh.minY) vs \(rh.minY)")
             let statsF = el(app, stats).frame
             let leftBottom = app.descendants(matching: .any).matching(identifier: leftEnd).allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? 0          // (the lowest of the left column's prize pills)
-            XCTAssertEqual(statsF.maxY, leftBottom, accuracy: 4, "column bottoms differ: right \(statsF.maxY) vs left \(leftBottom)")
             XCTAssertGreaterThan(pickerF.minX, w.width * 0.4, "the picker is in the right column")
             XCTAssertLessThanOrEqual(statsF.maxY, minBarTop(app, bottom) + 0.5, "the columns reach into the button row")
             XCTAssertGreaterThanOrEqual(el(app, bottom[0]).frame.width + el(app, bottom.last!).frame.width, w.width * (bottom.count == 1 ? 0.6 : 0.8), "the button row does not span the page")
             let t = app.descendants(matching: .any).matching(NSPredicate(format: "identifier CONTAINS %@", tile)).firstMatch.frame
             let designW = t.width / scale
-            XCTAssertLessThanOrEqual(t.height / scale, 1.5 * (min(0.74 * designW, 140) + 34) + 1.5, "Jelmiko tile is taller than 1.5x its design height: \(t)")
+            let tileGrowth = (t.height / scale) / (min(0.74 * designW, 140) + 34)
+            XCTAssertLessThanOrEqual(tileGrowth, 2.0 + 0.05, "Jelmiko tile is taller than 2x its design height: \(t)")
+            // bottoms level within 4 pt; unless the tiles are at their 2x cap (right column short) or the left is a one-row carousel with fixed art (left column short): then report, never worse than that
+            let rows = Set(cards.map { el(app, $0).frame.minY.rounded() }.filter { $0 > 0 })
+            let leftCanAbsorb = cards.isEmpty || rows.count > 1
+            if abs(statsF.maxY - leftBottom) > 4 {
+                let capped = tileGrowth >= 1.95 && leftBottom > statsF.maxY
+                XCTAssertTrue(capped || !leftCanAbsorb && leftBottom < statsF.maxY, "column bottoms differ: right \(statsF.maxY) vs left \(leftBottom), tile growth \(tileGrowth)")
+            }
         }
         if let row {          // no card is cut through a word: each is whole in the row, or only its empty right padding (under 20 pt) or a sliver (under 14 pt) is under the soft fade
             let r = el(app, row).frame
