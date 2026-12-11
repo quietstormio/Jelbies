@@ -152,4 +152,25 @@ final class ParkCardsFitUITests: XCTestCase {
         let card = el(app, "park-card")
         if card.exists { XCTAssertFalse(card.frame.intersects(gift.frame), "the gift card \(gift.frame) never overlaps the visitor card \(card.frame)") }
     }
+
+    /// The guest's card AT HOME (a friend over, `-InviteGuest 1`, card opened by the simulator aid `-GuestCard 1`): inside the window, and on iPad a centred card.
+    @MainActor
+    func testGuestCardAtHomeFits() throws {
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-Intro", "0", "-SkipIntro", "1", "-Jelbies.started.v1", "YES", "-Jelbies.tutorial.state.v1", "done",
+                                "-Jelbies.tutorial.hungry.v1", "YES", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-Mute", "1", "-TestAllSpeciesOff", "1", "-TestOpenCourseOff", "1",
+                                "-SeedFriends", "12", "-InviteGuest", "1", "-GuestCard", "1"]
+        if !isPad { app.launchArguments += ["-ForceOrientation", landscape ? "left" : "portrait"] }
+        app.launch()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 8) { skip.tap() }
+        XCTAssertTrue(app.buttons["guest-goodbye"].waitForExistence(timeout: 400), "the guest's card never opened")
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        sleep(3)
+        shot("102_guest-card-home")
+        let c = el(app, "park-card"), w = app.windows.firstMatch.frame
+        XCTAssertTrue(c.exists && w.insetBy(dx: -0.5, dy: -0.5).contains(c.frame), "the guest's card inside the window \(c.frame) in \(w)")
+        if isPad { XCTAssertLessThan(c.frame.width, w.width * 0.75, "iPad: a card, not a strip \(c.frame)"); XCTAssertEqual(c.frame.midX, w.midX, accuracy: 4, "iPad: centred") }
+    }
 }

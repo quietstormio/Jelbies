@@ -92,6 +92,7 @@ extension GameCare {
     /// Capture aid: `-StartParkPlay ball|wand` opens Play mode with that toy ~5 s into the park (the picker needs a tap, which a command line cannot do).
     nonisolated(unsafe) static var demoPlay = UserDefaults.standard.string(forKey: "StartParkPlay")
     nonisolated(unsafe) static var demoPlayFrames = 0
+    nonisolated(unsafe) static var demoGuestCard = UserDefaults.standard.integer(forKey: "GuestCard") != 0
     nonisolated(unsafe) static var demoGift = UserDefaults.standard.string(forKey: "StartParkGift")
     nonisolated(unsafe) static var demoGiftHold = UserDefaults.standard.integer(forKey: "StartParkGiftHold") != 0
     nonisolated(unsafe) static var demoGiftFrames = 0, demoGiftShown = false
@@ -195,6 +196,7 @@ extension GameCare {
         #if targetEnvironment(simulator)
         tickCampStart()          // capture aid `-StartCamp 1` (Park/GameCare+Camp.swift)
         tickStartTrip()          // capture aid `-StartTrip race|show|cafe` (Park/ParkSlideProbe.swift)
+        if Self.demoGuestCard, guestBook.present, !guestBook.card { guestBook.card = true }          // capture aid (w2-park): `-GuestCard 1` opens the guest's card at home as soon as the friend is over (with `-SeedFriends 12 -InviteGuest 1`)
         // capture aid: `-StartPark 1` goes straight to the park once the room is up. It RETRIES (every ~0.75 s, not while an outing is walking) until the park opens: a single shot at frame 90 failed
         // whenever parkBlocker() said no at that moment (a Jelbie mid-meal / asleep / the room moving / voice listening). The real gate rules are untouched; this only repeats the request.
         if Self.startParkPending {
