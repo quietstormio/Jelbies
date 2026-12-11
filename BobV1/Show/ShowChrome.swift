@@ -582,8 +582,10 @@ struct TrickRound: View {
                     // and the menu (or Skip); the title and the round pips sit at the top left
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 8) {
-                            if show.canForfeit { ForfeitHomePill(care: care) }          // (the Home pill, top left, as in the other rounds and upright)
-                            SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
+                            HStack(alignment: .center, spacing: 10) {          // (the top row, as the Dance round sideways: the Home pill, then the title; nothing of it over a Jelmiko)
+                                if show.canForfeit { ForfeitHomePill(care: care) }
+                                SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
+                            }
                             Spacer(minLength: 0)
                             if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.44) }          // (the empty floor under the performer, bottom left: under the title it covered the performer and the back row)
                         }

@@ -94,7 +94,7 @@ struct WhoIsNext: View {
     }
 }
 
-/// Phone on its side: kicker and title at the left, the three pips under the title (the turn row takes the top right).
+/// Phone on its side: kicker over the title, the three pips right of the title. It sits in the top row beside the Home pill (as the other rounds do), clear of the Jelmikos.
 struct SideHeader: View {
     var round: Int
     var title: String
@@ -103,14 +103,14 @@ struct SideHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(kicker).font(SK.font(12, .black)).foregroundStyle(ShowUI.gold).tracking(0.5)
-            Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
-            Group {
-                if let t = turns { TurnPipRow(pips: t) }
-                else { HStack(spacing: 6) { ForEach(1...3, id: \.self) { k in Capsule().fill(k <= round ? ShowUI.gold : ShowUI.platform).frame(width: 26, height: 8) } } }
-            }.padding(.top, 8)
+            HStack(spacing: 10) {
+                Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
+                Group {
+                    if let t = turns { TurnPipRow(pips: t) }
+                    else { HStack(spacing: 6) { ForEach(1...3, id: \.self) { k in Capsule().fill(k <= round ? ShowUI.gold : ShowUI.platform).frame(width: 26, height: 8) } } }
+                }
+            }
         }
-        .padding(.horizontal, 8).padding(.vertical, 5)          // (a Jelmiko's crown or hat can stand right behind the title: a soft dark backing keeps the words readable)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.55)))
         .accessibilityElement(children: .combine).accessibilityLabel("Round \(round) of 3, \(title)").accessibilityIdentifier("show-round")
     }
 }
