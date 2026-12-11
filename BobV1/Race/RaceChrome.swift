@@ -52,7 +52,7 @@ private struct RaceChromeLayout: View {
                 }
                 ZStack {          // (the results card: centred in the screen, not in what the title leaves)
                     if race.showsCard {
-                        RacePlacingsCard(race: race, care: care, maxHeight: max(160, (padH - (compact ? 96 : 140)) / (PadLayout.isPad ? 1.45 : 1))) { race.goHome() }.resultCardSlot()
+                        RacePlacingsCard(race: race, care: care, maxHeight: max(160, (padH - (compact ? 96 : PadLayout.isPad ? 140 : 88)) / (PadLayout.isPad ? 1.45 : 1)), snug: !compact && !PadLayout.isPad && padH < 700) { race.goHome() }.resultCardSlot()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
                     }
@@ -288,6 +288,8 @@ struct RacePlacingsCard: View {
     var care: GameCare? = nil
     /// The tallest the card may be (the chrome measures the screen); taller content scrolls inside it with "Back home" kept in view.
     var maxHeight: CGFloat = .infinity
+    /// A short upright phone (the SE): the gaps between the card's blocks are tighter so the placings, four reward rows and "Back home" all fit without scrolling.
+    var snug = false
     let home: () -> Void
 
     @Environment(\.verticalSizeClass) private var vsc
@@ -360,7 +362,7 @@ struct RacePlacingsCard: View {
                 HStack(spacing: 8) { place; head(p); name.layoutPriority(1); Spacer(minLength: 8); time.frame(alignment: .trailing) }
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, tight ? 2 : 4)
+        .padding(.horizontal, 8).padding(.vertical, tight || snug ? 2 : 4)
         .frame(maxWidth: .infinity, minHeight: tight ? 40 : 44)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(p.isPlayer ? FocusStyle.pink.opacity(0.28) : Color.clear))
         .accessibilityElement(children: .combine)
@@ -371,7 +373,7 @@ struct RacePlacingsCard: View {
     }
 
     private var rewards: some View {
-        VStack(spacing: tight ? 8 : 12) {
+        VStack(spacing: tight || snug ? 8 : 12) {
             RaceRewardRow(fill: Color.white.opacity(0.62), id: "race-coins", title: "+\(race.ui.earned.coinText) JellyCoins", probe: "coins", detail: race.assist == .auto ? "Auto run pays half the JellyCoins" : nil, detailID: "race-auto-note", detailProbe: "assist") {
                 JellyCoinIcon(size: 24)
             }
@@ -407,9 +409,9 @@ struct RacePlacingsCard: View {
                 VStack(spacing: 8) { rewards; button }.frame(maxWidth: .infinity)
             }
         } else {
-            VStack(spacing: 24) {
-                VStack(spacing: 12) { header; placings }
-                VStack(spacing: 12) { divider; rewards }
+            VStack(spacing: snug ? 14 : 24) {
+                VStack(spacing: snug ? 8 : 12) { header; placings }
+                VStack(spacing: snug ? 8 : 12) { divider; rewards }
             }.frame(maxWidth: .infinity)
         }
     }
@@ -425,7 +427,7 @@ struct RacePlacingsCard: View {
     private var buttonInside: Bool { tight && !dts.isAccessibilitySize }
 
     private func card(scrolling: Bool) -> some View {
-        VStack(spacing: 24) {
+        VStack(spacing: snug ? 14 : 24) {
             Group {
                 if scrolling { ScrollView(.vertical, showsIndicators: false) { content }.scrollBounceBehavior(.basedOnSize) } else { content }
             }
