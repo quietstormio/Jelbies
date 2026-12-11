@@ -96,11 +96,22 @@ struct PhotoAlbumView: View {
     @State private var album = PhotoAlbum.shared
     @State private var viewing: URL?
     @State private var gridWidth: CGFloat = 0
+    @State private var gridHeight: CGFloat = 0
     static let gap: CGFloat = 8, pad: CGFloat = 16
 
-    /// How many thumbnails make a row: about one per 170 pt of the width, at least 2 and at most 6 (and never more columns than photos, so a few photos are shown big). An iPhone upright gets 2, on its side 3 to 5; an iPad gets 4 to 6, so the
+    /// How many thumbnails make a row: about one per 170 pt of the width, at least 2 and at most 6 (see `columns(width:height:photos:)` for the photo count and height rules). An iPhone upright gets 2, on its side 3 to 5; an iPad gets 4 to 6, so the
     /// thumbnails fill the page instead of sitting small in a corner.
     static func columns(forWidth w: CGFloat) -> Int { max(2, min(6, Int(((w - 2 * pad) / 170).rounded(.down)))) }
+
+    /// The column count for the grid: `columns(forWidth:)`, held to the number of photos (so a few are shown big), but never fewer than it takes for one 3:4 thumbnail to be whole inside the visible grid height (`h`, the scroll area's height; the padding is taken off here). Unknown size (0): the width rule alone.
+    static func columns(width w: CGFloat, height h: CGFloat, photos: Int) -> Int {
+        let base = max(2, min(columns(forWidth: w), photos))
+        guard w > 0, h > 2 * pad else { return base }
+        let maxCellH = h - 2 * pad, inner = w - 2 * pad
+        var n = base
+        while n < 12, (inner - CGFloat(n - 1) * gap) / CGFloat(n) / 0.75 > maxCellH { n += 1 }
+        return n
+    }
 
     static func emptyMessage(forFrame: Bool) -> String { forFrame ? "Take a photo to put in your frame." : "Use the camera button in the room to take one." }
 
@@ -139,7 +150,7 @@ struct PhotoAlbumView: View {
                     Spacer()
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: max(2, min(Self.columns(forWidth: gridWidth), album.items.count))), spacing: Self.gap) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: Self.columns(width: gridWidth, height: gridHeight, photos: album.items.count)), spacing: Self.gap) {
                             ForEach(Array(album.items.enumerated()), id: \.element) { index, url in
                                 Button { viewing = url } label: {
                                     Color.clear.aspectRatio(0.75, contentMode: .fit)
@@ -153,7 +164,7 @@ struct PhotoAlbumView: View {
                         }
                         .padding(Self.pad)
                     }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { gridWidth = $0.width; gridHeight = $0.height }
                 }
             }
         }
