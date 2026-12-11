@@ -107,6 +107,9 @@ struct EarsSettingsRow: View {
     private let ink = Color(red: 0.42, green: 0.34, blue: 0.30)
     private var tint: Color { ThemeStore.shared.controlAccent }
 
+    /// The accent as text: the theme colour mixed 30 % toward black (sliders and switches keep the accent itself).
+    static func linkInk(_ accent: Color) -> Color { accent.mix(with: .black, by: 0.3) }
+
     static let privacyText = "Your Jelmiko listen for claps, whistles, laughter and music while the app is open, and react. Sound is understood right on your phone. Nothing is recorded or sent anywhere."
     static let lockedText = "Get it in the Shop. They dance to your music and react to claps, whistles and laughs. Uses the microphone while on."
     static let deniedText = "The microphone is turned off for this app. Allow it in Settings to use Ears."
@@ -119,14 +122,14 @@ struct EarsSettingsRow: View {
                     .accessibilityIdentifier("sound-ears-locked")
                 Text(Self.lockedText)
                     .jFont((tight ? 11 : 12) * scale, .regular)
-                    .foregroundStyle(ink.opacity(0.75))
+                    .foregroundStyle(ink.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("sound-ears-locked-text")
                 if let goShop {
                     Button { AudioHub.shared.uiTap(); goShop() } label: {
                         Label("Go to Shop", systemImage: "bag.fill")
                             .jFont(14 * scale, .semibold)
-                            .foregroundStyle(tint)
+                            .foregroundStyle(Self.linkInk(tint))          // (the theme accent, deepened so the text reads 4.5:1 on white)
                             .frame(minHeight: 44 * scale, alignment: .leading)
                             .contentShape(Rectangle())
                     }
@@ -142,7 +145,7 @@ struct EarsSettingsRow: View {
             .accessibilityIdentifier("sound-ears-toggle")
             Text(ears.state == .denied ? Self.deniedText : Self.privacyText)
                 .jFont((tight ? 11 : 12) * scale, .regular)
-                .foregroundStyle(ink.opacity(0.75))
+                .foregroundStyle(ink.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sound-ears-privacy")
             if ears.state == .denied {
