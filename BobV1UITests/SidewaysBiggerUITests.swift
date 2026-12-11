@@ -68,20 +68,21 @@ final class SidewaysBiggerUITests: XCTestCase {
 
     @MainActor func testBundleSheetSideways() {
         for landscape in [true, false] {
-            let app = launch(["-NewGame", "lavender", "-NewGameCoins", "10000", "-PickerMode", "more", "-PickerPage", "20"], landscape: landscape, roster: false)
+            let app = launch(["-NewGame", "lavender", "-NewGameCoins", "10000", "-PickerMode", "more", "-PickerPage", "20", "-Jelbies.tip.spring.v1", "YES", "-Jelbies.tip.town.v1", "YES"], landscape: landscape, roster: false)
             let tag = el(app, "spring-tag-bundle")
             XCTAssertTrue(tag.waitForExistence(timeout: 60), "bundle tag missing")
             tag.tap()
-            XCTAssertTrue(el(app, "spring-sheet-done").waitForExistence(timeout: 30))
+            XCTAssertTrue(el(app, "spring-bundle-sheet").waitForExistence(timeout: 30))          // (the sheet carries one identifier for everything inside it)
             sleep(2); shot(landscape ? "bundle_l" : "bundle_p")
-            let f = log(landscape ? "bundle_l" : "bundle_p", app, ["spring-bundle-sheet", "spring-sheet-done"])
+            let f = log(landscape ? "bundle_l" : "bundle_p", app, ["spring-bundle-sheet"])
             if landscape {
                 let w = app.windows.firstMatch.frame
                 for (id, r) in f { XCTAssertLessThanOrEqual(r.maxY, w.maxY + 0.5, id); XCTAssertLessThanOrEqual(r.maxX, w.maxX + 0.5, id) }
-                let dots = app.staticTexts["Teddy"].firstMatch.frame, c = sizeClass(app)
-                try? "Teddy \(dots)\n".write(toFile: (ProcessInfo.processInfo.environment["BIG_SHOTS"] ?? "/tmp") + "/bundle_name.txt", atomically: true, encoding: .utf8)
-                if c.small { XCTAssertEqual(f["spring-sheet-done"]!.height, 44, accuracy: 0.6) }
-                if c.big { XCTAssertGreaterThan(dots.height, 0) }
+                let name = app.staticTexts["Sugar Cloud"].firstMatch.frame, title = app.staticTexts["All 8 specials"].firstMatch.frame, c = sizeClass(app)
+                try? "Sugar Cloud \(name)\nTitle \(title)\n".write(toFile: (ProcessInfo.processInfo.environment["BIG_SHOTS"] ?? "/tmp") + "/bundle_name.txt", atomically: true, encoding: .utf8)
+                XCTAssertLessThanOrEqual(name.maxX, w.maxX - 8, "the last name is cut by the edge")
+                if c.small { XCTAssertEqual(title.height, 31, accuracy: 3, "the smallest phone's title changed") }
+                if c.big { XCTAssertGreaterThan(title.height, 33) }
             }
             app.terminate()
         }
