@@ -35,7 +35,8 @@ struct TipPlace: Equatable {
 
 enum TipPlacement {
     static func width(_ size: CGSize) -> CGFloat {
-        size.width > size.height * 1.2 ? min(size.width * 0.34, 340) : min(size.width - 32, 340)
+        let phone = size.width > size.height * 1.2 ? min(size.width * 0.34, 340) : min(size.width - 32, 340)
+        return HUDLayout.isPad ? min(phone * Coach.padScale, size.width - 32) : phone          // iPad: drawn bigger by CoachCard, so the window-point width grows with it
     }
 
     /// The card's origin x and top y (card height `h` for the keep-off check; nil = every spot covers a face: wait). Pure, so tests can run it.
@@ -83,7 +84,7 @@ struct TipCardView: View {
     var body: some View {
         CoachCard(symbol: card.symbol, title: card.title, text: card.body, button: "Got it", buttonID: "tip-got-it", buttonHint: "Hides this tip",
                   onButton: { AudioHub.shared.uiTap(); onGotIt() },
-                  pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)")
+                  pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)", padScaled: true)
     }
 }
 
@@ -139,7 +140,7 @@ struct TipOverlay: View {
         let place = TipPlace.of(card.id)
         let w = TipPlacement.width(size)
         let landscape = size.width > size.height * 1.2
-        let h: CGFloat = 200
+        let h: CGFloat = 200 * (HUDLayout.isPad ? Coach.padScale : 1)          // (the keep-off check's guess of the card's height; the card is drawn padScale times bigger on iPad)
         return TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let (place, pointer) = Self.standing(card, place: place, size: size, w: w, landscape: landscape)
             let heads = TipWindowHost.heads(size: size, wanted: place.faces)

@@ -43,13 +43,13 @@ enum TutorialPlacement {
         let left = safe.left + (railClear ? Coach.railClear : Coach.inset), right = size.width - safe.right - Coach.inset
         let topLim = safe.top + (tight ? 8 : 58), botLim = size.height - max(safe.bottom, 8) - 12
         let fullRoom = max(botLim - topLim, 120)
-        var w = wide ? min(Coach.wideWidth, right - left) : min(Coach.width(size), right - left)
+        var w = wide ? min(Coach.cardWideWidth(size), right - left) : min(Coach.cardWidth(size), right - left)
         func clampX(_ x: CGFloat, _ w: CGFloat) -> CGFloat { min(max(x, left), max(right - w, left)) }
         func hits(_ r: CGRect) -> Bool { avoid.map { r.insetBy(dx: -40, dy: -50).contains($0) } ?? false }
 
         if stationary {          // owner 11-29: the card never follows the Jelmiko: one spot, centred just under the HUD row, no pointer
             let lo = landscape ? safe.left + Coach.railClear : left
-            let sw = wide ? min(Coach.wideWidth, right - lo) : min(Coach.width(size), right - lo)
+            let sw = wide ? min(Coach.cardWideWidth(size), right - lo) : min(Coach.cardWidth(size), right - lo)
             let h = min(natural, fullRoom)
             let x = min(max((size.width - sw) / 2, lo), max(right - sw, lo))
             return Result(frame: CGRect(x: x, y: topLim + 4, width: sw, height: h), maxHeight: fullRoom, pointer: nil)
@@ -178,7 +178,7 @@ struct TutorialOverlay: View {
         return CoachCard(title: step.head(n), text: step.line(n), rows: step.kind == .intro ? Tutorial.introRows : [], columns: columns,
                          button: step.button, buttonID: "tutorial-button", onButton: { AudioHub.shared.uiTap(); tutorial.buttonTapped() },
                          dots: tutorial.isHint ? nil : (step.chapter, tutorial.chapterCount), onSkip: step.id == "finale" ? nil : { tutorial.skip() },
-                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring)
+                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring, padScaled: true)
     }
 
     @ViewBuilder private func content(_ step: TutorialStep, _ size: CGSize) -> some View {
@@ -187,7 +187,7 @@ struct TutorialOverlay: View {
         let spot = targets.spot(for: step, size: size)
         let wide = step.kind == .intro && landscape
         let cols = step.kind != .intro ? 1 : (dynamicTypeSize.isAccessibilitySize ? 1 : (wide ? 3 : 2))
-        let baseW = landscape ? min(wide ? Coach.wideWidth : Coach.width(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.wideWidth, size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.width(size)
+        let baseW = landscape ? min(wide ? Coach.cardWideWidth(size) : Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.cardWideWidth(size), size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.cardWidth(size)
         let r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural, wide: wide, avoid: nil, stationary: true)
         ZStack(alignment: .topLeading) {
             if step.kind == .arrival {
