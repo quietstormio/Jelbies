@@ -89,6 +89,11 @@ struct GameScreen: View {
     private var a11yMotionReduced: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     private var cleaning: Bool { model.care.bath.active }
     private var racing: Bool { model.care.tripActive || model.care.play.active }          // (Play mode hides the HUD like a trip: Done is its way out)
+    /// iPhone on its side, the first-day tour's intro card is up: the top HUD row (settings / sound, coins, profile) is not drawn.
+    private func hidesTopRowForTourIntro(landscape: Bool) -> Bool {
+        landscape && !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro
+    }
+
     /// Tells the message bar (and the tip cards) where the HUD's top rows end: the settings / coin row, plus the "Sleep until morning" pill when it is up. Never above the default band.
     private func updateMessageTop() {
         let info: CGFloat = (focus.isActive || cleaning || racing) ? 0 : hudInfoH
@@ -221,7 +226,10 @@ struct GameScreen: View {
                         }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudTopH = $0 * ps; updateMessageTop() }
-                    .accessibilityElement(children: .contain)
+                    .opacity(hidesTopRowForTourIntro(landscape: landscapeHUD) ? 0 : 1)          // (a phone on its side: the tour's intro card stands at the top edge, so the top row is not drawn under it; it fades back with the next step)
+                    .allowsHitTesting(!hidesTopRowForTourIntro(landscape: landscapeHUD))
+                    .animation(.easeInOut(duration: 0.3), value: hidesTopRowForTourIntro(landscape: landscapeHUD))
+                    .accessibilityElement(children: hidesTopRowForTourIntro(landscape: landscapeHUD) ? .ignore : .contain)          // (not drawn: not read out either)
                     .accessibilitySortPriority(4)          // VoiceOver order: top bar, left rail (book, bag, Go out, mic), then the paw
                     if !focus.isActive, !cleaning, !racing {
                         HStack(spacing: 8) { SleepUntilMorningButton(care: model.care); Spacer() }
