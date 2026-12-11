@@ -59,7 +59,7 @@ final class PhoneFlowLayoutUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["shop-screen"].waitForExistence(timeout: 120) || app.descendants(matching: .any)["shop-screen"].waitForExistence(timeout: 5))
         sleep(3); shot("69\(tab)_top")
         let win = app.windows.firstMatch
-        win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.1, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)))
+        win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.1, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76)))
         sleep(2); shot("69\(tab)_mid")
     }
 }
