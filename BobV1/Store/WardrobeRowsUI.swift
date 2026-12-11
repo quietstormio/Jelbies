@@ -141,10 +141,11 @@ struct SavedLooksRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: who) { _, _ in note = nil }
-        .alert("Name this look", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Look name", text: $nameText).accessibilityIdentifier("\(idPrefix)look-name-field")
-            Button("Save") { if let r = renaming { book.renameLook(r.id, to: nameText) }; renaming = nil }
-            Button("Cancel", role: .cancel) { renaming = nil }
+        .fullScreenCover(isPresented: Binding(get: { renaming != nil }, set: { if !$0 { endRename() } })) {
+            NameLookCard(name: $nameText, idPrefix: idPrefix,
+                         save: { if let r = renaming { book.renameLook(r.id, to: nameText) }; endRename() },
+                         cancel: { endRename() })
+                .presentationBackground(.clear)
         }
     }
 
@@ -161,7 +162,7 @@ struct SavedLooksRow: View {
         return ZStack(alignment: .topTrailing) {
             Button {
                 AudioHub.shared.uiTap()
-                if editing { nameText = l.name; renaming = l; return }
+                if editing { beginRename(l); return }
                 let r = book.apply(l, to: who)
                 if r.applied { AudioHub.shared.play(.shoeOn); care.jelly(who)?.stats.nudge([.cool: 0.02]); onApplied() }
                 show(r.note)
@@ -186,7 +187,7 @@ struct SavedLooksRow: View {
             .accessibilityHint(editing ? "Rename" : "Wears this look")
             .accessibilityIdentifier("\(idPrefix)look-\(l.id)")
             .contextMenu {
-                Button { nameText = l.name; renaming = l } label: { Label("Rename", systemImage: "pencil") }
+                Button { beginRename(l) } label: { Label("Rename", systemImage: "pencil") }
                 Button(role: .destructive) { withAnimation { book.deleteLook(l.id) } } label: { Label("Delete", systemImage: "trash") }
             }
             if editing {
@@ -200,6 +201,15 @@ struct SavedLooksRow: View {
         .padding(.top, editing ? 6 : 0).padding(.trailing, editing ? 6 : 0)
     }
 
+    /// Opens the naming card at once (no slide-up: it is a card over the screen, like the other confirm cards).
+    private func beginRename(_ l: SavedLook) {
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { nameText = l.name; renaming = l }
+    }
+    private func endRename() {
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { renaming = nil }
+    }
     private func save() {
         guard canSave else { return }
         if case .saved = book.saveLook(of: who) { AudioHub.shared.uiConfirm() }
@@ -208,5 +218,63 @@ struct SavedLooksRow: View {
         noteTask?.cancel(); note = text
         guard text != nil else { return }
         noteTask = Task { try? await Task.sleep(nanoseconds: 4_000_000_000); if !Task.isCancelled { note = nil } }
+    }
+}
+
+
+/// "Name this look": the game's cream confirm card over a dimmed screen (as the "Go home?" card), not the see-through system alert. The card sits in the room above the keyboard
+/// (the keyboard shrinks the area the card is centred in), so the field and Save stay in view upright and sideways. A tap on the dim is Cancel.
+private struct NameLookCard: View {
+    @Binding var name: String
+    var idPrefix: String
+    var save: () -> Void
+    var cancel: () -> Void
+    @FocusState private var focused: Bool
+    @Environment(\.verticalSizeClass) private var vsc
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.35).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { AudioHub.shared.uiTap(); cancel() }
+                .accessibilityHidden(true).accessibilityIdentifier("name-look-dim")
+            ScrollView {
+                VStack(spacing: vsc == .compact ? 8 : 14) {
+                    Text("Name this look").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
+                    TextField("Look name", text: $name)
+                        .font(SK.font(18, .bold)).foregroundStyle(SK.ink)
+                        .focused($focused).submitLabel(.done).onSubmit { AudioHub.shared.uiTap(); save() }
+                        .padding(.horizontal, 16).frame(minHeight: 48)
+                        .background(Capsule().fill(Color.white))
+                        .overlay(Capsule().strokeBorder(Color(hex: 0x4D331F).opacity(0.12), lineWidth: 1))
+                        .accessibilityIdentifier("\(idPrefix)look-name-field")
+                    HStack(spacing: 10) {
+                        Button { AudioHub.shared.uiTap(); cancel() } label: {
+                            Text("Cancel").font(SK.font(17, .heavy)).foregroundStyle(SK.ink).frame(maxWidth: .infinity).frame(minHeight: 44)
+                                .background(Capsule().fill(Color.white)).overlay(Capsule().strokeBorder(Color(hex: 0x4D331F).opacity(0.18), lineWidth: 1)).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)look-name-cancel")
+                        Button { AudioHub.shared.uiTap(); save() } label: {
+                            Text("Save").font(SK.font(17, .heavy)).foregroundStyle(SK.ink).frame(maxWidth: .infinity).frame(minHeight: 44)
+                                .background(Capsule().fill(SK.honey)).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)look-name-save")
+                    }
+                }
+                .padding(vsc == .compact ? 14 : 20)
+                .frame(maxWidth: 340)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(hex: 0xFFFDF8))
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0x4D331F).opacity(0.10), lineWidth: 1))
+                        .shadow(color: Color(hex: 0x5A3A2A).opacity(0.3), radius: 10, y: 4)
+                )
+                .padding(vsc == .compact ? 12 : 24)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .contain).accessibilityIdentifier("name-look-card")
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center)
+        }
+        .onAppear { focused = true }
     }
 }
