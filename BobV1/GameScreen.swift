@@ -442,15 +442,13 @@ struct GameScreen: View {
         .sheet(item: Binding(get: { model.care.voice.notice }, set: { if $0 == nil { model.care.voice.dismissNotice() } })) { n in
             VoiceNoticeSheet(notice: n, primary: { model.care.voice.explainerContinue() },
                              openBook: { model.care.voice.dismissNotice(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { bookOpen = true } },
-                             close: { model.care.voice.dismissNotice() })
-                .presentationDetents(vsc == .compact ? [.large] : [.medium, .large])
-                .padSheetSizing()
+                             close: { model.care.voice.dismissNotice() })          // sheet size / detents: VoiceNoticeSheet.swift
                 .presentationBackground(FocusStyle.cream)
         }
         .sheet(isPresented: $bookOpen) {
             VoiceTrickBook(voice: model.care.voice) { bookOpen = false }
                 .presentationDetents(vsc == .compact ? [.large] : [.medium, .large])
-                .padSheetSizing()
+                .padSheetSizing()          // iPad: page card; a small iPad sideways gets the centred form card so the page does not cover the HUD pills
                 .presentationBackground(FocusStyle.cream)
         }
         .onChange(of: model.care.cafe.inScene) { _, on in AudioHub.shared.setTownScene(on ? CafeTuning.music : GameScreen.townMusic(town)) }
