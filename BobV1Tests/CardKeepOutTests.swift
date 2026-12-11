@@ -125,4 +125,50 @@ final class CardKeepOutTests: XCTestCase {
         Tutorial.shared.cardFrame = CGRect(x: -10, y: -10, width: 460, height: 980)
         XCTAssertNil(c.cardKeepOutField(), "too little floor left: the keep-out is off")
     }
+
+    // MARK: the ring rule and the order of the rules
+
+    func testRingRuleIsCircleVersusCardPlus12() {
+        let cam = GameCamera.camera(aspect: aspect)
+        let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction
+        let r = d / 2 + CardKeepOutTuning.ringExtra + CardKeepOutTuning.ringClear
+        let f = CardKeepOutField(viewProj: cam.viewProj, size: size, card: card, bounds: GameCamera.roamRectWide, onFloor: floorRule, ring: (r, d))
+        XCTAssertTrue(f.ringOK, "portrait phone: the ring rule leaves a 1.0 x 0.8 m patch")
+        var blockedCells = 0
+        for j in 0..<f.nz { for i in 0..<f.nx {
+            let p = SIMD2(f.lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, f.lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            guard floorRule(p), let g = f.ringGap(at: p) else { continue }
+            XCTAssertEqual(f.contains(p, ring: true), g < 0, "ring cell \(p): gap \(g)")
+            if g < 0 { blockedCells += 1 }
+        } }
+        XCTAssertGreaterThan(blockedCells, 10)
+    }
+
+    func testRulesStayOnInOrderRingThenBodyThenOff() {
+        let cam = GameCamera.camera(aspect: aspect)
+        // a ring that can never clear: the ring rule cannot hold, the body rule takes over (still on)
+        let huge = CardKeepOutField(viewProj: cam.viewProj, size: size, card: card, bounds: GameCamera.roamRectWide, onFloor: floorRule, ring: (2000, 150))
+        XCTAssertFalse(huge.ringOK); XCTAssertTrue(huge.bodyOK); XCTAssertTrue(huge.hasEnoughFloor)
+        for j in 0..<huge.nz { for i in 0..<huge.nx {
+            let p = SIMD2(huge.lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, huge.lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            XCTAssertEqual(huge.contains(p, ring: true), huge.contains(p), "ring unavailable: the body box answers")
+        } }
+        // no free patch at all: off
+        let none = field(card: CGRect(x: -10, y: -10, width: 460, height: 980))
+        XCTAssertFalse(none.hasEnoughFloor)
+        XCTAssertFalse(none.contains(SIMD2(0, 0)))
+    }
+
+    func testSettledCardIgnoresATransientSwell() {
+        let c = care()
+        let rest = CGRect(x: 50, y: 124, width: 340, height: 300), swell = rest.insetBy(dx: -30, dy: -20)
+        XCTAssertEqual(c.settledCard(rest), rest, "the first frame counts")
+        XCTAssertEqual(c.settledCard(swell), rest, "a moving frame: the last settled one")
+        XCTAssertEqual(c.settledCard(rest), rest)
+        Thread.sleep(forTimeInterval: 0.35)
+        XCTAssertEqual(c.settledCard(rest), rest)
+        XCTAssertEqual(c.settledCard(swell), rest, "just moved: still the resting frame")
+        Thread.sleep(forTimeInterval: 0.35)
+        XCTAssertEqual(c.settledCard(swell), swell, "stable for 0.3 s: the new resting frame")
+    }
 }

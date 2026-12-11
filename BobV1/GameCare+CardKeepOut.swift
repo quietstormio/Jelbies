@@ -19,15 +19,15 @@ enum CardKeepOutTuning {
     static let halfWidth: Float = 0.65, height: Float = 1.6
     /// Grid cell, world units.
     static let cell: Float = 0.1
-    /// The safety valve: the free floor must hold at least this patch (metres), either way round.
-    static let patchW = 15, patchD = 10
     /// The tour's spotlight ring round a Jelmiko (Tutorial/CoachTokens.swift, GameScreen.installTutorial): a circle of d = 34 % of the short side, the hole grown by Coach.ringGap (6),
     /// the pulse grows the ring by up to 3 and the stroke is 3 wide (half of it outside). The ring plus `ringClear` must clear the card.
     static let ringDiaFraction: CGFloat = 0.34, ringExtra: CGFloat = 6 + 3 + 1.5, ringClear: CGFloat = 12
     /// Seconds between walk-out requests for a Jelmiko standing under the card.
     static let evictEvery: Float = 1.2
-    /// The card pulses (its frame swells ~15 % now and then): the keep-out holds the largest frame seen for this long (wall seconds) after the last growth, so it does not flip with every pulse.
-    static let holdPeak: Double = 6
+    /// The card's resting frame: the frame that has stayed the same for this long (wall seconds). While it moves (a swell, a step change) the last settled one is used.
+    static let settle: Double = 0.3
+    /// The rules' floor patches (cells of 0.1 m): the ringed Jelmiko needs 1.0 x 0.8 m free of the ring rule, else the body rule; the body rule needs room for one body to stand (0.8 x 0.8 m).
+    static let ringPatch = (w: 10, d: 8), bodyPatch = (w: 8, d: 8)
     /// Rebuild at most this often (wall seconds) when only the camera moved (the room swipe).
     static let rebuildGap: Double = 0.25
 }
@@ -48,12 +48,12 @@ struct CardKeepOutField {
     var floor: [Bool]            // the roaming floor (a cell off it is neither blocked nor a place to go)
     var ringBlocked: [Bool]      // the same for a Jelmiko the spotlight ring follows: the ring (plus its clearance) would touch the card
     let ring: (radius: CGFloat, diameter: CGFloat)?
-    private(set) var enoughRing = true
+    private(set) var ringOK = false, bodyOK = true
+    private(set) var freeBody = 0, freeRing = 0          // free cells (x 0.01 = m2)
     let viewProj: simd_float4x4
     let size: CGSize
     let card: CGRect             // already grown
     let halfWidth: Float, height: Float
-    private(set) var enough = true
 
     init(viewProj: simd_float4x4, size: CGSize, card: CGRect, bounds: (min: SIMD2<Float>, max: SIMD2<Float>), onFloor: (SIMD2<Float>) -> Bool, ring: (radius: CGFloat, diameter: CGFloat)? = nil,
          halfWidth: Float = CardKeepOutTuning.halfWidth, height: Float = CardKeepOutTuning.height, cell: Float = CardKeepOutTuning.cell) {
@@ -69,8 +69,14 @@ struct CardKeepOutField {
             if floor[j * nx + i], let r = bodyRect(at: p), r.intersects(self.card) { blocked[j * nx + i] = true }
             if floor[j * nx + i], let g = ringGap(at: p), g < 0 { ringBlocked[j * nx + i] = true }
         } }
-        enough = Self.hasPatch(free: (0..<(nx * nz)).map { floor[$0] && !blocked[$0] }, nx: nx, nz: nz)
-        enoughRing = ring == nil || Self.hasPatch(free: (0..<(nx * nz)).map { floor[$0] && !ringBlocked[$0] }, nx: nx, nz: nz)
+        let fb = (0..<(nx * nz)).map { floor[$0] && !blocked[$0] }
+        freeBody = fb.filter { $0 }.count
+        bodyOK = Self.hasPatch(free: fb, nx: nx, nz: nz, patch: CardKeepOutTuning.bodyPatch)
+        if ring != nil {
+            let fr = (0..<(nx * nz)).map { floor[$0] && !ringBlocked[$0] }
+            freeRing = fr.filter { $0 }.count
+            ringOK = Self.hasPatch(free: fr, nx: nx, nz: nz, patch: CardKeepOutTuning.ringPatch)
+        }
     }
 
     /// The screen box (points) of a body standing at floor point `p`: the 8 corners of its box, projected. nil when any corner is behind the camera.
@@ -111,13 +117,13 @@ struct CardKeepOutField {
     /// True when a body standing at `p` would be (partly) under the card.
     func contains(_ p: SIMD2<Float>, ring useRing: Bool = false) -> Bool {
         guard let (i, j) = index(p) else { return false }
-        if useRing, ring != nil, enoughRing { return ringBlocked[j * nx + i] }          // (the ring cannot clear the card anywhere: his body box is all that is asked)
-        return blocked[j * nx + i]
+        if useRing, ring != nil, ringOK { return ringBlocked[j * nx + i] }          // (the ring rule when it leaves room, else the body box)
+        return bodyOK && blocked[j * nx + i]          // (and no patch to stand in at all: off)
     }
 
     private func isClear(_ i: Int, _ j: Int, _ r0: Bool = false) -> Bool {
         guard i >= 0, i < nx, j >= 0, j < nz else { return false }
-        let r = r0 && ring != nil && enoughRing
+        let r = r0 && ring != nil && ringOK
         return floor[j * nx + i] && !(r ? ringBlocked[j * nx + i] : blocked[j * nx + i])
     }
     /// A free floor cell whose four neighbours are free too (a body-sized margin so he does not step out onto the edge).
@@ -145,7 +151,7 @@ struct CardKeepOutField {
     }
 
     /// True when `free` holds a rectangle of patchW x patchD cells (or patchD x patchW) that is entirely free.
-    static func hasPatch(free: [Bool], nx: Int, nz: Int) -> Bool {
+    static func hasPatch(free: [Bool], nx: Int, nz: Int, patch: (w: Int, d: Int)) -> Bool {
         var sum = [Int](repeating: 0, count: (nx + 1) * (nz + 1))
         for j in 0..<nz { for i in 0..<nx { sum[(j + 1) * (nx + 1) + i + 1] = (free[j * nx + i] ? 1 : 0) + sum[j * (nx + 1) + i + 1] + sum[(j + 1) * (nx + 1) + i] - sum[j * (nx + 1) + i] } }
         func full(_ w: Int, _ d: Int) -> Bool {
@@ -153,11 +159,11 @@ struct CardKeepOutField {
             for j in 0...(nz - d) { for i in 0...(nx - w) where sum[(j + d) * (nx + 1) + i + w] - sum[j * (nx + 1) + i + w] - sum[(j + d) * (nx + 1) + i] + sum[j * (nx + 1) + i] == w * d { return true } }
             return false
         }
-        return full(CardKeepOutTuning.patchW, CardKeepOutTuning.patchD) || full(CardKeepOutTuning.patchD, CardKeepOutTuning.patchW)
+        return full(patch.w, patch.d) || full(patch.d, patch.w)
     }
 
-    /// The valve: false when too little floor is left outside the keep-out.
-    var hasEnoughFloor: Bool { enough }
+    /// False only when there is no free patch at all (neither rule can hold): the keep-out is off.
+    var hasEnoughFloor: Bool { bodyOK || ringOK }
 }
 
 /// Everything GameCare keeps for the card keep-out (one object, so GameCare.swift gets a single stored line).
@@ -168,7 +174,8 @@ final class CardKeepOutState {
     var evictT: [Int: Float] = [:]
     var valveOff = false
     var valveNote = ""
-    var peak: CGRect = .zero, peakAt: Double = 0
+    var lastRaw: CGRect = .zero, lastRawAt: Double = 0, settled: CGRect = .zero
+    var firstClear: [Int: Float] = [:], ovlAfter: [Int: Float] = [:], ovlSettled: [Int: Float] = [:], ringSecs: Float = 0
     // dev-args measurement only (JELBIES_DEV_ARGS / simulator / DEBUG): per Jelmiko roaming numbers while a card is up
     var simT: Float = 0, nextLog: Float = 1
     var walked: [Int: Float] = [:], walks: [Int: Int] = [:], still: [Int: Float] = [:], longestStill: [Int: Float] = [:], last: [Int: SIMD2<Float>] = [:], overlapSecs: [Int: Float] = [:]
@@ -196,16 +203,23 @@ extension GameCare {
         return true
     }
 
+    /// The card's resting frame: the one that has stayed put for `settle` seconds; while it moves, the last settled one (the first frame counts until one has settled).
+    func settledCard(_ raw: CGRect) -> CGRect {
+        let st = cardKO, now = CACurrentMediaTime()
+        func same(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5 && abs(a.maxX - b.maxX) < 0.5 && abs(a.maxY - b.maxY) < 0.5 }
+        if st.settled == .zero { st.settled = raw; st.lastRaw = raw; st.lastRawAt = now }
+        else if same(raw, st.lastRaw) { if now - st.lastRawAt >= CardKeepOutTuning.settle { st.settled = raw } }
+        else { st.lastRaw = raw; st.lastRawAt = now }
+        return st.settled
+    }
+
     /// The field that applies now, or nil (no card / wrong scene / a meal / the valve). Cached on (card, window, camera).
     func cardKeepOutField() -> CardKeepOutField? {
-        guard let raw = cardFrameNow() else { cardKO.field = nil; cardKO.key = nil; cardKO.peak = .zero; return nil }
+        guard let raw = cardFrameNow() else { cardKO.field = nil; cardKO.key = nil; cardKO.settled = .zero; cardKO.lastRaw = .zero; return nil }
         guard CardKeepOutState.enabledArg, CardKeepOutFeed.valid, cardKeepOutScene else { return nil }
         let st = cardKO
         let t0 = CACurrentMediaTime()
-        // the held peak: the card's biggest frame lately (a pulse swells it), dropped when the card is clearly another one
-        if st.peak == .zero || t0 - st.peakAt > CardKeepOutTuning.holdPeak || abs(raw.midX - st.peak.midX) > 60 || abs(raw.minY - st.peak.minY) > 60 && raw.minY > st.peak.minY + 60 { st.peak = raw; st.peakAt = t0 }
-        else if !st.peak.contains(raw) { st.peak = st.peak.union(raw); st.peakAt = t0 }
-        let card = st.peak
+        let card = settledCard(raw)
         let vp = CardKeepOutFeed.viewProj, size = CardKeepOutFeed.size
         // the spotlight ring follows Jelmiko 0 on the tour's "jelmiko" steps: then his ring (drawn circle + 12 pt), not his body, must clear the card
         var ringSpec: (radius: CGFloat, diameter: CGFloat)?
@@ -224,9 +238,7 @@ extension GameCare {
         }, ring: ringSpec)
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now
         let off = !f.hasEnoughFloor
-        if off != st.valveOff {
-            if off, DevArgs.enabled { NSLog("[cardko] VALVE OFF: too little floor left outside the card. card %@ window %@ aspect %.3f", NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect) }
-        }
+        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0) }
         st.valveOff = off
         return off ? nil : f
     }
@@ -299,18 +311,21 @@ extension GameCare {
             guard let b = a.brain, !b.isSleeping, let real = CardKeepOutFeed.stage?.a11yScreenRect(of: a.id, size: size) else { continue }
             let dx = max(card.minX - real.maxX, real.minX - card.maxX), dy = max(card.minY - real.maxY, real.minY - card.maxY)
             let gap = max(dx, dy)
-            if gap < 0 { st.overlapSecs[a.id, default: 0] += 1 }
+            if gap < 0 { st.overlapSecs[a.id, default: 0] += 1; if st.firstClear[a.id] != nil { st.ovlAfter[a.id, default: 0] += 1 } }
+            else if st.firstClear[a.id] == nil { st.firstClear[a.id] = st.simT }
+            let sc = st.settled, sgap = max(max(sc.minX - real.maxX, real.minX - sc.maxX), max(sc.minY - real.maxY, real.minY - sc.maxY))
+            if sgap < 0 { st.ovlSettled[a.id, default: 0] += 1 }
             st.minGap[a.id] = min(st.minGap[a.id] ?? .infinity, gap)
             let model = f?.bodyRect(at: b.position) ?? CGRect.zero
             var ringNote = ""
             if a.id == 0, Tutorial.shared.cardFrame.width > 1, Tutorial.shared.shownStep?.target == "jelmiko" {
                 let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction, drawn = d / 2 + CardKeepOutTuning.ringExtra - 1.5 + 3 + 1.5 - 3          // (the ring as drawn at its biggest: hole radius d/2 + 6, pulse + 3, half the stroke + 1.5)
                 if let g = CardKeepOutField.ringGap(viewProj: CardKeepOutFeed.viewProj, size: size, card: card, diameter: d, radius: d / 2 + CardKeepOutTuning.ringExtra, at: b.position) {
-                    st.minRing = min(st.minRing, g)
-                    ringNote = String(format: " ringR=%.1f ringGap=%.0f minRingGap=%.0f", Double(d / 2 + CardKeepOutTuning.ringExtra), Double(g), Double(st.minRing)); _ = drawn
+                    st.minRing = min(st.minRing, g); if g < 0 { st.ringSecs += 1 }
+                    ringNote = String(format: " ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f", Double(d / 2 + CardKeepOutTuning.ringExtra), Double(g), Double(st.minRing), Double(st.ringSecs)); _ = drawn
                 }
             }
-            parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, ringNote))
+            parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, ringNote))
         }
         NSLog("[cardko] t=%.0f on=%d valveOff=%d card=%@ window=%@ %@", st.simT, f != nil ? 1 : 0, st.valveOff ? 1 : 0, NSCoder.string(for: card), NSCoder.string(for: size), parts.joined(separator: " | "))
     }
