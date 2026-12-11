@@ -102,6 +102,7 @@ final class GameCare {
     @ObservationIgnored weak var eaterBrain: BlobBrain?
     /// The meal tray (one shared serving scaled for N Blobs; drinks come with a straw per Blob).
     let dining = DiningSet()
+    @ObservationIgnored let cardKO = CardKeepOutState()          // (the tour / tip card's keep-out: GameCare+CardKeepOut.swift)
     /// The sleep eye masks (Room/SleepMask.swift, GameCare+SleepMask.swift): on while a Jelly sleeps on his back, poof away when he wakes.
     @ObservationIgnored let sleepMasks = SleepMaskSet()
     @ObservationIgnored var masksDrawn = false
@@ -919,7 +920,8 @@ final class GameCare {
             if self?.focusGroup.rowOpen == true, let me = self { return me.trayObstacle(GameCamera.constrain(p, radius: rr, lowPropScale: RoomLayout.lowPropRadiusScale, openSides: true), radius: r, id: id) }       // the wide close-up row stands past the roaming floor's sides
             let q = base(p, rr)
             let q2 = self?.applyKeepOut(q, id: id, brain: brain, radius: rr) ?? q          // (the close-up's keep-out wedge: GameCare+FocusKeepOut.swift)
-            return self?.trayObstacle(q2, radius: r, id: id) ?? q2
+            let q3 = self?.applyCardKeepOut(q2, id: id, brain: brain) ?? q2          // (a tour / tip card over the home room: GameCare+CardKeepOut.swift; one plain check when no card is up)
+            return self?.trayObstacle(q3, radius: r, id: id) ?? q3
         }
     }
 
@@ -927,6 +929,7 @@ final class GameCare {
     /// greeting after a long absence. (Meals, Clean, Come here and voice stay Jelly 0's.)
     func tickOthers(_ actors: [JellyActor], dt: Float) {
         tickSocialLove(actors)
+        cardKeepOutLog(actors, dt: dt)
         jellyFloors.removeAll(keepingCapacity: true)
         for a in actors where !parkHides(a.id) { if let b = a.brain { jellyFloors.append(Self.floorPos(b, a.sim)) } }
         for a in actors where a.id > 0 {
@@ -939,6 +942,7 @@ final class GameCare {
             brain.focusPaused = false
             brain.plantedWave = plantedWave
             driveFocus(id: a.id, brain: brain, sim: a.sim, dt: dt)
+            tickCardKeepOut(id: a.id, brain: brain, dt: dt)
             tickDining(id: a.id, brain: brain, sim: a.sim, dt: dt)           // his meal, when the tray is for him (GameCare+Dining.swift)
             if select.hopRequest == a.id, !focus.isActive, select.takeHopRequest() != nil, !brain.isSleeping { brain.startHopPlay(sim: a.sim, distance: 0.0001) }          // (a highlighted sleeper does not hop)
             // greeting: walk to the front spot (the existing come-to-front walk), then the happy in-place hop
@@ -964,6 +968,7 @@ final class GameCare {
         if soapPrompt != nil { soapCardTick() }          // (one nil check per step when no card is up)
         var ht = CACurrentMediaTime()
         driveFocus(id: 0, brain: brain, sim: sim, dt: dt)
+        tickCardKeepOut(id: 0, brain: brain, dt: dt)
         tickFocus(brain: brain, sim: sim, dt: dt)
         HopDiag.lap(.careFocus, &ht)
         tickNeeds(brain: brain, sim: sim, dt: dt)

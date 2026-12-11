@@ -1,0 +1,128 @@
+//
+//  CardKeepOutTests.swift
+//  A tour / tip card over the home room: nobody's on-screen body stands under it (GameCare+CardKeepOut.swift). The geometry (inside / outside by 8 pt, the exit point on the floor),
+//  and the OFF cases: no card, a meal, another scene, too little floor left.
+//
+
+import XCTest
+import simd
+@testable import BobV1
+
+@MainActor
+final class CardKeepOutTests: XCTestCase {
+    nonisolated(unsafe) static var keep: [AnyObject] = []          // (a GameCare must outlive the test: the suites keep theirs)
+    let size = CGSize(width: 440, height: 956)
+    var aspect: Float { Float(size.width / size.height) }
+    override func setUp() {
+        RoomLayout.dynamicBoxes = []
+        GameCamera.configureRoom(count: 1, option: .A, wide: 2); _ = GameCamera.camera(aspect: aspect); GameCamera.refreshRoam(aspect: aspect)
+        Tutorial.shared.cardFrame = .zero
+        CardKeepOutFeed.valid = false
+        TutorialSignals.shared.townOpen = false
+    }
+    override func tearDown() {
+        Tutorial.shared.cardFrame = .zero; CardKeepOutFeed.valid = false
+        GameCamera.clearRoam(); GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: aspect)
+    }
+
+    private func floorRule(_ p: SIMD2<Float>) -> Bool {
+        let q = GameCamera.constrain(SIMD3(p.x, 0, p.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale)
+        return abs(q.x - p.x) < 0.04 && abs(q.z - p.y) < 0.04
+    }
+    private func field(card: CGRect) -> CardKeepOutField {
+        let cam = GameCamera.camera(aspect: aspect)
+        return CardKeepOutField(viewProj: cam.viewProj, size: size, card: card, bounds: GameCamera.roamRectWide, onFloor: floorRule)
+    }
+    private func gap(_ r: CGRect, _ c: CGRect) -> CGFloat { max(max(c.minX - r.maxX, r.minX - c.maxX), max(c.minY - r.maxY, r.minY - c.maxY)) }
+    /// A card pinned across the upper part of the room: over the head of a body standing in the middle of the floor and everything behind it.
+    private var card: CGRect {
+        let cam = GameCamera.camera(aspect: aspect)
+        let f = CardKeepOutField(viewProj: cam.viewProj, size: size, card: .zero, bounds: GameCamera.roamRectWide, onFloor: floorRule)
+        let r = f.bodyRect(at: SIMD2(0, 0))!
+        return CGRect(x: 20, y: max(r.minY - 200, 0), width: 400, height: 200 + r.height * 0.45)
+    }
+
+    func testInsideMeansTheBodyBoxTouchesTheCardGrownBy8() throws {
+        let card = self.card, f = field(card: card)
+        XCTAssertGreaterThan(f.floor.filter { $0 }.count, 500, "the roaming floor was found")
+        var inside = 0, outside = 0, nearMiss = 0, clearByEight = 0
+        for j in 0..<f.nz { for i in 0..<f.nx {
+            let p = SIMD2(f.lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, f.lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            guard floorRule(p), let r = f.bodyRect(at: p) else { continue }
+            let g = gap(r, card)
+            XCTAssertEqual(f.contains(p), g < 8, "cell \(p): gap \(g)")
+            if f.contains(p) { inside += 1 } else { outside += 1 }
+            if g >= 0 && g < 8 { nearMiss += 1 }          // a box that clears the card by less than 8 pt is still inside
+            if g >= 8 { clearByEight += 1 }
+        } }
+        XCTAssertGreaterThan(inside, 20); XCTAssertGreaterThan(outside, 200); XCTAssertGreaterThan(clearByEight, 100)
+        _ = nearMiss
+    }
+
+    func testExitIsOutsideAndOnTheFloor() throws {
+        let f = field(card: card)
+        var tested = 0
+        for j in 0..<f.nz { for i in 0..<f.nx {
+            let p = SIMD2(f.lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, f.lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            guard f.contains(p) else { continue }
+            let e = try XCTUnwrap(f.exit(p), "an exit for \(p)")
+            XCTAssertFalse(f.contains(e), "exit \(e) of \(p) is outside the keep-out")
+            XCTAssertTrue(floorRule(e), "exit \(e) of \(p) is on the floor")
+            tested += 1
+        } }
+        XCTAssertGreaterThan(tested, 20)
+    }
+
+    func testTooLittleFloorLeftIsTheValve() {
+        XCTAssertTrue(field(card: card).hasEnoughFloor, "a normal top card leaves the floor")
+        XCTAssertFalse(field(card: CGRect(x: -10, y: -10, width: 460, height: 980)).hasEnoughFloor, "a card over the whole screen leaves no floor: off")
+    }
+
+    // MARK: the OFF cases through GameCare
+
+    private func care() -> GameCare {
+        let c = GameCare(voice: nil, jellyCount: 1, persistent: false, defaults: UserDefaults(suiteName: "CardKeepOut.1")!)
+        Self.keep.append(c)
+        let cam = GameCamera.camera(aspect: aspect)
+        CardKeepOutFeed.viewProj = cam.viewProj; CardKeepOutFeed.size = size; CardKeepOutFeed.valid = true
+        return c
+    }
+
+    func testOffWithoutACard() {
+        let c = care()
+        XCTAssertNil(c.cardKeepOutField())
+        XCTAssertEqual(c.applyCardKeepOut(SIMD3(0, 0, 1), id: 0, brain: nil), SIMD3(0, 0, 1), "no card: the point is untouched")
+    }
+
+    func testOnWithACardAndOffInOtherScenesOrAMeal() {
+        let c = care()
+        Tutorial.shared.cardFrame = card
+        XCTAssertNotNil(c.cardKeepOutField(), "a card over the home room: on")
+        // a point whose body is under the card is moved; one far from it is not
+        let f = c.cardKeepOutField()!
+        var under: SIMD2<Float>?
+        for j in 0..<f.nz { for i in 0..<f.nx where under == nil {
+            let p = SIMD2(f.lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, f.lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            if f.contains(p) { under = p }
+        } }
+        let u = under!
+        let moved = c.applyCardKeepOut(SIMD3(u.x, 0, u.y), id: 0, brain: nil)
+        XCTAssertFalse(f.contains(SIMD2(moved.x, moved.z)), "pushed out from under the card")
+        c.arranging = true
+        XCTAssertNil(c.cardKeepOutField(), "arranging the room: off")
+        c.arranging = false
+        TutorialSignals.shared.townOpen = true
+        XCTAssertNil(c.cardKeepOutField(), "a Town screen over the room: off")
+        TutorialSignals.shared.townOpen = false
+        XCTAssertNotNil(c.cardKeepOutField())
+        c.beginCafeServing(Consumables.water)
+        XCTAssertNil(c.cardKeepOutField(), "a meal (tray out): off, feeding behaves as before")
+        XCTAssertEqual(c.applyCardKeepOut(SIMD3(u.x, 0, u.y), id: 0, brain: nil), SIMD3(u.x, 0, u.y), "a meal: nobody is moved")
+    }
+
+    func testValveOffWhenTheCardLeavesNoFloor() {
+        let c = care()
+        Tutorial.shared.cardFrame = CGRect(x: -10, y: -10, width: 460, height: 980)
+        XCTAssertNil(c.cardKeepOutField(), "too little floor left: the keep-out is off")
+    }
+}

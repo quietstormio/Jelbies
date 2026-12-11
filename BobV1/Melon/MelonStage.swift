@@ -1324,6 +1324,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         let cam = game ? GameCamera.camera(aspect: drawAspect, focus: model.care.focus.blend, bath: model.care.bath.cameraBlend, race: model.care.race.cameraBlend, raceFollow: raceFollow, show: model.care.show.cameraBlend, showFrame: model.care.showFrame) : rig.camera(viewSize: pts, safeRect: safe)
         lastCam = cam
         haveCam = true
+        if game { CardKeepOutFeed.viewProj = cam.viewProj; CardKeepOutFeed.size = pts; CardKeepOutFeed.stage = self; CardKeepOutFeed.valid = pts.width > 1 && pts.height > 1 }          // (the tour / tip card's keep-out reads the camera in use: GameCare+CardKeepOut.swift)
         #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
         if GlitchProbe.on {          // glitch-hunt-r1: dev builds only, `-GlitchProbe 1`, logging only (Melon/GlitchProbe.swift)
             var dst: [ObjectIdentifier: UnsafeMutablePointer<Float>] = [:]
