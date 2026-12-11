@@ -878,6 +878,10 @@ struct DressUpFigure: View {
     static let fill: CGFloat = 0.94
     /// neck-fit-r1: a cape or backpack goes on the BACK, which the front shot never shows: the picture turns to a three-quarter back view when one is put on, and back to the front when anything else is picked.
     @State private var backView = false
+    /// iPad: the disc's front rim and its depth reach 1.036 of the area at the phone's numbers (they run to the edge and are clipped); here the picture is a little smaller and the feet stand higher so the rim keeps a margin of about 4% under it.
+    /// The phone keeps `fill` / `floorAt` exactly.
+    private var pictureFill: CGFloat { HUDLayout.isPad ? 0.90 : Self.fill }
+    private var pictureFloor: CGFloat { HUDLayout.isPad ? 0.785 : Self.floorAt }
     static func isBackPiece(_ l: WearLook) -> Bool { l.row.anchor == .back }
     static func turnsToBack(old: [WearSlot: WearLook], new: [WearSlot: WearLook]) -> Bool? {
         let changed = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }
@@ -901,7 +905,7 @@ struct DressUpFigure: View {
         let wearing = rank.slotOrder.compactMap { outfit[$0]?.title } + outfit.filter { !rank.slotOrder.contains($0.key) }.map { $0.value.title }
         ZStack {
             StageBackdrop()
-            JelbieActionShot(care: care, who: who, fill: Self.fill, floorAt: Self.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
+            JelbieActionShot(care: care, who: who, fill: pictureFill, floorAt: pictureFloor, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(care.rosterName(who))\(wearing.isEmpty ? ", wearing nothing" : ", wearing \(wearing.joined(separator: " and "))")")
             HStack(spacing: 0) {
@@ -945,6 +949,9 @@ struct DressUpScreen: View {
     static func sideColumns(width: CGFloat) -> Int { max(2, min(3, Int(((width - 16 + Space.row) / (130 + Space.row)).rounded(.down)))) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
+    private var ownedCount: Int { StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.count }
+    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe; a nearly empty one (one row of cards or fewer) leaves a blank lower half, so the stage takes up to 0.60.
+    static func padStageShare(owned: Int, columns: Int) -> CGFloat { owned <= columns ? 0.60 : owned <= columns * 2 ? 0.50 : 0.43 }
     private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
@@ -968,7 +975,7 @@ struct DressUpScreen: View {
                     // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
                     VStack(spacing: 8) {
                         header
-                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * 0.43).rounded(), scale: HUDLayout.padCardScale(size: g.size))
+                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * Self.padStageShare(owned: ownedCount, columns: Self.padColumns(width: g.size.width - 32))).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
                         chips(wrap: true)
                         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
