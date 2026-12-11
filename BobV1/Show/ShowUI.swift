@@ -878,10 +878,10 @@ struct DressUpFigure: View {
     static let fill: CGFloat = 0.94
     /// neck-fit-r1: a cape or backpack goes on the BACK, which the front shot never shows: the picture turns to a three-quarter back view when one is put on, and back to the front when anything else is picked.
     @State private var backView = false
-    /// iPad: the disc's front rim and its depth reach 1.036 of the area at the phone's numbers (they run to the edge and are clipped); here the picture is a little smaller and the feet stand higher so the rim keeps a margin of about 3.5% under it and the party hat about 2.5% above.
+    /// iPad: at the phone numbers the disc's front rim runs past the area's bottom edge (it is clipped there; measured: the disc top-centre sits about 0.04 of the height below `floorAt`). Here the picture is a little smaller and the feet stand higher, so the rim keeps about 3% under it and the party hat about 2% above.
     /// The phone keeps `fill` / `floorAt` exactly.
-    private var pictureFill: CGFloat { HUDLayout.isPad ? 0.88 : Self.fill }
-    private var pictureFloor: CGFloat { HUDLayout.isPad ? 0.81 : Self.floorAt }
+    private var pictureFill: CGFloat { HUDLayout.isPad ? 0.83 : Self.fill }
+    private var pictureFloor: CGFloat { HUDLayout.isPad ? 0.78 : Self.floorAt }
     static func isBackPiece(_ l: WearLook) -> Bool { l.row.anchor == .back }
     static func turnsToBack(old: [WearSlot: WearLook], new: [WearSlot: WearLook]) -> Bool? {
         let changed = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }
