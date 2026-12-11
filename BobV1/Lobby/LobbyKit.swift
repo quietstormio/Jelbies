@@ -40,6 +40,12 @@ extension EnvironmentValues {
 }
 
 /// iPad two-column page (sideways): the flexible pictures (a course / court card's art, the Jelmiko picker's tiles and pictures, the Show's stage) take the columns' free height, each up to 1.5 times its design height.
+private struct LobbyGridKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The two-column page's grid arrangement: every card of the place picker visible at once (LobbyCarousel draws a grid, not a scrolling row).
+    var lobbyGrid: Bool { get { self[LobbyGridKey.self] } set { self[LobbyGridKey.self] = newValue } }
+}
+
 private struct LobbyFillHeightKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var lobbyFillHeight: Bool { get { self[LobbyFillHeightKey.self] } set { self[LobbyFillHeightKey.self] = newValue } }
@@ -60,6 +66,9 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
     var contentBottom: CGFloat = 0
     var sectionGap: CGFloat = 0
     var landscapeInset: CGFloat = 0
+    /// iPad sideways: the place picker's cards in this many columns (a grid showing all of them) when that fits at a scale of 1.3 or more with cards at least 130 pt wide; nil = a row only.
+    var gridColumns: Int? = nil
+    func grid(_ columns: Int) -> Self { var c = self; c.gridColumns = columns; return c }
     func spaced(bottom: CGFloat, gap: CGFloat, landscapeInset: CGFloat) -> Self { var c = self; c.contentBottom = bottom; c.sectionGap = gap; c.landscapeInset = landscapeInset; return c }
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.lobbyTheme) private var theme
@@ -147,6 +156,9 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     // the old scrolling page is the fall-back for big text sizes
                     if g.size.width > g.size.height {
                         ViewThatFits(in: .vertical) {          // sideways: two columns (place picker and bar left, Jelmiko picker and stats right), the old scrolling page as the last fall-back
+                            if let c = gridColumns {          // the grid: every card visible, only if the page still lands at 1.3 or more with cards of at least 130 pt
+                                PadPageFill(window: g.size, minDesignWidth: max(736, 2 * (CGFloat(c) * 140 - 10) + 56), minScale: 1.3) { padTwoColumnPage().environment(\.lobbyGrid, true) }
+                            }
                             PadPageFill(window: g.size, minDesignWidth: 736) { padTwoColumnPage() }
                             padScrollingPage
                         }
@@ -291,11 +303,11 @@ enum LobbyCardMetrics {
     static let badgeInset: CGFloat = artRadius - badge / 2
 }
 
-/// A card's picture: its design height; on the two-column iPad page anything from that up to 2 times it (the art is drawn, it works at any size; 2 so that the left column can keep up with a taller right one).
+/// A card's picture keeps its shape everywhere: its design height, or in the grid (the card's width is the grid's) the same shape at that width.
 private struct CardArtFrame: ViewModifier {
-    let height: CGFloat, fill: Bool
+    let height: CGFloat, grid: Bool, artH: CGFloat
     func body(content: Content) -> some View {
-        if fill { content.frame(minHeight: height, maxHeight: height * 2) } else { content.frame(height: height) }
+        if grid { content.aspectRatio(134 / artH, contentMode: .fit).frame(maxWidth: .infinity) } else { content.frame(height: height) }
     }
 }
 
@@ -311,6 +323,7 @@ struct LobbyCarouselCard<Art: View>: View {
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.lobbyCardWidth) private var stretchW
     @Environment(\.lobbyFillHeight) private var fillH
+    @Environment(\.lobbyGrid) private var grid
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
@@ -325,7 +338,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), fill: fillH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
+            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), grid: grid, artH: artH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
@@ -333,13 +346,44 @@ struct LobbyCarouselCard<Art: View>: View {
                 else { Text(sub) }
             }
             .font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(SK.muted).lineLimit(fillH ? 1 : 2).minimumScaleFactor(fillH ? 0.8 : 1).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
-            if !fillH { Spacer(minLength: 0) }
+            Spacer(minLength: 0)
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
-        .frame(width: stretchW.map { fillH ? $0 : max($0, w) } ?? w, alignment: .topLeading)          // (two-column page: the shared width may be under the card's own 150, down to 130, so a whole number of cards shows)          // (iPad: the row's cards share the free width; the picture keeps its height)
-        .frame(maxHeight: fillH ? nil : .infinity, alignment: .top)
+        .frame(width: grid ? nil : stretchW.map { fillH ? $0 : max($0, w) } ?? w, alignment: .topLeading)          // (two-column page: the shared width may be under the card's own 150, down to 130, so a whole number of cards shows)          // (iPad: the row's cards share the free width; the picture keeps its height)
+        .frame(maxWidth: grid ? .infinity : nil, maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
         .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
+    }
+}
+
+/// `columns` cards across, as many rows as it takes: every card the same width (the width proposed, less the gaps, over `columns`), each row as tall as its tallest card (the cards stretch to it).
+struct CardGridLayout: Layout {
+    var columns: Int, spacing: CGFloat
+    private func cardW(_ w: CGFloat) -> CGFloat { max((w - spacing * CGFloat(columns - 1)) / CGFloat(columns), 1) }
+    private func rowHeights(_ w: CGFloat, _ s: Subviews) -> [CGFloat] {
+        var rows: [CGFloat] = []
+        for (i, v) in s.enumerated() {
+            let h = v.sizeThatFits(ProposedViewSize(width: cardW(w), height: nil)).height
+            if i % columns == 0 { rows.append(h) } else { rows[rows.count - 1] = max(rows[rows.count - 1], h) }
+        }
+        return rows
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? 400
+        let rows = rowHeights(w, subviews)
+        return CGSize(width: w, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cw = cardW(bounds.width), rows = rowHeights(bounds.width, subviews)
+        var y = bounds.minY
+        for (r, h) in rows.enumerated() {
+            for c in 0..<columns {
+                let i = r * columns + c
+                guard i < subviews.count else { break }
+                subviews[i].place(at: CGPoint(x: bounds.minX + CGFloat(c) * (cw + spacing), y: y), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: h))
+            }
+            y += h + spacing
+        }
     }
 }
 
@@ -351,11 +395,11 @@ struct LobbyCarousel<Content: View>: View {
     var padCount: Int? = nil
     let content: Content
     @State private var rowW: CGFloat = 0
-    @Environment(\.lobbyFillHeight) private var fillH
+    @Environment(\.lobbyGrid) private var grid
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
     private var stretch: CGFloat? {
         guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
-        let base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 6
+        let base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 9
         let all = (rowW - gap * CGFloat(n - 1)) / CGFloat(n)
         if all >= base { return min(all, 260) }          // every card fits: they share the row
         // the row scrolls: a whole number of cards (none narrower than 130 pt), then only a sliver of the next one (no word of it shows, the soft fade covers it)
@@ -364,12 +408,19 @@ struct LobbyCarousel<Content: View>: View {
         let k = max(1, Int(((rowW - peek) / (130 + gap)).rounded(.down)))
         return min((rowW - peek - gap * CGFloat(k)) / CGFloat(k), 260)
     }
+    /// The grid arrangement (two-column iPad page only): 6 cards = 3 across, 4 cards = 2 across; every card visible, nothing scrolls.
+    private var gridColumns: Int? { guard grid, PadLayout.isPad, !bleed else { return nil }; return padCount == 6 ? 3 : padCount == 4 ? 2 : nil }
     var body: some View {
+        if let cols = gridColumns {
+            CardGridLayout(columns: cols, spacing: 10) { content }.padding(.vertical, 2)
+        } else { row }
+    }
+    private var row: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) { content }
                     .environment(\.lobbyCardWidth, stretch)
-                    .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: !fillH)          // (the two-column page: the cards' pictures grow with the free height)
+                    .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: true)
             }
             .scrollBounceBehavior(.basedOnSize)
             .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)

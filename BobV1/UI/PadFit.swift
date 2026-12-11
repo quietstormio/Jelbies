@@ -117,6 +117,9 @@ struct PadFillLayout: Layout {
     var window: CGSize
     var maxScale: CGFloat = 1.8
     var minDesignWidth: CGFloat = 440
+    /// A page that is only wanted at this scale or larger (the grid arrangement of the two-column lobbies): asked for its height with none proposed, it reports the height it needs AT this scale
+    /// (and an impossible height when the design window at this scale would be narrower than `minDesignWidth`), so a `ViewThatFits` falls through to the next arrangement. 1 = any scale.
+    var minScale: CGFloat = 1
     private static let step: CGFloat = 0.05
 
     /// The scale chosen for `child` in `window` (1 when nothing fits). Scanned from `maxScale` down in 0.05 steps.
@@ -137,6 +140,10 @@ struct PadFillLayout: Layout {
         let w = proposal.width ?? window.width
         guard let c = subviews.first else { return CGSize(width: w, height: proposal.height ?? 0) }
         if let h = proposal.height { return CGSize(width: w, height: h) }
+        if minScale > 1 {
+            if w / minScale < minDesignWidth - 0.5 { return CGSize(width: w, height: 100_000) }
+            return CGSize(width: w, height: c.sizeThatFits(ProposedViewSize(width: w / minScale, height: nil)).height * minScale)
+        }
         return CGSize(width: w, height: c.sizeThatFits(ProposedViewSize(width: w, height: nil)).height)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -163,10 +170,11 @@ struct PadPageFill<Content: View>: View {
     let window: CGSize
     /// The page is never laid out narrower than this at a scale above 1 (the two-column sideways lobbies: two columns of at least 340 pt, so 736).
     var minDesignWidth: CGFloat = 440
+    var minScale: CGFloat = 1
     @ViewBuilder var content: () -> Content
     @State private var ready = false
     var body: some View {
-        PadFillLayout(window: window, minDesignWidth: minDesignWidth) {
+        PadFillLayout(window: window, minDesignWidth: minDesignWidth, minScale: minScale) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).modifier(PadFillScale(target: window.width))
         }
         .opacity(ready ? 1 : 0)
@@ -206,7 +214,8 @@ struct PadTwoColumnLayout: Layout {
         guard subviews.count == 4 else { return }
         let w = bounds.width, cw = colW(w), m = measure(w, subviews)
         let colsH = min(max(bounds.height - m.hdr - headerGap - barGap - m.bar, m.minC), m.maxC)
-        let y1 = bounds.minY + m.hdr + headerGap
+        let spare = max(bounds.height - m.hdr - headerGap - barGap - m.bar - colsH, 0)          // what is left over: half above the columns, half below them (never one band)
+        let y1 = bounds.minY + m.hdr + headerGap + spare / 2
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.hdr))
         subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))
         subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))

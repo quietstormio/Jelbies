@@ -647,7 +647,7 @@ struct StudioScreen: View {
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }) { who = $0 }
+            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, padHeadingGap: Space.headerGap) { who = $0 }
             readyCard
         }
     }

@@ -40,7 +40,7 @@ struct VolleyLobby: View {
             } bar: {
                 LobbyBottomBar(playID: "volley-play", playTitle: "Play", playIcon: needsPartner ? .lock : .ball, blocked: blocker != nil, why: blocker ?? (needsPartner ? GameCare.volleyNeedsPartner : nil), upgradeID: "volley-upgrade",
                                upgradePoints: teamPoints, upgrade: { upgradeWho = who; open(.upgrade) }, play: { play(book.chosen) })
-            }
+            }.grid(2)          // (iPad sideways: the four courts as 2 x 2 when that fits)
             .accessibilityHidden(sheet != nil)
             .onAppear { GameMessageCenter.shared.pageShows["volley-partner"] = needsPartner ? GameCare.volleyNeedsPartner : nil }          // the team card says it under the picker
             .onChange(of: needsPartner) { _, n in GameMessageCenter.shared.pageShows["volley-partner"] = n ? GameCare.volleyNeedsPartner : nil }

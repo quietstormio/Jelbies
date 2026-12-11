@@ -506,7 +506,7 @@ struct TrackPanel: View {
             } bar: {
                 LobbyBottomBar(playID: "track-race", playTitle: "Go race", playIcon: .flag, blocked: blocker != nil, why: blocker, upgradeID: "track-upgrade",
                                upgradePoints: prof.map { care.upgrades.points(.race, character: $0.character) } ?? 0, upgrade: { setUpgrade(true) }, play: race)
-            }
+            }.grid(3)          // (iPad sideways: the six courses as 3 x 2 when that fits)
             .accessibilityHidden(howOpen || upgradeOpen || badge != nil)
             if let b = badge {
                 LobbyBadgeExplainer(tap: b, course: courseTier.title, dismiss: { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { badge = nil } })
