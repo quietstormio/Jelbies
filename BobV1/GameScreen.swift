@@ -326,22 +326,7 @@ struct GameScreen: View {
             RosterPanel(care: model.care, open: $rosterOpen, onPick: { id in model.care.rosterPick(id) }, onProfile: { id in openProfile(id) })
                 .padding(.top, 8)
 
-            if soundOpen {
-                SoundSettingsPanel(hub: AudioHub.shared, goShop: {
-                    ShopTab.pending = .tricks
-                    withAnimation(CareMenu.spring) { soundOpen = false }
-                    withAnimation(.easeInOut(duration: 0.25)) { town = .shop }
-                }, openExtras: { withAnimation(CareMenu.spring) { soundOpen = false; extrasOpen = true } }) { withAnimation(CareMenu.spring) { soundOpen = false } }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 16).padding(.top, 52).padding(.bottom, 8)
-                    .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
-            }
-            if extrasOpen {
-                AppleExtrasPanel(live: LiveActivities.shared) { withAnimation(CareMenu.spring) { extrasOpen = false } }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 16).padding(.top, 52).padding(.bottom, 8)
-                    .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
-            }
+            homePanels
         }
         .background(Color.black)
         .onAppear {
@@ -652,6 +637,24 @@ struct GameScreen: View {
             }
         }
         #endif
+    }
+
+    /// The Sound and the Siri & Lock Screen panels (top left; `homePanelSlot` places them, on iPad at iPad size).
+    @ViewBuilder private var homePanels: some View {
+        if soundOpen {
+            SoundSettingsPanel(hub: AudioHub.shared, goShop: {
+                ShopTab.pending = .tricks
+                withAnimation(CareMenu.spring) { soundOpen = false }
+                withAnimation(.easeInOut(duration: 0.25)) { town = .shop }
+            }, openExtras: { withAnimation(CareMenu.spring) { soundOpen = false; extrasOpen = true } }, phoneSized: HUDLayout.isPad) { withAnimation(CareMenu.spring) { soundOpen = false } }
+                .homePanelSlot()
+                .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
+        }
+        if extrasOpen {
+            AppleExtrasPanel(live: LiveActivities.shared) { withAnimation(CareMenu.spring) { extrasOpen = false } }
+                .homePanelSlot()
+                .transition(.scale(scale: 0.8, anchor: .topLeading).combined(with: .opacity))
+        }
     }
 
     /// Bottom-right care menu: one round button that expands upward into Feed / Drink / Come here.
@@ -2242,4 +2245,38 @@ struct HUDGlassIcon: View {
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemName) }
     }
+}
+
+
+/// Where the room's top-left panels (Sound, Siri & Lock Screen) stand. iPhone: top left under the pills, as always. iPad: drawn at iPad size through `.padCard` (UI/PadFit.swift), top left under the pills;
+/// upright it ends above the left rail, sideways it stands to the RIGHT of the rail (so it can use the whole height); it never reaches the heart; it scrolls inside when even scale 1 does not fit.
+struct HomePanelSlot: ViewModifier {
+    /// The home room has the left rail and the scaled pills; the park, camp and café have neither (`rail: false`, `top` = their pill row, `edge` = their side margin, `trailing` = the café's right side).
+    var rail = true
+    var top: CGFloat? = nil
+    var edge: CGFloat = 16
+    var trailing = false
+    func body(content: Content) -> some View {
+        if HUDLayout.isPad {
+            GeometryReader { g in
+                let win = CGSize(width: g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing, height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
+                let ps = HUDLayout.padScale(size: win)          // the rail's scale (it follows HUDLayout.padScale, with or without a later change to it)
+                let landscape = win.width > win.height
+                let leading: CGFloat = rail ? (landscape ? 16 + HUDTuning.railWidth * ps + 12 : 16) : edge
+                let top: CGFloat = self.top ?? max(52, (8 + 46 * ps + 6).rounded())          // under the (scaled) top-left pills
+                let bottom: CGFloat = rail && !landscape ? 8 + HUDTuning.railCapsuleHeight * ps + 12 : 8
+                content
+                    .padCard(window: win, free: CGSize(width: g.size.width - leading - 16, height: g.size.height - top - bottom), maxShare: CGSize(width: 0.5, height: 1), scrolls: true, trailing: trailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trailing ? .topTrailing : .topLeading)
+                    .padding(trailing ? .trailing : .leading, leading).padding(.top, top).padding(.bottom, bottom)
+            }
+        } else {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trailing ? .topTrailing : .topLeading)
+                .padding(trailing ? .trailing : .leading, edge).padding(.top, top ?? 52).padding(.bottom, 8)
+        }
+    }
+}
+extension View {
+    func homePanelSlot(rail: Bool = true, top: CGFloat? = nil, edge: CGFloat = 16, trailing: Bool = false) -> some View { modifier(HomePanelSlot(rail: rail, top: top, edge: edge, trailing: trailing)) }
 }

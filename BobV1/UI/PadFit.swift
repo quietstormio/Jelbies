@@ -67,6 +67,7 @@ private struct PadCardModifier: ViewModifier {
     let maxShare: CGSize
     let scrolls: Bool
     let centered: Bool
+    var trailing = false
 
     func body(content: Content) -> some View {
         if !HUDLayout.isPad {
@@ -90,7 +91,7 @@ private struct PadCardModifier: ViewModifier {
                         .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .frame(maxWidth: area.width * maxShare.width, maxHeight: area.height * maxShare.height, alignment: centered ? .center : .topLeading)
+            .frame(maxWidth: area.width * maxShare.width, maxHeight: area.height * maxShare.height, alignment: centered ? .center : (trailing ? .topTrailing : .topLeading))
             if centered { fitted.frame(width: area.width, height: area.height, alignment: .center) } else { fitted }
         }
     }
@@ -100,7 +101,7 @@ extension View {
     /// A floating card / panel at iPad size (see the notes at the top of PadFit.swift). `window`: the window size (scale source); `free`: the rectangle the card may fill (default the window);
     /// `maxShare`: the largest share of `free` it may cover (width, height) before the scale steps down; `scrolls`: scroll inside when scale 1 still does not fit;
     /// `centered`: on iPad the card sits in the middle of `free` (the phone's own placement is untouched). iPhone: returns the view unchanged.
-    func padCard(window: CGSize, free: CGSize? = nil, maxShare: CGSize = CGSize(width: 1, height: 1), scrolls: Bool = false, centered: Bool = false) -> some View {
-        modifier(PadCardModifier(window: window, free: free, maxShare: maxShare, scrolls: scrolls, centered: centered))
+    func padCard(window: CGSize, free: CGSize? = nil, maxShare: CGSize = CGSize(width: 1, height: 1), scrolls: Bool = false, centered: Bool = false, trailing: Bool = false) -> some View {
+        modifier(PadCardModifier(window: window, free: free, maxShare: maxShare, scrolls: scrolls, centered: centered, trailing: trailing))
     }
 }

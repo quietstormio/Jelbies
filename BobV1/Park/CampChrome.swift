@@ -84,8 +84,8 @@ struct CampChrome: View {
                     .padding(.horizontal, 16).padding(.top, 8)
                 }
                 if soundOpen, park.inScene {
-                    VStack { HStack { SoundSettingsPanel(hub: AudioHub.shared) { withAnimation(CareMenu.spring) { soundOpen = false } }; Spacer() }; Spacer() }
-                        .padding(.top, 60).padding(.leading, 12)
+                    SoundSettingsPanel(hub: AudioHub.shared, phoneSized: HUDLayout.isPad) { withAnimation(CareMenu.spring) { soundOpen = false } }
+                        .homePanelSlot(rail: false, top: 60, edge: 12)
                 }
                 if park.phase == .playing {
                     TipAnchor("camp", ready: !ui.members.isEmpty, delay: 0.8)          // the first-time tip: once somebody is at Camp

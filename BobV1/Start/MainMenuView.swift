@@ -89,7 +89,7 @@ struct MainMenuView: View {
                 VStack(spacing: 0) {
                     title(width: 364 * m.s).padding(.top, m.titleTop)
                     buttons(k: m.btnScale).frame(width: m.btnWidth).padding(.top, m.buttonsGap)
-                        .opacity(loading ? 0 : 1).disabled(loading)
+                        .opacity(loading || (HUDLayout.isPad && confirmNew) ? 0 : 1).disabled(loading)          // (iPad: the buttons stand aside while the centred "Start over?" card is up)
                         .overlay { if loading { ThemedSpinner(palette: theme.palette).transition(.identity) } }          // same frame as the tap, no fade
                     Spacer(minLength: 0)
                 }
@@ -184,27 +184,44 @@ struct MainMenuView: View {
     private var confirmCard: some View {
         ZStack {
             Color.white.opacity(0.6).ignoresSafeArea().onTapGesture { confirmNew = false }
-            GeometryReader { geo in ScrollView {          // the card sits in the middle of the SAFE area (never under the clock / battery); it scrolls only when it is taller
-            VStack(spacing: 12) {
-                Text("Start over?").font(CloudTheme.font(26, .bold)).foregroundStyle(CloudTheme.ink).accessibilityAddTraits(.isHeader)
-                Text("Your Jelmiko, JellyCoins and items will be gone for good once you bring a new Jelmiko home. Press and hold the red button to confirm.").font(CloudTheme.font(16, .medium)).foregroundStyle(CloudTheme.ink.opacity(0.8))
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Button("Keep playing") { confirmNew = false }
-                    .buttonStyle(JellyButtonStyle(.primary, size: 20, minHeight: 48)).accessibilityIdentifier("menu-keep")
-                HoldToConfirm(title: "Hold to start over", id: "menu-start-over") { confirmNew = false; begin { flow.startOver() } }
-            }
-            .padding(.horizontal, 22).padding(.vertical, 20)
-            .frame(maxWidth: 340)
-            .cloudCard(radius: 30)
+            GeometryReader { geo in
+            if HUDLayout.isPad {          // iPad: the card is drawn at iPad size and sits in the middle of the safe area (the Continue / New Game stack is hidden behind the veil meanwhile: PadFit.swift)
+                confirmCardBody(width: min(340, geo.size.width - 48))
+                    .padCard(window: geo.size, free: CGSize(width: geo.size.width, height: geo.size.height - geo.safeAreaInsets.top - geo.safeAreaInsets.bottom), maxShare: CGSize(width: 0.92, height: 0.92), scrolls: true, centered: true)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .padding(.top, geo.safeAreaInsets.top).padding(.bottom, geo.safeAreaInsets.bottom)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            } else {
+            ScrollView {          // the card sits in the middle of the SAFE area (never under the clock / battery); it scrolls only when it is taller
+            confirmCardBody(width: nil)
             .padding(24)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .frame(maxWidth: .infinity)
             .padding(.top, geo.safeAreaInsets.top).padding(.bottom, geo.safeAreaInsets.bottom)
             .frame(minHeight: geo.size.height)
-            } }
+            }
             .scrollBounceBehavior(.basedOnSize)          // large text / landscape: the card scrolls instead of clipping its buttons
+            }
+            }
         }
+    }
+
+    /// The card itself (`width` nil = the phone's flexible 340 pt maximum; a number = a fixed design width, for `.padCard`).
+    private func confirmCardBody(width: CGFloat?) -> some View {
+        VStack(spacing: 12) {
+            Text("Start over?").font(CloudTheme.font(26, .bold)).foregroundStyle(CloudTheme.ink).accessibilityAddTraits(.isHeader)
+            Text("Your Jelmiko, JellyCoins and items will be gone for good once you bring a new Jelmiko home. Press and hold the red button to confirm.").font(CloudTheme.font(16, .medium)).foregroundStyle(CloudTheme.ink.opacity(0.8))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button("Keep playing") { confirmNew = false }
+                .buttonStyle(JellyButtonStyle(.primary, size: 20, minHeight: 48)).accessibilityIdentifier("menu-keep")
+            HoldToConfirm(title: "Hold to start over", id: "menu-start-over") { confirmNew = false; begin { flow.startOver() } }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 20)
+        .frame(maxWidth: width == nil ? 340 : nil)
+        .frame(width: width)
+        .cloudCard(radius: 30)
     }
 }
 

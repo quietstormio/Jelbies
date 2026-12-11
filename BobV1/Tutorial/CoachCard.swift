@@ -39,22 +39,44 @@ struct CoachCard: View {
     /// The room the card was given; the top part scrolls when the card would be taller.
     var maxHeight: CGFloat? = nil
     var identifier = "coach-card"
+    /// iPad: a floating tip / tutorial card (it has a width in window points) is drawn `Coach.padScale` times bigger. Off for cards inside a layout (Pick a move, the lobby badge, the race card).
+    var padScaled = false
+    /// iPad: draw at this scale instead of `Coach.padScale` (the tutorial intro card steps down so it clears the spotlight circle).
+    var scaleOverride: CGFloat? = nil
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false) {
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil) {
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
-        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring
+        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride
     }
 
     private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil }
 
     var body: some View {
+        // iPad: a card with a width (a floating tip / tutorial card) is laid out at its phone design size and drawn `Coach.padScale` times bigger; its width, room and pointer arrive in WINDOW points,
+        // so every placement function keeps working in window points (UI/PadFit.swift). iPhone, and a card with no width (inside a layout): the card as it was.
+        let s = !padScaled || width == nil ? 1 : (scaleOverride ?? Coach.padScale)
+        if s != 1, let w = width {
+            PadScaled(scale: s) { card(width: w / s, maxHeight: maxHeight.map { $0 / s }, pointer: pointer.map { (up: $0.up, x: $0.x / s) }, scale: s) }
+                .coordinateSpace(name: "coach-card-outer")
+                .overlayPreferenceValue(CoachLocalButtonKey.self) { local in          // the button's frame in the card's own (unscaled) space -> window points
+                    GeometryReader { g in
+                        let o = g.frame(in: .global).origin
+                        Color.clear.preference(key: CoachButtonFrameKey.self, value: local.map { CGRect(x: o.x + $0.minX * s, y: o.y + $0.minY * s, width: $0.width * s, height: $0.height * s) } ?? .zero)
+                    }
+                }
+        } else {
+            card(width: width, maxHeight: maxHeight, pointer: pointer, scale: 1)
+        }
+    }
+
+    private func card(width: CGFloat?, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, scale: CGFloat) -> some View {
         let verticalRoom = maxHeight.map { $0 - 2 * Coach.inset }
-        VStack(alignment: .leading, spacing: Coach.spacing) {
+        return VStack(alignment: .leading, spacing: Coach.spacing) {
             if let verticalRoom {
                 ViewThatFits(in: .vertical) {
                     top
@@ -64,7 +86,7 @@ struct CoachCard: View {
             } else {
                 top
             }
-            if hasFooter { footer }
+            if hasFooter { footer(scaled: scale > 1) }
         }
         .padding(Coach.inset)
         .frame(width: width, alignment: .leading)
@@ -79,6 +101,7 @@ struct CoachCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(measuring ? "" : identifier)
         .accessibilityHidden(measuring)
+        .coordinateSpace(name: "coach-card-local")
     }
 
     /// A safe guess for the pinned footer's height, used only to size the scroll area.
@@ -138,31 +161,40 @@ struct CoachCard: View {
     }
 
     /// The footer: dots at the leading end, the primary button and Skip at the trailing end, all in one row of one height; stacked when the row does not fit.
-    private var footer: some View {
+    private func footer(scaled: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 dotsView
                 Spacer(minLength: 4)
-                buttonView
+                buttonView(scaled: scaled)
                 skipView
             }
             .frame(minHeight: button == nil ? 32 : Coach.minTap)          // (a Skip-only row is as tall as the chip you see: the gap above it is the same 12 pt as above a button; the chip's 44 pt hit area overflows into the padding)
             VStack(alignment: .leading, spacing: 4) {
                 dotsView
-                buttonView
+                buttonView(scaled: scaled)
                 skipView
             }
         }
     }
 
     @ViewBuilder private var dotsView: some View { if let dots { CoachDots(current: dots.current, count: dots.count) } }
-    @ViewBuilder private var buttonView: some View {
+    @ViewBuilder private func buttonView(scaled: Bool) -> some View {
         if let button {
             CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, action: onButton)
-                .background(GeometryReader { g in Color.clear.preference(key: CoachButtonFrameKey.self, value: g.frame(in: .global)) })
+                .background(GeometryReader { g in
+                    if scaled { Color.clear.preference(key: CoachLocalButtonKey.self, value: g.frame(in: .named("coach-card-local"))) }          // (a scaled card: the frame in its own unscaled space; the wrapper maps it to window points)
+                    else { Color.clear.preference(key: CoachButtonFrameKey.self, value: g.frame(in: .global)) }
+                })
         }
     }
     @ViewBuilder private var skipView: some View { if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", action: onSkip).padding(.vertical, button == nil ? -6 : 0) } }
+}
+
+/// (iPad, scaled card only) the primary button's frame in the card's own unscaled space.
+struct CoachLocalButtonKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
 }
 
 /// Where the card's primary button is (window points): the tip window lets a tap through everywhere else on a landscape map.

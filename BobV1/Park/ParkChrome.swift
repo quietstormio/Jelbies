@@ -51,11 +51,8 @@ struct ParkChrome: View {
                     .padding(.horizontal, 16).padding(.top, 8)
                 }
                 if soundOpen, park.inScene, park.place == .park, !care.play.active {
-                    VStack {
-                        HStack { SoundSettingsPanel(hub: AudioHub.shared) { withAnimation(CareMenu.spring) { soundOpen = false } }; Spacer() }
-                        Spacer()
-                    }
-                    .padding(.top, 60).padding(.leading, 12)
+                    SoundSettingsPanel(hub: AudioHub.shared, phoneSized: HUDLayout.isPad) { withAnimation(CareMenu.spring) { soundOpen = false } }
+                        .homePanelSlot(rail: false, top: 60, edge: 12)
                     .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
                 }
                 if park.place == .camp { CampChrome(care: care) }          // (the Camp yard's furniture: Park/CampChrome.swift)
