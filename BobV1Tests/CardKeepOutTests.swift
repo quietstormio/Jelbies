@@ -16,11 +16,13 @@ final class CardKeepOutTests: XCTestCase {
         RoomLayout.dynamicBoxes = []
         GameCamera.configureRoom(count: 1, option: .A, wide: 2); _ = GameCamera.camera(aspect: aspect); GameCamera.refreshRoam(aspect: aspect)
         Tutorial.shared.cardFrame = .zero
+        GameCare.tourProbe = { ("intro", "jelmiko", false) }          // (the first-day intro card is up unless a test says otherwise)
         CardKeepOutFeed.valid = false
         TutorialSignals.shared.townOpen = false
     }
     override func tearDown() {
         Tutorial.shared.cardFrame = .zero; CardKeepOutFeed.valid = false
+        GameCare.tourProbe = { (Tutorial.shared.shownStep?.id, Tutorial.shared.shownStep?.target, Tutorial.shared.isHint) }
         GameCamera.clearRoam(); GameCamera.configureRoom(count: 1); _ = GameCamera.camera(aspect: aspect)
     }
 
@@ -104,6 +106,35 @@ final class CardKeepOutTests: XCTestCase {
         XCTAssertTrue(true, "fifty GameCare released without an abort")
     }
 
+    // MARK: the scope: first-day tour steps only
+
+    func testTheScopeIsExactlyTheFirstDayTourSteps() {
+        let first = ["arrive", "intro", "cuddle.tap", "cuddle.come", "cuddle.rub", "cuddle.release", "care.heart", "care.menu", "out.go", "out.town", "bag.show", "finale"]
+        XCTAssertEqual(Tutorial.homeSteps.map(\.id), first, "the home step list changed: the keep-out scope must be looked at again")
+        XCTAssertEqual(GameCare.tourStepIDs, Set(first))
+        let frame = CGRect(x: 20, y: 100, width: 300, height: 200)
+        for id in first { XCTAssertTrue(GameCare.tourCardCounts(stepID: id, isHint: false, frame: frame), "\(id) is a tour step") }
+        for id in (Tutorial.hungrySteps + [Tutorial.hungryFood, Tutorial.hungryNoFood]).map(\.id) {
+            XCTAssertFalse(GameCare.tourCardCounts(stepID: id, isHint: true, frame: frame), "\(id): the first-hungry reminder never turns it on")
+            XCTAssertFalse(GameCare.tourCardCounts(stepID: id, isHint: false, frame: frame), "\(id): not on even without the hint flag")
+        }
+        XCTAssertFalse(GameCare.tourCardCounts(stepID: "intro", isHint: true, frame: frame), "a hint-style run is never the first-day tour")
+        XCTAssertFalse(GameCare.tourCardCounts(stepID: nil, isHint: false, frame: frame), "no step: a tip card or nothing")
+        XCTAssertFalse(GameCare.tourCardCounts(stepID: "intro", isHint: false, frame: .zero), "no frame yet")
+    }
+
+    func testAHungryStepOrATipCardLeavesTheKeepOutOff() {
+        let c = care()
+        Tutorial.shared.cardFrame = card
+        XCTAssertNotNil(c.cardKeepOutField(), "an intro card: on")
+        for id in (Tutorial.hungrySteps + [Tutorial.hungryFood, Tutorial.hungryNoFood]).map(\.id) {
+            GameCare.tourProbe = { (id, nil, true) }
+            XCTAssertNil(c.cardFrameNow(), id); XCTAssertNil(c.cardKeepOutField(), "\(id): off")
+        }
+        GameCare.tourProbe = { (nil, nil, false) }          // (a tip card is up: no tour step at all)
+        XCTAssertNil(c.cardKeepOutField(), "a tip card: off")
+    }
+
     func testOffWithoutACard() {
         let c = care()
         XCTAssertNil(c.cardKeepOutField())
@@ -146,8 +177,8 @@ final class CardKeepOutTests: XCTestCase {
 
     func testRingRuleIsCircleVersusCardPlus12() {
         let cam = GameCamera.camera(aspect: aspect)
-        let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction
-        let r = d / 2 + CardKeepOutTuning.ringExtra + CardKeepOutTuning.ringClear
+        let d = min(size.width, size.height) * 0.34          // (the circle GameScreen.installTutorial draws)
+        let r = d / 2 + Coach.ringGap + SidewaysTour.ringReach + SidewaysTour.gap
         let top = CGRect(x: 50, y: 124, width: 340, height: 310)          // (the intro card on a Pro Max upright)
         let f = CardKeepOutField(viewProj: cam.viewProj, size: size, card: top, bounds: GameCamera.roamRectWide, onFloor: floorRule, ring: (r, d))
         XCTAssertTrue(f.ringOK, "portrait phone: the ring rule leaves a 1.0 x 0.8 m patch")

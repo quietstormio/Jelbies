@@ -19,9 +19,7 @@ enum CardKeepOutTuning {
     static let halfWidth: Float = 0.65, height: Float = 1.6
     /// Grid cell, world units.
     static let cell: Float = 0.1
-    /// The tour's spotlight ring round a Jelmiko (Tutorial/CoachTokens.swift, GameScreen.installTutorial): a circle of d = 34 % of the short side, the hole grown by Coach.ringGap (6),
-    /// the pulse grows the ring by up to 3 and the stroke is 3 wide (half of it outside). The ring plus `ringClear` must clear the card.
-    static let ringDiaFraction: CGFloat = 0.34, ringExtra: CGFloat = 6 + 3 + 1.5, ringClear: CGFloat = 12
+    /// The ring is NOT a number here: its radius is the tour's own (`TutorialTargets.jelmikoSpot(size:).holeRadius` + `SidewaysTour.ringReach`, Tutorial/TutorialOverlay.swift:126), and the clear distance is `SidewaysTour.gap` (12, TutorialOverlay.swift:125).
     /// Seconds between walk-out requests for a Jelmiko standing under the card.
     static let evictEvery: Float = 1.2
     /// The card's resting frame: the frame that has stayed the same for this long (wall seconds). While it moves (a swell, a step change) the last settled one is used.
@@ -185,6 +183,7 @@ final class CardKeepOutState {
     var walked: [Int: Float] = [:], walks: [Int: Int] = [:], still: [Int: Float] = [:], longestStill: [Int: Float] = [:], last: [Int: SIMD2<Float>] = [:], overlapSecs: [Int: Float] = [:]
     var minGap: [Int: CGFloat] = [:]
     var wasOn = false
+    var ringUnder12 = 0
     var minRing: CGFloat = .infinity
     var insetNow: Float = 0
     var posT: Float = 0, posNext: Float = 1
@@ -193,13 +192,24 @@ final class CardKeepOutState {
 }
 
 extension GameCare {
-    /// The card now drawn over the room (window points): the tour / tip card. nil when none is up. The first thing every call checks: two plain reads.
+    /// The first-day tour steps the keep-out serves: exactly `Tutorial.homeSteps` (arrive, intro, cuddle.*, care.*, out.*, bag.show, finale). NOT the first-hungry reminder (hungry.*), NOT a tip card.
+    static let tourStepIDs: Set<String> = Set(Tutorial.homeSteps.map(\.id))
+    /// The pure rule behind `cardFrameNow()`: a card counts only when it is a first-day tour step (not the hint-style reminder) with a real frame.
+    static func tourCardCounts(stepID: String?, isHint: Bool, frame: CGRect) -> Bool {
+        guard let id = stepID, !isHint, tourStepIDs.contains(id) else { return false }
+        return frame.width > 1 && frame.height > 1
+    }
+    /// The first-day tour card now drawn over the room (window points); nil when none is up (no tour, the hungry reminder, a tip card, between steps).
     func cardFrameNow() -> CGRect? {
-        let t = Tutorial.shared.cardFrame
-        if t.width > 1, t.height > 1 { return t }
-        let b = TipBook.shared
-        if b.current != nil, b.cardFrame.width > 1, b.cardFrame.height > 1 { return b.cardFrame }
-        return nil
+        let t = Tutorial.shared, st = Self.tourProbe()
+        return Self.tourCardCounts(stepID: st.id, isHint: st.hint, frame: t.cardFrame) ? t.cardFrame : nil
+    }
+    /// What the tour is showing (the step id, its target, whether it is the hint-style reminder). A seam so the unit tests can name a step without running the tour.
+    nonisolated(unsafe) static var tourProbe: () -> (id: String?, target: String?, hint: Bool) = { (Tutorial.shared.shownStep?.id, Tutorial.shared.shownStep?.target, Tutorial.shared.isHint) }
+    /// The ring the tour draws round the Jelmiko, from the tour's own numbers: the radius as drawn at its biggest (hole radius + pulse and half the stroke) and the circle's diameter.
+    static func tourRing(size: CGSize) -> (drawn: CGFloat, diameter: CGFloat)? {
+        guard let spot = TutorialTargets.shared.jelmikoSpot(size: size) else { return nil }
+        return (spot.holeRadius + SidewaysTour.ringReach, spot.rect.width)
     }
 
     /// Whether the situation allows the keep-out at all (the card is checked first by the callers): the home room on screen, no meal, nothing else owning the stage.
@@ -230,10 +240,7 @@ extension GameCare {
         let vp = CardKeepOutFeed.viewProj, size = CardKeepOutFeed.size
         // the spotlight ring follows Jelmiko 0 on the tour's "jelmiko" steps: then his ring (drawn circle + 12 pt), not his body, must clear the card
         var ringSpec: (radius: CGFloat, diameter: CGFloat)?
-        if Tutorial.shared.cardFrame.width > 1, Tutorial.shared.shownStep?.target == "jelmiko" {
-            let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction
-            ringSpec = (d / 2 + CardKeepOutTuning.ringExtra + CardKeepOutTuning.ringClear, d)
-        }
+        if Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) { ringSpec = (r.drawn + SidewaysTour.gap, r.diameter) }
         let rr = ringSpec?.radius ?? 0
         let now = CACurrentMediaTime()
         // (the floor can change under an unchanged card: a turn of the phone, a rebuilt roaming floor, moved decor: so the grid is rebuilt at least every second)
@@ -331,11 +338,12 @@ extension GameCare {
             st.minGap[a.id] = min(st.minGap[a.id] ?? .infinity, gap)
             let model = f?.bodyRect(at: b.position) ?? CGRect.zero
             var ringNote = ""
-            if a.id == 0, Tutorial.shared.cardFrame.width > 1, Tutorial.shared.shownStep?.target == "jelmiko" {
-                let d = min(size.width, size.height) * CardKeepOutTuning.ringDiaFraction, drawn = d / 2 + CardKeepOutTuning.ringExtra - 1.5 + 3 + 1.5 - 3          // (the ring as drawn at its biggest: hole radius d/2 + 6, pulse + 3, half the stroke + 1.5)
-                if let g = CardKeepOutField.ringGap(viewProj: CardKeepOutFeed.viewProj, size: size, card: card, diameter: d, radius: d / 2 + CardKeepOutTuning.ringExtra, at: b.position) {
+            if a.id == 0, Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) {
+                if let g = CardKeepOutField.ringGap(viewProj: CardKeepOutFeed.viewProj, size: size, card: card, diameter: r.diameter, radius: r.drawn, at: b.position) {
                     st.minRing = min(st.minRing, g); if g < 0 { st.ringSecs += 1 }
-                    ringNote = String(format: " ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f", Double(d / 2 + CardKeepOutTuning.ringExtra), Double(g), Double(st.minRing), Double(st.ringSecs)); _ = drawn
+                    if g < 12 { st.ringUnder12 += 1 }
+                    let rc = CardKeepOutField.ringCentre(viewProj: CardKeepOutFeed.viewProj, size: size, diameter: r.diameter, at: b.position) ?? .zero
+                    ringNote = String(format: " ringC=(%.0f,%.0f) ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f ringU12=%.0f", Double(rc.x), Double(rc.y), Double(r.drawn), Double(g), Double(st.minRing), Double(st.ringSecs), Double(st.ringUnder12))
                 }
             }
             parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, ringNote))
