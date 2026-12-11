@@ -161,16 +161,54 @@ struct PadFillScale: GeometryEffect {
 /// The content is shown once the page has settled (a couple of frames: pickers inside measure their own width), so it never jumps while the lobby opens. iPhone: not used.
 struct PadPageFill<Content: View>: View {
     let window: CGSize
-    /// The largest scale tried (1.8; the two-column sideways lobbies go higher so they still reach the bottom margin).
-    var maxScale: CGFloat = 1.8
+    /// The page is never laid out narrower than this at a scale above 1 (the two-column sideways lobbies: two columns of at least 340 pt, so 736).
+    var minDesignWidth: CGFloat = 440
     @ViewBuilder var content: () -> Content
     @State private var ready = false
     var body: some View {
-        PadFillLayout(window: window, maxScale: maxScale) {
+        PadFillLayout(window: window, minDesignWidth: minDesignWidth) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).modifier(PadFillScale(target: window.width))
         }
         .opacity(ready ? 1 : 0)
         .allowsHitTesting(ready)
         .task { try? await Task.sleep(nanoseconds: 250_000_000); ready = true }
+    }
+}
+
+
+/// The sideways iPad lobby page: header on top, two equal columns under it, the bar across the full width at the bottom. Four children in this order: header, left, right, bar.
+/// The columns are both given the same height: from their natural height (the larger of the two) up to the smaller of what the two can grow to (their flexible pictures have caps);
+/// whatever is still left over stays between the columns and the bar, never inside a column. The header and the bar are inset by their own padding; only the columns are inset by `gutter`.
+struct PadTwoColumnLayout: Layout {
+    var gutter: CGFloat, section: CGFloat, headerGap: CGFloat, barGap: CGFloat
+    private func colW(_ w: CGFloat) -> CGFloat { max((w - 2 * gutter - section) / 2, 1) }
+    private struct M { var hdr: CGFloat, bar: CGFloat, minC: CGFloat, maxC: CGFloat }
+    private func measure(_ w: CGFloat, _ s: Subviews) -> M {
+        let cw = colW(w)
+        let hdr = s[0].sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+        let bar = s[3].sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+        let lmin = s[1].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height
+        let rmin = s[2].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height
+        let lmax = s[1].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height
+        let rmax = s[2].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height
+        let minC = max(lmin, rmin)
+        return M(hdr: hdr, bar: bar, minC: minC, maxC: max(minC, min(lmax, rmax)))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 4 else { return .zero }
+        let w = proposal.width ?? 800
+        if let h = proposal.height { return CGSize(width: w, height: h) }
+        let m = measure(w, subviews)
+        return CGSize(width: w, height: m.hdr + headerGap + m.minC + barGap + m.bar)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 4 else { return }
+        let w = bounds.width, cw = colW(w), m = measure(w, subviews)
+        let colsH = min(max(bounds.height - m.hdr - headerGap - barGap - m.bar, m.minC), m.maxC)
+        let y1 = bounds.minY + m.hdr + headerGap
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.hdr))
+        subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))
+        subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: colsH))
+        subviews[3].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.bar), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.bar))
     }
 }

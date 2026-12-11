@@ -46,9 +46,8 @@ extension EnvironmentValues {
 
 private struct PickerRowHeight: ViewModifier {
     var fill: Bool, cap: CGFloat, lobby: Bool
-    @Binding var measured: CGFloat
     func body(content: Content) -> some View {
-        if fill { content.frame(maxHeight: cap).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured = $0 } }
+        if fill { content.frame(maxHeight: cap) }
         else { content.padFitHeight(lobby) }
     }
 }
@@ -119,10 +118,9 @@ struct LobbyJelbiePicker: View {
     /// The row never gets wider than this (iPad).
     static let maxRow: CGFloat = 600
 
-    /// iPad two-column page (LobbyKit.swift): the picker takes the column's free height, its tiles and pictures grow up to this many times their design height.
+    /// iPad two-column page (LobbyKit.swift): the picker's tiles (and the pictures in them) take the column's free height, up to this many times their design height.
     @Environment(\.lobbyFillHeight) private var fillH
-    @State private var tilesH: CGFloat = 0
-    static let fillGrowth: CGFloat = 2.2
+    static let fillGrowth: CGFloat = 1.5
     @Environment(\.verticalSizeClass) private var vscEnv
     private var vscCompact: Bool { vscEnv == .compact }
     var body: some View {
@@ -131,16 +129,24 @@ struct LobbyJelbiePicker: View {
         let longName = sideBySide && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 9
         let basePortrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
         // fill mode: the tile may grow to `fillGrowth` times its design height; the picture grows with it (whole, never wider than its tile), the name stays under it
-        let baseTileH = height(basePortrait), tileCap = baseTileH * Self.fillGrowth
-        let portrait: CGFloat = fillH && tilesH > 0 ? max(basePortrait, min(min(tilesH - 2 * Self.gap, tileCap) - (height(0)), segW * 0.92)) : basePortrait
+        let portrait = basePortrait, tileCap = height(basePortrait) * Self.fillGrowth
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
+            if fillH {          // the two-column page: the heading is built like the place picker's (LobbyLabelRow) so the two headings share one baseline
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(SK.font(17, .black)).foregroundStyle(theme.heading).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    Text("Pick \(selectCount)").font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(theme.subheading)
+                }
+                .padding(.horizontal, 2).padding(.bottom, 8)
+            } else {
             HStack(alignment: .center) {          // the same height on every lobby
                 Text(title).font(SK.font(17, .black)).foregroundStyle(theme.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text("Pick \(selectCount)").font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(theme.subheading)
             }
             .padding(.horizontal, 2).frame(height: 34)
+            }
             HStack(spacing: Self.gap) {
                 ForEach(0..<Self.slots, id: \.self) { i in
                     Group {
@@ -153,7 +159,7 @@ struct LobbyJelbiePicker: View {
                 }
             }
             .padding(Self.gap)          // the tiles are cards of their own, an even gap from the border and from each other
-            .modifier(PickerRowHeight(fill: fillH, cap: tileCap + 2 * Self.gap, lobby: showNote, measured: $tilesH))          // iPad: the tiles take the children's height (never the whole proposal); in fill mode the column's free height up to the cap
+            .modifier(PickerRowHeight(fill: fillH, cap: tileCap + 2 * Self.gap, lobby: showNote))          // iPad: the tiles take the children's height (never the whole proposal); in fill mode the column's free height up to the cap
             .background(shape.fill(theme.tile))
             .overlay(shape.strokeBorder(SK.ink.opacity(0.14), lineWidth: Self.border))
             .frame(maxWidth: (PadLayout.isPad && showNote) ? .infinity : Self.maxRow)          // iPad: the row fills the column like the stats card
@@ -187,7 +193,6 @@ struct LobbyJelbiePicker: View {
                 }
             }
         }
-        .frame(maxHeight: fillH ? .infinity : nil, alignment: .top)
         .accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
 
@@ -211,6 +216,14 @@ struct LobbyJelbiePicker: View {
         }
     }
 
+    /// The picture of a tile. On the two-column page it is a flexible slot (at least `base` tall) and the picture grows with the tile, whole and centred, never wider than 0.92 of the tile.
+    @ViewBuilder private func slot<C: View>(_ base: CGFloat, @ViewBuilder _ make: @escaping (CGFloat) -> C) -> some View {
+        if fillH {
+            Color.clear.frame(minHeight: base, maxHeight: .infinity)
+                .overlay { GeometryReader { g in make(max(base, min(g.size.height, g.size.width * 0.92))).frame(width: g.size.width, height: g.size.height) } }
+        } else { make(base) }
+    }
+
     private func segment(_ j: JellyProfile, portrait: CGFloat) -> some View {
         let done = checked.contains(j.id)
         let on = selected.contains(j.id) && !done
@@ -218,7 +231,7 @@ struct LobbyJelbiePicker: View {
         let crown = !done && grandChampion(j)
         let tile = Button { if !done { AudioHub.shared.uiTap(); pick(j.id) } } label: {
             tileContent(portrait: portrait, spacing: 0) {
-                JelbiePortrait(care: care, who: j.id, size: portrait, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1)
+                slot(portrait) { JelbiePortrait(care: care, who: j.id, size: $0, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1) }
                 Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(sideBySide ? 2 : 1).minimumScaleFactor(sideBySide ? 0.7 : 0.6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: sideBySide).padding(.horizontal, 6)
             }
             .frame(maxWidth: .infinity, minHeight: height(portrait), maxHeight: fillH ? .infinity : nil)
@@ -252,7 +265,7 @@ struct LobbyJelbiePicker: View {
 
     private func friendSegment(_ f: ParkVisitor, index: Int, portrait: CGFloat) -> some View {
         tileContent(portrait: portrait, spacing: 0) {
-            JelbiePortrait(care: care, who: care.jellies.first?.id ?? 0, size: portrait, head: true, friend: f, frameless: true, centreVisible: sideBySide).accessibilityHidden(true)
+            slot(portrait) { JelbiePortrait(care: care, who: care.jellies.first?.id ?? 0, size: $0, head: true, friend: f, frameless: true, centreVisible: sideBySide).accessibilityHidden(true) }
             Text(f.name).font(SK.font(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
         }
         .frame(maxWidth: .infinity, minHeight: height(portrait), maxHeight: fillH ? .infinity : nil)
@@ -474,6 +487,8 @@ struct LobbyStatRowView: View {
     var stacked = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var vsc
+    @Environment(\.lobbyFillHeight) private var fillH          // the two-column iPad page: every bar track is at least `barMin` (design points) long
+    static let barMin: CGFloat = 96
     @ScaledMetric(relativeTo: .body) private var labelW: CGFloat = 58
     var body: some View {
         if stacked { stackedBody } else { rowBody }
@@ -492,10 +507,20 @@ struct LobbyStatRowView: View {
         .accessibilityLabel("\(row.label) \(Int((row.value * 100).rounded())) out of 100")
     }
     private var rowBody: some View {
+        let oneLineOK = PadLayout.isPad && !typeSize.isAccessibilitySize
+        return Group {
+            if fillH { ViewThatFits(in: .horizontal) { rowContent(oneLine: oneLineOK); rowContent(oneLine: false) } }          // (a bar is never shorter than barMin: the note wraps, as on the phone, before the bar shrinks)
+            else { rowContent(oneLine: oneLineOK) }
+        }
+        .frame(minHeight: vsc == .compact ? 18 : 22)          // (a phone on its side: tighter rows so the card fits the column)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.label) \(row.note ?? "\(Int((row.value * 100).rounded())) out of 100")")
+    }
+    private func rowContent(oneLine: Bool) -> some View {
         HStack(spacing: 8) {
             Text(row.label).font(SK.font(14.5, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7).frame(width: min(labelW, 120), alignment: .leading)
-            LobbyBar(value: row.value, color: row.color, height: 10).frame(minWidth: 24)
-            if let n = row.note, PadLayout.isPad, !typeSize.isAccessibilitySize {
+            LobbyBar(value: row.value, color: row.color, height: 10).frame(minWidth: fillH ? Self.barMin : 24)
+            if let n = row.note, oneLine {
                 // iPad: every right-hand label on ONE line at one size, in one column of the same width on every row (the phone's 126 pt column wrapped the long ones)
                 Text(n.replacingOccurrences(of: "\n", with: " ")).font(SK.font(PadLayout.min13(12), .heavy)).foregroundStyle(SK.muted).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .frame(width: Self.padNoteWidth, alignment: .leading)
@@ -506,9 +531,6 @@ struct LobbyStatRowView: View {
                 Text("\(Int((row.value * 100).rounded()))").font(SK.font(14.5, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 28, alignment: .trailing)
             }
         }
-        .frame(minHeight: vsc == .compact ? 18 : 22)          // (a phone on its side: tighter rows so the card fits the column)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.label) \(row.note ?? "\(Int((row.value * 100).rounded())) out of 100")")
     }
 }
 

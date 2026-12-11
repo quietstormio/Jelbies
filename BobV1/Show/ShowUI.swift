@@ -590,6 +590,13 @@ struct SlotChip: View {
 
 // MARK: - Studio
 
+/// The stage's frame: its design height, or on the iPad two-column page anything up to 1.5 times that (the free height goes into the picture).
+private struct StageFrame: ViewModifier {
+    let height: CGFloat
+    @Environment(\.lobbyFillHeight) private var fillH
+    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, minHeight: height, maxHeight: height * (fillH ? 1.5 : 1)) }
+}
+
 struct StudioScreen: View {
     let care: GameCare
     @Binding var who: Int
@@ -654,7 +661,7 @@ struct StudioScreen: View {
         GeometryReader { g in
             // the same arrangement, laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits (PadFit.swift, PadPageFill); the page below is the fall-back
             ViewThatFits(in: .vertical) {
-                PadPageFill(window: g.size) { padLandscapeFilled }
+                PadPageFill(window: g.size, minDesignWidth: 736) { padLandscapeFilled }
                 padLandscapeScrolling
             }
             .frame(maxHeight: .infinity)
@@ -663,15 +670,10 @@ struct StudioScreen: View {
     }
 
     private var padLandscapeFilled: some View {
-        VStack(spacing: 0) {
+        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
             lobbyHeader.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
-            Spacer(minLength: Space.headerGap)
-            HStack(alignment: .top, spacing: Space.section) {
-                leftColumn.frame(maxWidth: .infinity, alignment: .leading)
-                rightColumn.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, Space.gutter)
-            Spacer(minLength: Space.groupTight)
+            leftColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+            rightColumn.frame(maxWidth: .infinity, alignment: .topLeading)
             VStack(spacing: 0) {
                 Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
@@ -679,6 +681,7 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
         }
+        .environment(\.lobbyFillHeight, true)
     }
 
     private var padLandscapeScrolling: some View {
@@ -801,7 +804,7 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, Space.card).padding(.top, Space.rowTight).padding(.bottom, Space.row)          // (caption + Dress up sit inside the corner arcs)
         }
-        .frame(maxWidth: .infinity, minHeight: Self.stageHeight(compact), maxHeight: Self.stageHeight(compact))          // tall: the contestant is a big action shot
+        .modifier(StageFrame(height: Self.stageHeight(compact)))          // tall: the contestant is a big action shot
         .clipShape(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage")
     }

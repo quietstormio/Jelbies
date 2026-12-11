@@ -39,7 +39,7 @@ extension EnvironmentValues {
     var lobbyCardWidth: CGFloat? { get { self[LobbyCardWidthKey.self] } set { self[LobbyCardWidthKey.self] = newValue } }
 }
 
-/// iPad two-column page: the Jelmiko picker in the right column takes the column's free height (its tiles and pictures grow, up to 1.8 times).
+/// iPad two-column page (sideways): the flexible pictures (a course / court card's art, the Jelmiko picker's tiles and pictures, the Show's stage) take the columns' free height, each up to 1.5 times its design height.
 private struct LobbyFillHeightKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var lobbyFillHeight: Bool { get { self[LobbyFillHeightKey.self] } set { self[LobbyFillHeightKey.self] = newValue } }
@@ -93,22 +93,15 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
         }
     }
 
-    /// Sideways on iPad: two columns, the place picker with the bar under it on the left, the Jelmiko picker and the stats on the right; both columns reach the bottom margin (the picker takes the right column's free height).
+    /// Sideways on iPad: header, two columns (place picker left, Jelmiko picker and stats right), the bar across the full width at the bottom (PadTwoColumnLayout). (was: both columns reach the bottom margin (the picker takes the right column's free height).
     private func padTwoColumnPage() -> some View {
-        VStack(spacing: 0) {
+        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
             header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
-            Spacer(minLength: Space.headerGap)
-            HStack(alignment: .top, spacing: Space.section) {
-                VStack(spacing: 0) {
-                    left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
-                    Spacer(minLength: Space.groupTight)
-                    VStack(spacing: 0) { whyLine; bar }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                right.padding(.top, -Space.row).environment(\.lobbyFillHeight, true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (-12: the caller's top padding of the stacked page; both columns start at the same line)
-            }
-            .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
+            right.frame(maxWidth: .infinity, alignment: .top)
+            VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
         }
+        .environment(\.lobbyFillHeight, true)
     }
 
     /// The iPad fall-back (even scale 1 does not fit: big text): the body scrolls, the bar stays pinned.
@@ -153,7 +146,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     // the old scrolling page is the fall-back for big text sizes
                     if g.size.width > g.size.height {
                         ViewThatFits(in: .vertical) {          // sideways: two columns (place picker and bar left, Jelmiko picker and stats right), the old scrolling page as the last fall-back
-                            PadPageFill(window: g.size, maxScale: 2.4) { padTwoColumnPage() }
+                            PadPageFill(window: g.size, minDesignWidth: 736) { padTwoColumnPage() }
                             padScrollingPage
                         }
                         .frame(maxHeight: .infinity)
@@ -308,6 +301,7 @@ struct LobbyCarouselCard<Art: View>: View {
     @ScaledMetric(relativeTo: .body) private var scaledW: CGFloat = 150
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.lobbyCardWidth) private var stretchW
+    @Environment(\.lobbyFillHeight) private var fillH
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
@@ -322,19 +316,19 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .frame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
+            .frame(minHeight: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), maxHeight: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1) * (fillH ? 1.5 : 1))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
                 if wins > 0 { Text("\(sub) \u{00B7} ") + Text(Image(systemName: "trophy.fill")).foregroundColor(WonBadge.gold) + Text(" \(wins)") }
                 else { Text(sub) }
             }
-            .font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(SK.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
-            Spacer(minLength: 0)
+            .font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(SK.muted).lineLimit(fillH ? 1 : 2).minimumScaleFactor(fillH ? 0.8 : 1).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
+            if !fillH { Spacer(minLength: 0) }
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
         .frame(width: stretchW.map { max($0, w) } ?? w, alignment: .topLeading)          // (iPad: the row's cards share the free width; the picture keeps its height)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: fillH ? nil : .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
         .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
     }
@@ -348,6 +342,7 @@ struct LobbyCarousel<Content: View>: View {
     var padCount: Int? = nil
     let content: Content
     @State private var rowW: CGFloat = 0
+    @Environment(\.lobbyFillHeight) private var fillH
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
     private var stretch: CGFloat? {
         guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
@@ -365,7 +360,7 @@ struct LobbyCarousel<Content: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) { content }
                     .environment(\.lobbyCardWidth, stretch)
-                    .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: !fillH)          // (the two-column page: the cards' pictures grow with the free height)
             }
             .scrollBounceBehavior(.basedOnSize)
             .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)
