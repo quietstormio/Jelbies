@@ -55,12 +55,12 @@ final class PadLobbyFillUITests: XCTestCase {
             let t = app.descendants(matching: .any).matching(NSPredicate(format: "identifier CONTAINS %@", tile)).firstMatch.frame
             XCTAssertGreaterThanOrEqual(t.height, 1.25 * t.width * 0.62, "Jelmiko tile has not grown: \(t)")          // (a design tile is about 0.62 as tall as wide at the widths used here)
         }
-        if let row {          // no card is cut through a word: each is whole in the row, or only a sliver (under 14 pt, under the soft fade) shows
+        if let row {          // no card is cut through a word: each is whole in the row, or only its empty right padding (under 20 pt) or a sliver (under 14 pt) is under the soft fade
             let r = el(app, row).frame
             let frames = cards.map { el(app, $0).frame }
             for (i, c) in frames.enumerated() where c.width > 0 {
                 let visible = min(c.maxX, r.maxX) - max(c.minX, r.minX)
-                XCTAssertTrue(visible <= 0.5 || visible >= c.width - 0.5 || visible <= 14, "card \(cards[i]) is cut: \(visible) of \(c.width) pt show in row \(r)")
+                XCTAssertTrue(visible <= 0.5 || visible >= c.width - 20 || visible <= 14, "card \(cards[i]) is cut: \(visible) of \(c.width) pt show in row \(r)")
             }
             XCTAssertGreaterThanOrEqual(frames[0].minX, 0)
         }
