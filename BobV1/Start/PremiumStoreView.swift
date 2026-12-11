@@ -331,6 +331,7 @@ struct PremiumStoreView: View {
                 VStack(spacing: 0) {
                     ScrollView(.vertical) { lowerBlocks(p, compact: true).padding(.trailing, max(inset.right, 0)) }
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollEdgeFadeVertical()          // (the tiles that run on past the buy bar fade out above it: they scroll, and the fade says so)
                     bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0))
                 }
                 .frame(maxWidth: .infinity)
@@ -354,7 +355,7 @@ struct PremiumStoreView: View {
             }
             VStack(spacing: 0) {
                 stageView.frame(height: hsMin)
-                ScrollView(.vertical) { lowerBlocks(p).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                ScrollView(.vertical) { lowerBlocks(p).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                 bar(p, bottomInset: max(inset.bottom, 16), trailingInset: 0)
             }
         })

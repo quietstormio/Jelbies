@@ -273,18 +273,7 @@ struct ShopScreen: View {
                     .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
                 }
                 else { Text(item.isWearable ? "Just for looks" : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
-                HStack(spacing: 6) {
-                    HStack(spacing: 4) {
-                        JellyCoinIcon(size: 17 * sc).opacity(afford ? 1 : 0.5)
-                        Text("\(item.price)").font(SK.font(15 * sc, .black)).foregroundStyle(afford ? SK.ink : SK.muted)
-                    }
-                    .padding(.horizontal, 10).frame(minHeight: 44 * sc)
-                    .background(Capsule().fill(Color.white.opacity(0.85)))
-                    Spacer(minLength: 0)
-                    if owned > 0 {
-                        Text(item.unique && !item.isWearable ? "Owned" : "owned x\(owned)").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.muted)
-                    }
-                }
+                ShopPriceRow(price: item.price, afford: afford, ownedNote: owned > 0 ? (item.unique && !item.isWearable ? "Owned" : "owned x\(owned)") : nil, sc: sc)
             }
             .padding(10)
             .frame(maxWidth: .infinity)
@@ -365,8 +354,8 @@ struct ItemSheet: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
                 .padding(.horizontal, 20)
-            } else if HUDLayout.isPad || typeSize.isAccessibilitySize {
-                // iPad (and the largest text sizes on a phone): the picture, name and effect scroll; the quantity / who-for / Buy are pinned in a footer outside the scroll so the Buy is always on screen
+            } else if HUDLayout.isPad || typeSize.isAccessibilitySize || HUDLayout.isShortPhone {
+                // iPad, the largest text sizes on a phone, and the short phones (the SE: the sheet is 560 high there and the footer used to be sliced): the picture, name and effect scroll; the quantity / who-for / Buy are pinned in a footer outside the scroll so the Buy is always on screen
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(spacing: 12) {
@@ -676,5 +665,32 @@ private struct ShopLineBand: View {
         .frame(height: solid + 24, alignment: .bottom)
         .ignoresSafeArea(edges: .bottom)          // (through the home-indicator area, to the screen's bottom edge)
         .transition(.opacity)
+    }
+}
+
+/// The price pill and the "owned" note of a shop card. The price keeps its own width on one line (a narrow card, a phone on its side, used to wrap "20" into "2" over "0"); the note gives way (it shrinks, never the price).
+struct ShopPriceRow: View {
+    let price: Int
+    let afford: Bool
+    let ownedNote: String?
+    let sc: CGFloat
+    /// Test hook: the price text's size as laid out.
+    var probe: ((CGSize) -> Void)? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                JellyCoinIcon(size: 17 * sc).opacity(afford ? 1 : 0.5)
+                Text("\(price)").font(SK.font(15 * sc, .black)).foregroundStyle(afford ? SK.ink : SK.muted).lineLimit(1).fixedSize()
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { probe?($0) }
+            }
+            .padding(.horizontal, 10).frame(minHeight: 44 * sc)
+            .background(Capsule().fill(Color.white.opacity(0.85)))
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            if let note = ownedNote {
+                Text(note).font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
     }
 }
