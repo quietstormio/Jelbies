@@ -1,6 +1,6 @@
 //
 //  MainMenuLayoutUITests.swift
-//  The title screen keeps ONE composition on every screen (the iPhone portrait design grown to fill the screen, centred): logo on top, Continue
+//  The title screen keeps ONE composition on every screen (the iPhone portrait design grown to fill the screen, centred; iPhone landscape is the left / right split: logo + buttons in one column on the left): logo on top, Continue
 //  then New Game stacked below, all centred, fully on screen, tap targets >= 44 pt. Run on iPhone or iPad; checks portrait and landscape.
 //  Set MENU_SHOTS to a directory to also write a PNG per orientation (landscape PNGs from XCUIScreen come out rotated).
 //
@@ -30,7 +30,12 @@ final class MainMenuLayoutUITests: XCTestCase {
                 // the logo's frame has transparent room above the mascot, which short-wide mode lets rise a little past the top edge
                 let slack: CGFloat = (n == "logo" && win.width / win.height > 1.6) ? win.height * 0.08 : 1
                 XCTAssertTrue(win.insetBy(dx: -1, dy: -slack).contains(f), "\(name) \(n) on screen: \(f) in \(win)")
-                XCTAssertLessThan(abs(f.midX - win.midX), 3, "\(name) \(n) centred: \(f)")
+                if name == "landscape" && win.width / win.height > 1.6 {          // iPhone landscape is the left / right split (288eb241): logo + buttons share one column on the left, the face peeks on the right
+                    XCTAssertLessThan(abs(f.midX - primary.frame.midX), 3, "landscape \(n) in the same column as the buttons: \(f)")
+                    XCTAssertLessThan(f.midX, win.midX, "landscape \(n) on the left half: \(f)")
+                } else {
+                    XCTAssertLessThan(abs(f.midX - win.midX), 3, "\(name) \(n) centred: \(f)")
+                }
             }
             // same order, stacked
             XCTAssertLessThan(logo.frame.minY, primary.frame.minY, "\(name): logo above the first button")
@@ -46,14 +51,15 @@ final class MainMenuLayoutUITests: XCTestCase {
             } else {
                 if win.width / win.height > 1.6 {          // a short, wide screen (iPhone landscape) spans most of the width
                     XCTAssertGreaterThanOrEqual(logoFrac, 0.34, "short landscape logo fraction \(logoFrac)")
-                    XCTAssertLessThanOrEqual(lastBottomShort, win.height * 0.92 - 17 * 3.6 - 4 + 1, "buttons stay above the face's brows and eyes")
+                    // (the face peeks in on the right in the split, so the stack no longer has to clear its brows and eyes; it keeps its bottom margin)
+                    XCTAssertLessThanOrEqual(lastBottomShort, win.height * 0.92, "buttons keep their bottom margin")
                     XCTAssertTrue((0.28...0.48).contains(btnFrac), "short landscape button fraction \(btnFrac)")
                 }
                 XCTAssertTrue((0.28...0.60).contains(logoFrac), "landscape logo is \(logoFrac) of the width")
                 XCTAssertTrue((0.22...0.62).contains(btnFrac), "landscape buttons are \(btnFrac) of the width")
             }
             let lastBottom = save ? app.buttons["menu-new"].frame.maxY : primary.frame.maxY
-            XCTAssertLessThanOrEqual(lastBottom, win.height * (win.width / win.height > 1.6 ? 0.80 : 0.80), "\(name): buttons leave room for the face")
+            XCTAssertLessThanOrEqual(lastBottom, win.height * (win.width / win.height > 1.6 ? 0.92 : 0.80), "\(name): buttons leave room for the face")
             if name == "landscape" || win.height > 900 { XCTAssertGreaterThan(lastBottom, win.height * 0.45, "\(name): the stack uses the height") }
             if let dir = shotDir {
                 try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
