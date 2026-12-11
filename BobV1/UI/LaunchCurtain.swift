@@ -107,7 +107,7 @@ struct LaunchCurtainArt: View {
     var body: some View {
         GeometryReader { geo in
             let u = min(geo.size.width, geo.size.height) / 440
-            let logoW = min(geo.size.width * 0.8, 360 * max(u, 0.8), HUDLayout.isPad ? 560 : .infinity)
+            let logoW = Self.logoWidth(geo.size)
             ZStack {
                 TitleBackdrop(still: reduceMotion || A11ySettings.shared.reduceMotion, size: geo.size, landscape: geo.size.width > geo.size.height, palette: theme.palette, extras: false)
                     .id(theme.palette.id).transition(.opacity)
@@ -120,6 +120,12 @@ struct LaunchCurtainArt: View {
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
         }
+    }
+
+    /// The logo's width: 80% of the width, 360 x the unit, and on iPad at most 560 x the card scale (about 700 on the mini, 840 on the 13-inch). The welcome-back cover uses it too.
+    static func logoWidth(_ size: CGSize) -> CGFloat {
+        let u = min(size.width, size.height) / 440
+        return min(size.width * 0.8, 360 * max(u, 0.8), HUDLayout.isPad ? 560 * HUDLayout.padCardScale(size: size) : .infinity)
     }
 
     private func logo(width: CGFloat) -> some View {
@@ -151,8 +157,8 @@ struct WelcomeCoverArt: View {
             ZStack {
                 TitleBackdrop(still: !running || reduceMotion || A11ySettings.shared.reduceMotion, size: geo.size, landscape: geo.size.width > geo.size.height, palette: theme.palette, extras: false)
                 VStack(spacing: 18 * u) {
-                    Image("JelbiesLogo").resizable().scaledToFit().themedLogo().frame(width: min(geo.size.width * 0.8, 360 * max(u, 0.8), HUDLayout.isPad ? 560 : .infinity))
-                        .shadow(color: theme.palette.shadow, radius: 0, x: 0, y: 7 * min(geo.size.width * 0.8, 360 * max(u, 0.8), HUDLayout.isPad ? 560 : .infinity) / 364)
+                    Image("JelbiesLogo").resizable().scaledToFit().themedLogo().frame(width: LaunchCurtainArt.logoWidth(geo.size))
+                        .shadow(color: theme.palette.shadow, radius: 0, x: 0, y: 7 * LaunchCurtainArt.logoWidth(geo.size) / 364)
                     ThemedSpinner(palette: theme.palette).padding(.vertical, 8 * u)
                     Text("Loading your Jelly Pet").font(CloudTheme.font(max(13, 14 * u), .medium)).foregroundStyle(theme.palette.continueText)
                         .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white))
