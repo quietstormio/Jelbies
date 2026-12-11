@@ -10,7 +10,6 @@ import simd
 
 @MainActor
 final class CardKeepOutTests: XCTestCase {
-    nonisolated(unsafe) static var keep: [AnyObject] = []          // (a GameCare must outlive the test: the suites keep theirs)
     let size = CGSize(width: 440, height: 956)
     var aspect: Float { Float(size.width / size.height) }
     override func setUp() {
@@ -82,10 +81,27 @@ final class CardKeepOutTests: XCTestCase {
 
     private func care() -> GameCare {
         let c = GameCare(voice: nil, jellyCount: 1, persistent: false, defaults: UserDefaults(suiteName: "CardKeepOut.1")!)
-        Self.keep.append(c)
         let cam = GameCamera.camera(aspect: aspect)
         CardKeepOutFeed.viewProj = cam.viewProj; CardKeepOutFeed.size = size; CardKeepOutFeed.valid = true
         return c
+    }
+
+    /// The release abort: a GameCare that owns the keep-out state must be releasable (the implicit isolated deinit of that state aborted on the iOS 26.2 runtime). Real releases, 50 times, with a card set and cleared.
+    func testAGameCareWithTheKeepOutStateTouchedReleasesFiftyTimes() {
+        let cam = GameCamera.camera(aspect: aspect)
+        CardKeepOutFeed.viewProj = cam.viewProj; CardKeepOutFeed.size = size; CardKeepOutFeed.valid = true
+        for i in 0..<50 {
+            autoreleasepool {
+                let c = GameCare(voice: nil, jellyCount: 1, persistent: false, defaults: UserDefaults(suiteName: "CardKeepOut.rel")!)
+                Tutorial.shared.cardFrame = CGRect(x: 50, y: 124, width: 340, height: 130)
+                _ = c.cardKeepOutField()
+                c.cardKO.insetNow = 0.1
+                Tutorial.shared.cardFrame = .zero
+                _ = c.cardKeepOutField()
+                _ = i
+            }
+        }
+        XCTAssertTrue(true, "fifty GameCare released without an abort")
     }
 
     func testOffWithoutACard() {

@@ -170,6 +170,8 @@ struct CardKeepOutField {
 
 /// Everything GameCare keeps for the card keep-out (one object, so GameCare.swift gets a single stored line).
 final class CardKeepOutState {
+    // Not isolated: Swift 6.2's implicit isolated deinit (swift_task_deinitOnExecutor) aborts on the iOS 26.2 runtime when GameCare releases this object (same as GameCare.swift's `nonisolated deinit {}`; see MelonModel).
+    nonisolated deinit {}
     var field: CardKeepOutField?
     var key: (vp: simd_float4x4, size: CGSize, card: CGRect, ring: CGFloat)?
     var builtAt: Double = 0
