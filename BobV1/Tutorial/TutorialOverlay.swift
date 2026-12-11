@@ -38,7 +38,7 @@ enum TutorialPlacement {
     }
 
     /// Where the card stands. `natural` is the card's MEASURED height at `width`; it is never taller than the room (the card scrolls inside then).
-    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil) -> Result {
+    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil, compactWide: Bool = false) -> Result {
         let landscape = size.width > size.height * 1.2
         let left = safe.left + (railClear ? Coach.railClear : Coach.inset), right = size.width - safe.right - Coach.inset
         let topLim = safe.top + (tight ? 8 : 58), botLim = size.height - max(safe.bottom, 8) - 12
@@ -49,7 +49,7 @@ enum TutorialPlacement {
 
         if stationary {          // owner 11-29: the card never follows the Jelmiko: one spot, centred just under the HUD row, no pointer
             let lo = landscape ? safe.left + Coach.railClear : left
-            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
+            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale, compact: compactWide), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
             let h = min(natural, fullRoom)
             let x = min(max((size.width - sw) / 2, lo), max(right - sw, lo))
             return Result(frame: CGRect(x: x, y: topLim + 4, width: sw, height: h), maxHeight: fullRoom, pointer: nil)
@@ -173,12 +173,12 @@ struct TutorialOverlay: View {
 
     private func nameOf() -> String { tutorial.name }
 
-    private func card(_ step: TutorialStep, width: CGFloat, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, columns: Int, measuring: Bool = false, scale: CGFloat? = nil) -> CoachCard {
+    private func card(_ step: TutorialStep, width: CGFloat, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, columns: Int, measuring: Bool = false, scale: CGFloat? = nil, compact: Bool = false) -> CoachCard {
         let n = nameOf()
         return CoachCard(title: step.head(n), text: step.line(n), rows: step.kind == .intro ? Tutorial.introRows : [], columns: columns,
                          button: step.button, buttonID: "tutorial-button", onButton: { AudioHub.shared.uiTap(); tutorial.buttonTapped() },
                          dots: tutorial.isHint ? nil : (step.chapter, tutorial.chapterCount), onSkip: step.id == "finale" ? nil : { tutorial.skip() },
-                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring, padScaled: true, scaleOverride: scale)
+                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring, padScaled: true, scaleOverride: scale, compact: compact)
     }
 
     /// iPad: the intro card never touches the spotlight circle. `natural` is measured at the full scale; the card steps down (never below 1) until its bottom is 12 pt above the circle's top,
@@ -192,10 +192,17 @@ struct TutorialOverlay: View {
         if !HUDLayout.isPad, step.kind == .intro, let spot, size.width <= size.height * 1.2 {          // iPhone upright (the smallest one): the card shrinks, to 0.75 at most, until it clears the circle; a phone that already clears keeps scale 1
             cs = min(1, max(0.75, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural, 1)))
         }
-        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs)
+        let landscapePhone = !HUDLayout.isPad && step.kind == .intro && size.width > size.height * 1.2
+        if landscapePhone, let spot {          // iPhone sideways: the compact card steps down (text stays >= 13 pt: 15 x 0.87) and rides up (top no higher than the safe top + 8) until it clears the circle
+            cs = min(1, max(0.87, (spot.hole.minY - 12 - (safe.top + 8)) / max(natural, 1)))
+        }
+        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs, compactWide: landscapePhone)
         if HUDLayout.isPad, step.kind == .intro, let spot, cs <= 1.0001 {          // (iPad only: the phone's top row is full)
             let lift = r.frame.maxY - (spot.hole.minY - 12)
             if lift > 0 { r.frame.origin.y = max(8, r.frame.minY - lift) }
+        }
+        if landscapePhone, let spot {
+            r.frame.origin.y = max(safe.top + 8, min(r.frame.minY, spot.hole.minY - 12 - r.frame.height))
         }
         return (r, cs)
     }
@@ -206,20 +213,21 @@ struct TutorialOverlay: View {
         let spot = targets.spot(for: step, size: size)
         let wide = step.kind == .intro && landscape
         let cols = step.kind != .intro ? 1 : (dynamicTypeSize.isAccessibilitySize ? 1 : (wide ? 3 : 2))
-        let baseW = landscape ? min(wide ? Coach.cardWideWidth(size) : Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.cardWideWidth(size), size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.cardWidth(size)
+        let baseW = landscape ? min(wide ? Coach.cardWideWidth(size, compact: !HUDLayout.isPad && step.kind == .intro) : Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.cardWideWidth(size), size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.cardWidth(size)
+        let compactIntro = !HUDLayout.isPad && step.kind == .intro && landscape
         let (r, cs) = introPlacement(step, size: size, safe: safe, spot: spot, wide: wide)
         ZStack(alignment: .topLeading) {
             if step.kind == .arrival {
                 Color.clear.overlay(alignment: .bottom) { CoachSkipChip { tutorial.skip() }.padding(.bottom, max(safe.bottom, 10) + 14) }
             } else {
                 if (step.kind == .spot || step.kind == .intro), let spot { CoachSpotlight(spot: spot, pulse: motion) }
-                card(step, width: r.frame.width, maxHeight: r.maxHeight, pointer: r.pointer, columns: cols, scale: cs)
+                card(step, width: r.frame.width, maxHeight: r.maxHeight, pointer: r.pointer, columns: cols, scale: cs, compact: compactIntro)
                     .id(tutorial.serial)
                     .transition(.opacity)
                     .padding(.leading, r.frame.minX).padding(.top, r.frame.minY)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 // the card at its natural height, unseen: its height is what the placement above uses
-                card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true)
+                card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true, compact: compactIntro)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in if abs(h - natural) > 0.5 { natural = h } }

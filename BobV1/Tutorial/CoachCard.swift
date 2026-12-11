@@ -43,15 +43,17 @@ struct CoachCard: View {
     var padScaled = false
     /// iPad: draw at this scale instead of `Coach.padScale` (the tutorial intro card steps down so it clears the spotlight circle).
     var scaleOverride: CGFloat? = nil
+    /// iPhone sideways intro card: title and subtitle on one line when they fit, tighter gaps (Space.rowTight 8) and padding, so the card can clear the spotlight circle.
+    var compact = false
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil) {
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, compact: Bool = false) {
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
-        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride
+        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.compact = compact
     }
 
     private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil }
@@ -76,7 +78,7 @@ struct CoachCard: View {
 
     private func card(width: CGFloat?, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, scale: CGFloat) -> some View {
         let verticalRoom = maxHeight.map { $0 - 2 * Coach.inset }
-        return VStack(alignment: .leading, spacing: Coach.spacing) {
+        return VStack(alignment: .leading, spacing: gap) {
             if let verticalRoom {
                 ViewThatFits(in: .vertical) {
                     top
@@ -86,9 +88,9 @@ struct CoachCard: View {
             } else {
                 top
             }
-            if hasFooter { footer(scaled: scale > 1) }
+            if hasFooter { footer(scaled: scale != 1) }
         }
-        .padding(Coach.inset)
+        .padding(.horizontal, Coach.inset).padding(.vertical, compact ? 8 : Coach.inset)
         .frame(width: width, alignment: .leading)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Coach.cardRadius, style: .continuous).fill(Coach.fill).shadow(color: Coach.shadow, radius: 10, y: 4))
@@ -107,13 +109,22 @@ struct CoachCard: View {
     /// A safe guess for the pinned footer's height, used only to size the scroll area.
     private var footerEstimate: CGFloat { hasFooter ? Coach.minTap + Coach.spacing : 0 }
 
+    private var gap: CGFloat { compact ? 6 : Coach.spacing }
+    private var textView: some View {
+        Text(text ?? "").font(Coach.body()).foregroundStyle(Coach.muted)
+            .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(measuring ? "" : "coach-text")
+    }
     private var top: some View {
-        VStack(alignment: .leading, spacing: Coach.spacing) {
-            if title != nil || symbol != nil { header }
-            if let text {
-                Text(text).font(Coach.body()).foregroundStyle(Coach.muted)
-                    .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(measuring ? "" : "coach-text")
+        VStack(alignment: .leading, spacing: gap) {
+            if compact, text != nil, title != nil || symbol != nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { header; textView }
+                    VStack(alignment: .leading, spacing: gap) { header; textView }
+                }
+            } else {
+                if title != nil || symbol != nil { header }
+                if text != nil { textView }
             }
             if !rows.isEmpty { rowsView }
         }
@@ -143,13 +154,13 @@ struct CoachCard: View {
         let per = Int((Double(rows.count) / Double(cols)).rounded(.up))
         return HStack(alignment: .top, spacing: 18) {
             ForEach(0..<cols, id: \.self) { c in
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: compact ? 8 : 10) {
                     ForEach(Array(rows.enumerated()).filter { $0.offset / per == c }.map(\.element)) { r in
                         HStack(spacing: 12) {
-                            if r.symbol == "coin" { JellyCoinIcon(size: Coach.disc).accessibilityHidden(true) }
+                            if r.symbol == "coin" { JellyCoinIcon(size: compact ? 32 : Coach.disc).accessibilityHidden(true) }
                             else {
                                 Image(systemName: r.symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
-                                    .frame(width: Coach.disc, height: Coach.disc).background(Circle().fill(Color(hex: r.color))).accessibilityHidden(true)
+                                    .frame(width: compact ? 32 : Coach.disc, height: compact ? 32 : Coach.disc).background(Circle().fill(Color(hex: r.color))).accessibilityHidden(true)
                             }
                             Text(r.text).font(Coach.body()).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)
                         }
