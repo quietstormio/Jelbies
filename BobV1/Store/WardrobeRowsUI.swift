@@ -10,50 +10,51 @@ import SwiftUI
 struct WardrobeFilterBar: View {
     /// iPad Dress up: the chips wrap onto more lines and are all whole, instead of one sideways-scrolling row (false = every other place).
     var wrap = false
+    /// iPad sideways column: ONE row. The chips step down from the iPad size to the phone size until all fit; if even that does not fit, the phone's own scrolling row with its edge fade.
+    var oneRow = false
     @Binding var filter: WardrobeFilter
     var available: [WardrobeFilter]
     var idPrefix: String
+    private func chip(_ f: WardrobeFilter, text: CGFloat, icon: CGFloat) -> some View {
+        let on = filter == f
+        return Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { filter = f } } label: {
+            HStack(spacing: 5) {
+                Image(systemName: f.symbol).font(.system(size: icon, weight: .heavy))
+                Text(f.title).font(SK.font(text, .heavy))
+            }
+            .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: Space.tapMin)
+            .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)\(f.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func row(text: CGFloat, icon: CGFloat) -> some View {
+        HStack(spacing: Space.chipGap) { ForEach(available, id: \.rawValue) { chip($0, text: text, icon: icon) } }.padding(.horizontal, 2)
+    }
     var body: some View {
-        if wrap {
+        if oneRow {
+            ViewThatFits(in: .horizontal) {
+                row(text: 15, icon: 14)
+                row(text: 14, icon: 13)
+                row(text: 13, icon: 12)
+                scrolling
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: Space.tapMin)
+            .accessibilityIdentifier("\(idPrefix)chips")
+        } else if wrap {
             FlowLayout(spacing: Space.chipGap) {
-                ForEach(available, id: \.rawValue) { f in
-                    let on = filter == f
-                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { filter = f } } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: f.symbol).font(.system(size: wrap ? 14 : 12, weight: .heavy))
-                            Text(f.title).font(SK.font(wrap ? 15 : 13, .heavy))
-                        }
-                        .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: Space.tapMin)
-                        .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)\(f.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
-                }
+                ForEach(available, id: \.rawValue) { chip($0, text: 15, icon: 14) }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2)
             .accessibilityIdentifier("\(idPrefix)chips")
         } else {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.chipGap) {
-                ForEach(available, id: \.rawValue) { f in
-                    let on = filter == f
-                    Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.12)) { filter = f } } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: f.symbol).font(.system(size: wrap ? 14 : 12, weight: .heavy))
-                            Text(f.title).font(SK.font(wrap ? 15 : 13, .heavy))
-                        }
-                        .foregroundStyle(SK.ink).padding(.horizontal, 12).frame(minHeight: Space.tapMin)
-                        .background(Capsule().fill(on ? SK.honey : Color.white.opacity(0.8)))
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("\(idPrefix)\(f.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, 2)
+            scrolling.accessibilityIdentifier("\(idPrefix)chips")
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollEdgeFade()
-        .frame(minHeight: Space.tapMin)
-        .accessibilityIdentifier("\(idPrefix)chips")
-        }
+    }
+    private var scrolling: some View {
+        ScrollView(.horizontal, showsIndicators: false) { row(text: 13, icon: 12) }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeFade()
+            .frame(minHeight: Space.tapMin)
     }
 }
 

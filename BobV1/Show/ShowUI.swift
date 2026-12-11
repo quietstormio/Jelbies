@@ -951,12 +951,25 @@ struct DressUpScreen: View {
     static func sideColumns(width: CGFloat) -> Int { max(2, min(3, Int(((width - 16 + Space.row) / (130 + Space.row)).rounded(.down)))) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
-    private var ownedCount: Int { StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.count }
-    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe; a nearly empty one (one row of cards or fewer) would leave a blank lower half, so the stage grows (up to 0.60) until the one row of cards still shows whole under it.
-    static func padStageShare(owned: Int, columns: Int, size: CGSize) -> CGFloat {
-        guard owned <= columns else { return 0.43 }
-        let card = (size.width - 32 - 36 - Space.row * CGFloat(columns - 1)) / CGFloat(columns) * 1.47          // one whole row of cards (picture, name, tag, slot)
-        return min(0.60, max(0.43, 1 - (330 + card + 24) / size.height))          // 330 = header, hint, chips, "Saved looks" and the heading; 24 = the bottom margin
+    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe. A nearly empty one would leave a blank lower half, so the stage may grow (up to 0.60), but only as far as ALL the
+    /// wardrobe content (the saved-looks row, every section and every card row, measured with the same card size the grid uses) still shows whole under it without scrolling; otherwise it stays 0.43.
+    private func padStageShare(size: CGSize) -> CGFloat {
+        let cols = Self.padColumns(width: size.width - 32)
+        let cardW = (size.width - 32 - 16 - Space.row * CGFloat(cols - 1)) / CGFloat(cols)
+        let cardH = cardW * 1.47          // picture, two reserved name lines, tag, slot
+        let layout = WardrobeLayout.sections(owned: WardrobeStrip.ordered(care: care, theme: theme, slots: nil), filter: .all, theme: theme, history: care.store.wardrobeHistory(), now: Date().timeIntervalSince1970)
+        var content: CGFloat = 6 + 44 + Space.groupTight + 30 + (care.store.looks.isEmpty ? 0 : 130)          // top pad, "Saved looks" row, its gap, bottom pad, the look tiles
+        for sec in layout.rows {
+            let rows = CGFloat((sec.looks.count + cols - 1) / cols)
+            content += 24 + Space.rowTight + rows * cardH + (rows - 1) * Space.row + 8 + Space.groupTight          // heading, gap, card rows, grid padding, gap to the next section
+        }
+        if layout.more != nil { content += Space.tapMin + Space.groupTight }
+        let chrome: CGFloat = 228          // title bar, hint lines, chips and the gaps between them (measured on the iPad mini and 13-inch)
+        return min(0.60, max(0.43, (size.height - chrome - content - 8) / size.height))
+    }
+    /// iPad sideways: with at most 4 cards in all the column uses 2 wider columns (larger cards), else 3 / as many as fit.
+    private func sideColumnCount(width: CGFloat) -> Int {
+        WardrobeStrip.ordered(care: care, theme: theme, slots: nil).count <= 4 ? 2 : Self.sideColumns(width: width)
     }
     private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
@@ -966,8 +979,8 @@ struct DressUpScreen: View {
         }
         .frame(maxWidth: .infinity)
     }
-    private func chips(wrap: Bool = false) -> some View {
-        WardrobeFilterBar(wrap: wrap, filter: $filter, available: WardrobeFilter.available(owned: StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear)), idPrefix: "wardrobe-slot-")
+    private func chips(wrap: Bool = false, oneRow: Bool = false) -> some View {
+        WardrobeFilterBar(wrap: wrap, oneRow: oneRow, filter: $filter, available: WardrobeFilter.available(owned: StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.compactMap(\.wear)), idPrefix: "wardrobe-slot-")
     }
     private var grid: some View {
         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -981,7 +994,7 @@ struct DressUpScreen: View {
                     // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
                     VStack(spacing: Space.groupTight) {
                         header
-                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * Self.padStageShare(owned: ownedCount, columns: Self.padColumns(width: g.size.width - 32), size: g.size)).rounded(), scale: HUDLayout.padCardScale(size: g.size))
+                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * padStageShare(size: g.size)).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
                         chips(wrap: true)
                         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
@@ -998,8 +1011,8 @@ struct DressUpScreen: View {
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: pad ? Space.groupTight : 8) {
-                            chips(wrap: pad)
-                            if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.sideColumns(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
+                            chips(wrap: pad, oneRow: pad)
+                            if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: sideColumnCount(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
                         }
                         .frame(width: colW)
                     }
