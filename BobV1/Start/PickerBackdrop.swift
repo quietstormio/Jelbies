@@ -103,6 +103,10 @@ struct PickerPedestal: View {
     /// The pick page stands three Jelbies on one wide pedestal (`width` 392): the top ellipse grows in height with the width, the rim stays as thick.
     var width: CGFloat = PickerPedestal.width
     var topH: CGFloat { Self.topH * width / Self.width }
+    /// Where the single pedestal stands inside the stage block (design units, block top = 0): its top edge, its lowest drawn edge (the rim's bottom) and its centre x. The adoption line reads these to stay clear of it.
+    static var stageTop: CGFloat { 482 - 130 - topH / 2 }
+    static var stageBottom: CGFloat { stageTop + topH + thick }
+    static let stageCentreX: CGFloat = 66 + width / 2
 
     var body: some View {
         let w = width, th = topH, k = Self.thick

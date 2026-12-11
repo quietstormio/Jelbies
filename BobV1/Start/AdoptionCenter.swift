@@ -256,7 +256,7 @@ struct AdoptionCenter: View {
                 .accessibilityHidden(coverUp)
                 if mode == .more, step == .species, !coverUp, !celebrating { TipAnchor("spring", delay: 0.5) }          // the first-time tip (the Jelly Spring, never the new game's first pick)
                 if coverUp { springCover(geo.size, landscape: landscape, insets: geo.safeAreaInsets).transition(.opacity).zIndex(5) }
-                if celebrating { celebration(geo.size, landscape: landscape) }
+                if celebrating { celebration(geo.size, landscape: landscape, bottomInset: max(geo.safeAreaInsets.bottom, Self.windowBottomInset)) }
             }
             .contentShape(Rectangle())
             .gesture(swipe)
@@ -414,7 +414,7 @@ struct AdoptionCenter: View {
         let padDy: CGFloat = HUDLayout.isPad && !compact ? max(0, size.height - 956 * u) / 2 / u : 0
         return ZStack(alignment: .topLeading) {
             Group {
-            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).scaleEffect(HUDLayout.isPad && pickTight ? 1.2 : HUDLayout.isPad && padNaming ? 1.15 : 1, anchor: UnitPoint(x: 0.5, y: (pickTight ? Self.pickStageBottom : 430) / 470)).offset(y: compact ? 100 : pickTight ? pickStageY : padNaming ? 170 : 130).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
+            stageBlock(u, fit: compact ? 1 : headFit).scaleEffect(stageS, anchor: .top).scaleEffect(HUDLayout.isPad && pickTight ? 1.2 : HUDLayout.isPad && padNaming ? 1.15 : 1, anchor: UnitPoint(x: 0.5, y: (pickTight ? Self.pickStageBottom : 430) / 470)).offset(y: (compact ? 100 : pickTight ? pickStageY : padNaming ? 170 : 130) - (compact ? 0 : celebrationLift(size, landscape: false) / u)).animation(.easeOut(duration: 0.25), value: celebrating).opacity(showStage ? 1 : 0).allowsHitTesting(showStage)
             headerBlock.frame(width: 440).offset(y: 70).opacity(compact ? 0 : 1).allowsHitTesting(!compact)
             sheetCard(u, height: cardH).frame(width: 408, height: cardH).offset(x: 16, y: cardY)
             cta.frame(width: 400, height: 68).offset(x: 20, y: ctaY)
@@ -465,22 +465,59 @@ struct AdoptionCenter: View {
     /// iPad sideways: see `PadLand`. The title block starts on the same line on every step; the stage fills the left pane.
     /// The adoption moment's line and sparkles. A phone on its side: one line in the left (Jelmiko) column just under the pedestal. An iPad on its side (the two-pane layout): the same, in that layout's own
     /// stage pane (the stage block's place and scale come from `padLand`), at the iPad card scale, so it never reaches the naming card. Everything else: the middle of the window.
-    private func celebration(_ size: CGSize, landscape: Bool) -> some View {
-        let toCamp = mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count)
-        if landscape, HUDLayout.isPad, !bigText, Self.padMargin(size) > 0, !(naming && kbUp) {
-            let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
-            let spot = Self.padCelebrationSpot(size, landH: Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn), pick: step == .pick, naming: naming)
-            return Celebration(name: name, toCamp: toCamp, stageWidth: 2 * spot.x, captionY: spot.y, captionX: spot.x, captionW: spot.width).transition(.opacity)
+    private func celebration(_ size: CGSize, landscape: Bool, bottomInset: CGFloat) -> some View {
+        let toCamp = celebrationToCamp
+        guard let spot = celebrationSpotNow(size, landscape: landscape), let f = celebrationFitNow(size, landscape: landscape) else {
+            return Celebration(name: name, toCamp: toCamp).transition(.opacity)          // (large text and small iPad windows: the middle of the window, as it was)
         }
-        let phoneSide = landscape && !HUDLayout.isPad
-        return Celebration(name: name, toCamp: toCamp, stageWidth: phoneSide ? size.width / 2 : nil, captionY: phoneSide ? Celebration.captionCentreY(size: size) : nil).transition(.opacity)
+        return Celebration(name: name, toCamp: toCamp, stageWidth: spot.stageWidth, captionY: f.centreY, captionX: spot.cx, captionW: spot.width).transition(.opacity)
     }
 
-    /// iPad sideways: where the adoption line stands: the stage pane's centre x, the y just under the pedestal (the phone's 450 / 470 of the stage block) and the width of the pane (never reaching the card column).
-    static func padCelebrationSpot(_ size: CGSize, landH: CGFloat, pick: Bool, naming: Bool) -> (x: CGFloat, y: CGFloat, width: CGFloat) {
-        let L = padLand(size, landH: landH, pick: pick, naming: naming)
-        let cx = L.stageX + 220 * L.us
-        return (cx, L.stageY + 450 * L.us, 2 * min(cx - L.m, L.colX - 8 - cx) - 16)          // (the line is centred on the pedestal, so its width is the room on the nearer side, doubled; the right side ends 8 pt before the card column)
+    private var celebrationToCamp: Bool { mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count) }
+    private func celebrationSpotNow(_ size: CGSize, landscape: Bool) -> CelebrationSpot? {
+        guard !bigText else { return nil }
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        return Self.celebrationSpot(size, landscape: landscape, landH: Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn), naming: naming, bottomInset: Self.windowBottomInset)
+    }
+    private func celebrationFitNow(_ size: CGSize, landscape: Bool) -> CelebrationFit? {
+        guard let spot = celebrationSpotNow(size, landscape: landscape) else { return nil }
+        return Self.celebrationFit(spot, text: SpringStates.celebrationText(name: name, toCamp: celebrationToCamp), scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize))
+    }
+    /// How far the stage moves up while the adoption line shows (0 when the line already has its room, and for large text / small iPad windows).
+    private func celebrationLift(_ size: CGSize, landscape: Bool) -> CGFloat {
+        celebrating ? celebrationFitNow(size, landscape: landscape)?.lift ?? 0 : 0
+    }
+
+    /// Where the adoption line has to fit: the pedestal's centre x, the room it may take sideways (centred on the pedestal, 16 pt from the window's sides and from the neighbouring column), the pedestal's lowest drawn edge, and the edge under the line
+    /// (upright: the name card's top; sideways: the bottom safe edge, 16 pt clear of it). Window points, the stage not lifted. nil = no placed line (the caller keeps the middle of the window).
+    struct CelebrationSpot: Equatable { var cx: CGFloat; var width: CGFloat; var stageWidth: CGFloat?; var pedestalBottom: CGFloat; var obstacleEdge: CGFloat; var gapBelow: CGFloat }
+    struct CelebrationFit: Equatable { var fit: Celebration.Fit; var lift: CGFloat; var centreY: CGFloat }
+    static let celebrationGapAbove: CGFloat = 8
+    static func celebrationSpot(_ size: CGSize, landscape: Bool, landH: CGFloat, naming: Bool, bottomInset: CGFloat) -> CelebrationSpot? {
+        let ped = PickerPedestal.stageBottom, cx0 = PickerPedestal.stageCentreX
+        if landscape {
+            if HUDLayout.isPad {
+                guard padMargin(size) > 0 else { return nil }
+                let L = padLand(size, landH: landH, pick: false, naming: naming)
+                let cx = L.stageX + cx0 * L.us
+                return CelebrationSpot(cx: cx, width: 2 * min(cx - 16, L.colX - 16 - cx), stageWidth: 2 * cx, pedestalBottom: L.stageY + ped * L.us, obstacleEdge: size.height - max(bottomInset, 0), gapBelow: 16)
+            }
+            let half = size.width / 2, us = min(half / 440, (size.height - 8) / 470)
+            return CelebrationSpot(cx: half / 2, width: half - 32, stageWidth: half, pedestalBottom: (size.height - 470 * us) / 2 + ped * us, obstacleEdge: size.height - max(bottomInset, 0), gapBelow: 16)
+        }
+        let m = padMargin(size)
+        let u = min((size.width - 2 * m) / 440, size.height / 956, padCap(size))
+        let padNaming = HUDLayout.isPad && naming
+        let padDy: CGFloat = HUDLayout.isPad ? max(0, size.height - 956 * u) / 2 / u : 0
+        let stageY: CGFloat = padNaming ? 170 : 130, cardY: CGFloat = padNaming ? 849 - padNameCardH : 849 - nameCardH
+        return CelebrationSpot(cx: size.width / 2, width: size.width - 32, stageWidth: nil, pedestalBottom: (padDy + stageY + ped) * u, obstacleEdge: (padDy + cardY) * u, gapBelow: 8)
+    }
+    /// The type, the lift and the centre line: 8 pt clear under the pedestal, 8 / 16 pt clear above the next thing, the stage lifted by whatever is missing.
+    static func celebrationFit(_ spot: CelebrationSpot, text: String, scale: CGFloat) -> CelebrationFit {
+        let f = Celebration.fit(text: text, width: spot.width, scale: scale)
+        let lift = max(0, f.height + celebrationGapAbove + spot.gapBelow - (spot.obstacleEdge - spot.pedestalBottom))
+        let top = spot.pedestalBottom - lift + celebrationGapAbove, bottom = spot.obstacleEdge - spot.gapBelow
+        return CelebrationFit(fit: f, lift: lift, centreY: (top + bottom) / 2)
     }
 
     private func padLandscapeLayout(_ size: CGSize) -> some View {
@@ -495,7 +532,7 @@ struct AdoptionCenter: View {
         return ZStack(alignment: .topLeading) {
             stageBlock(L.us, tight: !pick).frame(width: 440, height: 470, alignment: .topLeading)
                 .scaleEffect(L.us, anchor: .topLeading).frame(width: 440 * L.us, height: 470 * L.us, alignment: .topLeading)
-                .offset(x: L.stageX, y: L.stageY)
+                .offset(x: L.stageX, y: L.stageY - celebrationLift(size, landscape: true)).animation(.easeOut(duration: 0.25), value: celebrating)
             topBar(pill: false, u: 1).frame(width: 440, height: 130, alignment: .topLeading).offset(x: 6)
             VStack(spacing: 6) {
                 headerBlock.frame(width: 440, height: headH, alignment: .top)
@@ -508,6 +545,11 @@ struct AdoptionCenter: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
+    }
+
+    /// The key window's bottom safe inset (the home indicator; the screen's own proxy reads 0 here because the page ignores the safe area).
+    private static var windowBottomInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets.bottom ?? 0
     }
 
     /// Clear space kept above and below the sideways iPhone's right column: the larger of the window's own top / bottom safe inset and 6 pt.
@@ -529,9 +571,11 @@ struct AdoptionCenter: View {
         let uc = min((mh - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
         return HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                stageBlock(us).frame(width: 440, height: 470, alignment: .topLeading)
+                stageBlock(us, bottomRowHidden: celebrating && !HUDLayout.isPad).frame(width: 440, height: 470, alignment: .topLeading)
                     .scaleEffect(us, anchor: .topLeading).frame(width: 440 * us, height: 470 * us, alignment: .topLeading)
                     .frame(width: half, height: size.height, alignment: .center)
+                    .offset(y: -celebrationLift(size, landscape: true))          // (the line needs its own clear row under the pedestal)
+                    .animation(.easeOut(duration: 0.25), value: celebrating)
                 topBar(pill: false, u: min(1, us)).frame(width: 440, height: 130, alignment: .topLeading).scaleEffect(min(1, us), anchor: .topLeading)
                     .frame(width: half, height: 60, alignment: .topLeading).padding(.leading, 6).frame(width: half, height: size.height, alignment: .topLeading)
                 // iPhone landscape: the coin pill sits in the stage column's top-right corner, so it can never meet the centred title column
@@ -1032,7 +1076,7 @@ struct AdoptionCenter: View {
     }
     /// The header block's top on the portrait canvas.
     private static let headerTop: CGFloat = 70
-    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false) -> some View {
+    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false, bottomRowHidden: Bool = false) -> some View {
         let row = step == .pick
         let proj = rowProjection
         let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
@@ -1040,7 +1084,7 @@ struct AdoptionCenter: View {
             if row {
                 rowBackdrop(proj)
             } else {
-                PickerPedestal(look: look).pickerKeepClear().offset(x: 66, y: 482 - 130 - PickerPedestal.topH / 2).offset(x: slideX * 0.15).opacity(slideO)
+                PickerPedestal(look: look).pickerKeepClear().offset(x: PickerPedestal.stageCentreX - PickerPedestal.width / 2, y: PickerPedestal.stageTop).offset(x: slideX * 0.15).opacity(slideO)
             }
             Group {
                 if showPlaceholder {
@@ -1080,8 +1124,10 @@ struct AdoptionCenter: View {
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
                 roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: tight ? 22 : 14, y: 399 - 130 - 22)
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
-                dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
-                bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                if !bottomRowHidden {          // a phone on its side while the adoption line shows: that row is the line's place
+                    dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
+                    bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                }
             } else if row {
                 rowBands(proj, u: u, chips: chips)
             }
@@ -1659,6 +1705,7 @@ struct AdoptionCenter: View {
         resetStage()
         camera.setNaming()
         name = ""
+        if DevArgs.enabled, let n = UserDefaults.standard.string(forKey: "AdoptName"), !n.isEmpty { name = String(n.prefix(JellyRoster.nameLimit)) }          // (capture aid: `-AdoptName X` starts the name field with X)
         withAnimation(.easeOut(duration: 0.2)) { step = .naming }
         nameFocused = true
     }
@@ -1882,41 +1929,79 @@ struct AdoptionCenter: View {
 struct Celebration: View {
     let name: String
     var toCamp = false
-    /// A phone on its side: the width of the left (Jelmiko) column and the y of the caption's centre, just under the pedestal. The sparkles stay over the Jelmiko and the caption is ONE line there (never over his face or the card's words in the right column). nil = the whole screen, caption in the middle.
+    /// Placed mode (every layout the Spring draws normally): `captionY` is the line's centre y, `captionX` its centre x (nil: the middle of `stageWidth`), `captionW` the most width it may take. The sparkles stay over the
+    /// Jelmiko's column (`stageWidth`; nil = the whole window). Nothing placed (large text, small windows): the line sits in the middle of the window.
     var stageWidth: CGFloat? = nil
     var captionY: CGFloat? = nil
-    /// iPad sideways: the column's centre x and the line's width (a phone: nil = the middle of `stageWidth`, `stageWidth - 24`).
     var captionX: CGFloat? = nil
     var captionW: CGFloat? = nil
+    /// The iPad card scale applied to the line's type (1 on a phone).
+    var fontScale: CGFloat = HUDLayout.padCardScale(size: HUDLayout.padWindowSize)
     /// Test hook: the line's frame in the window.
     var probe: ((CGRect) -> Void)? = nil
     @State private var go = false
-    /// Where the caption's centre stands for a phone on its side: the stage block (440 x 470, scaled to fit its half) is centred in the window; the pedestal ends at about 0.86 of its height.
-    static func captionCentreY(size: CGSize) -> CGFloat {
-        let us = min(size.width / 2 / 440, (size.height - 8) / 470)
-        return (size.height - 470 * us) / 2 + 450 * us
+
+    /// How the line is set for a given width: one line at 28 pt (x the iPad scale), shrinking to 0.75 of that, then two balanced lines (down to 20 pt x scale). `height` is what the line takes, shadow included.
+    struct Fit: Equatable { var size: CGFloat; var text: String; var lines: Int; var height: CGFloat }
+    private static func font(_ size: CGFloat) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: .black)
+        return base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
     }
+    private static func width(_ s: String, _ size: CGFloat) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font(size)]).width) }
+    static func fit(text: String, width avail: CGFloat, scale: CGFloat = 1) -> Fit {
+        func eff(_ base: CGFloat) -> CGFloat { JFont.scaledSize(base * scale) }
+        func height(_ size: CGFloat, _ lines: Int) -> CGFloat { ceil(font(size).lineHeight) * CGFloat(lines) + 4 }
+        for base in stride(from: 28.0, through: 21.0, by: -1.0) {
+            let size = eff(base)
+            if width(text, size) <= avail { return Fit(size: size, text: text, lines: 1, height: height(size, 1)) }
+        }
+        let words = text.split(separator: " ").map(String.init)
+        var best: (String, String)? = nil, bestW = CGFloat.greatestFiniteMagnitude
+        if words.count > 1 {
+            for k in 1..<words.count where Int(words[k]) == nil {          // (never a number alone at the start of the second line: "Misty 2" stays together)
+                let l = words[..<k].joined(separator: " "), r = words[k...].joined(separator: " ")
+                let w = max(width(l, 24), width(r, 24))
+                if w < bestW { bestW = w; best = (l, r) }
+            }
+        }
+        let two = best.map { $0.0 + "\n" + $0.1 } ?? text
+        for base in [24.0, 22.0, 20.0] {
+            let size = eff(base)
+            if two.split(separator: "\n").allSatisfy({ width(String($0), size) <= avail }) { return Fit(size: size, text: two, lines: 2, height: height(size, 2)) }
+        }
+        let size = eff(20)
+        return Fit(size: size, text: two, lines: 2, height: height(size, 2))
+    }
+
     private var text: String { SpringStates.celebrationText(name: name, toCamp: toCamp) }
     var body: some View {
         ZStack {
             Color.white.opacity(go ? 0 : 0.5).ignoresSafeArea()
-            if let w = stageWidth, let y = captionY {
-                burst.frame(width: w).frame(maxWidth: .infinity, alignment: .leading)
-                caption(oneLine: true).frame(width: captionW ?? w - 24).position(x: captionX ?? w / 2, y: y)
+            if let y = captionY, let w = captionW {
+                if let sw = stageWidth { burst.frame(width: sw).frame(maxWidth: .infinity, alignment: .leading) } else { burst }
+                placedCaption(width: w).position(x: captionX ?? (stageWidth ?? 0) / 2, y: y)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                ZStack { burst; caption(oneLine: false) }
+                ZStack { burst; caption }
             }
         }
         .allowsHitTesting(true)
         .onAppear { go = true }
         .accessibilityElement(children: .combine)
     }
-    private func caption(oneLine: Bool) -> some View {
+    private func placedCaption(width: CGFloat) -> some View {
+        let f = Self.fit(text: text, width: width, scale: fontScale)
+        return Text(f.text).font(.system(size: f.size, weight: .black, design: .rounded)).foregroundStyle(SK.cream)
+            .lineLimit(f.lines).multilineTextAlignment(.center).fixedSize()
+            .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2)
+            .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.9), value: go)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { probe?($0) }
+    }
+    /// The middle-of-the-window line (large text, small windows): as it always was.
+    private var caption: some View {
         PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {          // iPad: the phone-sized line drawn at the card scale (1 on a phone)
         Text(text).font(SK.font(28, .black)).foregroundStyle(SK.cream)
-            .lineLimit(oneLine ? 1 : nil).minimumScaleFactor(oneLine ? 15.0 / 28.0 : 1)          // (sideways: one line, shrinking to a 15 pt floor)
-            .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, oneLine ? 0 : 24)
+            .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, 24)
         }
             .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.6), value: go)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { probe?($0) }
