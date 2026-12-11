@@ -318,6 +318,8 @@ struct WardrobeStrip: View {
     var onChange: () -> Void = {}
     /// The empty wardrobe's way on: opens the Shop on its Wear tab (nil = the line alone).
     var openShop: (() -> Void)? = nil
+    /// iPad Dress up: the clothes as a wrapping grid of this many columns across the full width (nil = the sideways rows).
+    var wrapColumns: Int? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scrolling = false
     @State private var moreOpen = false
@@ -337,17 +339,18 @@ struct WardrobeStrip: View {
         let list = Self.ordered(care: care, theme: theme, slots: slots)
         Group {
             if list.isEmpty {
-                VStack(spacing: 8) {
-                    Text("Nothing to wear yet. The Shop has hats, bows and shoes.").font(SK.font(13, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center)
+                let big = wrapColumns != nil          // iPad upright: the empty wardrobe's line and button are big and sit at the top of the free area, not tiny in the middle
+                VStack(spacing: big ? 18 : 8) {
+                    Text("Nothing to wear yet. The Shop has hats, bows and shoes.").font(SK.font(big ? 24 : 13, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center)
                     if let openShop {
                         Button { AudioHub.shared.uiTap(); openShop() } label: {
-                            Text("Go to the Shop").font(SK.font(15, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 44).background(Capsule().fill(ShowUI.gold))
+                            Text("Go to the Shop").font(SK.font(big ? 22 : 15, .black)).foregroundStyle(SK.ink).padding(.horizontal, big ? 36 : 20).frame(minHeight: big ? 64 : 44).background(Capsule().fill(ShowUI.gold))
                         }
                         .buttonStyle(.plain).accessibilityIdentifier("wardrobe-open-shop")
                         .accessibilityHint("Opens the Shop on its Wear tab. Back brings you here.")
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 60)
+                .frame(maxWidth: .infinity, minHeight: 60, maxHeight: big ? .infinity : nil, alignment: big ? .center : .center)
             } else {
                 grid(list)
             }
@@ -358,7 +361,8 @@ struct WardrobeStrip: View {
     /// The saved looks, then the rows: "For today's theme", one sideways row per style, a closed "More" (wardrobe-redesign-r1). A piece is in ONE row; all rows scroll together under the filter chips.
     private func grid(_ list: [WearLook]) -> some View {
         GeometryReader { g in
-            let cardW = max(96, ((g.size.width - 12) - WardrobeCardFace.gap * 3) / 3.4)          // three whole cards and a part of the next one: the row visibly scrolls
+            let wrapW: CGFloat? = wrapColumns.map { n in max(96, (g.size.width - 16 - Space.row * CGFloat(n - 1)) / CGFloat(n)) }
+            let cardW = wrapW ?? max(96, ((g.size.width - 12) - WardrobeCardFace.gap * 3) / 3.4)          // three whole cards and a part of the next one: the row visibly scrolls
             let layout = WardrobeLayout.sections(owned: list.filter(filter.includes), filter: .all, theme: theme, history: care.store.wardrobeHistory(), now: Date().timeIntervalSince1970)
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: Space.groupTight) {
@@ -366,7 +370,7 @@ struct WardrobeStrip: View {
                     if layout.rows.isEmpty && layout.more == nil {
                         Text("Nothing here yet.").font(SK.font(13, .bold)).foregroundStyle(ShowUI.lilacPale).frame(maxWidth: .infinity, minHeight: 60)
                     }
-                    WardrobeRows(sections: layout.rows, more: layout.more, moreOpen: $moreOpen, headingColor: ShowUI.lilacPale, idPrefix: "wardrobe-") { look in card(look, width: cardW) }
+                    WardrobeRows(sections: layout.rows, more: layout.more, moreOpen: $moreOpen, headingColor: ShowUI.lilacPale, idPrefix: "wardrobe-", wrap: wrapColumns.flatMap { n in wrapW.map { (n, $0) } }) { look in card(look, width: cardW) }
                 }
                 .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 30)
             }
@@ -869,17 +873,6 @@ struct DressUpFigure: View {
         if let l = new[last], isBackPiece(l) { return true }
         return false
     }
-    /// How much of the area the square picture fills and where his feet stand: by height as ever (phones, wide areas), but a tall NARROW area (the iPad's leading pane) is limited by its width: the Jelmiko
-    /// (about `bodyShare` of the picture's width) must fit between the two slot columns, so the picture shrinks to that and is centred up and down, hat room and shoes still whole.
-    static let bodyShare: CGFloat = 0.58
-    static let columnsWidth: CGFloat = 2 * (14 + 56 + 8)
-    static func figureFit(width: CGFloat, height: CGFloat, pad: Bool = HUDLayout.isPad) -> (fill: CGFloat, floorAt: CGFloat) {
-        guard pad, width > 0, height > 0 else { return (fill, floorAt) }          // iPad only: the phone framing stays as it is
-        let byWidth = max(0, width - columnsWidth) / bodyShare / height
-        if byWidth >= fill { return (fill, floorAt) }
-        let f = max(0.2, byWidth)
-        return (f, 0.5 + f * (HeadPortraitKey.actionFloorFraction - 0.5 - 0.0154))
-    }
     private func chip(_ t: WearTag, _ prefix: String) -> some View {
         Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
@@ -894,11 +887,9 @@ struct DressUpFigure: View {
         let slots = rank.slotOrder
         let left = Array(slots.prefix((slots.count + 1) / 2)), right = Array(slots.dropFirst((slots.count + 1) / 2))
         let wearing = rank.slotOrder.compactMap { outfit[$0]?.title } + outfit.filter { !rank.slotOrder.contains($0.key) }.map { $0.value.title }
-        GeometryReader { g in
-        let fit = Self.figureFit(width: g.size.width, height: height)
         ZStack {
             StageBackdrop()
-            JelbieActionShot(care: care, who: who, fill: fit.fill, floorAt: fit.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
+            JelbieActionShot(care: care, who: who, fill: Self.fill, floorAt: Self.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(care.rosterName(who))\(wearing.isEmpty ? ", wearing nothing" : ", wearing \(wearing.joined(separator: " and "))")")
             HStack(spacing: 0) {
@@ -909,7 +900,6 @@ struct DressUpFigure: View {
                 HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, 10).padding(.top, 8)
                 Spacer()
             }
-        }
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -935,13 +925,17 @@ struct DressUpScreen: View {
 
     /// The picture area's height in a stacked (portrait phone) layout: a fixed share of the room, more of it on a tall phone, less on a short one so a full row of cards still shows under it.
     static func figureHeight(containerHeight h: CGFloat) -> CGFloat { (h * (h < 700 ? 0.38 : 0.44)).rounded() }
+    /// iPad held upright (taller than wide): the stage-on-top layout. Sideways iPads and phones keep their layouts.
+    static func isPadUpright(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?, pad: Bool = HUDLayout.isPad) -> Bool { pad && height > width && vSize != .compact }
+    /// Columns of the clothes grid: cards about 150 pt wide (4 on the mini, 6 on the 13-inch upright).
+    static func padColumns(width: CGFloat) -> Int { max(3, Int(((width + Space.row) / (150 + Space.row)).rounded())) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
-    private var rule: some View {
+    private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
-                .font(SK.font(12, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
-            Text("Tap a worn slot to take it off.").font(SK.font(11, .bold)).foregroundStyle(ShowUI.lilac)
+                .font(SK.font(big ? 17 : 12, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
+            Text("Tap a worn slot to take it off.").font(SK.font(big ? 15 : 11, .bold)).foregroundStyle(ShowUI.lilac)
         }
         .frame(maxWidth: .infinity)
     }
@@ -956,12 +950,22 @@ struct DressUpScreen: View {
     var body: some View {
         GeometryReader { g in
             Group {
-                if Self.isSplit(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
+                if Self.isPadUpright(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
+                    // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
+                    VStack(spacing: 8) {
+                        header
+                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * 0.43).rounded())
+                        rule(big: true)
+                        chips
+                        WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else if Self.isSplit(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 6) {
                             header
                             DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: max(160, g.size.height - 52 - 56 - 16))
-                            rule
+                            rule()
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: 8) { chips; grid }.frame(width: min(430, g.size.width * 0.46))
@@ -970,7 +974,7 @@ struct DressUpScreen: View {
                     VStack(spacing: 6) {
                         header
                         DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: Self.figureHeight(containerHeight: g.size.height))
-                        rule
+                        rule()
                         chips
                         grid
                     }

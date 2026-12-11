@@ -43,6 +43,8 @@ struct WardrobeRows<Tile: View>: View {
     @Binding var moreOpen: Bool
     var headingColor: Color
     var idPrefix: String
+    /// iPad Dress up: each style is a wrapping grid of `count` columns of `card`-wide tiles that fills the width, not one sideways row (nil = the sideways rows every other place uses).
+    var wrap: (count: Int, card: CGFloat)? = nil
     @ViewBuilder var tile: (WearLook) -> Tile
     var body: some View {
         VStack(alignment: .leading, spacing: Space.groupTight) {
@@ -71,7 +73,14 @@ struct WardrobeRows<Tile: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func row(_ s: WardrobeSection) -> some View {
+    @ViewBuilder private func row(_ s: WardrobeSection) -> some View {
+        if let wrap {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(wrap.card), spacing: Space.row), count: wrap.count), alignment: .leading, spacing: Space.row) {
+                ForEach(s.looks, id: \.rawValue) { tile($0) }
+            }
+            .padding(.horizontal, 2).padding(.vertical, 4)
+            .accessibilityIdentifier("\(idPrefix)scroll-\(s.id)")
+        } else {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: Space.row) {
                 ForEach(s.looks, id: \.rawValue) { tile($0) }
@@ -81,6 +90,7 @@ struct WardrobeRows<Tile: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("\(idPrefix)scroll-\(s.id)")
+        }
     }
 }
 
