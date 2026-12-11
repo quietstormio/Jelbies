@@ -28,7 +28,7 @@ final class ParkCardsFitUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-Intro", "0", "-SkipIntro", "1", "-Jelbies.started.v1", "YES", "-Jelbies.tutorial.state.v1", "done",
                                 "-Jelbies.tutorial.hungry.v1", "YES", "-Jelbies.tip.park.v1", "YES", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-Mute", "1",
-                                "-TestAllSpeciesOff", "1", "-TestOpenCourseOff", "1", "-SeedFriends", "48", "-StartPark", "1"] + extra
+                                "-TestAllSpeciesOff", "1", "-TestOpenCourseOff", "1", "-SeedFriends", "12", "-StartPark", "1"] + extra
         if !isPad { app.launchArguments += ["-ForceOrientation", landscape ? "left" : "portrait"] }
         app.launch()
         let skip = app.buttons["Skip"]

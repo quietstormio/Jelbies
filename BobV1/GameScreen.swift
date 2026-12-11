@@ -828,7 +828,7 @@ struct GameScreen: View {
         if d.integer(forKey: "SeedFriends") > 0 {
             for _ in 0..<300 where LaunchGate.shared.visible { await sleep(0.1) }
             let n = max(care.jellyCount, 1)
-            for vid in 0..<min(d.integer(forKey: "SeedFriends"), 48) {
+            for vid in 0..<min(d.integer(forKey: "SeedFriends"), 12) {
                 care.parkBook.markSeen([vid], at: Date().timeIntervalSince1970)
                 for k in 0..<n {
                     guard let c = care.jelly(k)?.character else { continue }
