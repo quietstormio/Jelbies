@@ -967,10 +967,6 @@ struct DressUpScreen: View {
         let chrome: CGFloat = 228          // title bar, hint lines, chips and the gaps between them (measured on the iPad mini and 13-inch)
         return min(0.60, max(0.43, (size.height - chrome - content - 8) / size.height))
     }
-    /// iPad sideways: with at most 4 cards in all the column uses 2 wider columns (larger cards), else 3 / as many as fit.
-    private func sideColumnCount(width: CGFloat) -> Int {
-        WardrobeStrip.ordered(care: care, theme: theme, slots: nil).count <= 4 ? 2 : Self.sideColumns(width: width)
-    }
     private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
@@ -1012,7 +1008,7 @@ struct DressUpScreen: View {
                         .frame(maxWidth: .infinity)
                         VStack(spacing: pad ? Space.groupTight : 8) {
                             chips(wrap: pad, oneRow: pad)
-                            if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: sideColumnCount(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
+                            if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.sideColumns(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
                         }
                         .frame(width: colW)
                     }
