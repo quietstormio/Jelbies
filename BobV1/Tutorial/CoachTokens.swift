@@ -50,6 +50,11 @@ enum Coach {
         return landscape ? min(size.width * 0.42, 380) : min(size.width - 2 * inset, 340)
     }
     static let wideWidth: CGFloat = 640
+    /// The tip / tutorial card's width in WINDOW points: `width` on iPhone; on iPad the same design width times `padScale` (the card is laid out at the phone width and drawn bigger, see CoachCard).
+    static func cardWidth(_ size: CGSize, scale: CGFloat? = nil) -> CGFloat { HUDLayout.isPad ? min(width(size) * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
+    static func cardWideWidth(_ size: CGSize, scale: CGFloat? = nil) -> CGFloat { HUDLayout.isPad ? min(wideWidth * (scale ?? padScale), size.width - 2 * inset) : wideWidth }
+    /// The iPad scale of a floating card (1 on iPhone): HUDLayout.padCardScale of the measured window (UI/PadFit.swift).
+    static var padScale: CGFloat { HUDLayout.padCardScale(size: HUDLayout.padWindowSize) }
 }
 
 /// A control's outline: what the ring has to be concentric with.

@@ -87,11 +87,8 @@ struct CafeChrome: View {
                     .transition(.opacity)
                 }
                 if soundOpen, cafe.inScene {
-                    VStack {
-                        HStack { Spacer(); SoundSettingsPanel(hub: AudioHub.shared) { withAnimation(CareMenu.spring) { soundOpen = false } } }
-                        Spacer()
-                    }
-                    .padding(.top, 60).padding(.trailing, 12)
+                    SoundSettingsPanel(hub: AudioHub.shared, phoneSized: HUDLayout.isPad) { withAnimation(CareMenu.spring) { soundOpen = false } }
+                        .homePanelSlot(rail: false, top: 60, edge: 12, trailing: true)
                     .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                 }
                 Color.white.opacity(Double(cafe.wipe)).ignoresSafeArea().allowsHitTesting(cafe.wipe > 0).accessibilityHidden(true)

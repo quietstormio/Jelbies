@@ -57,18 +57,23 @@ struct RosterPanel: View {
     var body: some View {
         GeometryReader { g in
             let landscape = g.size.width > g.size.height
-            let width = landscape ? min(g.size.width * 0.6, 460) : min(g.size.width - 32, 340)          // landscape: at most ~60% of the width, top-right
-            let top: CGFloat = 52
+            let pad = HUDLayout.isPad
+            let hudScale = HUDLayout.padScale(size: g.size)
+            let width = pad ? 340 : (landscape ? min(g.size.width * 0.6, 460) : min(g.size.width - 32, 340))          // landscape: at most ~60% of the width, top-right (iPad: the phone's 340 design width, drawn bigger below: UI/PadFit.swift)
+            let top: CGFloat = pad ? max(52, (8 + 46 * hudScale + 6).rounded()) : 52          // (iPad: under the scaled top-right pills)
             let chrome: CGFloat = 24 + 8 + 28          // padding, spacing, header
             let heartW = 72 * HUDLayout.padScale(size: CGSize(width: g.size.width, height: g.size.height)) + 20          // the pink heart / X sits alone at the bottom right: the panel stays clear of it
             let heartClear: CGFloat = landscape ? 16 : heartW          // upright: it ends above the heart; sideways it stands LEFT of the heart (full height for all the cards)
-            let avail = max(120, g.size.height - top - heartClear - chrome)
+            let room = g.size.height - top - heartClear          // the height the panel may use, in window points
+            let fit: CGFloat = pad ? max(1, min(HUDLayout.padCardScale(size: g.size), contentH > 0 ? room / (contentH + chrome) : HUDLayout.padCardScale(size: g.size))) : 1          // iPad: the scale that keeps it all above the heart / on screen
+            let avail = max(120, room / fit - chrome)          // (in the panel's own design points)
             ZStack(alignment: .topTrailing) {
                 if open {
                     Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.22)
                         .ignoresSafeArea()
                         .onTapGesture { withAnimation(CareMenu.spring) { open = false } }
                         .transition(.opacity)
+                    PadScaled(scale: fit) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Your Jelmiko")
@@ -102,6 +107,7 @@ struct RosterPanel: View {
                     .background {          // plain alpha fill: a normal blend, no glass / material / blur over the live Metal view
                         RoundedRectangle(cornerRadius: 22, style: .continuous).fill(HUDGlass.opaque.opacity(0.9))
                             .shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.2), radius: 6, y: 2)
+                    }
                     }
                     .padding(.top, top).padding(.trailing, landscape ? 16 + heartW : 16)
                     .transition(.scale(scale: 0.4, anchor: .topTrailing).combined(with: .opacity))

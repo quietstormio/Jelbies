@@ -9,6 +9,10 @@ import SwiftUI
 struct ParkGiftCard: View {
     let friend: String
     let item: StoreItem
+    /// The free band the card stands in: the park's top row above it and the bottom row (Play, Go home) below it, in points from the screen's top / bottom edge. The card is laid out
+    /// inside this band (its art shrinks on a short phone sideways) so it never covers a pill or a button.
+    var top: CGFloat = 60
+    var bottom: CGFloat = 86
     let close: () -> Void
     @State private var shown = false
     @State private var born = Date()
@@ -16,35 +20,45 @@ struct ParkGiftCard: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { close() }
+            Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { close() }.accessibilityHidden(true)
             if !calm { Confetti(born: born).allowsHitTesting(false).ignoresSafeArea() }
-            VStack(spacing: 10) {
-                Text("Gift from \(friend)!").font(SK.font(20, .black)).foregroundStyle(SK.ink)
-                ZStack {
-                    if !calm { Rays(born: born) }
-                    Circle().fill(RadialGradient(colors: [SK.honey.opacity(0.9), SK.honey.opacity(0)], center: .center, startRadius: 4, endRadius: 80)).frame(width: 170, height: 170)
-                    ItemArt(item: item, size: 104).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3)
+            GeometryReader { g in
+                let art = min(170, max(76, g.size.height - top - bottom - 140))          // (the glow + item art: 170 pt when there is room, smaller in a short band; the rest of the card is text)
+                let k = art / 170
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    VStack(spacing: 10) {
+                        Text("Gift from \(friend)!").font(SK.font(20, .black)).foregroundStyle(SK.ink)
+                        ZStack {
+                            if !calm { Rays(born: born).scaleEffect(k) }
+                            Circle().fill(RadialGradient(colors: [SK.honey.opacity(0.9), SK.honey.opacity(0)], center: .center, startRadius: 4 * k, endRadius: 80 * k)).frame(width: art, height: art)
+                            ItemArt(item: item, size: 104 * k).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3)
+                        }
+                        .frame(width: art, height: art)
+                        Text(item.name).font(SK.font(18, .heavy)).foregroundStyle(SK.ink)
+                        HStack(spacing: 6) { Image(systemName: "gift.fill"); Text("Added to your bag") }
+                            .font(SK.font(14, .bold)).foregroundStyle(SK.ink.opacity(0.7))
+                    }
+                    .padding(.horizontal, 26).padding(.vertical, 18)
+                    .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.3), radius: 6, y: 3))
+                    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
+                    .scaleEffect(calm ? 1 : (shown ? 1 : 0.4)).opacity(shown ? 1 : 0)
+                    .onTapGesture { close() }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Gift from \(friend): \(item.name). Added to your bag.")
+                    .accessibilityAddTraits(.isButton).accessibilityHint("Closes the gift")
+                    .accessibilityIdentifier("park-gift")
+                    Spacer(minLength: 0)
                 }
-                .frame(width: 170, height: 170)
-                Text(item.name).font(SK.font(18, .heavy)).foregroundStyle(SK.ink)
-                HStack(spacing: 6) { Image(systemName: "gift.fill"); Text("Added to your bag") }
-                    .font(SK.font(14, .bold)).foregroundStyle(SK.ink.opacity(0.7))
+                .padding(.top, top).padding(.bottom, bottom)
+                .frame(width: g.size.width, height: g.size.height)
             }
-            .padding(.horizontal, 26).padding(.vertical, 18)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.3), radius: 6, y: 3))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
-            .scaleEffect(calm ? 1 : (shown ? 1 : 0.4)).opacity(shown ? 1 : 0)
-            .onTapGesture { close() }
         }
         .onAppear {
             born = Date()
             if calm { withAnimation(.easeIn(duration: 0.25)) { shown = true } }
             else { withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { shown = true } }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Gift from \(friend): \(item.name). Added to your bag.")
-        .accessibilityAddTraits(.isButton).accessibilityHint("Closes the gift")
-        .accessibilityIdentifier("park-gift")
     }
 
     /// Slow spinning rays behind the item.

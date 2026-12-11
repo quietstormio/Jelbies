@@ -69,15 +69,15 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
         Group {
             if vsc == .compact {
                 VStack(spacing: 0) {
-                    header.padding(.top, 10).padding(.bottom, 8)
+                    header.padding(.top, 8).padding(.bottom, 4)
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 0) {
-                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, contentBottom).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
-                            VStack(spacing: 0) { whyLine; bar }.padding(.top, 6).modifier(BarBand())
+                            ScrollView { VStack(alignment: .leading, spacing: 0) { left }.padding(.bottom, min(contentBottom, 8)).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
+                            VStack(spacing: 0) { if why != nil { whyLine } else { Color.clear.frame(height: 4) }; bar }.padding(.top, 6).modifier(BarBand())
                         }
-                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, contentBottom).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
+                        ScrollView { VStack(spacing: 10) { right }.padding(.bottom, min(contentBottom, 4)).frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                     }
-                    .padding(.bottom, 2)
+                    .padding(.bottom, 0)
                 }
                 .padding(.horizontal, max(landscapeInset, Space.gutter))          // (a phone on its side: never flush against the screen edge; the safe area is already outside this)
             } else if PadLayout.isPad {
@@ -254,6 +254,7 @@ struct LobbyCarouselCard<Art: View>: View {
     var wins = 0
     let art: Art
     @ScaledMetric(relativeTo: .body) private var scaledW: CGFloat = 150
+    @Environment(\.verticalSizeClass) private var vsc
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
@@ -268,7 +269,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .frame(height: (w - 16) * artH / 134)
+            .frame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
@@ -346,6 +347,7 @@ struct LobbyInfoLine<Pills: View>: View {
     @State private var availW: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.lobbyTheme) private var theme
+    @Environment(\.verticalSizeClass) private var vsc
     /// One line when the text fits at 90% size or better (never scaled at accessibility sizes); otherwise it wraps at full size.
     private var oneLine: Bool {
         guard !typeSize.isAccessibilitySize, availW > 0 else { return false }
@@ -355,14 +357,14 @@ struct LobbyInfoLine<Pills: View>: View {
     }
     private var blurb: some View {
         Text(text).font(SK.font(13, .bold)).foregroundStyle(theme.subheading)
-            .modifier(BlurbLines(steady: pillsBelow && !squeeze && !typeSize.isAccessibilitySize, oneLine: oneLine, squeeze: squeeze))
+            .modifier(BlurbLines(steady: pillsBelow && !squeeze && !typeSize.isAccessibilitySize && vsc != .compact, oneLine: oneLine, squeeze: squeeze))
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier(textID ?? "lobby-info")
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availW = $0 }
     }
     var body: some View {
         Group {
             if pillsBelow {
-                VStack(alignment: .leading, spacing: 10) { blurb; FlowLayout(spacing: 6) { pills } }
+                VStack(alignment: .leading, spacing: vsc == .compact ? 6 : 10) { blurb; FlowLayout(spacing: 6) { pills } }
             } else {
                 HStack(spacing: 10) { blurb; HStack(spacing: 6) { pills } }
             }

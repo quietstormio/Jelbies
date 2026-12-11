@@ -92,6 +92,10 @@ extension GameCare {
     /// Capture aid: `-StartParkPlay ball|wand` opens Play mode with that toy ~5 s into the park (the picker needs a tap, which a command line cannot do).
     nonisolated(unsafe) static var demoPlay = UserDefaults.standard.string(forKey: "StartParkPlay")
     nonisolated(unsafe) static var demoPlayFrames = 0
+    nonisolated(unsafe) static var demoGuestCard = UserDefaults.standard.integer(forKey: "GuestCard") != 0
+    nonisolated(unsafe) static var demoGift = UserDefaults.standard.string(forKey: "StartParkGift")
+    nonisolated(unsafe) static var demoGiftHold = UserDefaults.standard.integer(forKey: "StartParkGiftHold") != 0
+    nonisolated(unsafe) static var demoGiftFrames = 0, demoGiftShown = false
     /// Capture aid (`-ParkTrace 1`): logs every change of what a Jelbie / visitor does with a piece (kind, piece, hopscotch square / slide stage), for the proof sequences.
     nonisolated(unsafe) static var traceLast: [Int: String] = [:]
     nonisolated(unsafe) static var traceOn = UserDefaults.standard.integer(forKey: "ParkTrace") != 0
@@ -192,6 +196,7 @@ extension GameCare {
         #if targetEnvironment(simulator)
         tickCampStart()          // capture aid `-StartCamp 1` (Park/GameCare+Camp.swift)
         tickStartTrip()          // capture aid `-StartTrip race|show|cafe` (Park/ParkSlideProbe.swift)
+        if Self.demoGuestCard, guestBook.present, !guestBook.card { guestBook.card = true }          // capture aid (w2-park): `-GuestCard 1` opens the guest's card at home as soon as the friend is over (with `-SeedFriends 12 -InviteGuest 1`)
         // capture aid: `-StartPark 1` goes straight to the park once the room is up. It RETRIES (every ~0.75 s, not while an outing is walking) until the park opens: a single shot at frame 90 failed
         // whenever parkBlocker() said no at that moment (a Jelbie mid-meal / asleep / the room moving / voice listening). The real gate rules are untouched; this only repeats the request.
         if Self.startParkPending {
@@ -238,6 +243,17 @@ extension GameCare {
                 if UserDefaults.standard.integer(forKey: "HopscotchJoin") != 0 { HopscotchTuning.joinChance = 1 }          // (a sure line for the capture)
                 _ = b.startCommandedDecor(d.move, only: d.kind, actors[k].sim, actors[k].skinner)
             }
+        }
+        #endif
+        #if targetEnvironment(simulator)
+        if let m = Self.demoGift, park.phase == .playing {          // capture aid (w2-park): `-StartParkGift now` shows a friend's gift ~4 s into the park, `card` 1.5 s after a visitor's card opens; `-StartParkGiftHold 1` keeps it up
+            Self.demoGiftFrames += 1
+            let fire = m == "now" ? Self.demoGiftFrames == 240 : (park.card != nil && Self.demoGiftFrames > 90 && !Self.demoGiftShown)
+            if fire {
+                var rng = SystemRandomNumberGenerator()
+                if let item = ParkGifts.pick(owns: { _ in false }, count: { _ in 0 }, nicer: false, using: &rng) { Self.demoGiftShown = true; park.showGift(friend: "Walnut", itemID: item.id) }
+            }
+            if Self.demoGiftHold, park.gift != nil { park.giftT = 0 }
         }
         #endif
         #if targetEnvironment(simulator)

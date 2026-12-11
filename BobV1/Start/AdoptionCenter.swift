@@ -256,7 +256,7 @@ struct AdoptionCenter: View {
                 .accessibilityHidden(coverUp)
                 if mode == .more, step == .species, !coverUp, !celebrating { TipAnchor("spring", delay: 0.5) }          // the first-time tip (the Jelly Spring, never the new game's first pick)
                 if coverUp { springCover(geo.size, landscape: landscape, insets: geo.safeAreaInsets).transition(.opacity).zIndex(5) }
-                if celebrating { Celebration(name: name, toCamp: mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count)).transition(.opacity) }
+                if celebrating { Celebration(name: name, toCamp: mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count), stageWidth: landscape && !HUDLayout.isPad ? geo.size.width / 2 : nil, captionY: landscape && !HUDLayout.isPad ? Celebration.captionCentreY(size: geo.size) : nil).transition(.opacity) }
             }
             .contentShape(Rectangle())
             .gesture(swipe)
@@ -1859,13 +1859,45 @@ struct AdoptionCenter: View {
 }
 
 /// The small "bring home" moment: sparkles and hearts float up over the Jelbie.
-private struct Celebration: View {
+struct Celebration: View {
     let name: String
     var toCamp = false
+    /// A phone on its side: the width of the left (Jelmiko) column and the y of the caption's centre, just under the pedestal. The sparkles stay over the Jelmiko and the caption is ONE line there (never over his face or the card's words in the right column). nil = the whole screen, caption in the middle.
+    var stageWidth: CGFloat? = nil
+    var captionY: CGFloat? = nil
+    /// Test hook: the line's frame in the window.
+    var probe: ((CGRect) -> Void)? = nil
     @State private var go = false
+    /// Where the caption's centre stands for a phone on its side: the stage block (440 x 470, scaled to fit its half) is centred in the window; the pedestal ends at about 0.86 of its height.
+    static func captionCentreY(size: CGSize) -> CGFloat {
+        let us = min(size.width / 2 / 440, (size.height - 8) / 470)
+        return (size.height - 470 * us) / 2 + 450 * us
+    }
+    private var text: String { SpringStates.celebrationText(name: name, toCamp: toCamp) }
     var body: some View {
         ZStack {
             Color.white.opacity(go ? 0 : 0.5).ignoresSafeArea()
+            if let w = stageWidth, let y = captionY {
+                burst.frame(width: w).frame(maxWidth: .infinity, alignment: .leading)
+                caption(oneLine: true).frame(width: w - 24).position(x: w / 2, y: y)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                ZStack { burst; caption(oneLine: false) }
+            }
+        }
+        .allowsHitTesting(true)
+        .onAppear { go = true }
+        .accessibilityElement(children: .combine)
+    }
+    private func caption(oneLine: Bool) -> some View {
+        Text(text).font(SK.font(28, .black)).foregroundStyle(SK.cream)
+            .lineLimit(oneLine ? 1 : nil).minimumScaleFactor(oneLine ? 15.0 / 28.0 : 1)          // (sideways: one line, shrinking to a 15 pt floor)
+            .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, oneLine ? 0 : 24)
+            .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.6), value: go)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { probe?($0) }
+    }
+    private var burst: some View {
+        ZStack {
             ForEach(0..<16, id: \.self) { i in
                 let a = Double(i) / 16 * 2 * .pi
                 Image(systemName: i % 3 == 0 ? "sparkle" : "heart.fill")
@@ -1875,13 +1907,7 @@ private struct Celebration: View {
                     .opacity(go ? 0 : 1).scaleEffect(go ? 1.2 : 0.4)
                     .animation(.easeOut(duration: 1.5).delay(Double(i % 4) * 0.06), value: go)
             }
-            Text(SpringStates.celebrationText(name: name, toCamp: toCamp)).font(SK.font(28, .black)).foregroundStyle(SK.cream)
-                .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, 24)
-                .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.6), value: go)
         }
-        .allowsHitTesting(true)
-        .onAppear { go = true }
-        .accessibilityElement(children: .combine)
     }
 }
 

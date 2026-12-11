@@ -279,7 +279,7 @@ struct UpgradeSheet: View {
             .padding(.horizontal, 4).padding(.vertical, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .scrollEdgeFade()
+        .scrollEdgeFade(width: 36)
         .padding(.horizontal, -4)
         .accessibilityIdentifier("upgrade-powerups")
     }

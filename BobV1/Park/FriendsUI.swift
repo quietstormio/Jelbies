@@ -12,13 +12,15 @@ struct InviteChooser: View {
     let care: GameCare
     let visitorID: Int
     var after: () -> Void = {}
+    /// iPad: the text grows with `HUDLayout.padScale`; 1 elsewhere.
+    var scale: CGFloat = 1
     @State private var choosing = false
 
     var body: some View {
         if !choosing {
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { choosing = true } } label: {
                 HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Invite over") }
-                    .font(SK.font(16, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46)
+                    .font(SK.font(16 * scale, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46 * scale)
                     .background(Capsule().fill(SK.pinkStrong))
             }
             .buttonStyle(.plain).accessibilityIdentifier("invite-over")
@@ -29,7 +31,7 @@ struct InviteChooser: View {
                     choice(.sleepover)
                 }
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { choosing = false } } label: {
-                    Text("Not now").font(SK.font(13, .heavy)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, minHeight: 36)
+                    Text("Not now").font(SK.font(13 * scale, .heavy)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, minHeight: 36 * scale)
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("invite-cancel")
             }
@@ -42,10 +44,10 @@ struct InviteChooser: View {
             if care.inviteFriend(visitorID, kind: kind) { after() }
         } label: {
             VStack(spacing: 2) {
-                HStack(spacing: 6) { Image(systemName: kind.symbol); Text(kind.title) }.font(SK.font(15, .black))
-                Text(kind == .playDate ? "10 to 15 minutes" : "Until morning").font(SK.font(11, .bold)).opacity(0.75)
+                HStack(spacing: 6) { Image(systemName: kind.symbol); Text(kind.title) }.font(SK.font(15 * scale, .black))
+                Text(kind == .playDate ? "10 to 15 minutes" : "Until morning").font(SK.font(11 * scale, .bold)).opacity(0.75)
             }
-            .foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52 * scale)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(SK.honey))
         }
         .buttonStyle(.plain).accessibilityLabel(kind.title).accessibilityHint(kind.blurb).accessibilityIdentifier("invite-\(kind.rawValue)")
@@ -66,7 +68,8 @@ struct GuestChrome: View {
                         HStack { Spacer(); VisitorCard(care: care, visitor: v, home: true).frame(width: min(320, g.size.width * 0.38)).padding(.top, 70).padding(.bottom, 80).padding(.trailing, 8) }
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     } else {
-                        VStack { Spacer(); VisitorCard(care: care, visitor: v, home: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10).padding(.bottom, 150) }
+                        let s = HUDLayout.padScale(size: g.size)          // (iPad: a centred card at the iPad text scale, like the park's; a phone is s = 1 and unchanged)
+                        VStack { Spacer(); VisitorCard(care: care, visitor: v, home: true, scale: s).frame(maxWidth: HUDLayout.isPad ? 460 * s : .infinity).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10).padding(.bottom, 150) }
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }

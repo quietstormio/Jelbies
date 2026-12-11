@@ -12,11 +12,12 @@ struct SoundSettingsPanel: View {
     var nowPlaying: NowPlaying? = nil          // override for captures / tests (the XCTest hub is muted)
     var goShop: (() -> Void)? = nil          // the locked Ears row's "Go to Shop"
     var openExtras: (() -> Void)? = nil          // the "Siri and Lock Screen" row (opens AppleExtrasPanel)
+    var phoneSized = false          // the room HUD draws this panel through `.padCard` (UI/PadFit.swift): laid out at phone size, scaled from outside; the park / camp / café keep the panel's own 1.35
     var close: () -> Void
     @Environment(\.verticalSizeClass) private var vsc          // .compact = a phone on its side (~400 pt tall): a tighter layout
     private var tight: Bool { vsc == .compact }
     /// iPad only: the panel and its type are drawn ~1.35x (a 270 pt phone card is tiny on a tablet); 1 on iPhone.
-    private var k: CGFloat { HUDLayout.isPad ? 1.35 : 1 }
+    private var k: CGFloat { HUDLayout.isPad && !phoneSized ? 1.35 : 1 }
 
     private let ink = CloudTheme.ink
     private var theme = ThemeStore.shared
