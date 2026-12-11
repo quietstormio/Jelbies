@@ -83,6 +83,50 @@ final class PadFitTests: XCTestCase {
         XCTAssertEqual(odd.colsH, 400, accuracy: 0.001, "a maximum under the minimum never wins")
     }
 
+    // MARK: - the card grid absorbs height through its width (CardGridLayout)
+
+    func testGridWidthSolveAndFloor() {
+        XCTAssertEqual(CardGridLayout.lowestWidth(476.8, columns: 2, spacing: 10, minCard: 130, maxSlack: 24), 452.8, accuracy: 0.001, "24 of slack")
+        XCTAssertEqual(CardGridLayout.lowestWidth(400, columns: 3, spacing: 10, minCard: 130, maxSlack: 24), 400, accuracy: 0.001, "three 130 cards need 410: nothing to give")
+        XCTAssertEqual(CardGridLayout.lowestWidth(876, columns: 3, spacing: 10, minCard: 130, maxSlack: 24), 852, accuracy: 0.001)
+        let lin: (CGFloat) -> CGFloat = { 100 + $0 * 0.5 }
+        XCTAssertEqual(CardGridLayout.solveWidth(lo: 400, w: 480, target: 1000, heightAt: lin), 480, "enough height: the full width")
+        let w = CardGridLayout.solveWidth(lo: 400, w: 480, target: 330, heightAt: lin)
+        XCTAssertEqual(lin(w), 330, accuracy: 0.05); XCTAssertLessThanOrEqual(lin(w), 330)
+        XCTAssertEqual(CardGridLayout.solveWidth(lo: 400, w: 480, target: 10, heightAt: lin), 400, accuracy: 0.05, "never under the floor")
+    }
+
+    private final class Frames { var f: [Int: CGRect] = [:] }
+    private struct GridProbe: View {
+        let box: Frames
+        var body: some View {
+            CardGridLayout(columns: 2, spacing: 10) {
+                ForEach(0..<4, id: \.self) { i in
+                    VStack(spacing: 0) { Color.orange.aspectRatio(134 / 94, contentMode: .fit); Color.clear.frame(height: 50) }
+                        .background(GeometryReader { g in Color.clear.onAppear { box.f[i] = g.frame(in: .named("grid")) } })
+                }
+            }
+            .coordinateSpace(name: "grid")
+        }
+    }
+    func testGridAbsorbsHeightThroughItsWidthAndStaysLeading() {
+        let box = Frames()
+        let host = UIHostingController(rootView: GridProbe(box: box).frame(width: 476.8, height: 427, alignment: .topLeading))
+        let win = UIWindow(frame: CGRect(x: 0, y: 0, width: 600, height: 600))
+        win.rootViewController = host; win.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        XCTAssertEqual(box.f.count, 4)
+        let gridW = (box.f[1]?.maxX ?? 0) - (box.f[0]?.minX ?? 0)
+        XCTAssertGreaterThanOrEqual(gridW, 452.8 - 0.5); XCTAssertLessThanOrEqual(gridW, 476.8 + 0.5)
+        XCTAssertEqual(box.f[0]?.minX ?? -1, 0, accuracy: 0.5, "cards are leading-aligned")
+        XCTAssertEqual(box.f[2]?.minX ?? -1, 0, accuracy: 0.5)
+        let bottom = box.f[2]?.maxY ?? 0
+        XCTAssertLessThanOrEqual(bottom, 427 + 0.5, "inside the height offered")
+        XCTAssertGreaterThanOrEqual((box.f[0]?.width ?? 0), 130)
+        XCTAssertLessThan(gridW, 476.8 - 1, "the full width would be 437 tall: the grid narrowed to fit the 427 offered")
+    }
+
     // MARK: - the carousel and the plan log
 
     func testPlanLogIsOffWithoutTheDevSwitch() {

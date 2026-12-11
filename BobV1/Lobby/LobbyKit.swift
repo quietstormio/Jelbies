@@ -357,25 +357,47 @@ struct LobbyCarouselCard<Art: View>: View {
     }
 }
 
-/// `columns` cards across, as many rows as it takes: every card the same width (the width proposed, less the gaps, over `columns`), each row as tall as its tallest card (the cards stretch to it).
+/// `columns` cards across, as many rows as it takes: every card the same width, each row as tall as its tallest card (the cards stretch to it). The cards' width is the lever for HEIGHT: a card's picture keeps its
+/// shape, so a narrower grid is a shorter one. The grid is the full width offered when it has the height (or none is proposed... then it reports its least height), and otherwise narrows (never under
+/// `minCard` per card and never by more than `maxSlack` in all) until it is as tall as it is given; the cards sit at the LEADING edge, the leftover width stays empty on the right.
 struct CardGridLayout: Layout {
     var columns: Int, spacing: CGFloat
-    private func cardW(_ w: CGFloat) -> CGFloat { max((w - spacing * CGFloat(columns - 1)) / CGFloat(columns), 1) }
-    private func rowHeights(_ w: CGFloat, _ s: Subviews) -> [CGFloat] {
+    var minCard: CGFloat = 130, maxSlack: CGFloat = 24
+    private func cardW(_ gw: CGFloat) -> CGFloat { max((gw - spacing * CGFloat(columns - 1)) / CGFloat(columns), 1) }
+    private func rowHeights(_ gw: CGFloat, _ s: Subviews) -> [CGFloat] {
         var rows: [CGFloat] = []
         for (i, v) in s.enumerated() {
-            let h = v.sizeThatFits(ProposedViewSize(width: cardW(w), height: nil)).height
+            let h = v.sizeThatFits(ProposedViewSize(width: cardW(gw), height: nil)).height
             if i % columns == 0 { rows.append(h) } else { rows[rows.count - 1] = max(rows[rows.count - 1], h) }
         }
         return rows
     }
+    private func height(_ gw: CGFloat, _ s: Subviews) -> CGFloat {
+        let rows = rowHeights(gw, s)
+        return rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+    }
+    /// The narrowest the grid may be at width `w`: every card at least `minCard`, at most `maxSlack` narrower in all.
+    static func lowestWidth(_ w: CGFloat, columns: Int, spacing: CGFloat, minCard: CGFloat, maxSlack: CGFloat) -> CGFloat {
+        min(w, max(CGFloat(columns) * minCard + spacing * CGFloat(columns - 1), w - maxSlack))
+    }
+    /// The grid width at which `heightAt` is `target` or the largest width under it (`heightAt` grows with the width): 14 bisections in [lo, w]; the full width when it already fits.
+    static func solveWidth(lo: CGFloat, w: CGFloat, target: CGFloat, heightAt: (CGFloat) -> CGFloat) -> CGFloat {
+        if target >= heightAt(w) { return w }
+        var a = lo, b = w
+        for _ in 0..<14 { let m = (a + b) / 2; if heightAt(m) <= target { a = m } else { b = m } }
+        return a
+    }
+    private func lo(_ w: CGFloat) -> CGFloat { Self.lowestWidth(w, columns: columns, spacing: spacing, minCard: minCard, maxSlack: maxSlack) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let w = proposal.width ?? 400
-        let rows = rowHeights(w, subviews)
-        return CGSize(width: w, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+        let hMin = height(lo(w), subviews), hMax = height(w, subviews)
+        guard let h = proposal.height else { return CGSize(width: w, height: hMin) }
+        return CGSize(width: w, height: min(max(h, hMin), hMax))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let cw = cardW(bounds.width), rows = rowHeights(bounds.width, subviews)
+        let w = bounds.width
+        let gw = Self.solveWidth(lo: lo(w), w: w, target: bounds.height) { height($0, subviews) }
+        let cw = cardW(gw), rows = rowHeights(gw, subviews)
         var y = bounds.minY
         for (r, h) in rows.enumerated() {
             for c in 0..<columns {
