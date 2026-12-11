@@ -280,23 +280,35 @@ struct SettingsScreen: View {
     private var resetCard: some View {
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { confirmReset = false }
+            if HUDLayout.isPad {          // iPad: iPad-sized and centred on the screen (PadFit.swift); the phone keeps the scrolling card below
+                GeometryReader { geo in
+                    resetCardBody(width: min(340, geo.size.width - 48))
+                        .padCard(window: geo.size, maxShare: CGSize(width: 0.92, height: 0.92), scrolls: true, centered: true)
+                        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+                }
+            } else {
             ScrollView {
-            VStack(spacing: 12) {
-                Text("Reset your save?").font(CloudTheme.font(24, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
-                Text("Your Jelmiko, JellyCoins and items will be gone for good. Press and hold the red button to confirm.")
-                    .font(CloudTheme.font(15, .medium)).foregroundStyle(ink.opacity(0.85)).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                HoldToConfirm(title: "Hold to reset") { confirmReset = false; resetSave() }
-                Button("Keep my save") { confirmReset = false }
-                    .buttonStyle(JellyButtonStyle(.primary, size: 18, minHeight: 48)).accessibilityIdentifier("settings-reset-cancel")
-            }
-            .padding(20).frame(maxWidth: 340).cloudCard(radius: 30).padding(24)
+            resetCardBody(width: nil).padding(24)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
             .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)          // large text / landscape: the card scrolls instead of clipping its buttons
+            }
         }
         .transition(.opacity)
+    }
+
+    private func resetCardBody(width: CGFloat?) -> some View {
+        VStack(spacing: 12) {
+            Text("Reset your save?").font(CloudTheme.font(24, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
+            Text("Your Jelmiko, JellyCoins and items will be gone for good. Press and hold the red button to confirm.")
+                .font(CloudTheme.font(15, .medium)).foregroundStyle(ink.opacity(0.85)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HoldToConfirm(title: "Hold to reset") { confirmReset = false; resetSave() }
+            Button("Keep my save") { confirmReset = false }
+                .buttonStyle(JellyButtonStyle(.primary, size: 18, minHeight: 48)).accessibilityIdentifier("settings-reset-cancel")
+        }
+        .padding(20).frame(maxWidth: width == nil ? 340 : nil).frame(width: width).cloudCard(radius: 30)
     }
 }
 
