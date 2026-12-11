@@ -76,7 +76,7 @@ final class ShowProgress {
     func requirement(_ r: ShowRank) -> String? {
         guard !unlocked(r), let below = r.below else { return nil }
         let left = Self.topTwoToUnlock - record(below).topTwo
-        return "Win a 1st at \(below.title), or finish top two \(left) more time\(left == 1 ? "" : "s")"
+        return "Win a 1st at \(below.title), or finish top two \(left)\u{00A0}more\u{00A0}time\(left == 1 ? "" : "s")"
     }
 
     /// What a finished show earned besides Drops.

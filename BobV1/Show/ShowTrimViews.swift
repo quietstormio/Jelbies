@@ -31,7 +31,7 @@ struct StarRow: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(0..<3, id: \.self) { k in
-                Image(systemName: k < n ? "star.fill" : "star").font(.system(size: size, weight: .black)).foregroundStyle(k < n ? ShowUI.goldDeep : SK.muted.opacity(0.4))
+                Image(systemName: k < n ? "star.fill" : "star").font(.system(size: size, weight: .black)).foregroundStyle(k < n ? Color(hex: 0xD08A00) : SK.muted.opacity(0.6))
             }
         }
         .accessibilityHidden(true)
@@ -45,9 +45,12 @@ struct TurnChip: View {
     var scale: CGFloat = 1
     var height: CGFloat = 46
     var font: CGFloat = 17
+    /// The chip with the long words ("Turn 1 · Squeak's go") takes the width its words need (the others share the rest) so the words stay at full size instead of shrinking to 9 pt.
+    var grow = false
     var body: some View {
-        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 6)          // (0.5: "Turn 1 · Tumble's go" shrinks to fit a 105 pt chip on the smallest phone instead of ending in "…")
-            .frame(maxWidth: .infinity, minHeight: height * scale)
+        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)          // (a chip that cannot grow shrinks: "Turn 1 · Tumble's go" never ends in "…")
+            .frame(maxWidth: grow ? nil : .infinity, minHeight: height * scale)
+            .layoutPriority(grow ? 1 : 0)
             .background(Capsule().fill(now ? ShowUI.gold : SK.cream.opacity(0.95)))
             .overlay(Capsule().strokeBorder(now ? ShowUI.goldDeep : .clear, lineWidth: 3))
     }
@@ -91,7 +94,7 @@ struct WhoIsNext: View {
     }
 }
 
-/// Phone on its side: kicker and title at the left, the three pips under the title (the turn row takes the top right).
+/// Phone on its side: kicker over the title, the three pips right of the title. It sits in the top row beside the Home pill (as the other rounds do), clear of the Jelmikos.
 struct SideHeader: View {
     var round: Int
     var title: String
@@ -100,11 +103,13 @@ struct SideHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(kicker).font(SK.font(12, .black)).foregroundStyle(ShowUI.gold).tracking(0.5)
-            Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
-            Group {
-                if let t = turns { TurnPipRow(pips: t) }
-                else { HStack(spacing: 6) { ForEach(1...3, id: \.self) { k in Capsule().fill(k <= round ? ShowUI.gold : ShowUI.platform).frame(width: 26, height: 8) } } }
-            }.padding(.top, 8)
+            HStack(spacing: 10) {
+                Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
+                Group {
+                    if let t = turns { TurnPipRow(pips: t) }
+                    else { HStack(spacing: 6) { ForEach(1...3, id: \.self) { k in Capsule().fill(k <= round ? ShowUI.gold : ShowUI.platform).frame(width: 26, height: 8) } } }
+                }
+            }
         }
         .accessibilityElement(children: .combine).accessibilityLabel("Round \(round) of 3, \(title)").accessibilityIdentifier("show-round")
     }

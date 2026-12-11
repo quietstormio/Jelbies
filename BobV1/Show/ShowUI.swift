@@ -972,7 +972,7 @@ struct DressUpScreen: View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
                 .font(SK.font(big ? 17 : 12, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
-            Text("Tap a worn slot to take it off.").font(SK.font(big ? 15 : 11, .bold)).foregroundStyle(ShowUI.lilac)
+            Text("Tap a worn slot to take it off.").font(SK.font(big ? 15 : 12, .bold)).foregroundStyle(ShowUI.mist)
         }
         .frame(maxWidth: .infinity)
     }
