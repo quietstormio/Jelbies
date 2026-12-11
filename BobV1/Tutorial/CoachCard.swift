@@ -41,15 +41,17 @@ struct CoachCard: View {
     var identifier = "coach-card"
     /// iPad: a floating tip / tutorial card (it has a width in window points) is drawn `Coach.padScale` times bigger. Off for cards inside a layout (Pick a move, the lobby badge, the race card).
     var padScaled = false
+    /// iPad: draw at this scale instead of `Coach.padScale` (the tutorial intro card steps down so it clears the spotlight circle).
+    var scaleOverride: CGFloat? = nil
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false) {
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil) {
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
-        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled
+        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride
     }
 
     private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil }
@@ -57,7 +59,7 @@ struct CoachCard: View {
     var body: some View {
         // iPad: a card with a width (a floating tip / tutorial card) is laid out at its phone design size and drawn `Coach.padScale` times bigger; its width, room and pointer arrive in WINDOW points,
         // so every placement function keeps working in window points (UI/PadFit.swift). iPhone, and a card with no width (inside a layout): the card as it was.
-        let s = !padScaled || width == nil ? 1 : Coach.padScale
+        let s = !padScaled || width == nil ? 1 : (scaleOverride ?? Coach.padScale)
         if s > 1, let w = width {
             PadScaled(scale: s) { card(width: w / s, maxHeight: maxHeight.map { $0 / s }, pointer: pointer.map { (up: $0.up, x: $0.x / s) }, scale: s) }
                 .coordinateSpace(name: "coach-card-outer")
