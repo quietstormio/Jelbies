@@ -686,12 +686,11 @@ struct TrickRound: View {
         if rivalsOn, let n = show.rivalNow, let s = show.sim {
             let r = s.rivals[n.rival], t = n.turn, stars = ShowTrickInfo.difficulty(t.trick)
             Button { AudioHub.shared.uiTap(); show.skipCurrentRival() } label: {
-                HStack(spacing: (Self.smallPhone ? 4 : 8) * sc) {
-                    Text(r.name).font(SK.font((Self.smallPhone ? 15 : 16) * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.75)
-                    Text(t.trick.title).font(SK.font((Self.smallPhone ? 13 : 14) * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.85)          // (neither name goes under 11 pt; at that size they both fit, so neither ends in "…")
-                    StarRow(n: stars, size: (Self.smallPhone ? 10 : 11) * sc)
-                    Spacer(minLength: 2)
-                    Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font((Self.smallPhone ? 17 : 20) * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
+                ViewThatFits(in: .horizontal) {          // (full size with the stars; then without the stars; then at 12 / 11 pt: the longest entrant ("Duchess Marmalade") with the longest trick ("Corkscrew jump") never ends in "…")
+                    rivalRow(r.name, t.trick.title, stars: stars, showStars: true, nameSize: Self.smallPhone ? 15 : 16, trickSize: Self.smallPhone ? 13 : 14, points: t.points)
+                    rivalRow(r.name, t.trick.title, stars: stars, showStars: false, nameSize: Self.smallPhone ? 15 : 16, trickSize: Self.smallPhone ? 13 : 14, points: t.points)
+                    rivalRow(r.name, t.trick.title, stars: stars, showStars: false, nameSize: 12, trickSize: 11, points: t.points)
+                    rivalStack(r.name, t.trick.title, stars: stars, points: t.points)          // (last: two lines inside the same 36 pt banner, every word whole)
                 }
                 .padding(.horizontal, (Self.smallPhone ? 9 : 14) * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
                 .background(Capsule().fill(SK.cream.opacity(0.97)))
@@ -708,6 +707,28 @@ struct TrickRound: View {
                 .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
                 .background(Capsule().fill(ShowUI.light.opacity(0.97)))
                 .accessibilityIdentifier("trick-hint")
+        }
+    }
+    private func rivalStack(_ name: String, _ trick: String, stars: Int, points: Int) -> some View {
+        HStack(spacing: 6 * sc) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).lineLimit(1)
+                HStack(spacing: 4 * sc) {
+                    Text(trick).font(SK.font(12 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
+                    StarRow(n: stars, size: 9 * sc)
+                }
+            }
+            Spacer(minLength: 2)
+            Text(show.rivalScored ? "+\(points)" : "\u{2026}").font(SK.font(17 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
+        }
+    }
+    private func rivalRow(_ name: String, _ trick: String, stars: Int, showStars: Bool, nameSize: CGFloat, trickSize: CGFloat, points: Int) -> some View {
+        HStack(spacing: (Self.smallPhone ? 4 : 8) * sc) {
+            Text(name).font(SK.font(nameSize * sc, .black)).foregroundStyle(SK.ink).lineLimit(1)
+            Text(trick).font(SK.font(trickSize * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
+            if showStars { StarRow(n: stars, size: (Self.smallPhone ? 10 : 11) * sc) }
+            Spacer(minLength: 2)
+            Text(show.rivalScored ? "+\(points)" : "\u{2026}").font(SK.font((Self.smallPhone ? 17 : 20) * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
         }
     }
     private var rivalToastLabel: String {
@@ -729,6 +750,14 @@ struct TrickRound: View {
         TurnPips.of(show)
     }
     private var turns: some View {
+        ViewThatFits(in: .horizontal) {          // (the chips share the row evenly; when their words do not all fit like that, every chip takes the width its own words need)
+            turnChips(sized: false)
+            turnChips(sized: true)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityIdentifier("trick-turns")
+    }
+    private func turnChips(sized: Bool) -> some View {
         let s = show.sim
         let done = s?.turns.count ?? 0
         let stage = show.trickStage
@@ -747,13 +776,11 @@ struct TrickRound: View {
                     if let turn { return "\(tag) \u{00B7} +\(turn.points)" }
                     return now ? "\(tag) \u{00B7} \(show.pickLive ? "Your go" : "Up next")" : tag          // (show-perfect-r1: "Your go" only when the move he taps runs at once; his Jelmiko still walking back = "Up next")
                 }()
-                TurnChip(text: text, now: now, scale: sc, height: 34, font: 15, grow: entrantNow)
+                TurnChip(text: text, now: now, scale: sc, height: 34, font: 15, grow: sized || entrantNow || now)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(text.replacingOccurrences(of: "\u{00B7}", with: ",")) \(now ? ", now" : "")")
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityIdentifier("trick-turns")
     }
 
     /// The Glow Burst: only while it can be used (Cheer and Glow high enough, not used yet); gone after the Burst.

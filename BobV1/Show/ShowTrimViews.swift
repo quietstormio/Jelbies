@@ -48,7 +48,7 @@ struct TurnChip: View {
     /// The chip with the long words ("Turn 1 · Squeak's go") takes the width its words need (the others share the rest) so the words stay at full size instead of shrinking to 9 pt.
     var grow = false
     var body: some View {
-        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(grow ? 0.75 : 0.5).padding(.horizontal, 6)          // (a chip that cannot grow shrinks: "Turn 1 · Tumble's go" never ends in "…")
+        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)          // (a chip that cannot grow shrinks: "Turn 1 · Tumble's go" never ends in "…")
             .frame(maxWidth: grow ? nil : .infinity, minHeight: height * scale)
             .layoutPriority(grow ? 1 : 0)
             .background(Capsule().fill(now ? ShowUI.gold : SK.cream.opacity(0.95)))
