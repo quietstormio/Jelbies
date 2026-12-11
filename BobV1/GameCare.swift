@@ -929,7 +929,6 @@ final class GameCare {
     /// greeting after a long absence. (Meals, Clean, Come here and voice stay Jelly 0's.)
     func tickOthers(_ actors: [JellyActor], dt: Float) {
         tickSocialLove(actors)
-        cardKeepOutLog(actors, dt: dt)
         jellyFloors.removeAll(keepingCapacity: true)
         for a in actors where !parkHides(a.id) { if let b = a.brain { jellyFloors.append(Self.floorPos(b, a.sim)) } }
         for a in actors where a.id > 0 {

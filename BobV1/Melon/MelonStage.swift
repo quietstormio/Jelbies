@@ -697,6 +697,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             if game { model.care.tickOthers(actors, dt: sim.stepDt) }
             lapEnd(.careOthers, &lt)
         }
+        if game, DevArgs.enabled { model.care.cardKeepOutLog(actors, dt: sim.stepDt) }          // (dev-args proof line for the tour / tip card's keep-out; one nil check per step otherwise)
         for a in parkActors { otherTick(a, reduce: reduce) }          // the park's visitors (their looks and friendships: tickPark)
         lapEnd(.others, &lt)
         if game { model.care.tickRace(actors, dt: sim.stepDt) }          // Jelly Circuit: the trip to the track and the race (every Jelly is ticked by now)
