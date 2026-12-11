@@ -55,7 +55,8 @@ final class PhoneFlowLayoutUITests: XCTestCase {
     @MainActor
     func testShopCareShot() {
         let tab = ProcessInfo.processInfo.environment["PHONEFLOW_TAB"] ?? "care"
-        let app = launch(["-StoreOpen", "shop", "-StoreTab", tab])
+        let extra = (ProcessInfo.processInfo.environment["PHONEFLOW_EXTRA"] ?? "").split(separator: ",").map(String.init)          // (e.g. "-ToySeed,1,-GrantTrick,strut": own a toy and a trick)
+        let app = launch(["-StoreOpen", "shop", "-StoreTab", tab] + extra)
         XCTAssertTrue(app.otherElements["shop-screen"].waitForExistence(timeout: 120) || app.descendants(matching: .any)["shop-screen"].waitForExistence(timeout: 5))
         sleep(3); shot("69\(tab)_top")
         let win = app.windows.firstMatch
