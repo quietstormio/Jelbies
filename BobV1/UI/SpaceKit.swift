@@ -33,12 +33,14 @@ struct ChipRow<Content: View>: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Space.chipGap) { content() }
             HStack(spacing: Space.chipGap) { content() }.environment(\.chipPad, Space.chipPadH / 2)          // (a narrow phone: tighter chips beat a scroll when all fit)
+            HStack(spacing: Space.chipGap) { content() }.environment(\.chipPad, Space.chipPadH / 4)          // (the smallest phone sideways: tighter still)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Space.chipGap) { content() }
                         .padding(.horizontal, bleed ? Space.gutter : 0)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .modifier(FadeIf(on: !bleed))          // (no bleed: the cut edge fades, it is never sliced hard)
                 .padding(.horizontal, bleed ? -Space.gutter : 0)
                 .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }
             }

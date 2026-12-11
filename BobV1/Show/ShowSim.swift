@@ -259,6 +259,7 @@ nonisolated struct ShowSim: Sendable {
     private mutating func finishTricks() {
         var list = [ShowEntrant(name: player.name, isPlayer: true, persona: nil, tint: .zero, scores: playerScores, burst: burstUsed, rival: nil)]
         for (i, r) in rivals.enumerated() { list.append(ShowEntrant(name: r.name, isPlayer: false, persona: r.persona, tint: r.tint, scores: rivalScores(i), burst: r.burst, rival: i)) }
+        if DevArgs.enabled, UserDefaults.standard.integer(forKey: "ShowForcePlace") == 1 { list[0].scores.trick += 500 }          // capture aid (developer arguments only): `-ShowForcePlace 1` makes the player win, for the 1st-place results pictures
         let places = ShowScoring.places(totals: list.map { Float($0.scores.totalPts) })
         for i in list.indices { list[i].place = places[i] }
         entrants = list

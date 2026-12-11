@@ -88,15 +88,19 @@ struct UpgradeSheet: View {
     @State private var chipSerial = 0
 
     private var compact: Bool { vsc == .compact }
+    /// The smallest portrait phones (SE, 667 pt): Done is pinned under the scrolling body; taller phones keep it in the content as before.
+    private var pinDone: Bool { !compact && !PadLayout.isPad && UIScreen.main.bounds.height < 800 }
+    private static var wideScreen: Bool { max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) >= 800 }
 
     var body: some View {
         LobbySheet(title: "Upgrade", full: true, close: done) {
             Group {
                 if compact {
-                    HStack(alignment: .top, spacing: 14) {
-                        hero.frame(width: 200, height: 200)
+                    // a phone on its side: the picture, the skills in the middle (wide enough that no word breaks), the power-ups and Done on the right
+                    HStack(alignment: .top, spacing: 12) {
+                        hero.frame(width: Self.wideScreen ? 270 : 170, height: Self.wideScreen ? 270 : 240)          // (the Pro Max has room: the two pills sit side by side)
                         VStack(alignment: .leading, spacing: 8) { skillsHeader; skillRows }.frame(maxWidth: .infinity)
-                        VStack(alignment: .leading, spacing: 8) { powerHeader; tiles; doneButton.padding(.top, 4) }.frame(maxWidth: .infinity)
+                        VStack(alignment: .leading, spacing: 8) { powerHeader; tiles; doneButton(height: 48).padding(.top, 4) }.frame(width: Self.wideScreen ? 230 : 170)
                     }
                 } else if PadLayout.isPad {
                     // iPad: two columns when the card is wide enough (landscape), else one column with a bigger hero
@@ -106,7 +110,7 @@ struct UpgradeSheet: View {
                             VStack(alignment: .leading, spacing: 14) {
                                 VStack(alignment: .leading, spacing: 8) { skillsHeader; skillRows }
                                 VStack(alignment: .leading, spacing: 8) { powerHeader; tiles }
-                                doneButton.padding(.top, 2)
+                                doneButton(height: 58).padding(.top, 2)
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -115,21 +119,22 @@ struct UpgradeSheet: View {
                             hero.frame(height: config.heroHeight * 1.4)
                             VStack(alignment: .leading, spacing: 8) { skillsHeader; skillRows }
                             VStack(alignment: .leading, spacing: 8) { powerHeader; tiles }
-                            doneButton.padding(.top, 2)
+                            doneButton(height: 58).padding(.top, 2)
                         }
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
-                        hero.frame(height: config.heroHeight)
+                        hero.frame(height: UIScreen.main.bounds.height < 720 ? min(config.heroHeight, 130) : config.heroHeight)          // (the smallest phones: a shorter picture, so the power-ups show)
                         VStack(alignment: .leading, spacing: 8) { skillsHeader; skillRows }
                         VStack(alignment: .leading, spacing: 8) { powerHeader; tiles }
-                        doneButton.padding(.top, 2)
+                        if !pinDone { doneButton(height: 58).padding(.top, 2) }
                     }
                 }
             }
             .padding(.bottom, 8)
         }
         .padWidth(980)
+        .pinnedFooter(pinDone ? doneButton(height: 52) : nil, height: 52)          // (portrait phone: Done stays under the scrolling body)
         .accessibilityIdentifier("upgrade-sheet")
     }
 
@@ -200,11 +205,17 @@ struct UpgradeSheet: View {
             Image(systemName: symbol(s.symbols)).font(.system(size: 24, weight: .heavy)).foregroundStyle(SK.ink.opacity(0.85))
                 .frame(width: config.dense ? 46 : 54, height: config.dense ? 46 : 54).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(s.tint)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(s.title).font(SK.font(16.5, .black)).foregroundStyle(SK.ink)
-                    Text("Level \(s.level)").font(SK.font(12.5, .heavy)).foregroundStyle(SK.muted)
+                ViewThatFits(in: .horizontal) {          // (title and level on one line when they fit, else the level under the title: a word never breaks)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(s.title).font(SK.font(16.5, .black)).foregroundStyle(SK.ink).lineLimit(1)
+                        Text("Level \(s.level)").font(SK.font(12.5, .heavy)).foregroundStyle(SK.muted).lineLimit(1)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(s.title).font(SK.font(16.5, .black)).foregroundStyle(SK.ink).lineLimit(1)
+                        Text("Level \(s.level)").font(SK.font(12.5, .heavy)).foregroundStyle(SK.muted).lineLimit(1)
+                    }
                 }
-                Text(s.blurb).font(SK.font(12.5, .bold)).foregroundStyle(SK.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(s.blurb).font(SK.font(12.5, .bold)).foregroundStyle(SK.muted).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 4) {
                     ForEach(0..<s.maxLevel, id: \.self) { i in
                         Circle().fill(i < s.level ? theme.primary : SK.ink.opacity(0.12)).frame(width: 9, height: 9)
@@ -250,7 +261,7 @@ struct UpgradeSheet: View {
 
     private var powerHeader: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(config.powerHeading.uppercased()).font(SK.font(12.5, .black)).foregroundStyle(theme.subheading).tracking(0.8).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+            Text(config.powerHeading.uppercased()).font(SK.font(12.5, .black)).foregroundStyle(theme.subheading).tracking(0.8).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
             if let shop {
                 Button { AudioHub.shared.uiTap(); shop() } label: {
@@ -268,6 +279,7 @@ struct UpgradeSheet: View {
             .padding(.horizontal, 4).padding(.vertical, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollEdgeFade()
         .padding(.horizontal, -4)
         .accessibilityIdentifier("upgrade-powerups")
     }
@@ -304,9 +316,9 @@ struct UpgradeSheet: View {
         .accessibilityIdentifier("upgrade-power-\(t.id)")
     }
 
-    private var doneButton: some View {
+    private func doneButton(height: CGFloat) -> some View {
         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiConfirm(); done() } label: {
-            Text("Done").font(SK.font(19, .black)).foregroundStyle(theme.primaryText).frame(maxWidth: .infinity, minHeight: 58).background(Capsule().fill(theme.primary))
+            Text("Done").font(SK.font(19, .black)).foregroundStyle(theme.primaryText).frame(maxWidth: .infinity, minHeight: height).background(Capsule().fill(theme.primary))
         }
         .buttonStyle(.plain).accessibilityIdentifier("upgrade-done")
     }
@@ -331,8 +343,9 @@ private struct UpgradeHero: View {
 
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height, S = h * 0.86
-            let floorY = h * 0.80
+            let narrow = g.size.width < 260          // (the stacked pills take the top: the Jelmiko stands a little smaller and lower, his face stays clear)
+            let h = g.size.height, S = h * (narrow ? 0.68 : 0.86)
+            let floorY = h * (narrow ? 0.88 : 0.80)
             let discW = S * 0.64, discH = discW * 0.30
             let x = g.size.width / 2
             let feet = image?.feetFraction ?? HeadPortraitKey.actionFloorFraction
@@ -366,8 +379,11 @@ private struct UpgradeHero: View {
                 } else { ProgressView().position(x: x, y: h * 0.5) }
                 chip.position(x: x, y: h * 0.30)
             }
-            .overlay(alignment: .topLeading) { namePill.padding(10) }
-            .overlay(alignment: .topTrailing) { pointsPill.padding(10) }
+            .overlay(alignment: .topLeading) {
+                if g.size.width < 260 { VStack(alignment: .leading, spacing: 6) { namePill; pointsPill }.padding(8) }          // (a narrow picture: the two pills stack, they never overlap)
+                else { namePill.padding(10) }
+            }
+            .overlay(alignment: .topTrailing) { if g.size.width >= 260 { pointsPill.padding(10) } }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .accessibilityElement(children: .contain)

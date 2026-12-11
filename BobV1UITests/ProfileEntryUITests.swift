@@ -14,7 +14,7 @@ final class ProfileEntryUITests: XCTestCase {
         let land = env["PE_LANDSCAPE"] == "1"
         let tag = land ? "l" : "p"
         let app = XCUIApplication()
-        app.launchArguments += ["-MainMenu", "0", "-Mute", "1", "-ClockHour", "14", "-ForceOrientation", land ? "left" : "portrait"]
+        app.launchArguments += ["-SetRoster", "bob,pip", "-Jelbies.started.v1", "YES", "-MainMenu", "0", "-Mute", "1", "-ClockHour", "14", "-ForceOrientation", land ? "left" : "portrait"]
         app.launch()
         let shot = { (n: String) in try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(tag)_\(n).png")) }
         XCTAssertTrue(app.buttons["roster-button"].waitForExistence(timeout: 90))
@@ -28,7 +28,8 @@ final class ProfileEntryUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ids, 1)
         let second = app.buttons["roster-profile-1"]
         let target = second.exists ? second : p0
-        target.tap()
+        // (XCUITest reports the Profile chip as not hittable because the roster card above it is one accessibility element; a real tap on its centre opens the Profile)
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let got = app.buttons["Got it"]; if got.waitForExistence(timeout: 3) { got.tap() }
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 8), "the Profile opens")          // (the Trophies tip card shows once on a first Profile)
         sleep(2); shot("2_profile_from_roster")
@@ -41,7 +42,7 @@ final class ProfileEntryUITests: XCTestCase {
         app.buttons["roster-button"].tap()
         let card = app.otherElements["roster-card-0"].exists ? app.otherElements["roster-card-0"] : app.buttons["roster-card-0"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        card.tap()
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let hp = app.buttons["hud-profile"]
         XCTAssertTrue(hp.waitForExistence(timeout: 10), "the name header carries the Profile button")
         sleep(1); shot("4_header")

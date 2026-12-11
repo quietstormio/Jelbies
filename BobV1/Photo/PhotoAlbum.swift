@@ -95,7 +95,12 @@ struct PhotoAlbumView: View {
     var openCamera: (() -> Void)? = nil
     @State private var album = PhotoAlbum.shared
     @State private var viewing: URL?
-    @Environment(\.verticalSizeClass) private var vsc
+    @State private var gridWidth: CGFloat = 0
+    static let gap: CGFloat = 8, pad: CGFloat = 16
+
+    /// How many thumbnails make a row: about one per 170 pt of the width, at least 2 and at most 6 (and never more columns than photos, so a few photos are shown big). An iPhone upright gets 2, on its side 3 to 5; an iPad gets 4 to 6, so the
+    /// thumbnails fill the page instead of sitting small in a corner.
+    static func columns(forWidth w: CGFloat) -> Int { max(2, min(6, Int(((w - 2 * pad) / 170).rounded(.down)))) }
 
     static func emptyMessage(forFrame: Bool) -> String { forFrame ? "Take a photo to put in your frame." : "Use the camera button in the room to take one." }
 
@@ -134,8 +139,8 @@ struct PhotoAlbumView: View {
                     Spacer()
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: vsc == .compact || HUDLayout.isPad ? 150 : 110), spacing: 8)], spacing: 8) {
-                            ForEach(album.items, id: \.self) { url in
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: max(2, min(Self.columns(forWidth: gridWidth), album.items.count))), spacing: Self.gap) {
+                            ForEach(Array(album.items.enumerated()), id: \.element) { index, url in
                                 Button { viewing = url } label: {
                                     Color.clear.aspectRatio(0.75, contentMode: .fit)
                                         .overlay { if let t = PhotoThumbs.image(url) { Image(uiImage: t).resizable().scaledToFill() } else { SK.card } }
@@ -143,10 +148,12 @@ struct PhotoAlbumView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Photo")
+                                .accessibilityIdentifier("photo-thumb-\(index)")
                             }
                         }
-                        .padding(16)
+                        .padding(Self.pad)
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
                 }
             }
         }

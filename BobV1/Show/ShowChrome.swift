@@ -582,6 +582,7 @@ struct TrickRound: View {
                     // and the menu (or Skip); the title and the round pips sit at the top left
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 8) {
+                            if show.canForfeit { ForfeitHomePill(care: care) }          // (the Home pill, top left, as in the other rounds and upright)
                             SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
                             if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.38) }          // (the empty corner under the title, above the performer: not over a Jelmiko)
                             Spacer(minLength: 0)
@@ -590,11 +591,11 @@ struct TrickRound: View {
                         VStack(spacing: 8) {
                             turns
                             Spacer(minLength: 0)
-                            bottomStack(full: full, rowCap: 3, burstHeight: 40)
+                            bottomStack(full: full, rowCap: 4, burstHeight: 40)
                         }
                         .frame(width: size.width * 0.5)
                     }
-                    .padding(.top, 14).padding(.bottom, 4)
+                    .padding(.horizontal, Space.gutter).padding(.top, 10).padding(.bottom, 8)          // (inside the side safe area, a clear margin; nothing touches the bottom edge)
                 } else if PadLayout.isPad && size.width > size.height {
                     // iPad landscape: the stage fills the left ~55% (the camera frame puts the Jelmiko there); chips, toast, strip and the menu / Skip are a clear right column
                     VStack(spacing: 8) {
@@ -645,6 +646,10 @@ struct TrickRound: View {
             else { Color.clear.frame(height: (compact ? 46 : 50) * sc) }          // (the action slot: kept so the strip stays where it is while nothing is asked of him)
         }
     }
+    /// A trick row on a phone on its side: 48 pt, 44 (the tap minimum) on the smallest phones so all four moves fit without scrolling.
+    /// The smallest phones (375 pt wide or tall): the entrant banner is a little tighter so a long trick name still shows whole.
+    static var smallPhone: Bool { min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 }
+    static var compactRowH: CGFloat { smallPhone ? 44 : 48 }
     private var toastHeight: CGFloat { (compact ? 36 : 40) * sc }
 
     private var skipButton: some View {
@@ -679,14 +684,14 @@ struct TrickRound: View {
         if rivalsOn, let n = show.rivalNow, let s = show.sim {
             let r = s.rivals[n.rival], t = n.turn, stars = ShowTrickInfo.difficulty(t.trick)
             Button { AudioHub.shared.uiTap(); show.skipCurrentRival() } label: {
-                HStack(spacing: 8 * sc) {
-                    Text(r.name).font(SK.font(16 * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(t.trick.title).font(SK.font(14 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(-1)
+                HStack(spacing: (Self.smallPhone ? 5 : 8) * sc) {
+                    Text(r.name).font(SK.font((Self.smallPhone ? 15 : 16) * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(t.trick.title).font(SK.font((Self.smallPhone ? 13 : 14) * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)          // (both shrink together: a long trick name never ends in "…")
                     StarRow(n: stars, size: 11 * sc)
                     Spacer(minLength: 2)
                     Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font(20 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
                 }
-                .padding(.horizontal, 14 * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
+                .padding(.horizontal, (Self.smallPhone ? 11 : 14) * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
                 .background(Capsule().fill(SK.cream.opacity(0.97)))
                 .overlay(Capsule().strokeBorder(ShowUI.lilac, lineWidth: 2))
             }
@@ -775,7 +780,7 @@ struct TrickRound: View {
         let live = show.pickLive          // (his go: full colour; before it the cards are dim and a tap queues the move)
         let cap = rowCap ?? 4
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: compact ? 5 : 6) { ForEach(known, id: \.rawValue) { t in row(t, live: live) } }.padding(.vertical, 2)
+            VStack(spacing: compact ? (Self.compactRowH < 48 ? 4 : 5) : 6) { ForEach(known, id: \.rawValue) { t in row(t, live: live) } }.padding(.vertical, 2)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: Self.menuHeight(rows: min(known.count, cap), compact: compact, scale: sc))
@@ -784,7 +789,7 @@ struct TrickRound: View {
     }
     /// The rows' height (54 pt, 48 on a phone on its side, 6 / 5 pt gaps: the trick menu is as low and as small as it can be, the stage keeps the screen above it).
     static func menuHeight(rows: Int, compact: Bool, scale: CGFloat = 1) -> CGFloat {
-        let row: CGFloat = (compact ? 48 : 54) * scale, gap: CGFloat = compact ? 5 : 6
+        let row: CGFloat = (compact ? Self.compactRowH : 54) * scale, gap: CGFloat = compact ? (Self.compactRowH < 48 ? 4 : 5) : 6
         let shown = CGFloat(max(rows, 1))
         return shown * row + (shown - 1) * gap + 4
     }
@@ -808,7 +813,7 @@ struct TrickRound: View {
                 else if let tag { Text(tag.title).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.tag(tag))) }
                 Text("+\(pts)").font(SK.font(24 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 52 * sc, alignment: .trailing)
             }
-            .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? 48 : 54) * sc)
+            .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? Self.compactRowH : 54) * sc)
             .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(0.97)))
             .overlay { if queued { RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).strokeBorder(ShowUI.gold, lineWidth: 3) } }
             .opacity(queued ? 1 : (!live ? 0.55 : (used ? 0.6 : 1)))
@@ -874,6 +879,8 @@ struct ResultsScreen: View {
     let show: ShowFlow
     @Environment(\.verticalSizeClass) private var vsc
     private var compact: Bool { vsc == .compact }
+    /// The compact card sizes: a phone on its side, or an upright phone as short as the SE (so the whole column fits with no scroll).
+    private var tight: Bool { compact || HUDLayout.isShortPhone }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
 
@@ -894,11 +901,15 @@ struct ResultsScreen: View {
                     HStack {
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
-                            ScrollView { groups(podiumK: 0.7, rowGap: Space.rowTight, groupGap: Space.row).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize)
+                            ViewThatFits(in: .vertical) {          // (a phone on its side: the compact column fits whole, so the reward cards are never under a fade; the scroll is only the last resort)
+                                groups(podiumK: 0.45, rowGap: 4, groupGap: 6).frame(maxHeight: .infinity, alignment: .center)
+                                ScrollView { groups(podiumK: 0.45, rowGap: 4, groupGap: 6).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                            }
                             buttons.padding(.top, Space.row).padding(.bottom, Space.gutter)
                         }
-                        .frame(width: g.size.width * 0.5)
+                        .frame(width: g.size.width * 0.51)
                     }
+                    .padding(.trailing, Space.gutter)          // (a phone on its side: a clear margin inside the side safe area)
                 } else {
                     VStack(spacing: 0) {
                         // the ribbon stays right under the creature; whatever room is left goes between it and the podium (never between rows). When the groups do not fit 24 apart they
@@ -907,7 +918,8 @@ struct ResultsScreen: View {
                             column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize)
+                            column(rowGap: 4, groupGap: 6, k: 0.45, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
+                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                         }
                         buttons.padding(.top, Space.row)
                     }
@@ -946,7 +958,7 @@ struct ResultsScreen: View {
         }
         .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, compact ? 14 : 0)
+        .padding(.top, compact ? 14 : 0).padding(.leading, compact ? Space.gutter : 0)
     }
 
     /// The place, said once, as a ribbon under the creature.
@@ -967,16 +979,16 @@ struct ResultsScreen: View {
         let order = list.count == 4 ? [list[1], list[0], list[2], list[3]] : list
         return HStack(alignment: .bottom, spacing: 6) {
             ForEach(Array(order.enumerated()), id: \.offset) { _, e in
-                VStack(spacing: Space.rowTight) {
+                VStack(spacing: tight ? 2 : Space.rowTight) {
                     if e.isPlayer {
                         EntrantBubble(tint: tint, size: 34 * k).overlay(Circle().strokeBorder(ShowUI.gold, lineWidth: 3)).shadow(color: ShowUI.gold.opacity(0.8), radius: 6)
                     } else { EntrantBubble(tint: e.tint, size: 34 * k) }
-                    Text(e.name).font(SK.font(13, .black)).resultProbe("podiumName\(e.place)").foregroundStyle(e.isPlayer ? ShowUI.gold : ShowUI.mist).lineLimit(1).minimumScaleFactor(0.6).frame(height: 20)
+                    Text(e.name).font(SK.font(tight ? 12 : 13, .black)).resultProbe("podiumName\(e.place)").foregroundStyle(e.isPlayer ? ShowUI.gold : ShowUI.mist).lineLimit(1).minimumScaleFactor(0.6).frame(height: tight ? 16 : 20)
                     VStack(spacing: 1) {
-                        Text(ShowUI.ordinal(e.place)).font(SK.font(20, .black)).resultProbe("podiumPlace\(e.place)").foregroundStyle(SK.ink)
+                        Text(ShowUI.ordinal(e.place)).font(SK.font(tight ? 17 : 20, .black)).resultProbe("podiumPlace\(e.place)").foregroundStyle(SK.ink)
                         Text("\(e.scores.totalPts)").font(SK.font(12, .black)).resultProbe("podiumPts\(e.place)").foregroundStyle(SK.ink)
                     }
-                    .frame(maxWidth: .infinity, minHeight: grown ? heights[min(max(e.place - 1, 0), 3)] * k : 20)
+                    .frame(maxWidth: .infinity, minHeight: grown ? max(heights[min(max(e.place - 1, 0), 3)] * k, tight ? 46 : 0) : 20)
                     .background(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12).fill(colours[min(max(e.place - 1, 0), 3)]))
                 }
                 .accessibilityElement(children: .combine).accessibilityLabel("\(e.name) \(ShowUI.ordinal(e.place)) with \(e.scores.totalPts)")
@@ -1001,9 +1013,9 @@ struct ResultsScreen: View {
         if let w = show.sim?.rivalLookWin {
             HStack(spacing: 6) {
                 ForEach(show.rank.slotOrder.compactMap { w.outfit[$0] }, id: \.rawValue) { l in
-                    if let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: 22) }
+                    if let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: tight ? 18 : 22) }
                 }
-                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font(13, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(2).minimumScaleFactor(0.8)
+                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font(tight ? 12 : 13, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(tight ? 1 : 2).minimumScaleFactor(tight ? 0.65 : 0.8)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("results-dressed")
         }
@@ -1014,12 +1026,12 @@ struct ResultsScreen: View {
             .accessibilityElement(children: .combine)
     }
 
-    private var cardMinH: CGFloat { compact ? 60 : 72 }
+    private var cardMinH: CGFloat { tight ? 50 : 72 }
 
     private var coinCard: some View {
         HStack(spacing: 10) {
-            JellyCoinIcon(size: 40)
-            Text("+\(show.earned.coinText)").font(SK.font(28, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+            JellyCoinIcon(size: tight ? 32 : 40)
+            Text("+\(show.earned.coinText)").font(SK.font(tight ? 24 : 28, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
         .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
@@ -1029,14 +1041,14 @@ struct ResultsScreen: View {
     private func cupCard(_ a: ShowProgress.Awards?) -> some View {
         let title = a?.cup.map { $0 == 1 ? "Gold cup" : $0 == 2 ? "Silver cup" : "Bronze cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup kept" : "No cup this time")
         let detail = a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")
-        let card = HStack(spacing: 10) {
-            Image(systemName: "trophy.fill").font(.system(size: 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
+        let card = HStack(spacing: tight ? 6 : 10) {
+            Image(systemName: "trophy.fill").font(.system(size: tight ? 24 : 30, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(SK.font(18, .black)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cup").foregroundStyle(SK.ink)
-                Text(detail).font(SK.font(14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cupDetail").foregroundStyle(ShowUI.brownGold)
+                Text(title).font(SK.font(tight ? 16 : 18, .black)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cup").foregroundStyle(SK.ink)
+                Text(detail).font(SK.font(tight ? 12 : 14, .heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe("cupDetail").foregroundStyle(ShowUI.brownGold)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, tight ? 10 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
         return card.cardProbe("cupCard").accessibilityElement(children: .combine).accessibilityIdentifier("results-cup")
     }
@@ -1062,14 +1074,14 @@ struct ResultsScreen: View {
 
     private var tip: some View {
         let t = ShowShortTip.parts(show.sim, theme: show.theme)
-        return ShowCard(padding: 10) {
+        return ShowCard(padding: tight ? 5 : 10) {
             HStack(spacing: 10) {
-                Image(systemName: "lightbulb.fill").font(.system(size: 22, weight: .black)).foregroundStyle(SK.honeyDeep)
-                (Text(t.head).font(SK.font(17, .black)) + (t.stars ? Text("\u{2605}\u{2605}\u{2605}").font(SK.font(17, .black)).foregroundColor(ShowUI.goldDeep) : Text("")) + Text(t.tail).font(SK.font(17, .black)))
-                    .fixedSize(horizontal: false, vertical: true).resultProbe("tip").foregroundStyle(SK.ink)
+                Image(systemName: "lightbulb.fill").font(.system(size: tight ? 16 : 22, weight: .black)).foregroundStyle(SK.honeyDeep)
+                (Text(t.head).font(SK.font(tight ? 14 : 17, .black)) + (t.stars ? Text("\u{2605}\u{2605}\u{2605}").font(SK.font(tight ? 14 : 17, .black)).foregroundColor(ShowUI.goldDeep) : Text("")) + Text(t.tail).font(SK.font(tight ? 14 : 17, .black)))
+                    .lineLimit(tight ? 1 : nil).minimumScaleFactor(tight ? 0.7 : 1).fixedSize(horizontal: false, vertical: !tight).resultProbe("tip").foregroundStyle(SK.ink)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: compact ? 28 : 36)
+            .frame(minHeight: tight ? 18 : 36)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(ShowShortTip.text(show.sim, theme: show.theme))
         .accessibilityIdentifier("results-tip")
