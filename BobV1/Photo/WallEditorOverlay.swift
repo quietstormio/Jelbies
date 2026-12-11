@@ -18,6 +18,8 @@ struct WallEditorOverlay: View {
     @State private var pinchBase: Float?
     @State private var confirmTakeDown = false
     @State private var controlsHeight: CGFloat = 0
+    @State private var bannerHeight: CGFloat = 0          // the "Hang your picture" banner's measured height
+
     private enum DragKind { case move, resize, pan }
     private var compact: Bool { vsc == .compact }
 
@@ -114,9 +116,10 @@ struct WallEditorOverlay: View {
                     .accessibilityAction(named: "Smaller") { care.wallEditSetWidth(session.draft.width / 1.12); session.settle(care.roomID) }
                 outlineView(size: g.size)
                 VStack(spacing: 8) {
-                    if !compact { header }          // (a phone on its side: the hint is the panel's first line, so the band above the windows stays clear)
+                    if !compact && !bannerLow(size: g.size, topInset: max(inset.top, 0)) { header }          // (a phone on its side: the hint is the panel's first line, so the band above the windows stays clear)
                     Spacer(minLength: 0)
-                    panel(height: panelLimit(size: g.size, bottomInset: max(inset.bottom, 0)))
+                    if !compact && bannerLow(size: g.size, topInset: max(inset.top, 0)) { header }          // the picture hangs high on the wall (iPad: up under the status bar): the banner sits just above the tool panel, never over the picture
+                    panel(height: panelLimit(size: g.size, bottomInset: max(inset.bottom, 0), topInset: max(inset.top, 0)))
                 }
                 .padding(.leading, inset.leading + 16).padding(.trailing, inset.trailing + 16)
                 .padding(.top, max(inset.top, 0) + 8).padding(.bottom, max(inset.bottom, 0) + 10)
@@ -157,6 +160,13 @@ struct WallEditorOverlay: View {
         .allowsHitTesting(false)
     }
 
+    /// The banner moves from the top to just above the tool panel when the picture (measured with the camera risen, where it ends up) reaches up into the band the banner would fill; where the picture hangs lower (a phone upright) it stays on top as ever.
+    private func bannerLow(size: CGSize, topInset: CGFloat) -> Bool {
+        let keep = GameCamera.wallEditBlend
+        GameCamera.wallEditBlend = 1; defer { GameCamera.wallEditBlend = keep }
+        guard bannerHeight > 0, let r = outline(size) else { return false }
+        return r.minY < topInset + 8 + bannerHeight - 14          // (more than a hair of the picture under it: a phone upright just touches it and keeps the banner on top)
+    }
     private var header: some View {
         VStack(spacing: 2) {
             Text("Hang your picture").font(SK.font(18, .black)).foregroundStyle(SK.ink)
@@ -165,6 +175,7 @@ struct WallEditorOverlay: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 16).padding(.vertical, 8)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bannerHeight = $0 }
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(SK.cream.opacity(0.94)).shadow(color: SK.shadow.opacity(0.2), radius: 6, y: 2))
         .frame(maxWidth: 520)
         .accessibilityElement(children: .combine)
@@ -216,12 +227,12 @@ struct WallEditorOverlay: View {
     }
 
     /// How tall the scrolling controls may be: the usual share of the screen, but never so tall that the panel reaches the picture (a phone on its side with the picture low, in the gap).
-    private func panelLimit(size: CGSize, bottomInset: CGFloat) -> CGFloat {
+    private func panelLimit(size: CGSize, bottomInset: CGFloat, topInset: CGFloat) -> CGFloat {
         let usual = size.height * (compact ? (ax ? 0.52 : 0.40) : (ax ? 0.55 : 0.42))
         let keep = GameCamera.wallEditBlend          // (measured with the camera risen all the way, where it ends up, not where the ease happens to be)
         GameCamera.wallEditBlend = 1; defer { GameCamera.wallEditBlend = keep }
         guard let r = outline(size) else { return usual }
-        let pinned: CGFloat = 52 + 8 + 24 + bottomInset + 10          // the Cancel / Done row, the gaps, the padding and the bottom margin under the panel
+        let pinned: CGFloat = 52 + 8 + 24 + bottomInset + 10 + (!compact && bannerLow(size: size, topInset: topInset) ? bannerHeight + 8 : 0)          // the Cancel / Done row, the gaps, the padding and the bottom margin under the panel
         return max(60, min(usual, size.height - r.maxY - 14 - pinned))
     }
 
