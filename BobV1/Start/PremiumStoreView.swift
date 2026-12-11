@@ -229,6 +229,8 @@ struct PremiumStoreView: View {
     }
 
     /// The Jelmiko chips (only when more than one lives at home): 36 high, 16 side padding, 8 gap, 44 tap area; the row scrolls sideways and never pushes Back.
+    /// Side padding inside a name chip: 16, or 12 on a short phone on its side so three names fit the stage pane without a fade.
+    private var chipPad: CGFloat { UIScreen.main.bounds.height < 430 && UIScreen.main.bounds.width > UIScreen.main.bounds.height && !PadLayout.isPad ? 12 : 16 }
     @ViewBuilder private var jellyChips: some View {
         if home.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -237,7 +239,7 @@ struct PremiumStoreView: View {
                         let on = who == i
                         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { who = i } } label: {
                             Text(JellyRoster.nameOf(id)).font(Lux.font(15, .heavy)).foregroundStyle(on ? Lux.ink : Lux.cream).lineLimit(1)
-                                .fixedSize().padding(.horizontal, 16).frame(height: 36)
+                                .fixedSize().padding(.horizontal, chipPad).frame(height: 36)
                                 .background(Capsule().fill(on ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.white.opacity(0.08))))
                                 .overlay(Capsule().strokeBorder(on ? Lux.gold : Lux.gold.opacity(0.45), lineWidth: 1))
                                 .frame(minHeight: 44).contentShape(Rectangle())
@@ -247,7 +249,7 @@ struct PremiumStoreView: View {
                 }
                 .frame(minWidth: chipsW, alignment: .trailing).padding(.trailing, 16)
             }
-            .scrollBounceBehavior(.basedOnSize).padding(.trailing, -16)
+            .scrollBounceBehavior(.basedOnSize).scrollEdgeFade(width: 12).padding(.trailing, -16)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsW = $0 }
         } else {
@@ -258,7 +260,7 @@ struct PremiumStoreView: View {
     // MARK: the stage
 
     /// The stage is drawn in the mockup's 390 x 412 space (pedestal, glow, beam, dust, pill) scaled by `u` and anchored at the bottom and the middle: a taller stage only adds headroom.
-    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String, lift: CGFloat = 0) -> some View {
+    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String, lift: CGFloat = 0, pinPill: Bool = false) -> some View {
         let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u + lift          // (`lift` only on the iPad front: the drawing sits lower so the platform's foot stands near the stage's bottom)
         func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
         func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
@@ -300,12 +302,12 @@ struct PremiumStoreView: View {
                     .accessibilityAdjustableAction { d in camera.nudge(d == .increment ? 0.5 : -0.5) }
                     .accessibilityIdentifier("premium-stage")
                 HStack(spacing: 7) {
-                    Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .heavy))
-                    Text("Drag to spin").font(Lux.font(13, .heavy))
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: max(13, 11.5 / u), weight: .heavy))
+                    Text("Drag to spin").font(Lux.font(max(13, 11.5 / u), .heavy))          // (drawn size = this x u: never under 11 pt on a small phone, the pill itself keeps its place)
                 }
                 .foregroundStyle(Lux.cream).padding(.horizontal, 14).frame(height: 30)
                 .background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
-                .scaleEffect(u).position(x: w / 2, y: Y(393))
+                .scaleEffect(u).position(x: w / 2, y: pinPill ? min(Y(393), hs - 8 - 15 * u) : Y(393))          // (a short phone on its side: the pill stays 8 pt clear of the screen's bottom edge)
                 .opacity(spun ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
@@ -321,18 +323,19 @@ struct PremiumStoreView: View {
         if landscape {
             let leftW = size.width * 0.46
             let u = max(0.55, min(size.height / 412, leftW / 390))
+            let tight = size.height < 430          // a short phone on its side: the buy bar and the blocks above the tiles shrink so the tile row shows whole at rest (no tile under the bar)
             return AnyView(HStack(spacing: 0) {
-                stage(width: leftW, height: size.height, u: u, interactive: true, label: name)
+                stage(width: leftW, height: size.height, u: u, interactive: true, label: name, pinPill: tight)
                     .overlay(alignment: .top) {
                         HStack(spacing: 12) { backButton; jellyChips }
                             .padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + 16).padding(.trailing, 8)
                     }
                     .frame(width: leftW)
                 VStack(spacing: 0) {
-                    ScrollView(.vertical) { lowerBlocks(p, compact: true).padding(.trailing, max(inset.right, 0)) }
+                    ScrollView(.vertical) { lowerBlocks(p, compact: true, tight: tight).padding(.trailing, max(inset.right, 0)) }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollEdgeFadeVertical()          // (the tiles that run on past the buy bar fade out above it: they scroll, and the fade says so)
-                    bar(p, bottomInset: max(inset.bottom, 12), trailingInset: max(inset.right, 0))
+                    bar(p, bottomInset: max(inset.bottom, tight ? 8 : 12), trailingInset: max(inset.right, 0), tight: tight)
                 }
                 .frame(maxWidth: .infinity)
             })
@@ -363,7 +366,7 @@ struct PremiumStoreView: View {
 
     /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
     /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
-    private func lowerBlocks(_ p: Pack, compact: Bool = false, pad: PadPack? = nil) -> some View {
+    private func lowerBlocks(_ p: Pack, compact: Bool = false, tight: Bool = false, pad: PadPack? = nil) -> some View {
         let big = dts.isAccessibilitySize && !compact
         let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
         let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
@@ -372,9 +375,9 @@ struct PremiumStoreView: View {
             else { HStack(alignment: .firstTextBaseline) { eyebrow; Spacer(minLength: 8); counts } }
         }
         .padding(.horizontal, 16)
-        let title = Text(p.title).font(Lux.font(30 * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+        let title = Text(p.title).font(Lux.font((tight ? 26 : 30) * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
         let line = Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
-        let switchRow = segmented.padding(.top, compact ? 12 : 16).padding(.horizontal, 16)
+        let switchRow = segmented.padding(.top, tight ? 8 : (compact ? 12 : 16)).padding(.horizontal, 16)
         return VStack(alignment: .leading, spacing: 0) {
             if pad != nil { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
@@ -386,14 +389,14 @@ struct PremiumStoreView: View {
             }
             .frame(maxWidth: pad.map { $0.blockW + 32 } ?? column).frame(maxWidth: .infinity)
             if pad != nil { Spacer(minLength: 12) }
-            if let pad { padGrid(p, pad) } else { tiles(p).padding(.top, compact ? 8 : (p.hasTricks ? 12 : 16)) }
+            if let pad { padGrid(p, pad) } else { tiles(p, bleed: compact ? max(inset.right, 0) : 0).padding(.top, tight ? 6 : (compact ? 8 : (p.hasTricks ? 12 : 16))) }
             if pad != nil { Spacer(minLength: 0) }
             if big {
                 VStack(alignment: .leading, spacing: 0) { eyebrowRow.padding(.top, 16); line }
                     .frame(maxWidth: pad.map { $0.blockW + 32 } ?? column).frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, pad != nil ? 0 : (compact ? 12 : 8)).padding(.bottom, compact ? 4 : 12)
+        .padding(.top, pad != nil ? 0 : (tight ? 6 : (compact ? 12 : 8))).padding(.bottom, compact ? 4 : 12)
     }
 
     private var segmented: some View {
@@ -411,7 +414,7 @@ struct PremiumStoreView: View {
         .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
     }
 
-    private func tiles(_ p: Pack) -> some View {
+    private func tiles(_ p: Pack, bleed: CGFloat = 0) -> some View {
         let owned = PackBarState.isOwned(p, store: store)
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {          // (fixed to the tallest tile: every tile stretches to it)
@@ -433,6 +436,8 @@ struct PremiumStoreView: View {
         }
         .contentMargins(.horizontal, tileMargin, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
+        .scrollEdgeFade()          // (a tile that runs on past the edge fades; it is never cut hard)
+        .padding(.trailing, -bleed)          // (sideways the row runs on to the screen's edge instead of ending hard at the page's inset)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
     }
 
@@ -634,9 +639,10 @@ struct PremiumStoreView: View {
     // MARK: the bar
 
     /// Pinned, opaque, a 1 pt gold hairline on top. The buy buttons, the quiet capsules and the one line under them (the mockup's exact texts).
-    private func bar(_ p: Pack, bottomInset: CGFloat, trailingInset: CGFloat, width: CGFloat? = nil) -> some View {
+    private func bar(_ p: Pack, bottomInset: CGFloat, trailingInset: CGFloat, width: CGFloat? = nil, tight: Bool = false) -> some View {
         let state = PackBarState.of(p, store: store)
-        return VStack(spacing: 8) {
+        let btnH: CGFloat = (tight ? 44 : 56) * sc
+        return VStack(spacing: tight ? 6 : 8) {
             if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
             switch state {
             case .buy(let price):
@@ -644,12 +650,12 @@ struct PremiumStoreView: View {
                 layout {
                     Button { AudioHub.shared.uiTap(); gate = true } label: {
                         Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.goldGradient))
+                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: btnH).background(Capsule().fill(Lux.goldGradient))
                     }
                     .buttonStyle(.plain).disabled(store.isBusy(pack: p)).accessibilityIdentifier("premium-buy")
                     Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
                         Text("Not now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.6)
-                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
+                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: btnH).background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("premium-cancel")
                 }
@@ -679,7 +685,7 @@ struct PremiumStoreView: View {
                 }
             }
         }
-        .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
+        .padding(.top, tight ? 8 : 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
         .frame(maxWidth: width ?? column).frame(maxWidth: .infinity)
         .padding(.trailing, trailingInset)
         .background(Lux.midnight.overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 1) })

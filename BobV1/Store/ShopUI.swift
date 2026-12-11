@@ -142,13 +142,15 @@ struct ShopScreen: View {
     @ViewBuilder private var tabExtras: some View {
             if tab == .wear {
                 SlotChips(slot: $wearSlot, slots: WearSlot.allCases.filter { s in ShopTab.wear.items.contains { $0.wear?.slot == s } }, idPrefix: "shop-slot-")
-                    .padding(.horizontal, 16).padding(.top, 8)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)          // (the row runs to the screen edges: the next chip peeks there as the hint, and a chip that fits is never dimmed)
+                    .scrollEdgeFade(width: 12)
+                    .padding(.top, 8)
             }
             if tab == .wear {
                 let t = ShopShowTheme.today
                 HStack(spacing: 8) {
                     Image(systemName: "star.fill").font(.system(size: 12 * sc, weight: .black)).foregroundStyle(ShowUI.goldDeep)
-                    Text(ShopShowTheme.banner(t)).font(SK.font(13 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75)
+                    Text(ShopShowTheme.banner(t).replacingOccurrences(of: " + ", with: "\u{00A0}+\u{00A0}")).font(SK.font(13 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -195,8 +197,8 @@ struct ShopScreen: View {
             }
             .padding(.horizontal, wide ? 4 : 16)
         }
-        .onAppear { if wide { proxy.scrollTo(tab, anchor: .center) } }
-        .onChange(of: tab) { _, t in if wide { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(t, anchor: .center) } } }
+        .onAppear { proxy.scrollTo(tab, anchor: .center) }          // (the open tab is fully in view on every phone and iPad, upright or sideways)
+        .onChange(of: tab) { _, t in withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(t, anchor: .center) } }
         }
     }
 
@@ -272,11 +274,13 @@ struct ShopScreen: View {
                     }
                     .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
                 }
-                else { Text(item.isWearable ? "Just for looks" : " ").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
+                else if item.isWearable { Text("Just for looks").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }          // (a plain food has no chip and no empty line: the price sits right under the name)
+                Spacer(minLength: 0)          // (a card with a shorter body than its row neighbour keeps its price row on the same line)
                 ShopPriceRow(price: item.price, afford: afford, ownedNote: owned > 0 ? (item.unique && !item.isWearable ? "Owned" : "owned x\(owned)") : nil, sc: sc)
+                    .padding(.top, -8 * sc)          // (cancels the stack gap the spacer adds: the card is as tall as before)
             }
             .padding(10)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(SK.card).shadow(color: SK.shadow.opacity(0.10), radius: 5, y: 2))
         }
         .buttonStyle(.plain)
