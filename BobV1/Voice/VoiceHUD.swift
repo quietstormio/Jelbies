@@ -65,8 +65,14 @@ struct VoiceMicButton: View {
                         .onDisappear { breathe = false }
                 }
             }
-            .overlay(alignment: .top) {
-                if listening { VoiceBars(level: voice.level).offset(y: -26).allowsHitTesting(false) }
+            .overlay(alignment: .leading) {
+                // The level bars sit beside the mic, on the room just right of the rail (a small cream pill), never over the rail's other buttons.
+                if listening {
+                    VoiceBars(level: voice.level).padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(SK.cream.opacity(0.92)).shadow(color: SK.shadow.opacity(0.2), radius: 3, y: 1))
+                        .offset(x: HUDTuning.railWidth + 6)
+                        .allowsHitTesting(false)
+                }
             }
             .scaleEffect(listening ? 1.12 : 1)
             .contentShape(Circle())
