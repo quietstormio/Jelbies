@@ -261,7 +261,7 @@ struct TownView: View {
 
     private func content(pad: CGFloat) -> some View {
         let compact = vsc == .compact
-        return VStack(spacing: compact ? 6 : 10) {
+        return VStack(spacing: PadLayout.isPad ? Space.row * pad : (compact ? 6 : 10)) {
             HStack(spacing: 10) {
                 Button { AudioHub.shared.uiTap(); home() } label: {
                     HStack(spacing: 5) {
@@ -277,12 +277,16 @@ struct TownView: View {
                 DropsPill(wallet: care.bath.wallet)
             }
             chips
+            if PadLayout.isPad {
+                // iPad: the map and the tiles are laid out from the FREE size (below the header and the tabs) so the All page fits and fills with no scrolling
+                GeometryReader { g in padPage(size: CGSize(width: g.size.width, height: max(0, g.size.height - Space.gutter * pad)), pad: pad) }
+            } else {
             ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 12 * pad) {
+                VStack(spacing: 12) {
                     AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
-                        .frame(maxWidth: PadLayout.isPad ? 760 * pad : 520)
-                    LazyVGrid(columns: gridColumns(compact: compact, pad: pad), spacing: 12 * pad) {
+                        .frame(maxWidth: 520)
+                    LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
                         ForEach(shown) { p in tile(p, compact: compact) }
                     }
                     Color.clear.frame(height: 1).id("town-bottom")
@@ -292,12 +296,33 @@ struct TownView: View {
             .scrollBounceBehavior(.basedOnSize)
             .task { await devScrollBottom(proxy) }
             }
+            }
         }
     }
 
-    /// iPhone: 4 columns on its side, else 2 (as before). iPad: as many ~190 pt tiles as fit the capped column.
-    private func gridColumns(compact: Bool, pad: CGFloat = 1) -> [GridItem] {
-        if PadLayout.isPad { return [GridItem(.adaptive(minimum: 170 * pad, maximum: 230 * pad), spacing: 12 * pad)] }
+    /// iPad page: the map and the tiles at the sizes `TownPadLayout` works out for the free area; the scroll view is only a safety net (big text) and does not move when everything fits.
+    private func padPage(size: CGSize, pad: CGFloat) -> some View {
+        let all = TownPadLayout.make(size: size, pad: pad, count: 10)
+        let L = shown.count == 10 ? all : TownPadLayout.make(size: size, pad: pad, count: shown.count, basedOn: all)
+        let m = TownTileMetrics(tileW: L.tileW, tileH: L.tileH)
+        return ScrollView(.vertical, showsIndicators: false) {
+            ZStack(alignment: .topLeading) {
+                AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
+                    .frame(width: L.mapW, height: L.mapH)
+                    .offset(x: L.mapX, y: L.mapY)
+                ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
+                    tile(p, compact: false, metrics: m)
+                        .frame(width: L.tileW, height: L.tileH)
+                        .offset(x: L.blockX + CGFloat(i % L.cols) * (L.tileW + L.gap), y: L.blockY + CGFloat(i / L.cols) * (L.tileH + L.gap))
+                }
+            }
+            .frame(width: size.width, height: max(size.height, L.usedHeight), alignment: .topLeading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// iPhone: 4 columns on its side, else 2 (as before).
+    private func gridColumns(compact: Bool) -> [GridItem] {
         return Array(repeating: GridItem(.flexible(), spacing: 12), count: compact ? 4 : 2)
     }
 
@@ -321,10 +346,10 @@ struct TownView: View {
         .padding(3).background(Capsule().fill(Color.white.opacity(0.8)))
     }
 
-    private func tile(_ p: Place, compact: Bool) -> some View {
+    private func tile(_ p: Place, compact: Bool, metrics m: TownTileMetrics? = nil) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return Button { AudioHub.shared.uiTap(); p.action() } label: {
-            Color.clear.aspectRatio(1, contentMode: .fit)
+            Color.clear.modifier(SquareOnPhone(square: m == nil))
                 .overlay {
                     ZStack(alignment: .topLeading) {
                         SK.card
@@ -335,15 +360,22 @@ struct TownView: View {
                             LinearGradient(stops: [.init(color: SK.cream.opacity(0.15), location: 0), .init(color: SK.cream.opacity(0.35), location: 0.5), .init(color: SK.cream.opacity(0.92), location: 0.78), .init(color: SK.cream.opacity(0.95), location: 1)], startPoint: .top, endPoint: .bottom)
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            Image(systemName: p.symbol).font(.system(size: 22, weight: .heavy)).foregroundStyle(SK.ink)
-                                .frame(width: 46, height: 46).background(Circle().fill(p.color.opacity(0.9)))
+                            let icon = m?.icon(hasTag: p.tag != nil) ?? 46
+                            Image(systemName: p.symbol).font(.system(size: icon * 22 / 46, weight: .heavy)).foregroundStyle(SK.ink)
+                                .frame(width: icon, height: icon).background(Circle().fill(p.color.opacity(0.9)))
                             Spacer(minLength: 4)
-                            if let tag = p.tag { MutationPill(text: tag).padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag") }
-                            Text(p.title).font(SK.font(compact ? 16 : 20, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
-                            Text(p.sub).font(SK.font(compact ? 11 : 13, .bold)).foregroundStyle(SK.ink.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8)
+                            if let tag = p.tag {
+                                if let m {          // iPad: the pill keeps its whole text and shrinks as one piece when the tile is narrower than the pill (166 pt)
+                                    let w = m.tileW - 2 * m.inset, fit = min(1, w / 166)
+                                    MutationPill(text: tag).fixedSize().scaleEffect(fit, anchor: .leading).frame(width: w, height: 26 * fit, alignment: .leading)
+                                        .padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag")
+                                } else { MutationPill(text: tag).padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag") }
+                            }
+                            Text(p.title).font(SK.font(m?.title ?? (compact ? 16 : 20), .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(m == nil ? 0.7 : 0.8)
+                            Text(p.sub).font(SK.font(m?.sub ?? (compact ? 11 : 13), .bold)).foregroundStyle(SK.ink.opacity(0.85)).lineLimit(2).minimumScaleFactor(m == nil ? 0.8 : 0.9)
                                 .multilineTextAlignment(.leading)
                         }
-                        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(m?.inset ?? 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
                 }
                 .clipShape(shape)
@@ -1052,4 +1084,108 @@ private struct ShowWardrobeGuard: ViewModifier {
 }
 extension View {
     func showWardrobeGuard(care: GameCare, screen: TownScreen?, who: Int, holding: Bool = false) -> some View { modifier(ShowWardrobeGuard(care: care, screen: screen, who: who, holding: holding)) }
+}
+
+
+/// Text and icon sizes inside an iPad Town tile, from the tile's own size (labels stay whole: title at least 14 pt, sub line at least 13 pt).
+struct TownTileMetrics {
+    let tileW: CGFloat, tileH: CGFloat
+    var title: CGFloat { min(max(tileW * 0.10, 14), 24) }
+    var sub: CGFloat { min(max(tileW * 0.07, 13), 17) }
+    var inset: CGFloat { min(max(tileW * 0.07, 9), 16) }
+    /// The round icon takes what the tile has left under the two text lines (a Mutation pill above the title takes 31 pt more).
+    func icon(hasTag: Bool) -> CGFloat {
+        let text = title * 1.25 + sub * 2.5 + 4 + (hasTag ? 5 + 26 * min(1, (tileW - 2 * inset) / 166) : 0)
+        return min(max(tileH - 2 * inset - text, 24), min(max(tileH * 0.27, 32), 60))
+    }
+}
+
+/// Geometry of the iPad Town page for the free area below the header and tabs (everything is in points of that area, origin top-left). `count` = tiles shown; the All tab (10) is the reference:
+/// upright = map across the top (full width), tiles under it in 5, 4 or 3 columns, whichever gives the most square tiles for the free height; sideways = map on the left, tiles 3 x 4 on the right
+/// (2 x 5 is tried too and loses on tile shape). Other tabs keep the All tab's tile width and grow a tile's height at most 1.5 x, block top-aligned.
+struct TownPadLayout {
+    var landscape = false, cols = 4, rows = 3
+    var gap: CGFloat = 12
+    var mapW: CGFloat = 0, mapH: CGFloat = 0, mapX: CGFloat = 0, mapY: CGFloat = 0
+    var tileW: CGFloat = 0, tileH: CGFloat = 0, blockX: CGFloat = 0, blockY: CGFloat = 0
+    var usedHeight: CGFloat = 0
+
+    static func make(size: CGSize, pad: CGFloat, count: Int, basedOn ref: TownPadLayout? = nil) -> TownPadLayout {
+        let W = size.width, F = size.height, gap = Space.row * pad, n = 10
+        var r = ref ?? TownPadLayout()
+        r.gap = gap
+        if W <= F {
+            r.landscape = false
+            if ref == nil {
+                let mapH0 = W / 2
+                var best: (c: Int, th: CGFloat, score: CGFloat)?
+                for c in [3, 4, 5] {
+                    let rows = (n + c - 1) / c
+                    let tw = (W - CGFloat(c - 1) * gap) / CGFloat(c)
+                    let th = (F - mapH0 - gap - CGFloat(rows - 1) * gap) / CGFloat(rows)
+                    let ratio = th / tw
+                    guard ratio >= 0.7 else { continue }
+                    let score = abs(log(ratio))
+                    if best == nil || score < best!.score { best = (c, th, score) }
+                }
+                if let b = best {
+                    r.cols = b.c; r.rows = (n + b.c - 1) / b.c
+                    r.tileW = (W - CGFloat(b.c - 1) * gap) / CGFloat(b.c)
+                    r.tileH = min(b.th, 1.25 * r.tileW)
+                    r.mapW = W; r.mapH = W / 2
+                } else {          // nothing fits at full map width: 5 columns, tiles 0.7 as tall as wide, the map takes the rest (narrower, centred)
+                    r.cols = 5; r.rows = 2
+                    r.tileW = (W - 4 * gap) / 5; r.tileH = 0.7 * r.tileW
+                    r.mapH = max(0, F - gap - 2 * r.tileH - gap); r.mapW = min(W, r.mapH * 2)
+                }
+                r.mapX = (W - r.mapW) / 2; r.mapY = 0
+                r.blockX = 0; r.blockY = r.mapH + gap
+                r.usedHeight = r.blockY + CGFloat(r.rows) * r.tileH + CGFloat(r.rows - 1) * gap
+            }
+            let rows = (count + r.cols - 1) / max(r.cols, 1)
+            if ref != nil, rows > 0 {
+                let room = (F - r.mapH - gap - CGFloat(rows - 1) * gap) / CGFloat(rows)
+                r.tileH = max(ref!.tileH, min(1.5 * ref!.tileH, room))
+                r.rows = rows
+                r.usedHeight = r.blockY + CGFloat(rows) * r.tileH + CGFloat(rows - 1) * gap
+            }
+            return r
+        }
+        r.landscape = true
+        if ref == nil {
+            let tmin = 98 * pad
+            var best: (c: Int, mw: CGFloat, tw: CGFloat, th: CGFloat, score: CGFloat)?
+            for c in [2, 3] {
+                let rows = (n + c - 1) / c
+                let mw = min(0.67 * W, W - gap - (CGFloat(c) * tmin + CGFloat(c - 1) * gap))
+                let tbw = W - gap - mw
+                let tw = (tbw - CGFloat(c - 1) * gap) / CGFloat(c)
+                let th = min(1.05 * tw, (F - CGFloat(rows - 1) * gap) / CGFloat(rows))
+                let score = abs(log(th / tw))
+                if best == nil || score < best!.score { best = (c, mw, tw, th, score) }
+            }
+            let b = best!
+            r.cols = b.c; r.rows = (n + b.c - 1) / b.c
+            r.mapW = b.mw; r.mapH = b.mw / 2; r.tileW = b.tw; r.tileH = b.th
+            r.blockX = b.mw + gap
+        }
+        let rows = (count + r.cols - 1) / max(r.cols, 1)
+        let th = (ref == nil || count == n) ? r.tileH : min(1.5 * r.tileH, (F - CGFloat(rows - 1) * gap) / CGFloat(max(rows, 1)))
+        r.tileH = max(th, r.tileH); r.rows = rows
+        let block = CGFloat(rows) * r.tileH + CGFloat(max(rows - 1, 0)) * gap
+        let rowH = max(block, r.mapH)
+        let y0 = count == n ? max(0, (F - rowH) / 2) : 0
+        r.mapX = 0; r.mapY = y0 + (rowH - r.mapH) / 2
+        r.blockY = y0 + (rowH - block) / 2
+        r.usedHeight = y0 + rowH
+        return r
+    }
+}
+
+/// The phone's Town tile is square (as before); the iPad page gives the tile its own width and height.
+private struct SquareOnPhone: ViewModifier {
+    let square: Bool
+    func body(content: Content) -> some View {
+        if square { content.aspectRatio(1, contentMode: .fit) } else { content }
+    }
 }

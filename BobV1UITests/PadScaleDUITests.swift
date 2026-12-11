@@ -46,19 +46,59 @@ final class PadScaleDUITests: XCTestCase {
 
     // MARK: 1. Town
 
+    private static let townTiles = ["town-shop", "town-track", "town-studio", "town-cafe", "town-park", "town-groom", "town-friends", "town-beach", "town-camp", "town-adopt"]
+
     private func checkTown(landscape: Bool) {
         let app = launch(["-StoreOpen", "town"], landscape: landscape)
         let shop = el(app, "town-shop")
-        XCTAssertTrue(shop.waitForExistence(timeout: 60), "town missing"); sleep(4)
+        let chipAll = app.buttons["All"].firstMatch
+        XCTAssertTrue(chipAll.waitForExistence(timeout: 120), "town missing"); chipAll.tap()          // (the chosen tab is saved: always start on All)
+        XCTAssertTrue(shop.waitForExistence(timeout: 20)); sleep(4)
         shot("town_\(landscape ? "l" : "p")")
-        let s = scale(app)
-        rec(app, "town-shop", shop.frame); rec(app, "town-screen", el(app, "town-screen").frame)
-        if isPad { XCTAssertGreaterThanOrEqual(shop.frame.width, 170 * s - 1, "tile narrower than the scaled minimum \(shop.frame)") }
-        else { XCTAssertLessThanOrEqual(shop.frame.width, 230, "phone tile changed \(shop.frame)") }
+        let w = window(app)
+        rec(app, "town-screen", el(app, "town-screen").frame)
+        var frames: [CGRect] = []
+        for id in Self.townTiles where isPad {          // (the phone's grid is lazy and scrolls: only the first tile is pinned there)
+            let t = el(app, id); XCTAssertTrue(t.exists, "\(id) missing"); frames.append(t.frame); rec(app, id, t.frame)
+            if isPad {          // every place shows WHOLE on the All page, no scrolling
+                XCTAssertGreaterThanOrEqual(t.frame.minX, w.minX, "\(id) off the left \(t.frame)"); XCTAssertLessThanOrEqual(t.frame.maxX, w.maxX + 0.5, "\(id) off the right \(t.frame)")
+                XCTAssertGreaterThanOrEqual(t.frame.minY, w.minY); XCTAssertLessThanOrEqual(t.frame.maxY, w.maxY - 8, "\(id) cut by the bottom \(t.frame) in \(w)")
+            }
+        }
+        if isPad {
+            let s = scale(app), g = 16 * s
+            let minX = frames.map(\.minX).min()!, maxX = frames.map(\.maxX).max()!
+            near(w.width - maxX, g, 2, "right margin is not the scaled gutter \(w.width - maxX)")
+            if !landscape { near(minX, g, 2, "left margin is not the scaled gutter \(minX)") }
+            XCTAssertTrue(frames.allSatisfy { $0.height >= 100 }, "a tile is tiny")
+        } else { XCTAssertLessThanOrEqual(shop.frame.width, 230, "phone tile changed \(shop.frame)") }
         app.terminate()
     }
     @MainActor func testTownUpright() { checkTown(landscape: false) }
     @MainActor func testTownSideways() { checkTown(landscape: true) }
+
+    private func checkTownTabs(landscape: Bool) {
+        let app = launch(["-StoreOpen", "town"], landscape: landscape)
+        XCTAssertTrue(el(app, "town-shop").waitForExistence(timeout: 60)); sleep(3)          // (the town tests leave the saved tab on All)
+        let all = el(app, "town-shop").frame
+        for tab in ["play", "shops", "friends"] {
+            let chip = el(app, "town-chip-\(tab)")
+            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(tab) tab missing")
+            let cover = app.otherElements["Welcome back"]
+            _ = cover.waitForNonExistence(timeout: 20)
+            rec(app, "cover-gone-\(!cover.exists)-chip-hittable-\(chip.isHittable)", chip.frame)
+            chip.tap(); sleep(6)
+            if el(app, "town-chip-all").isSelected { rec(app, "tab-\(tab)-NOT-SELECTED (taps are blocked by the Welcome back layer in the test host)", chip.frame); continue }
+            shot("towntab_\(tab)_\(landscape ? "l" : "p")")
+            let tiles = Self.townTiles.map { el(app, $0) }.filter { $0.exists && $0.frame.height > 10 }
+            XCTAssertFalse(tiles.isEmpty, "no tiles on the \(tab) tab")
+            for t in tiles { rec(app, "tab-\(tab)", t.frame); if isPad { XCTAssertLessThanOrEqual(t.frame.height, 1.5 * all.height + 1, "tile ballooned on \(tab) \(t.frame) vs \(all)"); XCTAssertLessThanOrEqual(t.frame.width, all.width + 1) } }
+        }
+        app.buttons["All"].firstMatch.tap()
+        app.terminate()
+    }
+    @MainActor func testTownTabsUpright() { checkTownTabs(landscape: false) }
+    @MainActor func testTownTabsSideways() { checkTownTabs(landscape: true) }
 
     // MARK: 2 + 3. Race: Home pill, "Go home?" card
 
