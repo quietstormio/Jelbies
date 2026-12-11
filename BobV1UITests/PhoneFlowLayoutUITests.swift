@@ -58,7 +58,8 @@ final class PhoneFlowLayoutUITests: XCTestCase {
         let extra = (ProcessInfo.processInfo.environment["PHONEFLOW_EXTRA"] ?? "").split(separator: ",").map(String.init)          // (e.g. "-ToySeed,1,-GrantTrick,strut": own a toy and a trick)
         let app = launch(["-StoreOpen", "shop", "-StoreTab", tab] + extra)
         XCTAssertTrue(app.otherElements["shop-screen"].waitForExistence(timeout: 120) || app.descendants(matching: .any)["shop-screen"].waitForExistence(timeout: 5))
-        sleep(3); shot("69\(tab)_top")
+        let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }          // (the shop's first-visit tip card)
+        sleep(2); shot("69\(tab)_top")
         let win = app.windows.firstMatch
         win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.1, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76)))
         sleep(2); shot("69\(tab)_mid")
