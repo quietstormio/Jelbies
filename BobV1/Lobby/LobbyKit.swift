@@ -336,7 +336,7 @@ struct LobbyCarouselCard<Art: View>: View {
             if !fillH { Spacer(minLength: 0) }
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
-        .frame(width: stretchW.map { max($0, w) } ?? w, alignment: .topLeading)          // (iPad: the row's cards share the free width; the picture keeps its height)
+        .frame(width: stretchW.map { fillH ? $0 : max($0, w) } ?? w, alignment: .topLeading)          // (two-column page: the shared width may be under the card's own 150, down to 130, so a whole number of cards shows)          // (iPad: the row's cards share the free width; the picture keeps its height)
         .frame(maxHeight: fillH ? nil : .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
         .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))

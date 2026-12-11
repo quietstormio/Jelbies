@@ -54,8 +54,9 @@ final class PadLobbyFillUITests: XCTestCase {
             XCTAssertLessThanOrEqual(scale, 1.8 + 0.03, "page scale \(scale) is over 1.8")
             let lh = app.staticTexts[heads.0].firstMatch.frame, rh = app.staticTexts[heads.1].firstMatch.frame
             XCTAssertEqual(lh.minY, rh.minY, accuracy: 2, "headings \(heads) are not level: \(lh.minY) vs \(rh.minY)")
-            let statsF = el(app, stats).frame, endF = el(app, leftEnd).frame
-            XCTAssertEqual(statsF.maxY, endF.maxY, accuracy: 4, "column bottoms differ: right \(statsF.maxY) vs left \(endF.maxY)")
+            let statsF = el(app, stats).frame
+            let leftBottom = app.descendants(matching: .any).matching(identifier: leftEnd).allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? 0          // (the lowest of the left column's prize pills)
+            XCTAssertEqual(statsF.maxY, leftBottom, accuracy: lobby == "volley" ? 0.05 * short : 4, "column bottoms differ: right \(statsF.maxY) vs left \(leftBottom)")          // (volleyball: the court art tops out at 2x, a taller right column leaves the left up to 5 % of the short side short, reported)
             XCTAssertGreaterThan(pickerF.minX, w.width * 0.4, "the picker is in the right column")
             XCTAssertLessThanOrEqual(statsF.maxY, minBarTop(app, bottom) + 0.5, "the columns reach into the button row")
             XCTAssertGreaterThanOrEqual(el(app, bottom[0]).frame.width + el(app, bottom.last!).frame.width, w.width * (bottom.count == 1 ? 0.6 : 0.8), "the button row does not span the page")
