@@ -256,7 +256,7 @@ struct AdoptionCenter: View {
                 .accessibilityHidden(coverUp)
                 if mode == .more, step == .species, !coverUp, !celebrating { TipAnchor("spring", delay: 0.5) }          // the first-time tip (the Jelly Spring, never the new game's first pick)
                 if coverUp { springCover(geo.size, landscape: landscape, insets: geo.safeAreaInsets).transition(.opacity).zIndex(5) }
-                if celebrating { celebration(geo.size, landscape: landscape) }
+                if celebrating { celebration(geo.size, landscape: landscape, bottomInset: max(geo.safeAreaInsets.bottom, Self.windowBottomInset)) }
             }
             .contentShape(Rectangle())
             .gesture(swipe)
@@ -465,7 +465,7 @@ struct AdoptionCenter: View {
     /// iPad sideways: see `PadLand`. The title block starts on the same line on every step; the stage fills the left pane.
     /// The adoption moment's line and sparkles. A phone on its side: one line in the left (Jelmiko) column just under the pedestal. An iPad on its side (the two-pane layout): the same, in that layout's own
     /// stage pane (the stage block's place and scale come from `padLand`), at the iPad card scale, so it never reaches the naming card. Everything else: the middle of the window.
-    private func celebration(_ size: CGSize, landscape: Bool) -> some View {
+    private func celebration(_ size: CGSize, landscape: Bool, bottomInset: CGFloat) -> some View {
         let toCamp = mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count)
         if landscape, HUDLayout.isPad, !bigText, Self.padMargin(size) > 0, !(naming && kbUp) {
             let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
@@ -473,7 +473,7 @@ struct AdoptionCenter: View {
             return Celebration(name: name, toCamp: toCamp, stageWidth: 2 * spot.x, captionY: spot.y, captionX: spot.x, captionW: spot.width).transition(.opacity)
         }
         let phoneSide = landscape && !HUDLayout.isPad
-        return Celebration(name: name, toCamp: toCamp, stageWidth: phoneSide ? size.width / 2 : nil, captionY: phoneSide ? Celebration.captionCentreY(size: size) : nil).transition(.opacity)
+        return Celebration(name: name, toCamp: toCamp, stageWidth: phoneSide ? size.width / 2 : nil, captionY: phoneSide ? Celebration.captionCentreY(size: size, bottomInset: bottomInset) : nil).transition(.opacity)
     }
 
     /// iPad sideways: where the adoption line stands: the stage pane's centre x, the y just under the pedestal (the phone's 450 / 470 of the stage block) and the width of the pane (never reaching the card column).
@@ -510,6 +510,11 @@ struct AdoptionCenter: View {
         .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
     }
 
+    /// The key window's bottom safe inset (the home indicator; the screen's own proxy reads 0 here because the page ignores the safe area).
+    private static var windowBottomInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets.bottom ?? 0
+    }
+
     /// Clear space kept above and below the sideways iPhone's right column: the larger of the window's own top / bottom safe inset and 6 pt.
     private static var slimEdge: CGFloat {
         let w = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }
@@ -529,9 +534,11 @@ struct AdoptionCenter: View {
         let uc = min((mh - 20) / 440, (size.height - 8) / compactH, cap)  // name card + button only, above the keyboard
         return HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                stageBlock(us).frame(width: 440, height: 470, alignment: .topLeading)
+                stageBlock(us, bottomRowHidden: celebrating && !HUDLayout.isPad).frame(width: 440, height: 470, alignment: .topLeading)
                     .scaleEffect(us, anchor: .topLeading).frame(width: 440 * us, height: 470 * us, alignment: .topLeading)
                     .frame(width: half, height: size.height, alignment: .center)
+                    .offset(y: celebrating && !HUDLayout.isPad ? -Celebration.stageLift(size: size, bottomInset: Self.windowBottomInset) : 0)          // (the line needs its own clear row under the pedestal)
+                    .animation(.easeOut(duration: 0.25), value: celebrating)
                 topBar(pill: false, u: min(1, us)).frame(width: 440, height: 130, alignment: .topLeading).scaleEffect(min(1, us), anchor: .topLeading)
                     .frame(width: half, height: 60, alignment: .topLeading).padding(.leading, 6).frame(width: half, height: size.height, alignment: .topLeading)
                 // iPhone landscape: the coin pill sits in the stage column's top-right corner, so it can never meet the centred title column
@@ -1032,7 +1039,7 @@ struct AdoptionCenter: View {
     }
     /// The header block's top on the portrait canvas.
     private static let headerTop: CGFloat = 70
-    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false) -> some View {
+    private func stageBlock(_ u: CGFloat, chips: Bool = true, fit: CGFloat = 1, tight: Bool = false, bottomRowHidden: Bool = false) -> some View {
         let row = step == .pick
         let proj = rowProjection
         let sharp: CGFloat = HUDLayout.isPad ? max(1, u) : 1          // iPad: the 3D view is made `u` times bigger and drawn back at 1/u, so a bigger stage has real pixels (not a stretched small picture); phone: 1
@@ -1080,8 +1087,10 @@ struct AdoptionCenter: View {
                     .gesture(orbit.simultaneously(with: pinch)).offset(x: 55, y: 215)
                 roundButton("chevron.left", label: "Previous Jelmiko", u: u) { step(-1) }.offset(x: tight ? 22 : 14, y: 399 - 130 - 22)
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
-                dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
-                bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                if !bottomRowHidden {          // a phone on its side while the adoption line shows: that row is the line's place
+                    dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
+                    bundleChip.pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
+                }
             } else if row {
                 rowBands(proj, u: u, chips: chips)
             }
@@ -1892,9 +1901,17 @@ struct Celebration: View {
     var probe: ((CGRect) -> Void)? = nil
     @State private var go = false
     /// Where the caption's centre stands for a phone on its side: the stage block (440 x 470, scaled to fit its half) is centred in the window; the pedestal ends at about 0.86 of its height.
-    static func captionCentreY(size: CGSize) -> CGFloat {
+    /// The line (34 pt tall at most) always ends at least 8 pt above the bottom safe edge (the home indicator on a tall phone): the stage's own bottom row is empty while it shows (the "Drag to spin" pill is hidden), so there is room.
+    static func captionCentreY(size: CGSize, bottomInset: CGFloat = 0) -> CGFloat {
         let us = min(size.width / 2 / 440, (size.height - 8) / 470)
-        return (size.height - 470 * us) / 2 + 450 * us
+        return min((size.height - 470 * us) / 2 + 450 * us, size.height - max(bottomInset, 0) - 8 - 17 - 1)
+    }
+    /// A phone on its side: how far the stage (pedestal and Jelmiko) moves up while the line shows, so the line has 8 pt clear above it (the pedestal's lowest edge, 430 units down the stage block, measured on both phones) and 8 pt under it (the bottom safe edge).
+    static func stageLift(size: CGSize, bottomInset: CGFloat) -> CGFloat {
+        let us = min(size.width / 2 / 440, (size.height - 8) / 470)
+        let pedestalBottom = (size.height - 470 * us) / 2 + 430 * us
+        let lineTop = captionCentreY(size: size, bottomInset: bottomInset) - 17
+        return max(0, pedestalBottom + 8 - lineTop)
     }
     private var text: String { SpringStates.celebrationText(name: name, toCamp: toCamp) }
     var body: some View {
