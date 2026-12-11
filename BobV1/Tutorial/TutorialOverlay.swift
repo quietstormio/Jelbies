@@ -288,7 +288,7 @@ struct TutorialOverlay: View {
             if step.kind == .arrival {
                 Color.clear.overlay(alignment: .bottom) { CoachSkipChip { tutorial.skip() }.padding(.bottom, max(safe.bottom, 10) + 14) }
             } else {
-                if (step.kind == .spot || step.kind == .intro), let spot { CoachSpotlight(spot: spot, pulse: motion) }
+                if (step.kind == .spot || step.kind == .intro), let spot { CoachSpotlight(spot: spot, pulse: motion, dimmed: step.target == "jelmiko" ? targets.dimmed(in: spot, target: nil) : targets.dimmed(in: spot, target: spot)) }
                 if step.id == "out.town" { CoachSpotlight(spot: nil, pulse: false) }          // (the usual dim, no hole: the cream card reads as a card over the cream page)
                 if DevArgs.enabled, (step.kind == .spot || step.kind == .intro), let spot {          // (UI tests only: the circle's frame as an element)
                     Color.clear.frame(width: spot.hole.width, height: spot.hole.height).allowsHitTesting(false)

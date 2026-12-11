@@ -212,6 +212,7 @@ struct GameScreen: View {
                                 }
                                 .padding(.horizontal, 4)
                                 .hudFrost(in: .capsule)
+                                .tutorialDim("hud-top-left")          // (inside the iPad scale, so the frame it reports is the drawn one)
                             }
                             .scaleEffect(ps, anchor: .topLeading)          // (iPad only; 1 = no change)
                             .transition(.opacity)
@@ -220,8 +221,8 @@ struct GameScreen: View {
                         if !focus.isActive, !cleaning, !racing {
                             GlassEffectContainer(spacing: 8) {
                                 HStack(spacing: 8) {
-                                    DropsPill(wallet: model.care.bath.wallet, glass: true)
-                                    RosterButton(care: model.care, open: $rosterOpen)
+                                    DropsPill(wallet: model.care.bath.wallet, glass: true).tutorialDim("hud-drops")
+                                    RosterButton(care: model.care, open: $rosterOpen).tutorialDim("hud-roster")
                                 }
                             }
                             .scaleEffect(ps, anchor: .topTrailing)
@@ -265,6 +266,7 @@ struct GameScreen: View {
                                 .padding(.vertical, 6)
                                 .frame(width: HUDTuning.railWidth)
                                 .hudFrost(in: .capsule)
+                                .tutorialDim("hud-rail")          // (inside the iPad scale, so the frame it reports is the drawn one)
                             }
                             .scaleEffect(ps, anchor: .bottomLeading)          // (iPad only)
                             .accessibilityElement(children: .contain)

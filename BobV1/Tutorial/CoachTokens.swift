@@ -86,6 +86,15 @@ struct CoachSpot: Equatable {
     var holeRadius: CGFloat { controlRadius + Coach.ringGap }
     var holePath: Path { Path(roundedRect: hole, cornerRadius: holeRadius, style: .continuous) }
     func contains(_ p: CGPoint) -> Bool { holePath.contains(p) }
+    var controlPath: Path { Path(roundedRect: rect, cornerRadius: controlRadius, style: .continuous) }
+    /// Pure geometry: which fixed controls are drawn dimmed again inside `hole` (those that touch it, but never the step's own target or a control that holds the target).
+    static func dimmedControls(_ controls: [CoachSpot], hole: CoachSpot, target: CoachSpot?) -> [CoachSpot] {
+        controls.filter { c in
+            guard c.rect.intersects(hole.hole) else { return false }
+            if let t = target, c.rect.insetBy(dx: -1, dy: -1).contains(t.rect) { return false }
+            return true
+        }
+    }
 }
 
 /// The pointer: tip up or down.
@@ -170,6 +179,7 @@ struct CoachDots: View {
 struct CoachSpotlight: View {
     let spot: CoachSpot?
     var pulse = true
+    var dimmed: [CoachSpot] = []          // (fixed controls the hole overlaps: tinted again so only the room and the Jelmiko are lit)
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !pulse)) { tl in
             let k = pulse ? 0.5 + 0.5 * sin(tl.date.timeIntervalSinceReferenceDate * 3.2) : 0.5
@@ -178,6 +188,12 @@ struct CoachSpotlight: View {
                 var p = Path(CGRect(origin: .zero, size: sz))
                 p.addPath(spot.holePath)
                 ctx.fill(p, with: .color(Coach.dim), style: FillStyle(eoFill: true))
+                if !dimmed.isEmpty {
+                    ctx.drawLayer { l in
+                        l.clip(to: spot.holePath)
+                        for d in dimmed { l.fill(d.controlPath, with: .color(Coach.dim)) }
+                    }
+                }
                 let grow = 3 * k
                 let ring = spot.hole.insetBy(dx: -grow, dy: -grow)
                 ctx.stroke(Path(roundedRect: ring, cornerRadius: spot.holeRadius + grow, style: .continuous), with: .color(.white.opacity(0.55 + 0.4 * k)), lineWidth: Coach.ringWidth)
