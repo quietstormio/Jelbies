@@ -9,7 +9,7 @@ import XCTest
 final class HUDPanelFitUITests: XCTestCase {
     private func launch(_ orient: UIDeviceOrientation) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-Mute", "1", "-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-SkipIntro", "1", "-Jelbies.started.v1", "YES", "-BlobNoWander", "1"]
+        app.launchArguments += ["-Mute", "1", "-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-SkipIntro", "1", "-Jelbies.started.v1", "YES", "-BlobNoWander", "1", "-ClockHour", "12", "-Jelbies.tutorial.state.v1", "done", "-Jelbies.firstDayTour.done.v1", "YES"]
         app.launch()
         XCUIDevice.shared.orientation = orient
         sleep(6)
