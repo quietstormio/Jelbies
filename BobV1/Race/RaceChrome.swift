@@ -313,7 +313,7 @@ struct RacePlacingsCard: View {
                 .resultText("title").accessibilityAddTraits(.isHeader)
             Text("\(race.ui.course.title) course")
                 .playFont(15, .semibold)
-                .foregroundStyle(CareMenu.brown.opacity(0.7))
+                .foregroundStyle(CareMenu.brown.opacity(0.92))
                 .resultText("course")
         }
     }
@@ -350,7 +350,7 @@ struct RacePlacingsCard: View {
             .multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).resultProbe("name\(p.place)")
         let time = Text(p.time.map { String(format: "%.1f s", $0) } ?? "-")
             .playFont(16, .semibold).monospacedDigit()
-            .foregroundStyle(CareMenu.brown.opacity(0.85))
+            .foregroundStyle(CareMenu.brown.opacity(0.95))
             .fixedSize().resultProbe("time\(p.place)")
         return Group {
             if dts.isAccessibilitySize {
@@ -470,7 +470,7 @@ private struct RaceRewardRow<Lead: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).playFont(16, .bold).foregroundStyle(CareMenu.brown).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe(probe)
                 if let detail {
-                    Text(detail).playFont(13, .medium).foregroundStyle(CareMenu.brown.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe(detailProbe)
+                    Text(detail).playFont(13, .medium).foregroundStyle(CareMenu.brown.opacity(0.92)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).resultProbe(detailProbe)
                         .accessibilityIdentifier(detailID ?? "\(id)-detail")
                 }
             }

@@ -115,6 +115,14 @@ struct VoiceTip: View {
             .task(id: shown && voice.openCount == 0 && !FirstDayTour.shared.holdsGame) {
                 guard shown, voice.openCount == 0, !FirstDayTour.shared.holdsGame else { return }
                 try? await Task.sleep(nanoseconds: 600_000_000)
+                // one line at a time: wait for a quiet bar (nothing up or queued for 0.35 s, so the last line's 0.25 s fade-out is over) instead of fading in over another line; at most 20 s
+                var quiet = 0.0, waitedForBar = 0.0
+                while !Task.isCancelled, quiet < 0.35, waitedForBar < 20 {
+                    let c = GameMessageCenter.shared
+                    if c.current == nil && c.queue.isEmpty { quiet += 0.1 } else { quiet = 0 }
+                    try? await Task.sleep(nanoseconds: 100_000_000); waitedForBar += 0.1
+                }
+                if Task.isCancelled { return }
                 GameMessageCenter.shared.post(Self.text(tapMode: VoiceCoordinator.tapMode), priority: .chatty, identifier: "voice-tip", sticky: GameMessageCenter.hintsSticky,
                                               onShown: { UserDefaults.standard.set(1, forKey: VoiceTip.key) })          // (seen only once it was on the bar, not when replaced or dropped from the queue)
                 if GameMessageCenter.hintsSticky {          // stays until the mic is used

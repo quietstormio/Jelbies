@@ -172,7 +172,7 @@ struct SettingsScreen: View {
                 .accessibilityLabel("Skip song").accessibilityIdentifier("settings-skip")
             }
             slider("Sound effects", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
-            Text("Jelmiko voices follow the sound effects volume.").font(CloudTheme.font(12, .regular)).foregroundStyle(ink.opacity(0.65))
+            Text("Jelmiko voices follow the sound effects volume.").font(CloudTheme.font(12, .regular)).foregroundStyle(CloudTheme.caption)
             Toggle("Haptics", isOn: $hapticsOn)
                 .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).tint(theme.controlAccent).frame(minHeight: 44)
                 .accessibilityIdentifier("settings-haptics-toggle")

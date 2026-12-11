@@ -213,7 +213,7 @@ struct TrophyCaseOverlay: View {
                     TrophyShelfCard(care: care, compact: compact, maxListHeight: compact ? g.size.height - 164 : g.size.height - lift - (lift > g.size.height * 0.31 ? 226 : 262))
                         .frame(maxWidth: compact ? 600 : 420)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .bottomTrailing : .bottom)
-                        .padding(.leading, 12).padding(.trailing, compact ? 92 : 12).padding(.bottom, compact ? 12 : lift)
+                        .padding(.leading, compact ? 12 + HUDTuning.railWidth + 16 : 12).padding(.trailing, compact ? 92 : 12).padding(.bottom, compact ? 12 : lift)          // (sideways the card also keeps clear of the left rail, so none of it shows under the card)
                         .transition(.move(edge: compact ? .trailing : .bottom).combined(with: .opacity))
                 }
             }
