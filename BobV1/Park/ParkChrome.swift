@@ -60,18 +60,23 @@ struct ParkChrome: View {
                 }
                 if park.place == .camp { CampChrome(care: care) }          // (the Camp yard's furniture: Park/CampChrome.swift)
                 if park.phase == .playing, park.place == .park, !care.play.active {
-                    if let vid = park.card, let v = book.visitor(vid) {
+                    if let vid = park.card, let v = book.visitor(vid), park.gift == nil {          // (a friend's gift is the news: the visitor card waits, still open, until the gift card is gone)
+                        let top: CGFloat = g.size.width > g.size.height ? 60 : 112, bottom: CGFloat = 84          // (the top row(s) above, Go home below: the card lives in the band between, never resizes the HUD)
                         if vsc == .compact {
-                            HStack { Spacer(); VisitorCard(care: care, visitor: v).frame(width: min(320, g.size.width * 0.38)).padding(.top, 112).padding(.bottom, 80).padding(.trailing, 8) }
+                            HStack { Spacer(); VisitorCard(care: care, visitor: v, maxHeight: g.size.height - top - bottom).frame(width: min(320, g.size.width * 0.38)) }
+                                .padding(.top, top).padding(.bottom, bottom).padding(.trailing, 8)
+                                .frame(width: g.size.width, height: g.size.height, alignment: .trailing)
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
                         } else {
-                            VStack { Spacer(); VisitorCard(care: care, visitor: v).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardH = $0 }.padding(.horizontal, 10).padding(.bottom, 84) }
+                            let s = HUDLayout.padScale(size: g.size)          // (iPad: a centred card of a readable width, text at the iPad scale; a phone is s = 1 and unchanged)
+                            VStack { Spacer(minLength: 0); VisitorCard(care: care, visitor: v, scale: s, maxHeight: g.size.height - top - bottom).frame(maxWidth: HUDLayout.isPad ? 460 * s : .infinity).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardH = $0 }.padding(.horizontal, 10).padding(.bottom, bottom) }
+                                .frame(width: g.size.width, height: g.size.height)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
                     VStack(spacing: 10) {
                         Spacer()
-                        if toysOpen { toyStrip.padding(.bottom, park.card != nil && vsc != .compact ? cardH + 4 : 0).padding(.trailing, park.card != nil && vsc == .compact ? min(320, g.size.width * 0.38) + 24 : 0).transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity)) }
+                        if toysOpen { toyStrip.padding(.bottom, park.card != nil && park.gift == nil && vsc != .compact ? cardH + 4 : 0).padding(.trailing, park.card != nil && park.gift == nil && vsc == .compact ? min(320, g.size.width * 0.38) + 24 : 0).transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity)) }
                         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); toysOpen = false; park.goHome() } label: {
                             HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go home") }
                                 .font(SK.font(19, .black)).foregroundStyle(SK.ink)
@@ -84,8 +89,8 @@ struct ParkChrome: View {
                     .padding(.bottom, 24)
                     .transition(.opacity)
                 }
-                if let g = park.gift, let item = StoreCatalog.item(g.itemID) {
-                    ParkGiftCard(friend: g.friend, item: item) { park.gift = nil }
+                if let gf = park.gift, let item = StoreCatalog.item(gf.itemID) {
+                    ParkGiftCard(friend: gf.friend, item: item, top: g.size.width > g.size.height ? 60 : 112, bottom: 86) { park.gift = nil }
                         .transition(.opacity)
                 }
                 Color.white.opacity(Double(park.wipe)).ignoresSafeArea().allowsHitTesting(park.wipe > 0).accessibilityHidden(true)
@@ -96,6 +101,7 @@ struct ParkChrome: View {
             .animation(.easeInOut(duration: 0.25), value: park.phase == .playing)
             .animation(.easeInOut(duration: 0.2), value: toysOpen)
             .onChange(of: care.play.active) { _, on in if on { toysOpen = false } }
+            .onChange(of: park.gift != nil) { _, on in if on { toysOpen = false } }          // (the gift is the news: the toy strip steps aside so the gift card stands clear of every button)
             .animation(.easeInOut(duration: 0.25), value: park.gift?.itemID)
         }
         .allowsHitTesting(park.active || park.gift != nil)
@@ -258,56 +264,90 @@ struct VisitorCard: View {
     let visitor: ParkVisitor
     /// At home the card is the guest's (a friend over): all the Jelbies' hearts, and Say goodbye instead of the invite.
     var home = false
+    /// iPad (`HUDLayout.padScale`): the text and the round buttons grow with it; 1 on a phone and at home.
+    var scale: CGFloat = 1
+    /// The tallest the card may be (the band between the park's top row and Go home); nil = as tall as it needs. A card that cannot fit scrolls its middle (the blurb and the hearts) between the
+    /// pinned name row and the pinned buttons, with the shared fade on the edge that has more.
+    var maxHeight: CGFloat? = nil
+    @State private var headH: CGFloat = 0
+    @State private var midH: CGFloat = 0
+    @State private var footH: CGFloat = 0
     private var slots: [Int] { home ? Array(care.jellies.indices) : care.parkBook.comers }
     private var isFriend: Bool { visitor.bestLevel(among: slots.compactMap { care.jelly($0)?.character }) >= .friend }
 
+    private func f(_ size: CGFloat, _ w: Font.Weight = .bold) -> Font { SK.font(size * scale, w) }
+
     var body: some View {
         let c = visitor.colour.swatch
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Circle().fill(Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))).frame(width: 44, height: 44).overlay(Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 2))
+        let spacing = 8 * scale, pad = 14 * scale
+        // the middle's height: all of it when the card fits, else what is left under the cap
+        let midCap: CGFloat? = maxHeight.map { max(56, $0 - 2 * pad - (hasFooter ? 2 : 1) * spacing - headH - (hasFooter ? footH : 0)) }
+        let midFrame: CGFloat? = (midH > 0 && midCap != nil && midCap! < midH - 0.5) ? midCap : nil
+        VStack(alignment: .leading, spacing: spacing) {
+            HStack(spacing: 10 * scale) {
+                Circle().fill(Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))).frame(width: 44 * scale, height: 44 * scale).overlay(Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 2))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(visitor.name).font(SK.font(20, .black)).foregroundStyle(SK.ink)
-                    Text("\(visitor.style.word)").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
+                    Text(visitor.name).font(f(20, .black)).foregroundStyle(SK.ink)
+                    Text("\(visitor.style.word)").font(f(12, .heavy)).foregroundStyle(SK.muted)
                 }
                 Spacer(minLength: 0)
                 Button { AudioHub.shared.uiTap(); care.closeVisitorCard(home: home) } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.85)))
+                    Image(systemName: "xmark").font(.system(size: 13 * scale, weight: .black)).foregroundStyle(SK.ink).frame(width: 44 * scale, height: 44 * scale).background(Circle().fill(Color.white.opacity(0.85)))
                 }
                 .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("park-card-close")
             }
-            Text(visitor.blurb).font(SK.font(13, .bold)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headH = $0 }
+            if let h = midFrame {
+                ScrollView(.vertical, showsIndicators: false) { middle.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { midH = $0 } }
+                    .scrollEdgeFadeVertical().frame(height: h)
+            } else {
+                middle.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { midH = $0 }
+            }
+            if hasFooter { footer.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footH = $0 } }
+        }
+        .padding(pad)
+        .background(RoundedRectangle(cornerRadius: 24 * scale, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+        .accessibilityElement(children: .contain).accessibilityIdentifier("park-card")
+    }
+
+    /// The blurb and one row per Jelmiko (name, hearts and the level together).
+    private var middle: some View {
+        VStack(alignment: .leading, spacing: 8 * scale) {
+            Text(visitor.blurb).font(f(13, .bold)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
             ForEach(slots, id: \.self) { slot in
                 if let prof = care.jelly(slot) {
                     let lvl = visitor.level(with: prof.character)
-                    HStack(spacing: 8) {
-                        Text(prof.name).font(SK.font(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
+                    HStack(spacing: 8 * scale) {
+                        Text(prof.name).font(f(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
                         Spacer(minLength: 4)
                         HStack(spacing: 2) {
                             ForEach(0..<3, id: \.self) { i in
-                                Image(systemName: i < lvl.hearts ? "heart.fill" : "heart").font(.system(size: 14, weight: .heavy)).foregroundStyle(i < lvl.hearts ? SK.pink : SK.muted.opacity(0.5))
+                                Image(systemName: i < lvl.hearts ? "heart.fill" : "heart").font(.system(size: 14 * scale, weight: .heavy)).foregroundStyle(i < lvl.hearts ? SK.pink : SK.muted.opacity(0.5))
                             }
                         }
-                        Text(lvl.title).font(SK.font(12, .heavy)).foregroundStyle(SK.muted).frame(minWidth: 70, alignment: .trailing)
+                        Text(lvl.title).font(f(12, .heavy)).foregroundStyle(SK.muted).frame(minWidth: 70 * scale, alignment: .trailing)
                     }
                     .accessibilityElement(children: .combine).accessibilityLabel("\(prof.name): \(lvl.title)")
                 }
             }
-            if home {
-                Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); care.guestSayGoodbye() } label: {
-                    HStack(spacing: 8) { Image(systemName: "hand.wave.fill"); Text("Say goodbye") }
-                        .font(SK.font(16, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 46).background(Capsule().fill(SK.honey))
-                }
-                .buttonStyle(.plain).accessibilityIdentifier("guest-goodbye")
-            } else if isFriend, care.guestBook.visit == nil {
-                InviteChooser(care: care, visitorID: visitor.id)
-            } else if isFriend, let cur = care.guestBook.visit, cur.visitor == visitor.id {
-                Text(cur.arrived ? "Visiting now" : "Coming over when you get home").font(SK.font(13, .heavy)).foregroundStyle(SK.muted)
-            }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
-        .accessibilityElement(children: .contain).accessibilityIdentifier("park-card")
+    }
+
+    private var hasFooter: Bool { home || (isFriend && (care.guestBook.visit == nil || care.guestBook.visit?.visitor == visitor.id)) }
+
+    /// Say goodbye (at home), the invite (a friend at the park) or the visit's state.
+    @ViewBuilder private var footer: some View {
+        if home {
+            Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); care.guestSayGoodbye() } label: {
+                HStack(spacing: 8) { Image(systemName: "hand.wave.fill"); Text("Say goodbye") }
+                    .font(f(16, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 46 * scale).background(Capsule().fill(SK.honey))
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("guest-goodbye")
+        } else if isFriend, care.guestBook.visit == nil {
+            InviteChooser(care: care, visitorID: visitor.id, scale: scale)
+        } else if isFriend, let cur = care.guestBook.visit, cur.visitor == visitor.id {
+            Text(cur.arrived ? "Visiting now" : "Coming over when you get home").font(f(13, .heavy)).foregroundStyle(SK.muted)
+        }
     }
 }
 
