@@ -194,7 +194,7 @@ struct AdoptionCenter: View {
     private var owns: Bool { mode == .more && info.isSpecial && store.owns(info.character) }
     /// What the money button says for this page (hidden unless a special is for sale and the products loaded, or it is owned).
     private var moneyState: SpringStates.Money {
-        guard mode == .more, info.isSpecial, SpringProducts.slugs[info.character] != nil else { return .hidden }          // (only the eight StoreKit specials; the test unlock does not hide it: the phone shows what a player sees)
+        guard mode == .more, info.isSpecial, SpringProducts.slugs[info.character] != nil else { return .hidden }          // (only the specials that have a StoreKit product)
         let m = SpringStates.money(owned: owns, price: store.moneyAvailable ? store.price(for: info.character) : nil, pending: store.isPending(info.character), home: home.count, camp: camp.count)
         return m == .hidden ? .unavailable : m          // (products not loaded: the button stays, greyed "Not available")
     }

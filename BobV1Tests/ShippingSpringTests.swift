@@ -8,8 +8,8 @@ import XCTest
 @testable import BobV1
 
 final class ShippingSpringTests: XCTestCase {
-    private static let heldBack: Set<Int> = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID, JellyRoster.cocoaID, JellyRoster.blushID,
-                                             JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID, JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
+    /// The 13 held-back looks, taken from the code's own price lists (AdoptionPrice: four at 4,000 and nine at 3,000).
+    private static let heldBack: Set<Int> = AdoptionPrice.laterTopSpecies.union(AdoptionPrice.laterMidSpecies)
 
     func testTheNormalListAndPrices() {
         let pages = SpeciesInfo.pages(includingSpecial: true)
