@@ -53,6 +53,25 @@ final class CompeteFitUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The Pro Max on its side (430 pt or taller): the prize rows sit whole in the visible left column, above the pinned bar (never half under the fade), and the Jelly Show's
+    /// Show-ready card ends inside the window above its bottom fade. The smallest phone scrolls these, so it is skipped there.
+    @MainActor func testPrizeRowsWholeOnTheBigPhoneSideways() throws {
+        let race = launch(["-StoreOpen", "track"], landscape: true)
+        try XCTSkipIf(race.windows.firstMatch.frame.height < 420, "small phone: the left column scrolls")
+        XCTAssertTrue(el(race, "track-race").waitForExistence(timeout: 30))
+        let prizes = el(race, "track-prizes").frame, bar = el(race, "track-race").frame
+        XCTAssertLessThanOrEqual(prizes.maxY, bar.minY - 4, "race prize row runs under the bar's fade \(prizes) vs \(bar)")
+        XCTAssertGreaterThan(prizes.height, 20)
+        race.terminate()
+        let studio = launch(["-StoreOpen", "studio"], landscape: true)
+        XCTAssertTrue(el(studio, "studio-show").waitForExistence(timeout: 30))
+        let sp = el(studio, "studio-prizes").frame, sb = el(studio, "studio-show").frame
+        XCTAssertLessThanOrEqual(sp.maxY, sb.minY - 4, "studio prize row runs under the bar's fade \(sp) vs \(sb)")
+        let ready = el(studio, "studio-ready").frame, w = studio.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(ready.maxY, w.maxY - 14, "Show-ready card runs under the bottom fade \(ready)")
+        studio.terminate()
+    }
+
     @MainActor func testRaceUpgradeUpright() {
         let app = launch(["-StoreOpen", "track"], landscape: false)
         XCTAssertTrue(el(app, "track-upgrade").waitForExistence(timeout: 30)); el(app, "track-upgrade").tap()
