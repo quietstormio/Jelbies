@@ -259,6 +259,10 @@ enum GameCamera {
     static let focusWidthFill: Float = 0.86
     /// Where Bob's middle sits on screen (0 top ... 1 bottom): a little above centre, the actions dock takes the bottom.
     static let focusBodyScreenY: Float = 0.44
+    /// A tour / tip card over the close-up (Melon/MelonStage.swift sets it, eased over ~0.3 s; 0 = none, nothing changes): the screen fraction from the top that must stay clear above his head,
+    /// the head allowance above `BobShape.H` (ears / antenna / hat, world units), and the lowest screen fraction his feet may reach (above the bottom controls).
+    nonisolated(unsafe) static var focusCardInset: Float = 0
+    static let focusHeadAllowance: Float = 0.3, focusFeetLimit: Float = 0.80
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17
 
@@ -270,8 +274,22 @@ enum GameCamera {
         let dist = visH / (2 * tanf(fovY / 2))
         let mid = 0.5 * BobShape.H
         let ty = mid - (0.5 - focusBodyScreenY) * visH           // below his middle -> he sits above the screen centre
-        let t = SIMD3<Float>(spot.x, ty, spot.y)
-        let e = t + SIMD3<Float>(0, sinf(focusElevation), cosf(focusElevation)) * dist
+        let t0 = SIMD3<Float>(spot.x, ty, spot.y)
+        var e = t0 + SIMD3<Float>(0, sinf(focusElevation), cosf(focusElevation)) * dist
+        var t = t0
+        if closeUp, focusCardInset > 0 {          // a tour / tip card is drawn over the close-up: lower him only as far as needed so his head top (+ ears / antenna / hat allowance) is `focusCardInset` (screen fraction) below the card, feet kept above the dock
+            func frac(_ y: Float) -> Float? {
+                let vp = M4.mul(M4.perspective(fovy: fovY, aspect: aspect, near: 0.3, far: 60), M4.lookAt(eye: e, at: t, up: SIMD3(0, 1, 0)))
+                let c = vp * SIMD4<Float>(spot.x, y, spot.y, 1)
+                return c.w > 1e-4 ? 0.5 - c.y / c.w * 0.5 : nil
+            }
+            for _ in 0..<3 {
+                guard let top = frac(BobShape.H + focusHeadAllowance), let feet = frac(0) else { break }
+                let d = min(focusCardInset - top, focusFeetLimit - feet)
+                if d <= 0.001 { break }
+                t.y += d * visH; e.y += d * visH
+            }
+        }
         return (e, t)
     }
 

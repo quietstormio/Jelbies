@@ -182,6 +182,9 @@ final class CardKeepOutState {
     var minGap: [Int: CGFloat] = [:]
     var wasOn = false
     var minRing: CGFloat = .infinity
+    var insetNow: Float = 0
+    var posT: Float = 0, posNext: Float = 1
+    static let posLog: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "CardKOPos") == 1
     static let enabledArg: Bool = !DevArgs.enabled || UserDefaults.standard.object(forKey: "CardKeepOut") == nil || UserDefaults.standard.integer(forKey: "CardKeepOut") != 0
 }
 
@@ -300,7 +303,11 @@ extension GameCare {
 
     /// Once per fixed step from `tickOthers`: the once-a-second log line (sim seconds) with the real projected body boxes.
     func cardKeepOutLog(_ actors: [JellyActor], dt: Float) {
-        guard DevArgs.enabled, let card = cardFrameNow() else { return }
+        guard DevArgs.enabled else { return }
+        guard let card = cardFrameNow() else {          // (`-CardKOPos 1`: the no-card comparison, a position line per sim second, same format with the flag on or off)
+            if CardKeepOutState.posLog { let st = cardKO; st.posT += dt; if st.posT >= st.posNext { st.posNext = st.posT.rounded(.down) + 1; NSLog("[cardko] pos t=%.0f %@", st.posT, actors.compactMap { a in a.brain.map { String(format: "j%d(%.3f,%.3f)", a.id, $0.position.x, $0.position.y) } }.joined(separator: " ")) } }
+            return
+        }
         let st = cardKO
         guard st.simT >= st.nextLog else { return }
         st.nextLog = st.simT.rounded(.down) + 1
@@ -328,5 +335,17 @@ extension GameCare {
             parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, ringNote))
         }
         NSLog("[cardko] t=%.0f on=%d valveOff=%d card=%@ window=%@ %@", st.simT, f != nil ? 1 : 0, st.valveOff ? 1 : 0, NSCoder.string(for: card), NSCoder.string(for: size), parts.joined(separator: " | "))
+    }
+
+    /// The close-up's room for a card: the screen fraction (from the top) that must stay clear above his head, eased in / out over ~0.3 s. 0 with no card or no close-up (nothing changes).
+    func focusCardInsetEased(height: CGFloat, dt: Float) -> Float {
+        var target: Float = 0
+        if focus.blend > 0, height > 1, let raw = cardFrameNow(), CardKeepOutState.enabledArg { target = Float((settledCard(raw).maxY + 12) / height) }
+        let v = cardKO.insetNow
+        if target == 0 && v == 0 { return 0 }
+        let k = 1 - expf(-dt / 0.1)
+        let n = v + (target - v) * k
+        cardKO.insetNow = (target == 0 && n < 0.002) ? 0 : n
+        return cardKO.insetNow
     }
 }
