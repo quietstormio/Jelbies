@@ -158,14 +158,14 @@ private func ellipsePath(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFl
 // MARK: - Drawing
 
 private enum IslandArt {
-    static func sky(_ ctx: inout GraphicsContext) {
+    static func sky(_ ctx: inout GraphicsContext, gradient: Bool = true, glow: Bool = true) {
         let r = CGRect(x: 0, y: 0, width: 400, height: 200)
-        ctx.fill(Path(r), with: .linearGradient(Gradient(stops: [.init(color: C(0x9FD0E3), location: 0), .init(color: C(0xD6EEF1), location: 0.85)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 200)))
+        if gradient { ctx.fill(Path(r), with: .linearGradient(Gradient(stops: [.init(color: C(0x9FD0E3), location: 0), .init(color: C(0xD6EEF1), location: 0.85)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 200))) }
         // sun glow: objectBoundingBox radial (0.12, 0.1) r 0.5 -> an ellipse 200 x 100
-        ctx.drawLayer { l in
+        if glow { ctx.drawLayer { l in
             l.translateBy(x: 48, y: 20); l.scaleBy(x: 1, y: 0.5)
             l.fill(Path(CGRect(x: -48, y: -40, width: 400, height: 400)), with: .radialGradient(Gradient(colors: [C(0xFFF3CF, 0.9), C(0xFFF3CF, 0)]), center: .zero, startRadius: 0, endRadius: 200))
-        }
+        } }
         func cloud(_ o: Double, _ e: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
             ctx.drawLayer { l in
                 l.opacity = o
@@ -175,6 +175,26 @@ private enum IslandArt {
         cloud(0.55, [(360, 30, 17.6, 7.2), (352, 26.8, 8.8, 7.2), (366.4, 24.4, 10.4, 8.8)])
         cloud(0.35, [(200, 14, 13.2, 5.4), (194, 11.6, 6.6, 5.4), (204.8, 9.8, 7.8, 6.6)])
         cloud(0.35, [(20, 170, 15.4, 6.3), (13, 167.2, 7.7, 6.3), (25.6, 165.1, 9.1, 7.7)])
+    }
+
+    /// iPad sideways only: the sky card taller than the island's 2:1 shape. `extend` = island units of sky added above and below the island's own 400 x 200 (the gradient keeps its ends, a few more clouds drift in the new sky).
+    static func skyExtension(_ ctx: inout GraphicsContext, extend e: CGFloat) {
+        guard e > 0 else { return }
+        ctx.fill(Path(CGRect(x: 0, y: -e, width: 400, height: 200 + 2 * e)), with: .linearGradient(Gradient(stops: [.init(color: C(0x9FD0E3), location: 0), .init(color: C(0xD6EEF1), location: 0.85)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 200)))
+        ctx.drawLayer { l in          // the whole sun glow (the island's own sky is drawn without it in this card)
+            l.translateBy(x: 48, y: 20); l.scaleBy(x: 1, y: 0.5)
+            l.fill(Path(CGRect(x: -48, y: -(e + 20) * 2, width: 400, height: (200 + 2 * e) * 2)), with: .radialGradient(Gradient(colors: [C(0xFFF3CF, 0.9), C(0xFFF3CF, 0)]), center: .zero, startRadius: 0, endRadius: 200))
+        }
+        func cloud(_ o: Double, _ cx: CGFloat, _ cy: CGFloat, _ k: CGFloat) {
+            ctx.drawLayer { l in
+                l.opacity = o
+                for (dx, dy, rx, ry) in [(CGFloat(0), CGFloat(0), 17.6, 7.2), (-8, -3.2, 8.8, 7.2), (6.4, -5.6, 10.4, 8.8)] { l.fill(ellipsePath(cx + dx * k, cy + dy * k, rx * k, ry * k), with: .color(.white)) }
+            }
+        }
+        if e > 24 {
+            cloud(0.45, 70, -e * 0.55, 1.1); cloud(0.35, 300, -e * 0.3, 0.9)
+            cloud(0.35, 340, 200 + e * 0.6, 1.0); cloud(0.4, 110, 200 + e * 0.35, 1.2)
+        }
     }
 
     static func island(_ ctx: inout GraphicsContext) {
@@ -254,14 +274,46 @@ struct AroundTownIsland: View {
     var home: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// false (every phone caller, the iPad upright page): the card is exactly the island's 2:1 shape, as always. true (iPad sideways page): the card takes the whole height it is given and the island (2:1, same size) sits centred in it on extended sky.
+    var fillHeight = false
+
     var body: some View {
+        if fillHeight { filled } else { plain }
+    }
+
+    private var filled: some View {
+        GeometryReader { geo in
+            let s = geo.size.width / 400, ih = 200 * s, ext = max(0, (geo.size.height - ih) / 2)
+            ZStack(alignment: .topLeading) {
+                Canvas { ctx, _ in
+                    ctx.scaleBy(x: s, y: s); ctx.translateBy(x: 0, y: ext / s)
+                    var c = ctx
+                    IslandArt.skyExtension(&c, extend: ext / s); IslandArt.sky(&c, gradient: false, glow: false)
+                }
+                content(s: s, size: CGSize(width: geo.size.width, height: ih), drawSky: false).offset(y: ext)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 30 * s, style: .continuous))
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("town-sky")
+    }
+
+    private var plain: some View {
         GeometryReader { geo in
             let s = geo.size.width / 400
+            content(s: s, size: geo.size)
+                .clipShape(RoundedRectangle(cornerRadius: 30 * s, style: .continuous))
+        }
+        .aspectRatio(2, contentMode: .fit)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func content(s: CGFloat, size: CGSize, drawSky: Bool = true) -> some View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
                     var c = ctx
-                    IslandArt.sky(&c); IslandArt.island(&c)
+                    if drawSky { IslandArt.sky(&c) }; IslandArt.island(&c)
                 }
                 ForEach(islandNodes) { n in
                     let on = n.id == "home" || active(n.id)
@@ -301,10 +353,6 @@ struct AroundTownIsland: View {
                     .position(x: n.cx * s, y: (top + bottom) / 2 * s)
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 30 * s, style: .continuous))
-        }
-        .aspectRatio(2, contentMode: .fit)
-        .accessibilityElement(children: .contain)
+            .frame(width: size.width, height: size.height)
     }
 }

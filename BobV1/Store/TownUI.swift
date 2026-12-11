@@ -307,7 +307,7 @@ struct TownView: View {
         let m = TownTileMetrics(tileW: L.tileW, tileH: L.tileH)
         return ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
-                AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
+                AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home, fillHeight: L.landscape)
                     .frame(width: L.mapW, height: L.mapH)
                     .offset(x: L.mapX, y: L.mapY)
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
@@ -356,7 +356,7 @@ struct TownView: View {
                         if !reduceTransparency {
                             // a sneak peek of the place: low-opacity picture under a cream wash (decorative)
                             Image("town_preview_" + p.id.replacingOccurrences(of: "town-", with: ""))
-                                .resizable().scaledToFill().opacity(0.4).accessibilityHidden(true)
+                                .resizable().scaledToFill().frame(width: m?.tileW, height: m?.tileH).clipped().opacity(0.4).accessibilityHidden(true)
                             LinearGradient(stops: [.init(color: SK.cream.opacity(0.15), location: 0), .init(color: SK.cream.opacity(0.35), location: 0.5), .init(color: SK.cream.opacity(0.92), location: 0.78), .init(color: SK.cream.opacity(0.95), location: 1)], startPoint: .top, endPoint: .bottom)
                         }
                         VStack(alignment: .leading, spacing: 0) {
@@ -365,10 +365,8 @@ struct TownView: View {
                                 .frame(width: icon, height: icon).background(Circle().fill(p.color.opacity(0.9)))
                             Spacer(minLength: 4)
                             if let tag = p.tag {
-                                if let m {          // iPad: the pill keeps its whole text and shrinks as one piece when the tile is narrower than the pill (166 pt)
-                                    let w = m.tileW - 2 * m.inset, fit = min(1, w / 166)
-                                    MutationPill(text: tag).fixedSize().scaleEffect(fit, anchor: .leading).frame(width: w, height: 26 * fit, alignment: .leading)
-                                        .padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag")
+                                if let m {          // iPad: 13 pt text, never cut: one line when the tile is wide enough, else the same text on two lines in a taller pill
+                                    Group { if m.tagOneLine { MutationPill(text: tag) } else { PadMutationPill(text: tag) } }.padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag")
                                 } else { MutationPill(text: tag).padding(.bottom, 5).accessibilityIdentifier("town-mutation-tag") }
                             }
                             Text(p.title).font(SK.font(m?.title ?? (compact ? 16 : 20), .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(m == nil ? 0.7 : 0.8)
@@ -399,6 +397,21 @@ enum TownRefusals {
 
 nonisolated enum TownTag {
     static func mutationAvailable(day: Int, home: Int, camp: Int, rareNow: Bool? = nil) -> Bool { SpringStates.townEnabled(home: home, camp: camp) && (rareNow ?? JellyVariantBook.rareOnOffer(dayKey: day)) }
+}
+
+/// iPad version of the pill for tiles narrower than the phone pill (166 pt): 13 pt text on two lines, whole words, never scaled down.
+private struct PadMutationPill: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("\u{2726}").font(SK.font(13, .black))
+            Text(text).font(SK.font(13, .black)).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Color(hex: 0x4D331F))
+        .padding(.horizontal, 9).padding(.vertical, 4).frame(minHeight: 26)
+        .background(Capsule().fill(Color(hex: 0xFFD65C)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5))
+    }
 }
 
 /// "✦ Mutation Available": a honey pill, 26 pt high, white 1.5 pt border (the owner's design A).
@@ -1093,9 +1106,11 @@ struct TownTileMetrics {
     var title: CGFloat { min(max(tileW * 0.10, 14), 24) }
     var sub: CGFloat { min(max(tileW * 0.07, 13), 17) }
     var inset: CGFloat { min(max(tileW * 0.07, 9), 16) }
-    /// The round icon takes what the tile has left under the two text lines (a Mutation pill above the title takes 31 pt more).
+    /// The phone pill fits as is when the tile's inner width is at least 166 pt, else it wraps to two lines (about 40 pt high).
+    var tagOneLine: Bool { tileW - 2 * inset >= 166 }
+    /// The round icon takes what the tile has left under the two text lines (a Mutation pill above the title takes its own height more; a tile with the pill has a one-line subtitle).
     func icon(hasTag: Bool) -> CGFloat {
-        let text = title * 1.25 + sub * 2.5 + 4 + (hasTag ? 5 + 26 * min(1, (tileW - 2 * inset) / 166) : 0)
+        let text = title * 1.25 + sub * (hasTag ? 1.25 : 2.5) + 4 + (hasTag ? 5 + (tagOneLine ? 26 : 40) : 0)
         return min(max(tileH - 2 * inset - text, 24), min(max(tileH * 0.27, 32), 60))
     }
 }
@@ -1152,32 +1167,22 @@ struct TownPadLayout {
             return r
         }
         r.landscape = true
-        if ref == nil {
-            let tmin = 98 * pad
-            var best: (c: Int, mw: CGFloat, tw: CGFloat, th: CGFloat, score: CGFloat)?
-            for c in [2, 3] {
-                let rows = (n + c - 1) / c
-                let mw = min(0.67 * W, W - gap - (CGFloat(c) * tmin + CGFloat(c - 1) * gap))
-                let tbw = W - gap - mw
-                let tw = (tbw - CGFloat(c - 1) * gap) / CGFloat(c)
-                let th = min(1.05 * tw, (F - CGFloat(rows - 1) * gap) / CGFloat(rows))
-                let score = abs(log(th / tw))
-                if best == nil || score < best!.score { best = (c, mw, tw, th, score) }
-            }
-            let b = best!
-            r.cols = b.c; r.rows = (n + b.c - 1) / b.c
-            r.mapW = b.mw; r.mapH = b.mw / 2; r.tileW = b.tw; r.tileH = b.th
-            r.blockX = b.mw + gap
+        if ref == nil {          // sideways: the sky card (left, 60 % of the width) and the 3 x 4 tile block (right) both take the whole free height
+            let pane = Space.gutter * pad          // one scaled gutter between the two panes
+            let tbw = W - pane - 0.6 * W
+            r.cols = 3; r.rows = 4
+            r.mapW = 0.6 * W; r.mapH = F
+            r.tileW = (tbw - 2 * gap) / 3
+            r.tileH = (F - 3 * gap) / 4
+            r.blockX = r.mapW + pane
         }
         let rows = (count + r.cols - 1) / max(r.cols, 1)
-        let th = (ref == nil || count == n) ? r.tileH : min(1.5 * r.tileH, (F - CGFloat(rows - 1) * gap) / CGFloat(max(rows, 1)))
-        r.tileH = max(th, r.tileH); r.rows = rows
-        let block = CGFloat(rows) * r.tileH + CGFloat(max(rows - 1, 0)) * gap
-        let rowH = max(block, r.mapH)
-        let y0 = count == n ? max(0, (F - rowH) / 2) : 0
-        r.mapX = 0; r.mapY = y0 + (rowH - r.mapH) / 2
-        r.blockY = y0 + (rowH - block) / 2
-        r.usedHeight = y0 + rowH
+        if ref != nil, rows > 0 {          // other tabs: the All tab's tile width, a tile at most 1.5 x as tall, block top-aligned
+            r.tileH = min(1.5 * ref!.tileH, (F - CGFloat(rows - 1) * gap) / CGFloat(rows)); r.tileH = max(r.tileH, ref!.tileH)
+            r.rows = rows
+        }
+        r.mapX = 0; r.mapY = 0; r.blockY = 0
+        r.usedHeight = F
         return r
     }
 }
