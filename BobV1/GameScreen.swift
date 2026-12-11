@@ -447,8 +447,8 @@ struct GameScreen: View {
         }
         .sheet(isPresented: $bookOpen) {
             VoiceTrickBook(voice: model.care.voice) { bookOpen = false }
-                .presentationDetents(vsc == .compact ? [.large] : [.medium, .large])
-                .padSheetSizing()          // iPad: page card; a small iPad sideways gets the centred form card so the page does not cover the HUD pills
+                .presentationDetents(vsc == .compact || HUDLayout.isPad ? [.large] : [.medium, .large])
+                .trickBookSheetSizing()          // iPad: page card; a small iPad sideways gets the centred form card so the page does not cover the HUD pills
                 .presentationBackground(FocusStyle.cream)
         }
         .onChange(of: model.care.cafe.inScene) { _, on in AudioHub.shared.setTownScene(on ? CafeTuning.music : GameScreen.townMusic(town)) }

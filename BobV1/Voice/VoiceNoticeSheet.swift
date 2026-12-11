@@ -98,3 +98,14 @@ struct VoiceNoticeSheet: View {
     }
 }
 
+/// The trick book sheet's size (replaces `.padSheetSizing()` on it): iPhone untouched (`.automatic`); iPad = page card, except a small iPad (< 1200 pt wide) sideways, where the page covers the
+/// coin pill and the left pills, so it gets the centred form card.
+struct TrickBookSheetSizing: ViewModifier {
+    func body(content: Content) -> some View {
+        if !HUDLayout.isPad { content.presentationSizing(.automatic) } else {
+            let s = HUDLayout.padSize
+            if s.width > s.height && s.width < 1200 { content.presentationSizing(.form) } else { content.presentationSizing(.page) }
+        }
+    }
+}
+extension View { func trickBookSheetSizing() -> some View { modifier(TrickBookSheetSizing()) } }
