@@ -41,32 +41,42 @@ struct VoiceNoticeSheet: View {
     @State private var gateSettings = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                Image(systemName: notice == .denied ? "mic.slash.fill" : (notice == .needsInternet ? "wifi" : "mic.fill"))
-                    .font(.system(size: 34, weight: .semibold)).foregroundStyle(SK.pinkStrong)
-                    .accessibilityHidden(true)
-                Text(VoiceNoticeText.title(notice))
-                    .jFont(21, .bold).foregroundStyle(FocusStyle.brown).multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                Text(VoiceNoticeText.body(notice))
-                    .jFont(16, .medium).foregroundStyle(FocusStyle.brown).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                if notice == .explainer {
-                    button("Turn on the mic", id: "voice-notice-continue", filled: true) { primary() }
-                    button("Not now", id: "voice-notice-close", filled: false) { close() }
-                } else {
-                    if notice == .denied { button("Open Settings", id: "voice-notice-settings", filled: true) { gateSettings = true } }
-                    button("Open tricks", id: "voice-notice-book", filled: notice != .denied) { openBook() }
-                    button("Close", id: "voice-notice-close", filled: false) { close() }
-                }
+        Group {
+            if HUDLayout.isPad {
+                // iPad: the card (phone design width 480) is drawn bigger and centred in the sheet (PadFit.swift), scrolling only if even the phone size does not fit
+                GeometryReader { geo in content.padCard(window: geo.size, scrolls: true, centered: true) }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("voice-notice")
+            } else {
+                ScrollView { content.frame(maxWidth: .infinity) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .accessibilityIdentifier("voice-notice")
             }
-            .padding(20).frame(maxWidth: 480).frame(maxWidth: .infinity)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(FocusStyle.cream.ignoresSafeArea())
-        .accessibilityIdentifier("voice-notice")
         .parentGate(isPresented: $gateSettings) { VoiceNoticeText.openSettings() }
+    }
+
+    private var content: some View {
+        VStack(spacing: 14) {
+            Image(systemName: notice == .denied ? "mic.slash.fill" : (notice == .needsInternet ? "wifi" : "mic.fill"))
+                .font(.system(size: 34, weight: .semibold)).foregroundStyle(SK.pinkStrong)
+                .accessibilityHidden(true)
+            Text(VoiceNoticeText.title(notice))
+                .jFont(21, .bold).foregroundStyle(FocusStyle.brown).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(VoiceNoticeText.body(notice))
+                .jFont(16, .medium).foregroundStyle(FocusStyle.brown).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if notice == .explainer {
+                button("Turn on the mic", id: "voice-notice-continue", filled: true) { primary() }
+                button("Not now", id: "voice-notice-close", filled: false) { close() }
+            } else {
+                if notice == .denied { button("Open Settings", id: "voice-notice-settings", filled: true) { gateSettings = true } }
+                button("Open tricks", id: "voice-notice-book", filled: notice != .denied) { openBook() }
+                button("Close", id: "voice-notice-close", filled: false) { close() }
+            }
+        }
+        .padding(20).frame(maxWidth: 480)
     }
 
     private func button(_ title: String, id: String, filled: Bool, action: @escaping () -> Void) -> some View {
