@@ -931,12 +931,19 @@ struct ResultsScreen: View {
                     ribbon.position(x: feetX, y: feetY + 34 * gk)
                     HStack {
                         Spacer(minLength: 0)
-                        VStack(spacing: 0) {
-                            ViewThatFits(in: .vertical) {          // (a phone on its side: the compact column fits whole, so the reward cards are never under a fade; the scroll is only the last resort)
+                        ViewThatFits(in: .vertical) {          // (a phone on its side: the whole column fits, so the reward cards are never under a fade; the scroll is only the last resort)
+                            VStack(spacing: 0) {
                                 groups(podiumK: 0.45 * gk, rowGap: 7 * gk + ge, groupGap: 8 * gk + ge, k: gk).frame(maxHeight: .infinity, alignment: .center)
-                                ScrollView { groups(podiumK: 0.45, rowGap: 4, groupGap: 6).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                                buttons(k: gk).padding(.top, Space.row * gk + ge).padding(.bottom, Space.gutter)
                             }
-                            buttons(k: gk).padding(.top, Space.row * gk + ge).padding(.bottom, Space.gutter)
+                            VStack(spacing: 0) {          // (the first show's badge row adds a line: the podium tiles, the buttons and the gaps give back height so it still fits whole; the words keep their size)
+                                groups(podiumK: 0.45, rowGap: 6, groupGap: 6, k: 1, snug: true).frame(maxHeight: .infinity, alignment: .center)
+                                buttons(k: 1, snug: true).padding(.top, 8).padding(.bottom, 12)
+                            }
+                            VStack(spacing: 0) {
+                                ScrollView { groups(podiumK: 0.45, rowGap: 4, groupGap: 6).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                                buttons(k: gk).padding(.top, Space.row * gk + ge).padding(.bottom, Space.gutter)
+                            }
                         }
                         .frame(width: g.size.width * 0.51)
                     }
@@ -946,13 +953,19 @@ struct ResultsScreen: View {
                         // the ribbon stays right under the creature; whatever room is left goes between it and the podium (never between rows). When the groups do not fit 24 apart they
                         // come closer (16, then 12 with tight rows); only then does the column scroll.
                         ViewThatFits(in: .vertical) {
-                            column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            column(rowGap: 8, groupGap: 8, k: 0.45, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                            VStack(spacing: 0) { column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top); buttons().padding(.top, Space.row) }
+                            VStack(spacing: 0) { column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top); buttons().padding(.top, Space.row) }
+                            VStack(spacing: 0) { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top); buttons().padding(.top, Space.row) }
+                            VStack(spacing: 0) { column(rowGap: 8, groupGap: 8, k: 0.45, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top); buttons().padding(.top, Space.row) }
+                            VStack(spacing: 0) {          // (the first show's badge row adds a line on the smallest phone: tiles, buttons and gaps give back height, the words keep their size)
+                                column(rowGap: 6, groupGap: 6, k: 0.45, ribbon: ribbon, snug: true).frame(maxHeight: .infinity, alignment: .top)
+                                buttons(snug: true).padding(.top, 8)
+                            }
+                            VStack(spacing: 0) {
+                                ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
+                                buttons().padding(.top, Space.row)
+                            }
                         }
-                        buttons().padding(.top, Space.row)
                     }
                     .padReadable(560)          // iPad: the same 560 pt card width as the Race and Volleyball results
                     .padding(.top, max(52, feetY + 10)).padding(.bottom, Space.gutter)
@@ -966,19 +979,19 @@ struct ResultsScreen: View {
     }
 
     /// The groups under the ribbon: podium / the player's scores / what she earned. Rows inside a group `rowGap` apart, groups `groupGap` apart.
-    private func groups(podiumK: CGFloat, rowGap: CGFloat, groupGap: CGFloat, k: CGFloat = 1) -> some View {
+    private func groups(podiumK: CGFloat, rowGap: CGFloat, groupGap: CGFloat, k: CGFloat = 1, snug: Bool = false) -> some View {
         VStack(spacing: groupGap) {
-            podium(podiumK, k: k)
+            podium(podiumK, k: k, snug: snug)
             VStack(spacing: rowGap) { chips(k); dressedLine(k) }
-            VStack(spacing: rowGap) { rewards(rowGap, k: k); tip(k) }
+            VStack(spacing: rowGap) { rewards(rowGap, k: k, snug: snug); tip(k) }
         }
     }
 
-    private func column(rowGap: CGFloat, groupGap: CGFloat, k: CGFloat, ribbon: some View) -> some View {
+    private func column(rowGap: CGFloat, groupGap: CGFloat, k: CGFloat, ribbon: some View, snug: Bool = false) -> some View {
         VStack(spacing: 0) {
             ribbon.padding(.bottom, -10)
             Spacer(minLength: groupGap)
-            groups(podiumK: k, rowGap: rowGap, groupGap: groupGap)
+            groups(podiumK: k, rowGap: rowGap, groupGap: groupGap, snug: snug)
         }
     }
 
@@ -1001,7 +1014,7 @@ struct ResultsScreen: View {
             .accessibilityIdentifier("results-place")
     }
 
-    private func podium(_ k: CGFloat, k sk: CGFloat = 1) -> some View {
+    private func podium(_ k: CGFloat, k sk: CGFloat = 1, snug: Bool = false) -> some View {
         let list = show.sim?.standings ?? []
         let heights: [CGFloat] = [72, 56, 48, 44]          // (3rd and 4th were 42 / 34 pt: too short for the place and the score, so the 4th place's score was cut by the tile's base)
         let colours: [Color] = [ShowUI.goldDeep, Color(hex: 0xC9CFD8), Color(hex: 0xC98B55), ShowUI.lilac]
@@ -1019,7 +1032,7 @@ struct ResultsScreen: View {
                         Text(ShowUI.ordinal(e.place)).font(SK.font((tight ? 17 : 20) * sk, .black)).resultProbe("podiumPlace\(e.place)").foregroundStyle(SK.ink)
                         Text("\(e.scores.totalPts)").font(SK.font(12 * sk, .black)).resultProbe("podiumPts\(e.place)").foregroundStyle(SK.ink)
                     }                    .fixedSize(horizontal: false, vertical: true)          // (the two numbers keep their whole height: the 4th place's score was cut through by the tile's bottom)
-                    .frame(maxWidth: .infinity, minHeight: grown ? max(heights[min(max(e.place - 1, 0), 3)] * k, (tight ? 46 : 44) * sk) : 20)
+                    .frame(maxWidth: .infinity, minHeight: grown ? max(heights[min(max(e.place - 1, 0), 3)] * k, (tight ? (snug ? 38 : 46) : 44) * sk) : 20)
                     .background(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12).fill(colours[min(max(e.place - 1, 0), 3)]))
                 }
                 .accessibilityElement(children: .combine).accessibilityLabel("\(e.name) \(ShowUI.ordinal(e.place)) with \(e.scores.totalPts)")
@@ -1084,10 +1097,10 @@ struct ResultsScreen: View {
         return card.cardProbe("cupCard").accessibilityElement(children: .combine).accessibilityIdentifier("results-cup")
     }
 
-    private func rewards(_ rowGap: CGFloat, k: CGFloat = 1) -> some View {
+    private func rewards(_ rowGap: CGFloat, k: CGFloat = 1, snug: Bool = false) -> some View {
         let a = show.awards
         return VStack(spacing: rowGap) {
-            ResultsRewardsRow(minH: cardMinH(k), coin: AnyView(coinCard(k)), cup: AnyView(cupCard(a, k)))
+            ResultsRewardsRow(minH: cardMinH(k), vPad: snug ? 4 : 8, coin: AnyView(coinCard(k)), cup: AnyView(cupCard(a, k)))
             if let a, !(a.stickers.isEmpty && a.rosette == nil) {
                 let chips = Group {
                     ForEach(a.stickers, id: \.rawValue) { s in Text("\u{2605} \(s.title)").font(SK.font(11, .black)).resultProbe("sticker\(s.rawValue)").foregroundStyle(ShowUI.brownGold).lineLimit(1).fixedSize().padding(.horizontal, 7).padding(.vertical, 5).background(Capsule().fill(ShowUI.light)) }
@@ -1118,12 +1131,12 @@ struct ResultsScreen: View {
         .accessibilityIdentifier("results-tip")
     }
 
-    private func buttons(k: CGFloat = 1) -> some View {
+    private func buttons(k: CGFloat = 1, snug: Bool = false) -> some View {
         HStack(spacing: Space.row) {
             Button { AudioHub.shared.uiTap(); show.goHome(again: true) } label: {
-                Text("Again").font(SK.font(20, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: Space.buttonH * k).background(Capsule().fill(SK.cream))
+                Text("Again").font(SK.font(20, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: (snug ? 48 : Space.buttonH) * k).background(Capsule().fill(SK.cream))
             }.buttonStyle(.plain).accessibilityIdentifier("results-again")
-            ShowCTA(title: "Done", id: "results-done", height: Space.buttonH * k) { show.goHome() }
+            ShowCTA(title: "Done", id: "results-done", height: (snug ? 48 : Space.buttonH) * k) { show.goHome() }
         }
     }
 }
@@ -1135,18 +1148,19 @@ struct ResultsScreen: View {
 /// in the equal row it is just the card height, so short lines look exactly as before.
 private struct ResultsRewardsRow: View {
     let minH: CGFloat
+    var vPad: CGFloat = 8
     let coin: AnyView
     let cup: AnyView
     @Environment(\.dynamicTypeSize) private var dts
     var body: some View {
-        RewardsRowLayout(minH: minH, stackAtLargeText: dts.isAccessibilitySize) { coin; cup }
+        RewardsRowLayout(minH: minH, vPad: vPad, stackAtLargeText: dts.isAccessibilitySize) { coin; cup }
     }
 }
 
 private struct RewardsRowLayout: Layout {
     let minH: CGFloat
+    let vPad: CGFloat
     let stackAtLargeText: Bool
-    private let vPad: CGFloat = 8
 
     private func plan(_ w: CGFloat, _ subviews: Subviews) -> (coin: CGRect, cup: CGRect, size: CGSize) {
         let half = max(0, (w - 10) / 2)
