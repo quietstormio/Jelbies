@@ -60,7 +60,7 @@ struct CoachCard: View {
         // iPad: a card with a width (a floating tip / tutorial card) is laid out at its phone design size and drawn `Coach.padScale` times bigger; its width, room and pointer arrive in WINDOW points,
         // so every placement function keeps working in window points (UI/PadFit.swift). iPhone, and a card with no width (inside a layout): the card as it was.
         let s = !padScaled || width == nil ? 1 : (scaleOverride ?? Coach.padScale)
-        if s > 1, let w = width {
+        if s != 1, let w = width {
             PadScaled(scale: s) { card(width: w / s, maxHeight: maxHeight.map { $0 / s }, pointer: pointer.map { (up: $0.up, x: $0.x / s) }, scale: s) }
                 .coordinateSpace(name: "coach-card-outer")
                 .overlayPreferenceValue(CoachLocalButtonKey.self) { local in          // the button's frame in the card's own (unscaled) space -> window points

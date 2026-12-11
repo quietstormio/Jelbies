@@ -189,6 +189,9 @@ struct TutorialOverlay: View {
         if HUDLayout.isPad, step.kind == .intro, let spot, fullScale > 1 {
             cs = min(fullScale, max(1, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural / fullScale, 1)))
         }
+        if !HUDLayout.isPad, step.kind == .intro, let spot, size.width <= size.height * 1.2 {          // iPhone upright (the smallest one): the card shrinks, to 0.75 at most, until it clears the circle; a phone that already clears keeps scale 1
+            cs = min(1, max(0.75, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural, 1)))
+        }
         var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs)
         if HUDLayout.isPad, step.kind == .intro, let spot, cs <= 1.0001 {          // (iPad only: the phone's top row is full)
             let lift = r.frame.maxY - (spot.hole.minY - 12)
