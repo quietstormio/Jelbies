@@ -85,6 +85,24 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
         }
     }
 
+    /// Sideways on a smaller iPad (the one column does not fit even at scale 1): the compact branch's two columns (place picker and the bar on the left, the Jelmiko picker and the stats on the right).
+    private func padTwoColumnPage() -> some View {
+        VStack(spacing: 0) {
+            header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
+            Spacer(minLength: Space.headerGap)
+            HStack(alignment: .top, spacing: Space.section) {
+                VStack(spacing: 0) {
+                    left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
+                    Spacer(minLength: Space.groupTight)
+                    VStack(spacing: 0) { whyLine; bar }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) { right; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+        }
+    }
+
     /// The iPad fall-back (even scale 1 does not fit: big text): the body scrolls, the bar stays pinned.
     private var padScrollingPage: some View {
         VStack(spacing: 0) {
@@ -127,6 +145,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     // the old scrolling page is the fall-back for big text sizes
                     ViewThatFits(in: .vertical) {
                         PadPageFill(window: g.size) { padPage() }
+                        if g.size.width > g.size.height { PadPageFill(window: g.size) { padTwoColumnPage() } }
                         padScrollingPage
                     }
                     .frame(maxHeight: .infinity)
