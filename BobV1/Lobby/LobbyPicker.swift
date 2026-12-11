@@ -129,7 +129,8 @@ struct LobbyJelbiePicker: View {
         let longName = sideBySide && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 9
         let basePortrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
         // fill mode: the tile may grow to `fillGrowth` times its design height; the picture grows with it (whole, never wider than its tile), the name stays under it
-        let portrait = basePortrait, tileCap = height(basePortrait) * Self.fillGrowth
+        // the tile grows only as far as its picture can (at most `fillGrowth` times the design picture, never wider than 0.92 of the tile): no empty band inside the tile
+        let portrait = basePortrait, tileCap = height(max(basePortrait, min(basePortrait * Self.fillGrowth, segW * 0.92)))
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             if fillH {          // the two-column page: the heading is built like the place picker's (LobbyLabelRow) so the two headings share one baseline
@@ -500,7 +501,7 @@ struct LobbyStatRowView: View {
                 Spacer(minLength: 2)
                 Text("\(Int((row.value * 100).rounded()))").font(SK.font(13, .black)).foregroundStyle(SK.ink).monospacedDigit()
             }
-            LobbyBar(value: row.value, color: row.color, height: 9)
+            LobbyBar(value: row.value, color: row.color, height: 9).frame(minWidth: fillH ? Self.barMin : nil)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
@@ -526,7 +527,7 @@ struct LobbyStatRowView: View {
                     .frame(width: Self.padNoteWidth, alignment: .leading)
             } else if let n = row.note {
                 Text(n).font(SK.font(PadLayout.min13(12), .heavy)).foregroundStyle(SK.muted).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    .frame(width: typeSize.isAccessibilitySize ? 120 : 126, alignment: .leading)
+                    .frame(width: typeSize.isAccessibilitySize ? 120 : 126, alignment: .leading).padding(.vertical, fillH ? 4 : 0)          // (the two-column page: wrapped notes of neighbouring rows must not touch)
             } else {
                 Text("\(Int((row.value * 100).rounded()))").font(SK.font(14.5, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 28, alignment: .trailing)
             }

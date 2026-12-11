@@ -590,11 +590,11 @@ struct SlotChip: View {
 
 // MARK: - Studio
 
-/// The stage's frame: its design height, or on the iPad two-column page anything up to 1.5 times that (the free height goes into the picture).
+/// The stage's frame: its design height, or on the iPad two-column page anything up to 2 times that (the free height goes into the picture; 2 so the left column can keep up with a taller right one).
 private struct StageFrame: ViewModifier {
     let height: CGFloat
     @Environment(\.lobbyFillHeight) private var fillH
-    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, minHeight: height, maxHeight: height * (fillH ? 1.5 : 1)) }
+    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, minHeight: height, maxHeight: fillH ? height * 2 : height) }
 }
 
 struct StudioScreen: View {
@@ -670,6 +670,7 @@ struct StudioScreen: View {
     }
 
     private var padLandscapeFilled: some View {
+        // PadTwoColumnLayout takes EXACTLY four children, in this order: header, left column, right column, bar
         PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
             lobbyHeader.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
             leftColumn.frame(maxWidth: .infinity, alignment: .topLeading)

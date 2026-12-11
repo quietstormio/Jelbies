@@ -195,6 +195,7 @@ struct PadTwoColumnLayout: Layout {
         return M(hdr: hdr, bar: bar, minC: minC, maxC: max(minC, min(lmax, rmax)))
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        assert(subviews.count == 4, "PadTwoColumnLayout takes exactly four children: header, left, right, bar")
         guard subviews.count == 4 else { return .zero }
         let w = proposal.width ?? 800
         if let h = proposal.height { return CGSize(width: w, height: h) }

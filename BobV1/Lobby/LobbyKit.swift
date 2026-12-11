@@ -95,10 +95,11 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
 
     /// Sideways on iPad: header, two columns (place picker left, Jelmiko picker and stats right), the bar across the full width at the bottom (PadTwoColumnLayout). (was: both columns reach the bottom margin (the picker takes the right column's free height).
     private func padTwoColumnPage() -> some View {
+        // PadTwoColumnLayout takes EXACTLY four children, in this order: header, left column, right column, bar
         PadTwoColumnLayout(gutter: Space.gutter, section: Space.section, headerGap: Space.headerGap, barGap: Space.groupTight) {
             header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
             left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
-            right.frame(maxWidth: .infinity, alignment: .top)
+            right.padding(.top, -Space.row).frame(maxWidth: .infinity, alignment: .top)          // (-12: the callers pad the right block 12 pt from the top, the left column has no such padding: the two headings share one baseline)
             VStack(spacing: 0) { whyLine; bar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
         }
         .environment(\.lobbyFillHeight, true)
@@ -290,6 +291,14 @@ enum LobbyCardMetrics {
     static let badgeInset: CGFloat = artRadius - badge / 2
 }
 
+/// A card's picture: its design height; on the two-column iPad page anything from that up to 2 times it (the art is drawn, it works at any size; 2 so that the left column can keep up with a taller right one).
+private struct CardArtFrame: ViewModifier {
+    let height: CGFloat, fill: Bool
+    func body(content: Content) -> some View {
+        if fill { content.frame(minHeight: height, maxHeight: height * 2) } else { content.frame(height: height) }
+    }
+}
+
 struct LobbyCarouselCard<Art: View>: View {
     typealias M = LobbyCardMetrics
     let name: String, sub: String
@@ -316,7 +325,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .frame(minHeight: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), maxHeight: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1) * (fillH ? 1.5 : 1))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
+            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), fill: fillH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
