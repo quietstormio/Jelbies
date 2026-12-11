@@ -584,8 +584,8 @@ struct TrickRound: View {
                         VStack(alignment: .leading, spacing: 8) {
                             if show.canForfeit { ForfeitHomePill(care: care) }          // (the Home pill, top left, as in the other rounds and upright)
                             SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
-                            if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.38) }          // (the empty corner under the title, above the performer: not over a Jelmiko)
                             Spacer(minLength: 0)
+                            if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.44) }          // (the empty floor under the performer, bottom left: under the title it covered the performer and the back row)
                         }
                         Spacer(minLength: 0)
                         VStack(spacing: 8) {
@@ -658,7 +658,7 @@ struct TrickRound: View {
                 Image(systemName: "forward.fill").font(.system(size: 14 * sc, weight: .black))
                 Text("Skip").font(SK.font(16 * sc, .black))
             }
-            .foregroundStyle(SK.ink).padding(.horizontal, 16 * sc).frame(minHeight: toastHeight)
+            .foregroundStyle(SK.ink).padding(.horizontal, (Self.smallPhone ? 11 : 16) * sc).frame(minHeight: toastHeight)
             .background(Capsule().fill(ShowUI.gold))
             .overlay(Capsule().strokeBorder(ShowUI.light, lineWidth: 3))
         }
@@ -669,7 +669,7 @@ struct TrickRound: View {
     /// "Pick a move": a CoachCard (Tutorial/CoachCard.swift): the same header (disc + title), body and card as every tip and tutorial step, in its own slot under the turn chips so it stays off the performer. A tap puts it away.
     private var tutorialCard: some View {
         Button { AudioHub.shared.uiTap(); show.dismissTrickTutorial() } label: {
-            CoachCard(symbol: "hand.tap.fill", title: "Pick a move", text: compact ? nil : "More stars, more points.", trailing: "arrow.down", identifier: "trick-tutorial-card")          // (a phone on its side has no room above the performer for the body line: the same card, one part fewer)
+            CoachCard(symbol: "hand.tap.fill", title: "Pick a move", text: (compact || HUDLayout.isShortPhone) ? nil : "More stars, more points.", trailing: "arrow.down", identifier: "trick-tutorial-card")          // (a phone on its side has no room above the performer for the body line: the same card, one part fewer)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore).accessibilityLabel("Pick a move. More stars, more points.").accessibilityHint("Tap to hide").accessibilityAddTraits(.isButton)
@@ -684,14 +684,14 @@ struct TrickRound: View {
         if rivalsOn, let n = show.rivalNow, let s = show.sim {
             let r = s.rivals[n.rival], t = n.turn, stars = ShowTrickInfo.difficulty(t.trick)
             Button { AudioHub.shared.uiTap(); show.skipCurrentRival() } label: {
-                HStack(spacing: (Self.smallPhone ? 5 : 8) * sc) {
-                    Text(r.name).font(SK.font((Self.smallPhone ? 15 : 16) * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(t.trick.title).font(SK.font((Self.smallPhone ? 13 : 14) * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)          // (both shrink together: a long trick name never ends in "…")
-                    StarRow(n: stars, size: 11 * sc)
+                HStack(spacing: (Self.smallPhone ? 4 : 8) * sc) {
+                    Text(r.name).font(SK.font((Self.smallPhone ? 15 : 16) * sc, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(t.trick.title).font(SK.font((Self.smallPhone ? 13 : 14) * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.85)          // (neither name goes under 11 pt; at that size they both fit, so neither ends in "…")
+                    StarRow(n: stars, size: (Self.smallPhone ? 10 : 11) * sc)
                     Spacer(minLength: 2)
-                    Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font(20 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
+                    Text(show.rivalScored ? "+\(t.points)" : "\u{2026}").font(SK.font((Self.smallPhone ? 17 : 20) * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
                 }
-                .padding(.horizontal, (Self.smallPhone ? 11 : 14) * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
+                .padding(.horizontal, (Self.smallPhone ? 9 : 14) * sc).frame(maxWidth: .infinity).frame(height: toastHeight)
                 .background(Capsule().fill(SK.cream.opacity(0.97)))
                 .overlay(Capsule().strokeBorder(ShowUI.lilac, lineWidth: 2))
             }
@@ -745,7 +745,7 @@ struct TrickRound: View {
                     if let turn { return "\(tag) \u{00B7} +\(turn.points)" }
                     return now ? "\(tag) \u{00B7} \(show.pickLive ? "Your go" : "Up next")" : tag          // (show-perfect-r1: "Your go" only when the move he taps runs at once; his Jelmiko still walking back = "Up next")
                 }()
-                TurnChip(text: text, now: now, scale: sc, height: 34, font: 15)
+                TurnChip(text: text, now: now, scale: sc, height: 34, font: 15, grow: entrantNow)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(text.replacingOccurrences(of: "\u{00B7}", with: ",")) \(now ? ", now" : "")")
             }
@@ -814,9 +814,8 @@ struct TrickRound: View {
                 Text("+\(pts)").font(SK.font(24 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 52 * sc, alignment: .trailing)
             }
             .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? Self.compactRowH : 54) * sc)
-            .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(0.97)))
+            .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(queued ? 0.97 : (!live ? 0.8 : (used ? 0.84 : 0.97)))))          // (a card he cannot play yet or has played is paler, but its words stay full ink: they were drawn at 55 % and the stars vanished)
             .overlay { if queued { RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).strokeBorder(ShowUI.gold, lineWidth: 3) } }
-            .opacity(queued ? 1 : (!live ? 0.55 : (used ? 0.6 : 1)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!show.cardsTappable)
