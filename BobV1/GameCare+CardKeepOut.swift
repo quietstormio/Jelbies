@@ -184,6 +184,7 @@ final class CardKeepOutState {
     var minGap: [Int: CGFloat] = [:]
     var wasOn = false
     var ringUnder12 = 0
+    var gateT: Float = 0, gateNext: Float = 0
     var minRing: CGFloat = .infinity
     var insetNow: Float = 0
     var posT: Float = 0, posNext: Float = 1
@@ -317,7 +318,12 @@ extension GameCare {
     /// Once per fixed step from `tickOthers`: the once-a-second log line (sim seconds) with the real projected body boxes.
     func cardKeepOutLog(_ actors: [JellyActor], dt: Float) {
         guard DevArgs.enabled else { return }
-        guard let card = cardFrameNow() else {          // (`-CardKOPos 1`: the no-card comparison, a position line per sim second, same format with the flag on or off)
+        guard let card = cardFrameNow() else {
+            if let ts = Tutorial.shared.shownStep {          // (a card is up but the keep-out does not serve it: the hungry reminder; one line per sim second, `on=0` by the scope rule)
+                let st = cardKO; st.gateT += dt
+                if st.gateT >= st.gateNext { st.gateNext = st.gateT.rounded(.down) + 1; NSLog("[cardko] gate off step=%@ hint=%d trayOut=%d dining=%d card=%@ on=0", ts.id, Tutorial.shared.isHint ? 1 : 0, trayOut ? 1 : 0, dining.isPresent ? 1 : 0, NSCoder.string(for: Tutorial.shared.cardFrame)) }
+            }
+            // (`-CardKOPos 1`: the no-card comparison, a position line per sim second, same format with the flag on or off)
             if CardKeepOutState.posLog { let st = cardKO; st.posT += dt; if st.posT >= st.posNext { st.posNext = st.posT.rounded(.down) + 1; NSLog("[cardko] pos t=%.0f %@", st.posT, actors.compactMap { a in a.brain.map { String(format: "j%d(%.3f,%.3f)", a.id, $0.position.x, $0.position.y) } }.joined(separator: " ")) } }
             return
         }
