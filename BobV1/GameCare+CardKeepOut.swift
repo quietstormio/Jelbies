@@ -206,7 +206,7 @@ extension GameCare {
         return Self.tourCardCounts(stepID: st.id, isHint: st.hint, frame: t.cardFrame) ? t.cardFrame : nil
     }
     /// What the tour is showing (the step id, its target, whether it is the hint-style reminder). A seam so the unit tests can name a step without running the tour.
-    nonisolated(unsafe) static var tourProbe: () -> (id: String?, target: String?, hint: Bool) = { (Tutorial.shared.shownStep?.id, Tutorial.shared.shownStep?.target, Tutorial.shared.isHint) }
+    nonisolated(unsafe) static var tourProbe: @MainActor () -> (id: String?, target: String?, hint: Bool) = { (Tutorial.shared.shownStep?.id, Tutorial.shared.shownStep?.target, Tutorial.shared.isHint) }
     /// The ring the tour draws round the Jelmiko, from the tour's own numbers: the radius as drawn at its biggest (hole radius + pulse and half the stroke) and the circle's diameter.
     static func tourRing(size: CGSize) -> (drawn: CGFloat, diameter: CGFloat)? {
         guard let spot = TutorialTargets.shared.jelmikoSpot(size: size) else { return nil }
