@@ -337,6 +337,7 @@ final class AppleExtrasTests: XCTestCase {
     func testGameRouterAppliesRoutesThroughGameCare() throws {
         let dir = try tempDir()
         let care = GameCare(jellyCount: 3, persistent: false, defaults: suite("router.care")); Self.keep.append(care)
+        care.store.grant("berries", 3)          // (berries are a bag food; with an empty bag the router says so and serves nothing, so the feed would never start the tray)
         let r = GameRouter(directory: dir); Self.keep.append(r)
         var clock = at(15)
         r.now = { clock }
