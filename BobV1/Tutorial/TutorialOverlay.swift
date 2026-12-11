@@ -149,7 +149,7 @@ enum SidewaysTour {
 
     /// `target`: the step's circle (its hole); `bob`: Jelmiko's circle (his control rect); `obstacles`: other controls the card must not cover (the heart, the open menu). `intro`: the card may take the top row's place when it does not fit under it.
     /// The card is PINNED AT THE TOP: under the HUD row (its bottom + 8), its right edge on the safe margin.
-    static func place(size: CGSize, safe: UIEdgeInsets, width w: CGFloat, natural: CGFloat, target: CGRect?, bob: CGRect?, obstacles: [CGRect], intro: Bool) -> Pick {
+    static func place(size: CGSize, safe: UIEdgeInsets, width w: CGFloat, natural: CGFloat, target: CGRect?, bob: CGRect?, obstacles: [CGRect], menu: [CGRect] = [], intro: Bool) -> Pick {
         let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - gap
         let yTop = safe.top + gap, yUnderRow = safe.top + 60, yMax = size.height - max(safe.bottom, 0) - gap
         let yMin = intro && introHidesTopRow(size: size, safe: safe, natural: natural) ? yTop : yUnderRow
@@ -171,10 +171,12 @@ enum SidewaysTour {
         let cx = (size.width - w) / 2
         cands = Array(right.prefix(1)) + Array(left.prefix(1)) + [(2, CGRect(x: cx, y: yTop, width: w, height: h)), (3, CGRect(x: cx, y: yMax - h, width: w, height: h))] + Array(right.dropFirst()) + Array(left.dropFirst())
         func hitsTarget(_ f: CGRect) -> Bool { targetBox.map { f.intersects($0) } ?? false }
-        func hitsObstacle(_ f: CGRect) -> Bool { obstacles.contains { f.intersects($0) } }
+        func hitsObstacle(_ f: CGRect) -> Bool { obstacles.contains { f.intersects($0) } || hitsMenu(f) }
+        func hitsMenu(_ f: CGRect) -> Bool { menu.contains { f.intersects($0) } }
         func hitsBob(_ f: CGRect) -> Bool { bobBox.map { f.intersects($0) } ?? false }
         func pick(_ c: (Int, CGRect)) -> Pick { Pick(frame: c.1, maxHeight: room, index: c.0, clearsTarget: !hitsTarget(c.1), clearsBob: !hitsBob(c.1)) }
         if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) && !hitsBob($0.1) }) { return pick(c) }
+        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsMenu($0.1) && !hitsBob($0.1) }) { return pick(c) }          // (a control beside the card is less bad than Jelmiko under it)
         if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) }) { return pick(c) }
         if let c = cands.first(where: { !hitsTarget($0.1) }) { return pick(c) }
         let best = cands.min { a, b in
@@ -268,15 +270,15 @@ struct TutorialOverlay: View {
 
     /// An iPhone held sideways: where the card stands (SidewaysTour) for this step.
     private func sidewaysResult(_ step: TutorialStep, size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, bob: CGRect?, width: CGFloat) -> TutorialPlacement.Result {
-        var obstacles: [CGRect] = []
+        var obstacles: [CGRect] = [], menu: [CGRect] = []
         if step.kind != .intro {
             let own = step.target
             let others = targets.spots.filter { $0.key != own && $0.key != "bag" && $0.key != "goout" }
             obstacles = others.values.map { $0.rect.insetBy(dx: -8, dy: -8) }
-            let menu = others.filter { $0.key.hasPrefix("row-") || $0.key == "feed" || $0.key == "come" || $0.key == "food" }.values.map(\.rect)
-            if let first = menu.first { obstacles.append(menu.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -12, dy: -12)) }
+            let rows = others.filter { $0.key.hasPrefix("row-") || $0.key == "feed" || $0.key == "come" || $0.key == "food" }.values.map(\.rect)
+            if let first = rows.first { menu = [rows.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -12, dy: -12)] }
         }
-        let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: natural, target: step.target == nil ? nil : spot?.hole, bob: bob, obstacles: obstacles, intro: step.kind == .intro)
+        let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: natural, target: step.target == nil ? nil : spot?.hole, bob: bob, obstacles: obstacles, menu: menu, intro: step.kind == .intro)
         return TutorialPlacement.Result(frame: pick.frame, maxHeight: pick.maxHeight, pointer: nil)
     }
 

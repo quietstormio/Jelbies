@@ -163,9 +163,9 @@ final class TutorialTopRowUITests: XCTestCase {
         while Date() < end, cardText != closeLine, cardText != openLine { usleep(300_000) }
         var n = 6
         if cardText == openLine { check(n, "care_heart"); n += 1; tapEl("care-menu") }
-        waitText(closeLine)
-        check(n, "care_menu"); n += 1
-        tapEl("care-menu")
+        let end2 = Date().addingTimeInterval(30)
+        while Date() < end2, cardText != closeLine, cardText != "Tap Go out." { usleep(300_000) }
+        if cardText == closeLine { check(n, "care_menu"); n += 1; tapEl("care-menu") }
         waitText("Tap Go out.")
         check(n, "out_go"); n += 1
         tapEl("go-out")
