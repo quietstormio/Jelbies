@@ -76,6 +76,8 @@ struct SpringChoiceRow: View {
 struct SpringTag: View {
     enum Kind: Equatable { case rareFind, yours, bundle(String), bundleOwned, bundleUnavailable }
     let kind: Kind
+    /// The canvas scale the chip is drawn at (1 = a phone at design size): the words stay at least 11 pt and the touch area 44 pt on screen.
+    var u: CGFloat = 1
     var onBundle: () -> Void = { }
 
     var body: some View {
@@ -85,30 +87,33 @@ struct SpringTag: View {
         case .bundle(let price):
             Button { AudioHub.shared.uiTap(); onBundle() } label: {
                 ViewThatFits(in: .horizontal) {          // the words never truncate: the full line, then a smaller one (a long price such as "US$12.99"), then just "All 8"
-                    chip("gift.fill", "All 8 \u{00B7} \(price)", fill: Color.white, id: "spring-tag-bundle", fixed: 13)
-                    chip("gift.fill", "All 8 \u{00B7} \(price)", fill: Color.white, id: "spring-tag-bundle", fixed: 11)
-                    chip("gift.fill", "All 8", fill: Color.white, id: "spring-tag-bundle", fixed: 13)
+                    chip("gift.fill", "All 8 \u{00B7} \(price)", fill: Color.white, id: "spring-tag-bundle", fixed: 13, tap: true)
+                    chip("gift.fill", "All 8 \u{00B7} \(price)", fill: Color.white, id: "spring-tag-bundle", fixed: 11, tap: true)
+                    chip("gift.fill", "All 8", fill: Color.white, id: "spring-tag-bundle", fixed: 13, tap: true)
                 }
             }
                 .buttonStyle(.plain).accessibilityLabel("All 8 specials, \(price)").accessibilityHint("Opens the bundle")
         case .bundleUnavailable:          // products did not load: the chip still opens the sheet, which says "Not available right now" (and has Restore)
-            Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "All 8", fill: Color.white.opacity(0.7), id: "spring-tag-bundle", fixed: 13) }          // (no price: just "All 8"; the sheet says "Not available right now")
+            Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "All 8", fill: Color.white.opacity(0.7), id: "spring-tag-bundle", fixed: 13, tap: true) }          // (no price: just "All 8"; the sheet says "Not available right now")
                 .buttonStyle(.plain).accessibilityLabel("All 8 specials, not available right now").accessibilityHint("Opens the bundle")
         case .bundleOwned:
-            Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "Restore", fill: Color.white, id: "spring-tag-restore") }
+            Button { AudioHub.shared.uiTap(); onBundle() } label: { chip("gift.fill", "Restore", fill: Color.white, id: "spring-tag-restore", tap: true) }
                 .buttonStyle(.plain).accessibilityLabel("Restore purchases")
         }
     }
 
     /// `fixed`: a font size, the text is then measured at its full width (never scaled or cut: the caller offers a smaller variant instead); nil = the old shrink-to-fit.
-    private func chip(_ symbol: String, _ text: String, fill: Color, id: String, fixed: CGFloat? = nil) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: fixed.map { $0 - 1 } ?? 12, weight: .bold))
+    private func chip(_ symbol: String, _ text: String, fill: Color, id: String, fixed: CGFloat? = nil, tap: Bool = false) -> some View {
+        let f: CGFloat? = fixed.map { max($0, 11.5 / max(u, 0.1)) }          // (a 13 pt design size on a 0.7 canvas is 9 pt on screen)
+        let grow = tap ? max(0, (44 / max(u, 0.1) - 28) / 2) : 0
+        return HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: f.map { $0 - 1 } ?? 12, weight: .bold))
             if fixed != nil { Text(text).lineLimit(1).fixedSize(horizontal: true, vertical: false) } else { Text(text).lineLimit(1).minimumScaleFactor(0.8) }
         }
-        .font(SK.font(fixed ?? 13, .heavy)).foregroundStyle(SK.ink)
+        .font(SK.font(f ?? 13, .heavy)).foregroundStyle(SK.ink)
         .padding(.horizontal, 12).frame(minHeight: 28)
         .background(Capsule().fill(fill).shadow(color: SK.ink.opacity(0.12), radius: 3, y: 1))
+        .padding(.vertical, grow).contentShape(Rectangle()).padding(.vertical, -grow)          // (the look stays; the touch area is 44 pt on screen)
         .accessibilityIdentifier(id)
     }
 }
