@@ -123,37 +123,38 @@ struct SpringBundleSheet: View {
     @Environment(\.verticalSizeClass) private var vsc
     /// The smallest phones (SE, a phone on its side): the sheet is short, so the buy button, Restore purchases and Done stay pinned and whole and the eight scroll above them.
     private var pinFooter: Bool { !PadLayout.isPad && UIScreen.main.bounds.height < 760 }
-    private var pz: CGFloat { PadLayout.isPad ? 1.5 : 1 }          // iPad: the sheet is a page card, so its words, dots and button grow with it
+    /// iPad: the sheet is a page card, so its words, dots and button grow with it (1.5). An iPhone on its side grows with the sheet's own height instead: 1 at 375 pt (the smallest phone), up to 1.2.
+    private func zoom(_ height: CGFloat) -> CGFloat { PadLayout.isPad ? 1.5 : (vsc == .compact && pinFooter ? min(1.2, max(1, height / 375)) : 1) }
     @State private var gate = false          // the grown-up gate (only when ParentGate.required) lives HERE: a cover cannot present from the screen underneath while this sheet is up
 
     var body: some View {
         let state = SpringStates.bundle(price: store.bundlePrice, ownedCount: store.ownedCount, total: SpringProducts.bundleSpecies.count, pending: store.isBundlePending, home: home, camp: camp)
-        GeometryReader { geo in ScrollView {          // (centred in the sheet when it is taller than its content: the iPad page card)
-            VStack(spacing: (pinFooter ? 10 : 16) * pz) {
+        GeometryReader { geo in let pz = zoom(geo.size.height); ScrollView {          // (centred in the sheet when it is taller than its content: the iPad page card)
+            VStack(spacing: (pinFooter ? 10 : 16) * pz + (PadLayout.isPad ? 0 : (pz - 1) * 200)) {          // (a taller phone on its side: the extra height goes into even gaps between the title, the words and the eight)
                 Text("All 8 specials").font(SK.font(26 * pz, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 Text("Adopt any of them free, for good. Or keep saving coins: every special stays on sale for JellyCoins.")
                     .font(SK.font(15 * pz, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 let cols = vsc == .compact && pinFooter ? Array(repeating: GridItem(.flexible(), spacing: 4), count: 8) : [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz)]          // a phone on its side: the eight in ONE row
                 LazyVGrid(columns: cols, spacing: 12 * pz) {
                     ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
-                        let info = SpeciesInfo.of(s), has = store.owns(s)
+                        let info = SpeciesInfo.of(s), has = store.owns(s), pd = PadLayout.isPad ? pz : 1 + (pz - 1) * 3          // (the dots grow a little faster than the words: the names must stay whole in their eighth of the row)
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottomTrailing) {
-                                Circle().fill(info.look.dot).frame(width: 34 * pz, height: 34 * pz).overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
-                                if has { Image(systemName: "checkmark.circle.fill").font(.system(size: 16 * pz)).foregroundStyle(SK.ink, SK.mint).background(Circle().fill(.white)).offset(x: 4, y: 4) }
+                                Circle().fill(info.look.dot).frame(width: 34 * pd, height: 34 * pd).overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
+                                if has { Image(systemName: "checkmark.circle.fill").font(.system(size: 16 * pd)).foregroundStyle(SK.ink, SK.mint).background(Circle().fill(.white)).offset(x: 4, y: 4) }
                             }
                             Text(info.name).font(SK.font(12.5 * pz, .bold)).foregroundStyle(SK.ink).lineLimit(pinFooter ? 2 : 1).minimumScaleFactor(pinFooter ? 0.9 : 0.7).multilineTextAlignment(.center)
                         }
                         .accessibilityElement(children: .combine).accessibilityLabel("\(info.name)\(has ? ", yours" : "")")
                     }
                 }
-                if !pinFooter { footer(state) }          // iPad and tall phones: the footer scrolls with the page, as before
+                if !pinFooter { footer(state, pz) }          // iPad and tall phones: the footer scrolls with the page, as before
             }
-            .padding(.horizontal, 22).padding(.top, pinFooter ? 20 : 24).padding(.bottom, 16).frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
+            .padding(.horizontal, 22).padding(.top, (pinFooter ? 20 : 24) * (PadLayout.isPad ? 1 : pz)).padding(.bottom, 16).frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
         }
         .scrollEdgeFadeVertical()
         .safeAreaInset(edge: .bottom, spacing: 0) {          // phone: the buy button, Restore purchases and Done stay pinned and whole; the eight scroll above them
-            if pinFooter { footer(state).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream) }
+            if pinFooter { footer(state, pz).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream) }
         } }
         .background(SK.cream.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
@@ -171,18 +172,18 @@ struct SpringBundleSheet: View {
         .accessibilityIdentifier("spring-bundle-sheet")
     }
 
-    @ViewBuilder private func footer(_ state: SpringStates.Bundle) -> some View {
+    @ViewBuilder private func footer(_ state: SpringStates.Bundle, _ pz: CGFloat) -> some View {
         VStack(spacing: 16 * pz) {
                 switch state {
                 case .hidden:
                     Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
                         .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56 * pz)
                 case .buy(let price, let owned):
-                    bundleButton(caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
+                    bundleButton(pz, caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
                 case .pending(let price):
-                    bundleButton(caption: "WAITING FOR APPROVAL", price: price, enabled: false)
+                    bundleButton(pz, caption: "WAITING FOR APPROVAL", price: price, enabled: false)
                 case .full(let price):
-                    bundleButton(caption: "HOME AND CAMP ARE FULL", price: price, enabled: false)
+                    bundleButton(pz, caption: "HOME AND CAMP ARE FULL", price: price, enabled: false)
                 }
                 if let n = store.notice { Text(n).font(SK.font(14 * pz, .semibold)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center) }
                 if vsc == .compact { HStack(spacing: 28) {          // a phone on its side: Restore purchases and Done share one row (the height is short)
@@ -209,7 +210,7 @@ struct SpringBundleSheet: View {
         }
     }
 
-    private func bundleButton(caption: String, price: String, enabled: Bool) -> some View {
+    private func bundleButton(_ pz: CGFloat, caption: String, price: String, enabled: Bool) -> some View {
         Button { AudioHub.shared.uiTap(); gate = true } label: {
             VStack(spacing: 0) {
                 Text(caption).font(SK.font(10.5 * pz, .heavy)).tracking(0.8).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
