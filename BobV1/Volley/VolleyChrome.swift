@@ -257,11 +257,15 @@ struct VolleyChrome: View {
     private var controls: some View {
         HStack(alignment: .bottom, spacing: 12) {
             if assisted {
-                Text("The Jelmiko walks for you").playFont(13, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(CareMenu.cream.opacity(0.9))).padding(.bottom, 8)
+                PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {          // iPad: the pill drawn at the card scale (phone: scale 1, untouched)
+                    Text("The Jelmiko walks for you").playFont(13, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(CareMenu.cream.opacity(0.9)))
+                }.padding(.bottom, 8 * HUDLayout.padCardScale(size: HUDLayout.padWindowSize))
             } else if stickOrigin == nil {
-                Text("Hold the left side to move").playFont(12, .semibold).foregroundStyle(CareMenu.brown.opacity(0.85)).padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Capsule().fill(CareMenu.cream.opacity(0.75))).padding(.bottom, 10).allowsHitTesting(false)
+                PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {
+                    Text("Hold the left side to move").playFont(12, .semibold).foregroundStyle(CareMenu.brown.opacity(0.85)).padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(CareMenu.cream.opacity(0.75)))
+                }.padding(.bottom, 10 * HUDLayout.padCardScale(size: HUDLayout.padWindowSize)).allowsHitTesting(false)
             }
             Spacer(minLength: 0)
             hit

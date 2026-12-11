@@ -65,6 +65,7 @@ struct GroomChrome: View {
     private var leaveSkipButton: some View {
         VStack {
             Spacer()
+            PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {
             Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); groom.skipLeave() } label: {
                 HStack(spacing: 5) {
                     Text("Skip").font(SK.font(17, .heavy))
@@ -78,8 +79,9 @@ struct GroomChrome: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Skip").accessibilityHint("Goes straight home").accessibilityIdentifier("groom-leave-skip")
+            }          // (iPad: the pill drawn at the card scale, bottom padding kept)
         }
-        .padding(.bottom, vsc == .compact ? 12 : 28)
+        .padding(.bottom, (vsc == .compact ? 12 : 28) * HUDLayout.padCardScale(size: HUDLayout.padWindowSize))
         .transition(.opacity)
     }
 
@@ -94,8 +96,10 @@ struct GroomChrome: View {
                 GeometryReader { geo in
                     // iPad: the card is exactly as tall as its content (a flexible maxHeight frame takes the whole proposal and left empty bands above and below),
                     // capped at the window height / the 1.25 scale; taller than that (big Dynamic Type, short window) it scrolls.
-                    let avail = max(200, geo.size.height / 1.25 - 40)
+                    let ps = HUDLayout.padCardScale(size: geo.size)          // 1.25 on the iPad mini, 1.5 on the 13-inch
+                    let avail = max(200, geo.size.height / ps - 40)
                     ZStack {
+                        PadScaled(scale: ps) {
                         ScrollView(.vertical, showsIndicators: false) {
                             pickerContent
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { padContentH = $0 }
@@ -105,7 +109,7 @@ struct GroomChrome: View {
                         .frame(height: min(padContentH > 0 ? padContentH : avail, avail))
                         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
                         .padding(.horizontal, 16)
-                        .scaleEffect(1.25)   // iPad: larger type and targets
+                        }          // iPad: larger type and targets (PadScaled: the layout bounds are the drawn size)
                         .accessibilityElement(children: .contain).accessibilityIdentifier("groom-picker")
                     }
                     .frame(width: geo.size.width, height: geo.size.height)

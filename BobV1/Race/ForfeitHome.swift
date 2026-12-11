@@ -33,6 +33,10 @@ extension GameCare {
 struct ForfeitHomePill: View {
     let care: GameCare
     var body: some View {
+        // iPad: drawn at the card scale (layout bounds = drawn size, so the callers' corner alignment still holds); iPhone: scale 1, the plain button
+        PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) { pill }
+    }
+    private var pill: some View {
         Button { AudioHub.shared.uiTap(); care.askForfeit() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
@@ -53,11 +57,19 @@ struct ForfeitHomeCard: View {
     let care: GameCare
     var body: some View {
         if care.forfeitAsk, care.canForfeit {
+            GeometryReader { geo in
             ZStack {
                 Color.black.opacity(0.35).ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { AudioHub.shared.uiTap(); care.keepPlaying() }
                     .accessibilityHidden(true)
+                card.padCard(window: HUDLayout.padWindowSize, free: geo.size, centered: true)          // (scale from the whole window so upright and sideways match; centred in the safe area like the phone)
+            }
+            }
+            .transition(.opacity)
+        }
+    }
+    private var card: some View {
                 VStack(spacing: 14) {
                     Text("Go home?").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                     Text("This counts as a forfeit.").font(SK.font(16, .semibold)).foregroundStyle(SK.ink.opacity(0.8)).multilineTextAlignment(.center)
@@ -74,9 +86,6 @@ struct ForfeitHomeCard: View {
                 )
                 .padding(24)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("forfeit-card")
-            }
-            .transition(.opacity)
-        }
     }
     private var keep: some View {
         Button { AudioHub.shared.uiTap(); care.keepPlaying() } label: {
