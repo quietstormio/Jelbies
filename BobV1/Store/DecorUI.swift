@@ -83,6 +83,28 @@ struct ArrangeOverlay: View {
         .padding(.bottom, 6)
     }
 
+    /// The bottom row: Put away / Rotate (a piece is picked) and Done.
+    private var actionRow: some View {
+        HStack(spacing: 10) {
+                    if let s = selected {
+                        Button { UINotificationFeedbackGenerator().notificationOccurred(.success); care.putAwayDecor(s.uid) } label: {
+                            Text("Put away").font(SK.font(16, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 52)
+                                .background(Capsule().fill(SK.cream.opacity(0.96)))
+                        }.buttonStyle(.plain).accessibilityIdentifier("arrange-putaway")
+                    }
+                    if let s = selected {
+                        Button { care.rotateDecor(s.uid) } label: {
+                            Image(systemName: "rotate.right").font(.system(size: 20, weight: .black)).foregroundStyle(SK.ink)
+                                .frame(width: 52, height: 52).background(Circle().fill(SK.cream.opacity(0.96)))
+                        }.buttonStyle(.plain).accessibilityLabel("Rotate").accessibilityIdentifier("arrange-rotate")
+                    }
+                    Button { AudioHub.shared.uiTap(); care.endArrange() } label: {
+                        Text("Done").font(SK.font(18, .black)).foregroundStyle(SK.cream).padding(.horizontal, 34).frame(minHeight: 52)
+                            .background(Capsule().fill(SK.ink))
+                    }.buttonStyle(.plain).accessibilityIdentifier("arrange-done")
+        }
+    }
+
     var body: some View {
         // The outer reader respects the safe area, so its insets are the real ones; the inner one (and so the touch surface) ignores it.
         // (Reading `safeAreaInsets` inside the `.ignoresSafeArea()` reader gave 0, which put the banner under the status bar.)
@@ -101,7 +123,9 @@ struct ArrangeOverlay: View {
                     .accessibilityIdentifier("arrange-surface")
                     .accessibilityLabel("Room floor").accessibilityHint("Drag a piece to move it, or use Next piece and the arrow buttons")
                 ring(size: g.size)
+                let ps = HUDLayout.padCardScale(size: g.size)          // iPad: banner and buttons drawn at the card scale (1 on a phone: nothing changes)
                 VStack {
+                    PadScaled(scale: ps) {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Arrange the room").font(SK.font(18, .black)).foregroundStyle(SK.ink)
@@ -119,30 +143,19 @@ struct ArrangeOverlay: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(SK.cream.opacity(0.94)).shadow(color: SK.shadow.opacity(0.2), radius: 6, y: 2))
                     .frame(maxWidth: 520)
-                    .padding(.top, max(inset.top, 0) + 8)
-                    Spacer()
-                    moveControls
-                    HStack(spacing: 10) {
-                        if let s = selected {
-                            Button { UINotificationFeedbackGenerator().notificationOccurred(.success); care.putAwayDecor(s.uid) } label: {
-                                Text("Put away").font(SK.font(16, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 52)
-                                    .background(Capsule().fill(SK.cream.opacity(0.96)))
-                            }.buttonStyle(.plain).accessibilityIdentifier("arrange-putaway")
-                        }
-                        if let s = selected {
-                            Button { care.rotateDecor(s.uid) } label: {
-                                Image(systemName: "rotate.right").font(.system(size: 20, weight: .black)).foregroundStyle(SK.ink)
-                                    .frame(width: 52, height: 52).background(Circle().fill(SK.cream.opacity(0.96)))
-                            }.buttonStyle(.plain).accessibilityLabel("Rotate").accessibilityIdentifier("arrange-rotate")
-                        }
-                        Button { AudioHub.shared.uiTap(); care.endArrange() } label: {
-                            Text("Done").font(SK.font(18, .black)).foregroundStyle(SK.cream).padding(.horizontal, 34).frame(minHeight: 52)
-                                .background(Capsule().fill(SK.ink))
-                        }.buttonStyle(.plain).accessibilityIdentifier("arrange-done")
                     }
-                    .padding(.bottom, max(inset.bottom, 0) + 12)
+                    .padding(.top, max(inset.top, 0) + 8 * ps)
+                    Spacer()
+                    if ps == 1 {
+                        moveControls
+                        actionRow
+                            .padding(.bottom, max(inset.bottom, 0) + 12 * ps)
+                    } else {
+                        PadScaled(scale: ps) { VStack(spacing: 8) { moveControls; actionRow } }
+                            .padding(.bottom, max(inset.bottom, 0) + 12 * ps)
+                    }
                 }
-                .padding(.leading, inset.leading + 16).padding(.trailing, inset.trailing + 16)
+                .padding(.leading, inset.leading + Space.gutter * ps).padding(.trailing, inset.trailing + Space.gutter * ps)
                 if Self.demo, let f = finger {
                     Circle().strokeBorder(Color.red, lineWidth: 3).background(Circle().fill(Color.red.opacity(0.25))).frame(width: 44, height: 44).position(f).allowsHitTesting(false)
                 }
