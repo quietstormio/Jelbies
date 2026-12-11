@@ -905,7 +905,7 @@ struct ResultsScreen: View {
                         Spacer(minLength: 0)
                         VStack(spacing: 0) {
                             ViewThatFits(in: .vertical) {          // (a phone on its side: the compact column fits whole, so the reward cards are never under a fade; the scroll is only the last resort)
-                                groups(podiumK: 0.45 * gk, rowGap: 4 * gk + ge, groupGap: 6 * gk + ge, k: gk).frame(maxHeight: .infinity, alignment: .center)
+                                groups(podiumK: 0.45 * gk, rowGap: 7 * gk + ge, groupGap: 8 * gk + ge, k: gk).frame(maxHeight: .infinity, alignment: .center)
                                 ScrollView { groups(podiumK: 0.45, rowGap: 4, groupGap: 6).padding(.vertical, Space.rowTight) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                             }
                             buttons(k: gk).padding(.top, Space.row * gk + ge).padding(.bottom, Space.gutter)
@@ -921,7 +921,7 @@ struct ResultsScreen: View {
                             column(rowGap: Space.row, groupGap: Space.section, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.row, groupGap: 16, k: 1, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
-                            column(rowGap: 4, groupGap: 6, k: 0.45, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
+                            column(rowGap: 8, groupGap: 8, k: 0.45, ribbon: ribbon).frame(maxHeight: .infinity, alignment: .top)
                             ScrollView { column(rowGap: Space.rowTight, groupGap: Space.row, k: 0.65, ribbon: ribbon) }.scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical()
                         }
                         buttons().padding(.top, Space.row)
@@ -975,7 +975,7 @@ struct ResultsScreen: View {
 
     private func podium(_ k: CGFloat, k sk: CGFloat = 1) -> some View {
         let list = show.sim?.standings ?? []
-        let heights: [CGFloat] = [72, 54, 42, 34]
+        let heights: [CGFloat] = [72, 56, 48, 44]          // (3rd and 4th were 42 / 34 pt: too short for the place and the score, so the 4th place's score was cut by the tile's base)
         let colours: [Color] = [ShowUI.goldDeep, Color(hex: 0xC9CFD8), Color(hex: 0xC98B55), ShowUI.lilac]
         let tint = JellyRoster.tint(show.character)
         // the podium order: 2nd, 1st, 3rd, 4th (the winner in the middle)
@@ -990,15 +990,15 @@ struct ResultsScreen: View {
                     VStack(spacing: 1) {
                         Text(ShowUI.ordinal(e.place)).font(SK.font((tight ? 17 : 20) * sk, .black)).resultProbe("podiumPlace\(e.place)").foregroundStyle(SK.ink)
                         Text("\(e.scores.totalPts)").font(SK.font(12 * sk, .black)).resultProbe("podiumPts\(e.place)").foregroundStyle(SK.ink)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: grown ? max(heights[min(max(e.place - 1, 0), 3)] * k, (tight ? 46 : 0) * sk) : 20)
+                    }                    .fixedSize(horizontal: false, vertical: true)          // (the two numbers keep their whole height: the 4th place's score was cut through by the tile's bottom)
+                    .frame(maxWidth: .infinity, minHeight: grown ? max(heights[min(max(e.place - 1, 0), 3)] * k, (tight ? 46 : 44) * sk) : 20)
                     .background(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12).fill(colours[min(max(e.place - 1, 0), 3)]))
                 }
                 .accessibilityElement(children: .combine).accessibilityLabel("\(e.name) \(ShowUI.ordinal(e.place)) with \(e.scores.totalPts)")
             }
         }
         .padding(.horizontal, 8)
-        .overlay(alignment: .bottom) { Capsule().fill(ShowUI.platform).frame(height: 4).offset(y: 4) }
+        .background(alignment: .bottom) { Capsule().fill(ShowUI.platform).frame(height: 4).offset(y: 4) }          // (behind the tiles: the base line never crosses the 4th place's numbers)
         .padding(.bottom, 4)
         .accessibilityIdentifier("results-podium")
     }
@@ -1018,7 +1018,7 @@ struct ResultsScreen: View {
                 ForEach(show.rank.slotOrder.compactMap { w.outfit[$0] }, id: \.rawValue) { l in
                     if let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: (tight ? 18 : 22) * k) }
                 }
-                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font((tight ? 12 : 13) * k, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(tight ? 1 : 2).minimumScaleFactor(tight ? 0.65 : 0.8)
+                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font((tight ? 12 : 13) * k, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(2).minimumScaleFactor(tight ? 0.92 : 0.85).multilineTextAlignment(.center)          // (two lines at 11 pt or more, never one line squeezed to 8 pt)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("results-dressed")
         }
