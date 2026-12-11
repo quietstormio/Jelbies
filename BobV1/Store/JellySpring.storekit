@@ -383,7 +383,7 @@
       "internalID": "FB8D2EBF-14E4-40FF-BF6C-370AC01E3A3D",
       "localizations": [
         {
-          "description": "Five pieces of clothing and two tricks for your Jelmiko.",
+          "description": "Seven pieces of clothing and two tricks for your Jelmiko.",
           "displayName": "DMV Pack",
           "locale": "en_US"
         }
@@ -398,7 +398,7 @@
       "internalID": "825A05E9-C716-46C6-95CA-C40FBCD67652",
       "localizations": [
         {
-          "description": "Four pieces of clothing and two tricks for your Jelmiko.",
+          "description": "Seven pieces of clothing and two tricks for your Jelmiko.",
           "displayName": "Heart Pack",
           "locale": "en_US"
         }
@@ -413,7 +413,7 @@
       "internalID": "453CC655-DC1F-42FA-9CA0-6627DF7BFF69",
       "localizations": [
         {
-          "description": "Four pieces of clothing for your Jelmiko.",
+          "description": "Eight pieces of clothing for your Jelmiko.",
           "displayName": "Shades Pack",
           "locale": "en_US"
         }
@@ -428,7 +428,7 @@
       "internalID": "B8515EA5-7A53-4679-941F-FBE4373CCBAC",
       "localizations": [
         {
-          "description": "Four pieces of clothing for your Jelmiko.",
+          "description": "Nine pieces of clothing for your Jelmiko.",
           "displayName": "Dapper Pack",
           "locale": "en_US"
         }
@@ -443,7 +443,7 @@
       "internalID": "10F3BBBA-99D5-4399-93DC-3635C1E4893C",
       "localizations": [
         {
-          "description": "Five pieces of clothing for your Jelmiko.",
+          "description": "Fourteen pieces of clothing for your Jelmiko.",
           "displayName": "Chill Pack",
           "locale": "en_US"
         }
@@ -458,7 +458,7 @@
       "internalID": "DB023D02-1720-41B8-A2AB-4291505201BD",
       "localizations": [
         {
-          "description": "Three pieces of clothing for your Jelmiko.",
+          "description": "Six pieces of clothing for your Jelmiko.",
           "displayName": "Showtime Pack",
           "locale": "en_US"
         }
