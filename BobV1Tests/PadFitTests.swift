@@ -129,6 +129,17 @@ final class PadFitTests: XCTestCase {
 
     // MARK: - the carousel and the plan log
 
+    func testCarouselCardWidthFollowsHeightWithinItsBounds() {
+        XCTAssertEqual(CarouselFillLayout.widest(visible: 446, count: 4, gap: 10), 446 - 50 - 10, accuracy: 0.001, "does not all fit: leave 50 of the next card")
+        XCTAssertEqual(CarouselFillLayout.widest(visible: 700, count: 4, gap: 10), 167.5, accuracy: 0.001, "all fit: they share the row")
+        XCTAssertEqual(CarouselFillLayout.widest(visible: 190, count: 4, gap: 10), 150, "never under the base")
+        // height linear in the width: 150 -> 154.5 tall, 386 -> 260 tall
+        XCTAssertEqual(CarouselFillLayout.cardWidth(target: 100, lo: 150, hi: 386, hLo: 154.5, hHi: 260), 150, "never under the base")
+        XCTAssertEqual(CarouselFillLayout.cardWidth(target: 999, lo: 150, hi: 386, hLo: 154.5, hHi: 260), 386, "never over the widest")
+        let w = CarouselFillLayout.cardWidth(target: 207.25, lo: 150, hi: 386, hLo: 154.5, hHi: 260)
+        XCTAssertEqual(w, 268, accuracy: 0.5)
+    }
+
     func testPlanLogIsOffWithoutTheDevSwitch() {
         let name = "PadFitTests.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }

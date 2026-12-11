@@ -328,6 +328,8 @@ struct LobbyCarouselCard<Art: View>: View {
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
+    /// The two-column page (grid or fill-height carousel): the card takes the width it is given and its picture keeps its shape at that width.
+    private var flexW: Bool { grid || fillH }
     var body: some View {
         let w = min(scaledW, 230)
         VStack(alignment: .leading, spacing: 0) {
@@ -339,7 +341,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), grid: grid, artH: artH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
+            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), grid: flexW, artH: artH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
@@ -350,8 +352,8 @@ struct LobbyCarouselCard<Art: View>: View {
             Spacer(minLength: 0)
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
-        .frame(width: grid ? nil : stretchW.map { fillH ? $0 : max($0, w) } ?? w, alignment: .topLeading)          // (two-column page: the shared width may be under the card's own 150, down to 130, so a whole number of cards shows)          // (iPad: the row's cards share the free width; the picture keeps its height)
-        .frame(maxWidth: grid ? .infinity : nil, maxHeight: .infinity, alignment: .top)
+        .frame(width: flexW ? nil : stretchW.map { fillH ? $0 : max($0, w) } ?? w, alignment: .topLeading)          // (two-column page: the shared width may be under the card's own 150, down to 130, so a whole number of cards shows)          // (iPad: the row's cards share the free width; the picture keeps its height)
+        .frame(maxWidth: flexW ? .infinity : nil, maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
         .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
     }
@@ -410,6 +412,53 @@ struct CardGridLayout: Layout {
     }
 }
 
+/// The carousel of the two-column iPad page. Children: a probe (`containerRelativeFrame`: its width is the visible row width), then the cards. Every card has the same width `cw`, the card's picture keeps its
+/// phone shape at that width, so the row's height grows with `cw`: `cw` is solved so the row is as tall as it is offered, between `base` (150, the phone's card) and the widest that still leaves
+/// `peekMin` of the next card showing (`visible - peekMin - gap`; when every card fits at `base` or wider they share the row instead).
+struct CarouselFillLayout: Layout {
+    var gap: CGFloat
+    static let base: CGFloat = 150, peekMin: CGFloat = 50
+
+    /// The widest card: all cards share the row when each can be `base` or wider, else the visible width less `peekMin` and the gap.
+    static func widest(visible: CGFloat, count: Int, gap: CGFloat, base: CGFloat = base, peekMin: CGFloat = peekMin) -> CGFloat {
+        let n = CGFloat(max(count, 1))
+        let all = (visible - gap * (n - 1)) / n
+        if all >= base { return all }
+        return max(base, visible - peekMin - gap)
+    }
+    /// The card width for a row offered `target` tall, given the heights at the narrowest (`hLo`) and widest (`hHi`) card (the height grows linearly with the width): clamped to [lo, hi].
+    static func cardWidth(target: CGFloat, lo: CGFloat, hi: CGFloat, hLo: CGFloat, hHi: CGFloat) -> CGFloat {
+        guard hHi > hLo + 0.001, hi > lo else { return lo }
+        return min(max(lo + (target - hLo) * (hi - lo) / (hHi - hLo), lo), hi)
+    }
+    private struct Probe { var visible: CGFloat, hLo: CGFloat, hHi: CGFloat, hi: CGFloat }
+    private func probe(_ s: Subviews) -> Probe {
+        let cards = s.dropFirst()
+        let visible = s[0].sizeThatFits(.unspecified).width
+        let hi = Self.widest(visible: visible, count: cards.count, gap: gap)
+        func h(_ w: CGFloat) -> CGFloat { cards.map { $0.sizeThatFits(ProposedViewSize(width: w, height: nil)).height }.max() ?? 0 }
+        return Probe(visible: visible, hLo: h(Self.base), hHi: h(hi), hi: hi)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count > 1 else { return .zero }
+        let p = probe(subviews)
+        let h = min(max(proposal.height ?? p.hLo, p.hLo), max(p.hHi, p.hLo))
+        let cw = Self.cardWidth(target: h, lo: Self.base, hi: p.hi, hLo: p.hLo, hHi: p.hHi)
+        let n = CGFloat(subviews.count - 1)
+        return CGSize(width: n * cw + (n - 1) * gap, height: h)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count > 1 else { return }
+        let p = probe(subviews)
+        let cw = Self.cardWidth(target: bounds.height, lo: Self.base, hi: p.hi, hLo: p.hLo, hHi: p.hHi)
+        PadPlanLog.log(String(format: "PADPLAN carousel visible=%.1f cw=%.1f h=%.1f hLo=%.1f hHi=%.1f", p.visible, cw, bounds.height, p.hLo, p.hHi))
+        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
+        for (i, v) in subviews.dropFirst().enumerated() {
+            v.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (cw + gap), y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: bounds.height))
+        }
+    }
+}
+
 /// The horizontally scrolling row of cards. `bleed`: runs off the right edge of the screen (portrait, inside a 16 pt page margin).
 struct LobbyCarousel<Content: View>: View {
     var bleed = true
@@ -419,6 +468,7 @@ struct LobbyCarousel<Content: View>: View {
     let content: Content
     @State private var rowW: CGFloat = 0
     @Environment(\.lobbyGrid) private var grid
+    @Environment(\.lobbyFillHeight) private var fillH
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
     private var stretch: CGFloat? {
         guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
@@ -436,7 +486,23 @@ struct LobbyCarousel<Content: View>: View {
     var body: some View {
         if let cols = gridColumns {
             CardGridLayout(columns: cols, spacing: 10) { content }.padding(.vertical, 2)
-        } else { row }
+        } else if fillH, PadLayout.isPad, !bleed { fillRow }
+        else { row }
+    }
+    /// The two-column page's carousel: the cards' WIDTH is the lever for height (their pictures keep their shape), so the row is as tall as the column offers (`CarouselFillLayout`).
+    private var fillRow: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                CarouselFillLayout(gap: 10) {
+                    Color.clear.containerRelativeFrame(.horizontal)          // (the probe: its width is the row's visible width)
+                    content
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .modifier(FadeIf(on: true))
+            .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }
+        }
     }
     private var row: some View {
         ScrollViewReader { proxy in
