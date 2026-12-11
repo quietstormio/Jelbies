@@ -110,6 +110,8 @@ struct LobbyJelbiePicker: View {
     /// The row never gets wider than this (iPad).
     static let maxRow: CGFloat = 600
 
+    @Environment(\.verticalSizeClass) private var vscEnv
+    private var vscCompact: Bool { vscEnv == .compact }
     var body: some View {
         let roster: [JellyProfile] = care.jellies.prefix(Self.slots).map { $0 }
         let segW = max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90)
@@ -165,7 +167,7 @@ struct LobbyJelbiePicker: View {
                     .padding(.horizontal, 2).padding(.top, 12).padding(.bottom, 8)
                 } else {
                     noteText.lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
-                        .padding(.horizontal, 2).frame(height: 28)
+                        .padding(.horizontal, 2).frame(height: (vscCompact && blocker == nil && footnote == nil) ? 6 : 28)          // (a phone on its side: no blank 28 pt slot when there is nothing to say)
                 }
             }
         }
@@ -452,6 +454,7 @@ struct LobbyStatRowView: View {
     /// Name and number on one line, the bar under them: for three columns.
     var stacked = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var vsc
     @ScaledMetric(relativeTo: .body) private var labelW: CGFloat = 58
     var body: some View {
         if stacked { stackedBody } else { rowBody }
@@ -480,7 +483,7 @@ struct LobbyStatRowView: View {
                 Text("\(Int((row.value * 100).rounded()))").font(SK.font(14.5, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 28, alignment: .trailing)
             }
         }
-        .frame(minHeight: 22)
+        .frame(minHeight: vsc == .compact ? 18 : 22)          // (a phone on its side: tighter rows so the card fits the column)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.label) \(row.note ?? "\(Int((row.value * 100).rounded())) out of 100")")
     }
