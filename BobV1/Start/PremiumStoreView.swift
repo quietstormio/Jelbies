@@ -670,7 +670,12 @@ struct PremiumStoreView: View {
                 Label("You have this pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("premium-owned")
-                Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+                if tab == 1, p.hasTricks {          // (a pack's tricks are not worn: every Jelmiko knows them, as with a trick bought in the Shop)
+                    Text("Every Jelmiko knows these tricks.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                        .multilineTextAlignment(.center).frame(minHeight: 18).accessibilityIdentifier("pack-tricks-line")
+                } else {
+                    Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+                }
             }
         }
         .padding(.top, 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
