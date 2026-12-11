@@ -952,8 +952,12 @@ struct DressUpScreen: View {
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
     private var ownedCount: Int { StoreCatalog.items.filter { $0.isWearable && care.store.owns($0) }.count }
-    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe; a nearly empty one (one row of cards or fewer) leaves a blank lower half, so the stage takes up to 0.60.
-    static func padStageShare(owned: Int, columns: Int) -> CGFloat { owned <= columns ? 0.60 : owned <= columns * 2 ? 0.50 : 0.43 }
+    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe; a nearly empty one (one row of cards or fewer) would leave a blank lower half, so the stage grows (up to 0.60) until the one row of cards still shows whole under it.
+    static func padStageShare(owned: Int, columns: Int, size: CGSize) -> CGFloat {
+        guard owned <= columns else { return 0.43 }
+        let card = (size.width - 32 - 36 - Space.row * CGFloat(columns - 1)) / CGFloat(columns) * 1.47          // one whole row of cards (picture, name, tag, slot)
+        return min(0.60, max(0.43, 1 - (330 + card + 24) / size.height))          // 330 = header, hint, chips, "Saved looks" and the heading; 24 = the bottom margin
+    }
     private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
@@ -977,7 +981,7 @@ struct DressUpScreen: View {
                     // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
                     VStack(spacing: Space.groupTight) {
                         header
-                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * Self.padStageShare(owned: ownedCount, columns: Self.padColumns(width: g.size.width - 32))).rounded(), scale: HUDLayout.padCardScale(size: g.size))
+                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * Self.padStageShare(owned: ownedCount, columns: Self.padColumns(width: g.size.width - 32), size: g.size)).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
                         chips(wrap: true)
                         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
