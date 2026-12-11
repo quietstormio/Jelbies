@@ -1501,8 +1501,8 @@ final class MelonController: NSObject, MTKViewDelegate {
     /// same game renderer. `colour` / `wear` draw a Park visitor instead on this body (his palette and his one worn item): what plays at the beach.
     func headSnapshot(_ key: HeadPortraitKey) -> UIImage? { renderSnapshot(look: nil, jelly: key.jelly, headPortrait: key) }
 
-    /// The shoe try-on camera: the aim point above the floor and the height of the view, in world units (a shoe picture shows the feet, not the face).
-    static let shoeFrameFocus: Float = 0.1, shoeFrameSpan: Float = 1.05
+    /// The shoe try-on camera: the aim point above the floor and the height of the view, in world units (the whole Jelmiko, shoes inside the frame).
+    static let shoeFrameFocus: Float = 0.5, shoeFrameSpan: Float = 2.2
     private func renderSnapshot(look: WearLook?, jelly id: Int, headPortrait hp: HeadPortraitKey?) -> UIImage? {
         let tA = CACurrentMediaTime()
         defer { if look != nil { WearPreviewLog.write("snapshot-total ms=\(Int((CACurrentMediaTime() - tA) * 1000)) size=\(lastRW)x\(lastRH)") } }
@@ -1604,7 +1604,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         var faceAim = false          // a head portrait aims at the front of the face (HeadPortraitKey.faceTarget)
         var focusY: Float = head ? c.y + (look?.slot == .head ? 0.5 : 0.3) : c.y + (look == nil ? 0.2 : 0.1)
         var span: Float = look == nil ? 2.3 : (look?.slot == .feet ? 1.5 : (head ? 1.9 : 2.0))
-        if look?.slot == .feet { focusY = a.sim.floorY + Self.shoeFrameFocus; span = Self.shoeFrameSpan }          // a shoe's try-on picture is framed on the feet (the thing being sold), not on the face: the shoes mid-picture with a little of the body above
+        if look?.slot == .feet { focusY = a.sim.floorY + Self.shoeFrameFocus; span = Self.shoeFrameSpan }          // a shoe's try-on picture shows the whole Jelmiko like a hat's, aimed a little lower so both shoes sit inside the frame with a margin under them (the old aim cut them at the bottom edge)
         if hp != nil {
             // framed on the body's own top (the particles' highest point), so a squat or a tall body, in either orientation, shows the whole head with the same margin above it
             var topY = -Float.infinity
