@@ -776,7 +776,7 @@ struct StudioScreen: View {
     }
 
     private func themeChip(_ t: WearTag, _ prefix: String) -> some View {
-        Text("\(prefix)\(t.title)").font(SK.font(12 * scale, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9 * scale).frame(minHeight: 22 * scale).background(Capsule().fill(ShowUI.tag(t)))
+        Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
 
     /// The rank to enter: one pill per rank (locked ones say what opens them).
