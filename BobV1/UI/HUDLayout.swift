@@ -62,11 +62,10 @@ enum HUDLayout {
     /// A phone whose HUD has been measured (iPad has its own scaled rects).
     static var phoneMeasured: Bool { !isPad && measuredSize.width > 0 && measuredSize.height > 0 }
 
-    /// iPad HUD scale from the measured short side (744 pt mini -> 1.1, 1032 pt 13-inch -> 1.5). Always 1 on iPhone, so the phone HUD is untouched.
-    /// (Measured 12-10: at 1.3 the 13-inch's rail button was 78 pt, the heart 93 pt and the pills 62 x 57 pt on a 1032 x 1376 pt screen: 5.7% of the width sideways, small beside the Pro Max's 72 pt heart on 440 pt.)
+    /// iPad HUD scale from the measured short side (744 pt mini -> 1.1, 1032 pt 13-inch -> 1.3). Always 1 on iPhone, so the phone HUD is untouched.
     static func padScale(short: CGFloat) -> CGFloat {
         guard isPad, short > 0 else { return 1 }
-        return min(1.5, max(1.1, 1.1 + (short - 744) / 288 * 0.4))
+        return min(1.3, max(1.1, 1.1 + (short - 744) / 288 * 0.2))
     }
     static func padScale(size: CGSize) -> CGFloat { padScale(short: min(size.width, size.height)) }
 
