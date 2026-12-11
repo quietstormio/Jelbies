@@ -631,6 +631,7 @@ struct StudioScreen: View {
             rankRow.padding(.top, Space.groupTight)
             placeInfo.padding(.top, Space.rowTight).padding(.horizontal, 2)
         }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage-column")
     }
     /// The rank's one-line blurb (8 under the chips, its natural height) and, 12 under it, the prize pills.
     private var placeInfo: some View {

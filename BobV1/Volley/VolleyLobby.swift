@@ -101,6 +101,7 @@ struct VolleyLobby: View {
                            prizes: [LobbyPrize(label: "Win", amount: VolleyTuning.drops(win: true, tier: book.chosen), gold: true), LobbyPrize(label: "Loss", amount: VolleyTuning.drops(win: false, tier: book.chosen))], prizeID: "volley-prizes")
             .accessibilityElement(children: .contain)
         }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("volley-court-column")
     }
 
     private func unlockRule(_ t: VolleyTier) -> String { "Win a match (or three close ones) at \(t.below?.title ?? "") to open" }
