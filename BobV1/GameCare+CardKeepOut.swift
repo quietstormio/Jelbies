@@ -30,6 +30,8 @@ enum CardKeepOutTuning {
     static let ringPatch = (w: 10, d: 8), bodyPatch = (w: 8, d: 8)
     /// Rebuild at most this often (wall seconds) when only the camera moved (the room swipe).
     static let rebuildGap: Double = 0.25
+    /// Rebuild at least this often (wall seconds) while a card is up: the roaming floor may change under an unchanged card (a turn, decor).
+    static let refresh: Double = 1.0
 }
 
 /// What the stage tells the sim: the camera in use and the stage's size (window points), once per frame. Nothing here when the stage is not the home game view.
@@ -231,8 +233,9 @@ extension GameCare {
             ringSpec = (d / 2 + CardKeepOutTuning.ringExtra + CardKeepOutTuning.ringClear, d)
         }
         let rr = ringSpec?.radius ?? 0
-        if let k = st.key, let f = st.field, simd_equal(k.vp, vp), k.size == size, k.card == card, k.ring == rr { return st.valveOff ? nil : f }
         let now = CACurrentMediaTime()
+        // (the floor can change under an unchanged card: a turn of the phone, a rebuilt roaming floor, moved decor: so the grid is rebuilt at least every second)
+        if let k = st.key, let f = st.field, simd_equal(k.vp, vp), k.size == size, k.card == card, k.ring == rr, now - st.builtAt < CardKeepOutTuning.refresh { return st.valveOff ? nil : f }
         if let k = st.key, let f = st.field, k.size == size, k.card == card, k.ring == rr, now - st.builtAt < CardKeepOutTuning.rebuildGap { return st.valveOff ? nil : f }          // (only the swipe moved the camera: a few rebuilds a second are enough)
         let b = GameCamera.roamRectWide
         let f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: { p in
@@ -240,8 +243,9 @@ extension GameCare {
             return abs(q.x - p.x) < 0.04 && abs(q.z - p.y) < 0.04
         }, ring: ringSpec)
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now
+        let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
-        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0) }
+        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs) }
         st.valveOff = off
         return off ? nil : f
     }
