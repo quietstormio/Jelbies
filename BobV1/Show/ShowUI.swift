@@ -613,7 +613,7 @@ struct StudioScreen: View {
     }
     /// The rank's one-line blurb (8 under the chips, its natural height) and, 12 under it, the prize pills.
     private var placeInfo: some View {
-        VStack(alignment: .leading, spacing: Space.row) {
+        VStack(alignment: .leading, spacing: compact ? 6 : Space.row) {
             Text(rank.lobbyBlurb).accessibilityIdentifier("studio-blurb")
                 .font(SK.font(13, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -714,7 +714,7 @@ struct StudioScreen: View {
     private func setHow(_ on: Bool) { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { howOpen = on } }
 
     /// A phone on its side is 160 tall; the smallest phones (375 pt) get a shorter stage so the ranks and prizes under it show.
-    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? (min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 ? 128 : 160) : (PadLayout.isPad ? 192 : 168) }
+    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? (min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 ? 128 : 132) : (PadLayout.isPad ? 192 : 168) }
 
     /// The stage card: the Jelbie under a spotlight, the day's theme, his slot chips either side.
     private var stageCard: some View {
@@ -823,7 +823,7 @@ struct StudioScreen: View {
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("studio-tip")
         })
-        return card.padded(Space.card)
+        return card.padded(compact ? 12 : Space.card)
     }
 }
 
