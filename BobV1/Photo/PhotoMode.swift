@@ -135,12 +135,12 @@ struct PhotoModeView: View {
             PhotoLook(filter: mode.filter, frame: mode.frame).ignoresSafeArea()
             if mode.shot == nil {
                 VStack(spacing: 8) {
-                    topBar
+                    topBar.padCard(window: viewSize).fixedSize(horizontal: false, vertical: true)          // iPad: drawn bigger (PadFit.swift), still at the top; no-op on iPhone
                     Spacer()
                     panelRow
-                    bar
+                    bar.padCard(window: viewSize).fixedSize(horizontal: false, vertical: true)             // iPad: drawn bigger, still at the bottom
                 }
-                .padding(.horizontal, 16).padding(.vertical, 8)
+                .padding(.horizontal, 16 * HUDLayout.padCardScale(size: viewSize)).padding(.vertical, 8 * HUDLayout.padCardScale(size: viewSize))          // edge margins grow with the bars on iPad (x1 on iPhone)
                 .transition(.opacity)
             }
             if let s = mode.shot { PhotoPreview(image: s.image, url: s.url, landscape: landscape) { withAnimation(.easeInOut(duration: 0.25)) { care.finishShot(mode.shot?.url) } } }
