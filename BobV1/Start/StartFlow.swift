@@ -507,7 +507,7 @@ enum AdoptionPrice {
     /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer, Rose Gold, Titanium.
     static let midSpecialSpecies: Set<Int> = [JellyRoster.mooID, JellyRoster.cottonCandyID]
     static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
-    /// The 13 later looks (coins only, no StoreKit product yet): 4,000 = Marble, Silver, Ruby, Sapphire; 3,000 = Cocoa, Rosie (Blush), Sunset, Ocean, Lagoon, Fizzy Pop, Clover, Daydream, Penny.
+    /// The 13 later looks (held back from the Spring at 1.0; each already has a StoreKit product in SpringProducts, so they sell for coins or cash once released): 4,000 = Marble, Silver, Ruby, Sapphire; 3,000 = Cocoa, Rosie (Blush), Sunset, Ocean, Lagoon, Fizzy Pop, Clover, Daydream, Penny.
     static let laterTopSpecies: Set<Int> = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
     static let laterMidSpecies: Set<Int> = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID,
                                             JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]

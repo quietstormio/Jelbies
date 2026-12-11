@@ -1,8 +1,8 @@
 //
 //  SpringStore.swift
-//  StoreKit 2 for the Jelly Spring: loads the nine non-consumables, derives what the player owns from `Transaction.currentEntitlements` (StoreKit is the truth; a
+//  StoreKit 2 for the Jelly Spring: loads every non-consumable product (the species specials, the bundle and the six premium packs: 31 ids), derives what the player owns from `Transaction.currentEntitlements` (StoreKit is the truth; a
 //  small UserDefaults copy only fills the first moments after launch and is replaced by every refresh), listens to `Transaction.updates` for the whole run, finishes
-//  transactions, and buys / restores. No ads, no coin packs, no loot boxes: the only things sold are the eight launch specials and a bundle of all eight.
+//  transactions, and buys / restores. No ads, no coin packs, no loot boxes: the things sold are the single specials, a bundle of the eight launch specials, and the six premium packs.
 //
 
 import Foundation
