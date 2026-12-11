@@ -217,13 +217,20 @@ struct BubbleWandControls: View {
     @State private var pressing = false
 
     var body: some View {
-        VStack {
-            Spacer()
-            Text("Hold the wand to blow bubbles")
-                .font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(Color(red: 0.25, green: 0.33, blue: 0.5))
-                .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white.opacity(0.92)))
-                .accessibilityHidden(true)
-            wandButton.padding(.bottom, 14)
+        GeometryReader { geo in
+            VStack {
+                Spacer()
+                PadScaled(scale: HUDLayout.padCardScale(size: geo.size)) {          // iPad: the hint and the wand are drawn bigger, still at the bottom; scale 1 on iPhone
+                    VStack {
+                        Text("Hold the wand to blow bubbles")
+                            .font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(Color(red: 0.25, green: 0.33, blue: 0.5))
+                            .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white.opacity(0.92)))
+                            .accessibilityHidden(true)
+                        wandButton.padding(.bottom, 14)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 

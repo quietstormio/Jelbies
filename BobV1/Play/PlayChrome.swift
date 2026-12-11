@@ -29,7 +29,7 @@ struct PlayChrome: View {
         ZStack {
             surfaceLayer
             // the Done pill respects the safe area (the status bar is above it)
-            VStack { HStack { DonePill { withAnimation(CareMenu.spring) { care.endPlay() } }; Spacer() }.padding(.horizontal, 16).padding(.top, 8); Spacer() }
+            doneCorner
         }
     }
 
@@ -37,7 +37,14 @@ struct PlayChrome: View {
     private var toySurface: some View {
         ZStack {
             if BubbleWand.shared.active { BubbleWandControls() }
-            VStack { HStack { DonePill { withAnimation(CareMenu.spring) { care.endPlay() } }; Spacer() }.padding(.horizontal, 16).padding(.top, 8); Spacer() }
+            doneCorner
+        }
+    }
+
+    /// The Done pill top-left; on iPad it is drawn bigger (PadFit.swift, scale from the measured window), still in the corner.
+    private var doneCorner: some View {
+        GeometryReader { g in
+            VStack { HStack { DonePill { withAnimation(CareMenu.spring) { care.endPlay() } }.padCard(window: g.size); Spacer() }.padding(.horizontal, 16 * HUDLayout.padCardScale(size: g.size)).padding(.top, 8 * HUDLayout.padCardScale(size: g.size)); Spacer() }          // margins grow with the pill on iPad (x1 on iPhone)
         }
     }
 
