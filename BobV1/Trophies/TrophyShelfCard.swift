@@ -186,7 +186,7 @@ struct TrophyShelfCard: View {
 
     private var shelfSwitch: some View {
         Toggle(isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) })) {
-            Text("Show trophy shelf in the room").font(SK.font(13, .black)).foregroundStyle(SK.ink).lineLimit(compact && !typeSize.isAccessibilitySize ? 1 : nil).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            Text("Show trophy shelf in the room").font(SK.font(13, .black)).foregroundStyle(SK.ink).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
         }
         .tint(SK.sky)
         .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
@@ -224,8 +224,8 @@ struct TrophyShelfCard: View {
                     Text(e.item.dateLine).font(SK.font(10, .bold)).foregroundStyle(SK.muted).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
                         .frame(minHeight: 26, alignment: .top)
                 }
-                .padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 6)
-                WinnerFace(care: care, item: e.item, size: face).padding(3)
+                .padding(.horizontal, 6).padding(.top, compact ? 8 : 34).padding(.bottom, 6)          // (upright: the cup starts below the winner badge, never under it)
+                WinnerFace(care: care, item: e.item, size: face).padding(8)
             }
             .frame(maxWidth: .infinity).frame(minHeight: compact ? 120 : 152)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [TL.tint(e.kind).opacity(0.7), TL.tint(e.kind).opacity(0.32)], startPoint: .top, endPoint: .bottom)))

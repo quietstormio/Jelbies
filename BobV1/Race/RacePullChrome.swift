@@ -450,7 +450,7 @@ struct RacePullTopRow: View {
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(Capsule().fill(CareMenu.cream.opacity(0.92)))
                     .transition(.opacity)
-            } else if ui.streak >= 2 {
+            } else if ui.streak >= 2, !race.showsCard {          // (not while the results card is up: it would sit half behind the card)
                 Text("Perfect streak ×\(ui.streak)")
                     .playFont(13, .bold)
                     .foregroundStyle(hexColor(0x1D6A5A))

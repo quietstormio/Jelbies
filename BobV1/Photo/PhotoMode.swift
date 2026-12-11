@@ -211,7 +211,7 @@ struct PhotoModeView: View {
     }
 
     private var bar: some View {
-        HStack(alignment: .center, spacing: landscape ? 28 : 16) {
+        HStack(alignment: .center, spacing: landscape ? 28 : 12) {
             barButton("xmark", "Close", id: "photo-close") { mode.close() }
             barButton("figure.wave", "Pose", on: mode.panel == .pose, id: "photo-pose") { toggle(.pose) }
             Button { mode.shutter() } label: {
@@ -236,7 +236,8 @@ struct PhotoModeView: View {
                 Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(SK.ink)
                     .frame(width: 46, height: 46).background(Circle().fill(on ? SK.honey : SK.cream.opacity(0.94)))
                     .overlay(Circle().strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5))
-                Text(label).font(SK.font(11, .heavy)).foregroundStyle(.white).shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+                Text(label).font(SK.font(12, .heavy)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill(SK.ink.opacity(0.78)))          // (its own dark backing: readable on any floor, frame or filter)
             }
             .frame(minWidth: 52, minHeight: 56)
         }

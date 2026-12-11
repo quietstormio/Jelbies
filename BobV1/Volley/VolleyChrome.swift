@@ -393,7 +393,7 @@ struct VolleyResultsCard: View {
     var body: some View {
         let s = volley.sim
         let a = s?.score[0] ?? 0, b = s?.score[1] ?? 0
-        ResultCardFrame(buttonColor: SK.pink, homeID: "volley-home", maxHeight: maxHeight, hasSecondary: hasSecondary, home: home) {
+        ResultCardFrame(buttonColor: SK.pinkStrong, homeID: "volley-home", maxHeight: maxHeight, hasSecondary: hasSecondary, home: home) {
             Text(s?.humanTeamWon == true ? "You won!" : "Good game!").playFont(tight ? 26 : 32, .heavy).foregroundStyle(CareMenu.brown)
                 .resultText("title").accessibilityAddTraits(.isHeader)
             Text("\(a)  :  \(b)").playFont(30, .heavy).monospacedDigit().foregroundStyle(CareMenu.brown)
@@ -408,7 +408,7 @@ struct VolleyResultsCard: View {
                     ResultRewardRow(symbol: "trophy.fill", text: volley.awards.trophies.count > 1 ? "New trophy! \(t.title) +\(volley.awards.trophies.count - 1)" : "New trophy! \(t.title)", id: "volley-trophy", probe: "trophy")
                 }
             }
-            if let t = volley.unlockedNow { Text("\(t.title) unlocked!").playFont(15, .heavy).foregroundStyle(SK.pink).resultText("unlocked").accessibilityIdentifier("volley-unlocked") }
+            if let t = volley.unlockedNow { Text("\(t.title) unlocked!").playFont(15, .heavy).foregroundStyle(SK.pinkStrong).resultText("unlocked").accessibilityIdentifier("volley-unlocked") }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("volley-card")
     }
