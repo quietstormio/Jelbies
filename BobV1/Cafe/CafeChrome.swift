@@ -45,7 +45,9 @@ struct CafeChrome: View {
                     if vsc == .compact {
                         HStack(spacing: 0) {          // the menu is centred under the top bar (equal margins left and right); the receipt keeps the right-hand panel
                             if cafe.phase != .menu { Spacer(minLength: 0) }
-                            CafeOrderCard(care: care, compact: true, maxHeight: g.size.height - 64).frame(width: cafe.phase == .menu ? min(g.size.width - 24, 760) : min(400, g.size.width * (HUDLayout.isShortPhone ? 0.55 : 0.46))).padding(.top, 58).padding(.bottom, 6).padding(.trailing, cafe.phase == .menu ? 0 : 8)
+                            // an iPhone on its side grows the menu with the window height (1 at 375 pt, up to 1.2); the receipt and iPad keep their sizes
+                            let mk: CGFloat = HUDLayout.isPad || cafe.phase != .menu ? 1 : min(1.2, max(1, g.size.height / 375))
+                            CafeOrderCard(care: care, compact: true, maxHeight: g.size.height - 64, k: mk).frame(width: cafe.phase == .menu ? min(g.size.width - 24, 760 * mk) : min(400, g.size.width * (HUDLayout.isShortPhone ? 0.55 : 0.46))).padding(.top, 58).padding(.bottom, 6).padding(.trailing, cafe.phase == .menu ? 0 : 8)
                         }
                         .frame(maxWidth: .infinity)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -138,6 +140,9 @@ struct CafeOrderCard: View {
     let care: GameCare
     var compact: Bool
     var maxHeight: CGFloat
+    /// An iPhone on its side that is taller than the smallest (375 pt): the two-column menu grows by this factor (1 = the smallest phone, iPad and every other card).
+    var k: CGFloat = 1
+    private var gk: CGFloat { twoColumn ? k : 1 }
     @State private var picks: [Int: CafeTreatID] = [:]
     @State private var table = false
     @State private var who = 0
@@ -154,16 +159,16 @@ struct CafeOrderCard: View {
     private var name: (Int) -> String { { care.jelly($0)?.name ?? "Jelmiko" } }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 6 * gk) {
             if twoColumn { wideHeader } else { slimHeader }          // pinned: the title, stamp card and daily special never scroll away
             if twoColumn {
-                HStack(alignment: .top, spacing: 10) {          // sideways on a phone: the diners on the left (the only part that may scroll), Food and Drinks whole on the right
+                HStack(alignment: .top, spacing: 10 * gk) {          // sideways on a phone: the diners on the left (the only part that may scroll), Food and Drinks whole on the right
                     ViewThatFits(in: .vertical) {          // the card hugs its rows; only when they cannot fit does this column scroll
-                        VStack(spacing: 4) { ForEach(ids, id: \.self) { row($0) } }
-                        ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 4) { ForEach(ids, id: \.self) { row($0) } } }
+                        VStack(spacing: 4 * gk) { ForEach(ids, id: \.self) { row($0) } }
+                        ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 4 * gk) { ForEach(ids, id: \.self) { row($0) } } }
                             .scrollBounceBehavior(.basedOnSize).scrollEdgeFadeVertical(height: 14)
                     }
-                    .frame(width: 232)
+                    .frame(width: 232 * gk)
                     strip.frame(maxWidth: .infinity)
                 }
             } else {
@@ -174,7 +179,7 @@ struct CafeOrderCard: View {
             }
             footer
         }
-        .padding(compact ? 12 : 10)
+        .padding(compact ? 12 * gk : 10)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.28), radius: 6, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
         .frame(maxHeight: maxHeight)
@@ -193,15 +198,15 @@ struct CafeOrderCard: View {
 
     /// The two-column header: title, daily special and stamp card on one row (a refusal or full-note line goes under it).
     private var wideHeader: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .center, spacing: 10) {
-                Text(cafe.stamps.isFull && editing ? "Free order!" : "Café menu").font(SK.font(17, .black)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
+        VStack(alignment: .leading, spacing: 2 * gk) {
+            HStack(alignment: .center, spacing: 10 * gk) {
+                Text(cafe.stamps.isFull && editing ? "Free order!" : "Café menu").font(SK.font(17 * gk, .black)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
                 if refusal ?? cafe.cardRefusal == nil { specialLine }
                 Spacer(minLength: 2)
                 stampRow
             }
             if let r = refusal ?? cafe.cardRefusal {
-                Text(r).font(SK.font(11, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).lineLimit(2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-refusal")
+                Text(r).font(SK.font(11 * gk, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).lineLimit(2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-refusal")
             }
         }
     }
@@ -234,14 +239,14 @@ struct CafeOrderCard: View {
 
     /// Food and Drinks as two labelled rows, everything on screen at once (Food is greyed for a Jelbie who is full).
     private var strip: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 4 * gk) {
             tileRow("Food", CafeMenu.foods)
             tileRow("Drinks", CafeMenu.drinks)
         }
     }
     private func tileRow(_ title: String, _ items: [CafeTreat]) -> some View {
-        HStack(spacing: 4) {
-            Text(title).font(SK.font(11, .black)).foregroundStyle(SK.mutedStrong).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38, alignment: .leading).accessibilityHidden(true)
+        HStack(spacing: 4 * gk) {
+            Text(title).font(SK.font(11 * gk, .black)).foregroundStyle(SK.mutedStrong).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38 * gk, alignment: .leading).accessibilityHidden(true)
             ForEach(items) { tile($0).frame(maxWidth: .infinity) }
             ForEach(0..<max(0, 5 - items.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
         }
@@ -272,15 +277,15 @@ struct CafeOrderCard: View {
             guard editing else { return }
             AudioHub.shared.uiTap(); who = id; table = false
         } label: {
-            HStack(spacing: 8) {
-                JelbiePortrait(care: care, who: id, size: 34, head: true).accessibilityHidden(true)
+            HStack(spacing: 8 * gk) {
+                JelbiePortrait(care: care, who: id, size: 34 * gk, head: true).accessibilityHidden(true)
                 if compact, let t {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(name(id)).font(SK.font(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
-                        Text(CafeMenu.treat(t).name).font(SK.font(13, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(name(id)).font(SK.font(14 * gk, .heavy)).foregroundStyle(SK.ink).lineLimit(1).fixedSize()
+                        Text(CafeMenu.treat(t).name).font(SK.font(13 * gk, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 2)
-                    thumb(t, size: 24)
+                    thumb(t, size: 24 * gk)
                     priceView(t)
                 } else if let t {
                     Text(name(id)).font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
@@ -289,9 +294,9 @@ struct CafeOrderCard: View {
                     Text(CafeMenu.treat(t).name).font(SK.font(13, .bold)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.8)
                     priceView(t)
                 } else {
-                    Text(name(id)).font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(name(id)).font(SK.font(15 * gk, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
-                    Text("Choose…").font(SK.font(13, .bold)).foregroundStyle(SK.mutedStrong)
+                    Text("Choose…").font(SK.font(13 * gk, .bold)).foregroundStyle(SK.mutedStrong)
                 }
                 if !editing {
                     Image(systemName: served ? "checkmark.circle.fill" : "circle.dotted").font(.system(size: 20, weight: .heavy))
@@ -299,7 +304,7 @@ struct CafeOrderCard: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
-            .padding(.horizontal, 8).frame(minHeight: compact ? 44 : 34)
+            .padding(.horizontal, 8 * gk).frame(minHeight: compact ? 44 * gk : 34)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(active ? SK.honey : Color.white.opacity(0.7)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? SK.honeyDeep : Color.clear, lineWidth: 2))
         }
@@ -313,14 +318,14 @@ struct CafeOrderCard: View {
 
     @ViewBuilder private func priceView(_ t: CafeTreatID) -> some View {
         if cafe.wasFree && !editing {
-            Text("Free").font(SK.font(12, .black)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(SK.pinkStrong))
+            Text("Free").font(SK.font(12 * gk, .black)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(SK.pinkStrong))
         } else {
             let full = CafeMenu.treat(t).price, now = CafeMenu.price(t, special: special)
             let paid = table && editing ? Int((Double(now) * CafeTuning.tableDiscount).rounded(.down)) : now
-            HStack(spacing: 3) {
-                JellyCoinIcon(size: 14)
+            HStack(spacing: 3 * gk) {
+                JellyCoinIcon(size: 14 * gk)
                 if paid != full, !compact { Text("\(full)").font(SK.font(11, .bold)).foregroundStyle(SK.mutedStrong).strikethrough().monospacedDigit().lineLimit(1).fixedSize() }
-                Text("\(paid)").font(SK.font(14, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize()
+                Text("\(paid)").font(SK.font(14 * gk, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).fixedSize()
             }
             .fixedSize().opacity(free ? 0.45 : 1)
         }
@@ -329,11 +334,11 @@ struct CafeOrderCard: View {
     private var specialLine: some View {
         HStack(spacing: 4) {
             if let n = foodNote {
-                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12, weight: .heavy)).foregroundStyle(Color(hex: 0xB0413E))
-                Text(n + " \u{00B7} try a drink").font(SK.font(12, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-full-note")
+                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12 * gk, weight: .heavy)).foregroundStyle(Color(hex: 0xB0413E))
+                Text(n + " \u{00B7} try a drink").font(SK.font(12 * gk, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-full-note")
             } else if let sp = special {
-                Image(systemName: "sparkles").font(.system(size: 12, weight: .heavy)).foregroundStyle(SK.honeyDeep)
-                Text("Daily special: \(CafeMenu.treat(sp).name) \u{2212}20%").font(SK.font(12, .heavy)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "sparkles").font(.system(size: 12 * gk, weight: .heavy)).foregroundStyle(SK.honeyDeep)
+                Text("Daily special: \(CafeMenu.treat(sp).name) \u{2212}20%").font(SK.font(12 * gk, .heavy)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -362,11 +367,11 @@ struct CafeOrderCard: View {
     private var tableToggle: some View {
         Button { AudioHub.shared.uiTap(); table.toggle(); refusal = nil } label: {
             HStack(spacing: 5) {
-                Image(systemName: table ? "checkmark.circle.fill" : "circle").font(.system(size: 14, weight: .bold))
-                Text("All same").font(SK.font(12, .heavy)).lineLimit(1).fixedSize()
-                if table || compact { Text("-15%").font(SK.font(11, .black)).foregroundStyle(SK.mutedStrong).lineLimit(1).fixedSize() }
+                Image(systemName: table ? "checkmark.circle.fill" : "circle").font(.system(size: 14 * gk, weight: .bold))
+                Text("All same").font(SK.font(12 * gk, .heavy)).lineLimit(1).fixedSize()
+                if table || compact { Text("-15%").font(SK.font(11 * gk, .black)).foregroundStyle(SK.mutedStrong).lineLimit(1).fixedSize() }
             }
-            .foregroundStyle(SK.ink).padding(.horizontal, 8).frame(minHeight: compact ? 44 : 34)
+            .foregroundStyle(SK.ink).padding(.horizontal, 8 * gk).frame(minHeight: compact ? 44 * gk : 34)
             .background(Capsule().fill(table ? SK.honey : Color.white.opacity(0.7)))
         }
         .buttonStyle(.plain).accessibilityIdentifier("cafe-table")
@@ -388,17 +393,17 @@ struct CafeOrderCard: View {
         return Button { pick(t) } label: {
             VStack(spacing: 0) {
                 ZStack(alignment: .topTrailing) {
-                    thumb(t.id, size: 22).frame(maxWidth: .infinity)
-                    if isSpecial { Text("\u{2212}20%").font(SK.font(10, .black)).foregroundStyle(.white).padding(.horizontal, 3).padding(.vertical, 1).background(Capsule().fill(SK.pinkStrong)).fixedSize() }
+                    thumb(t.id, size: 22 * gk).frame(maxWidth: .infinity)
+                    if isSpecial { Text("\u{2212}20%").font(SK.font(10 * gk, .black)).foregroundStyle(.white).padding(.horizontal, 3).padding(.vertical, 1).background(Capsule().fill(SK.pinkStrong)).fixedSize() }
                 }
-                Text(t.name).font(SK.font(11, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(minHeight: 28)
-                HStack(spacing: 2) {
-                    JellyCoinIcon(size: 11)
-                    if isSpecial { Text("\(t.price)").font(SK.font(11, .bold)).foregroundStyle(SK.mutedStrong).strikethrough().monospacedDigit() }
-                    Text("\(CafeMenu.price(t.id, special: special))").font(SK.font(12, .black)).foregroundStyle(SK.ink).monospacedDigit()
+                Text(t.name).font(SK.font(11 * gk, .heavy)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(minHeight: 28 * gk)
+                HStack(spacing: 2 * gk) {
+                    JellyCoinIcon(size: 11 * gk)
+                    if isSpecial { Text("\(t.price)").font(SK.font(11 * gk, .bold)).foregroundStyle(SK.mutedStrong).strikethrough().monospacedDigit() }
+                    Text("\(CafeMenu.price(t.id, special: special))").font(SK.font(12 * gk, .black)).foregroundStyle(SK.ink).monospacedDigit()
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 50).padding(.vertical, 2)
+            .frame(maxWidth: .infinity, minHeight: 50 * gk).padding(.vertical, 2 * gk)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(chosen ? SK.honey : Color.white.opacity(0.75)))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(chosen ? SK.honeyDeep : Color.clear, lineWidth: 2))
             .opacity(ok ? 1 : 0.35)
@@ -429,8 +434,8 @@ struct CafeOrderCard: View {
     // MARK: footer (pinned): the stamp card, the total, Order
 
     private var footer: some View {
-        VStack(spacing: compact ? 6 : 3) {
-            HStack(spacing: 8) {
+        VStack(spacing: compact ? 6 * gk : 3) {
+            HStack(spacing: 8 * gk) {
                 totalView
                 Spacer(minLength: 2)
                 if editing, ids.count > 1 { tableToggle }
@@ -441,22 +446,22 @@ struct CafeOrderCard: View {
 
     private var stampRow: some View {
         let n = cafe.stamps.card.count, full = cafe.stamps.isFull
-        return HStack(spacing: 3) {
+        return HStack(spacing: 3 * gk) {
             ForEach(0..<CafeStamps.slots, id: \.self) { i in
                 let gift = i == CafeStamps.slots - 1          // the 8th slot is the free order
                 let on = gift ? full : i < n
                 ZStack {
                     Circle().fill(Color.white.opacity(0.7))
-                        .overlay(Image(systemName: gift ? "gift.fill" : "pawprint.fill").font(.system(size: 10, weight: .heavy)).foregroundStyle(gift ? SK.pinkStrong.opacity(0.7) : SK.muted.opacity(0.35)))
+                        .overlay(Image(systemName: gift ? "gift.fill" : "pawprint.fill").font(.system(size: 10 * gk, weight: .heavy)).foregroundStyle(gift ? SK.pinkStrong.opacity(0.7) : SK.muted.opacity(0.35)))
                         .overlay(Circle().strokeBorder(gift ? SK.pinkStrong.opacity(0.5) : SK.muted.opacity(0.25), lineWidth: 1.5))
                     if on {          // the stamp lands: it drops in big and settles
                         Circle().fill(SK.honey)
-                            .overlay(Image(systemName: gift ? "gift.fill" : "pawprint.fill").font(.system(size: 10, weight: .heavy)).foregroundStyle(SK.ink))
+                            .overlay(Image(systemName: gift ? "gift.fill" : "pawprint.fill").font(.system(size: 10 * gk, weight: .heavy)).foregroundStyle(SK.ink))
                             .overlay(Circle().strokeBorder(SK.honeyDeep, lineWidth: 1.5))
                             .transition(.scale(scale: 2.2).combined(with: .opacity))
                     }
                 }
-                .frame(width: 20, height: 20)
+                .frame(width: 20 * gk, height: 20 * gk)
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.5), value: n)
@@ -468,15 +473,15 @@ struct CafeOrderCard: View {
         return Group {
             if free {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Total").font(SK.font(11, .heavy)).foregroundStyle(SK.mutedStrong)
-                    Text("Free \u{00B7} stamp card").font(SK.font(13, .black)).foregroundStyle(SK.pinkStrong).lineLimit(1)
+                    Text("Total").font(SK.font(11 * gk, .heavy)).foregroundStyle(SK.mutedStrong)
+                    Text("Free \u{00B7} stamp card").font(SK.font(13 * gk, .black)).foregroundStyle(SK.pinkStrong).lineLimit(1)
                 }
             } else {
-                HStack(spacing: 5) {
-                    Text("Total").font(SK.font(12, .heavy)).foregroundStyle(SK.mutedStrong)
-                    JellyCoinIcon(size: 18)
-                    if list > total, total > 0 || !editing { Text("\(list)").font(SK.font(13, .bold)).foregroundStyle(SK.mutedStrong).strikethrough().monospacedDigit() }
-                    Text("\(total)").font(SK.font(18, .black)).foregroundStyle(SK.ink).monospacedDigit()
+                HStack(spacing: 5 * gk) {
+                    Text("Total").font(SK.font(12 * gk, .heavy)).foregroundStyle(SK.mutedStrong)
+                    JellyCoinIcon(size: 18 * gk)
+                    if list > total, total > 0 || !editing { Text("\(list)").font(SK.font(13 * gk, .bold)).foregroundStyle(SK.mutedStrong).strikethrough().monospacedDigit() }
+                    Text("\(total)").font(SK.font(18 * gk, .black)).foregroundStyle(SK.ink).monospacedDigit()
                 }
             }
         }
@@ -489,8 +494,8 @@ struct CafeOrderCard: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             refusal = care.orderCafe(order)
         } label: {
-            Text("Order").font(SK.font(17, .black)).foregroundStyle(.white).lineLimit(1).fixedSize()
-                .padding(.horizontal, 22).frame(minHeight: 44)
+            Text("Order").font(SK.font(17 * gk, .black)).foregroundStyle(.white).lineLimit(1).fixedSize()
+                .padding(.horizontal, 22 * gk).frame(minHeight: 44 * gk)
                 .background(Capsule().fill(SK.pinkStrong.opacity(complete ? 1 : 0.4)))
         }
         .buttonStyle(.plain).disabled(!complete).accessibilityIdentifier("cafe-order")
