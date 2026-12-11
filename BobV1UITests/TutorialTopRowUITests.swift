@@ -93,6 +93,7 @@ final class TutorialTopRowUITests: XCTestCase {
         while Date() < end { if cardText == text { return }; usleep(300_000) }
         XCTFail("the card never said '\(text)' (it says '\(cardText)')")
     }
+    private func screenContains(_ r: CGRect) -> Bool { app.frame.intersects(r) }
     private func gap(_ a: CGRect, _ b: CGRect) -> CGFloat {
         let dx = max(0, max(a.minX - b.maxX, b.minX - a.maxX)), dy = max(0, max(a.minY - b.maxY, b.minY - a.maxY))
         return a.intersects(b) ? -1 : (dx * dx + dy * dy).squareRoot()
@@ -128,6 +129,20 @@ final class TutorialTopRowUITests: XCTestCase {
                 line += " ring \(ring.frame) gap \(Int(g))"
                 XCTAssertGreaterThanOrEqual(g, 12, "\(id): the card is within 12 pt of the circle")
             }
+        }
+        let ringEl = el("tutorial-ring")
+        if ringEl.exists, !sideways, id != "intro" { XCTAssertGreaterThanOrEqual(gap(f, ringEl.frame), 12, "\(id): the card is within 12 pt of the highlight ring") }
+        for hid in ["settings-button", "sound-button", "drops-pill", "roster-button", "care-menu", "go-out", "bag-button"] where el(hid).exists {          // every HUD control the card does not point at: 12 pt clear
+            let c = el(hid).frame
+            if c.isEmpty || !screenContains(c) || (ringEl.exists && ringEl.frame.insetBy(dx: -6, dy: -6).intersects(c)) { continue }
+            if id == "out_town" || id == "finale" && el("settings-button").frame.maxY < 0 { continue }
+            line += " \(hid) \(Int(gap(f, c)))"
+            XCTAssertGreaterThanOrEqual(gap(f, c), 12, "\(id): the card is within 12 pt of \(hid)")
+        }
+        if id == "out_town", el("town-chip-all").exists {          // the town step: under the tab row, the row whole, the card as wide as the row (upright)
+            let t = el("town-chip-all").frame
+            XCTAssertGreaterThanOrEqual(f.minY, t.maxY + 3 + 7.5, "the town card is on the tab row")
+            if !sideways { XCTAssertEqual(f.minX, t.minX - 3, accuracy: 3, "the town card does not start at the tab row's left edge") }
         }
         if let p = ProcessInfo.processInfo.environment["TOUR_SHOT"] {
             let url = URL(fileURLWithPath: p + "_gaps.txt")
