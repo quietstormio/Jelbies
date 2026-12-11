@@ -869,6 +869,17 @@ struct DressUpFigure: View {
         if let l = new[last], isBackPiece(l) { return true }
         return false
     }
+    /// How much of the area the square picture fills and where his feet stand: by height as ever (phones, wide areas), but a tall NARROW area (the iPad's leading pane) is limited by its width: the Jelmiko
+    /// (about `bodyShare` of the picture's width) must fit between the two slot columns, so the picture shrinks to that and is centred up and down, hat room and shoes still whole.
+    static let bodyShare: CGFloat = 0.58
+    static let columnsWidth: CGFloat = 2 * (14 + 56 + 8)
+    static func figureFit(width: CGFloat, height: CGFloat, pad: Bool = HUDLayout.isPad) -> (fill: CGFloat, floorAt: CGFloat) {
+        guard pad, width > 0, height > 0 else { return (fill, floorAt) }          // iPad only: the phone framing stays as it is
+        let byWidth = max(0, width - columnsWidth) / bodyShare / height
+        if byWidth >= fill { return (fill, floorAt) }
+        let f = max(0.2, byWidth)
+        return (f, 0.5 + f * (HeadPortraitKey.actionFloorFraction - 0.5 - 0.0154))
+    }
     private func chip(_ t: WearTag, _ prefix: String) -> some View {
         Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
@@ -883,9 +894,11 @@ struct DressUpFigure: View {
         let slots = rank.slotOrder
         let left = Array(slots.prefix((slots.count + 1) / 2)), right = Array(slots.dropFirst((slots.count + 1) / 2))
         let wearing = rank.slotOrder.compactMap { outfit[$0]?.title } + outfit.filter { !rank.slotOrder.contains($0.key) }.map { $0.value.title }
+        GeometryReader { g in
+        let fit = Self.figureFit(width: g.size.width, height: height)
         ZStack {
             StageBackdrop()
-            JelbieActionShot(care: care, who: who, fill: Self.fill, floorAt: Self.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
+            JelbieActionShot(care: care, who: who, fill: fit.fill, floorAt: fit.floorAt, spinner: false, pose: backView ? SnapshotArmPose.backIndex : 0)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(care.rosterName(who))\(wearing.isEmpty ? ", wearing nothing" : ", wearing \(wearing.joined(separator: " and "))")")
             HStack(spacing: 0) {
@@ -896,6 +909,7 @@ struct DressUpFigure: View {
                 HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, 10).padding(.top, 8)
                 Spacer()
             }
+        }
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
