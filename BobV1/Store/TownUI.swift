@@ -600,8 +600,8 @@ struct TrackPanel: View {
             }, footer: {
                 if let p = prof, !p.perks.raceBoost.isNone {
                     FlowLayout(spacing: 6) {
-                        ForEach(p.perks.active.filter(\.raceOnly), id: \.rawValue) { PerkChip(kind: $0, left: p.perks.remaining($0)) }
-                        Text("for the next race").font(SK.font(11, .bold)).foregroundStyle(SK.muted)
+                        ForEach(p.perks.active.filter(\.raceOnly), id: \.rawValue) { PerkChip(kind: $0, left: p.perks.remaining($0), lobby: true) }
+                        Text("for the next race").font(SK.font(PadLayout.min13(11), .bold)).foregroundStyle(SK.muted)
                     }
                 }
             })

@@ -2,8 +2,9 @@
 //  PadLobbyFillUITests.swift
 //  iPad lobbies (Jelly Race, Jelly Show, Volleyball) fill the window: the page is laid out in a smaller design window and drawn bigger by the largest scale at which it fits without
 //  scrolling (LobbyKit.swift LobbyScreen / ShowUI.swift padLandscape, PadFit.swift PadPageFill). Pinned from element frames, on the iPad the test runs on, upright and sideways:
-//  the bottom buttons are whole on screen without scrolling and sit near the bottom, the header is at the top, the content spans the window, and the six race courses are whole
-//  (or the row scrolls to the column edge). On an iPhone the test is skipped (the phone lobbies are unchanged).
+//  the bottom buttons are whole on screen without scrolling and sit near the bottom, the header is at the top, the content spans the window, no course / court card is cut through a word,
+//  and sideways (race, volleyball: two columns) the right column's bottom edge lines up with the button row's bottom edge and the Jelmiko picker's tiles have grown. On an iPhone the test is
+//  skipped (the phone lobbies are unchanged).
 //
 
 import XCTest
@@ -20,8 +21,9 @@ final class PadLobbyFillUITests: XCTestCase {
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// back = the header's back button, bottom = the buttons of the bottom bar (left to right), `ready` = the id that says the page is up.
-    private func check(_ lobby: String, ready: String, back: String, picker: String, bottom: [String], landscape: Bool) throws {
+    /// back = the header's back button, bottom = the buttons of the bottom bar (left to right), `ready` = the id that says the page is up, `stats` = the stats card of the right column,
+    /// `tile` = the second Jelmiko tile, `cards` = the place picker's cards, `row` = their row (nil for the Jelly Show).
+    private func check(_ lobby: String, ready: String, back: String, picker: String, bottom: [String], stats: String, tile: String, cards: [String], row: String?, landscape: Bool) throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad only")
         let app = launch(lobby, landscape: landscape)
         XCTAssertTrue(el(app, ready).waitForExistence(timeout: 90), "\(lobby) lobby missing")
@@ -36,37 +38,44 @@ final class PadLobbyFillUITests: XCTestCase {
             // (XCUI's isHittable is false for everything drawn through a scaled SwiftUI page, real taps work: whole and on screen is what is pinned here)
             XCTAssertTrue(b.exists && w.insetBy(dx: -0.5, dy: -0.5).contains(b.frame), "\(id) is not whole on screen without scrolling: \(b.frame) in \(w)")
             XCTAssertGreaterThanOrEqual(b.frame.height, 44, "\(id) tap target under 44 pt")
-            XCTAssertLessThanOrEqual(b.frame.maxY, w.maxY, "\(id) off the bottom")
             minX = min(minX, b.frame.minX); maxX = max(maxX, b.frame.maxX); maxY = max(maxY, b.frame.maxY)
         }
         XCTAssertLessThanOrEqual(w.maxY - maxY, 0.15 * short, "the bottom buttons end \(w.maxY - maxY) pt above the bottom (window \(w))")
-        // content width: from the header's back button to the right edge of the Jelmiko picker (sideways on a smaller iPad the bar sits under the left column only)
+        // content width: from the header's back button to the right edge of the Jelmiko picker (sideways the bar sits under the left column only)
         let pickerF = el(app, picker).frame
         let share = (max(maxX, pickerF.maxX) - min(minX, backF.minX)) / w.width
         XCTAssertGreaterThanOrEqual(share, landscape ? 0.80 : 0.85, "content spans only \(share) of the window width")
         XCTAssertGreaterThanOrEqual(minX, 16 - 0.5, "left edge \(minX) is within 16 pt of the screen edge")
-        XCTAssertLessThanOrEqual(maxX, w.maxX - 16 + 0.5, "right edge \(maxX) is within 16 pt of the screen edge")
-        if bottom.count == 2 {          // equal-height buttons in the row
-            XCTAssertEqual(el(app, bottom[0]).frame.height, el(app, bottom[1]).frame.height, accuracy: 1.5, "bottom buttons differ in height")
+        XCTAssertLessThanOrEqual(pickerF.maxX, w.maxX - 16 + 0.5, "right edge \(pickerF.maxX) is within 16 pt of the screen edge")
+        if bottom.count == 2 { XCTAssertEqual(el(app, bottom[0]).frame.height, el(app, bottom[1]).frame.height, accuracy: 1.5, "bottom buttons differ in height") }
+        if landscape && lobby != "show" {          // two columns: the right column reaches the button row's bottom edge, and the Jelmiko tiles have grown with the free height
+            let statsF = el(app, stats).frame
+            XCTAssertEqual(statsF.maxY, maxY, accuracy: 12, "right column bottom \(statsF.maxY) vs button row bottom \(maxY)")
+            XCTAssertGreaterThan(pickerF.minX, w.width * 0.4, "the picker is in the right column")
+            let t = app.descendants(matching: .any).matching(NSPredicate(format: "identifier CONTAINS %@", tile)).firstMatch.frame
+            XCTAssertGreaterThanOrEqual(t.height, 1.25 * t.width * 0.62, "Jelmiko tile has not grown: \(t)")          // (a design tile is about 0.62 as tall as wide at the widths used here)
         }
-        if lobby == "track" {
-            let ids = ["puddle", "ripple", "splash", "wave", "tsunami", "whirlpool"].map { "course-\($0)" }
-            let cards = ids.map { el(app, $0).frame }
-            let picker = el(app, "course-picker").frame
-            let allWhole = cards.allSatisfy { $0.minX >= w.minX && $0.maxX <= w.maxX && $0.width > 0 }
-            // all six whole, or the row scrolls to the column edge (under the soft fade) instead of stopping at an inner margin
-            let atWindowEdge = picker.maxX >= w.maxX - backF.minX - 2
-            let atColumnEdge = landscape && picker.maxX <= pickerF.minX - 8 && picker.width >= 0.4 * w.width          // (two columns: the row runs to the edge of its own column)
-            XCTAssertTrue(allWhole || atWindowEdge || atColumnEdge, "course row ends at an inner margin: picker \(picker), cards \(cards)")
-            XCTAssertGreaterThanOrEqual(cards[0].minX, 0)
+        if let row {          // no card is cut through a word: each is whole in the row, or only a sliver (under 14 pt, under the soft fade) shows
+            let r = el(app, row).frame
+            let frames = cards.map { el(app, $0).frame }
+            for (i, c) in frames.enumerated() where c.width > 0 {
+                let visible = min(c.maxX, r.maxX) - max(c.minX, r.minX)
+                XCTAssertTrue(visible <= 0.5 || visible >= c.width - 0.5 || visible <= 14, "card \(cards[i]) is cut: \(visible) of \(c.width) pt show in row \(r)")
+            }
+            XCTAssertGreaterThanOrEqual(frames[0].minX, 0)
         }
         app.terminate()
     }
 
-    @MainActor func testRaceUpright() throws { try check("track", ready: "track-screen", back: "track-back", picker: "track-picker", bottom: ["track-upgrade", "track-race"], landscape: false) }
-    @MainActor func testRaceSideways() throws { try check("track", ready: "track-screen", back: "track-back", picker: "track-picker", bottom: ["track-upgrade", "track-race"], landscape: true) }
-    @MainActor func testShowUpright() throws { try check("show", ready: "studio-screen", back: "studio-back", picker: "studio-picker", bottom: ["studio-show"], landscape: false) }
-    @MainActor func testShowSideways() throws { try check("show", ready: "studio-screen", back: "studio-back", picker: "studio-picker", bottom: ["studio-show"], landscape: true) }
-    @MainActor func testVolleyUpright() throws { try check("volley", ready: "volley-lobby", back: "volley-back", picker: "volley-picker", bottom: ["volley-upgrade", "volley-play"], landscape: false) }
-    @MainActor func testVolleySideways() throws { try check("volley", ready: "volley-lobby", back: "volley-back", picker: "volley-picker", bottom: ["volley-upgrade", "volley-play"], landscape: true) }
+    private static let courses = ["puddle", "ripple", "splash", "wave", "tsunami", "whirlpool"].map { "course-\($0)" }
+    private static let courts = ["sandcastle", "shore", "reef", "tidal"].map { "volley-tier-\($0)" }
+    private func race(_ landscape: Bool) throws { try check("track", ready: "track-screen", back: "track-back", picker: "track-picker", bottom: ["track-upgrade", "track-race"], stats: "track-runner", tile: "who-", cards: Self.courses, row: "course-picker", landscape: landscape) }
+    private func volley(_ landscape: Bool) throws { try check("volley", ready: "volley-lobby", back: "volley-back", picker: "volley-picker", bottom: ["volley-upgrade", "volley-play"], stats: "volley-team", tile: "who-", cards: Self.courts, row: "volley-courts", landscape: landscape) }
+
+    @MainActor func testRaceUpright() throws { try race(false) }
+    @MainActor func testRaceSideways() throws { try race(true) }
+    @MainActor func testShowUpright() throws { try check("show", ready: "studio-screen", back: "studio-back", picker: "studio-picker", bottom: ["studio-show"], stats: "studio-ready", tile: "who-", cards: [], row: nil, landscape: false) }
+    @MainActor func testShowSideways() throws { try check("show", ready: "studio-screen", back: "studio-back", picker: "studio-picker", bottom: ["studio-show"], stats: "studio-ready", tile: "who-", cards: [], row: nil, landscape: true) }
+    @MainActor func testVolleyUpright() throws { try volley(false) }
+    @MainActor func testVolleySideways() throws { try volley(true) }
 }

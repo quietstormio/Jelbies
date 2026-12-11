@@ -673,7 +673,7 @@ struct StudioScreen: View {
             .padding(.horizontal, Space.gutter)
             Spacer(minLength: Space.groupTight)
             VStack(spacing: 0) {
-                Text(blocker ?? " ").font(SK.font(12, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
                 enterBar
             }
@@ -697,7 +697,7 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, 24).padding(.top, 6)
             VStack(spacing: 0) {
-                Text(blocker ?? " ").font(SK.font(12, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
                 enterBar
             }
@@ -780,9 +780,9 @@ struct StudioScreen: View {
                 Spacer()
                 HStack(alignment: .bottom) {
                     if dressed {
-                        Text("Gold edge =\nmatches \(theme.main.title)").font(SK.font(12.5, .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
+                        Text("Gold edge =\nmatches \(theme.main.title)").font(SK.font(PadLayout.min13(12.5), .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
                     } else {
-                        Text("Dress for \(theme.main.title) + \(theme.friend.title)").font(SK.font(12.5, .black)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 124, alignment: .leading)
+                        Text("Dress for \(theme.main.title) + \(theme.friend.title)").font(SK.font(PadLayout.min13(12.5), .black)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 124, alignment: .leading)
                             .accessibilityIdentifier("studio-dress-hint")
                     }
                     Spacer(minLength: 6)
@@ -807,7 +807,7 @@ struct StudioScreen: View {
     }
 
     private func themeChip(_ t: WearTag, _ prefix: String) -> some View {
-        Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
+        Text("\(prefix)\(t.title)").font(SK.font(PadLayout.min13(12), .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
 
     /// The rank to enter: one pill per rank (locked ones say what opens them).
@@ -837,7 +837,7 @@ struct StudioScreen: View {
                 }
             }
             .padding(.vertical, -((Space.tapMin - Space.chipH) / 2))
-            if let rankHint { Text(rankHint).font(SK.font(12, .bold)).foregroundStyle(ShowUI.lilacPale).lineLimit(2).accessibilityIdentifier("studio-rank-hint") }
+            if let rankHint { Text(rankHint).font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(ShowUI.lilacPale).lineLimit(2).accessibilityIdentifier("studio-rank-hint") }
         }
         .padding(.horizontal, 2)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-ranks")

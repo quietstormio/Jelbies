@@ -119,7 +119,7 @@ struct PadFillLayout: Layout {
     var minDesignWidth: CGFloat = 440
     private static let step: CGFloat = 0.05
 
-    /// The scale chosen for `child` in `window` (1 when nothing fits). Fit is monotone in practice (a smaller scale gives a wider, shorter window), so this is a binary search over 0.05 steps.
+    /// The scale chosen for `child` in `window` (1 when nothing fits). Scanned from `maxScale` down in 0.05 steps.
     static func scale(for child: LayoutSubview, window: CGSize, maxScale: CGFloat, minDesignWidth: CGFloat) -> CGFloat {
         guard window.width > 0, window.height > 0 else { return 1 }
         func fits(_ s: CGFloat) -> Bool {
@@ -127,13 +127,10 @@ struct PadFillLayout: Layout {
             if s > 1, dw < minDesignWidth { return false }
             return child.sizeThatFits(ProposedViewSize(width: dw, height: nil)).height <= window.height / s + 0.5
         }
+        // the largest scale that fits, scanning down from `maxScale` (a plain scan: fit is not strictly monotone, a narrower design window can make a page taller)
         let n = Int(((maxScale - 1) / step).rounded())
-        var lo = 0, hi = n          // index i = scale 1 + i * step; find the largest i that fits (0 = scale 1 when none does)
-        while lo < hi {
-            let mid = (lo + hi + 1) / 2
-            if fits(1 + CGFloat(mid) * step) { lo = mid } else { hi = mid - 1 }
-        }
-        return 1 + CGFloat(lo) * step
+        for i in stride(from: n, to: 0, by: -1) where fits(1 + CGFloat(i) * step) { return 1 + CGFloat(i) * step }
+        return 1
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -164,10 +161,12 @@ struct PadFillScale: GeometryEffect {
 /// The content is shown once the page has settled (a couple of frames: pickers inside measure their own width), so it never jumps while the lobby opens. iPhone: not used.
 struct PadPageFill<Content: View>: View {
     let window: CGSize
+    /// The largest scale tried (1.8; the two-column sideways lobbies go higher so they still reach the bottom margin).
+    var maxScale: CGFloat = 1.8
     @ViewBuilder var content: () -> Content
     @State private var ready = false
     var body: some View {
-        PadFillLayout(window: window) {
+        PadFillLayout(window: window, maxScale: maxScale) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).modifier(PadFillScale(target: window.width))
         }
         .opacity(ready ? 1 : 0)

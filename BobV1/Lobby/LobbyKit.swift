@@ -17,6 +17,8 @@ enum PadLayout {
     static var maxColumn: CGFloat { isPad ? column : .infinity }
     /// iPad lobbies: wide enough for five course cards in one row.
     static let wideColumn: CGFloat = 860
+    /// iPad only: a lobby text is never drawn under 13 pt (the page is drawn at a scale of 1 or more); iPhone keeps `size`.
+    static func min13(_ size: CGFloat) -> CGFloat { isPad ? max(size, 13) : size }
 }
 
 extension View {
@@ -35,6 +37,12 @@ extension View {
 private struct LobbyCardWidthKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
 extension EnvironmentValues {
     var lobbyCardWidth: CGFloat? { get { self[LobbyCardWidthKey.self] } set { self[LobbyCardWidthKey.self] = newValue } }
+}
+
+/// iPad two-column page: the Jelmiko picker in the right column takes the column's free height (its tiles and pictures grow, up to 1.8 times).
+private struct LobbyFillHeightKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var lobbyFillHeight: Bool { get { self[LobbyFillHeightKey.self] } set { self[LobbyFillHeightKey.self] = newValue } }
 }
 
 // MARK: - Screen frame
@@ -65,13 +73,13 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
     /// One line, always reserved (empty when there is no blocker), so the bar and everything above it never move between states.
     private var whyLine: some View {
         Group {
-            if let why { Text(why).font(SK.font(12, .bold)).foregroundStyle(theme.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier(whyID) }
-            else { Text(" ").font(SK.font(12, .bold)).accessibilityHidden(true) }
+            if let why { Text(why).font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(theme.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier(whyID) }
+            else { Text(" ").font(SK.font(PadLayout.min13(12), .bold)).accessibilityHidden(true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
     }
 
-    /// The iPad page at its design size (upright and sideways alike: measured on the 13-inch race lobby, the one column leaves a 5 % empty band sideways, the two-column arrangement 16 %):
+    /// The iPad page at its design size, upright (sideways is `padTwoColumnPage`):
     /// header at the top, the bar at the bottom, the gaps between the blocks take the free height (Spacer minimums are the `Space` tokens).
     private func padPage() -> some View {
         VStack(spacing: 0) {
@@ -85,7 +93,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
         }
     }
 
-    /// Sideways on a smaller iPad (the one column does not fit even at scale 1): the compact branch's two columns (place picker and the bar on the left, the Jelmiko picker and the stats on the right).
+    /// Sideways on iPad: two columns, the place picker with the bar under it on the left, the Jelmiko picker and the stats on the right; both columns reach the bottom margin (the picker takes the right column's free height).
     private func padTwoColumnPage() -> some View {
         VStack(spacing: 0) {
             header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
@@ -97,7 +105,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                     VStack(spacing: 0) { whyLine; bar }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                VStack(spacing: 0) { right; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                right.padding(.top, -Space.row).environment(\.lobbyFillHeight, true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (-12: the caller's top padding of the stacked page; both columns start at the same line)
             }
             .padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
         }
@@ -143,12 +151,19 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                 GeometryReader { g in
                     // iPad: the page is laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits without scrolling (PadFit.swift, PadPageFill);
                     // the old scrolling page is the fall-back for big text sizes
-                    ViewThatFits(in: .vertical) {
-                        PadPageFill(window: g.size) { padPage() }
-                        if g.size.width > g.size.height { PadPageFill(window: g.size) { padTwoColumnPage() } }
-                        padScrollingPage
+                    if g.size.width > g.size.height {
+                        ViewThatFits(in: .vertical) {          // sideways: two columns (place picker and bar left, Jelmiko picker and stats right), the old scrolling page as the last fall-back
+                            PadPageFill(window: g.size, maxScale: 2.4) { padTwoColumnPage() }
+                            padScrollingPage
+                        }
+                        .frame(maxHeight: .infinity)
+                    } else {
+                        ViewThatFits(in: .vertical) {
+                            PadPageFill(window: g.size) { padPage() }
+                            padScrollingPage
+                        }
+                        .frame(maxHeight: .infinity)
                     }
-                    .frame(maxHeight: .infinity)
                 }
             } else {
                 VStack(spacing: 0) {
@@ -259,7 +274,7 @@ struct LobbyLabelRow: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(SK.font(17, .black)).foregroundStyle(theme.heading).accessibilityAddTraits(.isHeader)
             Spacer()
-            Text(trailing).font(SK.font(12.5, .bold)).foregroundStyle(theme.subheading)
+            Text(trailing).font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(theme.subheading)
         }
         .padding(.horizontal, 2).padding(.bottom, 8)
     }
@@ -314,7 +329,7 @@ struct LobbyCarouselCard<Art: View>: View {
                 if wins > 0 { Text("\(sub) \u{00B7} ") + Text(Image(systemName: "trophy.fill")).foregroundColor(WonBadge.gold) + Text(" \(wins)") }
                 else { Text(sub) }
             }
-            .font(SK.font(12, .bold)).foregroundStyle(SK.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
+            .font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(SK.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 1).padding(.horizontal, 2)
             Spacer(minLength: 0)
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
@@ -336,8 +351,14 @@ struct LobbyCarousel<Content: View>: View {
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
     private var stretch: CGFloat? {
         guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
-        let w = (rowW - 10 * CGFloat(n - 1)) / CGFloat(n)
-        return w >= 150 ? min(w, 260) : nil
+        let base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 6
+        let all = (rowW - gap * CGFloat(n - 1)) / CGFloat(n)
+        if all >= base { return min(all, 260) }          // every card fits: they share the row
+        // the row scrolls: a whole number of cards (none narrower than 130 pt), then only a sliver of the next one (no word of it shows, the soft fade covers it)
+        let partial = rowW - CGFloat(Int(((rowW + gap) / (base + gap)).rounded(.down))) * (base + gap)
+        if partial <= gap { return nil }          // the next card starts at or past the edge: nothing is cut
+        let k = max(1, Int(((rowW - peek) / (130 + gap)).rounded(.down)))
+        return min((rowW - peek - gap * CGFloat(k)) / CGFloat(k), 260)
     }
     var body: some View {
         ScrollViewReader { proxy in
@@ -362,7 +383,7 @@ struct LobbyPill: View {
     @Environment(\.lobbyTheme) private var theme
     var body: some View {
         HStack(spacing: 5) {
-            Text(label).font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
+            Text(label).font(SK.font(PadLayout.min13(12), .heavy)).foregroundStyle(SK.muted)
             JellyCoinIcon(size: 16)
             Text(amount.coinText).font(SK.font(14, .black)).foregroundStyle(SK.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).fixedSize()
         }
@@ -470,7 +491,7 @@ struct LobbyBigStat: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack { Text(name).font(SK.font(15, .heavy)).foregroundStyle(SK.ink); Spacer(); Text("\(Int((value * 100).rounded()))").font(SK.font(15, .black)).foregroundStyle(SK.ink).monospacedDigit() }
             LobbyBar(value: value, color: color, height: 12)
-            if let sub { Text(sub).font(SK.font(12, .bold)).foregroundStyle(SK.muted).padding(.top, -1) }
+            if let sub { Text(sub).font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(SK.muted).padding(.top, -1) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) \(Int((value * 100).rounded())) out of 100").accessibilityHint(sub ?? "")

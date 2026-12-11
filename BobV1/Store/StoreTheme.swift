@@ -87,10 +87,12 @@ private struct DropsPillBack: ViewModifier {
 struct PerkChip: View {
     let kind: PerkKind
     var left: TimeInterval?
+    /// The lobby's footer chip: on iPad its text is never under 13 pt (iPhone and every other screen keep 11).
+    var lobby = false
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: kind.symbol).font(.system(size: 11, weight: .heavy))
-            Text(left.map { "\(kind.title) \(SK.timeLeft($0))" } ?? kind.title).font(SK.font(11, .heavy)).lineLimit(1)
+            Text(left.map { "\(kind.title) \(SK.timeLeft($0))" } ?? kind.title).font(SK.font(lobby ? PadLayout.min13(11) : 11, .heavy)).lineLimit(1)
         }
         .foregroundStyle(SK.ink)
         .padding(.horizontal, 8).padding(.vertical, 4)

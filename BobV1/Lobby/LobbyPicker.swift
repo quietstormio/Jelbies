@@ -44,6 +44,15 @@ extension EnvironmentValues {
     }
 }
 
+private struct PickerRowHeight: ViewModifier {
+    var fill: Bool, cap: CGFloat, lobby: Bool
+    @Binding var measured: CGFloat
+    func body(content: Content) -> some View {
+        if fill { content.frame(maxHeight: cap).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured = $0 } }
+        else { content.padFitHeight(lobby) }
+    }
+}
+
 private extension View {
     /// iPad only: take the children's own height (iPhone unchanged).
     @ViewBuilder func padFitHeight(_ lobby: Bool) -> some View {
@@ -110,19 +119,26 @@ struct LobbyJelbiePicker: View {
     /// The row never gets wider than this (iPad).
     static let maxRow: CGFloat = 600
 
+    /// iPad two-column page (LobbyKit.swift): the picker takes the column's free height, its tiles and pictures grow up to this many times their design height.
+    @Environment(\.lobbyFillHeight) private var fillH
+    @State private var tilesH: CGFloat = 0
+    static let fillGrowth: CGFloat = 2.2
     @Environment(\.verticalSizeClass) private var vscEnv
     private var vscCompact: Bool { vscEnv == .compact }
     var body: some View {
         let roster: [JellyProfile] = care.jellies.prefix(Self.slots).map { $0 }
         let segW = max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90)
         let longName = sideBySide && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 9
-        let portrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
+        let basePortrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
+        // fill mode: the tile may grow to `fillGrowth` times its design height; the picture grows with it (whole, never wider than its tile), the name stays under it
+        let baseTileH = height(basePortrait), tileCap = baseTileH * Self.fillGrowth
+        let portrait: CGFloat = fillH && tilesH > 0 ? max(basePortrait, min(min(tilesH - 2 * Self.gap, tileCap) - (height(0)), segW * 0.92)) : basePortrait
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {          // the same height on every lobby
                 Text(title).font(SK.font(17, .black)).foregroundStyle(theme.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                Text("Pick \(selectCount)").font(SK.font(12.5, .bold)).foregroundStyle(theme.subheading)
+                Text("Pick \(selectCount)").font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(theme.subheading)
             }
             .padding(.horizontal, 2).frame(height: 34)
             HStack(spacing: Self.gap) {
@@ -137,14 +153,14 @@ struct LobbyJelbiePicker: View {
                 }
             }
             .padding(Self.gap)          // the tiles are cards of their own, an even gap from the border and from each other
-            .padFitHeight(showNote)          // iPad: the tiles must not stretch the row to the whole proposed height
+            .modifier(PickerRowHeight(fill: fillH, cap: tileCap + 2 * Self.gap, lobby: showNote, measured: $tilesH))          // iPad: the tiles take the children's height (never the whole proposal); in fill mode the column's free height up to the cap
             .background(shape.fill(theme.tile))
             .overlay(shape.strokeBorder(SK.ink.opacity(0.14), lineWidth: Self.border))
             .frame(maxWidth: (PadLayout.isPad && showNote) ? .infinity : Self.maxRow)          // iPad: the row fills the column like the stats card
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
             // one fixed slot under the strip, on every lobby: the hint, or the blocker in its place (with the way out beside it). Nothing below it ever moves.
             if showNote {
-                let noteText = Text(blocker ?? footnote ?? " ").font(SK.font(12, .bold)).foregroundStyle(theme.subheading)
+                let noteText = Text(blocker ?? footnote ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(theme.subheading)
                 if let b = footnoteButton {
                     // The way out: its own row in the normal flow (even 12 pt above and below), the text wrapping beside the button, or the button under the text when the width is tight.
                     let button = Button { AudioHub.shared.uiTap(); b.action() } label: {
@@ -171,6 +187,7 @@ struct LobbyJelbiePicker: View {
                 }
             }
         }
+        .frame(maxHeight: fillH ? .infinity : nil, alignment: .top)
         .accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
 
@@ -204,7 +221,7 @@ struct LobbyJelbiePicker: View {
                 JelbiePortrait(care: care, who: j.id, size: portrait, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1)
                 Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(sideBySide ? 2 : 1).minimumScaleFactor(sideBySide ? 0.7 : 0.6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: sideBySide).padding(.horizontal, 6)
             }
-            .frame(maxWidth: .infinity, minHeight: height(portrait))
+            .frame(maxWidth: .infinity, minHeight: height(portrait), maxHeight: fillH ? .infinity : nil)
             .background(highlight(on))
             .overlay(alignment: .topTrailing) {
                 if done { Image(systemName: "checkmark.circle.fill").font(.system(size: 22, weight: .black)).foregroundStyle(SK.ink, SK.mint).padding(Self.tileRadius - 11) }          // (a 22 pt disc: centre on the corner's arc centre)
@@ -238,7 +255,7 @@ struct LobbyJelbiePicker: View {
             JelbiePortrait(care: care, who: care.jellies.first?.id ?? 0, size: portrait, head: true, friend: f, frameless: true, centreVisible: sideBySide).accessibilityHidden(true)
             Text(f.name).font(SK.font(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
         }
-        .frame(maxWidth: .infinity, minHeight: height(portrait))
+        .frame(maxWidth: .infinity, minHeight: height(portrait), maxHeight: fillH ? .infinity : nil)
         .background(highlight(true))
         .overlay(alignment: .topTrailing) {
             Text("fills in").font(SK.font(10.5, .black)).foregroundStyle(SK.ink).lineLimit(1).padding(.horizontal, 7).padding(.vertical, 2)
@@ -255,11 +272,11 @@ struct LobbyJelbiePicker: View {
                 .strokeBorder(theme.subheading.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             VStack(spacing: 4) {
                 Image(systemName: "lock.fill").font(.system(size: 22, weight: .heavy)).foregroundStyle(theme.subheading)
-                Text(lockedText).font(SK.font(12.5, .heavy)).foregroundStyle(theme.subheading).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                Text(lockedText).font(SK.font(PadLayout.min13(12.5), .heavy)).foregroundStyle(theme.subheading).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 10)
         }
-        .frame(maxWidth: .infinity, minHeight: 100)
+        .frame(maxWidth: .infinity, minHeight: 100, maxHeight: fillH ? .infinity : nil)
         .accessibilityElement(children: .ignore).accessibilityLabel("Locked. \(lockedText)")
         .accessibilityIdentifier("\(id)-locked")
     }
@@ -450,8 +467,8 @@ struct LobbyStatGroup: Identifiable {
 }
 
 struct LobbyStatRowView: View {
-    /// iPad: the width of the one-line label column (the longest label, "about 150 of 300 entrants about 177", is about 215 pt at 12 pt heavy).
-    static let padNoteWidth: CGFloat = 220
+    /// iPad: the width of the one-line label column (the longest label, "about 150 of 300 entrants about 177", is about 232 pt at 13 pt heavy).
+    static let padNoteWidth: CGFloat = 238
     let row: LobbyStatRow
     /// Name and number on one line, the bar under them: for three columns.
     var stacked = false
@@ -480,10 +497,10 @@ struct LobbyStatRowView: View {
             LobbyBar(value: row.value, color: row.color, height: 10).frame(minWidth: 24)
             if let n = row.note, PadLayout.isPad, !typeSize.isAccessibilitySize {
                 // iPad: every right-hand label on ONE line at one size, in one column of the same width on every row (the phone's 126 pt column wrapped the long ones)
-                Text(n.replacingOccurrences(of: "\n", with: " ")).font(SK.font(12, .heavy)).foregroundStyle(SK.muted).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Text(n.replacingOccurrences(of: "\n", with: " ")).font(SK.font(PadLayout.min13(12), .heavy)).foregroundStyle(SK.muted).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .frame(width: Self.padNoteWidth, alignment: .leading)
             } else if let n = row.note {
-                Text(n).font(SK.font(12, .heavy)).foregroundStyle(SK.muted).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                Text(n).font(SK.font(PadLayout.min13(12), .heavy)).foregroundStyle(SK.muted).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     .frame(width: typeSize.isAccessibilitySize ? 120 : 126, alignment: .leading)
             } else {
                 Text("\(Int((row.value * 100).rounded()))").font(SK.font(14.5, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 28, alignment: .trailing)
