@@ -397,7 +397,8 @@ final class WallPictureTests: XCTestCase {
     // MARK: the editor's hint about spots that only show upright
 
     func testTheUprightOnlyHintShowsInThePortraitOnlySpotsAndNotWhereItShowsBothWays() throws {
-        XCTAssertEqual(WallZone.uprightOnlyHint, "Up here it only shows when the phone is upright. Between the windows it shows both ways.")
+        XCTAssertEqual(WallZone.uprightOnlyHint(pad: false), "Up here it only shows when the phone is upright. Between the windows it shows both ways.")
+        XCTAssertEqual(WallZone.uprightOnlyHint(pad: true), "Up here it only shows when the device is upright. Between the windows it shows both ways.")
         for room in [RoomID.home, .loft, .cabin] {
             let band = try XCTUnwrap(WallZone.defaultPlacement(room: room, frame: .wood, shape: .landscape, file: "f"))
             XCTAssertTrue(WallZone.showsUprightOnlyHint(band, in: room), "\(room): the first hang (above the windows) is the circled spot, and says so")

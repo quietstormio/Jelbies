@@ -346,7 +346,7 @@ struct ProfileScreen: View {
         .accessibilityIdentifier("condition-screen")
         .background { if !stylesOpen && !trophiesOpen { TipAnchor("styles", delay: 0.6) } }          // first visit: the card that points at the Styles row (after the Trophies card, which is asked for first)
         .onChange(of: stylesOpen) { _, open in if open { TipBook.shared.markSeen("styles"); if TipBook.shared.current == "styles" { TipBook.shared.dismiss() } } }          // opened it by itself: nothing left to point out
-        .sheet(isPresented: $trophiesOpen) { TrophiesSheet(care: care, who: who) { trophiesOpen = false }.presentationDetents(DevArgs.enabled && UserDefaults.standard.integer(forKey: "OpenTrophies") != 0 ? [.large] : [.medium, .large]).presentationBackground(SK.cream) }
+        .sheet(isPresented: $trophiesOpen) { TrophiesSheet(care: care, who: who) { trophiesOpen = false }.presentationDetents(DevArgs.enabled && UserDefaults.standard.integer(forKey: "OpenTrophies") != 0 ? [.large] : [.medium, .large]).padSheetSizing().presentationBackground(SK.cream) }
         .task {          // capture aid (dev arguments only, trophy-look-r1): `-OpenTrophies 1` opens the Trophies sheet (full height) a few seconds in
             guard DevArgs.enabled, UserDefaults.standard.integer(forKey: "OpenTrophies") != 0 else { return }
             try? await Task.sleep(nanoseconds: 6_000_000_000)
@@ -354,6 +354,7 @@ struct ProfileScreen: View {
         }
         .sheet(isPresented: $stylesOpen) {
             ConditionScreen(care: care, who: $who, back: { stylesOpen = false }, show: { stylesOpen = false; show() }, bath: { stylesOpen = false; bath?() }, feed: feed, drink: drink, sheetMode: true)
+                .padSheetSizing()          // iPad: a page-sized card (the content-height detent is ignored there and the sheet came out shorter than the jars)
                 .presentationBackground(ShowUI.sand)
         }
         .task(id: who) {          // the housemate notes: asked for fresh text now and then while the Profile is open (StoryBook's schedule decides)

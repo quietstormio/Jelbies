@@ -13,7 +13,7 @@ extension GameCamera {
     /// How far (wall units) the view rises on a phone on its side so the band above the windows (up to y = 7) is in view above the editor's header and clear of its panel; the portrait view already shows it.
     static let wallEditLift: Float = 2.5
     static func wallEditPose(eye e: SIMD3<Float>, target t: SIMD3<Float>, aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
-        let lift = SIMD3<Float>(0, wallEditLift * poseBlend(aspect), 0)
+        let lift = SIMD3<Float>(0, wallEditLift * max(poseBlend(aspect), tabletPortraitAmount(aspect)), 0)          // (a tablet upright too: its squarer window shows less of the wall above the windows than a phone's, so the picture hung there was cut by the top edge; phones unchanged)
         return (e + lift, t + lift)
     }
 

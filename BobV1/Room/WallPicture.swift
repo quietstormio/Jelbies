@@ -157,7 +157,9 @@ nonisolated enum WallZone {
     // MARK: the editor's spot hint
 
     /// What the editor says while the picture hangs in a spot that a phone on its side does not show (`inBoth` false, e.g. above the windows).
-    static let uprightOnlyHint = "Up here it only shows when the phone is upright. Between the windows it shows both ways."
+    /// "phone" on an iPhone, "device" on an iPad (an iPad is not a phone).
+    static var uprightOnlyHint: String { uprightOnlyHint(pad: HUDLayout.isPad) }
+    static func uprightOnlyHint(pad: Bool) -> String { "Up here it only shows when the \(pad ? "device" : "phone") is upright. Between the windows it shows both ways." }
     /// True while `picture` (as the room's spots hold it) is in a spot that is not on screen both ways; false in an `inBoth` spot and in a room with no spots.
     static func showsUprightOnlyHint(_ picture: WallPicture, in room: RoomID) -> Bool {
         guard let p = clamp(picture, in: room), let sp = spot(for: p, in: room) else { return false }
