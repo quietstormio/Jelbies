@@ -618,17 +618,17 @@ struct ItemPicture: View {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if picture != nil {
-                    // (a shoe's picture: the name tag takes the floor, so the item's own little picture goes to the empty top corner)
-                    ItemArt(item: item, size: size * 0.3).padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: look.slot == .feet ? .topTrailing : .bottomTrailing)
+                    // (a shoe's picture: the whole Jelmiko is framed up to the tallest head piece and nothing may sit on a head piece, so the item's little picture is smaller and sits on the floor line, level with the name tag)
+                    ItemArt(item: item, size: look.slot == .feet ? max(28, size * 0.22) : size * 0.3).padding(8)
                 }
                 VStack {
                     if look.slot == .feet { Spacer() }          // (a shoe's picture frames the whole Jelmiko up to the tallest head piece, so the name tag goes on the floor, not over the antennae / ears)
                     HStack {
                         Text("On \(care.jelly(who)?.name ?? "your Jelmiko")").font(SK.font(12, .heavy)).foregroundStyle(SK.ink)
-                            .lineLimit(look.slot == .feet ? 1 : nil).minimumScaleFactor(look.slot == .feet ? 0.75 : 1)          // (a shoe's tag stays one line on the floor, so it never rides up over his feet)
+                            .lineLimit(look.slot == .feet ? 1 : nil).minimumScaleFactor(look.slot == .feet ? 0.6 : 1)          // (a shoe's tag stays one line on the floor, so it never rides up over his feet)
                             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(SK.cream.opacity(0.92)))
-                        Spacer()
-                    }
+                        Spacer(minLength: 0)
+                    }.padding(.trailing, look.slot == .feet ? max(28, size * 0.22) + 4 : 0)          // (a shoe's tag leaves the corner to the little picture)
                     if look.slot != .feet { Spacer() }
                 }.padding(8)
             }
