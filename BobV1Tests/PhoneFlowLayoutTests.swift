@@ -45,7 +45,7 @@ final class PhoneFlowLayoutTests: XCTestCase {
             for text in [("Bob", false), ("Lavender", true), ("Sugar Cloud 2", true)] {
                 var frame = CGRect.zero
                 let y = Celebration.captionCentreY(size: size)
-                _ = host(Celebration(name: text.0, toCamp: text.1, stageWidth: size.width / 2, captionY: y, probe: { frame = $0 }), size: size)
+                _ = host(Celebration(name: text.0, toCamp: text.1, stageWidth: size.width / 2, captionY: y, probe: { frame = $0 }).ignoresSafeArea(), size: size)          // (the room's page is full-bleed like this)
                 XCTAssertGreaterThan(frame.width, 20, "laid out (\(text.0))")
                 XCTAssertLessThanOrEqual(frame.maxX, size.width / 2 + 0.5, "inside the left half (\(text.0), \(size)): \(frame)")
                 XCTAssertGreaterThanOrEqual(frame.minX, 0, "on screen (\(text.0)): \(frame)")
