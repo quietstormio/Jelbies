@@ -229,6 +229,8 @@ struct PremiumStoreView: View {
     }
 
     /// The Jelmiko chips (only when more than one lives at home): 36 high, 16 side padding, 8 gap, 44 tap area; the row scrolls sideways and never pushes Back.
+    /// Side padding inside a name chip: 16, or 12 on a short phone on its side so three names fit the stage pane without a fade.
+    private var chipPad: CGFloat { UIScreen.main.bounds.height < 430 && UIScreen.main.bounds.width > UIScreen.main.bounds.height && !PadLayout.isPad ? 12 : 16 }
     @ViewBuilder private var jellyChips: some View {
         if home.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -237,7 +239,7 @@ struct PremiumStoreView: View {
                         let on = who == i
                         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.25)) { who = i } } label: {
                             Text(JellyRoster.nameOf(id)).font(Lux.font(15, .heavy)).foregroundStyle(on ? Lux.ink : Lux.cream).lineLimit(1)
-                                .fixedSize().padding(.horizontal, 16).frame(height: 36)
+                                .fixedSize().padding(.horizontal, chipPad).frame(height: 36)
                                 .background(Capsule().fill(on ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.white.opacity(0.08))))
                                 .overlay(Capsule().strokeBorder(on ? Lux.gold : Lux.gold.opacity(0.45), lineWidth: 1))
                                 .frame(minHeight: 44).contentShape(Rectangle())
@@ -247,7 +249,7 @@ struct PremiumStoreView: View {
                 }
                 .frame(minWidth: chipsW, alignment: .trailing).padding(.trailing, 16)
             }
-            .scrollBounceBehavior(.basedOnSize).scrollEdgeFade().padding(.trailing, -16)
+            .scrollBounceBehavior(.basedOnSize).scrollEdgeFade(width: 12).padding(.trailing, -16)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsW = $0 }
         } else {
@@ -258,7 +260,7 @@ struct PremiumStoreView: View {
     // MARK: the stage
 
     /// The stage is drawn in the mockup's 390 x 412 space (pedestal, glow, beam, dust, pill) scaled by `u` and anchored at the bottom and the middle: a taller stage only adds headroom.
-    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String, lift: CGFloat = 0) -> some View {
+    private func stage(width w: CGFloat, height hs: CGFloat, u: CGFloat, interactive: Bool, label: String, lift: CGFloat = 0, pinPill: Bool = false) -> some View {
         let x0 = (w - 390 * u) / 2, y0 = hs - 412 * u + lift          // (`lift` only on the iPad front: the drawing sits lower so the platform's foot stands near the stage's bottom)
         func X(_ x: CGFloat) -> CGFloat { x0 + x * u }
         func Y(_ y: CGFloat) -> CGFloat { y0 + y * u }
@@ -305,7 +307,7 @@ struct PremiumStoreView: View {
                 }
                 .foregroundStyle(Lux.cream).padding(.horizontal, 14).frame(height: 30)
                 .background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
-                .scaleEffect(u).position(x: w / 2, y: Y(393))
+                .scaleEffect(u).position(x: w / 2, y: pinPill ? min(Y(393), hs - 8 - 15 * u) : Y(393))          // (a short phone on its side: the pill stays 8 pt clear of the screen's bottom edge)
                 .opacity(spun ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
@@ -323,7 +325,7 @@ struct PremiumStoreView: View {
             let u = max(0.55, min(size.height / 412, leftW / 390))
             let tight = size.height < 430          // a short phone on its side: the buy bar and the blocks above the tiles shrink so the tile row shows whole at rest (no tile under the bar)
             return AnyView(HStack(spacing: 0) {
-                stage(width: leftW, height: size.height, u: u, interactive: true, label: name)
+                stage(width: leftW, height: size.height, u: u, interactive: true, label: name, pinPill: tight)
                     .overlay(alignment: .top) {
                         HStack(spacing: 12) { backButton; jellyChips }
                             .padding(.top, max(inset.top, 8) + 3).padding(.leading, max(inset.left, 0) + 16).padding(.trailing, 8)
