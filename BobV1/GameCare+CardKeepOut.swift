@@ -27,7 +27,7 @@ enum CardKeepOutTuning {
     /// Seconds between walk-out requests for a Jelmiko standing under the card.
     static let evictEvery: Float = 1.2
     /// The card pulses (its frame swells ~15 % now and then): the keep-out holds the largest frame seen for this long (wall seconds) after the last growth, so it does not flip with every pulse.
-    static let holdPeak: Double = 60
+    static let holdPeak: Double = 6
     /// Rebuild at most this often (wall seconds) when only the camera moved (the room swipe).
     static let rebuildGap: Double = 0.25
 }
@@ -111,12 +111,13 @@ struct CardKeepOutField {
     /// True when a body standing at `p` would be (partly) under the card.
     func contains(_ p: SIMD2<Float>, ring useRing: Bool = false) -> Bool {
         guard let (i, j) = index(p) else { return false }
-        if useRing, ring != nil { return enoughRing && ringBlocked[j * nx + i] }
+        if useRing, ring != nil, enoughRing { return ringBlocked[j * nx + i] }          // (the ring cannot clear the card anywhere: his body box is all that is asked)
         return blocked[j * nx + i]
     }
 
-    private func isClear(_ i: Int, _ j: Int, _ r: Bool = false) -> Bool {
+    private func isClear(_ i: Int, _ j: Int, _ r0: Bool = false) -> Bool {
         guard i >= 0, i < nx, j >= 0, j < nz else { return false }
+        let r = r0 && ring != nil && enoughRing
         return floor[j * nx + i] && !(r ? ringBlocked[j * nx + i] : blocked[j * nx + i])
     }
     /// A free floor cell whose four neighbours are free too (a body-sized margin so he does not step out onto the edge).
