@@ -196,6 +196,9 @@ struct TrophyCaseOverlay: View {
 
     var body: some View {
         GeometryReader { g in
+            // portrait: the card (and the plate) sit above the left rail, whatever the phone's height: at least the rail's own height + its bottom margin + the bottom inset + 8 pt
+            let ps = HUDLayout.padScale(size: g.size)
+            let lift = max(g.size.height * 0.31, (HUDTuning.railCapsuleHeight + HUDTuning.hudVertical) * ps + g.safeAreaInsets.bottom + 8)
             ZStack {
                 if let item = care.trophyFocused {
                     TrophyGoldOutline(care: care, id: item.id).allowsHitTesting(false).accessibilityHidden(true)
@@ -203,14 +206,14 @@ struct TrophyCaseOverlay: View {
                         .accessibilityHidden(true)
                     plate(item).frame(maxWidth: 360)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.horizontal, 16).padding(.bottom, compact ? 16 : g.size.height * 0.31)          // (portrait: above the left button rail; landscape: centred, clear of the rail)
+                        .padding(.horizontal, 16).padding(.bottom, compact ? 16 : lift)          // (portrait: above the left button rail; landscape: centred, clear of the rail)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if care.trophyCardOpen {
                     // portrait: lifted clear of the left button column (as the plate is); landscape: a wider card at the right, under the coin pill and left of the paw button's column
-                    TrophyShelfCard(care: care, compact: compact, maxListHeight: compact ? g.size.height - 152 : g.size.height * 0.69 - 262)
+                    TrophyShelfCard(care: care, compact: compact, maxListHeight: compact ? g.size.height - 164 : g.size.height - lift - (lift > g.size.height * 0.31 ? 226 : 262))
                         .frame(maxWidth: compact ? 600 : 420)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .bottomTrailing : .bottom)
-                        .padding(.leading, 12).padding(.trailing, compact ? 92 : 12).padding(.bottom, compact ? 12 : g.size.height * 0.31)
+                        .padding(.leading, 12).padding(.trailing, compact ? 92 : 12).padding(.bottom, compact ? 12 : lift)
                         .transition(.move(edge: compact ? .trailing : .bottom).combined(with: .opacity))
                 }
             }
