@@ -554,19 +554,22 @@ struct SlotChip: View {
     var look: WearLook?
     var theme: ShowTheme
     var caption = true
+    /// iPad: the tile is drawn this many times bigger (1 = the phone's 44 pt tile, unchanged).
+    var scale: CGFloat = 1
     var action: (() -> Void)? = nil
     var body: some View {
         let m = look.map { theme.match($0.tags) } ?? 0
+        let r = 14 * scale
         VStack(spacing: 2) {
             Button { AudioHub.shared.uiTap(); action?() } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(look == nil ? Color.clear : SK.cream)
-                    if look == nil { Text("+").font(SK.font(22, .black)).foregroundStyle(ShowUI.lilacPale) }
-                    else if let l = look, let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: 32) }
-                    else { Image(systemName: slot.symbol).font(.system(size: 18, weight: .heavy)).foregroundStyle(SK.ink) }
+                    RoundedRectangle(cornerRadius: r, style: .continuous).fill(look == nil ? Color.clear : SK.cream)
+                    if look == nil { Text("+").font(SK.font(22 * scale, .black)).foregroundStyle(ShowUI.lilacPale) }
+                    else if let l = look, let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: 32 * scale) }
+                    else { Image(systemName: slot.symbol).font(.system(size: 18 * scale, weight: .heavy)).foregroundStyle(SK.ink) }
                 }
-                .frame(width: 44, height: 44)
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(look == nil ? ShowUI.lilac : m >= 1 ? ShowUI.gold : m >= 0.5 ? Color(hex: 0xF4D98C) : ShowUI.lilac, style: StrokeStyle(lineWidth: 2, dash: look == nil ? [5, 4] : [])))
+                .frame(width: 44 * scale, height: 44 * scale)
+                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(look == nil ? ShowUI.lilac : m >= 1 ? ShowUI.gold : m >= 0.5 ? Color(hex: 0xF4D98C) : ShowUI.lilac, style: StrokeStyle(lineWidth: 2 * min(scale, 1.25), dash: look == nil ? [5 * scale, 4 * scale] : [])))
                 .shadow(color: ShowUI.gold.opacity(m >= 1 ? 0.85 : m >= 0.5 ? 0.45 : 0), radius: m >= 1 ? 6 : 5)
             }
             .buttonStyle(.plain).disabled(action == nil)
@@ -766,7 +769,7 @@ struct StudioScreen: View {
     }
 
     private func themeChip(_ t: WearTag, _ prefix: String) -> some View {
-        Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
+        Text("\(prefix)\(t.title)").font(SK.font(12 * scale, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9 * scale).frame(minHeight: 22 * scale).background(Capsule().fill(ShowUI.tag(t)))
     }
 
     /// The rank to enter: one pill per rank (locked ones say what opens them).
@@ -860,6 +863,8 @@ struct DressUpFigure: View {
     var theme: ShowTheme
     var rank: ShowRank
     var height: CGFloat
+    /// iPad: the slot tiles, their gaps and the theme chips are drawn this many times bigger (`HUDLayout.padCardScale`); 1 on a phone, where nothing changes.
+    var scale: CGFloat = 1
     /// Where his feet (the disc top) stand in the area, as a fraction of its height; the picture is as tall as the area, so the room above is the 0.42-of-his-height the renderer leaves for hats.
     static let floorAt: CGFloat = 0.87
     /// The picture is this much of the area's height (a margin of about 3% above the tallest hat in the catalogue, the party cone, and the disc's front rim kept inside the area).
@@ -874,13 +879,13 @@ struct DressUpFigure: View {
         return false
     }
     private func chip(_ t: WearTag, _ prefix: String) -> some View {
-        Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
+        Text("\(prefix)\(t.title)").font(SK.font(12 * scale, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9 * scale).frame(minHeight: 22 * scale).background(Capsule().fill(ShowUI.tag(t)))
     }
     private func column(_ slots: [WearSlot], _ outfit: [WearSlot: WearLook]) -> some View {
-        VStack(spacing: 10) {
-            ForEach(slots, id: \.rawValue) { s in SlotChip(slot: s, look: outfit[s], theme: theme, caption: false) { if let l = outfit[s] { care.store.takeOff(l.slot, from: who) } } }
+        VStack(spacing: 10 * scale) {
+            ForEach(slots, id: \.rawValue) { s in SlotChip(slot: s, look: outfit[s], theme: theme, caption: false, scale: scale) { if let l = outfit[s] { care.store.takeOff(l.slot, from: who) } } }
         }
-        .frame(width: 56)
+        .frame(width: 56 * scale)
     }
     var body: some View {
         let outfit = care.store.outfit(who)
@@ -895,9 +900,9 @@ struct DressUpFigure: View {
             HStack(spacing: 0) {
                 column(left, outfit); Spacer(minLength: 0); column(right, outfit)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 14 * scale)
             VStack {
-                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, 10).padding(.top, 8)
+                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, 10 * scale).padding(.top, 8 * scale)
                 Spacer()
             }
         }
@@ -931,7 +936,7 @@ struct DressUpScreen: View {
     static func padColumns(width: CGFloat) -> Int { max(3, Int(((width + Space.row) / (150 + Space.row)).rounded())) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
-    private func rule(big: Bool = false) -> some View {
+    private func rule(big: Bool = false, pad: CGFloat = 1) -> some View {
         VStack(spacing: 2) {
             Text("\(rank.title) rank scores \(rank.slots) slots: \(rank.slotOrder.map { $0.title }.joined(separator: ", ")). Gold = matches \(theme.main.title).")
                 .font(SK.font(big ? 17 : 12, .bold)).foregroundStyle(ShowUI.lilacPale).multilineTextAlignment(.center).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.8)
@@ -954,7 +959,7 @@ struct DressUpScreen: View {
                     // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
                     VStack(spacing: 8) {
                         header
-                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * 0.43).rounded())
+                        DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * 0.43).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
                         chips
                         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.padColumns(width: g.size.width - 32))
@@ -964,8 +969,8 @@ struct DressUpScreen: View {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 6) {
                             header
-                            DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: max(160, g.size.height - 52 - 56 - 16))
-                            rule()
+                            DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: max(160, g.size.height - 52 - 56 - 16), scale: HUDLayout.padCardScale(size: g.size))
+                            rule(big: HUDLayout.isPad)
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: 8) { chips; grid }.frame(width: min(430, g.size.width * 0.46))
