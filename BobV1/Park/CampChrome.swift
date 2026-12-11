@@ -63,6 +63,8 @@ struct CampChrome: View {
     private var park: ParkTrip { care.park }
     private var ui: CampUI { CampUI.shared }
     private let brown = Color(hex: 0x4A3020)
+    /// The dark outline of a colour swatch: a near-white Jelmiko (Pearl) stays visible on the cream chips and cards (about 3 : 1).
+    private static let ring = Color(hex: 0x4A3020).opacity(0.5)
 
     private func tint(_ id: Int) -> Color { let t = JellyRoster.tint(id); return Color(red: Double(t.x), green: Double(t.y), blue: Double(t.z)) }
     private var selectedCreature: CampCreature? { ui.selected.flatMap { s in ui.members.first { $0.id == s } } }
@@ -139,7 +141,7 @@ struct CampChrome: View {
                 ForEach(ui.members, id: \.id) { c in
                     Button { guard ui.sheet == .none, !ui.moving else { return }; AudioHub.shared.uiTap(); ui.select(c.id) } label: {
                         HStack(spacing: 6) {
-                            Circle().fill(tint(c.id)).frame(width: 22, height: 22).overlay(Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 1.5))
+                            Circle().fill(tint(c.id)).frame(width: 22, height: 22).overlay(Circle().strokeBorder(Self.ring, lineWidth: 1.5))
                             Text(c.name).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
                             if ui.arrival == c.id { Text("New!").font(SK.font(10, .black)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(SK.pinkStrong)) }
                         }
@@ -150,8 +152,9 @@ struct CampChrome: View {
                     .accessibilityIdentifier("camp-chip-\(c.id)")
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 2).padding(.trailing, 24)          // (room to scroll the last chip clear of the soft fade)
         }
+        .mask(HStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 24) })          // the row fades out at its edge instead of being cut through a word
         .accessibilityIdentifier("camp-chips")
     }
 
@@ -160,7 +163,7 @@ struct CampChrome: View {
     private func card(_ c: CampCreature) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Circle().fill(tint(c.id)).frame(width: 52, height: 52).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2.5))
+                Circle().fill(tint(c.id)).frame(width: 52, height: 52).overlay(Circle().strokeBorder(Self.ring, lineWidth: 2.5))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(c.name).font(SK.font(26, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                     Text("At Camp").font(SK.font(14, .heavy)).foregroundStyle(SK.muted)
@@ -245,20 +248,21 @@ struct CampChrome: View {
 
     private func pickSheet(title: String, line: String?, incoming: Int?, button: String, wide: Bool, go: @escaping (Int) -> Void) -> some View {
         let home = JellyRoster.savedIDs()
+        let pick = wide ? (gap: CGFloat(6), disc: CGFloat(48), title: CGFloat(22), go: CGFloat(48), top: CGFloat(8)) : (gap: 14, disc: 64, title: 26, go: 58, top: 10)          // sideways: the same sheet, snugger, so it never reaches the top buttons on the smallest phone
         return ZStack(alignment: .bottom) {
             dim { ui.sheet = .none }
-            VStack(spacing: 14) {
+            VStack(spacing: pick.gap) {
                 Capsule().fill(SK.muted.opacity(0.3)).frame(width: 44, height: 5)
-                Text(title).font(SK.font(26, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
+                Text(title).font(SK.font(pick.title, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 if let line, let incoming {
-                    HStack(spacing: 8) { Circle().fill(tint(incoming)).frame(width: 30, height: 30); Text(line).font(SK.font(17, .heavy)).foregroundStyle(SK.muted) }
+                    HStack(spacing: 8) { Circle().fill(tint(incoming)).frame(width: 30, height: 30).overlay(Circle().strokeBorder(Self.ring, lineWidth: 1.5)); Text(line).font(SK.font(17, .heavy)).foregroundStyle(SK.muted) }
                 }
                 HStack(spacing: 10) {
                     ForEach(home, id: \.self) { id in
                         let on = picked == id
                         Button { AudioHub.shared.uiTap(); picked = id } label: {
                             VStack(spacing: 6) {
-                                Circle().fill(tint(id)).frame(width: 64, height: 64).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 3))
+                                Circle().fill(tint(id)).frame(width: pick.disc, height: pick.disc).overlay(Circle().strokeBorder(Self.ring, lineWidth: 3))
                                 Text(JellyRoster.nameOf(id)).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -269,14 +273,13 @@ struct CampChrome: View {
                     }
                 }
                 Button { if let p = picked { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); go(p) } } label: {
-                    Text(button).font(SK.font(22, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 58).background(Capsule().fill(brown))
-                        .opacity(picked == nil ? 0.45 : 1)
+                    Text(button).font(SK.font(22, .black)).foregroundStyle(picked == nil ? Color(hex: 0x6B5648) : .white).frame(maxWidth: .infinity, minHeight: pick.go).background(Capsule().fill(picked == nil ? Color(hex: 0xE6DCCB) : brown))          // (waiting for a pick: dark words on a pale pill, about 5 : 1, not white on pale grey)
                 }
-                .buttonStyle(.plain).disabled(picked == nil).accessibilityIdentifier("camp-sheet-go")
+                .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-go")          // (not `.disabled`: that greys the words a second time; the tap does nothing until somebody is picked)
                 Button { AudioHub.shared.uiTap(); ui.sheet = .none } label: { Text("Not now").font(SK.font(18, .heavy)).foregroundStyle(SK.muted).frame(minHeight: 44) }
                     .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-cancel")
             }
-            .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16).frame(maxWidth: 560)
+            .padding(.horizontal, 18).padding(.top, pick.top).padding(.bottom, wide ? 8 : 16).frame(maxWidth: 560)
             .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).ignoresSafeArea(edges: .bottom))
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
