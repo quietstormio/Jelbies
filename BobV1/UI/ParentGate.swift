@@ -45,6 +45,8 @@ struct ParentGateView: View {
             Button("Cancel", role: .cancel) { }
         }
         .accessibilityIdentifier("parent-gate")
+        .onAppear { GameMessageCenter.shared.parentGateUp = true }          // (the game's message bar keeps off the gate: a toast never covers "Ask a grown-up")
+        .onDisappear { GameMessageCenter.shared.parentGateUp = false }
     }
 
     private func gateScroll(minHeight: CGFloat?) -> some View {

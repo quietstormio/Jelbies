@@ -111,6 +111,8 @@ final class GameMessageCenter {
     var menuUp = false { didSet { if oldValue != menuUp { recomputePage() } } }
     /// Texts the page in front already shows in its own reserved place (a lobby's "why" line): a refusal with the same text is not drawn a second time. Keyed by the line's identifier.
     @ObservationIgnored var pageShows: [String: String] = [:]
+    /// The grown-up gate (ParentGate.swift) is up: the bar draws nothing over it (a line says nothing the gate needs, and it would sit on the gate's title).
+    var parentGateUp = false
     /// The Shop's item sheet is up.
     var sheetUp = false { didSet { if oldValue != sheetUp { tick(now: clock()) } } }
     /// What is in front now: nil = the room or a scene (the bar is where it always was), else a page (the bar stands in its bottom band).
@@ -266,7 +268,8 @@ struct GameMessageBar: View {
             // a caption sits under the message, or under a top tip card (a caption is never dropped for a tip); alone it takes the bar's place
             let tipBottom: CGFloat? = book.current != nil && book.cardFrame.minY < geo.size.height / 2 && book.cardFrame != .zero ? book.cardFrame.maxY + 6 : nil
             let top = GameMessageLayout.top(safeTop: safe.top, portrait: geo.size.height > geo.size.width)
-            if let page = center.page {
+            if center.parentGateUp { Color.clear }
+            else if let page = center.page {
                 // a page is in front: its header (back button, title) owns the top band, so the line stands in the page's free bottom band, where its tip card stands
                 let o = GameMessageLayout.pageAnchor(page: page, size: geo.size, safe: safe)
                 ZStack(alignment: .bottomLeading) {
