@@ -1890,9 +1890,11 @@ struct Celebration: View {
         .accessibilityElement(children: .combine)
     }
     private func caption(oneLine: Bool) -> some View {
+        PadScaled(scale: oneLine || HUDLayout.padWindowSize.width > HUDLayout.padWindowSize.height ? 1 : HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {          // iPad UPRIGHT only: the phone-sized line drawn bigger (1 on a phone, in the sideways one-liner and on iPad sideways, where the line already reaches the naming card)
         Text(text).font(SK.font(28, .black)).foregroundStyle(SK.cream)
             .lineLimit(oneLine ? 1 : nil).minimumScaleFactor(oneLine ? 15.0 / 28.0 : 1)          // (sideways: one line, shrinking to a 15 pt floor)
             .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, oneLine ? 0 : 24)
+        }
             .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.6), value: go)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { probe?($0) }
     }
