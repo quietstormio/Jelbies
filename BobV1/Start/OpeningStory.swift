@@ -371,10 +371,16 @@ struct OpeningStoryView: View {
         }
     }
 
+    /// The caption's font size: the phone's caps (34 upright / 32 sideways) times the card scale on iPad (1 on a phone), then the long-caption factor.
+    static func captionSize(size: CGSize, portrait: Bool, long: Bool) -> CGFloat {
+        let k = HUDLayout.padCardScale(size: size)
+        return (portrait ? min(34 * k, size.width * 0.087) : min(32 * k, size.height * 0.085)) * (long ? 0.86 : 1)
+    }
+
     private func captionView(now: Date, local: Double, size: CGSize, portrait: Bool) -> some View {
         let groups = OpeningScript.captions[st.beat]
         let longK: CGFloat = OpeningScript.full(st.beat).count > 55 ? 0.86 : 1          // the long captions get a little smaller
-        let fontSize: CGFloat = (portrait ? min(34, size.width * 0.087) : min(32, size.height * 0.085)) * longK
+        let fontSize = Self.captionSize(size: size, portrait: portrait, long: longK < 1)
         let out = st.beatEnd.timeIntervalSince(now)
         let gap = groups.count > 4 ? 0.6 : 0.95
         let outFade = holdBeat != nil ? 1 : OArt.smooth(out / 0.5)

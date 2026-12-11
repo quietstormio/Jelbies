@@ -256,7 +256,7 @@ struct AdoptionCenter: View {
                 .accessibilityHidden(coverUp)
                 if mode == .more, step == .species, !coverUp, !celebrating { TipAnchor("spring", delay: 0.5) }          // the first-time tip (the Jelly Spring, never the new game's first pick)
                 if coverUp { springCover(geo.size, landscape: landscape, insets: geo.safeAreaInsets).transition(.opacity).zIndex(5) }
-                if celebrating { Celebration(name: name, toCamp: mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count), stageWidth: landscape && !HUDLayout.isPad ? geo.size.width / 2 : nil, captionY: landscape && !HUDLayout.isPad ? Celebration.captionCentreY(size: geo.size) : nil).transition(.opacity) }
+                if celebrating { celebration(geo.size, landscape: landscape) }
             }
             .contentShape(Rectangle())
             .gesture(swipe)
@@ -463,6 +463,26 @@ struct AdoptionCenter: View {
     }
 
     /// iPad sideways: see `PadLand`. The title block starts on the same line on every step; the stage fills the left pane.
+    /// The adoption moment's line and sparkles. A phone on its side: one line in the left (Jelmiko) column just under the pedestal. An iPad on its side (the two-pane layout): the same, in that layout's own
+    /// stage pane (the stage block's place and scale come from `padLand`), at the iPad card scale, so it never reaches the naming card. Everything else: the middle of the window.
+    private func celebration(_ size: CGSize, landscape: Bool) -> some View {
+        let toCamp = mode != .first && SpringStates.goesToCamp(home: home.count, camp: camp.count)
+        if landscape, HUDLayout.isPad, !bigText, Self.padMargin(size) > 0, !(naming && kbUp) {
+            let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+            let spot = Self.padCelebrationSpot(size, landH: Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn), pick: step == .pick, naming: naming)
+            return Celebration(name: name, toCamp: toCamp, stageWidth: 2 * spot.x, captionY: spot.y, captionX: spot.x, captionW: spot.width).transition(.opacity)
+        }
+        let phoneSide = landscape && !HUDLayout.isPad
+        return Celebration(name: name, toCamp: toCamp, stageWidth: phoneSide ? size.width / 2 : nil, captionY: phoneSide ? Celebration.captionCentreY(size: size) : nil).transition(.opacity)
+    }
+
+    /// iPad sideways: where the adoption line stands: the stage pane's centre x, the y just under the pedestal (the phone's 450 / 470 of the stage block) and the width of the pane (never reaching the card column).
+    static func padCelebrationSpot(_ size: CGSize, landH: CGFloat, pick: Bool, naming: Bool) -> (x: CGFloat, y: CGFloat, width: CGFloat) {
+        let L = padLand(size, landH: landH, pick: pick, naming: naming)
+        let cx = L.stageX + 220 * L.us
+        return (cx, L.stageY + 450 * L.us, 2 * min(cx - L.m, L.colX - 8 - cx) - 16)          // (the line is centred on the pedestal, so its width is the room on the nearer side, doubled; the right side ends 8 pt before the card column)
+    }
+
     private func padLandscapeLayout(_ size: CGSize) -> some View {
         let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
         let landH = Self.headerHeight(more: mode == .more, rows: rows, tabs: tabsOn)
@@ -1865,6 +1885,9 @@ struct Celebration: View {
     /// A phone on its side: the width of the left (Jelmiko) column and the y of the caption's centre, just under the pedestal. The sparkles stay over the Jelmiko and the caption is ONE line there (never over his face or the card's words in the right column). nil = the whole screen, caption in the middle.
     var stageWidth: CGFloat? = nil
     var captionY: CGFloat? = nil
+    /// iPad sideways: the column's centre x and the line's width (a phone: nil = the middle of `stageWidth`, `stageWidth - 24`).
+    var captionX: CGFloat? = nil
+    var captionW: CGFloat? = nil
     /// Test hook: the line's frame in the window.
     var probe: ((CGRect) -> Void)? = nil
     @State private var go = false
@@ -1879,7 +1902,7 @@ struct Celebration: View {
             Color.white.opacity(go ? 0 : 0.5).ignoresSafeArea()
             if let w = stageWidth, let y = captionY {
                 burst.frame(width: w).frame(maxWidth: .infinity, alignment: .leading)
-                caption(oneLine: true).frame(width: w - 24).position(x: w / 2, y: y)
+                caption(oneLine: true).frame(width: captionW ?? w - 24).position(x: captionX ?? w / 2, y: y)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 ZStack { burst; caption(oneLine: false) }
@@ -1890,9 +1913,11 @@ struct Celebration: View {
         .accessibilityElement(children: .combine)
     }
     private func caption(oneLine: Bool) -> some View {
+        PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {          // iPad: the phone-sized line drawn at the card scale (1 on a phone)
         Text(text).font(SK.font(28, .black)).foregroundStyle(SK.cream)
             .lineLimit(oneLine ? 1 : nil).minimumScaleFactor(oneLine ? 15.0 / 28.0 : 1)          // (sideways: one line, shrinking to a 15 pt floor)
             .shadow(color: SK.ink.opacity(0.7), radius: 4, y: 2).multilineTextAlignment(.center).padding(.horizontal, oneLine ? 0 : 24)
+        }
             .scaleEffect(go ? 1 : 0.6).animation(.spring(response: 0.5, dampingFraction: 0.6), value: go)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { probe?($0) }
     }

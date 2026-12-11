@@ -123,8 +123,7 @@ struct LogoMoment: View {
 
     var body: some View {
         GeometryReader { geo in
-            let u = min(geo.size.width, geo.size.height) / 440
-            let w = min(geo.size.width * 0.8, 360 * max(u, 0.8), HUDLayout.isPad ? 560 : .infinity)
+            let w = LaunchCurtainArt.logoWidth(geo.size)          // the launch curtain's own width, so the logo keeps its size when this hands over to it
             ZStack {
                 TitleBackdrop(still: true, size: geo.size, landscape: geo.size.width > geo.size.height, palette: theme.palette, extras: false)
                 Image("JelbiesLogo").resizable().scaledToFit().themedLogo().frame(width: w)
