@@ -229,7 +229,7 @@ struct GameScreen: View {
                         }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudTopH = $0 * ps; updateMessageTop() }
-                    .onChange(of: hidesTopRowForTourIntro(landscape: landscapeHUD)) { _, v in GameMessageCenter.shared.tourHold = v }          // (the notice bar waits with the row)
+                    .onChange(of: Tutorial.shared.shownStep?.kind == .intro, initial: true) { _, v in GameMessageCenter.shared.tourHold = v }          // (the notice bar waits while the intro card is up: not behind it, not beside it)
                     .opacity(hidesTopRowForTourIntro(landscape: landscapeHUD) ? 0 : 1)          // (a phone on its side: the tour's intro card stands at the top edge, so the top row is not drawn under it; it fades back with the next step)
                     .allowsHitTesting(!hidesTopRowForTourIntro(landscape: landscapeHUD))
                     .animation(.easeInOut(duration: 0.3), value: hidesTopRowForTourIntro(landscape: landscapeHUD))

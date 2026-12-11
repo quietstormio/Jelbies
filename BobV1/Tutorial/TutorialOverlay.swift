@@ -38,7 +38,7 @@ enum TutorialPlacement {
     }
 
     /// Where the card stands. `natural` is the card's MEASURED height at `width`; it is never taller than the room (the card scrolls inside then).
-    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil) -> Result {
+    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil, introDesign: Bool = false) -> Result {
         let landscape = size.width > size.height * 1.2
         let left = safe.left + (railClear ? Coach.railClear : Coach.inset), right = size.width - safe.right - Coach.inset
         let topLim = safe.top + (tight ? 8 : 58), botLim = size.height - max(safe.bottom, 8) - 12
@@ -49,7 +49,7 @@ enum TutorialPlacement {
 
         if stationary {          // owner 11-29: the card never follows the Jelmiko: one spot, centred just under the HUD row, no pointer
             let lo = landscape ? safe.left + Coach.railClear : left
-            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
+            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale), right - lo) : introDesign ? min(Coach.introWidth(size, scale: cardScale), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
             let h = min(natural, fullRoom)
             let x = min(max((size.width - sw) / 2, lo), max(right - sw, lo))
             return Result(frame: CGRect(x: x, y: topLim + 4, width: sw, height: h), maxHeight: fullRoom, pointer: nil)
@@ -153,7 +153,7 @@ enum SidewaysTour {
     /// The card is PINNED AT THE TOP: under the HUD row (its bottom + 8), its right edge on the safe margin.
     static func place(size: CGSize, safe: UIEdgeInsets, width w: CGFloat, natural: CGFloat, target: CGRect?, bob: CGRect?, obstacles: [CGRect], menu: [CGRect] = [], centreWidth: CGFloat? = nil, centreNatural: CGFloat? = nil, minY: CGFloat = 0, bobIsTarget: Bool = true, preferCentre: Bool = false, intro: Bool) -> Pick {
         let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - gap
-        let yTop = safe.top + gap, yUnderRow = safe.top + 60, yMax = size.height - max(safe.bottom, 0) - gap
+        let yTop = safe.top + gap, yUnderRow = safe.top + 64.5, yMax = size.height - max(safe.bottom, 0) - gap
         let yMin = max(intro && introHidesTopRow(size: size, safe: safe, natural: natural) ? yTop : yUnderRow, minY)
         let room = max(yMax - yMin, 120)
         let h = min(natural, room)
@@ -176,7 +176,13 @@ enum SidewaysTour {
         let cw = centreWidth ?? w, ch = min(centreNatural ?? natural, room)          // (top / bottom centre use the normal card width, up to 300)
         let cx = (size.width - cw) / 2
         let wideCentre: [(Int, CGRect)] = preferCentre ? [(2, CGRect(x: cx, y: max(yMin, minY), width: cw, height: ch))] : []
-        cands = wideCentre + Array(right.prefix(1)) + Array(left.prefix(1)) + [(2, CGRect(x: cx, y: max(yMin, minY), width: cw, height: ch)), (3, CGRect(x: cx, y: yMax - ch, width: cw, height: ch)),
+        var wideTop: [(Int, CGRect)] = []
+        if preferCentre {          // between the top-left pills and the coins pill (about 130 pt from the left safe edge, 202 pt from the right), left of the care menu: up to 300 pt wide at the top margin
+            let lo = safe.left + 128, hi = min(menu.map(\.minX).min() ?? .infinity, size.width - safe.right - 202)
+            let tw = min(300, hi - lo)
+            if tw >= 240 { wideTop = [(2, CGRect(x: lo + (hi - lo - tw) / 2, y: yTop, width: tw, height: min(centreNatural ?? natural, room)))] }
+        }
+        cands = wideCentre + wideTop + Array(right.prefix(1)) + Array(left.prefix(1)) + [(2, CGRect(x: cx, y: max(yMin, minY), width: cw, height: ch)), (3, CGRect(x: cx, y: yMax - ch, width: cw, height: ch)),
                                                                                               (2, CGRect(x: (size.width - w) / 2, y: max(yTop, minY), width: w, height: h)), (3, CGRect(x: (size.width - w) / 2, y: yMax - h, width: w, height: h))] + Array(right.dropFirst()) + Array(left.dropFirst())
         func hitsTarget(_ f: CGRect) -> Bool { targetBox.map { f.intersects($0) } ?? false }
         func hitsObstacle(_ f: CGRect) -> Bool { obstacles.contains { f.intersects($0) } || hitsMenu(f) }
@@ -267,20 +273,21 @@ struct TutorialOverlay: View {
         let fullScale = Coach.padScale
         var cs = fullScale
         if HUDLayout.isPad, step.kind == .intro, let spot, fullScale > 1 {
-            cs = min(fullScale, max(1, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural / fullScale, 1)))
+            cs = min(fullScale, max(1, (spot.hole.minY - 18 - (safe.top + 84)) / max(natural / fullScale, 1)))
         }
-        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs)
+        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs, introDesign: step.kind == .intro)
+        if HUDLayout.isPad { r.frame.origin.y = max(r.frame.minY, safe.top + 84) }          // (12 pt under the iPad's top HUD row)
         if HUDLayout.isPad, step.kind == .intro, let spot, cs <= 1.0001 {          // (iPad only: the phone's top row is full)
-            let lift = r.frame.maxY - (spot.hole.minY - 12)
-            if lift > 0 { r.frame.origin.y = max(8, r.frame.minY - lift) }
+            let lift = r.frame.maxY - (spot.hole.minY - 18)
+            if lift > 0 { r.frame.origin.y = max(safe.top + 84, r.frame.minY - lift) }
         }
         return (r, cs)
     }
 
     /// An iPhone held sideways: where the card stands (SidewaysTour) for this step.
-    private func sidewaysResult(_ step: TutorialStep, size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, bob: CGRect?, width: CGFloat) -> TutorialPlacement.Result {
+    private func sidewaysResult(_ step: TutorialStep, size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, bob: CGRect?, width: CGFloat, scale: CGFloat = 1, minY0: CGFloat = 0) -> TutorialPlacement.Result {
         var obstacles: [CGRect] = [], menu: [CGRect] = []
-        var floorY: CGFloat = 0
+        var floorY: CGFloat = minY0
         if step.kind != .intro {
             let own = step.target
             if let tabs = targets.spots["town-tabs"] { floorY = tabs.rect.maxY + 8 }          // (the Go out screens: the card stands under the tab row)
@@ -290,8 +297,10 @@ struct TutorialOverlay: View {
             if let first = rows.first { menu = [rows.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -12, dy: -12)] }
         }
         let intro = step.kind == .intro
-        let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: natural, target: step.target == nil ? nil : spot?.hole, bob: bob, obstacles: obstacles, menu: menu,
-                                      centreWidth: intro ? nil : SidewaysTour.centreWidth(size: size, safe: safe), centreNatural: intro ? nil : naturalCentre, minY: floorY, bobIsTarget: step.target == "jelmiko", preferCentre: step.id == "care.menu" || step.id == "cuddle.come", intro: intro)
+        let town = step.id == "out.town"          // (the Go out screen covers the room: its controls and Jelmiko are not there)
+        if town { obstacles = []; menu = [] }
+        let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: natural * scale, target: step.target == nil ? nil : spot?.hole, bob: town ? nil : bob, obstacles: obstacles, menu: menu,
+                                      centreWidth: intro ? nil : SidewaysTour.centreWidth(size: size, safe: safe), centreNatural: intro ? nil : naturalCentre * scale, minY: floorY, bobIsTarget: step.target == "jelmiko", preferCentre: step.id == "care.menu" || step.id == "cuddle.come", intro: intro)
         return TutorialPlacement.Result(frame: pick.frame, maxHeight: pick.maxHeight, pointer: nil)
     }
 
@@ -312,7 +321,7 @@ struct TutorialOverlay: View {
                 let cs = avail / max(naturalSmall, 1)
                 return cs >= 0.95 ? (.small, cs) : nil
             }
-            var y = safe.top + 62, hide = false
+            var y = safe.top + 65, hide = false
             var pick = fit(y)
             if pick == nil { hide = true; y = safe.top + 12; pick = fit(y) ?? (.small, 0.95) }
             var (st, cs) = pick!
@@ -322,10 +331,21 @@ struct TutorialOverlay: View {
             let r = TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: y, width: uprightW, height: h), maxHeight: size.height, pointer: nil)
             return (r, cs, st, hide)
         }
+        if HUDLayout.isPad, landscape, step.kind == .intro || step.kind == .spot {          // an iPad on its side: a card with a circle has not the height to stand above it, so it stands in the pane beside the circle / Jelmiko (like the phone), 12+ pt clear, under the top row
+            let full = Coach.padScale
+            let designW: CGFloat = step.kind == .intro ? 380 : Coach.width(size)
+            let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - SidewaysTour.gap
+            let b = (bob ?? .zero).insetBy(dx: -(Coach.ringGap + SidewaysTour.ringReach), dy: 0)
+            let pane = bob == nil ? xMax - xMin : max(xMax - (b.maxX + SidewaysTour.gap), (b.minX - SidewaysTour.gap) - xMin)
+            let cs = min(full, max(1, pane / designW))
+            let r = sidewaysResult(step, size: size, safe: safe, spot: spot, bob: bob, width: designW * cs, scale: cs / full, minY0: safe.top + 84)
+            return (r, cs, mainStyle, false)
+        }
         if let tabs = townTabs {
             return (TutorialPlacement.Result(frame: CGRect(x: tabs.minX, y: tabs.maxY + 8, width: tabs.width, height: natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
         }
         var (r, cs) = introPlacement(step, size: size, safe: safe, spot: spot, wide: false)
+        if phone { r.frame.origin.y = max(r.frame.minY, safe.top + 65) }          // (12 pt under the top HUD row)
         if phone, step.kind == .spot, let spot {          // a card never nearer than 12 pt to the highlight ring (the ring's pulse reaches 5 pt past the hole)
             let clear = spot.hole.maxY + SidewaysTour.ringReach + 12
             if r.frame.minY < clear, r.frame.maxY > spot.hole.minY, spot.hole.midY < r.frame.midY { r.frame.origin.y = clear }
@@ -346,7 +366,7 @@ struct TutorialOverlay: View {
         let sideW = SidewaysTour.width(size: size, safe: safe, bob: bob, intro: isIntro, bobIsTarget: step.target == "jelmiko", wide: step.id == "finale")
         let townTabs = upright && step.id == "out.town" ? targets.spots["town-tabs"]?.rect : nil          // (the town step upright: the card has the tab row's own width, under it)
         let uprightW = size.width - safe.left - safe.right - 32
-        let baseW = sideways ? sideW : townTabs?.width ?? (upright && isIntro ? uprightW : landscape ? min(Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : Coach.cardWidth(size))
+        let baseW = sideways ? sideW : townTabs?.width ?? (upright && isIntro ? uprightW : HUDLayout.isPad && isIntro ? Coach.introWidth(size) : landscape ? min(Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : Coach.cardWidth(size))
         let mainStyle: CoachIntroStyle? = isIntro ? (sideways ? .tall : .regular) : nil
         let (r, cs, chosen, hidesRow) = placeCard(step, size: size, safe: safe, spot: spot, bob: bob, sideW: sideW, uprightW: uprightW, mainStyle: mainStyle, townTabs: townTabs)
         let coversHeart = sideways && isIntro && (targets.spots["care"].map { r.frame.intersects($0.rect.insetBy(dx: -8, dy: -8)) } ?? false)

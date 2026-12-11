@@ -57,6 +57,8 @@ enum Coach {
     static let wideWidth: CGFloat = 640
     /// The tip / tutorial card's width in WINDOW points: `width` on iPhone; on iPad the same design width times `padScale` (the card is laid out at the phone width and drawn bigger, see CoachCard).
     static func cardWidth(_ size: CGSize, scale: CGFloat? = nil) -> CGFloat { HUDLayout.isPad ? min(width(size) * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
+    /// The intro card on an iPad: 380 pt of design width (the care lines sit in two columns on one line each), drawn `padScale` times bigger (570 pt on the 13-inch, 475 on the mini).
+    static func introWidth(_ size: CGSize, scale: CGFloat? = nil) -> CGFloat { HUDLayout.isPad ? min(380 * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
     static let compactWideWidth: CGFloat = 560          // (the iPhone-sideways intro card's design width: narrow enough to stand between the top pills at its smallest scale)
     static func cardWideWidth(_ size: CGSize, scale: CGFloat? = nil, compact: Bool = false) -> CGFloat { HUDLayout.isPad ? min(wideWidth * (scale ?? padScale), size.width - 2 * inset) : (compact ? compactWideWidth : wideWidth) * (scale ?? 1) }
     /// The iPad scale of a floating card (1 on iPhone): HUDLayout.padCardScale of the measured window (UI/PadFit.swift).

@@ -142,7 +142,7 @@ struct CoachCard: View {
             case .flex: label.lineLimit(1).minimumScaleFactor(0.85)
             case .fixed: label.lineLimit(1).fixedSize(horizontal: true, vertical: false)
             case .wrap:
-                if longest { label.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                if longest { label.lineLimit(3).fixedSize(horizontal: false, vertical: true) }
                 else { label.lineLimit(1).fixedSize(horizontal: true, vertical: false) }
             }
         }

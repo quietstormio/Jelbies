@@ -135,7 +135,8 @@ final class TutorialTopRowUITests: XCTestCase {
         for hid in ["settings-button", "sound-button", "drops-pill", "roster-button", "care-menu", "go-out", "bag-button"] where el(hid).exists {          // every HUD control the card does not point at: 12 pt clear
             let c = el(hid).frame
             if c.isEmpty || !screenContains(c) || (ringEl.exists && ringEl.frame.insetBy(dx: -6, dy: -6).intersects(c)) { continue }
-            if id == "out_town" || id == "finale" && el("settings-button").frame.maxY < 0 { continue }
+            if id == "out_town" { continue }
+            if id == "intro", ["settings-button", "sound-button", "drops-pill", "roster-button", "care-menu"].contains(hid), gap(f, c) < 0 { line += " (\(hid) is under the card: the row is not drawn)"; continue }          // (the intro card takes the hidden top row's place)
             line += " \(hid) \(Int(gap(f, c)))"
             XCTAssertGreaterThanOrEqual(gap(f, c), 12, "\(id): the card is within 12 pt of \(hid)")
         }
