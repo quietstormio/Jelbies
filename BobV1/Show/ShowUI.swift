@@ -915,7 +915,7 @@ struct DressUpFigure: View {
             }
             .padding(.horizontal, inset)
             VStack {
-                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, inset).padding(.top, scale > 1 ? Space.rowTight * scale : 8)
+                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, scale > 1 ? inset : 10).padding(.top, scale > 1 ? Space.rowTight * scale : 8)
                 Spacer()
             }
         }
