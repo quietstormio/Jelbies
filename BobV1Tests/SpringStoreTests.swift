@@ -60,7 +60,6 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertEqual(store.bundlePrice?.contains("9.99"), true)
         // every product's cash price matches its coin tier: 2,000 = $0.99, 3,000 = $1.99, 4,000 = $2.99
         let cash = [2000: "0.99", 3000: "1.99", 4000: "2.99"]
-        let saved = TestAllSpecies.enabled; TestAllSpecies.enabled = false; defer { TestAllSpecies.enabled = saved }
         for s in SpringProducts.slugs.keys { XCTAssertEqual(store.price(for: s)?.contains(cash[AdoptionPrice.special(for: s)] ?? "?"), true, "species \(s)") }
     }
 
@@ -186,35 +185,5 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertTrue(SpringStates.moneyEnabled(SpringStates.money(owned: false, price: "$1.99", pending: false, home: 3, camp: 0)), "Camp has room")
         XCTAssertEqual(SpringStates.bundle(price: "$9.99", ownedCount: 8, total: 8, pending: false, home: 1, camp: 0), .hidden, "all owned: no bundle row")
         XCTAssertEqual(SpringStates.bundleNote(total: 8, alreadyOwned: 2), "Includes the 2 you already own")
-    }
-}
-
-/// The layout preview (REMOVE BEFORE APP STORE) exists only with the test unlock on and no loaded products.
-@MainActor
-final class SpringPreviewTests: XCTestCase {
-    func testPreviewOnlyWithUnlockAndNoProducts() async {
-        let saved = TestAllSpecies.enabled; defer { TestAllSpecies.enabled = saved }
-        let name = "springpreview-\(UUID().uuidString)"; defer { UserDefaults().removePersistentDomain(forName: name) }
-        let store = SpringStore(defaults: UserDefaults(suiteName: name)!)
-        TestAllSpecies.enabled = false
-        XCTAssertFalse(store.previewOn); XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertNil(store.bundlePrice); XCTAssertFalse(store.moneyAvailable)
-        let o = await store.buy(species: JellyRoster.teddyID)
-        XCTAssertEqual(o, .unavailable); XCTAssertNil(store.previewRequest); XCTAssertFalse(store.owns(JellyRoster.teddyID))
-        TestAllSpecies.enabled = true
-        XCTAssertTrue(store.previewOn); XCTAssertEqual(store.price(for: JellyRoster.teddyID), "$0.99"); XCTAssertEqual(store.price(for: JellyRoster.opalID), "$2.99")
-        XCTAssertEqual(store.bundlePrice, "$9.99"); XCTAssertNil(store.price(for: JellyRoster.berryID)); XCTAssertNil(store.price(for: 0))
-        let t = Task { await store.buy(species: JellyRoster.teddyID) }
-        for _ in 0..<50 where store.previewRequest == nil { try? await Task.sleep(nanoseconds: 20_000_000) }
-        XCTAssertEqual(store.previewRequest, .init(name: "Teddy", price: "$0.99"))
-        store.answerPreview(paid: false)
-        let cancelled = await t.value
-        XCTAssertEqual(cancelled, .cancelled); XCTAssertFalse(store.owns(JellyRoster.teddyID))
-        let t2 = Task { await store.buy(species: JellyRoster.teddyID) }
-        for _ in 0..<50 where store.previewRequest == nil { try? await Task.sleep(nanoseconds: 20_000_000) }
-        store.answerPreview(paid: true)
-        let paid = await t2.value
-        XCTAssertEqual(paid, .success); XCTAssertTrue(store.owns(JellyRoster.teddyID))
-        XCTAssertNil(UserDefaults(suiteName: name)!.stringArray(forKey: SpringStore.cacheKey), "never written to the entitlement cache")
-        XCTAssertTrue(store.owned.isEmpty, "never StoreKit state")
     }
 }

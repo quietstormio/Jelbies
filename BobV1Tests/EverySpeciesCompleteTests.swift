@@ -10,10 +10,6 @@ import XCTest
 
 @MainActor
 final class EverySpeciesCompleteTests: XCTestCase {
-    private var saved = false
-    override func setUp() { saved = TestAllSpecies.enabled }
-    override func tearDown() { TestAllSpecies.enabled = saved }
-
     func testEverySpeciesHasEverything() {
         for id in 0..<JellyRoster.knownCount {
             let tag = "species \(id)"
@@ -39,7 +35,6 @@ final class EverySpeciesCompleteTests: XCTestCase {
     }
 
     func testRoseGoldAndTitaniumAreOnSaleAtLaunchInShinies() {
-        TestAllSpecies.enabled = false
         let shinies = SpeciesInfo.special.filter { SpeciesInfo.springTab(of: $0) == .shinies }
         XCTAssertEqual(shinies, [10, 5, 27, 28], "Goldie, Pearl, Rose Gold, Titanium on sale (Silver and Penny are held back)")
         XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == .shinies }.map(\.id), [10, 11, 26, 5, 27, 28])

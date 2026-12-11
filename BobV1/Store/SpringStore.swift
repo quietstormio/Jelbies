@@ -200,7 +200,7 @@ final class SpringStore {
     // (parent gate, busy state), a stand-in card takes the place of Apple's payment sheet, and "Pretend it's paid" owns the item for this run only (memory; never the cache or StoreKit).
     struct PreviewRequest: Equatable { let name: String; let price: String }
     /// True only while the test unlock is on and the App Store gave us nothing. With products loaded, or the unlock off, none of the preview exists.
-    var previewOn: Bool { TestAllSpecies.enabled && products.isEmpty }
+    var previewOn: Bool { false }          // (removed with the layout preview in the next commit)
     private(set) var previewOwned: Set<Int> = []
     /// The stand-in card on screen (nil = none).
     var previewRequest: PreviewRequest?
