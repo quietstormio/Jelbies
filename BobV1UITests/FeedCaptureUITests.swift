@@ -57,14 +57,14 @@ final class FeedCaptureUITests: XCTestCase {
         for tab in tabs {
             for (orient, name) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
                 let app = XCUIApplication()
-                app.launchArguments += ["-Mute", "1", "-SetRoster", "pip", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "300", "-BlobNoWander", "1", "-StoreSeed", "1", "-StoreTab", tab]
+                app.launchArguments += ["-Mute", "1", "-SetRoster", "pip", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "300", "-BlobNoWander", "1", "-StoreSeed", "1", "-StoreTab", tab, "-Jelbies.tutorial.state.v1", "done", "-Jelbies.tip.town.v1", "YES"]
                 app.launch()
                 XCUIDevice.shared.orientation = orient
                 sleep(5)
                 guard app.buttons["go-out"].waitForExistence(timeout: 20) else { continue }
                 app.buttons["go-out"].tap()
                 guard app.buttons["town-shop"].waitForExistence(timeout: 10) else { save("shop_\(tab)_\(name)_notown"); continue }
-                app.buttons["town-shop"].tap()
+                app.buttons["town-shop"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()          // (XCUITest reports every Town control as not hittable although a real tap works)
                 sleep(3)
                 save("shop_\(tab)_\(name)")
                 app.terminate()
