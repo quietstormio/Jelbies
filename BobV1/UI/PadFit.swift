@@ -1,0 +1,106 @@
+//
+//  PadFit.swift
+//  iPad sizing for a FLOATING CARD / PANEL / PILL GROUP (a confirm card, the Sound panel, a tip card). One helper, built on the older iPad pieces. Everything here is a no-op on iPhone
+//  (`HUDLayout.isPad` gates it), so the phone's pictures do not change.
+//
+//  WHICH TOOL
+//    .padCard(...)            a floating card that is laid out at its PHONE design size (its own fixed width, its own fonts) and should be DRAWN bigger on iPad. Use it for a card that
+//                             sits over the screen and is not a page: it grows by `HUDLayout.padCardScale(size:)` (about 1.25 on the 744 pt iPad mini, 1.5 on the 1032 pt 13-inch, 1 on a phone).
+//                             It owns the outer frame: the modified view's layout bounds ARE the scaled size, so neighbours and the caller's alignment / padding see the real size (a bare
+//                             `.scaleEffect` keeps the old bounds and the card ends up over its neighbours). Text stays crisp (vector, drawn at the scale), hit targets match what is drawn.
+//    HUDLayout.padScale       the room HUD's own scale (rails, heart, pills; 1.1 to 1.3): numbers for things that are laid out in points on the HUD. Use it to know where the rails are
+//                             (for example, to keep a panel clear of the left rail or the heart).
+//    .padSheetSizing()        a real SHEET / full page on iPad (`.presentationSizing(.page)`); it is not for cards that float over the room.
+//    padCardScale             the number itself, when a view has to scale its own insides (see CoachCard: the placement code works in window points, the card scales itself).
+//
+//  HOW TO CALL (card content must have its own fixed phone width: `.frame(width: 270)`; give `.padCard` the WINDOW size from a GeometryReader and, optionally, the free rectangle
+//  the card may use; `scrolls` lets the content scroll inside the card when even scale 1 does not fit, with the shared soft edge fade)
+//
+//    1. Main menu "Start over?" (Start/MainMenuView.swift): `card.padCard(window: geo.size, centered: true)`; centred in the window on iPad, the phone's layout untouched.
+//    2. Room Sound / Siri panels (GameScreen.swift): `panel.padCard(window: hud, free: <area right of the rail / above it>, maxShare: .init(0.5, 1), scrolls: true)`; the scale
+//       drops one or two steps (1.25 -> 1.12 -> 1) before the panel scrolls; `HUDLayout.padScale` places it clear of the left rail and the heart.
+//    3. Tip / tutorial card (Tutorial/CoachCard.swift): `PadScaled(scale: s) { card }`: the placement code keeps working in window points (it hands the card its WIDTH in window
+//       points; the card lays itself out at width / s and draws at s).
+//
+//  The scale is chosen from the measured window (split view and Slide Over are fine: below 744 pt it falls toward 1), not from the device.
+//
+
+import SwiftUI
+
+extension HUDLayout {
+    /// Scale for a floating card / panel on iPad, from the window's SHORT side: 1.25 at 744 pt (iPad mini), 1.5 at 1032 pt (13-inch), 1 on an iPhone and toward 1 in a small split-view window.
+    static func padCardScale(short: CGFloat) -> CGFloat {
+        guard isPad, short > 0 else { return 1 }
+        return min(1.5, max(1, 1.25 + (short - 744) / (1032 - 744) * 0.25))
+    }
+    static func padCardScale(size: CGSize) -> CGFloat { padCardScale(short: min(size.width, size.height)) }
+    /// The window the card scales for when the caller has no GeometryReader (the game's measured HUD, else the screen).
+    static var padWindowSize: CGSize { padSize }
+}
+
+/// One-child layout: the child is laid out in "phone points" (the proposal divided by `scale`), the layout reports the child's size times `scale`, and the child is placed at the
+/// top-leading corner. The child must carry the matching `.scaleEffect(scale, anchor: .topLeading)` (use `PadScaled`).
+struct PadCardLayout: Layout {
+    var scale: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let c = subviews.first else { return .zero }
+        let s = c.sizeThatFits(ProposedViewSize(width: proposal.width.map { $0 / scale }, height: proposal.height.map { $0 / scale }))
+        return CGSize(width: s.width * scale, height: s.height * scale)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
+    }
+}
+
+/// `content` laid out at its design size and drawn `scale` times bigger, with layout bounds equal to the drawn size. `scale` 1 is the content untouched.
+struct PadScaled<Content: View>: View {
+    let scale: CGFloat
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if scale == 1 { content() } else { PadCardLayout(scale: scale) { content().scaleEffect(scale, anchor: .topLeading) } }
+    }
+}
+
+private struct PadCardModifier: ViewModifier {
+    let window: CGSize
+    let free: CGSize?
+    let maxShare: CGSize
+    let scrolls: Bool
+    let centered: Bool
+
+    func body(content: Content) -> some View {
+        if !HUDLayout.isPad {
+            content
+        } else {
+            let base = HUDLayout.padCardScale(size: window)
+            let area = free ?? window
+            let r = { (i: CGFloat) -> CGFloat in base + (1 - base) * i / 5 }          // five equal steps from the full scale down to 1: the card shrinks just enough to fit before it ever scrolls
+            let fitted = ViewThatFits {
+                PadScaled(scale: base) { content }
+                PadScaled(scale: r(1)) { content }
+                PadScaled(scale: r(2)) { content }
+                PadScaled(scale: r(3)) { content }
+                PadScaled(scale: r(4)) { content }
+                PadScaled(scale: 1) { content }
+                if scrolls {
+                    ScrollView { content }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.hidden)
+                        .scrollEdgeFadeVertical()
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            .frame(maxWidth: area.width * maxShare.width, maxHeight: area.height * maxShare.height, alignment: centered ? .center : .topLeading)
+            if centered { fitted.frame(width: area.width, height: area.height, alignment: .center) } else { fitted }
+        }
+    }
+}
+
+extension View {
+    /// A floating card / panel at iPad size (see the notes at the top of PadFit.swift). `window`: the window size (scale source); `free`: the rectangle the card may fill (default the window);
+    /// `maxShare`: the largest share of `free` it may cover (width, height) before the scale steps down; `scrolls`: scroll inside when scale 1 still does not fit;
+    /// `centered`: on iPad the card sits in the middle of `free` (the phone's own placement is untouched). iPhone: returns the view unchanged.
+    func padCard(window: CGSize, free: CGSize? = nil, maxShare: CGSize = CGSize(width: 1, height: 1), scrolls: Bool = false, centered: Bool = false) -> some View {
+        modifier(PadCardModifier(window: window, free: free, maxShare: maxShare, scrolls: scrolls, centered: centered))
+    }
+}

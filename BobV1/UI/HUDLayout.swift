@@ -70,7 +70,7 @@ enum HUDLayout {
     static func padScale(size: CGSize) -> CGFloat { padScale(short: min(size.width, size.height)) }
 
     /// The size the iPad rails are laid out for: the measured HUD, else the screen.
-    private static var padSize: CGSize { measuredSize.width > 0 && measuredSize.height > 0 ? measuredSize : UIScreen.main.bounds.size }
+    static var padSize: CGSize { measuredSize.width > 0 && measuredSize.height > 0 ? measuredSize : UIScreen.main.bounds.size }
 
     /// Screen rectangles (fractions of width/height, top-left origin) of the bottom-corner rails in portrait: the left glass capsule (16 pt in, 60 wide: book, bag, Go out, mic) and the right
     /// heart alone (72), measured from a 393 pt wide phone (wider phones have slimmer fractions, so this is a touch conservative), up to
