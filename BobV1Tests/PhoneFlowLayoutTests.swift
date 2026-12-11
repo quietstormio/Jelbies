@@ -40,17 +40,23 @@ final class PhoneFlowLayoutTests: XCTestCase {
         XCTAssertEqual(big.height, priceSize(width: 400, note: nil, price: 1500).height, accuracy: 0.5, "four digits too")
     }
 
-    func testCelebrationLineStaysInTheStageHalfWhenSideways() {
-        let size = CGSize(width: 667, height: 375)
-        for name in ["", "Bob", "Matcha"] {
-            var frame = CGRect.zero
-            _ = host(Celebration(name: name, toCamp: false, stageWidth: size.width / 2, probe: { frame = $0 }), size: size)
-            XCTAssertGreaterThan(frame.width, 20, "the line is laid out (\(name))")
-            XCTAssertLessThanOrEqual(frame.maxX, size.width / 2 + 0.5, "the line ends inside the left half (\(name)): \(frame)")
-            XCTAssertGreaterThanOrEqual(frame.minX, -0.5, "and starts on screen (\(name)): \(frame)")
+    func testCelebrationCaptionIsOneLineUnderTheStageWhenSideways() {
+        for size in [CGSize(width: 667, height: 375), CGSize(width: 932, height: 430)] {
+            for text in [("Bob", false), ("Lavender", true), ("Sugar Cloud 2", true)] {
+                var frame = CGRect.zero
+                let y = Celebration.captionCentreY(size: size)
+                _ = host(Celebration(name: text.0, toCamp: text.1, stageWidth: size.width / 2, captionY: y, probe: { frame = $0 }), size: size)
+                XCTAssertGreaterThan(frame.width, 20, "laid out (\(text.0))")
+                XCTAssertLessThanOrEqual(frame.maxX, size.width / 2 + 0.5, "inside the left half (\(text.0), \(size)): \(frame)")
+                XCTAssertGreaterThanOrEqual(frame.minX, 0, "on screen (\(text.0)): \(frame)")
+                XCTAssertLessThanOrEqual(frame.height, 34, "one line (\(text.0), \(size)): \(frame)")
+                XCTAssertLessThanOrEqual(frame.maxY, size.height, "above the bottom edge (\(text.0), \(size)): \(frame)")
+                XCTAssertEqual(frame.midX, size.width / 4, accuracy: 4, "centred on the Jelmiko's column (\(text.0))")
+                XCTAssertEqual(frame.midY, y, accuracy: 4, "at the caption line")
+            }
         }
         var upright = CGRect.zero
-        _ = host(Celebration(name: "Bob", toCamp: false, stageWidth: nil, probe: { upright = $0 }), size: CGSize(width: 375, height: 667))
+        _ = host(Celebration(name: "Bob", toCamp: false, probe: { upright = $0 }), size: CGSize(width: 375, height: 667))
         XCTAssertEqual(upright.midX, 375 / 2, accuracy: 1, "upright the line stays centred on the screen as before")
     }
 }
