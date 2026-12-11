@@ -951,8 +951,8 @@ struct DressUpScreen: View {
     static func sideColumns(width: CGFloat) -> Int { max(2, min(3, Int(((width - 16 + Space.row) / (130 + Space.row)).rounded(.down)))) }
     static func isSplit(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?, vSize: UserInterfaceSizeClass?) -> Bool { vSize == .compact || hSize == .regular || width > height * 1.2 }
 
-    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe. With a small one the stage moves (0.34 to 0.60) to the share at which ALL the
-    /// wardrobe content (the saved-looks row, every section and every card row, measured with the same card size the grid uses) shows whole under it without scrolling; if even 0.34 cannot hold it, it stays 0.43.
+    /// iPad upright: the stage's share of the page height. 0.43 with a real wardrobe. With a small one the stage moves (0.30 to 0.60) to the share at which ALL the
+    /// wardrobe content (the saved-looks row, every section and every card row, measured with the same card size the grid uses) shows whole under it without scrolling; if even 0.30 cannot hold it, it stays 0.43.
     private func padStageShare(size: CGSize) -> CGFloat {
         let cols = Self.padColumns(width: size.width - 32)
         let cardW = (size.width - 32 - 16 - Space.row * CGFloat(cols - 1)) / CGFloat(cols)
@@ -961,12 +961,12 @@ struct DressUpScreen: View {
         var content: CGFloat = 6 + 44 + Space.groupTight + 30 + (care.store.looks.isEmpty ? 0 : 130)          // top pad, "Saved looks" row, its gap, bottom pad, the look tiles
         for sec in layout.rows {
             let rows = CGFloat((sec.looks.count + cols - 1) / cols)
-            content += 24 + Space.rowTight + rows * cardH + (rows - 1) * Space.row + 8 + Space.groupTight          // heading, gap, card rows, grid padding, gap to the next section
+            content += 24 + Space.rowTight + rows * cardH + (rows - 1) * Space.row + 8 + (sec.id == layout.rows.last?.id ? 0 : Space.groupTight)          // heading, gap, card rows, grid padding, gap to the next section
         }
         if layout.more != nil { content += Space.tapMin + Space.groupTight }
-        let chrome: CGFloat = 228          // title bar, hint lines, chips and the gaps between them (measured on the iPad mini and 13-inch)
+        let chrome: CGFloat = 213          // title bar, hint lines, chips and the gaps between them (measured on the iPad mini and 13-inch)
         let fit = (size.height - chrome - content - 8) / size.height          // the share at which every card shows whole
-        return fit >= 0.34 ? min(0.60, fit) : 0.43          // it can grow to 0.60 or shrink to 0.34 so a small wardrobe shows whole; one that cannot fit at all keeps the normal 0.43
+        return fit >= 0.30 ? min(0.60, fit) : 0.43          // it can grow to 0.60 or shrink to 0.34 so a small wardrobe shows whole; one that cannot fit at all keeps the normal 0.43
     }
     private func rule(big: Bool = false) -> some View {
         VStack(spacing: 2) {
