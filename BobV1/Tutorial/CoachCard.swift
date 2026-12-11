@@ -129,44 +129,32 @@ struct CoachCard: View {
         .foregroundStyle(Coach.ink).accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
     }
 
-    private enum CellMode { case flex, fixed, wrap }
-    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle, _ mode: CellMode, longest: Bool) -> some View {
-        let label = Text(r.text).font(SK.font(st.label, .bold)).foregroundStyle(Coach.ink)
-        return HStack(spacing: 10) {
+    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle) -> some View {
+        HStack(spacing: 10) {
             if r.symbol == "coin" { JellyCoinIcon(size: st.disc).accessibilityHidden(true) }
             else {
                 Image(systemName: r.symbol).font(.system(size: st.disc * 0.5, weight: .bold)).foregroundStyle(.white)
                     .frame(width: st.disc, height: st.disc).background(Circle().fill(Color(hex: r.color))).accessibilityHidden(true)
             }
-            switch mode {
-            case .flex: label.lineLimit(1).minimumScaleFactor(0.85)
-            case .fixed: label.lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            case .wrap:
-                if longest { label.lineLimit(3).fixedSize(horizontal: false, vertical: true) }
-                else { label.lineLimit(1).fixedSize(horizontal: true, vertical: false) }
-            }
+            Text(r.text).font(SK.font(st.label, .bold)).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)          // (never cut: a line that does not fit its half wraps whole)
         }
-        .frame(maxWidth: mode == .flex ? .infinity : nil, minHeight: mode == .wrap ? max(st.disc, st.label * 2.5) : st.disc, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: st.disc, alignment: .leading)
     }
 
-    /// The care lines: ONE column (the tall form), or two columns sized to their content: the left one as narrow as its longest label, every label on one line when that fits, else only the longest wraps.
-    @ViewBuilder private func introGrid(_ st: CoachIntroStyle) -> some View {
+    /// The care lines: ONE column (the tall form), or two EQUAL columns across the card (the second starts on the card's centre line).
+    private func introGrid(_ st: CoachIntroStyle) -> some View {
         let per = Int((Double(rows.count) / Double(st.cols)).rounded(.up))
-        let longest = rows.indices.max { rows[$0].text.count < rows[$1].text.count } ?? 0
-        if st.cols == 1 { introGridBody(st, per, longest, .flex) }
-        else { ViewThatFits(in: .horizontal) { introGridBody(st, per, longest, .fixed); introGridBody(st, per, longest, .wrap) } }
-    }
-    private func introGridBody(_ st: CoachIntroStyle, _ per: Int, _ longest: Int, _ mode: CellMode) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: st.rowGap) {
+        return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: st.rowGap) {
             ForEach(0..<per, id: \.self) { rIdx in
                 GridRow {
                     ForEach(0..<st.cols, id: \.self) { c in
                         let i = c * per + rIdx
-                        if i < rows.count { introCell(rows[i], st, mode, longest: i == longest) } else { Color.clear.frame(height: 1) }
+                        if i < rows.count { introCell(rows[i], st) } else { Color.clear.frame(height: 1) }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func introContent(_ st: CoachIntroStyle) -> some View {

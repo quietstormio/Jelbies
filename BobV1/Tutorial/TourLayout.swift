@@ -1,0 +1,150 @@
+//
+//  TourLayout.swift
+//  Where every tour card stands. PURE: the result depends on the device, the orientation, the step and the FIXED controls (the HUD row, the rail, the care menu, the tab row, the step's own target when that
+//  target is a fixed control). The Jelmiko is never an input (owner 11-29: "keep it stationary at the top there under the coins and top stuff"): his rect and his circle are accepted in `TourInputs` only so a test can
+//  prove they are ignored. Keeping him and his ring away from the card is the Jelmiko's job, not the card's.
+//
+
+import UIKit
+
+struct TourInputs {
+    var step: TutorialStep
+    var size: CGSize
+    var safe: UIEdgeInsets
+    var isPad: Bool
+    var padScale: CGFloat
+    /// The step's resolved target (for a Jelmiko target: his circle, IGNORED).
+    var spot: CoachSpot?
+    /// Every registered fixed control by id.
+    var spots: [String: CoachSpot]
+    /// The Jelmiko's rect. IGNORED (kept so the test can vary it).
+    var jelmiko: CGRect?
+    /// Measured card heights (window points, at the layout width of each variant): the card as the step draws it, the small upright intro, the sideways top-centre width.
+    var natural: CGFloat
+    var naturalSmall: CGFloat
+    var naturalCentre: CGFloat
+}
+
+struct TourPlan: Equatable {
+    var frame: CGRect
+    var maxHeight: CGFloat
+    var scale: CGFloat
+    var style: CoachIntroStyle?
+    var hidesRow: Bool
+    var coversHeart: Bool
+    var pointer: Bool { false }
+}
+
+enum TourLayout {
+    /// A phone's top HUD row ends about 52 pt under the safe top; the card stands 12 pt under it.
+    static let phoneRowClear: CGFloat = 65
+    /// An iPad's top HUD row ends about 71 pt under the safe top.
+    static let padRowClear: CGFloat = 84
+
+    /// A fixed stand-in for "the room's middle" (where the Jelmiko starts): a circle in the middle of the screen. Only used to choose a side pane; the real Jelmiko is never read.
+    static func home(size: CGSize) -> CGRect {
+        let d = min(size.width, size.height) * 0.34
+        return CGRect(x: size.width / 2 - d / 2, y: size.height * 0.5 - d / 2, width: d, height: d)
+    }
+
+    static func isLandscape(_ size: CGSize) -> Bool { size.width > size.height * 1.2 }
+
+    /// The width the card is laid out at (the measuring copy uses it too).
+    static func baseWidth(step: TutorialStep, size: CGSize, safe: UIEdgeInsets, isPad: Bool, padScale: CGFloat, townTabs: CGRect?) -> CGFloat {
+        let landscape = isLandscape(size), phone = !isPad, intro = step.kind == .intro
+        if phone && landscape { return sideWidth(step: step, size: size, safe: safe) }
+        if let townTabs, phone, !landscape, step.id == "out.town" { return townTabs.width }
+        if phone && !landscape && intro { return size.width - safe.left - safe.right - 32 }
+        if isPad && intro { return Coach.introWidth(size, scale: padScale, isPad: true) }
+        if landscape { return min(Coach.cardWidth(size, scale: isPad ? padScale : 1, isPad: isPad), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) }
+        return Coach.cardWidth(size, scale: isPad ? padScale : 1, isPad: isPad)
+    }
+
+    /// A phone on its side: the card's width (the intro pane is never wider than 40 % of the screen).
+    static func sideWidth(step: TutorialStep, size: CGSize, safe: UIEdgeInsets) -> CGFloat {
+        let w = SidewaysTour.width(size: size, safe: safe, bob: home(size: size), intro: step.kind == .intro, bobIsTarget: false, wide: step.id == "finale")
+        return step.kind == .intro ? min(w, max(size.width * 0.4, 180)) : w
+    }
+
+    static func plan(_ i: TourInputs) -> TourPlan {
+        let step = i.step, size = i.size, safe = i.safe
+        let landscape = isLandscape(size), phone = !i.isPad, intro = step.kind == .intro
+        let mainStyle: CoachIntroStyle? = intro ? (phone && landscape ? .tall : .regular) : nil
+        let fixedSpot: CoachSpot? = step.target == "jelmiko" ? nil : i.spot          // (his circle never places the card)
+        let full: CGFloat = i.isPad ? i.padScale : 1
+        let home = home(size: size)
+        let fixedSpots = i.spots.filter { $0.key != "jelmiko" }
+        let tabs = fixedSpots["town-tabs"]?.rect
+
+        func heartCovered(_ f: CGRect) -> Bool { phone && landscape && intro && (fixedSpots["care"].map { f.intersects($0.rect.insetBy(dx: -8, dy: -8)) } ?? false) }
+        func result(_ r: TutorialPlacement.Result, _ cs: CGFloat, _ style: CoachIntroStyle?, _ hides: Bool) -> TourPlan {
+            TourPlan(frame: r.frame, maxHeight: r.maxHeight, scale: cs, style: style, hidesRow: hides, coversHeart: heartCovered(r.frame))
+        }
+
+        // sideways pane placement (phone sideways, iPad sideways): one fixed spot per step
+        func sideways(width: CGFloat, scale: CGFloat, floor: CGFloat) -> TutorialPlacement.Result {
+            var obstacles: [CGRect] = [], menu: [CGRect] = []
+            var floorY = floor
+            if !intro {
+                let own = step.target
+                if let tabs { floorY = max(floorY, tabs.maxY + 8) }
+                let others = fixedSpots.filter { $0.key != own && $0.key != "bag" && $0.key != "goout" && $0.key != "town-tabs" }
+                obstacles = others.values.map { $0.rect.insetBy(dx: -12, dy: -12) }
+                let rows = others.filter { $0.key.hasPrefix("row-") || $0.key == "feed" || $0.key == "come" || $0.key == "food" }.values.map(\.rect)
+                if let first = rows.first { menu = [rows.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -12, dy: -12)] }
+            }
+            let town = step.id == "out.town"          // (the Go out screen covers the room)
+            if town { obstacles = []; menu = [] }
+            let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: i.natural * scale, target: step.target == nil ? nil : fixedSpot?.hole, bob: town ? nil : home,
+                                          obstacles: obstacles, menu: menu, centreWidth: intro ? nil : SidewaysTour.centreWidth(size: size, safe: safe), centreNatural: intro ? nil : i.naturalCentre * scale,
+                                          minY: floorY, bobIsTarget: false, preferCentre: step.id == "care.menu" || step.id == "cuddle.come", intro: intro)
+            return TutorialPlacement.Result(frame: pick.frame, maxHeight: pick.maxHeight, pointer: nil)
+        }
+
+        if phone && landscape {
+            let hides = intro && SidewaysTour.introHidesTopRow(size: size, safe: safe, natural: i.natural)
+            return result(sideways(width: sideWidth(step: step, size: size, safe: safe), scale: 1, floor: 0), 1, mainStyle, hides)
+        }
+
+        if phone && intro {          // upright phone: the top row is ALWAYS drawn; one style per device: the largest whose bottom edge is no lower than half the screen
+            let y = safe.top + phoneRowClear, room = size.height * 0.5 - y
+            let uprightW = size.width - safe.left - safe.right - 32
+            var st = CoachIntroStyle.regular
+            var h = i.natural
+            if h > room { st = .small; h = i.naturalSmall }
+            let r = TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: y, width: uprightW, height: h), maxHeight: size.height, pointer: nil)
+            return result(r, 1, st, false)
+        }
+
+        if i.isPad && landscape && (intro || step.kind == .spot) {          // an iPad on its side: the card stands in the pane beside the middle of the room, under the top row; the intro pane is never wider than 40 % of the screen
+            let designW: CGFloat = intro ? 380 : Coach.width(size)
+            let cap = intro ? size.width * 0.4 : .infinity
+            let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - SidewaysTour.gap
+            let b = home.insetBy(dx: -(Coach.ringGap + SidewaysTour.ringReach), dy: 0)
+            let pane = min(max(xMax - (b.maxX + SidewaysTour.gap), (b.minX - SidewaysTour.gap) - xMin), cap)
+            let cs = min(full, max(1, pane / designW))
+            return result(sideways(width: designW * cs, scale: cs / full, floor: safe.top + padRowClear), cs, mainStyle, false)
+        }
+
+        if phone, !landscape, step.id == "out.town", let tabs {          // the town step upright: under the tab row, the row's own width
+            return result(TutorialPlacement.Result(frame: CGRect(x: tabs.minX, y: tabs.maxY + 8, width: tabs.width, height: i.natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
+        }
+
+        // upright phone (a step card), iPad upright: stationary under the top row
+        var cs = full
+        if i.isPad && intro {          // the iPad intro: one scale per device; its bottom edge no lower than 45 % of the height
+            let y0 = safe.top + padRowClear, unit = max(i.natural / full, 1)
+            cs = min(full, max(1, (size.height * 0.45 - y0) / unit))
+        }
+        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: i.natural / full * cs, wide: false, avoid: nil, stationary: true, cardScale: cs, introDesign: intro, isPad: i.isPad)
+        if i.isPad { r.frame.origin.y = max(r.frame.minY, safe.top + padRowClear) }
+        if phone {
+            r.frame.origin.y = max(r.frame.minY, safe.top + phoneRowClear)
+            if step.kind == .spot, let spot = fixedSpot {          // never nearer than 12 pt to the highlight ring of a fixed control (the pulse reaches 5 pt past the hole)
+                let clear = spot.hole.maxY + SidewaysTour.ringReach + 12
+                if r.frame.minY < clear, r.frame.maxY > spot.hole.minY, spot.hole.midY < r.frame.midY { r.frame.origin.y = clear }
+            }
+        }
+        return result(r, cs, mainStyle, false)
+    }
+}

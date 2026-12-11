@@ -1,0 +1,99 @@
+//
+//  TourLayoutTests.swift
+//  The tour card never reacts to the Jelmiko (owner 11-29): for every step on every device class and way up, the card's frame, scale, intro style and the hidden top row / heart are IDENTICAL whatever the
+//  Jelmiko's rect is (a grid over the whole screen, under the card, and none). Plus the fixed limits: upright phone intro no lower than half the screen, the row always drawn; sideways intro pane no wider than
+//  40 % of the width; iPad upright intro no lower than 45 % of the height.
+//
+
+import XCTest
+import UIKit
+@testable import BobV1
+
+@MainActor
+final class TourLayoutTests: XCTestCase {
+    struct Dev { var name: String; var size: CGSize; var safe: UIEdgeInsets; var isPad: Bool }
+    static let devices: [Dev] = [
+        Dev(name: "SE upright", size: CGSize(width: 375, height: 667), safe: UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0), isPad: false),
+        Dev(name: "SE sideways", size: CGSize(width: 667, height: 375), safe: .zero, isPad: false),
+        Dev(name: "Pro Max upright", size: CGSize(width: 440, height: 956), safe: UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0), isPad: false),
+        Dev(name: "Pro Max sideways", size: CGSize(width: 956, height: 440), safe: UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62), isPad: false),
+        Dev(name: "iPad mini upright", size: CGSize(width: 744, height: 1133), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
+        Dev(name: "iPad 13-inch sideways", size: CGSize(width: 1376, height: 1032), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
+    ]
+    static func padScale(_ d: Dev) -> CGFloat { d.isPad ? min(1.5, max(1, 1.25 + (min(d.size.width, d.size.height) - 744) / (1032 - 744) * 0.25)) : 1 }
+
+    /// The fixed controls a step can point at, placed as the game places them.
+    static func spots(_ d: Dev) -> [String: CoachSpot] {
+        let w = d.size.width, h = d.size.height, s = d.safe
+        func spot(_ r: CGRect) -> CoachSpot { CoachSpot(rect: r, shape: .capsule) }
+        return [
+            "care": spot(CGRect(x: w - s.right - 86, y: h - max(s.bottom, 8) - 90, width: 70, height: 70)),
+            "come": spot(CGRect(x: w - s.right - 190, y: h - max(s.bottom, 8) - 170, width: 177, height: 56)),
+            "row-dress": spot(CGRect(x: w - s.right - 190, y: h - max(s.bottom, 8) - 420, width: 177, height: 56)),
+            "release": spot(CGRect(x: s.left + 10, y: s.top + 2, width: 140, height: 56)),
+            "goout": spot(CGRect(x: s.left + 10, y: h * 0.6, width: 72, height: 66)),
+            "bag": spot(CGRect(x: s.left + 10, y: h * 0.5, width: 72, height: 66)),
+            "town-tabs": spot(CGRect(x: 16, y: s.top + 60, width: w - 32, height: 50)),
+        ]
+    }
+
+    /// Measured card heights (window points) as the game reports them on that class of device, per step kind.
+    static func naturals(_ d: Dev, _ step: TutorialStep) -> (CGFloat, CGFloat, CGFloat) {
+        let scale = padScale(d)
+        switch step.kind {
+        case .intro: return d.isPad ? (300 * scale, 250 * scale, 300) : (d.size.width > d.size.height ? 324 : (d.size.height > 800 ? 282 : 360), 238.5, 324)
+        case .card: let h: CGFloat = (step.text == nil ? 120 : 190) * scale; return (h, 150, 150)
+        default: let h: CGFloat = (step.text == nil ? 129 : 160) * (d.isPad ? scale : 1); return (h, 150, 129)
+        }
+    }
+
+    static func inputs(_ d: Dev, _ step: TutorialStep, jelmiko: CGRect?) -> TourInputs {
+        let spots = Self.spots(d)
+        var spot: CoachSpot? = nil
+        if let t = step.target { spot = t == "jelmiko" ? jelmiko.map { CoachSpot(rect: $0, shape: .capsule) } : spots[t] }
+        let n = naturals(d, step)
+        return TourInputs(step: step, size: d.size, safe: d.safe, isPad: d.isPad, padScale: padScale(d), spot: spot, spots: spots, jelmiko: jelmiko, natural: n.0, naturalSmall: n.1, naturalCentre: n.2)
+    }
+
+    /// ~20 Jelmiko rects: a 5 x 4 grid over the screen (his circle is 34 % of the short side), the card's own middle, and none.
+    static func jelmikoRects(_ d: Dev, under: CGRect) -> [CGRect?] {
+        let dia = min(d.size.width, d.size.height) * 0.34
+        var out: [CGRect?] = [nil, CGRect(x: under.midX - dia / 2, y: under.midY - dia / 2, width: dia, height: dia)]
+        for gx in 0..<5 { for gy in 0..<4 {
+            out.append(CGRect(x: d.size.width * (CGFloat(gx) + 0.5) / 5 - dia / 2, y: d.size.height * (CGFloat(gy) + 0.5) / 4 - dia / 2, width: dia, height: dia))
+        } }
+        return out
+    }
+
+    func testTheCardNeverReactsToTheJelmiko() {
+        var checked = 0
+        for d in Self.devices {
+            for step in Tutorial.homeSteps where step.kind != .arrival {
+                let base = TourLayout.plan(Self.inputs(d, step, jelmiko: nil))
+                for j in Self.jelmikoRects(d, under: base.frame) {
+                    let p = TourLayout.plan(Self.inputs(d, step, jelmiko: j))
+                    XCTAssertEqual(p, base, "\(d.name) / \(step.id): the card moved with the Jelmiko at \(String(describing: j))")
+                    checked += 1
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 1000)
+    }
+
+    func testFixedLimits() {
+        let intro = Tutorial.homeSteps.first { $0.kind == .intro }!
+        for d in Self.devices {
+            let p = TourLayout.plan(Self.inputs(d, intro, jelmiko: nil))
+            let landscape = d.size.width > d.size.height * 1.2
+            if !d.isPad && !landscape {
+                XCTAssertFalse(p.hidesRow, "\(d.name): the top row must always be drawn upright")
+                XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.5 + 0.5, "\(d.name): the intro card reaches below half the screen (\(p.frame.maxY))")
+                XCTAssertEqual(p.scale, 1, "\(d.name): the upright intro is not scaled")
+            }
+            if !d.isPad && landscape { XCTAssertLessThanOrEqual(p.frame.width, d.size.width * 0.4 + 0.5, "\(d.name): the intro pane is wider than 40 % of the screen") }
+            if d.isPad && !landscape { XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.45 + 0.5, "\(d.name): the intro card reaches below 45 % of the height") }
+            if d.isPad && landscape { XCTAssertLessThanOrEqual(p.frame.width, d.size.width * 0.4 + 0.5, "\(d.name): the intro pane is wider than 40 % of the screen") }
+            if d.isPad { XCTAssertGreaterThanOrEqual(p.frame.minY, d.safe.top + 84 - 0.5, "\(d.name): the card is on the iPad's top row") }
+        }
+    }
+}
