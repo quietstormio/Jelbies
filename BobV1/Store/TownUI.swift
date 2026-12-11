@@ -230,15 +230,16 @@ struct TownView: View {
             // iPad: the column is centred in the real window width and sits below the status bar (the window's own top inset, in case the host ignores it)
             GeometryReader { geo in
                 let top = max(geo.safeAreaInsets.top, Self.windowTopInset)
-                content.frame(maxWidth: 900)
-                    .padding(.horizontal, 16).padding(.top, 8 + top)
+                let pad = HUDLayout.padCardScale(size: geo.size)          // the tile grid and its caps grow with the window so the page fills (1.25 on the mini, 1.5 on the 13-inch)
+                content(pad: pad).frame(maxWidth: 900 * pad)
+                    .padding(.horizontal, Space.gutter * pad).padding(.top, 8 * pad + top)          // (margins grow with the screen: gutter x card scale)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                     .background(SK.cream.ignoresSafeArea())
             }
             .ignoresSafeArea()
             .accessibilityElement(children: .contain).accessibilityIdentifier("town-screen")
         } else {
-            content.padding(.horizontal, 16).padding(.top, 8)
+            content(pad: 1).padding(.horizontal, 16).padding(.top, 8)
                 .background(SK.cream.ignoresSafeArea())
                 .accessibilityElement(children: .contain).accessibilityIdentifier("town-screen")
         }
@@ -258,7 +259,7 @@ struct TownView: View {
         #endif
     }
 
-    private var content: some View {
+    private func content(pad: CGFloat) -> some View {
         let compact = vsc == .compact
         return VStack(spacing: compact ? 6 : 10) {
             HStack(spacing: 10) {
@@ -278,10 +279,10 @@ struct TownView: View {
             chips
             ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 12 * pad) {
                     AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
-                        .frame(maxWidth: PadLayout.isPad ? 760 : 520)
-                    LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
+                        .frame(maxWidth: PadLayout.isPad ? 760 * pad : 520)
+                    LazyVGrid(columns: gridColumns(compact: compact, pad: pad), spacing: 12 * pad) {
                         ForEach(shown) { p in tile(p, compact: compact) }
                     }
                     Color.clear.frame(height: 1).id("town-bottom")
@@ -295,8 +296,8 @@ struct TownView: View {
     }
 
     /// iPhone: 4 columns on its side, else 2 (as before). iPad: as many ~190 pt tiles as fit the capped column.
-    private func gridColumns(compact: Bool) -> [GridItem] {
-        if PadLayout.isPad { return [GridItem(.adaptive(minimum: 170, maximum: 230), spacing: 12)] }
+    private func gridColumns(compact: Bool, pad: CGFloat = 1) -> [GridItem] {
+        if PadLayout.isPad { return [GridItem(.adaptive(minimum: 170 * pad, maximum: 230 * pad), spacing: 12 * pad)] }
         return Array(repeating: GridItem(.flexible(), spacing: 12), count: compact ? 4 : 2)
     }
 
