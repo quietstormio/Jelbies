@@ -27,6 +27,13 @@ final class TutorialTopRowUITests: XCTestCase {
     }
     private func topRowShown() -> Bool { el("settings-button").exists && el("sound-button").exists && el("drops-pill").exists && el("roster-button").exists }
 
+    func testIntroCardClearsCircleAndRow() {
+        launch(step: "intro")
+        XCTAssertTrue(el("tutorial-button").waitForExistence(timeout: 60), "no intro card")
+        sleep(1)
+        check(0, "intro")
+    }
+
     func testIntroHidesTopRowSidewaysOnly() {
         launch(step: "intro")
         XCTAssertTrue(el("tutorial-button").waitForExistence(timeout: 60), "no intro card")
@@ -76,5 +83,104 @@ final class TutorialTopRowUITests: XCTestCase {
             XCTAssertTrue(topRowShown(), "the top row is missing on \(id)")
             shot("step_\(id)")
         }
+    }
+
+    // MARK: every step, real taps, card vs circle
+
+    private var cardText: String { let h = app.staticTexts["coach-title"]; return h.exists ? h.label : "" }
+    private func waitText(_ text: String, timeout: TimeInterval = 30) {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end { if cardText == text { return }; usleep(300_000) }
+        XCTFail("the card never said '\(text)' (it says '\(cardText)')")
+    }
+    private func gap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let dx = max(0, max(a.minX - b.maxX, b.minX - a.maxX)), dy = max(0, max(a.minY - b.maxY, b.minY - a.maxY))
+        return a.intersects(b) ? -1 : (dx * dx + dy * dy).squareRoot()
+    }
+    private func tapEl(_ id: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 15), "missing \(id)")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: e.frame.midX, dy: e.frame.midY)).tap()
+    }
+    /// One step: the picture, and the card against the circle of its own step (grown by 12) and the screen edges.
+    private func check(_ n: Int, _ id: String) {
+        shot(String(format: "%02d_%@", n, id))
+        let card = el("tutorial-card")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no card on \(id)")
+        let f = card.frame, screen = app.frame
+        var line = "\(id): card \(f)"
+        if id == "intro" {          // every device class and orientation: the intro card clears the circle by 12 pt, both buttons are one height (>= 44), and upright it stands under the top HUD row
+            let ring = el("tutorial-ring")
+            if ring.exists { XCTAssertGreaterThanOrEqual(gap(f, ring.frame), 12, "intro: the card is within 12 pt of the circle") }
+            let b = el("tutorial-button").frame, k = el("tutorial-skip").frame
+            XCTAssertGreaterThanOrEqual(b.height, 43.5); XCTAssertGreaterThanOrEqual(k.height, 43.5)
+            XCTAssertEqual(b.height, k.height, accuracy: 1, "Show me how and Skip are not the same height")
+            if !sideways, el("settings-button").exists { XCTAssertGreaterThanOrEqual(f.minY, el("settings-button").frame.maxY + 7.5, "intro: the card is on the top HUD row") }
+            line += " buttons \(b.height) / \(k.height)"
+        }
+        if sideways {
+            XCTAssertTrue(screen.insetBy(dx: 11.5, dy: 11.5).contains(f), "\(id): the card is not whole inside the screen with 12 pt margins \(f)")
+            let ring = el("tutorial-ring")
+            if ring.exists {
+                let g = gap(f, ring.frame)
+                line += " ring \(ring.frame) gap \(Int(g))"
+                XCTAssertGreaterThanOrEqual(g, 12, "\(id): the card is within 12 pt of the circle")
+            }
+        }
+        if let p = ProcessInfo.processInfo.environment["TOUR_SHOT"] {
+            let url = URL(fileURLWithPath: p + "_gaps.txt")
+            let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            try? (old + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    func testWalkEveryStepWithRealTaps() throws {
+        try XCTSkipUnless(expect)
+        launch(step: "intro")
+        XCTAssertTrue(el("tutorial-button").waitForExistence(timeout: 60), "no intro card")
+        let title = app.staticTexts["coach-title"].label
+        let name = String(title.dropFirst("This is your Jelmiko, ".count).dropLast())
+        check(1, "intro")
+        XCTAssertTrue(el("tutorial-button").isHittable, "Show me how is not hittable")
+        XCTAssertTrue(el("tutorial-skip").isHittable, "Skip is not hittable")
+        // the hit frame of the button is where it is drawn: a tap on its middle advances
+        tapEl("tutorial-button")
+        waitText("Double tap \(name) to pick them.")
+        check(2, "cuddle_tap")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: el("jelbie-0").frame.midX, dy: el("jelbie-0").frame.midY)).doubleTap()
+        waitText("Tap Come here for a cuddle.")
+        check(3, "cuddle_come")
+        tapEl(el("hud-come").exists ? "hud-come" : "hud-call-all")
+        waitText("Rub \(name)'s head.")
+        check(4, "cuddle_rub")
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.45)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.45))
+        for _ in 0..<4 { a.press(forDuration: 0.5, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.2); if cardText == "Tap Let \(name) go." { break } }
+        waitText("Tap Let \(name) go.")
+        check(5, "cuddle_release")
+        tapEl("focus-release")
+        let closeLine = "Care, dress-up and more are in here.", openLine = "Tap the heart."
+        let end = Date().addingTimeInterval(40)
+        while Date() < end, cardText != closeLine, cardText != openLine { usleep(300_000) }
+        var n = 6
+        if cardText == openLine { check(n, "care_heart"); n += 1; tapEl("care-menu") }
+        waitText(closeLine)
+        check(n, "care_menu"); n += 1
+        tapEl("care-menu")
+        waitText("Tap Go out.")
+        check(n, "out_go"); n += 1
+        tapEl("go-out")
+        waitText("Games earn you JellyCoins.")
+        check(n, "out_town"); n += 1
+        tapEl("tutorial-button")
+        waitText("This is your Bag.")
+        check(n, "bag_show"); n += 1
+        tapEl("tutorial-button")
+        waitText("Your journey starts now!")
+        check(n, "finale"); n += 1
+        tapEl("tutorial-button")
+        let gone = Date().addingTimeInterval(15)
+        while el("tutorial-card").exists && Date() < gone { usleep(300_000) }
+        XCTAssertFalse(el("tutorial-card").exists, "the card is gone at the end")
+        XCTAssertTrue(topRowShown(), "the top row is back at the end")
     }
 }

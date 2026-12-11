@@ -38,7 +38,7 @@ enum TutorialPlacement {
     }
 
     /// Where the card stands. `natural` is the card's MEASURED height at `width`; it is never taller than the room (the card scrolls inside then).
-    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil, compactWide: Bool = false) -> Result {
+    static func place(size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, place: TutorialStep.Place, natural: CGFloat, wide: Bool, avoid: CGPoint?, pinned: Bool = false, beside: Bool = false, tight: Bool = false, railClear: Bool = false, stationary: Bool = false, cardScale: CGFloat? = nil) -> Result {
         let landscape = size.width > size.height * 1.2
         let left = safe.left + (railClear ? Coach.railClear : Coach.inset), right = size.width - safe.right - Coach.inset
         let topLim = safe.top + (tight ? 8 : 58), botLim = size.height - max(safe.bottom, 8) - 12
@@ -49,7 +49,7 @@ enum TutorialPlacement {
 
         if stationary {          // owner 11-29: the card never follows the Jelmiko: one spot, centred just under the HUD row, no pointer
             let lo = landscape ? safe.left + Coach.railClear : left
-            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale, compact: compactWide), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
+            let sw = wide ? min(Coach.cardWideWidth(size, scale: cardScale), right - lo) : min(Coach.cardWidth(size, scale: cardScale), right - lo)
             let h = min(natural, fullRoom)
             let x = min(max((size.width - sw) / 2, lo), max(right - sw, lo))
             return Result(frame: CGRect(x: x, y: topLim + 4, width: sw, height: h), maxHeight: fullRoom, pointer: nil)
@@ -116,6 +116,74 @@ enum TutorialPlacement {
     }
 }
 
+// MARK: placement on a phone held sideways (pure, tested)
+
+/// ONE rule for every tour card on an iPhone held sideways (width, not height): try the spots in this order and take the first where the card, at its natural size, is whole inside the safe area
+/// (12 pt margins), clears the step's own circle by 12 pt (plus the pulse) and does not cover Jelmiko: (1) the pane right of Jelmiko, (2) the pane left of him (right of the rail), (3) top centre, (4) bottom centre.
+/// None that also clears Jelmiko: the first that clears the circle (and the open menu). None at all: the least overlap.
+enum SidewaysTour {
+    static let gap: CGFloat = 12
+    static let ringReach: CGFloat = 5          // the ring's pulse (3) + half its line
+    struct Pick: Equatable { var frame: CGRect; var maxHeight: CGFloat; var index: Int; var clearsTarget: Bool; var clearsBob: Bool }
+
+    static func isRoomy(_ size: CGSize) -> Bool { size.height >= 420 }
+
+    /// The card's width: about 240 pt on the smallest phones, up to 300 on bigger ones, never wider than the roomier side pane (not under 180).
+    static func width(size: CGSize, safe: UIEdgeInsets, bob: CGRect?, intro: Bool) -> CGFloat {
+        let cap: CGFloat = isRoomy(size) ? (intro ? 300 : 280) : 240
+        let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - gap
+        var pane = xMax - xMin
+        if let bob {
+            let b = bob.insetBy(dx: -(Coach.ringGap + ringReach), dy: -(Coach.ringGap + ringReach))
+            pane = max(xMax - (b.maxX + gap), (b.minX - gap) - xMin)
+        }
+        return max(min(cap, pane), 180)
+    }
+
+    private static func area(_ a: CGRect, _ b: CGRect) -> CGFloat { let i = a.intersection(b); return i.isNull ? 0 : i.width * i.height }
+
+    /// Whether the intro card must take the full safe height (the top HUD row then is not drawn): only when it cannot fit between the row and the bottom margin.
+    static func introHidesTopRow(size: CGSize, safe: UIEdgeInsets, natural: CGFloat) -> Bool {
+        natural > size.height - max(safe.bottom, 0) - gap - (safe.top + 60)
+    }
+
+    /// `target`: the step's circle (its hole); `bob`: Jelmiko's circle (his control rect); `obstacles`: other controls the card must not cover (the heart, the open menu). `intro`: the card may take the top row's place when it does not fit under it.
+    /// The card is PINNED AT THE TOP: under the HUD row (its bottom + 8), its right edge on the safe margin.
+    static func place(size: CGSize, safe: UIEdgeInsets, width w: CGFloat, natural: CGFloat, target: CGRect?, bob: CGRect?, obstacles: [CGRect], intro: Bool) -> Pick {
+        let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - gap
+        let yTop = safe.top + gap, yUnderRow = safe.top + 60, yMax = size.height - max(safe.bottom, 0) - gap
+        let yMin = intro && introHidesTopRow(size: size, safe: safe, natural: natural) ? yTop : yUnderRow
+        let room = max(yMax - yMin, 120)
+        let h = min(natural, room)
+        let reach = Coach.ringGap + ringReach
+        let bobBox = bob.map { $0.insetBy(dx: -reach, dy: -reach) }
+        let targetBox = target.map { $0.insetBy(dx: -(ringReach + gap), dy: -(ringReach + gap)) }
+        var cands: [(Int, CGRect)] = []
+        func ys(_ lo: CGFloat, _ hi: CGFloat) -> [CGFloat] { [lo, lo + (hi - lo - h) / 2, hi - h] }
+        let right: [(Int, CGRect)], left: [(Int, CGRect)]
+        if let bobBox {
+            let x0 = bobBox.maxX + gap, x1 = bobBox.minX - gap
+            right = x0 + w <= xMax ? ys(yMin, yMax).map { (0, CGRect(x: xMax - w, y: $0, width: w, height: h)) } : []
+            left = xMin + w <= x1 ? ys(yMin, yMax).map { (1, CGRect(x: xMin + (x1 - xMin - w) / 2, y: $0, width: w, height: h)) } : []
+        } else {
+            right = ys(yMin, yMax).map { (0, CGRect(x: xMax - w, y: $0, width: w, height: h)) }; left = []
+        }
+        let cx = (size.width - w) / 2
+        cands = Array(right.prefix(1)) + Array(left.prefix(1)) + [(2, CGRect(x: cx, y: yTop, width: w, height: h)), (3, CGRect(x: cx, y: yMax - h, width: w, height: h))] + Array(right.dropFirst()) + Array(left.dropFirst())
+        func hitsTarget(_ f: CGRect) -> Bool { targetBox.map { f.intersects($0) } ?? false }
+        func hitsObstacle(_ f: CGRect) -> Bool { obstacles.contains { f.intersects($0) } }
+        func hitsBob(_ f: CGRect) -> Bool { bobBox.map { f.intersects($0) } ?? false }
+        func pick(_ c: (Int, CGRect)) -> Pick { Pick(frame: c.1, maxHeight: room, index: c.0, clearsTarget: !hitsTarget(c.1), clearsBob: !hitsBob(c.1)) }
+        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) && !hitsBob($0.1) }) { return pick(c) }
+        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) }) { return pick(c) }
+        if let c = cands.first(where: { !hitsTarget($0.1) }) { return pick(c) }
+        let best = cands.min { a, b in
+            (targetBox.map { area(a.1, $0) } ?? 0) + (bobBox.map { area(a.1, $0) } ?? 0) < (targetBox.map { area(b.1, $0) } ?? 0) + (bobBox.map { area(b.1, $0) } ?? 0)
+        }!
+        return pick(best)
+    }
+}
+
 // MARK: the window
 
 final class TutorialWindow: UIWindow {
@@ -156,6 +224,7 @@ struct TutorialOverlay: View {
     private let tutorial = Tutorial.shared
     private let targets = TutorialTargets.shared
     @State private var natural: CGFloat = 170
+    @State private var naturalSmall: CGFloat = 170          // (the upright phone intro card at the SMALL step)
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotionEnv
     private var motion: Bool { !(reduceMotionEnv || A11ySettings.shared.reduceMotion) }
@@ -173,12 +242,12 @@ struct TutorialOverlay: View {
 
     private func nameOf() -> String { tutorial.name }
 
-    private func card(_ step: TutorialStep, width: CGFloat, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, columns: Int, measuring: Bool = false, scale: CGFloat? = nil, compact: Bool = false) -> CoachCard {
+    private func card(_ step: TutorialStep, width: CGFloat, maxHeight: CGFloat?, pointer: (up: Bool, x: CGFloat)?, columns: Int, measuring: Bool = false, scale: CGFloat? = nil, intro: CoachIntroStyle? = nil) -> CoachCard {
         let n = nameOf()
         return CoachCard(title: step.head(n), text: step.line(n), rows: step.kind == .intro ? Tutorial.introRows : [], columns: columns,
                          button: step.button, buttonID: "tutorial-button", onButton: { AudioHub.shared.uiTap(); tutorial.buttonTapped() },
                          dots: tutorial.isHint ? nil : (step.chapter, tutorial.chapterCount), onSkip: step.id == "finale" ? nil : { tutorial.skip() },
-                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring, padScaled: true, scaleOverride: scale, compact: compact)
+                         pointer: pointer, width: width, maxHeight: maxHeight, identifier: "tutorial-card", measuring: measuring, padScaled: true, scaleOverride: scale, intro: intro)
     }
 
     /// iPad: the intro card never touches the spotlight circle. `natural` is measured at the full scale; the card steps down (never below 1) until its bottom is 12 pt above the circle's top,
@@ -189,55 +258,102 @@ struct TutorialOverlay: View {
         if HUDLayout.isPad, step.kind == .intro, let spot, fullScale > 1 {
             cs = min(fullScale, max(1, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural / fullScale, 1)))
         }
-        if !HUDLayout.isPad, step.kind == .intro, let spot, size.width <= size.height * 1.2 {          // iPhone upright (the smallest one): the card shrinks, to 0.75 at most, until it clears the circle; a phone that already clears keeps scale 1
-            cs = min(1, max(0.75, (spot.hole.minY - 12 - (safe.top + 62)) / max(natural, 1)))
-        }
-        let landscapePhone = !HUDLayout.isPad && step.kind == .intro && size.width > size.height * 1.2
-        if landscapePhone, let spot {          // iPhone sideways: the compact card steps down (text stays >= 13 pt: 15 x 0.87) and rides up (top no higher than the safe top + 8) until it clears the circle
-            cs = min(1, max(0.87, (spot.hole.minY - 12 - (safe.top + 8)) / max(natural, 1)))
-        }
-        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs, compactWide: landscapePhone)
+        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: natural / fullScale * cs, wide: wide, avoid: nil, stationary: true, cardScale: cs)
         if HUDLayout.isPad, step.kind == .intro, let spot, cs <= 1.0001 {          // (iPad only: the phone's top row is full)
             let lift = r.frame.maxY - (spot.hole.minY - 12)
             if lift > 0 { r.frame.origin.y = max(8, r.frame.minY - lift) }
         }
-        if landscapePhone, let spot {
-            r.frame.origin.y = max(safe.top + 8, min(r.frame.minY, spot.hole.minY - 12 - r.frame.height))
-        }
         return (r, cs)
+    }
+
+    /// An iPhone held sideways: where the card stands (SidewaysTour) for this step.
+    private func sidewaysResult(_ step: TutorialStep, size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, bob: CGRect?, width: CGFloat) -> TutorialPlacement.Result {
+        var obstacles: [CGRect] = []
+        if step.kind != .intro {
+            let own = step.target
+            let others = targets.spots.filter { $0.key != own && $0.key != "bag" && $0.key != "goout" }
+            obstacles = others.values.map { $0.rect.insetBy(dx: -8, dy: -8) }
+            let menu = others.filter { $0.key.hasPrefix("row-") || $0.key == "feed" || $0.key == "come" || $0.key == "food" }.values.map(\.rect)
+            if let first = menu.first { obstacles.append(menu.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -12, dy: -12)) }
+        }
+        let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: natural, target: step.target == nil ? nil : spot?.hole, bob: bob, obstacles: obstacles, intro: step.kind == .intro)
+        return TutorialPlacement.Result(frame: pick.frame, maxHeight: pick.maxHeight, pointer: nil)
+    }
+
+    /// Where the card stands and in which intro style: sideways phone (beside the circle), upright phone (under the HUD row, the small step when the regular one would not clear the circle), iPad (as before).
+    private func placeCard(_ step: TutorialStep, size: CGSize, safe: UIEdgeInsets, spot: CoachSpot?, bob: CGRect?, sideW: CGFloat, uprightW: CGFloat, mainStyle: CoachIntroStyle?) -> (TutorialPlacement.Result, CGFloat, CoachIntroStyle?) {
+        let phone = !HUDLayout.isPad
+        let landscape = size.width > size.height * 1.2
+        if phone && landscape { return (sidewaysResult(step, size: size, safe: safe, spot: spot, bob: bob, width: sideW), 1, mainStyle) }
+        if phone && step.kind == .intro {
+            let y = safe.top + 62
+            let avail = spot.map { $0.hole.minY - 12.5 - y } ?? .infinity
+            let small = natural > avail
+            // still too tall at the small step: the card shrinks (to 0.8 at most, text stays >= 11 pt) but its two buttons stay 44 pt on the screen (drawn 44 / scale)
+            let cs: CGFloat = small && naturalSmall > avail ? min(1, max(0.8, (avail - 44) / max(naturalSmall - 44, 1))) : 1
+            var st = CoachIntroStyle.small
+            st.buttonH = 44 / cs
+            let h = small ? (naturalSmall - 44) * cs + 44 : natural
+            let r = TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: y, width: uprightW, height: h), maxHeight: size.height, pointer: nil)
+            return (r, cs, small ? st : mainStyle)
+        }
+        let (r, cs) = introPlacement(step, size: size, safe: safe, spot: spot, wide: false)
+        return (r, cs, mainStyle)
     }
 
     @ViewBuilder private func content(_ step: TutorialStep, _ size: CGSize) -> some View {
         let safe = TipWindowHost.safeInsets
         let landscape = size.width > size.height * 1.2
         let spot = targets.spot(for: step, size: size)
-        let wide = step.kind == .intro && landscape
-        let cols = step.kind != .intro ? 1 : (dynamicTypeSize.isAccessibilitySize ? 1 : (wide ? 3 : 2))
-        let baseW = landscape ? min(wide ? Coach.cardWideWidth(size, compact: !HUDLayout.isPad && step.kind == .intro) : Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : wide ? min(Coach.cardWideWidth(size), size.width - safe.left - safe.right - 2 * Coach.inset) : Coach.cardWidth(size)
-        let compactIntro = !HUDLayout.isPad && step.kind == .intro && landscape
-        let (r, cs) = introPlacement(step, size: size, safe: safe, spot: spot, wide: wide)
+        let phone = !HUDLayout.isPad
+        let sideways = phone && landscape          // an iPhone held sideways: the card stands beside the circle (SidewaysTour)
+        let upright = phone && !landscape
+        let isIntro = step.kind == .intro
+        let cols = 1
+        let bob = targets.jelmikoSpot(size: size)?.rect
+        let sideW = SidewaysTour.width(size: size, safe: safe, bob: bob, intro: isIntro)
+        let uprightW = size.width - safe.left - safe.right - 32
+        let baseW = sideways ? sideW : upright && isIntro ? uprightW : landscape ? min(Coach.cardWidth(size), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) : Coach.cardWidth(size)
+        let mainStyle: CoachIntroStyle? = isIntro ? (sideways ? .tall : .regular) : nil
+        let hidesRow = sideways && isIntro && SidewaysTour.introHidesTopRow(size: size, safe: safe, natural: natural)
+        let (r, cs, chosen) = placeCard(step, size: size, safe: safe, spot: spot, bob: bob, sideW: sideW, uprightW: uprightW, mainStyle: mainStyle)
+        let coversHeart = sideways && isIntro && (targets.spots["care"].map { r.frame.intersects($0.rect.insetBy(dx: -8, dy: -8)) } ?? false)
         ZStack(alignment: .topLeading) {
             if step.kind == .arrival {
                 Color.clear.overlay(alignment: .bottom) { CoachSkipChip { tutorial.skip() }.padding(.bottom, max(safe.bottom, 10) + 14) }
             } else {
                 if (step.kind == .spot || step.kind == .intro), let spot { CoachSpotlight(spot: spot, pulse: motion) }
-                card(step, width: r.frame.width, maxHeight: r.maxHeight, pointer: r.pointer, columns: cols, scale: cs, compact: compactIntro)
+                if DevArgs.enabled, (step.kind == .spot || step.kind == .intro), let spot {          // (UI tests only: the circle's frame as an element)
+                    Color.clear.frame(width: spot.hole.width, height: spot.hole.height).allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore).accessibilityLabel("ring").accessibilityIdentifier("tutorial-ring")
+                        .padding(.leading, spot.hole.minX).padding(.top, spot.hole.minY).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).allowsHitTesting(false)
+                }
+                card(step, width: r.frame.width, maxHeight: r.maxHeight, pointer: r.pointer, columns: cols, scale: cs, intro: chosen)
                     .id(tutorial.serial)
                     .transition(.opacity)
                     .padding(.leading, r.frame.minX).padding(.top, r.frame.minY)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 // the card at its natural height, unseen: its height is what the placement above uses
-                card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true, compact: compactIntro)
+                card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true, intro: mainStyle)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in if abs(h - natural) > 0.5 { natural = h } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if upright && isIntro {
+                    card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true, intro: .small)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in if abs(h - naturalSmall) > 0.5 { naturalSmall = h } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .animation(.easeInOut(duration: 0.25), value: tutorial.serial)
-        .onAppear { tutorial.cardFrame = step.kind == .arrival ? .zero : r.frame }
+        .onAppear { tutorial.cardFrame = step.kind == .arrival ? .zero : r.frame; tutorial.setIntroHides(row: hidesRow, heart: coversHeart) }
         .onChange(of: r.frame) { _, f in tutorial.cardFrame = step.kind == .arrival ? .zero : f }
+        .onChange(of: hidesRow) { _, v in tutorial.setIntroHides(row: v, heart: coversHeart) }
+        .onChange(of: coversHeart) { _, v in tutorial.setIntroHides(row: hidesRow, heart: v) }
         .onChange(of: tutorial.serial) { _, _ in
             if UIAccessibility.isVoiceOverRunning, let t = step.head(nameOf()) { A11yAnnounce.say(t, priority: .normal, now: Date()) }
         }

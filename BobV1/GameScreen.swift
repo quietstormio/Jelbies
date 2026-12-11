@@ -91,7 +91,10 @@ struct GameScreen: View {
     private var racing: Bool { model.care.tripActive || model.care.play.active }          // (Play mode hides the HUD like a trip: Done is its way out)
     /// iPhone on its side, the first-day tour's intro card is up: the top HUD row (settings / sound, coins, profile) is not drawn.
     private func hidesTopRowForTourIntro(landscape: Bool) -> Bool {
-        landscape && !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro
+        landscape && !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro && Tutorial.shared.introHidesTopRow
+    }
+    private func hidesHeartForTourIntro(landscape: Bool) -> Bool {
+        landscape && !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro && Tutorial.shared.introCoversHeart
     }
 
     /// Tells the message bar (and the tip cards) where the HUD's top rows end: the settings / coin row, plus the "Sleep until morning" pill when it is up. Never above the default band.
@@ -269,6 +272,9 @@ struct GameScreen: View {
                             // RIGHT: the one main control (group / individual), alone
                             if !focus.isActive {
                                 careSlot(padScale: ps, hudWidth: hudSize.width)
+                                .opacity(hidesHeartForTourIntro(landscape: landscapeHUD) ? 0 : 1)          // (the sideways intro card reaches the heart: it is not drawn under it)
+                                .allowsHitTesting(!hidesHeartForTourIntro(landscape: landscapeHUD))
+                                .animation(.easeInOut(duration: 0.3), value: hidesHeartForTourIntro(landscape: landscapeHUD))
                                 .transition(a11yMotionReduced ? .opacity : .scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
                                 .accessibilityElement(children: .contain)
                                 .accessibilitySortPriority(1)

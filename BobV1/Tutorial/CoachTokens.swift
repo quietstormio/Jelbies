@@ -99,11 +99,15 @@ struct CoachButton: View {
     var label: String? = nil
     var hint: String? = nil
     let id: String
+    var fill = false          // the full width of its container (the intro card's button row)
+    var fontSize: CGFloat? = nil
+    var hPad: CGFloat = 18
+    var minHeight: CGFloat = Coach.minTap
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 18).frame(minHeight: Coach.minTap)
+            Text(title).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, hPad).frame(maxWidth: fill ? .infinity : nil, minHeight: minHeight)
                 .background(Capsule().fill(Coach.accent))
                 .contentShape(Capsule())
         }
@@ -118,6 +122,8 @@ typealias TourCapsuleButton = CoachButton
 /// Skip: a small capsule on every tutorial card. Visible height 32, hit area 44 x 44.
 struct CoachSkipChip: View {
     var id = "tutorial-skip"
+    var minWidth: CGFloat = 0
+    var height: CGFloat = 32          // the intro card's row draws it as tall as the primary button (44)
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -125,7 +131,7 @@ struct CoachSkipChip: View {
                 Text("Skip").font(Coach.chip())
                 Image(systemName: "forward.fill").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
             }
-            .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minHeight: 32)
+            .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minWidth: minWidth, minHeight: height)
             .background(Capsule().fill(Color.white.opacity(0.95)))
             .overlay(Capsule().strokeBorder(Coach.muted.opacity(0.45), lineWidth: 1.2))
             .frame(minWidth: Coach.minTap, minHeight: Coach.minTap)
