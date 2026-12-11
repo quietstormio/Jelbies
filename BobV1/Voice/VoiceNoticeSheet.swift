@@ -40,16 +40,22 @@ struct VoiceNoticeSheet: View {
     var close: () -> Void
     @State private var gateSettings = false
 
+    @Environment(\.verticalSizeClass) private var vsc
+    @State private var contentHeight: CGFloat = 0
+
+    /// The sheet fits its content: iPhone upright = a height detent (the measured content height, which already has its own 20 pt padding top and bottom; no blank band); iPad = a centred card (`.fitted`) around the helper-scaled content;
+    /// iPhone sideways keeps the full-height sheet (the content scrolls).
     var body: some View {
         Group {
             if HUDLayout.isPad {
-                // iPad: the card (phone design width 480) is drawn bigger and centred in the sheet (PadFit.swift), scrolling only if even the phone size does not fit
-                GeometryReader { geo in content.padCard(window: geo.size, scrolls: true, centered: true) }
+                PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padSize)) { content }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("voice-notice")
+                    .presentationSizing(.fitted)
             } else {
                 ScrollView { content.frame(maxWidth: .infinity) }
                     .scrollBounceBehavior(.basedOnSize)
                     .accessibilityIdentifier("voice-notice")
+                    .presentationDetents(vsc == .compact ? [.large] : (contentHeight > 0 ? [.height(contentHeight)] : [.medium]))
             }
         }
         .background(FocusStyle.cream.ignoresSafeArea())
@@ -77,6 +83,7 @@ struct VoiceNoticeSheet: View {
             }
         }
         .padding(20).frame(maxWidth: 480)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
     }
 
     private func button(_ title: String, id: String, filled: Bool, action: @escaping () -> Void) -> some View {
