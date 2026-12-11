@@ -23,9 +23,10 @@ struct CoachIntroStyle: Equatable {
     var title: CGFloat, sub: CGFloat, label: CGFloat, disc: CGFloat, rowGap: CGFloat, pad: CGFloat, gap: CGFloat
     var cols: Int, buttonFont: CGFloat, buttonPad: CGFloat, dots: Bool
     var buttonH: CGFloat = 44          // (a scaled card draws 44 / scale so the buttons are 44 pt on the screen)
+    var btnGap: CGFloat = 0          // (extra air above the button row)
     static let tall = CoachIntroStyle(title: 15, sub: 13, label: 14, disc: 26, rowGap: 6, pad: 16, gap: 12, cols: 1, buttonFont: 15, buttonPad: 10, dots: false)
     static let regular = CoachIntroStyle(title: 20, sub: 14, label: 15, disc: 30, rowGap: 8, pad: 18, gap: 14, cols: 2, buttonFont: 17, buttonPad: 18, dots: true)
-    static let small = CoachIntroStyle(title: 17, sub: 14, label: 14, disc: 26, rowGap: 4, pad: 12, gap: 8, cols: 2, buttonFont: 17, buttonPad: 18, dots: true)
+    static let small = CoachIntroStyle(title: 16, sub: 13, label: 14, disc: 24, rowGap: 8, pad: 11, gap: 10, cols: 2, buttonFont: 17, buttonPad: 18, dots: true, btnGap: 5)
 }
 
 struct CoachCard: View {
@@ -169,7 +170,7 @@ struct CoachCard: View {
                 if let button { CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, fill: true, fontSize: st.buttonFont, hPad: st.buttonPad, minHeight: st.buttonH, action: onButton) }
                 if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", minWidth: 44, fontSize: st.buttonFont, height: st.buttonH, action: onSkip) }
             }
-            .padding(.top, st.gap)
+            .padding(.top, st.gap + st.btnGap)          // (the button row: a little more air than the grid has)
         }
     }
 

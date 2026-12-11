@@ -138,6 +138,7 @@ enum TourLayout {
         }
         var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: i.natural / full * cs, wide: false, avoid: nil, stationary: true, cardScale: cs, introDesign: intro, isPad: i.isPad)
         if i.isPad { r.frame.origin.y = max(r.frame.minY, safe.top + padRowClear) }
+        if i.isPad, !landscape, step.id == "out.town", let tabs { r.frame.origin.y = max(r.frame.minY, tabs.maxY + 8) }          // (the town step on an iPad held upright: under the tab row too)
         if phone {
             r.frame.origin.y = max(r.frame.minY, safe.top + phoneRowClear)
             if step.kind == .spot, let spot = fixedSpot {          // never nearer than 12 pt to the highlight ring of a fixed control (the pulse reaches 5 pt past the hole)

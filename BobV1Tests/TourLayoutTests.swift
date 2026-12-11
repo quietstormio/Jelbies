@@ -41,7 +41,7 @@ final class TourLayoutTests: XCTestCase {
     static func naturals(_ d: Dev, _ step: TutorialStep) -> (CGFloat, CGFloat, CGFloat) {
         let scale = padScale(d)
         switch step.kind {
-        case .intro: return d.isPad ? (300 * scale, 250 * scale, 300) : (d.size.width > d.size.height ? 324 : (d.size.height > 800 ? 282 : 360), 238.5, 324)
+        case .intro: return d.isPad ? (300 * scale, 250 * scale, 300) : (d.size.width > d.size.height ? 324 : (d.size.height > 800 ? 282 : 360), 248, 324)
         case .card: let h: CGFloat = (step.text == nil ? 120 : 190) * scale; return (h, 150, 150)
         default: let h: CGFloat = (step.text == nil ? 129 : 160) * (d.isPad ? scale : 1); return (h, 150, 129)
         }
