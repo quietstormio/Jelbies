@@ -109,14 +109,15 @@ final class TutorialTopRowUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no card on \(id)")
         let f = card.frame, screen = app.frame
         var line = "\(id): card \(f)"
-        if id == "intro" {          // every device class and orientation: the intro card clears the circle by 12 pt, both buttons are one height (>= 44), and upright it stands under the top HUD row
+        if id == "intro" {          // every device class and orientation: the intro card clears the circle (16 pt upright, 12 sideways), both buttons are one height (>= 44), and a card under the HUD row stands under it
             let ring = el("tutorial-ring")
-            if ring.exists { XCTAssertGreaterThanOrEqual(gap(f, ring.frame), 12, "intro: the card is within 12 pt of the circle") }
+            if ring.exists { XCTAssertGreaterThanOrEqual(gap(f, ring.frame), sideways ? 12 : 16, "intro: the card is too near the circle") }
+            if !sideways, el("settings-button").exists, el("settings-button").frame.maxY < f.minY { XCTAssertGreaterThanOrEqual(f.minY, el("settings-button").frame.maxY + 7.5, "intro: the card is on the top HUD row") }
+        }
+        if el("tutorial-button").exists && el("tutorial-skip").exists {          // one row: same height (>= 44 as drawn), no vertical stack of two buttons anywhere in the tour
             let b = el("tutorial-button").frame, k = el("tutorial-skip").frame
-            let minH: CGFloat = sideways ? 43.5 : 36          // (the SE upright card is drawn scaled; the accessibility frame of a scaled card reads about 0.8 of the drawn 44 pt: the pictures show 44)
-            XCTAssertGreaterThanOrEqual(b.height, minH); XCTAssertGreaterThanOrEqual(k.height, minH)
-            if sideways { XCTAssertEqual(b.height, k.height, accuracy: 1, "Show me how and Skip are not the same height") }
-            if !sideways, el("settings-button").exists { XCTAssertGreaterThanOrEqual(f.minY, el("settings-button").frame.maxY + 7.5, "intro: the card is on the top HUD row") }
+            XCTAssertGreaterThanOrEqual(b.height, 43.5, "\(id): the primary button is under 44 pt"); XCTAssertGreaterThanOrEqual(k.height, 43.5, "\(id): Skip is under 44 pt")
+            XCTAssertEqual(b.midY, k.midY, accuracy: 6, "\(id): Skip is not in the button's row")
             line += " buttons \(b.height) / \(k.height)"
         }
         if sideways {

@@ -23,7 +23,7 @@ struct CoachIntroStyle: Equatable {
     var title: CGFloat, sub: CGFloat, label: CGFloat, disc: CGFloat, rowGap: CGFloat, pad: CGFloat, gap: CGFloat
     var cols: Int, buttonFont: CGFloat, buttonPad: CGFloat, dots: Bool
     var buttonH: CGFloat = 44          // (a scaled card draws 44 / scale so the buttons are 44 pt on the screen)
-    static let tall = CoachIntroStyle(title: 17, sub: 13, label: 14, disc: 26, rowGap: 6, pad: 16, gap: 12, cols: 1, buttonFont: 15, buttonPad: 10, dots: false)
+    static let tall = CoachIntroStyle(title: 15, sub: 13, label: 14, disc: 26, rowGap: 6, pad: 16, gap: 12, cols: 1, buttonFont: 15, buttonPad: 10, dots: false)
     static let regular = CoachIntroStyle(title: 20, sub: 14, label: 15, disc: 30, rowGap: 8, pad: 18, gap: 14, cols: 2, buttonFont: 17, buttonPad: 18, dots: true)
     static let small = CoachIntroStyle(title: 17, sub: 14, label: 14, disc: 26, rowGap: 4, pad: 12, gap: 8, cols: 2, buttonFont: 17, buttonPad: 18, dots: true)
 }
@@ -124,47 +124,62 @@ struct CoachCard: View {
         let t = title ?? ""
         return ViewThatFits(in: .horizontal) {
             Text(t).font(SK.font(st.title, .black)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            Text(t).font(SK.font(st.title * 0.8, .black)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            Text(t).font(SK.font(st.title, .black)).fixedSize(horizontal: false, vertical: true)
+            Text(Coach.noOrphan(t)).font(SK.font(st.title, .black)).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Coach.ink).accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
     }
 
-    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle) -> some View {
-        let lines = st.cols > 1 ? 2 : 1
-        let lineH = st.label * 1.3
+    private enum CellMode { case flex, fixed, wrap }
+    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle, _ mode: CellMode, longest: Bool) -> some View {
+        let label = Text(r.text).font(SK.font(st.label, .bold)).foregroundStyle(Coach.ink)
         return HStack(spacing: 10) {
             if r.symbol == "coin" { JellyCoinIcon(size: st.disc).accessibilityHidden(true) }
             else {
                 Image(systemName: r.symbol).font(.system(size: st.disc * 0.5, weight: .bold)).foregroundStyle(.white)
                     .frame(width: st.disc, height: st.disc).background(Circle().fill(Color(hex: r.color))).accessibilityHidden(true)
             }
-            Text(r.text).font(SK.font(st.label, .bold)).foregroundStyle(Coach.ink).lineLimit(lines).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+            switch mode {
+            case .flex: label.lineLimit(1).minimumScaleFactor(0.85)
+            case .fixed: label.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            case .wrap:
+                if longest { label.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                else { label.lineLimit(1).fixedSize(horizontal: true, vertical: false) }
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: max(st.disc, st.cols > 1 ? lineH * 2 : 0), alignment: .leading)
+        .frame(maxWidth: mode == .flex ? .infinity : nil, minHeight: mode == .wrap ? max(st.disc, st.label * 2.5) : st.disc, alignment: .leading)
+    }
+
+    /// The care lines: ONE column (the tall form), or two columns sized to their content: the left one as narrow as its longest label, every label on one line when that fits, else only the longest wraps.
+    @ViewBuilder private func introGrid(_ st: CoachIntroStyle) -> some View {
+        let per = Int((Double(rows.count) / Double(st.cols)).rounded(.up))
+        let longest = rows.indices.max { rows[$0].text.count < rows[$1].text.count } ?? 0
+        if st.cols == 1 { introGridBody(st, per, longest, .flex) }
+        else { ViewThatFits(in: .horizontal) { introGridBody(st, per, longest, .fixed); introGridBody(st, per, longest, .wrap) } }
+    }
+    private func introGridBody(_ st: CoachIntroStyle, _ per: Int, _ longest: Int, _ mode: CellMode) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: st.rowGap) {
+            ForEach(0..<per, id: \.self) { rIdx in
+                GridRow {
+                    ForEach(0..<st.cols, id: \.self) { c in
+                        let i = c * per + rIdx
+                        if i < rows.count { introCell(rows[i], st, mode, longest: i == longest) } else { Color.clear.frame(height: 1) }
+                    }
+                }
+            }
+        }
     }
 
     private func introContent(_ st: CoachIntroStyle) -> some View {
-        let per = Int((Double(rows.count) / Double(st.cols)).rounded(.up))
         return VStack(alignment: .leading, spacing: 0) {
             introTitle(st)
             Text(text ?? "").font(SK.font(st.sub, .medium)).foregroundStyle(Coach.muted).lineLimit(1).minimumScaleFactor(0.85)
                 .padding(.top, 4).accessibilityIdentifier(measuring ? "" : "coach-text")
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: st.rowGap) {
-                ForEach(0..<per, id: \.self) { rIdx in
-                    GridRow {
-                        ForEach(0..<st.cols, id: \.self) { c in
-                            let i = c * per + rIdx
-                            if i < rows.count { introCell(rows[i], st) } else { Color.clear.frame(height: 1) }
-                        }
-                    }
-                }
-            }
+            introGrid(st)
             .padding(.top, st.gap)
             HStack(spacing: 12) {          // the tour family's bottom row: dots at the left, the primary button filling the middle, Skip at the right end (the narrow tall form has no room for the dots)
                 if st.dots, let dots { CoachDots(current: dots.current, count: dots.count) }
                 if let button { CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, fill: true, fontSize: st.buttonFont, hPad: st.buttonPad, minHeight: st.buttonH, action: onButton) }
-                if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", minWidth: 88, height: st.buttonH, action: onSkip) }
+                if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", minWidth: 44, fontSize: st.buttonFont, height: st.buttonH, action: onSkip) }
             }
             .padding(.top, st.gap)
         }
@@ -175,8 +190,8 @@ struct CoachCard: View {
 
     private var gap: CGFloat { intro != nil ? 0 : Coach.spacing }
     private var textView: some View {
-        Text(text ?? "").font(Coach.body()).foregroundStyle(Coach.muted)
-            .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+        Text(Coach.noOrphan(text ?? "")).font(Coach.body()).foregroundStyle(Coach.muted)
+            .lineSpacing(2).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text ?? "")
             .accessibilityIdentifier(measuring ? "" : "coach-text")
     }
     private var top: some View {
@@ -196,8 +211,8 @@ struct CoachCard: View {
                     .frame(width: Coach.disc, height: Coach.disc).background(Circle().fill(SK.honey)).accessibilityHidden(true)
             }
             if let title {
-                Text(title).font(Coach.title()).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
+                Text(Coach.noOrphan(title)).font(Coach.title()).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(title).accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
             }
             if let trailing {
                 Spacer(minLength: 4)
@@ -238,18 +253,27 @@ struct CoachCard: View {
                 skipView
             }
             .frame(minHeight: button == nil ? 32 : Coach.minTap)          // (a Skip-only row is as tall as the chip you see: the gap above it is the same 12 pt as above a button; the chip's 44 pt hit area overflows into the padding)
-            VStack(alignment: .leading, spacing: 4) {
-                dotsView
-                buttonView(scaled: scaled)
-                skipView
+            if button != nil {          // too narrow for one row: the dots on their own line, then ONE row: the primary button fills, Skip at its natural width, both 44 pt tall with the same label size
+                VStack(alignment: .leading, spacing: 8) {
+                    dotsView
+                    HStack(spacing: 8) {
+                        buttonView(scaled: scaled, fill: true, fontSize: 15)
+                        if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", minWidth: 44, fontSize: 15, height: 44, action: onSkip) }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    dotsView
+                    skipView
+                }
             }
         }
     }
 
     @ViewBuilder private var dotsView: some View { if let dots { CoachDots(current: dots.current, count: dots.count) } }
-    @ViewBuilder private func buttonView(scaled: Bool) -> some View {
+    @ViewBuilder private func buttonView(scaled: Bool, fill: Bool = false, fontSize: CGFloat? = nil) -> some View {
         if let button {
-            CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, action: onButton)
+            CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, fill: fill, fontSize: fontSize, action: onButton)
                 .background(GeometryReader { g in
                     if scaled { Color.clear.preference(key: CoachLocalButtonKey.self, value: g.frame(in: .named("coach-card-local"))) }          // (a scaled card: the frame in its own unscaled space; the wrapper maps it to window points)
                     else { Color.clear.preference(key: CoachButtonFrameKey.self, value: g.frame(in: .global)) }

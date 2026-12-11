@@ -18,6 +18,11 @@ enum Coach {
     static let spacing: CGFloat = 12
     static let minTap: CGFloat = 44
     /// Where a low card starts on a portrait phone: right of the left rail (16 margin + 62 rail + 14).
+    /// A title or line never ends on a single word alone: the last space is a no-break space (the spoken / test label stays the plain text).
+    static func noOrphan(_ s: String) -> String {
+        guard let i = s.lastIndex(of: " ") else { return s }
+        var t = s; t.replaceSubrange(i...i, with: "\u{00A0}"); return t
+    }
     static let railClear: CGFloat = 92
     /// The icon disc in a header and in a row.
     static let disc: CGFloat = 40
@@ -123,12 +128,13 @@ typealias TourCapsuleButton = CoachButton
 struct CoachSkipChip: View {
     var id = "tutorial-skip"
     var minWidth: CGFloat = 0
+    var fontSize: CGFloat? = nil          // (the intro card and a narrow card's button row: the same label size as the primary button)
     var height: CGFloat = 32          // the intro card's row draws it as tall as the primary button (44)
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text("Skip").font(Coach.chip())
+                Text("Skip").font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip())
                 Image(systemName: "forward.fill").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
             }
             .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minWidth: minWidth, minHeight: height)
