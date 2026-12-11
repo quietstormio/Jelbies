@@ -889,11 +889,13 @@ struct DressUpFigure: View {
         if let l = new[last], isBackPiece(l) { return true }
         return false
     }
+    /// The tiles' and the chips' distance from the pane's edge: the phone's 14 pt; on iPad the card padding token (`Space.card`, 16) at the iPad scale, the same on both sides.
+    private var inset: CGFloat { scale > 1 ? Space.card * scale : 14 }
     private func chip(_ t: WearTag, _ prefix: String) -> some View {
         Text("\(prefix)\(t.title)").font(SK.font(12 * scale, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9 * scale).frame(minHeight: 22 * scale).background(Capsule().fill(ShowUI.tag(t)))
     }
     private func column(_ slots: [WearSlot], _ outfit: [WearSlot: WearLook]) -> some View {
-        VStack(spacing: 10 * scale) {
+        VStack(spacing: scale > 1 ? Space.row * scale : 10) {
             ForEach(slots, id: \.rawValue) { s in SlotChip(slot: s, look: outfit[s], theme: theme, caption: false, scale: scale) { if let l = outfit[s] { care.store.takeOff(l.slot, from: who) } } }
         }
         .frame(width: 56 * scale)
@@ -911,9 +913,9 @@ struct DressUpFigure: View {
             HStack(spacing: 0) {
                 column(left, outfit); Spacer(minLength: 0); column(right, outfit)
             }
-            .padding(.horizontal, 14 * scale)
+            .padding(.horizontal, inset)
             VStack {
-                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, 10 * scale).padding(.top, 8 * scale)
+                HStack(spacing: 0) { chip(theme.main, ""); Spacer(minLength: 0); chip(theme.friend, "+ ") }.padding(.horizontal, inset).padding(.top, scale > 1 ? Space.rowTight * scale : 8)
                 Spacer()
             }
         }
@@ -973,7 +975,7 @@ struct DressUpScreen: View {
             Group {
                 if Self.isPadUpright(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
                     // iPad upright: the stage across the top at full width, the hint under it, then the chips and the clothes as a grid that fills the width
-                    VStack(spacing: 8) {
+                    VStack(spacing: Space.groupTight) {
                         header
                         DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: (g.size.height * Self.padStageShare(owned: ownedCount, columns: Self.padColumns(width: g.size.width - 32))).rounded(), scale: HUDLayout.padCardScale(size: g.size))
                         rule(big: true)
@@ -984,14 +986,14 @@ struct DressUpScreen: View {
                 } else if Self.isSplit(width: g.size.width, height: g.size.height, hSize: hsc, vSize: vsc) {
                     let pad = HUDLayout.isPad
                     let colW = pad ? (g.size.width * 0.42).rounded() : min(430, g.size.width * 0.46)
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 6) {
+                    HStack(alignment: .top, spacing: Space.gutter) {
+                        VStack(spacing: pad ? Space.groupTight : 6) {
                             header
                             DressUpFigure(care: care, who: who, theme: theme, rank: rank, height: max(160, g.size.height - 52 - 56 - 16), scale: HUDLayout.padCardScale(size: g.size))
                             rule(big: HUDLayout.isPad)
                         }
                         .frame(maxWidth: .infinity)
-                        VStack(spacing: 8) {
+                        VStack(spacing: pad ? Space.groupTight : 8) {
                             chips(wrap: pad)
                             if pad { WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop, wrapColumns: Self.sideColumns(width: colW)).frame(maxWidth: .infinity, maxHeight: .infinity) } else { grid }
                         }
