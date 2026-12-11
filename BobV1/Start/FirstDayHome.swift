@@ -114,11 +114,16 @@ struct FirstDayHomeView: View {
         }
     }
 
+    /// The caption's font size: the phone's caps (40 / 34 / 25 / 22), times the card scale on iPad (1 on a phone).
+    static func captionSize(big: Bool, portrait: Bool, size: CGSize) -> CGFloat {
+        (big ? (portrait ? min(40, size.width * 0.1) : 34) : (portrait ? min(25, size.width * 0.065) : 22)) * HUDLayout.padCardScale(size: size)
+    }
+
     private func captionView(now: Date, size: CGSize, portrait: Bool) -> some View {
         let local = now.timeIntervalSince(st.stepAt)
         let a = motion ? OArt.smooth((local - 0.15) / 0.6) : 1
         let big = st.step == 0
-        let fs: CGFloat = big ? (portrait ? min(40, size.width * 0.1) : 34) : (portrait ? min(25, size.width * 0.065) : 22)
+        let fs = Self.captionSize(big: big, portrait: portrait, size: size)
         return Text(caption)
             .font(SK.font(fs, big ? .black : .heavy))
             .foregroundStyle(.white)
