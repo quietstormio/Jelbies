@@ -31,6 +31,12 @@ extension View {
     }
 }
 
+/// iPad: the width a carousel card is stretched to when all of a lobby's cards fit the row (nil = the card's own width).
+private struct LobbyCardWidthKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+extension EnvironmentValues {
+    var lobbyCardWidth: CGFloat? { get { self[LobbyCardWidthKey.self] } set { self[LobbyCardWidthKey.self] = newValue } }
+}
+
 // MARK: - Screen frame
 
 /// Header on top, a scrolling body (one column in portrait; two in landscape), the muted reason line and the pinned bottom bar.
@@ -267,6 +273,7 @@ struct LobbyCarouselCard<Art: View>: View {
     let art: Art
     @ScaledMetric(relativeTo: .body) private var scaledW: CGFloat = 150
     @Environment(\.verticalSizeClass) private var vsc
+    @Environment(\.lobbyCardWidth) private var stretchW
     init(name: String, sub: String, selected: Bool = false, locked: Bool = false, artH: CGFloat = 94, wins: Int = 0, @ViewBuilder art: () -> Art) {
         self.name = name; self.sub = sub; self.selected = selected; self.locked = locked; self.artH = artH; self.wins = wins; self.art = art()
     }
@@ -292,7 +299,7 @@ struct LobbyCarouselCard<Art: View>: View {
             Spacer(minLength: 0)
         }
         .padding(EdgeInsets(top: M.pad, leading: M.pad, bottom: 10, trailing: M.pad))
-        .frame(width: w, alignment: .topLeading)
+        .frame(width: stretchW.map { max($0, w) } ?? w, alignment: .topLeading)          // (iPad: the row's cards share the free width; the picture keeps its height)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: M.radius, style: .continuous).fill(selected ? SK.honey : Color.white.opacity(locked ? 0.5 : 0.88)))
         .overlay(RoundedRectangle(cornerRadius: M.radius, style: .continuous).strokeBorder(selected ? SK.honeyDeep : .clear, lineWidth: 2))
@@ -303,17 +310,27 @@ struct LobbyCarouselCard<Art: View>: View {
 struct LobbyCarousel<Content: View>: View {
     var bleed = true
     var scrollTo: String?
+    /// iPad: how many cards the row has. When all of them fit the row at their own width or wider, they share the width equally (up to 260 pt each); otherwise the row scrolls.
+    var padCount: Int? = nil
     let content: Content
-    init(bleed: Bool = true, scrollTo: String? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.content = content() }
+    @State private var rowW: CGFloat = 0
+    init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
+    private var stretch: CGFloat? {
+        guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
+        let w = (rowW - 10 * CGFloat(n - 1)) / CGFloat(n)
+        return w >= 150 ? min(w, 260) : nil
+    }
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) { content }
+                    .environment(\.lobbyCardWidth, stretch)
                     .padding(.horizontal, bleed ? 16 : 0).padding(.vertical, 2).fixedSize(horizontal: false, vertical: true)
             }
             .scrollBounceBehavior(.basedOnSize)
             .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)
             .padding(.horizontal, bleed ? -16 : 0)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
             .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }
         }
     }

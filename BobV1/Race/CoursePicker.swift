@@ -66,7 +66,7 @@ struct CoursePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             LobbyLabelRow(title: "Course", trailing: "\(CourseTier.allCases.filter { isOpen($0) }.count) of \(CourseTier.allCases.count) open")
-            LobbyCarousel(bleed: bleed, scrollTo: chosen.index >= 2 ? "course-card-\(chosen.rawValue)" : nil) {
+            LobbyCarousel(bleed: bleed, scrollTo: chosen.index >= 2 ? "course-card-\(chosen.rawValue)" : nil, padCount: CourseTier.allCases.count) {
                 ForEach(CourseTier.allCases, id: \.rawValue) { t in card(t).id("course-card-\(t.rawValue)") }
             }
             LobbyPlaceInfo(text: hint.text ?? chosen.blurb, textID: "course-blurb",
