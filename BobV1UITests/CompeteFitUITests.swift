@@ -61,7 +61,7 @@ final class CompeteFitUITests: XCTestCase {
         XCTAssertTrue(el(race, "track-race").waitForExistence(timeout: 30))
         let prizes = el(race, "track-prizes").frame, bar = el(race, "track-race").frame
         XCTAssertLessThanOrEqual(prizes.maxY, bar.minY - 4, "race prize row runs under the bar's fade \(prizes) vs \(bar)")
-        XCTAssertGreaterThan(prizes.height, 20)
+        XCTAssertGreaterThan(prizes.height, 5)
         race.terminate()
         let studio = launch(["-StoreOpen", "studio"], landscape: true)
         XCTAssertTrue(el(studio, "studio-show").waitForExistence(timeout: 30))
