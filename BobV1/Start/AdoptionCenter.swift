@@ -300,8 +300,6 @@ struct AdoptionCenter: View {
             case "bring": if naming { bringHome() }
             case "pick": if step == .species { toPick() }
             case "bundle": bundleSheet = true
-            case "pay": store.answerPreview(paid: true)          // (layout preview stand-in card)
-            case "cancel": store.answerPreview(paid: false)
             case "closebundle": bundleSheet = false
             case "about": tab = .about
             case "tricks": tab = .moves
@@ -315,7 +313,6 @@ struct AdoptionCenter: View {
             SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false })
                 .presentationDetents(UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large]).presentationDragIndicator(.visible).padSheetSizing()          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
         }
-        .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")
     }
 

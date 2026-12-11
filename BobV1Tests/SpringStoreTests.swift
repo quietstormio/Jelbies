@@ -187,3 +187,17 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertEqual(SpringStates.bundleNote(total: 8, alreadyOwned: 2), "Includes the 2 you already own")
     }
 }
+
+/// Products that did not load (offline, App Store not ready): nothing is priced, money is unavailable, a buy does nothing, and nothing is owned.
+@MainActor
+final class SpringNoProductsTests: XCTestCase {
+    func testNoProductsMeansNothingPricedNothingBoughtNothingOwned() async {
+        let name = "springnoproducts-\(UUID().uuidString)"; defer { UserDefaults().removePersistentDomain(forName: name) }
+        let store = SpringStore(defaults: UserDefaults(suiteName: name)!)
+        XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertNil(store.bundlePrice); XCTAssertFalse(store.moneyAvailable)
+        let o = await store.buy(species: JellyRoster.teddyID)
+        XCTAssertEqual(o, .unavailable); XCTAssertFalse(store.owns(JellyRoster.teddyID)); XCTAssertFalse(store.ownsAll); XCTAssertEqual(store.ownedCount, 0)
+        let b = await store.buyBundle()
+        XCTAssertEqual(b, .unavailable)
+    }
+}
