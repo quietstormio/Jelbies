@@ -60,7 +60,7 @@ Hold the mic button and say your Jelmiko's name or a trick word. Your voice is t
 
 CALM AND PRIVATE
 - Works offline once installed. No account or sign-in.
-- No ads, no tracking and no in-app purchases.
+- No ads and no tracking. Optional one-time purchases (extra Jelmiko and clothing packs) are never needed to play: no subscriptions, nothing consumed, and purchases can be restored.
 - Anything that leaves the game (sharing a photo, opening the system Settings, or emailing support) is behind a grown-up hold button.
 
 ON YOUR HOME SCREEN
@@ -77,7 +77,7 @@ Fact sources for the description (all on phone-jelly-final):
 - Town places: BobV1/Store/TownUI.swift 'places' (Shop, Jelly Race, Jelly Show, Café, Park, Jelly Spa, Friends, Jelly Volleyball, Jelly Spring).
 - Wear slots (hats, faces, shoes, necks, hands, bodies): StoreCatalog.swift WearSlot. Photo mode: Settings > Game > Photo mode.
 - Theme colour + 'Match app icon to theme': Settings > Appearance (SettingsScreen.swift).
-- JellyCoins earn-only, no real-money path: StoreCatalog.swift header comment; no StoreKit anywhere in the source.
+- JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Jelmiko and clothing packs, 25 non-consumables bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
 - Voice on device: Voice/SpeechInput.swift (DictationTranscriber + SpeechAnalyzer); mic permission text in project.pbxproj.
 - Gate: UI/ParentGate.swift (share sheet, Settings, Shortcuts, support email). Widget + Live Activities (race, nap): JelbiesWidget/, LiveActivity/.
 Deliberately NOT promised (in flight or unverified): the Show's contestants, Park toys, anything about the Shop's furniture or named toys, Apple Intelligence,

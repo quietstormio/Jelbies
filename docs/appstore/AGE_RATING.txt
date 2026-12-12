@@ -9,6 +9,7 @@ EXPECTED RESULT: 4+.
 IN-APP CONTROLS
 ----------------------------------------------------------------------
 Parental Controls            -> No.   Reason: the grown-up hold button (UI/ParentGate.swift) only blocks a child from leaving the app (share sheet, system Settings, Shortcuts, the support email button). It does not limit or filter anything for a child. If the form's wording makes you want to say Yes, that does not change the rating.
+In-app purchases            -> Yes, but there is no separate rating question for them (answer Gambling and Loot Boxes below). 25 optional non-consumables bought through StoreKit 2: single Jelmiko, one bundle, clothing packs. No subscriptions, no consumables, no coin packs. Purchase screens sit behind the grown-up hold button and show "Costs real money".
 Age Assurance                -> No.   Reason: no age checks, no accounts, no Declared Age Range use anywhere in the source.
 
 ----------------------------------------------------------------------
@@ -51,17 +52,17 @@ Guns or Other Weapons                             -> None.   Reason: none.
 ----------------------------------------------------------------------
 CHANCE-BASED ACTIVITIES
 ----------------------------------------------------------------------
-Gambling                  -> None.   Reason: no real money anywhere in the app (no StoreKit, no purchases at all).
+Gambling                  -> None.   Reason: no gambling of any kind. The only real money is optional one-time purchases of named items (a Jelmiko or a clothing pack, bought through StoreKit); JellyCoins cannot be bought or wagered.
 Simulated Gambling        -> None.   Reason: JellyCoins cannot be wagered; prizes are fixed by placing.
 Contests                  -> None.   Reason: Apple's wording is about contests between real users (verify). Jelly Race, Jelly Show and Jelly Volleyball are played against computer-controlled competitors; there is no ranking against real people. Answering "Infrequent" would still give 4+ if you prefer the cautious answer.
-Loot Boxes                -> None.   Reason: nothing is bought with real money, so nothing can be a paid random reward. Free random elements: park visitors can appear in a rare colour; the Jelly Spring's daily colour is shown openly at a fixed price in JellyCoins.
+Loot Boxes                -> None.   Reason: everything bought with real money is a named item shown before buying (one Jelmiko, a bundle of eight, or a clothing pack); nothing random can be bought. Free random elements: park visitors can appear in a rare colour; the Jelly Spring's daily colour is shown openly at a fixed price in JellyCoins.
 
 ----------------------------------------------------------------------
 MADE FOR KIDS / KIDS CATEGORY
 ----------------------------------------------------------------------
 Answer: No.  The owner decided on 2026-11-08 that the app is NOT in the Kids Category (it would limit what the app may do and the hold gate was added instead).
 What choosing No means here (verify in App Store Connect and App Review Guidelines):
-- You are not subject to the extra Kids Category rules (no third-party analytics or ads, a parental gate before links or purchases, etc.). This app already has no analytics, ads, links or purchases, and has the hold gate in front of everything that leaves the app.
+- You are not subject to the extra Kids Category rules (no third-party analytics or ads, a parental gate before links or purchases, etc.). This app has no analytics, ads or links. It has optional one-time purchases (non-consumable, no subscriptions); their screens sit behind the hold gate, and the hold gate is also in front of everything that leaves the app.
 - The app is not listed in the Kids section of the store, and the store's "made for kids" badge is not shown.
 - The listing must not say the app is in the Kids Category or "made for kids" (the text in LISTING.txt does not).
 - A children's app that is not in the Kids Category still has to follow Apple's rules on data from children (Guideline 5.1.4) and the law (for example COPPA, GDPR-K). The app collects no data, so there is nothing to put at risk; this is also why privacy.html says in plain words that nothing is collected.

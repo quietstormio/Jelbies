@@ -19,7 +19,7 @@ enum SupportText {
             "Call by name: hold the mic button and say your Jelmiko's name. With Tap to talk on, tap the mic instead.",
             "Jelly Race, Jelly Show and Jelly Volleyball: go out to compete and earn JellyCoins."]),
         InfoSection(heading: "The mic is not working", paragraphs: [
-            "A grown-up can turn the microphone on in your device's Settings, under Jelmiko. Turn on Microphone and Speech Recognition.",
+            "A grown-up can turn the microphone on in your device's Settings, under Jelmiko. Turn on Microphone.",
             "The first time you use your voice, the device needs to download a small speech pack. Connect to the internet once. After that, it works offline."]),
         InfoSection(heading: "How do I start over?", paragraphs: [
             "Open Settings in the game and tap Reset save, then hold the red button. This erases your Jelmiko, JellyCoins and items for good."]),
