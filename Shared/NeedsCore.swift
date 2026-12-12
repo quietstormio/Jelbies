@@ -111,6 +111,11 @@ nonisolated enum GrimeTuning {
     /// The ONE knob for active dirt: dirtPerUnit, the exertion gain, WashQuality.roamSeconds all follow. Time away (awayDirt / awayDirtMax) is a separate rule and is not scaled.
     static let dirtSlowdown: Float = 1.4
     static let dirtPer5Min: Float = 0.0119 / dirtSlowdown
+    /// 2026-12-12, the owner: "they get dirty too fast still. Let me get at least a day of clean after a bath, slow it down a little more", then "No make it last two days in the game" (48 game hours).
+    /// After a wash he stays fully clean for `cleanDayHours` game hours (x the wash tier's cleanMul, so better washes still last proportionally longer; BlobGrime.cleanLeft),
+    /// then walking / running dirt builds at `afterCleanDayMul` of the old rate (about 48 minutes of normal roaming to the first smudge after a plain bath, was 29). Time away's own rate is untouched.
+    static let cleanDayHours: Double = 48
+    static let afterCleanDayMul: Float = 0.6
     static let roamUnitsPer5Min: Float = 60
     static let dirtPerUnit: Float = dirtPer5Min / roamUnitsPer5Min
     static let exertionMul: Float = 3
