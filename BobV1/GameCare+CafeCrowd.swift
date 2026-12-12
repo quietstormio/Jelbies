@@ -116,9 +116,9 @@ extension GameCare {
         return CafeTables.pickPlayer(landscape: landscape, roll: rng.next(), allowed: clear)
     }
 
-    static func crowdLog(_ s: String) {
+    static func crowdLog(_ s: @autoclosure () -> String) {
         #if targetEnvironment(simulator)
-        NSLog("[cafecrowd] %@", s)
+        NSLog("[cafecrowd] %@", s())
         #endif
     }
 
@@ -301,7 +301,10 @@ extension GameCare {
         for g in cs.live.values { tickCrowdGroup(g, dt: dt, landscape: landscape) }
         for t in book.extraTables { t.update(dt: dt) }
         // 4. the closest approach (any customer walking vs anybody)
+        // (the closest-approach stats are only ever printed by crowdLog, which prints in the simulator only: a device build skips the scan)
+        #if targetEnvironment(simulator)
         crowdMeasure(actors)
+        #endif
         if cs.clock >= cs.nextLog {
             cs.nextLog += 10
             Self.crowdLog(String(format: "STATUS t=%.0f seed=%llu playerTable=%d preseated=%d entered=%d left=%d bells=%d played=%d groups=%d minWalkApproach=%.2f minCustomerGap=%.2f toPlayer=%.2f toCustomer=%.2f hesit=%d guards=%d tablesUsed=%@", cs.clock, cs.seed, cs.playerTable, cs.preseated, cs.entered, cs.left, cs.bells, cs.bellsPlayed, cs.live.count, cs.minWalk, cs.minAll, cs.minPlayer, cs.minCust, cs.hesitations, cs.guardReplans, "\(cs.tablesUsed)"))

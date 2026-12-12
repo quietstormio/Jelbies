@@ -48,9 +48,11 @@ final class MicPressTimingTests: XCTestCase {
             if startDelay > 0 { try? await Task.sleep(nanoseconds: UInt64(startDelay * 1e9)) }
             log("start")
         }
-        func stop() async -> String {
+        func stop() async -> String { await stop(press: nil) }
+        func stop(press: MicPress?) async -> String {
             guard running else { endSettle(); return "" }
-            try? await Task.sleep(nanoseconds: UInt64(postRoll * 1e9))
+            let left = press?.postRollLeft(postRoll) ?? postRoll
+            if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)) }
             running = false; log("engineStopped"); endSettle()
             return transcripts.isEmpty ? "" : transcripts.removeFirst()
         }
@@ -62,6 +64,7 @@ final class MicPressTimingTests: XCTestCase {
 
     private var keep: [AnyObject] = []
     private func make() -> (VoiceCoordinator, GateInput, Clock) {
+        MicTuning.overlapOverride = true                    // not whatever an earlier dev launch stored in the defaults
         let c = Clock(); let input = GateInput()
         let training = VoiceTraining(defaults: UserDefaults(suiteName: "MicPressTimingTests")!, persists: false)
         training.debugLearn(.sit, word: "sit"); training.debugLearn(.spin, word: "spin")
@@ -103,5 +106,28 @@ final class MicPressTimingTests: XCTestCase {
         XCTAssertEqual(v.heard?.text, "\u{201C}sit\u{201D}", "words arrive without the 3 s hang: \(input.stampedEvents)")
         XCTAssertLessThan(input.at("engineStopped") ?? 99, 1.5)
         XCTAssertFalse(input.running)
+    }
+
+    // MARK: fix 2
+
+    func testShortHoldPostRollCountsFromTheRelease() async throws {
+        let (v, input, c) = make()
+        input.startDelay = 1.0                                // the engine comes up 1.0 s after the press
+        XCTAssertTrue(v.begin())
+        try await Task.sleep(nanoseconds: 300_000_000)
+        c.t += 0.3; v.release()                               // released at 0.3 s, long enough to be a command
+        try await wait(3.0) { input.events.contains("engineStopped") }
+        let stop = input.at("engineStopped") ?? 99
+        XCTAssertEqual(stop, 1.0, accuracy: 0.15, "stopped at max(release + 0.4, start end) = 1.0 s, not 1.4 s: \(input.stampedEvents)")
+    }
+
+    func testNormalHoldStillStopsExactlyOnePostRollAfterTheRelease() async throws {
+        let (v, input, c) = make()
+        input.startDelay = 0.1
+        XCTAssertTrue(v.begin())
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        c.t += 1.5; v.release()
+        try await wait(3.0) { input.events.contains("engineStopped") }
+        XCTAssertEqual(input.at("engineStopped") ?? 99, 1.9, accuracy: 0.1, "unchanged: release + 0.4 s: \(input.stampedEvents)")
     }
 }

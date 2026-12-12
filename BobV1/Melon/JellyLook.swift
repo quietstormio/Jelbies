@@ -173,6 +173,12 @@ nonisolated enum JellyLook {
         return p
     }
 
+    /// The pipeline the renderer uses: the dual-source blend for the see-through variant, else the plain alpha blend.
+    static func makeWithFallback(device: MTLDevice, library: MTLLibrary, vd: MTLVertexDescriptor, tier: Int, belly: Bool, teddy: Bool, probe: Int, fibre: Int, blended: Bool) -> MTLRenderPipelineState? {
+        makePipeline(device: device, library: library, vd: vd, tier: tier, belly: belly, teddy: teddy, probe: probe, fibre: fibre, blended: blended)
+            ?? makePipeline(device: device, library: library, vd: vd, tier: tier, belly: belly, teddy: teddy, probe: probe, fibre: fibre, blended: blended, dualSource: false)
+    }
+
     /// Depth-only copy of the body draw (no fragment function, empty colour mask): the nearest surface of a see-through body.
     static func makeDepthOnly(device: MTLDevice, library: MTLLibrary, vd: MTLVertexDescriptor) -> MTLRenderPipelineState? {
         guard let vs = library.makeFunction(name: "vsJelly") else { return nil }

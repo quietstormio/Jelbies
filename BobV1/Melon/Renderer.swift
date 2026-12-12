@@ -887,7 +887,7 @@ final class MelonRenderer {
         if jelly {          // JellyLook (round 5): the bath body shader with the jelly finish, keyed apart (100 + mask)
             let m = gfxOpt.bathVariants ? ((slot.sootAny ? 1 : 0) | (slot.foamAny ? 2 : 0) | (l.wet > 0.001 ? 4 : 0) | (l.sparkle > 0.001 ? 8 : 0)) : 15
             if let p = pMatteBathVariants[100 + m] { return p }
-            let p = Self.makeBathVariant(device: device, library: library, vd: meshVD, mask: m, jelly: true) ?? pMatteBath
+            let p = MelonPipelines.shared(device: device, key: "bath/\(100 + m)") { Self.makeBathVariant(device: device, library: library, vd: meshVD, mask: m, jelly: true) } ?? pMatteBath
             pMatteBathVariants[100 + m] = p
             return p
         }
@@ -895,7 +895,7 @@ final class MelonRenderer {
         let mask = (slot.sootAny ? 1 : 0) | (slot.foamAny ? 2 : 0) | (l.wet > 0.001 ? 4 : 0) | (l.sparkle > 0.001 ? 8 : 0)
         if mask == 15 { return pMatteBath }
         if let p = pMatteBathVariants[mask] { return p }
-        let p = Self.makeBathVariant(device: device, library: library, vd: meshVD, mask: mask) ?? pMatteBath
+        let p = MelonPipelines.shared(device: device, key: "bath/\(mask)") { Self.makeBathVariant(device: device, library: library, vd: meshVD, mask: mask) } ?? pMatteBath
         pMatteBathVariants[mask] = p
         return p
     }
@@ -938,8 +938,7 @@ final class MelonRenderer {
         let key = tier + (belly ? 10 : 0) + (teddy ? 20 : 0) + 100 * matteProbe + 1000 * gfxOpt.fibreMode + (blended ? 5000 : 0)
         if let p = pJellyLook[key] { return p }
         // the see-through variant uses dual-source blending (tint what is behind); if that pipeline cannot be made, the plain alpha blend is the fallback
-        guard let p = JellyLook.makePipeline(device: device, library: library, vd: meshVD, tier: tier, belly: belly, teddy: teddy, probe: matteProbe, fibre: gfxOpt.fibreMode, blended: blended)
-                ?? JellyLook.makePipeline(device: device, library: library, vd: meshVD, tier: tier, belly: belly, teddy: teddy, probe: matteProbe, fibre: gfxOpt.fibreMode, blended: blended, dualSource: false) else { return nil }
+        guard let p = MelonPipelines.shared(device: device, key: "look/\(key)", { JellyLook.makeWithFallback(device: device, library: library, vd: meshVD, tier: tier, belly: belly, teddy: teddy, probe: matteProbe, fibre: gfxOpt.fibreMode, blended: blended) }) else { return nil }
         pJellyLook[key] = p
         return p
     }
@@ -949,9 +948,7 @@ final class MelonRenderer {
 
     // MARK: jersey (Wear/GfxJersey.metal)
 
-    private func jerseyPipeline(jelly: Bool = false) -> MTLRenderPipelineState? {
-        if jelly, let p = pJerseyJelly { return p }
-        if !jelly, let p = pJersey { return p }
+    nonisolated static func makeJerseyPipeline(device: MTLDevice, library: MTLLibrary, vd: MTLVertexDescriptor, jelly: Bool) -> MTLRenderPipelineState? {
         var fsJ: MTLFunction?
         if jelly { let cv = MTLFunctionConstantValues(); var on = true; cv.setConstantValue(&on, type: .bool, index: 5); fsJ = try? library.makeFunction(name: "fsSoftMatteJersey", constantValues: cv) }
         else { fsJ = try? library.makeFunction(name: "fsSoftMatteJersey", constantValues: MTLFunctionConstantValues()) }
@@ -959,11 +956,18 @@ final class MelonRenderer {
         let d = MTLRenderPipelineDescriptor()
         d.label = "matte jersey"
         d.vertexFunction = vs; d.fragmentFunction = fs
-        d.vertexDescriptor = meshVD
-        d.colorAttachments[0].pixelFormat = Self.hdrFormat
-        d.depthAttachmentPixelFormat = Self.depthFormat
-        d.rasterSampleCount = Self.msaa
+        d.vertexDescriptor = vd
+        d.colorAttachments[0].pixelFormat = hdrFormat
+        d.depthAttachmentPixelFormat = depthFormat
+        d.rasterSampleCount = msaa
         guard let p = try? device.makeRenderPipelineState(descriptor: d) else { print("MelonRenderer: jersey pipeline failed"); return nil }
+        return p
+    }
+
+    private func jerseyPipeline(jelly: Bool = false) -> MTLRenderPipelineState? {
+        if jelly, let p = pJerseyJelly { return p }
+        if !jelly, let p = pJersey { return p }
+        guard let p = MelonPipelines.shared(device: device, key: jelly ? "jerseyJelly" : "jersey", { Self.makeJerseyPipeline(device: device, library: library, vd: meshVD, jelly: jelly) }) else { return nil }
         if jelly { pJerseyJelly = p } else { pJersey = p }
         return p
     }
@@ -1309,7 +1313,7 @@ final class MelonRenderer {
                 }
             }
             if !jellyLater.isEmpty {          // JellyLook: see-through bodies, far to near: depth pre-pass, then the blended colour over what is behind, then the eyes
-                if pJellyDepth == nil { pJellyDepth = JellyLook.makeDepthOnly(device: device, library: library, vd: meshVD) }
+                if pJellyDepth == nil { pJellyDepth = MelonPipelines.shared(device: device, key: "jellyDepth") { JellyLook.makeDepthOnly(device: device, library: library, vd: meshVD) } }
                 if dsJellyLessEqual == nil { dsJellyLessEqual = JellyLook.makeLessEqualNoWrite(device: device) }
                 let far = jellyLater.sorted { a, b in
                     let ba = bobBounds(a), bb = bobBounds(b)
