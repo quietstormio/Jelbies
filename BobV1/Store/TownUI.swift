@@ -223,6 +223,15 @@ struct TownView: View {
         return shown.first { $0.id == id }
     }
 
+    /// The first-day tour's town card stands in the right pane of a phone held sideways (`TourLayout`): the map takes the room left of it (left-aligned, 12 pt clear of the card), so every label is whole. nil: the usual 520 pt, centred.
+    private var tourMapWidth: CGFloat? {
+        guard !PadLayout.isPad, Tutorial.shared.shownStep?.id == "out.town",
+              let w = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: { $0.isKeyWindow }),
+              TourLayout.isLandscape(w.bounds.size) else { return nil }
+        let safe = TipWindowHost.safeInsets
+        return min(520, max(0, TourLayout.townMapRight(size: w.bounds.size, safe: safe) - (safe.left + 16)))
+    }
+
     private var shown: [Place] { category == .all ? places : places.filter { $0.cats.contains(category) } }
 
     var body: some View {
@@ -285,7 +294,8 @@ struct TownView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
-                        .frame(maxWidth: 520)
+                        .frame(maxWidth: tourMapWidth ?? 520)
+                        .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
                     LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
                         ForEach(shown) { p in tile(p, compact: compact) }
                     }

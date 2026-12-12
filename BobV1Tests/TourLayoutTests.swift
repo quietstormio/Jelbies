@@ -140,4 +140,24 @@ final class TourLayoutTests: XCTestCase {
             if !d.isPad { XCTAssertEqual(p.frame.minY, d.safe.top + 64.5, accuracy: 0.5, "\(d.name): not at the sideways top-centre cards' top edge") }
         }
     }
+
+    /// The town step ("Where to?") held sideways: no map label is under the card. Phone: the map's right limit is 12 pt before the card's pane and the map stays big (about 390 pt on the SE, 490 on the Pro Max); iPad: the card stands within the map's span (over the sky), never over the tile block beside it.
+    func testTownMapAndCardDoNotOverlapSideways() {
+        let town = Tutorial.homeSteps.first { $0.id == "out.town" }!
+        var checked = 0
+        for d in Self.devices where d.size.width > d.size.height * 1.2 {
+            let p = TourLayout.plan(Self.inputs(d, town, jelmiko: nil))
+            if d.isPad {
+                let m = TourLayout.townPadMap(size: d.size, padScale: Self.padScale(d))
+                XCTAssertGreaterThanOrEqual(p.frame.minX, m.minX - 0.5, "\(d.name): the town card starts left of the map")
+                XCTAssertLessThanOrEqual(p.frame.maxX, m.maxX + 0.5, "\(d.name): the town card reaches the tile block beside the map")
+            } else {
+                let right = TourLayout.townMapRight(size: d.size, safe: d.safe)
+                XCTAssertLessThanOrEqual(right, p.frame.minX - SidewaysTour.gap + 0.5, "\(d.name): the map reaches the card")
+                XCTAssertGreaterThanOrEqual(right - (d.safe.left + 16), 360, "\(d.name): the map is too small")
+            }
+            checked += 1
+        }
+        XCTAssertEqual(checked, 4)
+    }
 }
