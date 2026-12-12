@@ -238,7 +238,7 @@ struct TrophyCaseOverlay: View {
             }
             .shadow(color: .white.opacity(0.55), radius: 0, x: 0, y: 1)          // (the engraved look: a light edge under dark letters)
             .padding(.horizontal, 22).padding(.vertical, 16).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LinearGradient(colors: [brass.opacity(0.95), Color(red: 0.93, green: 0.80, blue: 0.48), brass], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LinearGradient(colors: [brass.opacity(0.95), Color(red: 0.93, green: 0.80, blue: 0.48), brass], startPoint: .topLeading, endPoint: .bottomTrailing)).popupGlow(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(dark.opacity(0.5), lineWidth: 2))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Engraved plate. \(name). \(item.event). \(date)")

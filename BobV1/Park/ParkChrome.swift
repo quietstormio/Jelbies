@@ -304,7 +304,7 @@ struct VisitorCard: View {
             if hasFooter { footer.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footH = $0 } }
         }
         .padding(pad)
-        .background(RoundedRectangle(cornerRadius: 24 * scale, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+        .background(RoundedRectangle(cornerRadius: 24 * scale, style: .continuous).fill(SK.cream).popupGlow(cornerRadius: 24 * scale).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
         .accessibilityElement(children: .contain).accessibilityIdentifier("park-card")
     }
 

@@ -20,7 +20,7 @@ struct ParkGiftCard: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { close() }.accessibilityHidden(true)
+            PopupScrim(catchesTouches: true).onTapGesture { close() }
             if !calm { Confetti(born: born).allowsHitTesting(false).ignoresSafeArea() }
             GeometryReader { g in
                 let art = min(170, max(76, g.size.height - top - bottom - 140))          // (the glow + item art: 170 pt when there is room, smaller in a short band; the rest of the card is text)
@@ -40,7 +40,7 @@ struct ParkGiftCard: View {
                             .font(SK.font(14, .bold)).foregroundStyle(SK.ink.opacity(0.7))
                     }
                     .padding(.horizontal, 26).padding(.vertical, 18)
-                    .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.3), radius: 6, y: 3))
+                    .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(SK.cream).popupGlow(cornerRadius: 28).shadow(color: SK.shadow.opacity(0.3), radius: 6, y: 3))
                     .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
                     .scaleEffect(calm ? 1 : (shown ? 1 : 0.4)).opacity(shown ? 1 : 0)
                     .onTapGesture { close() }

@@ -52,6 +52,7 @@ private struct RaceChromeLayout: View {
                 }
                 ZStack {          // (the results card: centred in the screen, not in what the title leaves)
                     if race.showsCard {
+                        PopupScrim().transition(PopupScrim.transition(motion: !A11ySettings.shared.reduceMotion))
                         RacePlacingsCard(race: race, care: care, maxHeight: max(160, (padH - (compact ? 96 : PadLayout.isPad ? 140 : 88)) / (PadLayout.isPad ? 1.45 : 1)), snug: !compact && !PadLayout.isPad && padH < 700) { race.goHome() }.resultCardSlot()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
@@ -64,7 +65,7 @@ private struct RaceChromeLayout: View {
                     ForfeitHomePill(care: care).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 14).padding(.top, 8)          // (the same corner as the hidden copy in the top bar)
                 }
                 if race.tutorialPending, race.wipe == 0, let card = TipBook.card("race") {          // (first race: the thumb demo loops on the track and a small card explains it; nothing starts before Next)
-                    Color.black.opacity(0.18).ignoresSafeArea().allowsHitTesting(true)
+                    PopupScrim(catchesTouches: true)
                     RacePullSurface(race: race, demoOnly: true).allowsHitTesting(false).accessibilityHidden(true)          // (the demo is drawn above the dim, in its usual place)
                     GeometryReader { g in
                         let land = g.size.width > g.size.height * 1.2
@@ -436,7 +437,7 @@ struct RacePlacingsCard: View {
         }
         .padding(pad)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.3), radius: 6, y: 3))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CareMenu.cream).popupGlow(cornerRadius: 24).shadow(color: FocusStyle.shadow.opacity(0.3), radius: 6, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
     }
 

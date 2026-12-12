@@ -1077,7 +1077,7 @@ struct ResultsScreen: View {
             JellyCoinIcon(size: (tight ? 32 : 40) * k)
             Text("+\(show.earned.coinText)").font(SK.font((tight ? 24 : 28) * k, .black)).resultProbe("coins").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
         }
-        .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky))
+        .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SK.sky).popupGlow(cornerRadius: 20))
         .accessibilityElement(children: .combine).accessibilityLabel("\(show.earned.coinText) JellyCoins").accessibilityIdentifier("results-drops")
     }
 
@@ -1093,7 +1093,7 @@ struct ResultsScreen: View {
             }
         }
         .padding(.horizontal, (tight ? 10 : 14) * k)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0xFFE7A8)).popupGlow(cornerRadius: 20))
         return card.cardProbe("cupCard").accessibilityElement(children: .combine).accessibilityIdentifier("results-cup")
     }
 
