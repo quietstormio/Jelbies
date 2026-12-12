@@ -42,9 +42,9 @@ nonisolated enum ParkGifts {
                 if !nicer, i.price <= 40 { pool.append((i, 2 * 30.0 / Double(i.price))) }
                 else if nicer, i.price > 40, i.price <= 60 { pool.append((i, 1)) }
             case .decor:
-                // small toys only (one room spot), a stack of up to two so decor limits are never pressed
-                guard i.roomUnits == 1, i.decor?.category == .toys, count(i) < 2 else { continue }
-                let w = count(i) == 0 ? 2.0 : 0.6
+                // small toys only (one room spot), and only one the player does not have yet: a toy is owned once (toys-once)
+                guard i.roomUnits == 1, i.decor?.category == .toys, count(i) == 0 else { continue }
+                let w = 2.0
                 if !nicer, i.price <= 35 { pool.append((i, w)) }
                 else if nicer, i.price > 35, i.price <= 50 { pool.append((i, w)) }
             default: break

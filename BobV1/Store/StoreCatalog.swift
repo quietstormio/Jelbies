@@ -82,8 +82,8 @@ nonisolated struct StoreItem: Identifiable, Sendable {
     var roomUnits = 0
     /// A room to live in (Room/RoomDef.swift).
     var room: RoomID? = nil
-    /// Bought once and kept (pages, wearables, rooms; decor placement is part B) as opposed to stacked and used up.
-    var unique: Bool { kind == .trickPage || kind == .shoes || kind == .wear || kind == .room || kind == .toy || kind == .wallFrame }
+    /// Bought once and kept (pages, wearables, rooms, every decor toy incl. the soccer net; furniture can still be bought again) as opposed to stacked and used up.
+    var unique: Bool { kind == .trickPage || kind == .shoes || kind == .wear || kind == .room || kind == .toy || kind == .wallFrame || decor?.category == .toys }
     /// A picture frame: which one (the id is "frame-<WallFrame>").
     var wallFrame: WallFrame? { kind == .wallFrame ? WallFrame(rawValue: String(id.dropFirst(6))) : nil }
     /// A wearable that is earned, not sold (the winner medal): never listed in the shop.
