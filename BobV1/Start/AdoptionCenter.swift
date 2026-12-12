@@ -81,6 +81,7 @@ struct AdoptionCenter: View {
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var bundleSheet = false
+    @State private var bundleFit: CGFloat = 0          // the bundle sheet's own height (it fits its content: no empty band)
     @State private var gateBuy = false
     @State private var gateTarget: BuyTarget = .species
     private enum BuyTarget { case species, bundle }
@@ -312,8 +313,8 @@ struct AdoptionCenter: View {
         }
         #endif
         .sheet(isPresented: $bundleSheet) {
-            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false })
-                .presentationDetents(UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large]).presentationDragIndicator(.visible).padSheetSizing()          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
+            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false }, fitted: $bundleFit)
+                .presentationDetents(bundleFit > 0 ? [.height(bundleFit)] : (UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large])).presentationDragIndicator(.visible).padSheetSizing()          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
         }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")
@@ -931,7 +932,7 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
-            if tabsOn { springTabStrip(height: Self.tabH, font: 13, u: u).frame(width: compact ? 424 : 400, height: Self.tabH).offset(x: compact ? 8 : 20, y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13, u: u).frame(width: compact ? 424 : (u < 0.9 ? 412 : 400), height: Self.tabH).offset(x: compact ? 8 : (u < 0.9 ? 14 : 20), y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
     }
 
@@ -955,21 +956,35 @@ struct AdoptionCenter: View {
     // (The strip's text stops growing at 1.15x so the five words fit their pills at every text size; the default size is unchanged.)
     private func springTabStrip(height: CGFloat, font: CGFloat, u: CGFloat) -> some View {
         let grow = max(0, (hitMin(u) - height) / 2)          // the pills keep their look; the touch area is 44 pt on screen
-        return HStack(spacing: 4) {
+        let tight = u < 0.9          // the smallest phones: each pill is as wide as its (bold) word plus about 6 pt on screen each side, 4.5 pt between pills; other screens keep five equal pills
+        let padH = max(8, 8.3 / max(u, 0.1)), gapH = max(4, 4.5 / max(u, 0.1))
+        return HStack(spacing: tight ? gapH : 4) {
             ForEach(springTabList, id: \.tab.rawValue) { entry in
                 let on = entry.tab == spTab
                 Button { selectSpringTab(entry.tab) } label: {
-                    Text(entry.tab.title).font(JFont.scaled(fs(font, real: 11.5, u), on ? .heavy : .bold, cap: 1.15)).foregroundStyle(SK.ink)
-                        .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
-                        .frame(maxWidth: .infinity, minHeight: height)
-                        .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.58)))          // (dark text on a lighter pill: 4.5 : 1 on the dark backdrops too)
-                        .padding(.vertical, grow).contentShape(Rectangle()).padding(.vertical, -grow)
+                    let f = JFont.scaled(fs(font, real: 11.5, u), on ? .heavy : .bold, cap: 1.15)
+                    Group {
+                        if tight {
+                            ZStack {
+                                Text(entry.tab.title).font(JFont.scaled(fs(font, real: 11.5, u), .heavy, cap: 1.15)).lineLimit(1).fixedSize().opacity(0).accessibilityHidden(true)          // (reserves the bold width: picking a tab never moves the row)
+                                Text(entry.tab.title).font(f).lineLimit(1).fixedSize()
+                            }
+                            .foregroundStyle(SK.ink).padding(.horizontal, padH).frame(minHeight: height)
+                        } else {
+                            Text(entry.tab.title).font(f).foregroundStyle(SK.ink)
+                                .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
+                                .frame(maxWidth: .infinity, minHeight: height)
+                        }
+                    }
+                    .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.58)))          // (dark text on a lighter pill: 4.5 : 1 on the dark backdrops too)
+                    .padding(.vertical, grow).contentShape(Rectangle()).padding(.vertical, -grow)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(entry.tab.title), \(entry.pages.count) Jelmiko").accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("spring-tab-\(String(describing: entry.tab))")
             }
         }
+        .frame(maxWidth: .infinity)
         .pickerKeepClear(step == .species)
     }
 
