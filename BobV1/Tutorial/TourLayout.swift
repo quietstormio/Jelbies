@@ -73,6 +73,23 @@ enum TourLayout {
         return min(w, max(size.width * 0.4, 180))
     }
 
+    /// The town step on a phone held sideways: the card stands in the right pane (the first spot `SidewaysTour.place` tries: nothing on the Go out screens is an obstacle), so the "Where to?" map takes the room to the left of it:
+    /// the screen x its right edge may reach (12 pt before the card). The card itself does not move (one width, one right edge for every sideways card).
+    static func townMapRight(size: CGSize, safe: UIEdgeInsets) -> CGFloat {
+        let step = Tutorial.homeSteps.first { $0.id == "out.town" }!
+        return size.width - safe.right - SidewaysTour.gap - sideWidth(step: step, size: size, safe: safe) - SidewaysTour.gap
+    }
+
+    /// The town step on a phone held sideways: the spacer under the map so the tile block starts 12 pt under the card's bottom edge (0 when it already does, as on the Pro Max).
+    /// `tilesTop` is where the tiles start with no spacer; a spacer of height h moves them down by h + 12 (one more stack gap), so h = card bottom - tilesTop.
+    static func townTileClear(cardBottom: CGFloat, tilesTop: CGFloat) -> CGFloat { max(0, cardBottom - tilesTop) }
+
+    /// The "Where to?" map (the sky card) of an iPad held sideways, as `TownView` / `TownPadLayout` place it: the screen x span of the left 60 % of the page. The tile block stands right of it.
+    static func townPadMap(size: CGSize, padScale: CGFloat) -> (minX: CGFloat, maxX: CGFloat) {
+        let w = min(size.width - 2 * Space.gutter * padScale, 900 * padScale), x0 = (size.width - w) / 2
+        return (x0, x0 + TownPadLayout.make(size: CGSize(width: w, height: size.height), pad: padScale, count: 10).mapW)
+    }
+
     static func plan(_ i: TourInputs) -> TourPlan {
         let step = i.step, size = i.size, safe = i.safe
         let landscape = isLandscape(size), phone = !i.isPad, intro = step.kind == .intro
@@ -158,6 +175,11 @@ enum TourLayout {
         var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: i.natural / full * cs, wide: false, avoid: nil, stationary: true, cardScale: cs, introDesign: intro || i.isPad, isPad: i.isPad)
         if i.isPad { r.frame.origin.y = max(r.frame.minY, safe.top + padRowClear) }
         if i.isPad, step.id == "out.town", let tabs { r.frame.origin.y = max(r.frame.minY, tabs.maxY + 8) }          // (the town step on an iPad, either way up: under the tab row too)
+        if i.isPad, landscape, step.id == "out.town" {          // (the town step on an iPad on its side: centred over the map, so no tile of the block beside it is under the card)
+            let m = townPadMap(size: size, padScale: i.padScale)
+            r.frame.origin.x = max(m.minX, (m.minX + m.maxX - r.frame.width) / 2)
+            if let tabs { r.frame.origin.y = max(r.frame.minY, tabs.maxY + Space.row * i.padScale + 8) }          // (and at least 8 pt inside the map's sky: the map starts one row gap under the tab row)
+        }
         if phone {
             r.frame = CGRect(x: safe.left + 16, y: r.frame.minY, width: size.width - safe.left - safe.right - 32, height: r.frame.height)          // (every phone card: the screen width minus 32, the top row's outer edges)
             r.frame.origin.y = max(r.frame.minY, safe.top + phoneRowClear)
