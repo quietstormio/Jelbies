@@ -118,12 +118,12 @@ struct SkinPackPage: View {
         return ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
                 stageBlock(s: s, width: paneL, k: k).frame(width: paneL, height: H - ins.top - bottom, alignment: .center)
-                VStack(spacing: roomy ? (PadLayout.isPad ? 26 : 14) : 6) {          // (the column sits centred; spare height goes above and below it, no gap over 28 pt)
+                VStack(spacing: roomy ? (PadLayout.isPad ? 0 : 14) : 6) {          // (the column sits centred; spare height goes above and below it. This page is drawn in a space scaled by k, so on an iPad the pills' and dots' own touch padding already makes each gap about 28 pt on screen: no extra spacing)
                     header(size: roomy ? (PadLayout.isPad ? 42 : 34) : 28)
                     tabStrip(width: paneR - 32)
                     dots(width: paneR - 24)
                     if roomy {
-                        card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)          // (a tall screen always has the room: the whole card, never a clipped edge)
+                        card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.top, PadLayout.isPad ? 4 : 0).padding(.bottom, PadLayout.isPad ? 8 : 0)          // (a tall screen always has the room: the whole card, never a clipped edge)
                     } else {
                         ViewThatFits(in: .vertical) {          // (the card at its own height when it fits; a short phone scrolls it between the dots and the buy button)
                             card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)

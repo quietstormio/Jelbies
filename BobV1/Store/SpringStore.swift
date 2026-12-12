@@ -70,6 +70,10 @@ final class SpringStore {
     func stop() { listener?.cancel(); listener = nil }
 
     func loadProducts() async {
+        #if targetEnvironment(simulator)
+        // Test seam (simulator only): `-SpringNoProducts 1` behaves as if the App Store returned nothing, even when the scheme loads JellySpring.storekit.
+        if UserDefaults.standard.bool(forKey: "SpringNoProducts") { products = [:]; packProducts = [:]; availability = .unavailable; packsLoaded = true; return }
+        #endif
         do {
             let found = try await Product.products(for: SpringProducts.allIDs + Packs.allProductIDs)
             let specials = Set(SpringProducts.allIDs)

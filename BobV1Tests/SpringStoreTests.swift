@@ -170,6 +170,16 @@ final class SpringStoreTests: XCTestCase {
 
     // MARK: pure states
 
+    /// Release rule: with no product loaded and the test unlock off, no on-sale Jelmiko (and no bundle) shows any price text, so the page reads "Not available right now", never a made-up price.
+    func testNoProductAndTestModeOffMeansNoPriceForEveryOnSaleId() {
+        let was = TestAllSpecies.enabled; TestAllSpecies.enabled = false; defer { TestAllSpecies.enabled = was }
+        let store = freshStore()
+        XCTAssertFalse(store.previewOn)
+        for sp in SpringLineup.onSale { XCTAssertNil(store.price(for: sp), "species \(sp) must not show a price with no product") }
+        XCTAssertNil(store.bundlePrice)
+        XCTAssertFalse(store.moneyAvailable)
+    }
+
     func testProductsUnavailableIsCoinsOnly() {
         let store = freshStore()          // never loaded: .loading
         XCTAssertFalse(store.moneyAvailable)
