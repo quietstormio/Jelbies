@@ -29,7 +29,7 @@ final class ShowStageBodiesTests: XCTestCase {
         for k in 0..<3 { spots.append(("rest\(k)", ShowStage.rivalRest(k))) }
         // the phone on its side has its own seats; the gate (where back-seat walks pass) keeps a body and a half from every seat
         let side: [SIMD2<Float>] = [ShowStage.playerSpot, ShowStage.playerAside(sideways: true)] + (0..<3).map { ShowStage.rivalRest($0, sideways: true) }
-        for i in side.indices { for j in side.indices where j > i { XCTAssertGreaterThan(simd_distance(side[i], side[j]), 1.5, "sideways seats \(i), \(j) overlap") } }
+        for i in side.indices { for j in side.indices where j > i { XCTAssertGreaterThan(simd_distance(side[i], side[j]), 1.44, "sideways seats \(i), \(j) overlap") } }          // (show-line-r2: the waiting row on its side is 1.45 apart: two body radii are 1.4)
         for q in [ShowStage.playerAside(), ShowStage.playerAside(sideways: true)] + (0..<3).flatMap { [ShowStage.rivalRest($0), ShowStage.rivalRest($0, sideways: true)] } { XCTAssertGreaterThan(simd_distance(ShowStage.gate, q), 1.4, "the gate is clear of every seat") }
         for j in 0..<3 { spots.append(("far\(j)", GameCare.showFarSpot(j))); spots.append(("spawn\(j)", SIMD2(40 + Float(j) * 3, 0))) }
         for id in 0..<6 { spots.append(("park\(id)", ShowStage.parkSpot(id))) }
