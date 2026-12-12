@@ -129,3 +129,38 @@ nonisolated enum SpringStates {
         return bothFull(home: home, camp: camp) ? "Home and Camp are full" : "\(min(home, cap))/\(cap) at home"
     }
 }
+
+/// What the premium store's cash Jelly Spring says while its products load, once they have, and when they could not be loaded (pure; PremiumStoreView and SkinPackPage only draw it).
+/// "Not available right now" is only ever shown after a request has FINISHED with nothing to sell; until then the neutral "Loading" shows, so a slow connection never reads a no that turns into a yes.
+nonisolated enum PremiumCardState {
+    /// The store front card's state: `hasPrice` = at least one on-sale Jelmiko has a price; `settled` = a product request has finished and none is running now (`SpringStore.productsSettled`).
+    enum Phase: Equatable { case loading, loaded, failed }
+    static func phase(hasPrice: Bool, settled: Bool) -> Phase { hasPrice ? .loaded : (settled ? .failed : .loading) }
+    /// The card's right-hand line: "Costs real money" only when a bar inside can really charge.
+    static func cardText(_ p: Phase) -> String {
+        switch p { case .loading: return "Loading\u{2026}"; case .loaded: return "Costs real money"; case .failed: return "Not available right now" }
+    }
+    /// The card's spoken ending.
+    static func cardSpoken(_ p: Phase) -> String {
+        switch p { case .loading: return "loading"; case .loaded: return "Costs real money"; case .failed: return "not available right now" }
+    }
+
+    /// One Jelmiko page's gold bar.
+    enum Bar: Equatable { case buy(String), pending(String), yours, loading, unavailable }
+    static func bar(owned: Bool, pending: Bool, price: String?, settled: Bool) -> Bar {
+        if owned { return .yours }
+        if let price { return pending ? .pending(price) : .buy(price) }
+        return settled ? .unavailable : .loading
+    }
+    static func barText(_ b: Bar, name: String) -> String {
+        switch b {
+        case .buy(let price), .pending(let price): return "\(name) \u{00B7} \(price)"
+        case .yours: return "Yours"
+        case .loading: return "Loading\u{2026}"
+        case .unavailable: return "Not available right now"
+        }
+    }
+    static func barEnabled(_ b: Bar) -> Bool { if case .buy = b { return true }; return false }
+    /// "Costs real money" sits under the bar only when a price is on it.
+    static func barShowsCosts(_ b: Bar) -> Bool { switch b { case .buy, .pending: return true; default: return false } }
+}
