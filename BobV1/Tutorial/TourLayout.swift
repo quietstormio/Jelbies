@@ -80,6 +80,10 @@ enum TourLayout {
         return size.width - safe.right - SidewaysTour.gap - sideWidth(step: step, size: size, safe: safe) - SidewaysTour.gap
     }
 
+    /// The town step on a phone held sideways: the spacer under the map so the tile block starts 12 pt under the card's bottom edge (0 when it already does, as on the Pro Max).
+    /// `tilesTop` is where the tiles start with no spacer; a spacer of height h moves them down by h + 12 (one more stack gap), so h = card bottom - tilesTop.
+    static func townTileClear(cardBottom: CGFloat, tilesTop: CGFloat) -> CGFloat { max(0, cardBottom - tilesTop) }
+
     /// The "Where to?" map (the sky card) of an iPad held sideways, as `TownView` / `TownPadLayout` place it: the screen x span of the left 60 % of the page. The tile block stands right of it.
     static func townPadMap(size: CGSize, padScale: CGFloat) -> (minX: CGFloat, maxX: CGFloat) {
         let w = min(size.width - 2 * Space.gutter * padScale, 900 * padScale), x0 = (size.width - w) / 2
@@ -174,6 +178,7 @@ enum TourLayout {
         if i.isPad, landscape, step.id == "out.town" {          // (the town step on an iPad on its side: centred over the map, so no tile of the block beside it is under the card)
             let m = townPadMap(size: size, padScale: i.padScale)
             r.frame.origin.x = max(m.minX, (m.minX + m.maxX - r.frame.width) / 2)
+            if let tabs { r.frame.origin.y = max(r.frame.minY, tabs.maxY + Space.row * i.padScale + 8) }          // (and at least 8 pt inside the map's sky: the map starts one row gap under the tab row)
         }
         if phone {
             r.frame = CGRect(x: safe.left + 16, y: r.frame.minY, width: size.width - safe.left - safe.right - 32, height: r.frame.height)          // (every phone card: the screen width minus 32, the top row's outer edges)

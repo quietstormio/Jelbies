@@ -232,6 +232,27 @@ struct TownView: View {
         return min(520, max(0, TourLayout.townMapRight(size: w.bounds.size, safe: safe) - (safe.left + 16)))
     }
 
+    @State private var mapBottomInContent: CGFloat = 0
+    @State private var scrollTop: CGFloat = 0
+    @State private var tourCardBottom: CGFloat = 0
+
+    /// Extra space under the map while the tour map is active: the tile block starts 12 pt under the card's real bottom edge (0 when it is already clear, e.g. the Pro Max).
+    private var tourTileClear: CGFloat {
+        guard tourCardBottom > 0 else { return 0 }
+        let tilesTop = scrollTop + mapBottomInContent + 12          // (where the tiles start with no spacer; a spacer of height h moves them by h + 12, so h = card bottom - tilesTop)
+        return TourLayout.townTileClear(cardBottom: tourCardBottom, tilesTop: tilesTop)
+    }
+
+    /// The tour card's frame is set by the overlay after this screen appears and is not observable: read it while the tour map is up.
+    private func trackTourCard() async {
+        guard tourMapWidth != nil else { tourCardBottom = 0; return }
+        while !Task.isCancelled {
+            let b = Tutorial.shared.shownStep?.id == "out.town" ? Tutorial.shared.cardFrame.maxY : 0
+            if abs(b - tourCardBottom) > 0.5 { tourCardBottom = b }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+    }
+
     private var shown: [Place] { category == .all ? places : places.filter { $0.cats.contains(category) } }
 
     var body: some View {
@@ -296,14 +317,19 @@ struct TownView: View {
                     AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home)
                         .frame(maxWidth: tourMapWidth ?? 520)
                         .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("townContent")).maxY }, action: { mapBottomInContent = $0 })
+                    if tourMapWidth != nil, tourTileClear > 0 { Color.clear.frame(height: tourTileClear) }          // (the tour card stands in the right pane: the tile block starts 12 pt under its bottom edge)
                     LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
                         ForEach(shown) { p in tile(p, compact: compact) }
                     }
                     Color.clear.frame(height: 1).id("town-bottom")
                 }
                 .padding(.bottom, 16)
+                .coordinateSpace(name: "townContent")
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: { scrollTop = $0 })
+            .task(id: tourMapWidth != nil) { await trackTourCard() }
             .task { await devScrollBottom(proxy) }
             }
             }

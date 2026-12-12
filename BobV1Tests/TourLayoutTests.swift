@@ -151,10 +151,19 @@ final class TourLayoutTests: XCTestCase {
                 let m = TourLayout.townPadMap(size: d.size, padScale: Self.padScale(d))
                 XCTAssertGreaterThanOrEqual(p.frame.minX, m.minX - 0.5, "\(d.name): the town card starts left of the map")
                 XCTAssertLessThanOrEqual(p.frame.maxX, m.maxX + 0.5, "\(d.name): the town card reaches the tile block beside the map")
+                // the map (sky) starts one row gap under the tab row: the card stands at least 8 pt inside it
+                let tabs = Self.spots(d)["town-tabs"]!.rect
+                let skyTop = tabs.maxY + Space.row * Self.padScale(d)
+                XCTAssertGreaterThanOrEqual(p.frame.minY, skyTop + 8 - 0.5, "\(d.name): the town card straddles the map's top edge")
             } else {
                 let right = TourLayout.townMapRight(size: d.size, safe: d.safe)
                 XCTAssertLessThanOrEqual(right, p.frame.minX - SidewaysTour.gap + 0.5, "\(d.name): the map reaches the card")
                 XCTAssertGreaterThanOrEqual(right - (d.safe.left + 16), 360, "\(d.name): the map is too small")
+                // the tile block (starts about y 319 on the SE, 372 on the Pro Max, measured) is pushed 12 pt clear of the card's bottom edge
+                let tilesTop: CGFloat = d.size.height < 400 ? 319 : 372
+                let clear = TourLayout.townTileClear(cardBottom: p.frame.maxY, tilesTop: tilesTop)
+                XCTAssertGreaterThanOrEqual(tilesTop + clear + 12, p.frame.maxY + 12 - 0.5, "\(d.name): the card overlaps the tiles")
+                if d.size.height >= 400 { XCTAssertEqual(clear, 0, "\(d.name): an empty band under the map") }
             }
             checked += 1
         }
