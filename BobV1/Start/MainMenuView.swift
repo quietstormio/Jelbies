@@ -183,7 +183,7 @@ struct MainMenuView: View {
     /// "Start over?" as the white card with the thick Jelly rim, over a pale veil.
     private var confirmCard: some View {
         ZStack {
-            Color.white.opacity(0.6).ignoresSafeArea().onTapGesture { confirmNew = false }
+            PopupScrim(catchesTouches: true).onTapGesture { confirmNew = false }
             GeometryReader { geo in
             if HUDLayout.isPad {          // iPad: the card is drawn at iPad size and sits in the middle of the safe area (the Continue / New Game stack is hidden behind the veil meanwhile: PadFit.swift)
                 confirmCardBody(width: min(340, geo.size.width - 48))
@@ -221,7 +221,7 @@ struct MainMenuView: View {
         .padding(.horizontal, 22).padding(.vertical, 20)
         .frame(maxWidth: width == nil ? 340 : nil)
         .frame(width: width)
-        .cloudCard(radius: 30)
+        .cloudCard(radius: 30).popupGlow(cornerRadius: 30)
     }
 }
 

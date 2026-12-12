@@ -91,7 +91,7 @@ struct GroomChrome: View {
 
     private var picker: some View {
         ZStack {
-            Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.28).ignoresSafeArea().onTapGesture { groom.cancelPicker() }.accessibilityHidden(true)
+            PopupScrim(catchesTouches: true).onTapGesture { groom.cancelPicker() }
             if PadLayout.isPad {
                 GeometryReader { geo in
                     // iPad: the card is exactly as tall as its content (a flexible maxHeight frame takes the whole proposal and left empty bands above and below),
@@ -108,6 +108,7 @@ struct GroomChrome: View {
                         .frame(maxWidth: 580)
                         .frame(height: min(padContentH > 0 ? padContentH : avail, avail))
                         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+                        .popupGlow(cornerRadius: 26)
                         .padding(.horizontal, 16)
                         }          // iPad: larger type and targets (PadScaled: the layout bounds are the drawn size)
                         .accessibilityElement(children: .contain).accessibilityIdentifier("groom-picker")
@@ -132,6 +133,7 @@ struct GroomChrome: View {
                 }
                 .frame(maxWidth: 460)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+                .popupGlow(cornerRadius: 26)
                 .padding(.horizontal, 16)
                 .opacity(padContentH > 0 ? 1 : 0)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("groom-picker")

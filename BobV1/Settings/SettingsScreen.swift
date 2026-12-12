@@ -262,7 +262,7 @@ struct SettingsScreen: View {
 
     private var resetCard: some View {
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { confirmReset = false }
+            PopupScrim(catchesTouches: true).onTapGesture { confirmReset = false }
             if HUDLayout.isPad {          // iPad: iPad-sized and centred on the screen (PadFit.swift); the phone keeps the scrolling card below
                 GeometryReader { geo in
                     resetCardBody(width: min(340, geo.size.width - 48))
@@ -291,7 +291,7 @@ struct SettingsScreen: View {
             Button("Keep my save") { confirmReset = false }
                 .buttonStyle(JellyButtonStyle(.primary, size: 18, minHeight: 48)).accessibilityIdentifier("settings-reset-cancel")
         }
-        .padding(20).frame(maxWidth: width == nil ? 340 : nil).frame(width: width).cloudCard(radius: 30)
+        .padding(20).frame(maxWidth: width == nil ? 340 : nil).frame(width: width).cloudCard(radius: 30).popupGlow(cornerRadius: 30)
     }
 }
 

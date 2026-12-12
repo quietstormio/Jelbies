@@ -18,7 +18,7 @@ struct SoapPickCard: View {
         let pre = care.preselectedSoap
         let tile: CGFloat = max(88, min(landscape ? 108 : 112, (width - 32 - 28 - 16) / 3))
         ZStack {
-            Color.black.opacity(0.28).ignoresSafeArea().onTapGesture { care.dismissSoapCard() }
+            PopupScrim(catchesTouches: true).onTapGesture { care.dismissSoapCard() }
             VStack(spacing: landscape ? 4 : 10) {
                 HStack {
                     Text("Pick a soap").playFont(landscape ? 17 : 21, .bold).foregroundStyle(CareMenu.brown)
@@ -38,6 +38,7 @@ struct SoapPickCard: View {
             }
             .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, landscape ? 8 : 14)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CareMenu.cream).shadow(color: .black.opacity(0.25), radius: 14, y: 4))
+            .popupGlow(cornerRadius: 24)
             .fixedSize()
             .accessibilityElement(children: .contain).accessibilityIdentifier("soap-card")
             .padCard(window: window, centered: true)

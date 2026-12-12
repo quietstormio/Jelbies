@@ -219,7 +219,7 @@ struct ParkChrome: View {
     /// Who comes along: a chip per Jelbie (all on to start), then Go.
     private var picker: some View {
         ZStack {
-            Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.28).ignoresSafeArea().onTapGesture { park.cancelPicker() }.accessibilityHidden(true)
+            PopupScrim(catchesTouches: true).onTapGesture { park.cancelPicker() }
             VStack(spacing: 12) {
                 HStack {
                     Image(systemName: "tree.fill").font(.system(size: 20, weight: .heavy)).foregroundStyle(SK.ink)
@@ -248,6 +248,7 @@ struct ParkChrome: View {
             }
             .padding(16).frame(maxWidth: PadLayout.isPad ? 560 : 440)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
+            .popupGlow(cornerRadius: 26)
             .padding(.horizontal, 16)
             .accessibilityElement(children: .contain).accessibilityIdentifier("park-picker")
         }

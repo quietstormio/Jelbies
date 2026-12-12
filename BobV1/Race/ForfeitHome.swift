@@ -59,10 +59,9 @@ struct ForfeitHomeCard: View {
         if care.forfeitAsk, care.canForfeit {
             GeometryReader { geo in
             ZStack {
-                Color.black.opacity(0.35).ignoresSafeArea()
+                PopupScrim(catchesTouches: true)
                     .contentShape(Rectangle())
                     .onTapGesture { AudioHub.shared.uiTap(); care.keepPlaying() }
-                    .accessibilityHidden(true)
                 card.padCard(window: HUDLayout.padWindowSize, free: geo.size, centered: true)          // (scale from the whole window so upright and sideways match; centred in the safe area like the phone)
             }
             }
@@ -84,6 +83,7 @@ struct ForfeitHomeCard: View {
                         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0x4D331F).opacity(0.10), lineWidth: 1))
                         .shadow(color: Color(hex: 0x5A3A2A).opacity(0.3), radius: 10, y: 4)
                 )
+                .popupGlow(cornerRadius: 24)
                 .padding(24)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("forfeit-card")
     }

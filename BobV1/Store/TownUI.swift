@@ -948,8 +948,8 @@ struct BagSheet: View {
         if let item = sellAsk {
             let pay = StoreBook.sellPrice(item)
             ZStack {
-                Color.black.opacity(0.35).ignoresSafeArea().contentShape(Rectangle())
-                    .onTapGesture { AudioHub.shared.uiTap(); sellAsk = nil }.accessibilityHidden(true)
+                PopupScrim(catchesTouches: true).contentShape(Rectangle())
+                    .onTapGesture { AudioHub.shared.uiTap(); sellAsk = nil }
                 VStack(spacing: 14) {
                     Text("Sell \(item.name)?").font(SK.font(22, .black)).foregroundStyle(SK.ink).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                     Text("You get \(pay) JellyCoin\(pay == 1 ? "" : "s").").font(SK.font(16, .semibold)).foregroundStyle(SK.ink.opacity(0.8)).multilineTextAlignment(.center)
@@ -964,6 +964,7 @@ struct BagSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0x4D331F).opacity(0.10), lineWidth: 1))
                         .shadow(color: Color(hex: 0x5A3A2A).opacity(0.3), radius: 10, y: 4)
                 )
+                .popupGlow(cornerRadius: 24)
                 .padding(24)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("sell-card")
             }
