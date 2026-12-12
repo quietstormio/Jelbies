@@ -183,7 +183,8 @@ final class GameMessageTests: XCTestCase {
             }
         }
         // the pattern of an ad-hoc overlay: `if let x = <something>.toast / .refusal / .notice` (or the old boughtToast) in a view. The allowlist is the second pass (competition screens, the bath, the world label above a head).
-        let secondPass = ["Show/", "Bath/", "Volley/", "Race/", "Needs/RefusalLabel.swift", "Groomer/GroomChrome.swift"]
+        // (Start/SpringMoneyViews.swift: the store sheet's inline status line lives inside its own sheet, not in a room.)
+        let secondPass = ["Show/", "Bath/", "Volley/", "Race/", "Needs/RefusalLabel.swift", "Groomer/GroomChrome.swift", "Start/SpringMoneyViews.swift"]
         let rx = try NSRegularExpression(pattern: #"if let \w+ = \w+(\.\w+)*\.(toast|refusal|notice)\b(?!\()|boughtToast"#)
         guard let en2 = fm.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
         for case let u as URL in en2 where u.pathExtension == "swift" {
