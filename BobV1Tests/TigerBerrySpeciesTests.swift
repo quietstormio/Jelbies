@@ -19,15 +19,19 @@ final class TigerBerrySpeciesTests: XCTestCase {
         XCTAssertEqual(JellyRoster.baseNames[8], "Berry")
         XCTAssertEqual(JellyRoster.knownCount, 29)
         XCTAssertEqual(JellyRoster.baseNames.count, JellyRoster.knownCount)
-        XCTAssertEqual(JellyRoster.characterCount, 4, "not offered: the intro / Jelly Spring pickers still show four")
+        XCTAssertEqual(JellyRoster.characterCount, 4, "the free first-gift picker still shows the four starters")
+        XCTAssertEqual(SpringLineup.onSale.count, 18, "1.0 sells 18 Jelmiko")
+        XCTAssertEqual(SpeciesInfo.springTab(of: JellyRoster.berryID), .classics, "Berry is an original (Classics tab)")
         for id in Self.both {
             XCTAssertTrue(JellyRoster.isValid(id))
             XCTAssertEqual(JellyRoster.species(id), id)
             XCTAssertEqual(JellyRoster.feature(id), JellyFeature.none, "the plain body: no ears, no tail, no wings")
             XCTAssertEqual(JellyRoster.palette(id)?.jellySpecies, id)
             XCTAssertFalse(JellyRoster.defaultIDs.contains(id))
-            XCTAssertFalse(SpeciesInfo.order.contains(id), "not in the starter picker (the free first gift)")
-            XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), id == JellyRoster.tigerID, "Tiger is a coins-only Spring special since 12-02; Berry stays held back")
+            XCTAssertFalse(SpeciesInfo.order.contains(id), "not one of the four starters in the picker (the free first gift)")
+            XCTAssertEqual(SpringLineup.onSale.contains(id), id == JellyRoster.berryID, "1.0 lineup: Berry is an original on sale in the Spring's Classics tab; Tiger is held back")
+            XCTAssertEqual(SpringLineup.later.contains(id), id == JellyRoster.tigerID, "Tiger is held back for an update; Berry is not")
+            XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), id == JellyRoster.berryID, "only Berry is a Spring page in 1.0")
             for n in 1...3 { XCTAssertFalse(JellyRoster.sanitised(Array(0..<n)).contains(id)) }
         }
     }
