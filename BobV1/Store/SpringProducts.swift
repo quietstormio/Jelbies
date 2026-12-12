@@ -13,7 +13,7 @@ nonisolated enum SpringProducts {
 
     /// The STABLE key of each special that has a product (never the display name: the lineup was renamed on 11-30). EVERY non-original look that can be a Spring page has one (owner 12-09:
     /// "for money they all should be for real money except the originals"); 12-11: the five originals (Blue, Lemon Drop, Taro, Matcha, Berry) have one too, sold singly in the premium store's cash Jelly Spring. A test pins this to every id 0..<knownCount.
-    /// Cash follows the Spring's tab (`SpringLineup`): Classics $0.99, Critters $1.99, Fades $2.99, Gems $3.99, Shinies $4.99.
+    /// Cash follows the Spring (`SpringLineup`): every Classic is $0.99; in the other four tabs the price steps by position in the tab, $1.99 / $2.99 / $3.99.
     static let slugs: [Int: String] = [0: "blue", 1: "lemon-drop", 3: "taro", 2: "matcha", 8: "berry", 4: "teddy", 5: "pearl", 6: "panda", 12: "opal", 13: "moo", 10: "gold", 18: "midnight", 19: "cotton-candy",
                                        9: "marble", 11: "silver", 14: "cocoa", 15: "blush", 16: "sunset", 17: "ruby", 20: "ocean", 21: "lemon-lime", 22: "lagoon",
                                        23: "emerald", 24: "sapphire", 25: "amethyst", 26: "bronze", 7: "tiger", 27: "rose-gold", 28: "titanium"]
