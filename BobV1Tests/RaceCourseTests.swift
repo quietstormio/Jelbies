@@ -435,29 +435,6 @@ final class CourseProgressionTests: XCTestCase {
         XCTAssertEqual(p.unlockedTiers, CourseTier.allCases, "a win on the Tsunami opens the Whirlpool")
     }
 
-    /// The phone test unlock (Dev/TestOpenCourse.swift, REMOVE BEFORE APP STORE): while on, ONLY the Whirlpool is open for a Jelmiko with no Tsunami win; every other course keeps its rule.
-    func testTheTestOpenCourseOpensOnlyTheWhirlpool() {
-        XCTAssertFalse(TestOpenCourse.enabled, "under XCTest the flag starts off: the suites see the shipping rule")
-        TestOpenCourse.enabled = true
-        defer { TestOpenCourse.enabled = false }
-        let p = CourseProgress(), book = TrophyBook()
-        XCTAssertEqual(p.unlockedTiers, [.puddle, .whirlpool], "only the Whirlpool is added")
-        XCTAssertNil(p.requirement(.whirlpool)); XCTAssertNotNil(p.requirement(.tsunami)); XCTAssertFalse(p.unlocked(.tsunami))
-        XCTAssertTrue(p.unlocked(.whirlpool, runner: 0, trophies: book)); XCTAssertFalse(p.unlocked(.tsunami, runner: 0, trophies: book)); XCTAssertFalse(p.unlocked(.wave, runner: 0, trophies: book))
-        XCTAssertEqual(p.highestOpen, .puddle, "a locked pick falls back by the real rule, never up to the Whirlpool")
-        // the lobby's pick and the race's start accept it
-        let care = GameCare(jellyCount: 1, persistent: false)
-        XCTAssertTrue(care.chooseCourse(.whirlpool)); XCTAssertEqual(care.race.courseTier, .whirlpool); XCTAssertFalse(care.chooseCourse(.tsunami))
-        let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _, _ in }
-        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .whirlpool)
-        XCTAssertEqual(f.sim?.course.tier, .whirlpool, "RaceFlow.begin accepts the Whirlpool with no Tsunami win")
-        f.abort()
-        let g = RaceFlow(); g.cue = { _ in }; g.jingle = { _, _ in }
-        g.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.5, focus: 0.5), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 1, course: .tsunami)
-        XCTAssertEqual(g.sim?.course.tier, .puddle, "the Tsunami is still locked: the Puddle")
-        g.abort()
-    }
-
     func testProgressSavesAndDecodesAndAnEmptySaveIsThePuddle() {
         let d = UserDefaults(suiteName: "CourseProgress.\(UUID().uuidString)")!
         let p = CourseProgress(persists: true, defaults: d)

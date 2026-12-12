@@ -32,7 +32,6 @@ final class SpringLineupTests: XCTestCase {
                 XCTAssertEqual(SpringLineup.coins(for: id), c, "\(id)")
                 XCTAssertEqual(AdoptionPrice.tierCoins(for: id), c, "\(id)")
                 XCTAssertEqual(SpringLineup.cash(for: id), cash[c], "\(id)")
-                XCTAssertEqual(SpringStore.previewTierPrice(id), cash[c], "stand-in price \(id)")
             }
         }
         XCTAssertEqual(SpringLineup.tabs, SpringTab.allCases)
@@ -41,7 +40,6 @@ final class SpringLineupTests: XCTestCase {
     func testEveryOnSaleIdHasAProductAndTheSpringListMatches() {
         for id in SpringLineup.onSale { XCTAssertNotNil(SpringProducts.productID(for: id), "product for \(id)") }
         for id in SpringLineup.later { XCTAssertNotNil(SpringProducts.productID(for: id), "the held-back id keeps its product \(id)") }
-        TestAllSpecies.enabled = false
         let pages = SpeciesInfo.pages(includingSpecial: true)
         XCTAssertEqual(Set(pages), Set(SpringLineup.onSale), "the Spring offers exactly the 18")
         XCTAssertEqual(pages, SpringLineup.onSale, "in the same order")

@@ -8,10 +8,6 @@ import XCTest
 @testable import BobV1
 
 final class SpringTabsTests: XCTestCase {
-    private var saved = false
-    override func setUp() { saved = TestAllSpecies.enabled }
-    override func tearDown() { TestAllSpecies.enabled = saved }
-
     private static let expected: [SpringTab: [Int]] = [
         .classics: [0, 1, 3, 2, 8, 18],
         .critters: [4, 6, 7, 13, 14, 15],
@@ -51,18 +47,15 @@ final class SpringTabsTests: XCTestCase {
     }
 
     func testEverySpeciesOnOfferIsGroupedAndAllFiveTabsShow() {
-        TestAllSpecies.enabled = true
-        let pages = SpeciesInfo.pages(includingSpecial: true)
+        let pages = SpeciesInfo.springLayout.map(\.id)          // every look that could ever be offered, in table order
         XCTAssertEqual(pages.count, JellyRoster.knownCount)
         XCTAssertEqual(Set(pages), Set(0..<JellyRoster.knownCount))
         checkGrouped(pages)
         XCTAssertEqual(SpeciesInfo.springTabs(pages: pages).map(\.tab), SpringTab.allCases)
-        XCTAssertEqual(pages, SpeciesInfo.springLayout.map(\.id), "the page list is the table order")
         for t in SpeciesInfo.springTabs(pages: pages) { XCTAssertLessThanOrEqual(t.pages.count, 9, "\(t.tab.title) fits one row of 9 dots") }
     }
 
     func testLaunchListIsGroupedAndHidesNothingItNeeds() {
-        TestAllSpecies.enabled = false
         let pages = SpeciesInfo.pages(includingSpecial: true)
         XCTAssertEqual(pages, [0, 1, 3, 2, 18, 4, 6, 7, 13, 19, 12, 10, 5, 27, 28])
         checkGrouped(pages)

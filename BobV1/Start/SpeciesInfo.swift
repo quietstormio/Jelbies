@@ -40,14 +40,14 @@ struct SpeciesInfo {
     static let order = [0, 1, 3, 2]
     /// THE ONE LAUNCH LIST (economy-r1, 1.0 "only a few special looks at first"): the species ids the Jelly Spring sells. Add an id here to release a held-back look in an update.
     /// 1.0: Teddy 4, Pearl 5, Panda 6, Opal 12, Moo 13, Gold 10, Midnight 18, Cotton Candy 19. Held back: Marble 9, Silver 11, Cocoa 14, Blush 15, Sunset 16, Ruby 17, Ocean 20, Lemon-Lime 21,
-    /// Lagoon 22, Emerald 23, Sapphire 24, Amethyst 25, Bronze 26. (Tiger 7 and Berry 8 are never for sale.) A save that already owns a held-back look keeps it: only the SALE list is cut.
+    /// Lagoon 22, Emerald 23, Sapphire 24, Amethyst 25, Bronze 26. (Berry 8 is never for sale; Tiger 7 is on sale singly, see below.) A save that already owns a held-back look keeps it: only the SALE list is cut.
     /// The eight that have a StoreKit product AND are in the bundle: Teddy, Pearl, Panda, Opal, Moo, Gold, Midnight, Cotton Candy (the bundle stays these eight).
-    /// Also on sale at launch, singly (12-10): Rose Gold 27 and Titanium 28 (4,000 coins or $2.99 each, not in the bundle) and Tiger 7 (coins only).
+    /// Also on sale at launch, singly (12-10): Rose Gold 27 and Titanium 28 (4,000 coins or $2.99 each, not in the bundle) and Tiger 7 (2,000 coins or $0.99, also not in the bundle).
     static let storeSpecials: Set<Int> = [4, 5, 6, 12, 13, 10, 18, 19]
     /// Back to the launch eight (12-02). To release held-back looks in an update, add their ids (e.g. `storeSpecials.union([9, 11])`): the page dots lay themselves out in one or two rows (AdoptionCenter.dotRows).
     /// Capture aid (simulator / dev builds only, `-SpringAllSpecials 1`): every look that could be sold is a Spring page, so the held-back species' moves can be filmed from the Special Moves tab.
     static let captureAll: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SpringAllSpecials") != 0
-    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : Set(SpringLineup.onSale) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
+    static var launchSpecials: Set<Int> { captureAll ? Set(allSpecialCandidates) : Set(SpringLineup.onSale) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
     /// Every look that could be sold, in page order (the tab-grouped `springLayout`, minus the four starters); `special` is this list cut to `launchSpecials`.
     static var allSpecialCandidates: [Int] { springLayout.map(\.id).filter { $0 >= JellyRoster.characterCount } }          // (SpringTabs.springLayout order: grouped by tab)
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
@@ -123,7 +123,7 @@ struct SpeciesInfo {
                             SpeciesMoveInfo(title: "Stretch", subtitle: "A big lazy stretch", icon: "figure.arms.open", move: .idle(.stretch)),
                             SpeciesMoveInfo(title: "Sway", subtitle: "A cosy little sway", icon: "heart.fill", move: .idle(.sway))],
                     emotes: [.idle(.stretch), .blink, .idle(.roar), .hop, .face(.excited), .idle(.sway)]),
-        // Tiger (7): a coins-only special (2,000, no StoreKit product), the third of the Roar family with its own tiger bubble. Berry (8): held back (never for sale), ready for release.
+        // Tiger (7): a single special (2,000 coins or $0.99 via its own StoreKit product, not in the bundle), the third of the Roar family with its own tiger bubble. Berry (8): held back (never for sale), ready for release.
         SpeciesInfo(character: JellyRoster.tigerID, name: "Tiger", epithet: "The brave one",
                     signature: "Tiger roar", signatureIcon: "pawprint.fill",
                     lore: "Woke up in warm tall grass at golden hour, with a stripe painted on for every brave thing it would ever do. Tigers practise their roar on the wind, and are very proud of it.",

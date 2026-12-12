@@ -164,7 +164,6 @@ struct PremiumStoreView: View {
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
-        .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .onAppear {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)

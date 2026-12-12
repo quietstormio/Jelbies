@@ -362,23 +362,17 @@ final class CourseProgress {
 
     /// Open: the Puddle always; each other course once the bound runner has won (1st) on the one below. Top-two finishes open nothing.
     func unlocked(_ tier: CourseTier) -> Bool {
-        if TestOpenCourse.opens(tier) { return true }          // REMOVE BEFORE APP STORE
-        return unlockedByRule(tier)
-    }
-    /// The shipping rule alone (what the phone test unlock does not touch). REMOVE BEFORE APP STORE: fold back into unlocked(_:) when TestOpenCourse goes.
-    private func unlockedByRule(_ tier: CourseTier) -> Bool {          // REMOVE BEFORE APP STORE (inline into unlocked(_:))
         guard let below = tier.below else { return true }
         return wins(on: below) >= 1
     }
     /// Open for runner `c` (a character id) whose 1st places live in `trophies`, whoever is bound: the lobby asks this for the Jelmiko it shows.
     func unlocked(_ tier: CourseTier, runner c: Int, trophies: TrophyBook) -> Bool {
-        if TestOpenCourse.opens(tier) { return true }          // REMOVE BEFORE APP STORE
         guard let below = tier.below else { return true }
         return trophies.shelf(character: c).raceRibbons(below)[0] >= 1
     }
     var unlockedTiers: [CourseTier] { CourseTier.allCases.filter { unlocked($0) } }
     /// The bound runner's highest open course (the Puddle at least): where a pick he has not opened falls back to.
-    var highestOpen: CourseTier { CourseTier.allCases.last { unlockedByRule($0) } ?? .puddle }          // REMOVE BEFORE APP STORE (back to unlockedTiers.last)          // (the real rule: the phone test unlock must not make a locked pick fall UP to the Whirlpool)
+    var highestOpen: CourseTier { unlockedTiers.last ?? .puddle }
     /// The bound runner's 1st places on `tier` (his TrophyBook ribbons); unbound, this book's own wins.
     func wins(on tier: CourseTier) -> Int {
         if let c = runner, let b = book { return b.shelf(character: c).raceRibbons(tier)[0] }

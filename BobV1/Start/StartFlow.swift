@@ -505,7 +505,6 @@ enum AdoptionPrice {
     /// `special` is the base amount a call without a species pays; `midSpecial` / `rareSpecial` are the Fades / Gems steps (the sparkle tag shows from Gems up).
     static let special = 2000, midSpecial = 3000, rareSpecial = 4000
     static func special(for species: Int) -> Int {
-        if TestAllSpecies.enabled { return 0 }          // REMOVE BEFORE APP STORE (phone test unlock)
         return tierCoins(for: species)
     }
     /// The coin price of a species by its Spring tab (600 / 2,000 / 3,000 / 4,000 / 5,000), ignoring the test unlock: the cash step ($0.99 ... $4.99) follows it.
@@ -519,11 +518,9 @@ enum AdoptionPrice {
     static func next(home: Int, camp: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
         if home < JellyRoster.maxCount { return next(home: home, rare: rare, special: special, species: species) }
         guard camp < JellyCamp.cap else { return nil }
-        if TestAllSpecies.enabled { return rare && !special ? rareSurcharge : 0 }          // REMOVE BEFORE APP STORE (phone test unlock; rare colours still cost their surcharge)
         return special ? species.map(Self.special(for:)) ?? Self.special : original + (rare ? rareSurcharge : 0)
     }
     static func next(home: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
-        if TestAllSpecies.enabled { return home < JellyRoster.maxCount ? (rare && !special ? rareSurcharge : 0) : nil }          // REMOVE BEFORE APP STORE (phone test unlock)
         if special { return home < 1 ? 0 : (home < JellyRoster.maxCount ? (species.map(Self.special(for:)) ?? Self.special) : nil) }
         switch home { case ..<1: return 0; case 1, 2: return original + (rare ? rareSurcharge : 0); default: return nil }
     }

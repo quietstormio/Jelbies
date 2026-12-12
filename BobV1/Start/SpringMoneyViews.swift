@@ -71,38 +71,3 @@ struct RareDotGlow: View {
         .allowsHitTesting(false)
     }
 }
-
-/// REMOVE BEFORE APP STORE (layout preview, only with the phone test unlock and no App Store products): the stand-in for Apple's payment sheet.
-struct SpringPreviewPaymentCard: ViewModifier {
-    let store: SpringStore
-    var enabled = true
-    func body(content: Content) -> some View {
-        content.overlay {
-            if enabled, let req = store.previewRequest {
-                ZStack {
-                    Color.black.opacity(0.45).ignoresSafeArea()
-                    VStack(spacing: 14) {
-                        Text("Apple\u{2019}s payment sheet opens here").font(SK.font(20, .black)).foregroundStyle(SK.ink).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        VStack(spacing: 2) {
-                            Text(req.name).font(SK.font(18, .heavy)).foregroundStyle(SK.ink)
-                            Text(req.price).font(SK.font(30, .black)).foregroundStyle(SK.ink)
-                        }
-                        Text("Test build: nothing is charged").font(SK.font(14, .semibold)).foregroundStyle(SK.ink.opacity(0.7))
-                        Button { AudioHub.shared.uiTap(); store.answerPreview(paid: true) } label: {
-                            Text("Pretend it\u{2019}s paid").font(SK.font(20, .black)).foregroundStyle(SK.ink)
-                                .frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(SK.honeyDeep))
-                        }.buttonStyle(.plain).accessibilityIdentifier("preview-pay")
-                        Button { AudioHub.shared.uiTap(); store.answerPreview(paid: false) } label: {
-                            Text("Cancel").font(SK.font(17, .bold)).foregroundStyle(SK.ink.opacity(0.75)).underline().frame(minWidth: 44, minHeight: 44)
-                        }.buttonStyle(.plain).accessibilityIdentifier("preview-cancel")
-                    }
-                    .padding(22).frame(maxWidth: 340)
-                    .background(RoundedRectangle(cornerRadius: 26).fill(SK.cream).shadow(color: .black.opacity(0.25), radius: 12, y: 4))
-                    .padding(24)
-                }
-                .accessibilityIdentifier("preview-payment-card")
-            }
-        }
-    }
-}
