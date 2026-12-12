@@ -66,7 +66,7 @@ struct SkinPackPage: View {
             .frame(width: W, height: H, alignment: .topLeading)
             .scaleEffect(k, anchor: .topLeading)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .onAppear { JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage() }
+            .onAppear { JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage(); wingTurn() }
             .onDisappear { JellyVariants.clearPreviews() }          // (the store's own camera is taken back by its route change)
             .parentGate(isPresented: $gate, always: true) { buyNow() }
             .accessibilityIdentifier("skin-pack-page")
@@ -78,20 +78,27 @@ struct SkinPackPage: View {
         let bottom = max(ins.bottom, 12)
         let barH = Self.barH(bottom: bottom)
         let above = ins.top + 4 + 71 + Self.tabRowH + 4 + 52 + 4          // (status bar, the header, the tabs, the dots, the stage's top)
-        let full = (H - above - 12 - 160 - 12 - barH) / Self.cropH          // the stage's scale when the whole About card fits too
+        let cardEst: CGFloat = W >= 520 ? 150 : 160          // (a wide iPad page sets the sentence on one line)
+        let full = (H - above - 12 - cardEst - 12 - barH) / Self.cropH          // the stage's scale when the whole About card fits too
         let s = full >= 0.9 ? min(1.3, full) : max(0.55, min(1.1, (H - above - barH - 72) / Self.cropH))          // a short phone: the card sits under the fold, its first line shows above the bar
         return ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        VStack(spacing: 0) { header(size: 34); tabStrip(width: min(W, 640) - 32).padding(.top, 4); dots(width: W - 16) }.swipeStep(step)
-                        stageBlock(s: s, width: W, k: k).padding(.top, 4)
-                        card(compact: false).padding(.top, 12).padding(.horizontal, 16).swipeStep(step)
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            VStack(spacing: 0) { header(size: 34); tabStrip(width: min(W, 640) - (W >= 400 ? 32 : 24)).padding(.top, 4); dots(width: W - 16) }.swipeStep(step)
+                            Spacer(minLength: 0)
+                            stageBlock(s: s, width: W, k: k).padding(.top, 4)
+                            Spacer(minLength: 0)
+                            card(compact: false).padding(.top, 12).padding(.horizontal, 16).swipeStep(step)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, ins.top + 4).padding(.bottom, 12)
+                        .frame(maxWidth: 640).frame(maxWidth: .infinity)
+                        .frame(minHeight: geo.size.height)          // (spare height on a big screen is shared between the gaps, never one empty band above the bar)
                     }
-                    .padding(.top, ins.top + 4).padding(.bottom, 12)
-                    .frame(maxWidth: 640).frame(maxWidth: .infinity)
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 bar(bottom: bottom, compact: false)
             }
             backButton.padding(.leading, 16).padding(.top, ins.top + 4)
@@ -111,13 +118,17 @@ struct SkinPackPage: View {
         return ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
                 stageBlock(s: s, width: paneL, k: k).frame(width: paneL, height: H - ins.top - bottom, alignment: .center)
-                VStack(spacing: roomy ? 20 : 6) {
-                    header(size: roomy ? 34 : 28)
+                VStack(spacing: roomy ? (PadLayout.isPad ? 26 : 14) : 6) {          // (the column sits centred; spare height goes above and below it, no gap over 28 pt)
+                    header(size: roomy ? (PadLayout.isPad ? 42 : 34) : 28)
                     tabStrip(width: paneR - 32)
                     dots(width: paneR - 24)
-                    ViewThatFits(in: .vertical) {          // (the card at its own height when it fits; a short phone scrolls it between the dots and the buy button)
-                        card(compact: !roomy).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
-                        ScrollView { card(compact: !roomy).padding(.horizontal, 16) }.scrollBounceBehavior(.basedOnSize)
+                    if roomy {
+                        card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)          // (a tall screen always has the room: the whole card, never a clipped edge)
+                    } else {
+                        ViewThatFits(in: .vertical) {          // (the card at its own height when it fits; a short phone scrolls it between the dots and the buy button)
+                            card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
+                            ScrollView { card(compact: true).padding(.horizontal, 16) }.scrollBounceBehavior(.basedOnSize)
+                        }
                     }
                     bar(bottom: 0, compact: true)
                 }
@@ -149,11 +160,13 @@ struct SkinPackPage: View {
     }
 
     private func tabStrip(width: CGFloat) -> some View {
-        HStack(spacing: 6) {
+        let fs: CGFloat = max(10.5, min(13, ((width - 16) / 5 - 16) / 4.3))          // (one size for all five pills, from the strip's width; 8 pt of padding either side of the words even on the 375 pt phone)
+        let padH: CGFloat = width >= 330 ? 8 : 5
+        return HStack(spacing: 4) {
             ForEach(SpringLineup.tabs, id: \.rawValue) { t in
                 let on = t == tab
                 Button { if let f = SpringLineup.species(in: t).first, let i = SpringLineup.onSale.firstIndex(of: f) { go(i) } } label: {
-                    Text(t.title).font(Lux.font(13, .heavy)).foregroundStyle(on ? Lux.ink : Lux.cream).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4)
+                    Text(t.title).font(Lux.font(fs, .heavy)).foregroundStyle(on ? Lux.ink : Lux.cream).lineLimit(1).minimumScaleFactor(0.9).padding(.horizontal, padH)
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background(Capsule().fill(on ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.white.opacity(0.1))))
                         .overlay(Capsule().strokeBorder(on ? Color.clear : Lux.gold.opacity(0.45), lineWidth: 1))
@@ -229,7 +242,15 @@ struct SkinPackPage: View {
         ready = false
         JellyVariants.clearPreviews()
         index = i
-        camera.setSpecies(species); camera.engage()
+        camera.setSpecies(species); camera.engage(); wingTurn()
+    }
+    /// A winged kind (Taro, Pearl) starts turned a little further than the Spring's near-front rest view, so both wings read; dragging still turns it freely.
+    private func wingTurn() { if JellyRoster.feature(species) == .wings { PhotoCam.yaw = Self.wingYaw } }
+    static var wingYaw: Float {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.object(forKey: "SkinWingYaw") != nil { return UserDefaults.standard.float(forKey: "SkinWingYaw") }          // capture aid: try other angles
+        #endif
+        return 0.55
     }
 
     // MARK: the About card (the Spring's sentence and its three tiles, on the store's dark glass)
@@ -255,8 +276,8 @@ struct SkinPackPage: View {
         VStack(alignment: .leading, spacing: compact ? 1 : 6) {
             Text(title).font(Lux.font(12.5, .bold)).foregroundStyle(Lux.cream.opacity(0.78)).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
-                if let dot { Circle().fill(dot).frame(width: 13, height: 13).padding(.top, 4) }
-                Text(value).font(Lux.font(compact ? 15 : 16, .black)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                if let dot { Circle().fill(dot).frame(width: compact ? 11 : 13, height: compact ? 11 : 13).padding(.top, 4) }
+                Text(value).font(Lux.font(compact ? 14 : 16, .black)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -273,10 +294,12 @@ struct SkinPackPage: View {
             restoring = true
             Task { _ = await store.restore(); restoring = false }
         } label: {
-            Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().frame(minWidth: 44, minHeight: 44)
+            Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().lineLimit(1).minimumScaleFactor(0.75).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
     }
+
+    private var showsCosts: Bool { if case .buy = buyState { return true }; if case .pending = buyState { return true }; return false }
 
     private func bundleButton(_ price: String) -> some View {
         Button { AudioHub.shared.uiTap(); gateTarget = .bundle; gate = true } label: {
@@ -297,14 +320,18 @@ struct SkinPackPage: View {
             case .yours: buyButton(Text("Yours"), enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
             case .unavailable: buyButton(Text("Not available right now"), enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
-            costsLine.opacity({ if case .buy = buyState { return 1 }; if case .pending = buyState { return 1 }; return 0 }())
-            HStack(spacing: 12) {
-                if let b = bundleOffer { bundleButton(b); restoreButton().frame(width: 150) } else { Spacer(minLength: 0); restoreButton(); Spacer(minLength: 0) }
+            if let b = bundleOffer {          // a bundle member: the costs line, then "All 8" and Restore on one row
+                costsLine.opacity(showsCosts ? 1 : 0)
+                HStack(spacing: 12) { bundleButton(b); restoreButton().frame(width: 150) }
+            } else if showsCosts {          // every other page: one row, the costs line on the left and Restore on the right (the bar is one row shorter; the Jelmiko keeps its size)
+                HStack(spacing: 12) { costsLine; Spacer(minLength: 8); restoreButton() }.padding(.horizontal, 6)
+            } else {
+                restoreButton()
             }
             ForEach(store.notice.map { [$0] } ?? [], id: \.self) { n in Text(n).font(Lux.font(14, .semibold)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
         }
         .padding(.top, compact ? 4 : 12).padding(.horizontal, 16).padding(.bottom, bottom)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: compact ? 0 : Self.barH(bottom: bottom), alignment: .center)          // (the same height on every page: the pages with one row less centre their two lines evenly)
         .background { if !compact { Lux.midnight.overlay(alignment: .top) { Rectangle().fill(Lux.gold.opacity(0.3)).frame(height: 1) } } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("skin-pack-bar")
     }
@@ -312,7 +339,7 @@ struct SkinPackPage: View {
     private var costsLine: some View {
         HStack(spacing: 6) {
             Image(systemName: "creditcard").font(.system(size: 13, weight: .bold)).foregroundStyle(Lux.gold)
-            Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream)
+            Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(height: 18)
     }

@@ -12,7 +12,7 @@ final class SkinPackPageUITests: XCTestCase {
     private let names = ["Blue", "Lemon Drop", "Taro", "Matcha", "Berry", "Stargazer", "Teddy", "Panda", "Moomoo", "Sunset", "Ocean", "Sugar Cloud", "Ruby", "Sapphire", "Opal", "Pearl", "Goldie", "Rose Gold"]
     private let prices = ["$0.99", "$0.99", "$0.99", "$0.99", "$0.99", "$0.99", "$1.99", "$2.99", "$3.99", "$1.99", "$2.99", "$3.99", "$1.99", "$2.99", "$3.99", "$1.99", "$2.99", "$3.99"]
     private let firstOfTab = ["classics": "Blue", "critters": "Teddy", "fades": "Sunset", "gems": "Ruby", "shinies": "Pearl"]
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = false; XCUIApplication().terminate() }          // (never inherit a running app from the previous test)
     override func tearDown() { XCUIDevice.shared.orientation = .portrait }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
     private func tap(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
@@ -49,7 +49,7 @@ final class SkinPackPageUITests: XCTestCase {
             XCTAssertTrue(control.exists, "the buy control or the unavailable label shows (\(names[i % names.count]))")
             let f = control.frame
             XCTAssertTrue(f.minX >= window.minX - 0.5 && f.maxX <= window.maxX + 0.5 && f.minY >= window.minY - 0.5 && f.maxY <= window.maxY + 0.5, "the control is inside the window: \(f) in \(window)")
-            if priced { XCTAssertEqual(buy.label, "\(names[i % names.count]) \u{00B7} \(prices[i % names.count])", "the button") } else { XCTAssertFalse(buy.exists, "no price when unavailable: \(buy.label)") }
+            if priced { XCTAssertEqual(buy.label, "\(names[i % names.count]) \u{00B7} \(prices[i % names.count])", "the button") } else { XCTAssertFalse(buy.exists, "no price when unavailable: \(buy.label) args \(app.launchArguments.suffix(6))") }
             let card2 = cardFrame()
             if self.el(app, "skin-pack-card").exists {
             if card2.maxY <= window.maxY { XCTAssertLessThanOrEqual(card2.maxY, f.minY + 0.5, "a card that fits sits above the control, not over it") }
