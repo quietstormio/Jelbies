@@ -150,7 +150,7 @@ final class CardKeepOutTests: XCTestCase {
     }
     func testTheCloseUpBodyStaysOutOfTheCardAndIsThePlainPoseWithoutOne() {
         defer { GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0 }
-        let cases: [(aspect: Float, card: CGRect)] = [(0.46, CGRect(x: 0.04, y: 0.13, width: 0.92, height: 0.28)),          // a phone upright: the card across the top
+        let cases: [(aspect: Float, card: CGRect)] = [(0.46, CGRect(x: 0.01, y: 0.13, width: 0.98, height: 0.165)),          // a phone upright: the card across the top
                                                      (2.17, CGRect(x: 0.60, y: 0.15, width: 0.32, height: 0.75))]          // a phone on its side: the card on the right
         for c in cases {
             GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0

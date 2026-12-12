@@ -320,7 +320,7 @@ enum GameCamera {
             if E2.minY < F.minY { dy = F.minY - E2.minY } else if E2.maxY > F.maxY { dy = F.maxY - E2.maxY }
             if abs(dx) < 0.002, abs(dy) < 0.002, k >= 0.999 { break }
             t.x -= Float(dx) * visH * aspect; e.x -= Float(dx) * visH * aspect
-            t.y -= Float(dy) * visH; e.y -= Float(dy) * visH
+            t.y += Float(dy) * visH; e.y += Float(dy) * visH          // (the body must go DOWN the screen: the camera goes up)
         }
         return (e, t)
     }
