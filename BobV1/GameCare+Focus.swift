@@ -415,6 +415,10 @@ extension GameCare {
         }
     }
 
+    /// A Jelmiko in the close-up (single or group) waves with both feet planted: a lifted wave foot reads as a separate lump at that size (group-cuddle-r1: "the blue one's feet looked wrong").
+    /// The wave outside a close-up is unchanged.
+    func focusHoldsFeet(id: Int) -> Bool { focus.phase != .roaming && focusGroup.ids.contains(id) }
+
     /// The close-up's per-step work for Jelly `id` (Jelly 0 from `tick`, the others from `tickOthers`): pause the Jellies that are not in it,
     /// run the ones that are to their spots, hop them when it ends, and credit the petting to the one being petted.
     func driveFocus(id: Int, brain: BlobBrain, sim: SoftBody?, dt: Float) {

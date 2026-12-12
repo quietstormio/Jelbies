@@ -274,6 +274,41 @@ final class FocusAnyJellyTests: XCTestCase {
         }
     }
 
+    /// group-cuddle-r1: in the group close-up nobody lifts a wave foot (a lifted foot reads as a lump), and 3 s after everyone has arrived each body faces the camera.
+    /// Run twice: the plain call, and the worst layout (Bob behind the two side ones, so someone is blocked and the safety net may take him).
+    func testGroupCloseUpKeepsBothFeetPlantedAndFacesTheCamera() {
+        for blocked in [false, true] {
+            let r = FocusAnyRun(count: 3, peers: true); Self.keep.append(r); r.run(1)
+            if blocked {
+                let a = GameCamera.callSpot
+                r.place(1, at: SIMD2(a.x - GameCamera.focusRowSpacing, a.y - GameCamera.focusRowBack))
+                r.place(2, at: SIMD2(a.x + GameCamera.focusRowSpacing, a.y - GameCamera.focusRowBack))
+                r.place(0, at: SIMD2(a.x, a.y - 1.6))
+            }
+            r.care.comeHereEveryone()
+            var lifted: Float = 0, waved = false
+            let steps = Int(40 * 60)
+            var focusedAt: Int?
+            for k in 0..<steps {
+                r.tick()
+                for a in r.actors { lifted = max(lifted, abs(a.brain!.waveLiftApplied)); if a.brain!.isWaving { waved = true } }
+                if focusedAt == nil, r.care.focus.isFocused { focusedAt = k }
+                if let f = focusedAt, k >= f + 3 * 60 { break }
+            }
+            XCTAssertNotNil(focusedAt, "all three arrive (blocked: \(blocked))")
+            XCTAssertTrue(waved, "somebody waved (so the planted feet are actually tested; blocked: \(blocked))")
+            XCTAssertEqual(lifted, 0, accuracy: 1e-6, "no wave foot is lifted in the close-up (blocked: \(blocked))")
+            for a in r.actors {
+                let b = a.brain!
+                var d = a.sim.yaw() - b.faceCameraYaw()
+                while d > .pi { d -= 2 * .pi }; while d < -.pi { d += 2 * .pi }
+                XCTAssertLessThan(abs(d) * 180 / .pi, 8, "Jelly \(a.id) faces the camera 3 s after arriving (blocked: \(blocked), off by \(d * 180 / .pi) deg)")
+            }
+            r.care.release()
+            r.run(5)
+        }
+    }
+
     func testEveryoneRowIsWiderThanOneJelly() {
         let aspect: Float = 440.0 / 956.0
         let one = GameCamera.focusPose(aspect: aspect)
