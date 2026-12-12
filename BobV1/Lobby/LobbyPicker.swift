@@ -400,7 +400,7 @@ struct LobbyBadgeExplainer: View {
             let below = badge.maxY - reach + cardHeight <= size.height - Self.barRoom
             let y = below ? badge.maxY - reach : max(badge.minY + reach - cardHeight, 8)
             ZStack(alignment: .topLeading) {
-                PopupScrim(catchesTouches: true).contentShape(Rectangle()).onTapGesture { dismiss() }
+                PopupScrim(catchesTouches: true, hiddenFromAccessibility: false).contentShape(Rectangle()).onTapGesture { dismiss() }
                     .accessibilityLabel("Close").accessibilityAddTraits(.isButton).accessibilityIdentifier("badge-explainer-dismiss")
                 CoachCard(symbol: LobbyBadgeText.symbol(tap.kind), title: LobbyBadgeText.title(tap.kind),
                           text: LobbyBadgeText.body(tap.kind, name: tap.name, won: tap.won, course: course),

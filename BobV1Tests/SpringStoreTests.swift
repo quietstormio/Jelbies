@@ -66,6 +66,29 @@ final class SpringStoreTests: XCTestCase {
 
     // MARK: buy, own, adopt free
 
+    private struct ReloadFailed: Error {}
+
+    func testAFailedReloadKeepsThePricesAlreadyLoaded() async {
+        let store = freshStore()
+        await store.loadProducts()
+        XCTAssertEqual(store.availability, .available)
+        let loaded = store.products.count, packs = store.packProducts.count
+        store.productFetcher = { _ in throw ReloadFailed() }
+        await store.loadProducts()
+        XCTAssertEqual(store.availability, .available, "a failed reload does not take the prices away")
+        XCTAssertEqual(store.products.count, loaded); XCTAssertEqual(store.packProducts.count, packs)
+        XCTAssertEqual(store.price(for: JellyRoster.teddyID)?.contains("1.99"), true)
+    }
+
+    func testAFailedFirstLoadIsUnavailable() async {
+        let store = freshStore()
+        store.productFetcher = { _ in throw ReloadFailed() }
+        await store.loadProducts()
+        XCTAssertEqual(store.availability, .unavailable)
+        XCTAssertTrue(store.products.isEmpty); XCTAssertTrue(store.packProducts.isEmpty)
+        XCTAssertTrue(store.productsSettled)
+    }
+
     func testBuyThenOwnedThenAdoptForZeroCoins() async throws {
         let store = freshStore(); await store.loadProducts()
         XCTAssertEqual(SpringStates.adoptPrice(coins: AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), owned: store.owns(JellyRoster.teddyID)), 2000)

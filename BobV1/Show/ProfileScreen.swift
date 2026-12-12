@@ -333,6 +333,9 @@ struct ProfileScreen: View {
             .onChange(of: TipBook.shared.shown == "styles") { _, up in          // the Styles first-visit card: bring the row into view so the card can point at it
                 if up { withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo("profile-styles-row", anchor: .bottom) } }
             }
+            .onChange(of: TipBook.shared.shown == "trophies") { _, up in          // the Trophies first-visit card: bring the card into view so the tip can point at it
+                if up { withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo("profile-trophies", anchor: .bottom) } }
+            }
             .task {          // capture aid (dev arguments only): `-ProfileScroll 1` scrolls the trophies card into view
                 guard DevArgs.enabled, UserDefaults.standard.integer(forKey: "ProfileScroll") != 0 else { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -658,6 +661,7 @@ struct ProfileScreen: View {
         .accessibilityHint("Opens the trophy shelf")
         .accessibilityIdentifier("condition-trophies")
         .id("profile-trophies")
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { TipWindowHost.trophiesFrame = $0 })
     }
 
     // MARK: the old jars, out of the way
