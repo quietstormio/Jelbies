@@ -1287,9 +1287,17 @@ struct AdoptionCenter: View {
                 aboutText(14, spacing: 2, width: cw - 63)
             }
             .frame(width: cw - 63, height: 64, alignment: wide ? .leading : .topLeading).offset(x: 22, y: 76)
-            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u, width: tw).offset(x: xs[0], y: 150)
-            tile("Signature", dot: nil, value: info.signature, u: u, width: tw).offset(x: xs[1], y: 150)
-            tile("Loves", dot: nil, value: info.loves, u: u, width: tw).offset(x: xs[2], y: 150)
+            if wide {          // (the wide card: the tiles are as tall as their content, 70 units for one-line values, and all three the same height)
+                HStack(alignment: .top, spacing: 14) {
+                    tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u, width: tw, fit: true)
+                    tile("Signature", dot: nil, value: info.signature, u: u, width: tw, fit: true)
+                    tile("Loves", dot: nil, value: info.loves, u: u, width: tw, fit: true)
+                }.fixedSize(horizontal: false, vertical: true).offset(x: 14, y: 150)
+            } else {
+                tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u, width: tw).offset(x: xs[0], y: 150)
+                tile("Signature", dot: nil, value: info.signature, u: u, width: tw).offset(x: xs[1], y: 150)
+                tile("Loves", dot: nil, value: info.loves, u: u, width: tw).offset(x: xs[2], y: 150)
+            }
         }
     }
 
@@ -1299,7 +1307,7 @@ struct AdoptionCenter: View {
     }
 
     /// One fact tile: the label on one shared baseline (top-aligned), the value at one size that wraps to two lines instead of shrinking; the three tiles are the same height.
-    private func tile(_ title: String, dot: Color?, value: String, u: CGFloat = 1, width: CGFloat = 117) -> some View {
+    private func tile(_ title: String, dot: Color?, value: String, u: CGFloat = 1, width: CGFloat = 117, fit: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(SK.font(fs(12.5, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
@@ -1310,7 +1318,8 @@ struct AdoptionCenter: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 8)
-        .frame(width: width, height: 90, alignment: .topLeading)
+        .frame(width: width, height: fit ? nil : 90, alignment: .topLeading)
+        .frame(minHeight: fit ? 70 : nil, maxHeight: fit ? .infinity : nil, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
     }
