@@ -252,4 +252,23 @@ final class CardKeepOutTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.35)
         XCTAssertEqual(c.settledCard(swell), swell, "stable for 0.3 s: the new resting frame")
     }
+
+    /// Owner 12-12: outside a pen the ring is the tour's own circle exactly; inside one it only shrinks, never under his height + 24 pt, and stays centred.
+    func testThePenRingIsTheTourCircleOutsideAPenAndOnlyShrinksInsideOne() {
+        let size = CGSize(width: 956, height: 440), r = CGRect(x: 400, y: 250, width: 120, height: 120)
+        GameCare.penRing = nil
+        XCTAssertEqual(GameCare.ringAdjusted(r, size: size), r)
+        GameCare.penRing = (CGRect(x: 122, y: 250, width: 700, height: 184), 66)
+        defer { GameCare.penRing = nil; GameCare.penRho = nil }
+        let a = GameCare.ringAdjusted(r, size: size, now: 0)!          // first call: the full circle
+        XCTAssertEqual(a, r)
+        let b = GameCare.ringAdjusted(r, size: size, now: 5)!          // eased long enough: the target
+        XCTAssertLessThan(b.width, r.width)
+        XCTAssertEqual(b.midX, r.midX, accuracy: 0.01); XCTAssertEqual(b.midY, r.midY, accuracy: 0.01)
+        let extra = CoachSpot(rect: r, shape: .capsule).holeRadius + SidewaysTour.ringReach - r.width / 2
+        XCTAssertGreaterThanOrEqual(b.width / 2 + extra, (66 + 24) / 2 - 0.01)
+        XCTAssertLessThanOrEqual(b.midY - b.width / 2 - extra, 1000)
+        GameCare.penRing = nil
+        XCTAssertEqual(GameCare.ringAdjusted(r, size: size, now: 6), r)
+    }
 }
