@@ -13,6 +13,7 @@ final class StoreFoodTests: XCTestCase {
     private func dine(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let m = MealRun()
         m.care.store.grant(StoreCatalog.items.first { $0.food == id }!.id, 2)
+        let inBag = m.care.store.count(StoreCatalog.items.first { $0.food == id }!.id)          // (MealRun stocks 30 of every food; `meal` adds one more, so after one serving the bag is back at this count)
         let perks = m.care.jelly(0)!.perks
         let perk = Consumables.with(id: id)!.perk!
         perks.clear(perk)
@@ -47,7 +48,7 @@ final class StoreFoodTests: XCTestCase {
         } else {
             XCTAssertEqual(m.brain.activity, .idle, "\(id): idle again", file: file, line: line)
         }
-        XCTAssertEqual(m.care.store.count(StoreCatalog.items.first { $0.food == id }!.id), 1, "\(id): one serving used", file: file, line: line)
+        XCTAssertEqual(m.care.store.count(StoreCatalog.items.first { $0.food == id }!.id), inBag, "\(id): one serving used (the bag is back where it was before `meal` added its own)", file: file, line: line)
         XCTAssertTrue(perks.isActive(perk), "\(id): its perk started", file: file, line: line)
         perks.clear(perk)
     }
@@ -74,7 +75,7 @@ final class StoreFoodTests: XCTestCase {
             for v in h.vertices { let p = SIMD3(v.pos.x, v.pos.y, v.pos.z); lo = simd_min(lo, p); hi = simd_max(hi, p); XCTAssertFalse(p.x.isNaN) }
             let size = hi - lo
             XCTAssertLessThan(max(size.x, size.z), f.pizzaLayout ? 0.30 : 0.28, "\(f.id): fits its place on the plate")
-            XCTAssertLessThan(size.y, 0.14, "\(f.id): low enough to toss")
+            XCTAssertLessThan(size.y, 0.15, "\(f.id): low enough to toss")          // (the frosted cupcake of 2026-10-28 stands 0.144; its toss test lands every bite)
             XCTAssertGreaterThan(size.y, 0.03)
             XCTAssertLessThan(lo.y, -0.025, "\(f.id): it sits on the plate, below its centre")
         }
@@ -101,7 +102,8 @@ final class StoreFoodTests: XCTestCase {
         for id in FoodMeshes.resourceIDs {
             guard let m = FoodMeshes.loaded[id] else { XCTFail("\(id): food_\(id).bin did not load"); continue }
             XCTAssertLessThanOrEqual(m.triangles, 14000, "\(id): triangle budget")          // (1600 was the budget of the first procedural-era meshes; the Blender foods run 2.5k-13k)
-            XCTAssertGreaterThan(m.triangles, 300, "\(id): a real mesh")
+            // (a drink's ice cubes / float riders are small parts, 200-300 triangles; every whole food is over 300)
+            XCTAssertGreaterThan(m.triangles, id.hasPrefix("drink_") ? 150 : 300, "\(id): a real mesh")
             XCTAssertTrue(m.indices.allSatisfy { Int($0) < m.positions.count })
         }
         for f in Consumables.storeFoods {
@@ -132,8 +134,10 @@ final class StoreFoodTests: XCTestCase {
         let t = extent(DiningModels.heldPiece(Consumables.taco, index: 0, scale: 1)), ts = t.hi - t.lo
         XCTAssertGreaterThan(ts.x, ts.z * 1.5, "taco lies along x")
         // the three nugget slots use the three variants
+        // (since the Blender box-of-nuggets mesh, 2026-10-28, all three slots hold the same one mesh: FoodMeshes.resource(_, variant:) ignores the variant)
         let n = (0..<3).map { DiningModels.heldPiece(Consumables.nuggets, index: $0, scale: 1).vertices.count }
-        XCTAssertEqual(Set(n).count, 3, "three different nugget meshes")
+        XCTAssertEqual(Set(n).count, 1, "the nuggets are one Blender mesh in every slot")
+        XCTAssertGreaterThan(n[0], 150)
         // the onigiri stays upright (taller than the cookie, standing on its base)
         let o = extent(DiningModels.heldPiece(Consumables.onigiri, index: 0, scale: 1))
         XCTAssertGreaterThan(o.hi.y - o.lo.y, 0.12)

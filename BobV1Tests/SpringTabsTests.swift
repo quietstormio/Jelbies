@@ -10,10 +10,10 @@ import XCTest
 final class SpringTabsTests: XCTestCase {
     private static let expected: [SpringTab: [Int]] = [
         .classics: [0, 1, 3, 2, 8, 18],
-        .critters: [4, 6, 7, 13, 14, 15],
-        .fades: [16, 19, 20, 22, 21],
-        .gems: [12, 17, 23, 24, 25, 9],
-        .shinies: [10, 11, 26, 5, 27, 28],
+        .critters: [4, 6, 13, 7, 14, 15],
+        .fades: [16, 20, 19, 22, 21],
+        .gems: [17, 24, 12, 23, 25, 9],
+        .shinies: [5, 10, 27, 11, 26, 28],
     ]
 
     func testTitlesAndOrder() {
@@ -57,7 +57,10 @@ final class SpringTabsTests: XCTestCase {
 
     func testLaunchListIsGroupedAndHidesNothingItNeeds() {
         let pages = SpeciesInfo.pages(includingSpecial: true)
-        XCTAssertEqual(pages, [0, 1, 3, 2, 18, 4, 6, 7, 13, 19, 12, 10, 5, 27, 28])
+        XCTAssertEqual(pages, [0, 1, 3, 2, 8, 18, 4, 6, 13, 16, 20, 19, 17, 24, 12, 5, 10, 27], "the 18 on sale (SpringLineup.onSale), tab by tab in price order")
+        XCTAssertEqual(pages, SpringLineup.onSale)
+        XCTAssertEqual(Set(pages).union(SpringLineup.later), Set(0..<JellyRoster.knownCount), "18 on sale + 11 later = every species")
+        XCTAssertEqual(SpringLineup.later.count, 11)
         checkGrouped(pages)
         XCTAssertEqual(SpeciesInfo.springTabs(pages: pages).map(\.tab), SpringTab.allCases)
     }
