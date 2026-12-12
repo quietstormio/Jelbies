@@ -116,9 +116,21 @@ struct CardKeepOutField {
 
     /// True when a body standing at `p` would be (partly) under the card.
     func contains(_ p: SIMD2<Float>, ring useRing: Bool = false) -> Bool {
-        guard let (i, j) = index(p) else { return false }
+        guard let (i, j) = index(p), floor[j * nx + i] else { return direct(p, ring: useRing) }          // (off the grid or off the modelled floor: the live position is tested by geometry, never assumed free)
         if useRing, ring != nil, ringOK { return ringBlocked[j * nx + i] }          // (the ring rule when it leaves room, else the body box)
         return bodyOK && blocked[j * nx + i]          // (and no patch to stand in at all: off)
+    }
+    /// The same test without the grid: the body box (or the ring) against the card, for a point the floor model does not cover.
+    private func direct(_ p: SIMD2<Float>, ring useRing: Bool) -> Bool {
+        if useRing, ring != nil, ringOK { return (ringGap(at: p) ?? 1) < 0 }
+        guard bodyOK, let r = bodyRect(at: p) else { return false }
+        return r.intersects(card)
+    }
+    /// Diagnostic code for the log: 0 off the grid, 1 off the floor model, 2 floor and free, 3 floor and blocked (body), 4 floor and ring-blocked.
+    func cellCode(_ p: SIMD2<Float>) -> Int {
+        guard let (i, j) = index(p) else { return 0 }
+        guard floor[j * nx + i] else { return 1 }
+        return ringBlocked[j * nx + i] ? 4 : (blocked[j * nx + i] ? 3 : 2)
     }
 
     private func isClear(_ i: Int, _ j: Int, _ r0: Bool = false) -> Bool {
@@ -352,7 +364,7 @@ extension GameCare {
                     ringNote = String(format: " ringC=(%.0f,%.0f) ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f ringU12=%.0f", Double(rc.x), Double(rc.y), Double(r.drawn), Double(g), Double(st.minRing), Double(st.ringSecs), Double(st.ringUnder12))
                 }
             }
-            parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, ringNote))
+            parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f cell=%d%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, f?.cellCode(b.position) ?? -1, ringNote))
         }
         NSLog("[cardko] t=%.0f on=%d valveOff=%d card=%@ window=%@ %@", st.simT, f != nil ? 1 : 0, st.valveOff ? 1 : 0, NSCoder.string(for: card), NSCoder.string(for: size), parts.joined(separator: " | "))
     }
