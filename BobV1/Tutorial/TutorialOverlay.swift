@@ -166,7 +166,7 @@ enum SidewaysTour {
         let right: [(Int, CGRect)], left: [(Int, CGRect)]
         if let bobBox {
             let x0 = bobBox.maxX + paneGap, x1 = bobBox.minX - paneGap
-            let minW = intro ? w : min(w, 200)          // (a short card may narrow to 200 pt to stand beside him)
+            let minW = w          // (one width for every card: a pane narrower than the card is not a candidate)
             let wr = min(w, xMax - x0), wl = min(w, x1 - xMin)
             right = wr >= minW ? ys(yMin, yMax).map { (0, CGRect(x: xMax - wr, y: $0, width: wr, height: h)) } : []
             left = wl >= minW ? ys(yMin, yMax).map { (1, CGRect(x: xMin + (x1 - xMin - wl) / 2, y: $0, width: wl, height: h)) } : []
@@ -179,8 +179,8 @@ enum SidewaysTour {
         var wideTop: [(Int, CGRect)] = []
         if preferCentre {          // between the top-left pills and the coins pill (about 130 pt from the left safe edge, 202 pt from the right), left of the care menu: up to 300 pt wide at the top margin
             let lo = safe.left + 128, hi = min(menu.map(\.minX).min() ?? .infinity, size.width - safe.right - 202)
-            let tw = min(300, hi - lo)
-            if tw >= 240 { wideTop = [(2, CGRect(x: lo + (hi - lo - tw) / 2, y: yTop, width: tw, height: min(centreNatural ?? natural, room)))] }
+            let tw = min(centreWidth ?? w, hi - lo)
+            if tw >= (centreWidth ?? w) - 0.5 { wideTop = [(2, CGRect(x: lo + (hi - lo - tw) / 2, y: yTop, width: tw, height: min(centreNatural ?? natural, room)))] }
         }
         cands = wideCentre + wideTop + Array(right.prefix(1)) + Array(left.prefix(1)) + [(2, CGRect(x: cx, y: max(yMin, minY), width: cw, height: ch)), (3, CGRect(x: cx, y: yMax - ch, width: cw, height: ch)),
                                                                                               (2, CGRect(x: (size.width - w) / 2, y: max(yTop, minY), width: w, height: h)), (3, CGRect(x: (size.width - w) / 2, y: yMax - h, width: w, height: h))] + Array(right.dropFirst()) + Array(left.dropFirst())
@@ -190,8 +190,8 @@ enum SidewaysTour {
         func hitsBob(_ f: CGRect) -> Bool { bobBox.map { f.intersects($0) } ?? false }
         func pick(_ c: (Int, CGRect)) -> Pick { Pick(frame: c.1, maxHeight: room, index: c.0, clearsTarget: !hitsTarget(c.1), clearsBob: !hitsBob(c.1)) }
         if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) && !hitsBob($0.1) }) { return pick(c) }
-        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsMenu($0.1) && !hitsBob($0.1) }) { return pick(c) }          // (a control beside the card is less bad than Jelmiko under it)
-        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) }) { return pick(c) }
+        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsObstacle($0.1) }) { return pick(c) }          // (a real control under the card is worse than the room's middle under it: the card is stationary, the Jelmiko is not an input)
+        if let c = cands.first(where: { !hitsTarget($0.1) && !hitsMenu($0.1) && !hitsBob($0.1) }) { return pick(c) }
         if let c = cands.first(where: { !hitsTarget($0.1) }) { return pick(c) }
         let best = cands.min { a, b in
             (targetBox.map { area(a.1, $0) } ?? 0) + (bobBox.map { area(a.1, $0) } ?? 0) < (targetBox.map { area(b.1, $0) } ?? 0) + (bobBox.map { area(b.1, $0) } ?? 0)
@@ -307,7 +307,7 @@ struct TutorialOverlay: View {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in if abs(h - natural) > 0.5 { natural = h } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if sideways && !isIntro {
-                    card(step, width: SidewaysTour.centreWidth(size: size, safe: safe), maxHeight: nil, pointer: nil, columns: cols, measuring: true, intro: nil)
+                    card(step, width: baseW, maxHeight: nil, pointer: nil, columns: cols, measuring: true, intro: nil)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in if abs(h - naturalCentre) > 0.5 { naturalCentre = h } }

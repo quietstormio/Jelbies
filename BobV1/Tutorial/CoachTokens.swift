@@ -36,7 +36,7 @@ enum Coach {
     static let dim = Color(red: 0.16, green: 0.10, blue: 0.08).opacity(0.58)
 
     // MARK: type (all follow Dynamic Type through SK.font)
-    static func title() -> Font { SK.font(22, .black) }
+    static func title() -> Font { SK.font(21, .black) }          // (21: "Care, dress-up and / more are in here." takes two lines in the 240 pt sideways card of the smallest phone)
     static func body() -> Font { SK.font(15, .bold) }
     static func caption() -> Font { SK.font(14, .bold) }
     static func button() -> Font { SK.font(17, .heavy) }

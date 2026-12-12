@@ -51,19 +51,17 @@ enum TourLayout {
 
     /// The width the card is laid out at (the measuring copy uses it too).
     static func baseWidth(step: TutorialStep, size: CGSize, safe: UIEdgeInsets, isPad: Bool, padScale: CGFloat, townTabs: CGRect?) -> CGFloat {
-        let landscape = isLandscape(size), phone = !isPad, intro = step.kind == .intro
+        // ONE card width per device and orientation, for every step (owner: "all textboxes designed similarly, no variations, it has to be exact")
+        let landscape = isLandscape(size), phone = !isPad
         if phone && landscape { return sideWidth(step: step, size: size, safe: safe) }
-        if let townTabs, phone, !landscape, step.id == "out.town" { return townTabs.width }
-        if phone && !landscape && intro { return size.width - safe.left - safe.right - 32 }
-        if isPad && intro { return Coach.introWidth(size, scale: padScale, isPad: true) }
-        if landscape { return min(Coach.cardWidth(size, scale: isPad ? padScale : 1, isPad: isPad), size.width - safe.left - safe.right - Coach.railClear - Coach.inset) }
-        return Coach.cardWidth(size, scale: isPad ? padScale : 1, isPad: isPad)
+        if phone { return size.width - safe.left - safe.right - 32 }
+        return Coach.introWidth(size, scale: padScale, isPad: true)
     }
 
     /// A phone on its side: the card's width (the intro pane is never wider than 40 % of the screen).
     static func sideWidth(step: TutorialStep, size: CGSize, safe: UIEdgeInsets) -> CGFloat {
-        let w = SidewaysTour.width(size: size, safe: safe, bob: home(size: size), intro: step.kind == .intro, bobIsTarget: false, wide: step.id == "finale")
-        return step.kind == .intro ? min(w, max(size.width * 0.4, 180)) : w
+        let w = SidewaysTour.width(size: size, safe: safe, bob: home(size: size), intro: true, bobIsTarget: false)          // (the intro's width for every step)
+        return min(w, max(size.width * 0.4, 180))
     }
 
     static func plan(_ i: TourInputs) -> TourPlan {
@@ -96,9 +94,17 @@ enum TourLayout {
             let town = step.id == "out.town"          // (the Go out screen covers the room)
             if town { obstacles = []; menu = [] }
             let pick = SidewaysTour.place(size: size, safe: safe, width: width, natural: i.natural * scale, target: step.target == nil ? nil : fixedSpot?.hole, bob: town ? nil : home,
-                                          obstacles: obstacles, menu: menu, centreWidth: intro ? nil : SidewaysTour.centreWidth(size: size, safe: safe), centreNatural: intro ? nil : i.naturalCentre * scale,
-                                          minY: floorY, bobIsTarget: false, preferCentre: step.id == "care.menu" || step.id == "cuddle.come", intro: intro)
+                                          obstacles: obstacles, menu: menu, centreWidth: intro ? nil : width, centreNatural: intro ? nil : i.naturalCentre * scale,
+                                          minY: floorY, bobIsTarget: false, preferCentre: step.id == "care.menu" || step.id == "care.heart" || step.id == "cuddle.come", intro: intro)
             return TutorialPlacement.Result(frame: pick.frame, maxHeight: pick.maxHeight, pointer: nil)
+        }
+
+        /// An iPad on its side: the one scale every card uses (the pane beside the middle of the room, never wider than 40 % of the screen).
+        func padLandscapeScale() -> CGFloat {
+            let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - SidewaysTour.gap
+            let b = home.insetBy(dx: -(Coach.ringGap + SidewaysTour.ringReach), dy: 0)
+            let pane = min(max(xMax - (b.maxX + SidewaysTour.gap), (b.minX - SidewaysTour.gap) - xMin), size.width * 0.4)
+            return min(full, max(1, pane / 380))
         }
 
         if phone && landscape {
@@ -117,31 +123,32 @@ enum TourLayout {
         }
 
         if i.isPad && landscape && (intro || step.kind == .spot) {          // an iPad on its side: the card stands in the pane beside the middle of the room, under the top row; the intro pane is never wider than 40 % of the screen
-            let designW: CGFloat = intro ? 380 : Coach.width(size)
-            let cap = intro ? size.width * 0.4 : .infinity
-            let xMin = safe.left + Coach.railClear, xMax = size.width - safe.right - SidewaysTour.gap
-            let b = home.insetBy(dx: -(Coach.ringGap + SidewaysTour.ringReach), dy: 0)
-            let pane = min(max(xMax - (b.maxX + SidewaysTour.gap), (b.minX - SidewaysTour.gap) - xMin), cap)
-            let cs = min(full, max(1, pane / designW))
+            let designW: CGFloat = 380
+            let cs = padLandscapeScale()
             return result(sideways(width: designW * cs, scale: cs / full, floor: safe.top + padRowClear), cs, mainStyle, false)
         }
 
-        if phone, !landscape, step.id == "out.town", let tabs {          // the town step upright: under the tab row, the row's own width
-            return result(TutorialPlacement.Result(frame: CGRect(x: tabs.minX, y: tabs.maxY + 8, width: tabs.width, height: i.natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
+        if phone, !landscape, step.id == "out.town", let tabs {          // the town step upright: under the tab row, the same width and left edge as every other card
+            return result(TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: tabs.maxY + 8, width: size.width - safe.left - safe.right - 32, height: i.natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
         }
 
         // upright phone (a step card), iPad upright: stationary under the top row
         var cs = full
-        if i.isPad && intro {          // the iPad intro: one scale per device; its bottom edge no lower than 45 % of the height
+        if i.isPad && landscape { cs = padLandscapeScale() }          // (the same scale as the pane cards: one width per orientation)
+        if i.isPad && intro && !landscape {          // the iPad intro: one scale per device; its bottom edge no lower than 45 % of the height
             let y0 = safe.top + padRowClear, unit = max(i.natural / full, 1)
             cs = min(full, max(1, (size.height * 0.45 - y0) / unit))
         }
-        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: i.natural / full * cs, wide: false, avoid: nil, stationary: true, cardScale: cs, introDesign: intro, isPad: i.isPad)
+        var r = TutorialPlacement.place(size: size, safe: safe, spot: nil, place: .top, natural: i.natural / full * cs, wide: false, avoid: nil, stationary: true, cardScale: cs, introDesign: intro || i.isPad, isPad: i.isPad)
         if i.isPad { r.frame.origin.y = max(r.frame.minY, safe.top + padRowClear) }
         if i.isPad, step.id == "out.town", let tabs { r.frame.origin.y = max(r.frame.minY, tabs.maxY + 8) }          // (the town step on an iPad, either way up: under the tab row too)
         if phone {
+            r.frame = CGRect(x: safe.left + 16, y: r.frame.minY, width: size.width - safe.left - safe.right - 32, height: r.frame.height)          // (every phone card: the screen width minus 32, the top row's outer edges)
             r.frame.origin.y = max(r.frame.minY, safe.top + phoneRowClear)
-            if step.kind == .spot, let spot = fixedSpot {          // never nearer than 12 pt to the highlight ring of a fixed control (the pulse reaches 5 pt past the hole)
+            // "Rub Bob's head." and "Tap Let Bob go." stand at the same top edge: the rub step clears the same "Let Bob go" ring
+            if step.id == "cuddle.rub" || step.id == "cuddle.release" { r.frame.origin.y = max(r.frame.minY, safe.top + phoneRowClear + 10) }          // (the "Let Bob go" pill is only drawn on the second: a fixed value, not the live pill, so the two cards stand at one top edge)
+            let ringSpot: CoachSpot? = step.kind == .spot ? fixedSpot : nil
+            if let spot = ringSpot {          // never nearer than 12 pt to the highlight ring of a fixed control (the pulse reaches 5 pt past the hole)
                 let clear = spot.hole.maxY + SidewaysTour.ringReach + 12
                 if r.frame.minY < clear, r.frame.maxY > spot.hole.minY, spot.hole.midY < r.frame.midY { r.frame.origin.y = clear }
             }

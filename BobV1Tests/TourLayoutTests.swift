@@ -18,6 +18,8 @@ final class TourLayoutTests: XCTestCase {
         Dev(name: "Pro Max upright", size: CGSize(width: 440, height: 956), safe: UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0), isPad: false),
         Dev(name: "Pro Max sideways", size: CGSize(width: 956, height: 440), safe: UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62), isPad: false),
         Dev(name: "iPad mini upright", size: CGSize(width: 744, height: 1133), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
+        Dev(name: "iPad mini sideways", size: CGSize(width: 1133, height: 744), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
+        Dev(name: "iPad 13-inch upright", size: CGSize(width: 1032, height: 1376), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
         Dev(name: "iPad 13-inch sideways", size: CGSize(width: 1376, height: 1032), safe: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0), isPad: true),
     ]
     static func padScale(_ d: Dev) -> CGFloat { d.isPad ? min(1.5, max(1, 1.25 + (min(d.size.width, d.size.height) - 744) / (1032 - 744) * 0.25)) : 1 }
@@ -94,6 +96,26 @@ final class TourLayoutTests: XCTestCase {
             if d.isPad && !landscape { XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.45 + 0.5, "\(d.name): the intro card reaches below 45 % of the height") }
             if d.isPad && landscape { XCTAssertLessThanOrEqual(p.frame.width, d.size.width * 0.4 + 0.5, "\(d.name): the intro pane is wider than 40 % of the screen") }
             if d.isPad { XCTAssertGreaterThanOrEqual(p.frame.minY, d.safe.top + 84 - 0.5, "\(d.name): the card is on the iPad's top row") }
+        }
+    }
+
+    /// Owner: "all textboxes designed similarly, no variations, it has to be exact": ONE card width per device and orientation for every step; phones upright also one left edge (16 pt), phones sideways one right edge for the pane cards.
+    func testOneCardWidthPerDeviceAndOrientation() {
+        for d in Self.devices {
+            let landscape = d.size.width > d.size.height * 1.2
+            let intro = Tutorial.homeSteps.first { $0.kind == .intro }!
+            let w0 = TourLayout.plan(Self.inputs(d, intro, jelmiko: nil)).frame.width
+            var rights = Set<Int>()
+            for step in Tutorial.homeSteps where step.kind != .arrival {
+                let p = TourLayout.plan(Self.inputs(d, step, jelmiko: nil))
+                XCTAssertEqual(p.frame.width, w0, accuracy: 0.5, "\(d.name) / \(step.id): card width \(p.frame.width) is not the intro's \(w0)")
+                if !d.isPad && !landscape {
+                    XCTAssertEqual(p.frame.minX, d.safe.left + 16, accuracy: 0.5, "\(d.name) / \(step.id): left edge")
+                    XCTAssertEqual(p.frame.width, d.size.width - d.safe.left - d.safe.right - 32, accuracy: 0.5, "\(d.name) / \(step.id): width is not the screen minus 32")
+                }
+                if !d.isPad && landscape && p.frame.maxX > d.size.width * 0.8 { rights.insert(Int(p.frame.maxX.rounded())) }
+            }
+            if !d.isPad && landscape { XCTAssertLessThanOrEqual(rights.count, 1, "\(d.name): the pane cards do not share one right edge \(rights)") }
         }
     }
 }
