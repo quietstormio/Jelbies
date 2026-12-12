@@ -105,3 +105,22 @@ extension View {
         modifier(PadCardModifier(window: window, free: free, maxShare: maxShare, scrolls: scrolls, centered: centered, trailing: trailing))
     }
 }
+
+/// A whole PAGE (the Settings screen, the Privacy / Help pages) on iPad: laid out in a "phone design" window that is the real window divided by `HUDLayout.padCardScale`, then drawn that much bigger,
+/// so the type, the rows and the cards grow and the page fills the display (no phone-wide column with blue bands). `content` gets the design window's size (its width / height tell portrait from
+/// sideways, and how wide a column may be). The page's own ScrollView lives inside, so scrolling and `scrollTo` work in design points. It runs to the bottom edge (the page keeps its own bottom margin).
+/// Use it only on iPad (`HUDLayout.isPad`); on a phone the caller keeps its normal layout.
+struct PadScreen<Content: View>: View {
+    @ViewBuilder var content: (CGSize) -> Content
+    var body: some View {
+        GeometryReader { geo in
+            let s = HUDLayout.padCardScale(size: geo.size)
+            let v = CGSize(width: geo.size.width / s, height: geo.size.height / s)
+            content(v)
+                .frame(width: v.width, height: v.height)
+                .scaleEffect(s, anchor: .topLeading)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
