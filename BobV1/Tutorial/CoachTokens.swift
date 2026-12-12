@@ -246,8 +246,10 @@ extension View {
 struct PopupScrim: View {
     var catchesTouches = false
     var opacity: Double = Popup.scrimOpacity
+    /// True (every use but one): VoiceOver skips the dim. False: a caller that makes the scrim a "Close" button gives it its own label / traits / identifier.
+    var hiddenFromAccessibility = true
     var body: some View {
-        Popup.scrimColor.opacity(opacity).ignoresSafeArea().allowsHitTesting(catchesTouches).accessibilityHidden(true)
+        Popup.scrimColor.opacity(opacity).ignoresSafeArea().allowsHitTesting(catchesTouches).accessibilityHidden(hiddenFromAccessibility)
     }
     static func transition(motion: Bool) -> AnyTransition { motion ? .opacity : .identity }
 }
