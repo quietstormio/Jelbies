@@ -309,6 +309,42 @@ final class FocusAnyJellyTests: XCTestCase {
         }
     }
 
+    /// group-cuddle-r2: 20 seeds of start positions (far apart, close together, mixed), the same call: 20 s after it every body stands on his own spot (within 0.15), the two row gaps are equal within 5 %,
+    /// and every body (its width 2R at his middle; the pictures measure the wings and ears) is inside the screen with 12 pt to spare at both sides.
+    func testGroupRowIsEvenAndFullyOnScreenFromAnyStart() {
+        for seed in 0..<20 {
+            let r = FocusAnyRun(count: 3, peers: true); Self.keep.append(r); r.run(0.5)
+            var rng = FocusSplitMix(seed: UInt64(seed + 1))
+            let close = seed % 3 == 0
+            let spread: Float = close ? 0.9 : 2.2
+            var placed: [SIMD2<Float>] = []
+            for id in 0..<3 {
+                var p = SIMD2<Float>.zero
+                for _ in 0..<50 {
+                    p = SIMD2(Float.random(in: -spread...spread, using: &rng), Float.random(in: 0.6...(close ? 1.6 : 3.0), using: &rng))
+                    if placed.allSatisfy({ simd_distance($0, p) > 1.4 }) { break }
+                }
+                placed.append(p); r.place(id, at: p)
+            }
+            r.care.comeHereEveryone()
+            r.run(16)
+            XCTAssertTrue(r.care.focus.isFocused, "seed \(seed): focused")
+            let spots = (0..<3).map { r.care.focusSpot(for: $0) }
+            for id in 0..<3 {
+                XCTAssertLessThanOrEqual(simd_distance(r.actors[id].floor, spots[id]), 0.15, "seed \(seed): Jelly \(id) stands on his spot")
+            }
+            let xs = (0..<3).map { r.actors[$0].floor.x }.sorted()
+            let g1 = xs[1] - xs[0], g2 = xs[2] - xs[1]
+            XCTAssertLessThanOrEqual(abs(g1 - g2) / ((g1 + g2) / 2), 0.05, "seed \(seed): even gaps \(g1) \(g2)")
+            let cam = GameCamera.camera(aspect: 440.0 / 956.0, focus: 1)
+            for id in 0..<3 { let c = r.centroid(id); for dx in [-BobShape.R, BobShape.R] {
+                let q = cam.viewProj * SIMD4<Float>(c.x + dx, c.y, c.z, 1)
+                XCTAssertLessThanOrEqual(abs(q.x / q.w), 1 - 2 * 12 / 440, "seed \(seed): Jelly \(id) whole on screen with 12 pt at the side")
+            } }
+            r.care.release(); r.run(3)
+        }
+    }
+
     func testEveryoneRowIsWiderThanOneJelly() {
         let aspect: Float = 440.0 / 956.0
         let one = GameCamera.focusPose(aspect: aspect)
@@ -391,5 +427,19 @@ final class FocusAnyJellyTests: XCTestCase {
         r.care.select.setBlobs(JellyRoster.selectBlobs(count: 3))
         r.care.select.doubleTap(1)
         XCTAssertFalse(HUDMenu.callAllAvailable(r.care))
+    }
+}
+
+
+/// Small seeded generator for the start positions of the row tests.
+struct FocusSplitMix: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }
