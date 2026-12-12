@@ -697,6 +697,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             if game { model.care.tickOthers(actors, dt: sim.stepDt) }
             lapEnd(.careOthers, &lt)
         }
+        if game, DevArgs.enabled { model.care.cardKeepOutLog(actors, dt: sim.stepDt) }          // (dev-args proof line for the tour / tip card's keep-out; one nil check per step otherwise)
         for a in parkActors { otherTick(a, reduce: reduce) }          // the park's visitors (their looks and friendships: tickPark)
         lapEnd(.others, &lt)
         if game { model.care.tickRace(actors, dt: sim.stepDt) }          // Jelly Circuit: the trip to the track and the race (every Jelly is ticked by now)
@@ -1321,9 +1322,11 @@ final class MelonController: NSObject, MTKViewDelegate {
             if abs(drawAspect / ptAspect - 1) > 0.01 { NSLog("[melon] camera: WARNING drawable and bounds aspects differ by %.1f%%", Double(abs(drawAspect / ptAspect - 1) * 100)) }
         }
         if game { RoomSwipe.tick(dt: dt, now: now, allowed: roomSwipeAllowed, touching: stage.activeTouches > 0) }
+        if game { let av = model.care.focusCardAvoidEased(size: pts, dt: dt); GameCamera.focusAvoid = av.rect; GameCamera.focusAvoidW = av.weight }          // (a tour card over the cuddle close-up: the body keeps 12 pt clear, eased; no card = the plain pose)
         let cam = game ? GameCamera.camera(aspect: drawAspect, focus: model.care.focus.blend, bath: model.care.bath.cameraBlend, race: model.care.race.cameraBlend, raceFollow: raceFollow, show: model.care.show.cameraBlend, showFrame: model.care.showFrame) : rig.camera(viewSize: pts, safeRect: safe)
         lastCam = cam
         haveCam = true
+        if game { CardKeepOutFeed.viewProj = cam.viewProj; CardKeepOutFeed.size = pts; CardKeepOutFeed.stage = self; CardKeepOutFeed.valid = pts.width > 1 && pts.height > 1 }          // (the tour / tip card's keep-out reads the camera in use: GameCare+CardKeepOut.swift)
         #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
         if GlitchProbe.on {          // glitch-hunt-r1: dev builds only, `-GlitchProbe 1`, logging only (Melon/GlitchProbe.swift)
             var dst: [ObjectIdentifier: UnsafeMutablePointer<Float>] = [:]

@@ -259,6 +259,14 @@ enum GameCamera {
     static let focusWidthFill: Float = 0.86
     /// Where Bob's middle sits on screen (0 top ... 1 bottom): a little above centre, the actions dock takes the bottom.
     static let focusBodyScreenY: Float = 0.44
+    /// A tour card over the close-up (Melon/MelonStage.swift sets both, GameCare+CardKeepOut.swift computes them): the card's frame grown by 12 pt, as fractions of the window, and a weight 0...1 that eases in / out
+    /// (0 = no card: the pose is EXACTLY the plain close-up). The close-up body (head + ears / antenna / hat allowance, hands and arms to each side) is moved and, when needed, made smaller so it lies in the largest
+    /// free part of the screen (above, below, left or right of the card), and his feet stay above the bottom controls.
+    nonisolated(unsafe) static var focusAvoid: CGRect = .zero
+    nonisolated(unsafe) static var focusAvoidW: Float = 0
+    /// `focusHeadNow`: the room kept above the head (world units): 0.02 for a plain head, 0.36 for Matcha's antennas (species 2: stalk 0.30 + ball 0.08 above the head surface). Set by GameCare while a tour card is up.
+    nonisolated(unsafe) static var focusHeadNow: Float = 0.02
+    static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.15, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17
 
@@ -270,8 +278,52 @@ enum GameCamera {
         let dist = visH / (2 * tanf(fovY / 2))
         let mid = 0.5 * BobShape.H
         let ty = mid - (0.5 - focusBodyScreenY) * visH           // below his middle -> he sits above the screen centre
-        let t = SIMD3<Float>(spot.x, ty, spot.y)
-        let e = t + SIMD3<Float>(0, sinf(focusElevation), cosf(focusElevation)) * dist
+        let t0 = SIMD3<Float>(spot.x, ty, spot.y)
+        let e = t0 + SIMD3<Float>(0, sinf(focusElevation), cosf(focusElevation)) * dist
+        let t = t0
+        if closeUp, focusAvoidW > 0.0005, focusAvoid.width > 0, focusAvoid.height > 0 {
+            let full = focusAvoidPose(aspect: aspect, spot: spot, e: e, t: t, visH: visH)
+            let w = min(focusAvoidW, 1)
+            return (e + (full.eye - e) * w, t + (full.target - t) * w)
+        }
+        return (e, t)
+    }
+
+    /// The close-up pose that keeps the body 12 pt clear of the tour card (see `focusAvoid`): shrink to fit the biggest free part of the screen, then slide only as far as needed.
+    static func focusAvoidPose(aspect: Float, spot: SIMD2<Float>, e e0: SIMD3<Float>, t t0: SIMD3<Float>, visH visH0: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+        let a = focusAvoid, m = CGFloat(focusEdge)
+        // the free parts of the screen (fractions): above, below (feet above the dock), left, right of the card; the biggest one wins
+        let cands: [CGRect] = [
+            CGRect(x: m, y: m, width: 1 - 2 * m, height: a.minY - m),
+            CGRect(x: m, y: a.maxY, width: 1 - 2 * m, height: CGFloat(focusFeetLimit) - a.maxY),
+            CGRect(x: m, y: m, width: a.minX - m, height: CGFloat(focusFeetLimit) - m),
+            CGRect(x: a.maxX, y: m, width: 1 - m - a.maxX, height: CGFloat(focusFeetLimit) - m)]
+        guard let F = cands.filter({ $0.width > 0.05 && $0.height > 0.05 }).max(by: { $0.width * $0.height * 1.0 < $1.width * $1.height }) else { return (e0, t0) }
+        var e = e0, t = t0, visH = visH0
+        var off = e0 - t0                       // eye offset from the target (length = distance)
+        func env() -> CGRect? {
+            let vp = M4.mul(M4.perspective(fovy: fovY, aspect: aspect, near: 0.3, far: 60), M4.lookAt(eye: e, at: t, up: SIMD3(0, 1, 0)))
+            var lo = CGPoint(x: 9, y: 9), hi = CGPoint(x: -9, y: -9)
+            for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in [Float(0), BobShape.H + focusHeadNow] {
+                let c = vp * SIMD4<Float>(spot.x + dx, y, spot.y, 1)
+                guard c.w > 1e-4 else { return nil }
+                let fx = CGFloat(c.x / c.w * 0.5 + 0.5), fy = CGFloat(0.5 - c.y / c.w * 0.5)
+                lo.x = min(lo.x, fx); lo.y = min(lo.y, fy); hi.x = max(hi.x, fx); hi.y = max(hi.y, fy)
+            } }
+            return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
+        }
+        for _ in 0..<4 {
+            guard let E = env() else { break }
+            let k = min(1, Float(F.width / max(E.width, 0.001)), Float(F.height / max(E.height, 0.001)))
+            if k < 0.999 { let kk = max(k, focusMinScale); off = off * (1 / kk); e = t + off; visH /= kk }          // (farther away = smaller; never under `focusMinScale` of the plain size)
+            guard let E2 = env() else { break }
+            var dx: CGFloat = 0, dy: CGFloat = 0
+            if E2.minX < F.minX { dx = F.minX - E2.minX } else if E2.maxX > F.maxX { dx = F.maxX - E2.maxX }
+            if E2.minY < F.minY { dy = F.minY - E2.minY } else if E2.maxY > F.maxY { dy = F.maxY - E2.maxY }
+            if abs(dx) < 0.002, abs(dy) < 0.002, k >= 0.999 { break }
+            t.x -= Float(dx) * visH * aspect; e.x -= Float(dx) * visH * aspect
+            t.y += Float(dy) * visH; e.y += Float(dy) * visH          // (the body must go DOWN the screen: the camera goes up)
+        }
         return (e, t)
     }
 
