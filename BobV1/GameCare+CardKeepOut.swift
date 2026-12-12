@@ -213,6 +213,7 @@ final class CardKeepOutState {
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
     var ringMargin: CGFloat = 12
+    var focusLogAt: Double = 0
     var gateT: Float = 0, gateNext: Float = 0
     var minRing: CGFloat = .infinity
     var insetNow: Float = 0
@@ -399,6 +400,7 @@ extension GameCare {
     }
 
     /// The close-up's room for a card: the card (settled frame) grown by 12 pt as fractions of the window, and a weight 0...1 eased in / out over ~0.3 s. Weight 0 = no card or no close-up: the pose is the plain close-up.
+    private func now1s() -> Bool { let n = CACurrentMediaTime(); if n - cardKO.focusLogAt >= 1 { cardKO.focusLogAt = n; return true }; return false }
     func focusCardAvoidEased(size: CGSize, dt: Float) -> (rect: CGRect, weight: Float) {
         var target: Float = 0
         let st = cardKO
@@ -412,6 +414,7 @@ extension GameCare {
         let k = 1 - expf(-dt / 0.1)
         let n = v + (target - v) * k
         st.insetNow = (target == 0 && n < 0.002) ? 0 : n
+        if DevArgs.enabled, focus.blend > 0, now1s() { NSLog("[cardko] FOCUS step=%@ w=%.2f target=%.0f rect=%@ card=%@", Self.tourProbe().id ?? "-", st.insetNow, target, NSCoder.string(for: st.avoidRect), NSCoder.string(for: cardFrameNow() ?? .zero)) }
         return (st.avoidRect, st.insetNow)
     }
 }
