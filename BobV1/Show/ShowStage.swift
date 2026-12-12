@@ -83,21 +83,7 @@ nonisolated enum ShowModels {
                 b.flatQuad(SIMD3(0, cy, backdropZ + 0.02), SIMD3(cosf(a0) * r, cy + sinf(a0) * r * 0.8, backdropZ + 0.02), SIMD3(cosf(a1) * r, cy + sinf(a1) * r * 0.8, backdropZ + 0.02), SIMD3(0, cy, backdropZ + 0.02), normal: SIMD3(0, 0, 1))
             }
         }
-        // the curtains: two tall rose columns with soft folds, and a valance across the top
-        for side in [Float(-1), 1] {
-            let x = side * curtainX
-            b.roundedBox(centre: SIMD3(x, 2.9, -1.6), half: SIMD3(0.55, 3.1, 0.42), radius: 0.3, segments: 5, aoFloor: true, color: curtain)
-            for k in 0..<3 {
-                let fx = x + side * (0.1 + Float(k) * 0.16)
-                b.roundedBox(centre: SIMD3(fx, 2.9, -1.6 + 0.3 + Float(k) * 0.08), half: SIMD3(0.09, 3.0, 0.1), radius: 0.08, segments: 2, aoFloor: true, color: k % 2 == 0 ? curtainDeep : curtain)
-            }
-            // (no gold tie-back: on a phone on its side it sat behind the Home pill and crossed the "Look" / "Results" titles and the first podium name)
-        }
-        b.roundedBox(centre: SIMD3(0, 6.2, -1.7), half: SIMD3(curtainX + 0.7, 0.5, 0.45), radius: 0.3, segments: 4, aoFloor: false, color: curtain)
-        for k in 0..<7 {
-            let x = -3.6 + Float(k) * 1.2
-            b.roundedBox(centre: SIMD3(x, 5.75, -1.45), half: SIMD3(0.42, 0.28, 0.2), radius: 0.2, segments: 3, aoFloor: false, color: curtainDeep)
-        }
+        // (show-line-r1 pass 2, the owner: "remove that beam thing": the two red side curtains and the valance are gone; the waiting row stands whole in front of the backdrop)
         return b.mesh
     }
 }
@@ -118,7 +104,7 @@ nonisolated enum ShowStage {
     /// along the back of the stage, evenly `lineStep` apart, all facing the camera, and every walk to the middle goes straight forward out of the row (no back row, no gate, no body between a seat and the middle).
     /// Left to right: entrant 2, entrant 1, entrant 0, his Jelmiko (the walk-on below is laid out for this order).
     static func lineSeat(_ i: Int, sideways: Bool) -> SIMD2<Float> {
-        let step: Float = sideways ? 1.45 : 1.7, y: Float = sideways ? -1.65 : -1.8
+        let step: Float = sideways ? 1.45 : 1.5, y: Float = sideways ? -1.65 : -1.8
         return SIMD2((Float(i) - 1.5) * step - (sideways ? 0.4 : 0), y)          // (on its side the row sits 0.4 left: the chrome column takes the right of the picture)
     }
     static func playerAside(sideways: Bool = false) -> SIMD2<Float> { lineSeat(3, sideways: sideways) }
@@ -170,14 +156,23 @@ nonisolated struct ShowFrame: Equatable, Sendable {
     static let look = ShowFrame(spots: [ShowStage.playerSpot], screenY: 0.39, fill: 0.67)
     static let lookPad = ShowFrame(spots: [ShowStage.playerSpot], screenY: 0.30, fill: 0.46)
     static func look(pad: Bool) -> ShowFrame { pad ? lookPad : look }
+    /// A frame part of the way (`t` 0...1) from `a` to `b` (the curtain's pull-back): every number eased between the two, the rest from `b`.
+    static func mix(_ a: ShowFrame, _ b: ShowFrame, _ t: Float) -> ShowFrame {
+        func m(_ x: Float, _ y: Float) -> Float { x + (y - x) * t }
+        var f = b
+        f.screenY = m(a.screenY, b.screenY); f.fill = m(a.fill, b.fill)
+        f.landScreenY = m(a.landScreenY, b.landScreenY); f.landFill = m(a.landFill, b.landFill); f.landShift = m(a.landShift, b.landShift)
+        f.elevation = m(a.elevation, b.elevation); f.landElevation = m(a.landElevation ?? a.elevation, b.landElevation ?? b.elevation)
+        return f
+    }
     /// The Trick round (2026-11-17, "zoom in or something to them"): ONE frame for the whole round (his pick, his trick, every entrant's turn), so the camera never jumps. It is on the performer
     /// alone (the middle), as big as lets the whole back row (`ShowStage.playerAside`, `rivalRest`) stay in the picture: ~34% of a phone portrait's width, 15% of its height (iPad 19%).
     /// The body's middle sits at 0.41: its feet are above the trick menu, and the result toast sits in the floor below it. A phone on its side puts the performer in the left half.
     static func trick(pad: Bool) -> ShowFrame {
         func dev(_ key: String, _ v: Float) -> Float { DevArgs.enabled && UserDefaults.standard.object(forKey: key) != nil ? Float(UserDefaults.standard.double(forKey: key)) : v }
         return ShowFrame(spots: [ShowStage.playerSpot],
-                         screenY: dev("ShowTrickSY", pad ? 0.47 : 0.44), fill: dev("ShowTrickFill", pad ? 0.222 : 0.235),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
-                         landScreenY: dev("ShowTrickLandSY", 0.50), landFill: dev("ShowTrickLandFill", pad ? 0.42 : 0.52), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
+                         screenY: dev("ShowTrickSY", pad ? 0.47 : 0.44), fill: dev("ShowTrickFill", pad ? 0.22 : 0.2),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
+                         landScreenY: dev("ShowTrickLandSY", 0.50), landFill: dev("ShowTrickLandFill", pad ? 0.31 : 0.48), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
                          elevation: dev("ShowTrickEl", 0.5), landElevation: dev("ShowTrickLandEl", 0.45))
     }
     static var trick: ShowFrame { trick(pad: false) }

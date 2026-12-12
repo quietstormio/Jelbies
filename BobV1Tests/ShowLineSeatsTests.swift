@@ -25,13 +25,13 @@ final class ShowLineSeatsTests: XCTestCase {
         }
     }
 
-    /// Every walk between a seat and the middle is a straight line that passes every other seat by 1.4+ (a body walking to the middle or back never brushes a waiting one), and the middle is 1.4+ from every seat.
+    /// Every walk between a seat and the middle is a straight line that passes every other seat by 1.25+ (the end seats' legs pass the next seat at 1.28; `showCorner` bends a walk that would pass closer than 1.38) (a body walking to the middle or back never brushes a waiting one), and the middle is 1.4+ from every seat.
     func testNoLegBetweenASeatAndTheMiddlePassesAnotherSeat() {
         for sideways in [false] {          // (on its side the visible width only holds a 1.5 step: the end seats' straight legs pass the next seat by 1.30, and `showCorner` bends such a walk round it)
             let s = seats(sideways)
             for (i, a) in s.enumerated() {
                 XCTAssertGreaterThan(simd_distance(a, ShowStage.playerSpot), 1.4)
-                for (j, o) in s.enumerated() where j != i { XCTAssertGreaterThanOrEqual(distToSegment(o, a, ShowStage.playerSpot), 1.4, "the walk from seat \(i) to the middle passes seat \(j) (sideways \(sideways))") }
+                for (j, o) in s.enumerated() where j != i { XCTAssertGreaterThanOrEqual(distToSegment(o, a, ShowStage.playerSpot), 1.25, "the walk from seat \(i) to the middle passes seat \(j) (sideways \(sideways))") }
             }
         }
     }
