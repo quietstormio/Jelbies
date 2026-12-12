@@ -36,7 +36,7 @@ enum CardKeepOutTuning {
     static let penRadius: Float = 0.22, penMinBand: CGFloat = 120
     /// The rectangle (window points) a Jelmiko and his ring must sit in to be seen whole: below the card + 8 pt, right of the left rail, left of the heart button, above the bottom edge.
     static func visibleRect(size: CGSize, card: CGRect) -> CGRect {
-        let l: CGFloat = 110, r: CGFloat = 130, top = card.maxY + 8, bot = size.height - 6
+        let l: CGFloat = 122, r: CGFloat = 130, top = card.maxY + 8, bot = size.height - 6
         return CGRect(x: l, y: top, width: max(size.width - l - r, 1), height: max(bot - top, 1))
     }
     /// Rebuild at least this often (wall seconds) while a card is up: the roaming floor may change under an unchanged card (a turn, decor).
@@ -97,6 +97,11 @@ struct CardKeepOutField {
         }
     }
 
+    /// The Jelmiko's on-screen height (points) standing at `p`.
+    func bodyPoints(at p: SIMD2<Float>) -> CGFloat {
+        guard let a = Self.project(viewProj, size, SIMD3(p.x, 0, p.y)), let b = Self.project(viewProj, size, SIMD3(p.x, BlobShape.H, p.y)) else { return 60 }
+        return abs(a.y - b.y)
+    }
     /// Slack (points, negative = outside) of the WHOLE Jelmiko (real body height) and his ring inside `rect` when he stands at `p`.
     func fitSlack(at p: SIMD2<Float>, rect: CGRect, ringR: CGFloat) -> CGFloat? {
         var lo = CGPoint(x: CGFloat.infinity, y: CGFloat.infinity), hi = CGPoint(x: -CGFloat.infinity, y: -CGFloat.infinity)
@@ -105,6 +110,7 @@ struct CardKeepOutField {
             lo.x = min(lo.x, c.x); lo.y = min(lo.y, c.y); hi.x = max(hi.x, c.x); hi.y = max(hi.y, c.y)
         } } }
         guard let m = Self.project(viewProj, size, SIMD3(p.x, BlobShape.H * 0.5, p.y)) else { return nil }
+        let ringR = min(ringR, (bodyPoints(at: p) + 24) / 2)          // (the smallest ring the pen draws: his height + 24 pt, never more than the tour's own)
         let bodyS = min(lo.x - rect.minX, lo.y - rect.minY, rect.maxX - hi.x, rect.maxY - hi.y)
         let ringS = min(m.x - ringR - rect.minX, m.y - ringR - rect.minY, rect.maxX - m.x - ringR, rect.maxY - m.y - ringR)
         return min(bodyS, ringS)
@@ -284,8 +290,40 @@ extension GameCare {
     nonisolated(unsafe) static var tourProbe: @MainActor () -> (id: String?, target: String?, hint: Bool) = { (Tutorial.shared.shownStep?.id, Tutorial.shared.shownStep?.target, Tutorial.shared.isHint) }
     /// The ring the tour draws round the Jelmiko, from the tour's own numbers: the radius as drawn at its biggest (hole radius + pulse and half the stroke) and the circle's diameter.
     static func tourRing(size: CGSize) -> (drawn: CGFloat, diameter: CGFloat)? {
+        guard let r = (origJelmiko ?? TutorialTargets.shared.jelmiko)?(size) else { return nil }
+        let spot = CoachSpot(rect: r, shape: .capsule)
+        return (spot.holeRadius + SidewaysTour.ringReach, spot.rect.width)
+    }
+    /// The ring as drawn right now (smaller inside a pen).
+    static func tourRingDrawn(size: CGSize) -> (drawn: CGFloat, diameter: CGFloat)? {
         guard let spot = TutorialTargets.shared.jelmikoSpot(size: size) else { return nil }
         return (spot.holeRadius + SidewaysTour.ringReach, spot.rect.width)
+    }
+    /// The pen's ring (owner 12-12): while a pen holds the Jelmiko the ring is drawn smaller so it fits between the card (+ 8 pt) and the bottom (- 6 pt) and clear of the rail (+ 12 pt) and the heart,
+    /// never under his on-screen height + 24 pt (then the card covers the ring's top). Eased ~0.4 s. Outside a pen `ringAdjusted` returns the tour's own circle untouched.
+    nonisolated(unsafe) static var origJelmiko: ((CGSize) -> CGRect?)?
+    nonisolated(unsafe) static var penRing: (rect: CGRect, bodyPt: CGFloat)?
+    nonisolated(unsafe) static var penRho: CGFloat?, penRhoAt: Double = 0
+    static func installRingWrap() {
+        guard origJelmiko == nil, let o = TutorialTargets.shared.jelmiko else { return }
+        origJelmiko = o
+        TutorialTargets.shared.jelmiko = { size in Self.ringAdjusted(o(size), size: size) }
+    }
+    static func ringAdjusted(_ r: CGRect?, size: CGSize, now: Double = CACurrentMediaTime()) -> CGRect? {
+        guard let r else { return nil }
+        guard let pen = penRing else { penRho = nil; return r }
+        let spot = CoachSpot(rect: r, shape: .capsule)
+        let extra = spot.holeRadius + SidewaysTour.ringReach - r.width / 2          // (hole clearance, pulse and stroke beyond the circle)
+        let c = CGPoint(x: r.midX, y: r.midY), v = pen.rect
+        let D = r.width / 2 + extra
+        let fit = min(c.x - v.minX, v.maxX - c.x, c.y - v.minY, v.maxY - c.y)
+        let target = max((pen.bodyPt + 24) / 2, min(D, fit))
+        let from = penRho ?? D
+        let k = penRho == nil ? 0 : CGFloat(1 - exp(-max(now - penRhoAt, 0) / 0.13))
+        let rho = from + (target - from) * k
+        penRho = rho; penRhoAt = now
+        let d = max(2 * (rho - extra), 10)
+        return CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)
     }
 
     /// Whether the situation allows the keep-out at all (the card is checked first by the callers): the home room on screen, no meal, nothing else owning the stage.
@@ -308,8 +346,9 @@ extension GameCare {
 
     /// The field that applies now, or nil (no card / wrong scene / a meal / the valve). Cached on (card, window, camera).
     func cardKeepOutField() -> CardKeepOutField? {
-        guard let raw = cardFrameNow() else { cardKO.field = nil; cardKO.key = nil; cardKO.settled = .zero; cardKO.lastRaw = .zero; return nil }
-        guard CardKeepOutState.enabledArg, CardKeepOutFeed.valid, cardKeepOutScene else { return nil }
+        Self.installRingWrap()
+        guard let raw = cardFrameNow() else { Self.penRing = nil; cardKO.field = nil; cardKO.key = nil; cardKO.settled = .zero; cardKO.lastRaw = .zero; return nil }
+        guard CardKeepOutState.enabledArg, CardKeepOutFeed.valid, cardKeepOutScene else { Self.penRing = nil; return nil }
         let st = cardKO
         let t0 = CACurrentMediaTime()
         let card = settledCard(raw)
@@ -342,9 +381,11 @@ extension GameCare {
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera)
         let buildMs = (CACurrentMediaTime() - now) * 1000
         var off = !f.hasEnoughFloor
+        Self.penRing = nil
         if off, let r = tourRing, st.penOn, size.height - card.maxY - 8 >= CardKeepOutTuning.penMinBand,
            let sp = f.penSpot(rect: CardKeepOutTuning.visibleRect(size: size, card: card), ringR: r.drawn, radius: CardKeepOutTuning.penRadius) {
             f.pen(centre: sp.p, radius: CardKeepOutTuning.penRadius); st.field = f; off = false
+            Self.penRing = (CardKeepOutTuning.visibleRect(size: size, card: card), f.bodyPoints(at: sp.p))
             if DevArgs.enabled { NSLog("[cardko] PEN spot=(%.2f,%.2f) slack=%.0f band=%.0f", sp.p.x, sp.p.y, Double(sp.slack), Double(size.height - card.maxY - 8)) }
         }
         if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
@@ -436,7 +477,7 @@ extension GameCare {
             st.minGap[a.id] = min(st.minGap[a.id] ?? .infinity, gap)
             let model = f?.bodyRect(at: b.position) ?? CGRect.zero
             var ringNote = ""
-            if a.id == 0, Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) {
+            if a.id == 0, Self.tourProbe().target == "jelmiko", let r = Self.tourRingDrawn(size: size) {
                 if let g = CardKeepOutField.ringGap(viewProj: CardKeepOutFeed.viewProj, size: size, card: card, diameter: r.diameter, radius: r.drawn, at: b.position) {
                     st.minRing = min(st.minRing, g); if g < 0 { st.ringSecs += 1 }
                     if g < 12 { st.ringUnder12 += 1 }
