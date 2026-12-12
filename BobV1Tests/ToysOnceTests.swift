@@ -37,7 +37,7 @@ final class ToysOnceTests: XCTestCase {
 
     func testFurnitureStillStacks() {
         let (b, w) = book()
-        let id = DecorKind.cushion.storeID
+        let id = DecorKind.plant.storeID
         XCTAssertEqual(b.buy(id), .bought)
         XCTAssertEqual(b.buy(id), .bought)
         XCTAssertEqual(b.count(id), 2)
