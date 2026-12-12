@@ -1322,7 +1322,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             if abs(drawAspect / ptAspect - 1) > 0.01 { NSLog("[melon] camera: WARNING drawable and bounds aspects differ by %.1f%%", Double(abs(drawAspect / ptAspect - 1) * 100)) }
         }
         if game { RoomSwipe.tick(dt: dt, now: now, allowed: roomSwipeAllowed, touching: stage.activeTouches > 0) }
-        if game { let av = model.care.focusCardAvoidEased(size: pts, dt: dt); GameCamera.focusAvoid = av.rect; GameCamera.focusAvoidW = av.weight; model.care.roomFrameEased(size: pts, dt: dt) }          // (a tour card over the cuddle close-up: the body keeps 12 pt clear, eased; no card = the plain pose)
+        if game { let av = model.care.focusCardAvoidEased(size: pts, dt: dt); GameCamera.focusAvoid = av.rect; GameCamera.focusAvoidW = av.weight }          // (a tour card over the cuddle close-up: the body keeps 12 pt clear, eased; no card = the plain pose)
         let cam = game ? GameCamera.camera(aspect: drawAspect, focus: model.care.focus.blend, bath: model.care.bath.cameraBlend, race: model.care.race.cameraBlend, raceFollow: raceFollow, show: model.care.show.cameraBlend, showFrame: model.care.showFrame) : rig.camera(viewSize: pts, safeRect: safe)
         lastCam = cam
         haveCam = true

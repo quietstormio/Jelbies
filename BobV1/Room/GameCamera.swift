@@ -165,7 +165,6 @@ enum GameCamera {
             e += (p.eye - e) * show
             t += (p.target - t) * show
         }
-        if roomFrameW > 0.0005, focus == 0, playBlend == 0 { (e, t) = { let p = roomFramePose(aspect: aspect, e: e, t: t); return (p.eye, p.target) }() }
         if PhotoCam.active, !gamePose { (e, t) = PhotoCam.apply(eye: e, target: t) }
         if !gamePose, (RoomSwipe.yaw != 0 || RoomSwipe.pitch != 0) { e = RoomSwipe.apply(eye: e, target: t) }          // the room swipe (Room/RoomSwipe.swift): a little yaw about the room's centre
         if !gamePose, let p = ContactDemo.pose { e = p.eye; t = p.target }          // capture aid (-ContactCam perp|top): a pose tracked on the cast, Melon/ContactDemo.swift          // Photo mode: orbit / zoom / pan over the game pose
@@ -268,55 +267,6 @@ enum GameCamera {
     /// `focusHeadNow`: the room kept above the head (world units): 0.02 for a plain head, 0.36 for Matcha's antennas (species 2: stalk 0.30 + ball 0.08 above the head surface). Set by GameCare while a tour card is up.
     nonisolated(unsafe) static var focusHeadNow: Float = 0.02
     static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.15, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
-    // MARK: The room framed in the free part of the screen (a tour card with no free floor)
-
-    /// A tour card so big that no standing Jelmiko clears it (the phone-sideways intro, the SE finale): the room camera pulls back and slides so the rug's Jelmiko (whole body and his ring) and the front of the floor lie in
-    /// this rectangle (window fractions; GameCare+CardKeepOut.swift sets it), eased by `roomFrameW` (0 = the plain pose, EXACTLY; the stage eases it over ~0.4 s). `roomFrameRing` is the ring's radius as window fractions.
-    nonisolated(unsafe) static var roomFrame: CGRect = .zero
-    nonisolated(unsafe) static var roomFrameW: Float = 0
-    nonisolated(unsafe) static var roomFrameRing: CGSize = .zero
-    nonisolated(unsafe) static var roomFrameHeadFree = false          // the free band is too short for a whole Jelmiko and his ring: his feet and the middle of his body must lie in it, his head may pass behind the card
-    static let roomFrameMinScale: Float = 0.8          // (never pulled back further: slide first; beyond the room only a sliver of wall-coloured clear shows)
-
-    /// Window-fraction box of what must fit: the rug Jelmiko's body and ring, and the feet at the front middle of the floor.
-    static func roomFrameEnvelope(aspect: Float, e: SIMD3<Float>, t: SIMD3<Float>) -> CGRect? {
-        let vp = M4.mul(M4.perspective(fovy: fovY, aspect: aspect, near: 0.3, far: 60), M4.lookAt(eye: e, at: t, up: SIMD3(0, 1, 0)))
-        let b = roamRectWide, cx = (b.min.x + b.max.x) / 2, cz = b.min.y + (b.max.y - b.min.y) * 0.45
-        var lo = CGPoint(x: 9, y: 9), hi = CGPoint(x: -9, y: -9)
-        func add(_ p: SIMD3<Float>, padX: CGFloat = 0, padY: CGFloat = 0) -> Bool {
-            let c = vp * SIMD4<Float>(p.x, p.y, p.z, 1)
-            guard c.w > 1e-4 else { return false }
-            let fx = CGFloat(c.x / c.w * 0.5 + 0.5), fy = CGFloat(0.5 - c.y / c.w * 0.5)
-            lo.x = min(lo.x, fx - padX); lo.y = min(lo.y, fy - padY); hi.x = max(hi.x, fx + padX); hi.y = max(hi.y, fy + padY)
-            return true
-        }
-        for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in (roomFrameHeadFree ? [Float(0), BobShape.H * 0.5] : [Float(0), BobShape.H + 0.1]) { if !add(SIMD3(cx + dx, y, cz)) { return nil } } }
-        if !roomFrameHeadFree, !add(SIMD3(cx, BobShape.H * 0.5, cz), padX: roomFrameRing.width, padY: roomFrameRing.height) { return nil }
-        return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
-    }
-
-    /// The pose that puts `roomFrameEnvelope` inside `roomFrame`: pull back (never under `roomFrameMinScale`), then slide along the camera's own up / right. Weight 0 returns the plain pose.
-    static func roomFramePose(aspect: Float, e e0: SIMD3<Float>, t t0: SIMD3<Float>) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
-        let w = min(max(roomFrameW, 0), 1), F = roomFrame
-        guard w > 0.0005, F.width > 0.05, F.height > 0.05 else { return (e0, t0) }
-        var e = e0, t = t0, off = e0 - t0
-        for _ in 0..<6 {
-            guard let E = roomFrameEnvelope(aspect: aspect, e: e, t: t) else { break }
-            let k = min(1, Float(F.width / max(E.width, 0.001)), Float(F.height / max(E.height, 0.001)))
-            if k < 0.995 { off *= 1 / max(k, 0.85); e = t + off; if simd_length(off) > simd_length(e0 - t0) / roomFrameMinScale { off = simd_normalize(off) * simd_length(e0 - t0) / roomFrameMinScale; e = t + off } }
-            guard let E2 = roomFrameEnvelope(aspect: aspect, e: e, t: t) else { break }
-            var dx: CGFloat = 0, dy: CGFloat = 0
-            if E2.minX < F.minX { dx = F.minX - E2.minX } else if E2.maxX > F.maxX { dx = F.maxX - E2.maxX }
-            if E2.maxY > F.maxY { dy = F.maxY - E2.maxY } else if E2.minY < F.minY { dy = F.minY - E2.minY }
-            if abs(dx) < 0.002, abs(dy) < 0.002, k >= 0.995 { break }
-            let fwd = simd_normalize(t - e), right = simd_normalize(simd_cross(fwd, SIMD3<Float>(0, 1, 0))), up = simd_cross(right, fwd)
-            let visH = 2 * simd_length(t - e) * tanf(fovY / 2)
-            let d = up * (Float(dy) * visH) - right * (Float(dx) * visH * aspect)          // (content down = camera up; content right = camera left)
-            e += d; t += d
-        }
-        return (e0 + (e - e0) * w, t0 + (t - t0) * w)
-    }
-
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17
 

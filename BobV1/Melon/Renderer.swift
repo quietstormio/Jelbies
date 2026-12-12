@@ -1148,7 +1148,7 @@ final class MelonRenderer {
                         let crp = MTLRenderPassDescriptor()
                         let cca = crp.colorAttachments[0]!
                         cca.texture = msScene; cca.resolveTexture = cacheTex
-                        cca.loadAction = .clear; cca.clearColor = GameCamera.roomFrameW > 0.0005 ? MTLClearColor(red: 0.62, green: 0.36, blue: 0.23, alpha: 0) : MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)          // (a framed room: anything outside it is wall-coloured, not black)
+                        cca.loadAction = .clear; cca.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
                         cca.storeAction = .multisampleResolve
                         crp.depthAttachment.texture = msDepth
                         crp.depthAttachment.loadAction = .clear; crp.depthAttachment.clearDepth = 1
@@ -1179,7 +1179,7 @@ final class MelonRenderer {
             let rp = MTLRenderPassDescriptor()
             let ca = rp.colorAttachments[0]!
             ca.texture = msScene; ca.resolveTexture = hdrTex
-            ca.loadAction = .clear; ca.clearColor = GameCamera.roomFrameW > 0.0005 ? MTLClearColor(red: 0.62, green: 0.36, blue: 0.23, alpha: cutout ? 8 : 0) : MTLClearColor(red: 0, green: 0, blue: 0, alpha: cutout ? 8 : 0)
+            ca.loadAction = .clear; ca.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: cutout ? 8 : 0)
             ca.storeAction = splitPasses ? .storeAndMultisampleResolve : .multisampleResolve
             rp.depthAttachment.texture = msDepth
             rp.depthAttachment.loadAction = .clear; rp.depthAttachment.clearDepth = 1
