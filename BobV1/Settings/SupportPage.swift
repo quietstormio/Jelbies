@@ -39,9 +39,9 @@ struct SupportPage: View {
                 GatedButton {
                     if let url = URL(string: "mailto:\(SupportText.email)") { openURL(url) }
                 } label: {
-                    Text("Write to us").font(CloudTheme.font(16, .heavy)).foregroundStyle(ink)
+                    Text("Write to us").font(CloudTheme.font(16, .heavy)).foregroundStyle(Color.white)
                         .padding(.horizontal, 20).frame(minHeight: 44)
-                        .background(Capsule().fill(Color.white))
+                        .background(Capsule().fill(ink))
                 }
                 .accessibilityIdentifier("support-write")
                 .accessibilityHint(ParentGate.hint("Asks a grown-up first, then opens Mail", ungated: "Opens Mail"))
