@@ -209,11 +209,14 @@ final class FocusAnyJellyTests: XCTestCase {
                 XCTAssertLessThanOrEqual(abs(q.y / q.w), 1.0, "Jelly \(id) fits the height (\(off))")
             }
         }
-        // the targeted Jelly (Bob) is front and centre, the others a little behind at the sides
+        // the targeted Jelly (Bob) is front and centre, the others level with him or just behind at the sides, a body-and-a-bit apart (nobody stands in front of anybody)
         XCTAssertEqual(care.focusSpot(for: 0), GameCamera.callSpot)
-        XCTAssertLessThan(care.focusSpot(for: 1).y, GameCamera.callSpot.y - 0.3)
-        XCTAssertLessThan(care.focusSpot(for: 2).y, GameCamera.callSpot.y - 0.3)
-        XCTAssertLessThan(abs(care.focusSpot(for: 1).x - care.focusSpot(for: 2).x), 2.6)
+        for id in [1, 2] {
+            let d = GameCamera.callSpot.y - care.focusSpot(for: id).y
+            XCTAssertGreaterThanOrEqual(d, 0); XCTAssertLessThanOrEqual(d, 0.3)
+            XCTAssertGreaterThanOrEqual(abs(care.focusSpot(for: id).x - GameCamera.callSpot.x), 2 * BobShape.R + 0.05, "a side one clears the front one's body")
+        }
+        XCTAssertLessThan(abs(care.focusSpot(for: 1).x - care.focusSpot(for: 2).x), 3.2)
         // the touch picks the right Jelly even where they overlap, through the close-up camera
         do {
             let size = CGSize(width: 440, height: 956)
@@ -231,14 +234,6 @@ final class FocusAnyJellyTests: XCTestCase {
                                              index: r.rm.index, bodyIndexCount: r.rm.body.first + r.rm.body.count)
                     XCTAssertEqual(hit?.id, a.id, "the close-up pick at Jelly \(a.id)")
                 }
-                // on the overlap of the front Jelly and a side one: the front (nearer the camera) wins
-                let f = r.centroid(0), sd = r.centroid(1)
-                let mid = (f + sd) * 0.5
-                let q = pc.viewProj * SIMD4<Float>(mid.x, mid.y, mid.z, 1)
-                let pt = CGPoint(x: CGFloat(q.x / q.w * 0.5 + 0.5) * size.width, y: CGFloat(0.5 - q.y / q.w * 0.5) * size.height)
-                let hit = TouchPick.pick(pt, size: size, viewProj: pc.viewProj, invViewProj: pc.invViewProj, bodies: bodies,
-                                         index: r.rm.index, bodyIndexCount: r.rm.body.first + r.rm.body.count)
-                XCTAssertEqual(hit?.id, 0, "the front Jelly wins on the overlap")
             }
         }
         XCTAssertEqual(care.focusGroup.ids, [0, 1, 2])
@@ -248,6 +243,35 @@ final class FocusAnyJellyTests: XCTestCase {
         XCTAssertTrue(GameCamera.focusSpots.isEmpty, "the wide pose is gone once the camera is home")
         XCTAssertEqual(care.focusedJellies, [])
         for a in r.actors { XCTAssertFalse(a.brain!.idleBlocked, "Jelly \(a.id) wanders again") }
+    }
+
+    /// Nobody covers anybody: for every three species out of 0..<knownCount (and every order on the row, and two-Jelmiko rows) the bodies' screen extents at their spots do not overlap.
+    /// Half width = the body (R): the code exposes no per-species width, so ears / wings (about 0.05-0.15 of a body at the sides) are NOT counted; the 0.1 left between neighbours is what they may brush.
+    func testNoTwoBodiesOverlapOnScreenAtTheirSpots() {
+        let saved = (GameCamera.focusSpots, GameCamera.focusFramed)
+        defer { GameCamera.focusSpots = saved.0; GameCamera.focusFramed = saved.1 }
+        func half(_ species: Int) -> Float { BobShape.R }
+        func extent(_ vp: simd_float4x4, _ s: SIMD2<Float>, _ h: Float) -> ClosedRange<Float> {
+            func sx(_ dx: Float) -> Float { let q = vp * SIMD4<Float>(s.x + dx, 0.5 * BobShape.H, s.y, 1); return q.x / q.w }
+            return sx(-h)...sx(h)
+        }
+        let n = JellyRoster.knownCount
+        for aspect in [Float(0.46), Float(2.16)] {
+            for count in [2, 3] {
+                let spots = GameCamera.focusRowSpots(count: count)
+                GameCamera.focusSpots = spots; GameCamera.focusFramed = []
+                let vp = GameCamera.camera(aspect: aspect, focus: 1).viewProj
+                var combos: [[Int]] = []
+                if count == 3 { for a in 0..<n { for b in 0..<n { for c in 0..<n where a != b && b != c && a != c { combos.append([a, b, c]) } } } }
+                else { for a in 0..<n { for b in 0..<n where a != b { combos.append([a, b]) } } }
+                for sp in combos {
+                    let ex = sp.indices.map { extent(vp, spots[$0], half(sp[$0])) }
+                    for i in ex.indices { for j in ex.indices where j > i {
+                        XCTAssertFalse(ex[i].overlaps(ex[j]), "aspect \(aspect) species \(sp): bodies \(i) and \(j) overlap on screen")
+                    } }
+                }
+            }
+        }
     }
 
     func testEveryoneRowIsWiderThanOneJelly() {

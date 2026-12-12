@@ -853,7 +853,7 @@ final class ContactPolishTests: XCTestCase {
     func testStaticSpacing() throws {
         let spacings: [(String, Float)] = [
             ("keepApart spring floor 0.78 x jellyGap", 0.78 * 1.4), ("closeGapFactor 0.74 x jellyGap", 0.74 * 1.4), ("faceGap 0.76 / spinHug 0.84 x", 0.8 * 1.4),
-            ("Dining stands (3 places) 1.11", 1.11), ("Focus row hard gap 1.0 (GameCamera.focusRowGap)", 1.0), ("Focus row steer gap 1.05 (FocusGroup.rowSteerGap)", 1.05), ("Focus row spacing 1.15", 1.15),
+            ("Dining stands (3 places) 1.11", 1.11), ("Focus row hard gap 1.0 (GameCamera.focusRowGap)", 1.0), ("Focus row steer gap 1.05 (FocusGroup.rowSteerGap)", 1.05), ("Focus row spacing 1.5", 1.5),
             ("Dining 2 places 1.86", 1.86), ("Group hug / circle touch chord 0.78 x 1.4 = 1.09", 1.092), ("sideSpot 0.95 x 1.4 = 1.33", 1.33), ("jellyGap 1.4 (highFive 1.05 x = 1.47)", 1.4), ("highFive 1.47", 1.47),
             ("Sleep pile row 1.66", 1.66), ("Volley partnerGap 1.6", 1.6), ("conga follow 1.15 x 1.4 = 1.61", 1.61), ("Group loose circle 1.61", 1.61), ("ringDance chord 1.25 x 1.4 = 1.75", 1.75),
         ]
