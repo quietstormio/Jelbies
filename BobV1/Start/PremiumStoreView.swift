@@ -124,6 +124,7 @@ struct PremiumStoreView: View {
     @State private var chipsW: CGFloat = 0
     @State private var frontScroll = ScrollPosition()
     @State private var rowW: CGFloat = 0
+    @State private var bundleFit: CGFloat = 0          // the bundle sheet's own height
     @State private var bundleSheet = false          // the Spring's bundle sheet, opened from the bundle card (the same view the Spring's chip opens)
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
@@ -163,8 +164,8 @@ struct PremiumStoreView: View {
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .sheet(isPresented: $bundleSheet) {
-            SpringBundleSheet(store: store, home: home.count, camp: JellyCamp.load(home: home).count, buy: { Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } } }, close: { bundleSheet = false })
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).padSheetSizing()
+            SpringBundleSheet(store: store, home: home.count, camp: JellyCamp.load(home: home).count, buy: { Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } } }, close: { bundleSheet = false }, fitted: $bundleFit)
+                .springBundleSheetSizing(fitted: bundleFit, fallback: [.medium, .large])
         }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .onAppear {
