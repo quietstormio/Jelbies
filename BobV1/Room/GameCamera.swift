@@ -264,7 +264,7 @@ enum GameCamera {
     /// free part of the screen (above, below, left or right of the card), and his feet stay above the bottom controls.
     nonisolated(unsafe) static var focusAvoid: CGRect = .zero
     nonisolated(unsafe) static var focusAvoidW: Float = 0
-    static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.5, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
+    static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.15, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17
 
