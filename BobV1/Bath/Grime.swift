@@ -164,12 +164,8 @@ final class BlobGrime {
         awaySince = nil
         if cleanLeft > 0 {          // the clean day is spent first, as fast as the active clock moved; only what is left of the absence fades the Glow / dirties him
             let r = max(0, cleanHoursPerSecond ?? awayCleanHoursPerSecond())
-            if r <= 0 { away = 0 } else {
-                let used = min(away, cleanLeft / r)
-                cleanLeft -= used * r
-                away -= used
-                if cleanLeft < 1e-9 { cleanLeft = 0 }
-            }
+            let x = AwayMath.afterCleanDay(away: away, cleanLeft: cleanLeft, rate: r)          // (the widget projects with the same function)
+            away = x.away; cleanLeft = x.cleanLeft
         }
         var fadeAway = away, dirtAway = away
         if let end, let pk = PerkTuning.key(forGrime: key) {          // shine / tidy that were on during the absence slow the fade / the lint

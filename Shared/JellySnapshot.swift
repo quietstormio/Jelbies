@@ -46,9 +46,13 @@ nonisolated struct JellyRecord: Codable, Equatable, Identifiable, Sendable {
     /// Asleep (napping, tucked in or on the way to bed) when this snapshot was written: the away rates for food and water are then the slow asleep ones
     /// (NeedsTuning.asleepAwayHours), exactly as the game applies them on return. Optional in the file: old snapshots mean awake.
     var asleep: Bool = false
+    /// The clean day left after his last bath, in game hours, and how fast away time spends it (game hours per away second: 0 on the game clock, 1 / 3600 on "Follow real clock").
+    /// Optional in the file: old snapshots have none = no guarantee.
+    var cleanLeft: Double = 0
+    var cleanRate: Double = 0
 
-    init(id: Int, name: String, color: String, levels: [Float], dirt: Float, sparkle: Float, mood: String, look: String = "", feature: String = "", asleep: Bool = false) {
-        self.asleep = asleep
+    init(id: Int, name: String, color: String, levels: [Float], dirt: Float, sparkle: Float, mood: String, look: String = "", feature: String = "", asleep: Bool = false, cleanLeft: Double = 0, cleanRate: Double = 0) {
+        self.asleep = asleep; self.cleanLeft = cleanLeft; self.cleanRate = cleanRate
         self.id = id; self.name = name; self.color = color; self.levels = levels; self.dirt = dirt; self.sparkle = sparkle; self.mood = mood; self.look = look
         self.feature = feature
     }
@@ -67,6 +71,10 @@ nonisolated struct JellyRecord: Codable, Equatable, Identifiable, Sendable {
         look = try c.decodeIfPresent(String.self, forKey: .look) ?? ""
         feature = try c.decodeIfPresent(String.self, forKey: .feature) ?? ""
         asleep = try c.decodeIfPresent(Bool.self, forKey: .asleep) ?? false
+        let cl = try c.decodeIfPresent(Double.self, forKey: .cleanLeft) ?? 0
+        cleanLeft = cl.isFinite ? max(0, cl) : 0
+        let cr = try c.decodeIfPresent(Double.self, forKey: .cleanRate) ?? 0
+        cleanRate = cr.isFinite ? max(0, cr) : 0
     }
 }
 
@@ -143,7 +151,7 @@ nonisolated struct JellyState: Identifiable, Equatable, Sendable {
         let away = TimeAway.clamp(awaySeconds)
         // asleep: food and water count the whole absence at the asleep rates; attention keeps the night-weighted seconds (AwayMath.needLevels(from:to:))
         let lv = AwayMath.needLevels(r.levels, seconds: r.asleep ? away : (needSeconds ?? away), attentionSeconds: needSeconds ?? away, asleep: r.asleep)
-        let c = AwayMath.coat(dirt: r.dirt, sparkle: r.sparkle, awaySeconds: away)
+        let c = AwayMath.coat(dirt: r.dirt, sparkle: r.sparkle, awaySeconds: away, cleanLeft: r.cleanLeft, cleanRate: r.cleanRate)
         levels = lv; dirt = c.dirt; sparkle = c.sparkle
         mood = AwayMath.mood(of: lv)
     }

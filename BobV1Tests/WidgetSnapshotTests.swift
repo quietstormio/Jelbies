@@ -181,6 +181,32 @@ final class WidgetSnapshotTests: XCTestCase {
 
     // MARK: the app-side bridge
 
+    func testWidgetShowsCleanInsideTheCleanDayAndMatchesTheAppAfterIt() throws {
+        let d = UserDefaults(suiteName: "widget.test.\(UUID().uuidString)")!
+        for rate in [0.0, 1.0 / 3600] {
+            for (h, left) in [(5.0, 48.0), (47.0, 48.0), (49.0, 48.0), (60.0, 10.0), (3.0, 0.0)] {
+                let g = BlobGrime(persists: true, defaults: d, key: "wd.\(rate).\(h).\(left)", now: { self.t0 }); Self.keep.append(g)
+                g.sparkle = 1; g.dirt = 0; g.stampWash(.plain)
+                g.awayCleanHoursPerSecond = { rate }
+                // play down to `left` game hours (60 s per game hour), then leave and return after `h` hours
+                g.gameSecondsPerHour = { 60 }
+                while g.cleanLeft > left + 1e-9 { g.step(dt: 60, travelled: 0) }
+                let r = JellyRecord(id: 0, name: "Bob", color: "blue", levels: [1, 1, 1], dirt: g.dirt, sparkle: g.sparkle, mood: "happy", cleanLeft: g.cleanLeft, cleanRate: rate)
+                g.leaveActive(at: t0); g.returnActive(at: t0.addingTimeInterval(h * hour))
+                let p = JellySnapshot(savedAt: t0, jellies: [r]).project(at: t0.addingTimeInterval(h * hour))[0]
+                XCTAssertEqual(p.dirt, g.dirt, accuracy: 1e-5, "dirt rate \(rate) h \(h) left \(left)")
+                XCTAssertEqual(p.sparkle, g.sparkle, accuracy: 1e-5, "sparkle rate \(rate) h \(h) left \(left)")
+                XCTAssertEqual(p.coat, g.coat)
+                if rate == 0, left > 0 { XCTAssertEqual(p.dirt, 0); XCTAssertNotEqual(p.coat, .normal) }
+                if rate > 0, h < left { XCTAssertEqual(p.dirt, 0, "inside the clean time the widget shows clean") }
+            }
+        }
+        // an old snapshot without the fields: no guarantee
+        let old = try JSONDecoder().decode(JellyRecord.self, from: Data("{\"id\":0,\"dirt\":0,\"sparkle\":0}".utf8))
+        XCTAssertEqual(old.cleanLeft, 0); XCTAssertEqual(old.cleanRate, 0)
+        XCTAssertGreaterThan(JellySnapshot(savedAt: t0, jellies: [old]).project(at: t0.addingTimeInterval(3 * hour))[0].dirt, 0)
+    }
+
     private func input(_ id: Int = 0, hunger: Float = 1, dirt: Float = 0, sparkle: Float = 0, color: String = "blue") -> WidgetBridge.Input {
         WidgetBridge.Input(id: id, name: ["Bob", "Pip", "Moss"][id], color: color, levels: [hunger, 1, 1], dirt: dirt, sparkle: sparkle)
     }

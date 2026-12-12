@@ -277,7 +277,8 @@ final class GameCare {
     func widgetInputs() -> [WidgetBridge.Input] {
         jellies.map { j in
             WidgetBridge.Input(id: j.id, name: j.name, color: WidgetBridge.colorName(JellyRoster.species(j.character)), levels: NeedKind.allCases.map { j.needs.level($0) },
-                               dirt: j.grime.dirt, sparkle: j.grime.sparkle, character: j.character, asleep: asleepForAway(j.id))
+                               dirt: j.grime.dirt, sparkle: j.grime.sparkle, character: j.character, asleep: asleepForAway(j.id),
+                               cleanLeft: j.grime.cleanLeft, cleanRate: DayClock.shared.followReal ? 1.0 / 3600 : 0)
         }
     }
     /// The select hook for the widget's deep link (`jelbies://jelly/<id>`): the game is already open, so this plays that Jelly's roster highlight.

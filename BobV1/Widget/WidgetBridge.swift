@@ -32,6 +32,9 @@ final class WidgetBridge {
         var character: Int? = nil
         /// Asleep (napping, tucked in, on the way to bed) right now: the snapshot carries it so the widget / Siri project the slow asleep away rates.
         var asleep: Bool = false
+        /// The clean day left (game hours) and how fast away time spends it (see JellyRecord.cleanLeft).
+        var cleanLeft: Double = 0
+        var cleanRate: Double = 0
     }
 
     static let reloadEvery: TimeInterval = 60
@@ -90,7 +93,7 @@ final class WidgetBridge {
     static func record(_ i: Input, look: String) -> JellyRecord {
         let lv = (0..<NeedKind.allCases.count).map { $0 < i.levels.count ? min(max(i.levels[$0], 0), 1) : 1 }
         return JellyRecord(id: i.id, name: i.name, color: i.color, levels: lv, dirt: min(max(i.dirt, 0), 1), sparkle: min(max(i.sparkle, 0), 1),
-                           mood: AwayMath.mood(of: lv).rawValue, look: look, feature: JellyRoster.feature(character(ofColor: i.color)).rawValue, asleep: i.asleep)
+                           mood: AwayMath.mood(of: lv).rawValue, look: look, feature: JellyRoster.feature(character(ofColor: i.color)).rawValue, asleep: i.asleep, cleanLeft: i.cleanLeft, cleanRate: i.cleanRate)
     }
     static func snapshot(_ inputs: [Input], at date: Date, looks: [Int: String] = [:]) -> JellySnapshot {
         JellySnapshot(savedAt: date, jellies: inputs.prefix(JellyShare.maxJellies).map { record($0, look: looks[$0.id] ?? "") })

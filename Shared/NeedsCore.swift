@@ -213,7 +213,17 @@ nonisolated enum AwayMath {
         return best
     }
     /// Dirt and sparkle after `seconds` away (dirt grows, sparkle fades and ends once he is no longer clean).
-    static func coat(dirt: Float, sparkle: Float, awaySeconds: TimeInterval) -> (dirt: Float, sparkle: Float) {
+    /// The clean day (GrimeTuning.cleanDayHours) is spent first, at `rate` game hours per away second (0 on the game clock: it stands still while the app is closed;
+    /// 1 / 3600 while "Follow real clock" is on); returns the away seconds left to fade the Glow / dirty him and the game hours left. BlobGrime.applyAway uses this too.
+    static func afterCleanDay(away: TimeInterval, cleanLeft: Double, rate: Double) -> (away: TimeInterval, cleanLeft: Double) {
+        guard cleanLeft > 0 else { return (away, 0) }
+        guard rate > 0 else { return (0, cleanLeft) }
+        let used = min(away, cleanLeft / rate)
+        let left = cleanLeft - used * rate
+        return (away - used, left < 1e-9 ? 0 : left)
+    }
+    static func coat(dirt: Float, sparkle: Float, awaySeconds: TimeInterval, cleanLeft: Double = 0, cleanRate: Double = 0) -> (dirt: Float, sparkle: Float) {
+        let awaySeconds = afterCleanDay(away: TimeAway.clamp(awaySeconds), cleanLeft: cleanLeft, rate: cleanRate).away
         var s = Self.sparkle(sparkle, awaySeconds: awaySeconds)
         let d = min(1, max(0, dirt + dirtGain(awaySeconds: awaySeconds)))
         if d >= GrimeTuning.cleanBelow { s = 0 }
