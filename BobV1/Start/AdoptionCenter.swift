@@ -204,7 +204,7 @@ struct AdoptionCenter: View {
                 PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
-                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else { portraitLayout(geo.size) }
+                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else if Self.padMargin(geo.size) > 0, step == .species { padPortraitLayout(geo.size) } else { portraitLayout(geo.size) }
                     if HUDLayout.isPad, mode == .more, !landscape, !bigText {          // iPad portrait: the coin pill sits in the top-right corner, clear of the title and the status bar
                         dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
@@ -290,8 +290,8 @@ struct AdoptionCenter: View {
             let L = padLand(size, landH: headerHeight(more: true, rows: 1, tabs: true), pick: false)
             return CGRect(x: L.m, y: 0, width: L.pane, height: L.stageY + 426 * L.us - 8)          // (above the "Drag to spin" pill row: 426 design units down the stage)
         }
-        let u = min((size.width - 2 * padMargin(size)) / 440, size.height / 956)
-        return CGRect(x: 0, y: 0, width: size.width, height: (849 - 252) * u - 12)
+        let P = padPort(size)
+        return CGRect(x: 0, y: 0, width: size.width, height: (P.cardY + P.top) * P.u - 12)
     }
 
     /// iPad: the coin pill's distance from the top edge (the window ignores the safe area, and the iPad status bar is ~24 pt).
@@ -317,6 +317,7 @@ struct AdoptionCenter: View {
             let us = min((size.width - 2 * Self.padMargin(size)) / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
             return (CGPoint(x: 6 + 42 * s, y: 88 * s), s)
         }
+        if Self.padMargin(size) > 0 { let P = Self.padPort(size); return (CGPoint(x: 40 * P.u, y: 42 * P.u), P.u) }          // (the wide iPad page: its close button is at 18, 20 on the page's own canvas)
         let u = min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         return (CGPoint(x: (size.width - 440 * u) / 2 + 42 * u, y: 88 * u), u)
     }
@@ -494,6 +495,48 @@ struct AdoptionCenter: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .overlay(alignment: .topTrailing) { if mode == .more { dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24) } }
+    }
+
+    /// iPad upright species page (the Jelly Spring and the welcome pick; window short side over 600). The phone canvas (440 x 956) scaled to the window's HEIGHT left a column 61 % of the width
+    /// in the middle with bands either side. Here the canvas is as wide as the window (`w` design units, scale `u`): the tabs, the About / Special Moves card and the buy button run wide (the card is
+    /// capped at 640 design units, as the cash Spring's is), the title block starts higher (no phone status-bar gap), and the stage grows by `sg` about the line the tallest heads touch (the pedestal
+    /// moves down, the heads stay under the dots), so the Jelmiko is bigger and the stack still fits the window's height.
+    struct PadPort {
+        var u: CGFloat, w: CGFloat, h: CGFloat, top: CGFloat, sg: CGFloat, cw: CGFloat, hdrTop: CGFloat, stageY: CGFloat, cardY: CGFloat, ctaY: CGFloat, ctaH: CGFloat
+    }
+    static let padPortSG: CGFloat = 1.15
+    static func padPort(_ size: CGSize) -> PadPort {
+        let sg = padPortSG
+        let hdrTop: CGFloat = 30, stageY = hdrTop + 60, ctaH: CGFloat = 75
+        let cardY = stageY + 133 + (456 - 133) * sg + 11          // (stage block local y 133 = the tallest heads' line, 456 = the "Drag to spin" pill's bottom; the card sits 11 under it)
+        let need = cardY + 252 + 13 + ctaH + 24
+        let u = min((size.width - 2 * padMargin(size)) / 440, size.height / need)
+        let w = size.width / u, h = size.height / u
+        return PadPort(u: u, w: w, h: h, top: max(0, h - need) / 2, sg: sg, cw: min(w - 48, 640), hdrTop: hdrTop, stageY: stageY, cardY: cardY, ctaY: cardY + 252 + 13, ctaH: ctaH)
+    }
+    /// `headFit` for the grown stage: Matcha's antennas (the one head that reaches the dots) keep 12 units under them after the `sg` scale about local y 133.
+    private func padHeadFit(sg: CGFloat) -> CGFloat {
+        guard step == .species, let rise = Self.headRise[info.character] else { return 1 }
+        let rows = dotsScroll ? 1 : Self.dotRows(dotPages.count).count
+        let dotsBottomL = Self.dotsCenterY(rows: rows, tabs: tabsOn) + CGFloat(max(rows, 1)) * Self.dotCell / 2 - 60          // (the stage block's top is 60 under the title block's)
+        return min(1, max(0.6, (352 - 133 - (dotsBottomL + 12 - 133) / sg) / rise))
+    }
+
+    private func padPortraitLayout(_ size: CGSize) -> some View {
+        let P = Self.padPort(size), u = P.u
+        let x = { (width: CGFloat) -> CGFloat in (P.w - width) / 2 }
+        return ZStack(alignment: .topLeading) {
+            Group {
+                stageBlock(u * P.sg, fit: padHeadFit(sg: P.sg)).scaleEffect(P.sg, anchor: UnitPoint(x: 0.5, y: 133 / 470)).offset(x: x(440), y: P.stageY)
+                headerBlockView(compact: false, u: u, tabsWidth: P.cw - 8).frame(width: 440).offset(x: x(440), y: P.hdrTop)
+                sheetCard(u, height: 252, width: P.cw).frame(width: P.cw, height: 252).offset(x: x(P.cw), y: P.cardY)
+                cta(u, width: P.cw - 8, big: true).frame(width: P.cw - 8, height: P.ctaH).offset(x: x(P.cw - 8), y: P.ctaY)
+            }.offset(y: P.top)
+            roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 20)          // (centred on the coin pill's line, 24 pt in from the side like the pill)
+        }
+        .frame(width: P.w, height: P.h, alignment: .topLeading)
+        .scaleEffect(u, anchor: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
     /// The key window's bottom safe inset (the home indicator; the screen's own proxy reads 0 here because the page ignores the safe area).
@@ -822,7 +865,7 @@ struct AdoptionCenter: View {
     static func compactDotsTop(tabs: Bool) -> CGFloat { tabs ? 146 : 104 }
     static func compactHeaderHeight(rows: Int, tabs: Bool) -> CGFloat { compactDotsTop(tabs: tabs) + CGFloat(max(rows, 1)) * dotCell }
 
-    private func headerBlockView(compact: Bool, u: CGFloat) -> some View {
+    private func headerBlockView(compact: Bool, u: CGFloat, tabsWidth: CGFloat? = nil) -> some View {
         let tabsTopY: CGFloat = compact ? 110 : Self.tabsTop
         return ZStack(alignment: .top) {
             Text(mode == .first ? "THE SPRING'S WELCOME GIFT" : "THE JELLY SPRING").font(SK.font(fs(13, real: 11.5, u), .heavy)).tracking(u < 0.9 ? 0.4 : 2.2).foregroundStyle(look.onPage.opacity(0.92))
@@ -875,7 +918,7 @@ struct AdoptionCenter: View {
             switch dir { case .increment: step(1); case .decrement: step(-1); @unknown default: break }
         }
         .overlay(alignment: .topLeading) {          // (outside the header's one VoiceOver element, so each tab is its own button)
-            if tabsOn { springTabStrip(height: Self.tabH, font: 13, u: u).frame(width: compact ? 424 : (u < 0.9 ? 412 : 400), height: Self.tabH).offset(x: compact ? 8 : (u < 0.9 ? 14 : 20), y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
+            if tabsOn { springTabStrip(height: Self.tabH, font: 13, u: u).frame(width: tabsWidth ?? (compact ? 424 : (u < 0.9 ? 412 : 400)), height: Self.tabH).offset(x: tabsWidth.map { (440 - $0) / 2 } ?? (compact ? 8 : (u < 0.9 ? 14 : 20)), y: tabsTopY).opacity(step == .species ? 1 : 0).allowsHitTesting(step == .species) }
         }
     }
 
@@ -1194,27 +1237,27 @@ struct AdoptionCenter: View {
 
     // MARK: card (design box 408 x 252)
 
-    private func sheetCard(_ u: CGFloat, height: CGFloat = 252) -> some View {
+    private func sheetCard(_ u: CGFloat, height: CGFloat = 252, width cw: CGFloat = 408) -> some View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(look.card).shadow(color: look.glow.opacity(0.22), radius: 6, y: 3)
-            Capsule().fill(SK.ink.opacity(0.16)).frame(width: 22, height: 5).offset(x: 193, y: 8).accessibilityHidden(true)
+            Capsule().fill(SK.ink.opacity(0.16)).frame(width: 22, height: 5).offset(x: (cw - 22) / 2, y: 8).accessibilityHidden(true)
             if naming { nameCard(u) } else if step == .pick { pickCard(u, height: height) } else {
-                tabs(u).offset(x: 14, y: 23)
+                tabs(u, width: cw - 28).offset(x: 14, y: 23)
                 Group {
                     switch tab {
-                    case .about: aboutTab(u)
-                    case .moves: movesTab(u)
+                    case .about: aboutTab(u, width: cw)
+                    case .moves: movesTab(u, width: cw)
                     }
                 }
-                .frame(width: 408, height: 252, alignment: .topLeading)
+                .frame(width: cw, height: 252, alignment: .topLeading)
                 .id("\(page)-\(tab.rawValue)").transition(.opacity)
             }
         }
-        .frame(width: 408, height: height)
+        .frame(width: cw, height: height)
         .pickerKeepClear()
     }
 
-    private func tabs(_ u: CGFloat) -> some View {
+    private func tabs(_ u: CGFloat, width: CGFloat = 380) -> some View {
         HStack(spacing: 0) {
             ForEach(PickerTab.allCases, id: \.rawValue) { t in
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeOut(duration: 0.18)) { tab = t } } label: {
@@ -1228,32 +1271,35 @@ struct AdoptionCenter: View {
                 .buttonStyle(.plain).accessibilityAddTraits(tab == t ? .isSelected : []).accessibilityIdentifier("picker-tab-\(t.title.lowercased())")
             }
         }
-        .padding(3).frame(width: 380, height: 40)
+        .padding(3).frame(width: width, height: 40)
         .background(Capsule().fill(SK.ink.opacity(0.06)))
     }
 
-    private func aboutTab(_ u: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
+    private func aboutTab(_ u: CGFloat, width cw: CGFloat = 408) -> some View {
+        let wide = cw > 408          // (the iPad's wide card: the text takes the width, the three tiles share it; the phone's numbers are kept as they were)
+        let tw: CGFloat = wide ? (cw - 56) / 3 : 117
+        let xs: [CGFloat] = wide ? [14, 14 + tw + 14, 14 + 2 * (tw + 14)] : [14, 145, 277]
+        return ZStack(alignment: .topLeading) {
             // the text takes the first size that fits its 64-high box (16 pt, then 15, then 14 pt), so even a 3-line About never reaches the tiles below it
             ViewThatFits(in: .vertical) {
-                aboutText(16, spacing: 4)
-                aboutText(15, spacing: 3)
-                aboutText(14, spacing: 2)
+                aboutText(16, spacing: 4, width: cw - 63)
+                aboutText(15, spacing: 3, width: cw - 63)
+                aboutText(14, spacing: 2, width: cw - 63)
             }
-            .frame(width: 345, height: 64, alignment: .topLeading).offset(x: 22, y: 76)
-            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u).offset(x: 14, y: 150)
-            tile("Signature", dot: nil, value: info.signature, u: u).offset(x: 145, y: 150)
-            tile("Loves", dot: nil, value: info.loves, u: u).offset(x: 277, y: 150)
+            .frame(width: cw - 63, height: 64, alignment: wide ? .leading : .topLeading).offset(x: 22, y: 76)
+            tile("Best at", dot: SpeciesInfo.jarNames.firstIndex(of: info.bestAt).map { Self.jarColor($0) }, value: info.bestAt, u: u, width: tw).offset(x: xs[0], y: 150)
+            tile("Signature", dot: nil, value: info.signature, u: u, width: tw).offset(x: xs[1], y: 150)
+            tile("Loves", dot: nil, value: info.loves, u: u, width: tw).offset(x: xs[2], y: 150)
         }
     }
 
-    private func aboutText(_ size: CGFloat, spacing: CGFloat) -> some View {
+    private func aboutText(_ size: CGFloat, spacing: CGFloat, width: CGFloat = 345) -> some View {
         Text(info.about).font(SK.font(size, .medium)).foregroundStyle(SK.ink).lineSpacing(spacing).fixedSize(horizontal: false, vertical: true)
-            .frame(width: 345, alignment: .topLeading)
+            .frame(width: width, alignment: .topLeading)
     }
 
     /// One fact tile: the label on one shared baseline (top-aligned), the value at one size that wraps to two lines instead of shrinking; the three tiles are the same height.
-    private func tile(_ title: String, dot: Color?, value: String, u: CGFloat = 1) -> some View {
+    private func tile(_ title: String, dot: Color?, value: String, u: CGFloat = 1, width: CGFloat = 117) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(SK.font(fs(12.5, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
@@ -1264,7 +1310,7 @@ struct AdoptionCenter: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 8)
-        .frame(width: 117, height: 90, alignment: .topLeading)
+        .frame(width: width, height: 90, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(SK.ink.opacity(0.055)))
         .accessibilityElement(children: .combine)
     }
@@ -1272,13 +1318,14 @@ struct AdoptionCenter: View {
 
     static func jarColor(_ i: Int) -> Color { [SK.pink, SK.honeyDeep, SK.sky, Color(hex: 0xB58BDB), SK.mint][i % 5] }
 
-    private func movesTab(_ u: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
+    private func movesTab(_ u: CGFloat, width cw: CGFloat = 408) -> some View {
+        let rowW = cw - 28          // (380 on the phone)
+        return ZStack(alignment: .topLeading) {
             ForEach(Array(info.moves.enumerated()), id: \.element.id) { k, m in
                 let cy: CGFloat = [103, 160, 212][k], h: CGFloat = k == 0 ? 56 : 52, on = k == selectedMove
                 Button { playTapped(k, m) } label: {
                     ZStack(alignment: .topLeading) {
-                        if on { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(look.rowHi).frame(width: 380, height: h) }
+                        if on { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(look.rowHi).frame(width: rowW, height: h) }
                         Circle().fill(on ? Color.white : SK.ink.opacity(0.07)).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
                         Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
                         VStack(alignment: .leading, spacing: 1) {
@@ -1288,9 +1335,9 @@ struct AdoptionCenter: View {
                         .offset(x: 61, y: (h - 40) / 2)
                         Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
                             .frame(width: 36, height: 36).background(Circle().fill(SK.ink))
-                            .offset(x: 330, y: (h - 36) / 2)
+                            .offset(x: cw - 78, y: (h - 36) / 2)
                     }
-                    .frame(width: 380, height: h, alignment: .topLeading)
+                    .frame(width: rowW, height: h, alignment: .topLeading)
                     .contentShape(Rectangle())          // the whole row is the button, not just the play disc
                 }
                 .buttonStyle(.plain).accessibilityLabel("Play \(m.title)").accessibilityAddTraits(on ? .isSelected : [])
@@ -1528,10 +1575,10 @@ struct AdoptionCenter: View {
         }
     }
 
-    private func cta(_ u: CGFloat) -> some View {
+    private func cta(_ u: CGFloat, width: CGFloat = 400, big: Bool = false) -> some View {
         Group {
-            if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
-            else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
+            if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home", width: width, big: big) { bringHome() } }
+            else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID, width: width, big: big) { ctaAction() } }
         }
         .pickerKeepClear()
     }
@@ -1586,15 +1633,16 @@ struct AdoptionCenter: View {
     private var namingText: String { mode == .first ? "Bring \(finalName) home" : SpringStates.namingText(name: finalName, home: home.count, camp: camp.count) }
 
     /// The big dark-brown pill with a darker bottom lip.
-    private func ctaButton<T: View>(_ title: T, enabled: Bool, id: String, _ action: @escaping () -> Void) -> some View {
-        Button { AudioHub.shared.uiTap(); action() } label: {
+    private func ctaButton<T: View>(_ title: T, enabled: Bool, id: String, width: CGFloat = 400, big: Bool = false, _ action: @escaping () -> Void) -> some View {
+        let h: CGFloat = big ? 70 : 63          // (the iPad's wide page: a taller, larger-type button)
+        return Button { AudioHub.shared.uiTap(); action() } label: {
             ZStack(alignment: .top) {
-                Capsule().fill(Color(hex: 0x2E1E12)).frame(height: 63).offset(y: 5)
-                Capsule().fill(SK.ink).frame(height: 63)
-                title.font(SK.font(21, .black)).foregroundStyle(SK.cream).multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 16).frame(height: 63)
+                Capsule().fill(Color(hex: 0x2E1E12)).frame(height: h).offset(y: 5)
+                Capsule().fill(SK.ink).frame(height: h)
+                title.font(SK.font(big ? 24 : 21, .black)).foregroundStyle(SK.cream).multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 16).frame(height: h)
             }
-            .frame(width: 400, height: 68, alignment: .top)
+            .frame(width: width, height: h + 5, alignment: .top)
             .opacity(enabled ? 1 : 0.5)
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
