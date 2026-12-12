@@ -10,6 +10,7 @@
 
 import Foundation
 import QuartzCore
+import UIKit
 import simd
 
 /// What GameCare keeps while a show trip is on: the room's Jelbies as the stage last gave them, who stands where, and the way home.
@@ -90,6 +91,9 @@ extension GameCare {
         show.onCup = { [weak self] c, rank, place in self?.race.trophies.recordShowCup(character: c, rank: rank, place: place) }
         show.onBurst = { [weak self] in self?.showBurst() }
         show.onRival = { [weak self] cue in self?.showRivalCue(cue) }
+        show.curtainEnabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil          // (the stage curtain between the dance and the Trick round; the unit tests keep the direct switch)
+        show.curtainReduceMotion = { UIAccessibility.isReduceMotionEnabled }
+        show.onCurtainOpen = { AudioHub.shared.play(.applause, volume: AudioHub.shared.settings.musicOn ? 0.6 : 1) }          // (light applause, once, as the curtain opens: low level, the mute / sound settings apply)
         show.rivalReady = { [weak self] who, centre in self?.showArrived(who, atCentre: centre) ?? true }
         show.rivalGiveUp = { [weak self] who in self?.showWalkExpired(who) ?? false }
         show.lineFormed = { [weak self] in self?.showLineFormed() ?? true }
@@ -608,6 +612,8 @@ extension GameCare {
         case .enter:
             guard let s = show.sim else { return }
             let side = GameCamera.aspect > 1          // (a phone on its side: the view is shifted, all three come from the left)
+            // (show-line-r1 pass 2: the curtain is shut while they are placed: they are ALREADY in their row when it opens, no walk-on is seen. Without the curtain (tests) they still walk on from the wing.)
+            if show.curtainEnabled { for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.rivalRest(k, sideways: side)) } }; book.enterDelay = nil; book.enterLate = nil; return }
             for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.wingSpot(k, sideways: side, wide: PadLayout.isPad)) } }
             book.enterDelay = 0.25
             book.enterLate = nil

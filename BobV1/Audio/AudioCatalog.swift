@@ -16,6 +16,8 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
     case doorbell
     /// The café shop door's light bell when a group of customers comes in or leaves (cafe_door_bell_1: two soft tinkles; played quietly, under the café music).
     case cafeDoorBell = "cafe_door_bell"
+    /// The Jelly Show's curtain reveal (applause_1: ~4 s of light applause as the curtain opens between the dance and the Trick round; played quietly, once).
+    case applause
     /// Jelly Circuit cues (files countdown_beep_N, race_go_N, race_finish_N, stumble_N).
     case countdownBeep = "countdown_beep", raceGo = "race_go", raceFinish = "race_finish", stumble
     /// Store cues (files store_open_N, buy_coins_N, ...). The sound worker's clips, normalised; buy_coins keeps only the long variant.
@@ -88,6 +90,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .buyCoins, .perkSparkle: return 0.55
         case .purchase, .doorbell: return 0.7
         case .cafeDoorBell: return 0.5
+        case .applause: return 0.3          // (the clip's mean is -29.8 dB; x0.3 = about -40 dB mean, ~11 dB under the Show music at its scene level; x0.6 more while the music plays)
         case .notEnough: return 0.5
         case .shoeOn, .unwrap: return 0.45
         case .placeItem: return 0.55
@@ -136,6 +139,7 @@ nonisolated enum SFX: String, CaseIterable, Sendable {
         case .congaTick: return 0.2
         case .ringChime: return 0.25
         case .cafeDoorBell: return 1.5
+        case .applause: return 5
         case .letgo: return 0.25
         case .chomp, .slurp, .crunchNugget, .crunchFries: return 0.25
         case .soapbubbles, .lintroller, .splash: return 0.45

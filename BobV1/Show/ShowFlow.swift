@@ -36,6 +36,18 @@ final class ShowFlow {
     private(set) var phase: Phase = .off
     /// 0...1 white overlay opacity (the view draws it).
     private(set) var wipe: Float = 0
+    /// show-line-r1 pass 2 (the owner: "after the dance it fades to a closed curtain and then it opens and you hear light applause and they're in place and then it's the first Jelmiko's turn"):
+    /// 1 = the stage curtain is shut over the whole screen, 0 = open. The glue turns it on (`curtainEnabled`); the flow keeps scoring, order and turn timings exactly as they were.
+    enum CurtainMode: Equatable { case none, closing, held, opening }
+    @ObservationIgnored var curtainEnabled = false
+    private(set) var curtain: Float = 0
+    private(set) var curtainMode: CurtainMode = .none
+    @ObservationIgnored private var curtainT: Float = 0
+    /// The applause slot: called as the curtain starts to open. (No applause sound ships in the bundle, so the glue leaves it silent.)
+    @ObservationIgnored var onCurtainOpen: () -> Void = {}
+    static let curtainClose: Float = 0.5, curtainHold: Float = 0.7, curtainOpen: Float = 1.6
+    /// Reduce Motion (set by the glue): the curtain only cross-fades and the camera does not zoom.
+    @ObservationIgnored var curtainReduceMotion: () -> Bool = { false }
     /// The stage is shown instead of the room (0 / 1: snapped under the white, never blended on screen).
     @ObservationIgnored private(set) var cameraBlend: Float = 0
     /// The rules (nil when off). Not observed (the dance changes it every step); the views read `revision` and the published bits.
@@ -332,8 +344,20 @@ final class ShowFlow {
         switch round {
         case .look: return .look(pad: PadLayout.isPad)
         case .dance: return .dance(bodies: bodies, pad: PadLayout.isPad)
-        case .trick: return .trick(pad: PadLayout.isPad)          // (one frame for the whole round: the performer big, the others behind it)
+        case .trick: return curtainFrame()          // (one frame for the whole round: the performer big, the others behind it; while the curtain opens the camera pulls back to it)
         case .results: return trickStage == .pick ? .results(pad: PadLayout.isPad) : .trick(pad: PadLayout.isPad)          // (the rivals' last turn still plays on the trick frame)
+        }
+    }
+
+    /// The curtain's camera: shut = the close-up on the contestant (the Look round's frame), opening = a smooth pull-back to the Trick round's wide frame with the whole row in place.
+    private func curtainFrame() -> ShowFrame {
+        let wide = ShowFrame.trick(pad: PadLayout.isPad)
+        guard curtainMode != .none, !curtainReduceMotion() else { return wide }
+        let close = ShowFrame.look(pad: PadLayout.isPad)
+        switch curtainMode {
+        case .held: return close
+        case .opening: let p = min(1, curtainT / Self.curtainOpen); return ShowFrame.mix(close, wide, p * p * (3 - 2 * p))
+        default: return wide
         }
     }
 
@@ -363,6 +387,7 @@ final class ShowFlow {
         queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
         autoDone = 0; autoTrickWait = 0; danceCued = 0
+        curtain = 0; curtainMode = .none; curtainT = 0
         ShowAssist.refresh()
     }
 
@@ -522,7 +547,12 @@ final class ShowFlow {
 
     /// "On to Trick" after the dance (also taken by the auto player).
     func finishDance() {
-        guard var s = sim, s.round == .dance, phase == .stage, beat == .danced || s.danceDone else { return }
+        guard let s0 = sim, s0.round == .dance, phase == .stage, beat == .danced || s0.danceDone else { return }
+        if curtainEnabled { guard curtainMode == .none else { return }; curtainMode = .closing; curtainT = 0; revision += 1; return }          // (the curtain closes first; `finishDanceNow` runs behind it)
+        finishDanceNow()
+    }
+    private func finishDanceNow() {
+        guard var s = sim, s.round == .dance else { return }
         s.finishDance(); sim = s
         A11yEvents.say("Round 3: Trick", .normal); JLog.show("round trick")
         onDance(nil, false)
@@ -596,6 +626,22 @@ final class ShowFlow {
         }
     }
 
+    private func tickCurtain(dt: Float) {
+        switch curtainMode {
+        case .none: return
+        case .closing:
+            curtainT += dt; curtain = min(1, curtainT / Self.curtainClose)
+            if curtain >= 1 { curtainMode = .held; curtainT = 0; finishDanceNow() }
+        case .held:
+            curtainT += dt; curtain = 1
+            if curtainT >= Self.curtainHold && (entranceStarted || sim?.round != .trick) { curtainMode = .opening; curtainT = 0; onCurtainOpen() }
+        case .opening:
+            curtainT += dt; curtain = max(0, 1 - curtainT / Self.curtainOpen)
+            if curtain <= 0 { curtainMode = .none }
+        }
+        revision += 1
+    }
+
     // MARK: the entrants' walk-on
 
     /// The Trick round's first seconds: the camera shows the whole stage, the entrants walk on from the wing to their rest spots (the walk they use to come to the middle),
@@ -606,6 +652,7 @@ final class ShowFlow {
         entranceT += dt
         if queuedPick != nil, preCount(turn: 0) == 0 { entranceTapT += dt }
         let arrived = s.rivals.indices.allSatisfy { rivalReady($0, false) }
+        guard curtainMode == .none else { return }          // (the first turn starts once the curtain is open)
         if entranceT >= (trickTutorialUp ? Self.tutorialMin : Self.entranceMin) && arrived && (lineFormed() || entranceT > Self.entranceMax - 1) || entranceT > Self.entranceMax || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0) {
             if !arrived { onRival(.snap) }
             entranceDone = true
@@ -757,6 +804,7 @@ final class ShowFlow {
         case .fade: tickFade(dt: dt); return
         case .stage: break
         }
+        tickCurtain(dt: dt)
         guard wipe == 0 else { return }
         guard let s = sim else { return }
         switch s.round {
@@ -811,7 +859,7 @@ final class ShowFlow {
     func abort() {
         guard phase != .off else { return }
         if cameraBlend > 0 || (swapped && fadeDest == .stage) { onSwap(.room) }
-        cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false
+        cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; curtain = 0; curtainMode = .none
         trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; queuedPick = nil; playerCalled = false
         onDance(nil, false)
         revision += 1
