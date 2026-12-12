@@ -214,6 +214,7 @@ final class CardKeepOutState {
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
     var ringMargin: CGFloat = 12
+    var frameHeadFree = false
     var frameLatched = false, frameCard: CGRect = .zero, frameW: Float = 0
     var focusLogAt: Double = 0
     var gateT: Float = 0, gateNext: Float = 0
@@ -274,7 +275,8 @@ extension GameCare {
         let vp = CardKeepOutFeed.viewProj, size = CardKeepOutFeed.size
         // the spotlight ring follows Jelmiko 0 on the tour's "jelmiko" steps: then his ring (drawn circle + 12 pt), not his body, must clear the card
         var ringSpec: (radius: CGFloat, diameter: CGFloat)?
-        let tourRing = Self.tourProbe().target == "jelmiko" ? Self.tourRing(size: size) : nil
+        let hf = st.frameLatched && st.frameHeadFree          // (framed, but the band is too short for a whole Jelmiko: feet and the middle of the body clear the card, the head may pass behind it)
+        let tourRing = (!hf && Self.tourProbe().target == "jelmiko") ? Self.tourRing(size: size) : nil
         if let r = tourRing { ringSpec = (r.drawn + SidewaysTour.gap, r.diameter) }
         let rr = ringSpec?.radius ?? 0
         let now = CACurrentMediaTime()
@@ -286,13 +288,13 @@ extension GameCare {
             let q = GameCamera.constrain(SIMD3(p.x, 0, p.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale)
             return abs(q.x - p.x) < 0.04 && abs(q.z - p.y) < 0.04
         }
-        var f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec)
+        var f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec, height: hf ? 0.75 : CardKeepOutTuning.height)
         // tie-break: the body is never under the card; if the full 12 pt margin round the ring would leave under `minFloorShare` of the visible floor, the ring's margin shrinks (8, 4, 0 pt) before the Jelmiko's room does
         var margin = SidewaysTour.gap
         if let r = tourRing {
             for m in CardKeepOutTuning.marginLadder {
                 margin = m; ringSpec = (r.drawn + m, r.diameter)
-                f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec)
+                f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec, height: hf ? 0.75 : CardKeepOutTuning.height)
                 if f.ringOK, Float(f.visRing) >= CardKeepOutTuning.minFloorShare(forMargin: m) * Float(max(f.visFloor, 1)) { break }
             }
         }
@@ -431,8 +433,12 @@ extension GameCare {
         if st.frameLatched, focus.blend == 0, size.width > 1, size.height > 1, CardKeepOutState.enabledArg, cardFrameNow() != nil {
             let c = st.frameCard, W = size.width, H = size.height, side = W > H
             let x0: CGFloat = side ? 130 : 12, x1: CGFloat = side ? W - 90 : W - 12
-            GameCamera.roomFrame = CGRect(x: x0 / W, y: (c.maxY + SidewaysTour.gap) / H, width: (x1 - x0) / W, height: (H - 8 - c.maxY - SidewaysTour.gap) / H)
-            if Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) { GameCamera.roomFrameRing = CGSize(width: (r.drawn + 8) / W, height: (r.drawn + 8) / H) } else { GameCamera.roomFrameRing = .zero }
+            let bandH = H - 4 - c.maxY - SidewaysTour.gap
+            GameCamera.roomFrame = CGRect(x: x0 / W, y: (c.maxY + SidewaysTour.gap) / H, width: (x1 - x0) / W, height: bandH / H)
+            var ringD: CGFloat = 0
+            if Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) { GameCamera.roomFrameRing = CGSize(width: r.drawn / W, height: r.drawn / H); ringD = 2 * r.drawn } else { GameCamera.roomFrameRing = .zero }
+            let headFree = ringD > 0 ? ringD > bandH - 2 : bandH < 110          // (a whole body is about 1.6 m: under ~110 pt it cannot be shown whole)
+            GameCamera.roomFrameHeadFree = headFree; st.frameHeadFree = headFree
             target = 1
         }
         let v = st.frameW

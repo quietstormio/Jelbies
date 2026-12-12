@@ -275,6 +275,7 @@ enum GameCamera {
     nonisolated(unsafe) static var roomFrame: CGRect = .zero
     nonisolated(unsafe) static var roomFrameW: Float = 0
     nonisolated(unsafe) static var roomFrameRing: CGSize = .zero
+    nonisolated(unsafe) static var roomFrameHeadFree = false          // the free band is too short for a whole Jelmiko and his ring: his feet and the middle of his body must lie in it, his head may pass behind the card
     static let roomFrameMinScale: Float = 0.45
 
     /// Window-fraction box of what must fit: the rug Jelmiko's body and ring, and the feet at the front middle of the floor.
@@ -289,8 +290,8 @@ enum GameCamera {
             lo.x = min(lo.x, fx - padX); lo.y = min(lo.y, fy - padY); hi.x = max(hi.x, fx + padX); hi.y = max(hi.y, fy + padY)
             return true
         }
-        for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in [Float(0), BobShape.H + 0.1] { if !add(SIMD3(cx + dx, y, cz)) { return nil } } }
-        if !add(SIMD3(cx, BobShape.H * 0.5, cz), padX: roomFrameRing.width, padY: roomFrameRing.height) { return nil }
+        for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in (roomFrameHeadFree ? [Float(0), BobShape.H * 0.5] : [Float(0), BobShape.H + 0.1]) { if !add(SIMD3(cx + dx, y, cz)) { return nil } } }
+        if !roomFrameHeadFree, !add(SIMD3(cx, BobShape.H * 0.5, cz), padX: roomFrameRing.width, padY: roomFrameRing.height) { return nil }
         if !add(SIMD3(cx, 0, b.max.y - 0.3)) { return nil }
         return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
     }
