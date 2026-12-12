@@ -72,7 +72,7 @@ private struct RaceChromeLayout: View {
                         CoachCard(symbol: card.symbol, title: card.title, text: card.body + "\n\n" + RaceHelp.streak, button: "Next", buttonID: "tip-got-it", buttonHint: "Starts the race",
                                   onButton: { AudioHub.shared.uiTap(); race.dismissTutorial() }, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-\(card.id)")
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .leading : .top)
-                            .padding(.top, land ? 24 : 150).padding(.leading, land ? 40 : 0)
+                            .padding(.top, land ? 24 : 72).padding(.leading, land ? 0 : 0)          // (portrait: just under the Home pill, up in the hills, clear of the start banner below; landscape: left of the banner, which starts about 380 pt in from the screen's left edge)
                     }
                 }
                 ForfeitHomeCard(care: care)

@@ -127,12 +127,17 @@ struct TipOverlay: View {
         .ignoresSafeArea()
     }
 
-    /// Where the card stands now: the "styles" card sits just above the Styles row it points at (its frame is published by the row), the pointer on the row's middle.
+    /// Where the card stands now: the "styles" and "trophies" cards sit just above the row / card they point at (its frame is published by it), the pointer on its middle.
     static func standing(_ card: TipCard, place: TipPlace, size: CGSize, w: CGFloat, landscape: Bool) -> (TipPlace, CGFloat?) {
         var place = place
         var pointer = place.pointerX
         if card.id == "styles", !landscape, TipWindowHost.stylesFrame.height > 0 {
             let r = TipWindowHost.stylesFrame
+            place.offset = max(size.height - r.minY + 14, 100)
+            pointer = r.midX - (size.width - w) / 2
+        }
+        if card.id == "trophies", !landscape, TipWindowHost.trophiesFrame.height > 0 {          // (the card stands just above the Trophies card, its pointer on that card's middle: in the gap, clear of every text)
+            let r = TipWindowHost.trophiesFrame
             place.offset = max(size.height - r.minY + 14, 100)
             pointer = r.midX - (size.width - w) / 2
         }
@@ -211,6 +216,8 @@ enum TipWindowHost {
     static var springSlot: CGRect?
     /// The Profile's Styles row in window points (published by the row; the "styles" card stands on it).
     static var stylesFrame: CGRect = .zero
+    /// The Profile's Trophies card in window points (published by the card; the "trophies" card stands on it).
+    static var trophiesFrame: CGRect = .zero
 
     static var safeInsets: UIEdgeInsets { (UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow && !($0 is TipWindow) })?.safeAreaInsets ?? .zero }
 
