@@ -45,7 +45,7 @@ final class ShowFlow {
     @ObservationIgnored private var curtainT: Float = 0
     /// The applause slot: called as the curtain starts to open. (No applause sound ships in the bundle, so the glue leaves it silent.)
     @ObservationIgnored var onCurtainOpen: () -> Void = {}
-    static let curtainClose: Float = 0.5, curtainHold: Float = 0.7, curtainOpen: Float = 1.6
+    static let curtainClose: Float = 0.5, curtainHold: Float = 0.7, curtainOpen: Float = 1.6, curtainDraw: Float = 1.3          // (the camera pull-back takes curtainOpen; the two halves are fully off screen after curtainDraw)
     /// Reduce Motion (set by the glue): the curtain only cross-fades and the camera does not zoom.
     @ObservationIgnored var curtainReduceMotion: () -> Bool = { false }
     /// The stage is shown instead of the room (0 / 1: snapped under the white, never blended on screen).
@@ -125,6 +125,7 @@ final class ShowFlow {
     /// The Trick round opens with the entrants walking on from the wing (the wide shot); `entranceDone` ends it and the camera moves in on the contestant for "pick a trick".
     @ObservationIgnored private var entranceStarted = false
     @ObservationIgnored private var entranceDone = false
+    @ObservationIgnored private var playerWalkSent = false
     @ObservationIgnored private var entranceT: Float = 0
     @ObservationIgnored private var entranceTapT: Float = 0
     /// The entrants are walking on (the wide camera shot, the contestant's menu already usable).
@@ -382,7 +383,7 @@ final class ShowFlow {
         beat = .idle; countdown = 0; countdownLeft = 0; audioWait = 0; song = 0; flash = nil; flashAge = 0; dancedAge = 0; lookAge = 0; goAge = 0
         danceT = 0; danceMusicOn = false; danceHeard = false; danceAudioWait = 0; danceFallback = nil; danceNoClock = 0
         trickStage = .pick; clock = 0; lastTurn = nil; performLeft = 0; burstFlash = 0
-        tutorialDismissed = false; entranceStarted = false; entranceDone = false; entranceT = 0; entranceTapT = 0
+        tutorialDismissed = false; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
         rivalTurn = nil; rivalStep = .walkIn; rivalRound = 0; rivalQueue = []; rivalT = 0; rivalPre = false; preTurnDone = -1; rivalPerformed = []
         queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
@@ -636,11 +637,16 @@ final class ShowFlow {
             curtainT += dt; curtain = 1
             if curtainT >= Self.curtainHold && (entranceStarted || sim?.round != .trick) { curtainMode = .opening; curtainT = 0; onCurtainOpen() }
         case .opening:
-            curtainT += dt; curtain = max(0, 1 - curtainT / Self.curtainOpen)
-            if curtain <= 0 { curtainMode = .none }
+            curtainT += dt; curtain = max(0, 1 - curtainT / Self.curtainDraw)
+            if curtainT >= Self.curtainOpen {          // (the camera has finished its pull-back too)
+                curtain = 0; curtainMode = .none
+            }
         }
         revision += 1
     }
+
+    /// The player's Jelmiko stands in the row (the aside seat) from the shut curtain until the first turn needs him in the middle: with entrants before him all along, else until the curtain is open.
+    var playerStartsAside: Bool { curtainEnabled && trickEntering && (curtainMode != .none || preCount(turn: 0) > 0 || !playerWalkSent) }
 
     // MARK: the entrants' walk-on
 
@@ -649,17 +655,21 @@ final class ShowFlow {
     private func tickEntrance(dt: Float) {
         guard let s = sim else { return }
         if !entranceStarted { entranceStarted = true; entranceT = 0; entranceTapT = 0; onRival(.enter); revision += 1; return }
-        entranceT += dt
+        if curtainMode == .none { entranceT += dt }          // (the entrance's hold counts from the open curtain)
         if queuedPick != nil, preCount(turn: 0) == 0 { entranceTapT += dt }
         let arrived = s.rivals.indices.allSatisfy { rivalReady($0, false) }
+        let maxT = Self.entranceMax + (curtainEnabled && preCount(turn: 0) == 0 ? 7 : 0)          // (he goes first: his walk from the row to the middle is part of the entrance)
         guard curtainMode == .none else { return }          // (the first turn starts once the curtain is open)
-        if entranceT >= (trickTutorialUp ? Self.tutorialMin : Self.entranceMin) && arrived && (lineFormed() || entranceT > Self.entranceMax - 1) || entranceT > Self.entranceMax || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0) {
+        if curtainEnabled, entranceT >= Self.curtainBeat, !playerWalkSent, preCount(turn: 0) == 0 { playerWalkSent = true; onRival(.playerAside(false)) }          // (he goes first: he stands in the row through the curtain and the beat, then walks up)
+        if entranceT >= (trickTutorialUp ? Self.tutorialMin : curtainEnabled ? Self.curtainBeat : Self.entranceMin) && arrived && (lineFormed() || entranceT > maxT - 1) || entranceT > maxT || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0 && (!curtainEnabled || lineFormed())) {
             if !arrived { onRival(.snap) }
             entranceDone = true
             revision += 1
         }
     }
     static let entranceMin: Float = 1.2, entranceMax: Float = 5.5
+    /// After the curtain is fully open and the camera has settled on the Trick frame: the beat, everyone still in the row, before the first turn starts.
+    static let curtainBeat: Float = 0.7
 
     // MARK: the rivals' turns
 
@@ -707,7 +717,7 @@ final class ShowFlow {
     /// show-perfect-r1: an entrant steps back. When she is the LAST of the turn (and no entrants follow), his Jelmiko is sent to the middle at the same moment: the walk back starts when her trick ends, not after her walk-out.
     private func beginWalkOut(_ i: Int) {
         rivalStep = .walkOut; rivalT = 0; onRival(.walkOut(i))
-        if rivalQueue.isEmpty, !chainsToNextTurn, !playerCalled { playerCalled = true; onRival(.playerAside(false)) }
+        // (show-line-r1 pass 3: his Jelmiko is sent for once she has left the middle, in `nextRival`, no longer at the same moment: they never cross on the way)
         revision += 1
     }
     private func tickRivals(dt: Float) {

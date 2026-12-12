@@ -333,7 +333,7 @@ final class ShowTurnOrderTests: XCTestCase {
             }
         }
         let marks = [ShowStage.playerSpot, ShowStage.playerAside(), ShowStage.rivalRest(0), ShowStage.rivalRest(1), ShowStage.rivalRest(2)]
-        for i in marks.indices { for j in marks.indices where j > i { XCTAssertGreaterThanOrEqual(simd_distance(marks[i], marks[j]), 1.49) } }          // (show-line-r1: the waiting row is one even line, 1.5 apart, above the 1.4 where two bodies touch)
+        for i in marks.indices { for j in marks.indices where j > i { XCTAssertGreaterThanOrEqual(simd_distance(marks[i], marks[j]), 1.49) } }          // (show-line-r1: the waiting row is one even line, 1.7 apart, above the 1.4 where two bodies touch)
     }
 
     /// show-zoom-r2 (2026-11-25, the owner: "they still are bumping into each other"): in a portrait phone / tablet the bodies standing in the Trick round's line never overlap on the screen

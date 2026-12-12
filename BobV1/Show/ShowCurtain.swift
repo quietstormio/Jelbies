@@ -36,7 +36,7 @@ struct ShowCurtainView: View {
                         half(width: w / 2 + 1, height: h, left: false).position(x: w - (w / 2 + 1) / 2 + (1 - c) * (w / 2 + 1), y: h / 2)
                     }
                 }
-                .opacity(reduceMotion ? 1 : Double(min(1, c * 2)))          // (it fades in as it closes)
+                .opacity(reduceMotion || show.curtainMode != .closing ? 1 : Double(min(1, c * 2)))          // (it fades in as it closes; once shut it is opaque, and the halves leave the screen completely)
             }
         }
         .ignoresSafeArea()

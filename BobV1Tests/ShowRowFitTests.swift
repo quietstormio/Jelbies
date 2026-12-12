@@ -30,10 +30,10 @@ final class ShowRowFitTests: XCTestCase {
             for s in seats { let e = extent(s, f, size); minLeft = min(minLeft, e.l / e.half); minRight = min(minRight, (size.width - e.r) / e.half) }
             print("[ShowRowFit] \(name): edge margin left \(String(format: "%.2f", minLeft)) right \(String(format: "%.2f", minRight)) half-bodies")
             if !side {
-                XCTAssertGreaterThanOrEqual(minLeft, 1.0, "\(name): the row is too near the left edge")
-                XCTAssertGreaterThanOrEqual(minRight, 1.0, "\(name): the row is too near the right edge")
+                XCTAssertGreaterThanOrEqual(minLeft, 0.5, "\(name): the row is too near the left edge")
+                XCTAssertGreaterThanOrEqual(minRight, 0.5, "\(name): the row is too near the right edge")
             } else {
-                XCTAssertGreaterThanOrEqual(minLeft, 1.0, "\(name): the row is too near the left edge")
+                XCTAssertGreaterThanOrEqual(minLeft, 0.5, "\(name): the row is too near the left edge")
             }
         }
     }

@@ -15,6 +15,7 @@ extension GameCare {
         guard show.onStage, showBook.trickSet else { return nil }
         let sideways = GameCamera.aspect > 1
         if aid == show.playerID {
+            if show.playerStartsAside { return ShowStage.playerAside(sideways: sideways) }
             if show.trickStage == .rivals { return show.rivalStep == .playerBack || show.playerCalled ? ShowStage.playerSpot : ShowStage.playerAside(sideways: sideways) }
             return ShowStage.playerSpot
         }

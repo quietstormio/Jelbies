@@ -41,7 +41,7 @@ final class ShowStageBodiesTests: XCTestCase {
         for i in 0..<3 { XCTAssertGreaterThan(abs(ShowStage.wingSpot(i, sideways: false, wide: true).x), 5.2, "iPad wing spot \(i) is outside the wider shot") }
         for i in spots.indices { for j in spots.indices where j > i {
             let (a, b) = (spots[i], spots[j])
-            XCTAssertGreaterThan(simd_distance(a.1, b.1), 1.49, "\(a.0) and \(b.0) overlap")          // (show-line-r2: the row is 1.5 apart)
+            XCTAssertGreaterThan(simd_distance(a.1, b.1), 1.49, "\(a.0) and \(b.0) overlap")          // (show-line-r2: the row is 1.7 apart)
         } }
         for id in 0..<6 { XCTAssertTrue(ShowStage.parkSpot(id).y >= GameCamera.walkMinZ && ShowStage.parkSpot(id).y <= GameCamera.walkMaxZ, "park spot inside the floor's depth range") }
     }

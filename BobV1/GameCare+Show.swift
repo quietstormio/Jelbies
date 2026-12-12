@@ -93,7 +93,13 @@ extension GameCare {
         show.onRival = { [weak self] cue in self?.showRivalCue(cue) }
         show.curtainEnabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil          // (the stage curtain between the dance and the Trick round; the unit tests keep the direct switch)
         show.curtainReduceMotion = { UIAccessibility.isReduceMotionEnabled }
-        show.onCurtainOpen = { AudioHub.shared.play(.applause, volume: AudioHub.shared.settings.musicOn ? 0.6 : 1) }          // (light applause, once, as the curtain opens: low level, the mute / sound settings apply)
+        show.onCurtainOpen = {          // (light applause, once, as the curtain opens: low level, the mute / sound settings apply)
+            let hub = AudioHub.shared, before = hub._playLog
+            hub.play(.applause, volume: hub.settings.musicOn ? 0.6 : 1)
+            #if targetEnvironment(simulator)
+            if DevArgs.enabled { print("[applause] curtain open: played=\(hub._playLog.last == SFX.applause.rawValue && hub._playLog != before) musicOn=\(hub.settings.musicOn) volume=\(hub.settings.musicOn ? 0.6 : 1) x gain 0.3") }
+            #endif
+        }
         show.rivalReady = { [weak self] who, centre in self?.showArrived(who, atCentre: centre) ?? true }
         show.rivalGiveUp = { [weak self] who in self?.showWalkExpired(who) ?? false }
         show.lineFormed = { [weak self] in self?.showLineFormed() ?? true }
@@ -418,7 +424,7 @@ extension GameCare {
         }
         return true
     }
-    private static let showLegGap: Float = 1.38          // (round 3: 1.45 found no corner between the near seats 2.9 apart: the passage is 1.45 from each)
+    private static let showLegGap: Float = 1.5          // (round 3: 1.45 found no corner between the near seats 2.9 apart: the passage is 1.45 from each)
     /// One corner point (a coarse grid over the stage's middle) for a walk whose straight line passes a body closer than the gap: the shortest pair of clear legs. nil = the line is clear or no corner helps.
     private func showCorner(_ id: Int, from here: SIMD2<Float>, to p: SIMD2<Float>) -> SIMD2<Float>? {
         let others = showOthers(except: id)
@@ -579,7 +585,7 @@ extension GameCare {
             else if let idx = book.performers.firstIndex(of: a.id) { showSnap(a, to: row[idx]) }
             else if let j = book.extra.firstIndex(where: { $0.id == a.id }) { showSnap(a, to: Self.showFarSpot(j)) }
         }
-        if let p = stageActor(0) { showSnap(p, to: ShowStage.playerSpot) }
+        if let p = stageActor(0) { showSnap(p, to: on && show.curtainEnabled ? ShowStage.playerAside(sideways: GameCamera.aspect > 1) : ShowStage.playerSpot) }          // (show-line-r1 pass 3: behind the shut curtain he already stands in the row)
         if !on { book.goals = [:]; book.flops = [:]; book.enterDelay = nil; book.enterLate = nil; book.pendingWalks = []; book.heading = [:]; book.via = [:] }
     }
     /// The flow asks for the rivals' turn on the bodies.
@@ -613,7 +619,7 @@ extension GameCare {
             guard let s = show.sim else { return }
             let side = GameCamera.aspect > 1          // (a phone on its side: the view is shifted, all three come from the left)
             // (show-line-r1 pass 2: the curtain is shut while they are placed: they are ALREADY in their row when it opens, no walk-on is seen. Without the curtain (tests) they still walk on from the wing.)
-            if show.curtainEnabled { for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.rivalRest(k, sideways: side)) } }; book.enterDelay = nil; book.enterLate = nil; return }
+            if show.curtainEnabled { for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.rivalRest(k, sideways: side)) } }; if let p = stageActor(0) { showSnap(p, to: ShowStage.playerAside(sideways: side)) }; book.enterDelay = nil; book.enterLate = nil; return }
             for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.wingSpot(k, sideways: side, wide: PadLayout.isPad)) } }
             book.enterDelay = 0.25
             book.enterLate = nil
