@@ -112,6 +112,7 @@ struct CoachCard: View {
         .frame(width: width, alignment: .leading)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Coach.cardRadius, style: .continuous).fill(Coach.fill).shadow(color: Coach.shadow, radius: 10, y: 4))
+        .popupGlow(cornerRadius: Coach.cardRadius, enabled: !measuring)
         .overlay(alignment: pointer.map { $0.up ? .topLeading : .bottomLeading } ?? .top) {
             if let pointer, let width {
                 CoachPointer(up: pointer.up).fill(Coach.fill).frame(width: 22, height: 12)
