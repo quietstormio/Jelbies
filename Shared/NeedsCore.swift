@@ -111,6 +111,11 @@ nonisolated enum GrimeTuning {
     /// The ONE knob for active dirt: dirtPerUnit, the exertion gain, WashQuality.roamSeconds all follow. Time away (awayDirt / awayDirtMax) is a separate rule and is not scaled.
     static let dirtSlowdown: Float = 1.4
     static let dirtPer5Min: Float = 0.0119 / dirtSlowdown
+    /// 2026-12-12, the owner: "they get dirty too fast still. Let me get at least a day of clean after a bath, slow it down a little more", then "No make it last two days in the game" (48 game hours).
+    /// After a wash he stays fully clean for `cleanDayHours` game hours (x the wash tier's cleanMul, so better washes still last proportionally longer; BlobGrime.cleanLeft),
+    /// then walking / running dirt builds at `afterCleanDayMul` of the old rate (about 48 minutes of normal roaming to the first smudge after a plain bath, was 29). Time away's own rate is untouched.
+    static let cleanDayHours: Double = 48
+    static let afterCleanDayMul: Float = 0.6
     static let roamUnitsPer5Min: Float = 60
     static let dirtPerUnit: Float = dirtPer5Min / roamUnitsPer5Min
     static let exertionMul: Float = 3
@@ -208,7 +213,17 @@ nonisolated enum AwayMath {
         return best
     }
     /// Dirt and sparkle after `seconds` away (dirt grows, sparkle fades and ends once he is no longer clean).
-    static func coat(dirt: Float, sparkle: Float, awaySeconds: TimeInterval) -> (dirt: Float, sparkle: Float) {
+    /// The clean day (GrimeTuning.cleanDayHours) is spent first, at `rate` game hours per away second (0 on the game clock: it stands still while the app is closed;
+    /// 1 / 3600 while "Follow real clock" is on); returns the away seconds left to fade the Glow / dirty him and the game hours left. BlobGrime.applyAway uses this too.
+    static func afterCleanDay(away: TimeInterval, cleanLeft: Double, rate: Double) -> (away: TimeInterval, cleanLeft: Double) {
+        guard cleanLeft > 0 else { return (away, 0) }
+        guard rate > 0 else { return (0, cleanLeft) }
+        let used = min(away, cleanLeft / rate)
+        let left = cleanLeft - used * rate
+        return (away - used, left < 1e-9 ? 0 : left)
+    }
+    static func coat(dirt: Float, sparkle: Float, awaySeconds: TimeInterval, cleanLeft: Double = 0, cleanRate: Double = 0) -> (dirt: Float, sparkle: Float) {
+        let awaySeconds = afterCleanDay(away: TimeAway.clamp(awaySeconds), cleanLeft: cleanLeft, rate: cleanRate).away
         var s = Self.sparkle(sparkle, awaySeconds: awaySeconds)
         let d = min(1, max(0, dirt + dirtGain(awaySeconds: awaySeconds)))
         if d >= GrimeTuning.cleanBelow { s = 0 }

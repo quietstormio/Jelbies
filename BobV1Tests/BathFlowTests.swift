@@ -156,7 +156,7 @@ final class BathFlowTests: XCTestCase {
         for _ in 0..<600 { g.step(dt: 1, travelled: 0) }
         XCTAssertEqual(g.dirt, 0, "no dirt while he stands still")
         g.step(dt: 0.1, travelled: GrimeTuning.roamUnitsPer5Min)
-        XCTAssertEqual(g.dirt, GrimeTuning.dirtPer5Min, accuracy: 1e-5, "0.0085 per 5 min of normal roaming")
+        XCTAssertEqual(g.dirt, GrimeTuning.dirtPer5Min * GrimeTuning.afterCleanDayMul, accuracy: 1e-5, "0.0085 x 0.6 per 5 min of normal roaming (12-12: after the clean day dirt builds at 60%)")
         XCTAssertEqual(GrimeTuning.dirtPer5Min, 0.014 * 0.85 / 1.4, accuracy: 1e-6, "2026-12-09, the user: \"They also get dirty too fast, make it a little slower\" (was 0.0119, 1.4x slower)")
         for _ in 0..<400 { g.step(dt: 0.1, travelled: GrimeTuning.roamUnitsPer5Min) }
         XCTAssertEqual(g.dirt, 1, "capped at 1")
@@ -190,7 +190,7 @@ final class BathFlowTests: XCTestCase {
         XCTAssertEqual(g.coat, .beautiful)
         g.step(dt: 1, travelled: GrimeTuning.roamUnitsPer5Min * 0.5)        // 0.004 dirt: still clean, still sparkling
         XCTAssertGreaterThan(g.sparkle, 0.4)
-        g.step(dt: 1, travelled: GrimeTuning.roamUnitsPer5Min * 6.5)        // 7 x 0.0085 = 0.0595 total, past the 0.05 clean line (the same check as before, at 1.4x the distance)
+        g.step(dt: 1, travelled: GrimeTuning.roamUnitsPer5Min * 6.5 / GrimeTuning.afterCleanDayMul)        // (12-12: x 1 / 0.6 for the slower rate) 7 x 0.0085 = 0.0595 total, past the 0.05 clean line (the same check as before, at 1.4x the distance)
         XCTAssertEqual(g.sparkle, 0, "enough dirt ends the sparkle at once")
         XCTAssertEqual(g.coat, .normal)
         g.sparkle = 1
@@ -517,6 +517,7 @@ final class BathFlowTests: XCTestCase {
         r.run(4, scrubbing: false)
         XCTAssertEqual(r.bath.look.wet, 0, accuracy: 0.001, "wet dries off in the room")
         let s0 = r.bath.look.sparkle
+        r.care.bath.grime.step(dt: Float(GrimeTuning.cleanDayHours * 60 + 1), travelled: 0)          // the clean day (48 game hours = 2880 s) keeps the glow; it fades after
         r.care.bath.grime.step(dt: GrimeTuning.sparkleFade * 0.5, travelled: 0)
         r.run(0.1, scrubbing: false)
         XCTAssertLessThan(r.bath.look.sparkle, s0 - 0.3, "the room sparkle fades")

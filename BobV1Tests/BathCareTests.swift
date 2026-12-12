@@ -14,9 +14,11 @@ final class BathCareTests: XCTestCase {
     private func suite(_ n: String) -> UserDefaults { let d = UserDefaults(suiteName: "BathCareTests.\(n)")!; d.removePersistentDomain(forName: "BathCareTests.\(n)"); return d }
 
     /// Seconds of normal roaming (0.198 u/s, the measured average) until the first smudge, after a wash of `tier`, from sparkle 1 and dirt 0.
+    /// The clean day (CleanDayTests) is spent first: these tests are about what comes after it.
+    private func spendCleanDay(_ g: BlobGrime) { g.gameSecondsPerHour = { 60 }; while g.cleanLeft > 0 { g.step(dt: 1, travelled: 0) } }
     private func secondsUntilDirty(_ tier: WashTier) -> Float {
         let g = BlobGrime(persists: false); Self.keep.append(g)
-        g.sparkle = 1; g.dirt = 0; g.stampWash(tier)
+        g.sparkle = 1; g.dirt = 0; g.stampWash(tier); spendCleanDay(g)
         var t: Float = 0
         while g.coat != .normal && t < 40_000 { g.step(dt: 1, travelled: 0.198); t += 1 }
         return t
@@ -37,12 +39,12 @@ final class BathCareTests: XCTestCase {
         let secs = WashTier.allCases.map { secondsUntilDirty($0) }
         for i in 1..<secs.count { XCTAssertGreaterThan(secs[i], secs[i - 1], "\(WashTier.allCases[i]): \(secs)") }
         for (i, tier) in WashTier.allCases.enumerated() { XCTAssertEqual(secs[i] / secs[0], tier.cleanMul, accuracy: tier.cleanMul * 0.03, "\(tier)") }
-        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: 30, "plain: about 29 minutes of roaming (was 21 before 12-09)")
+        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: 30, "plain: about 48 minutes of roaming after the clean day (was 29 before 12-12)")
         XCTAssertGreaterThan(secondsUntilDirty(.spaQuick), secondsUntilDirty(Soap.mint.tier), "Quick Splash beats the Mint soap")
     }
 
     func testTheGlowFadesSlowerWithABetterWash() {
-        func glowAfter(_ tier: WashTier) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.sparkle = 1; g.stampWash(tier); for _ in 0..<300 { g.step(dt: 1, travelled: 0) }; return g.sparkle }
+        func glowAfter(_ tier: WashTier) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.sparkle = 1; g.stampWash(tier); spendCleanDay(g); for _ in 0..<300 { g.step(dt: 1, travelled: 0) }; return g.sparkle }
         let v = WashTier.allCases.map(glowAfter)
         for i in 1..<v.count { XCTAssertGreaterThan(v[i], v[i - 1]) }
         XCTAssertEqual(v[0], 0.5, accuracy: 0.01, "plain: half the glow gone in 5 minutes, as before")
@@ -57,7 +59,7 @@ final class BathCareTests: XCTestCase {
     }
 
     func testTimeAwayKeepsHimCleanLongerAfterABetterWash() {
-        func dirtAfter(_ tier: WashTier, hours: Double) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.stampWash(tier); g.applyAway(seconds: hours * 3600); return g.dirt }
+        func dirtAfter(_ tier: WashTier, hours: Double) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.awayCleanHoursPerSecond = { 1.0 / 3600 }; g.stampWash(tier); g.applyAway(seconds: (48 * Double(tier.cleanMul) + hours) * 3600); return g.dirt }          // the clean day (48 h x the tier) first, then the old away rate
         XCTAssertGreaterThanOrEqual(dirtAfter(.plain, hours: 2.1), GrimeTuning.cleanBelow)
         XCTAssertLessThan(dirtAfter(.fresh, hours: 2.5), GrimeTuning.cleanBelow)
         XCTAssertLessThan(dirtAfter(.spaQuick, hours: 3.5), GrimeTuning.cleanBelow)

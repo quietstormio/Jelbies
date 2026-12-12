@@ -30,9 +30,9 @@ nonisolated enum WashQuality {
     /// The Spa's tier for a Groomer package.
     static func tier(_ g: GroomTier) -> WashTier { switch g { case .quick: return .spaQuick; case .spa: return .spa; case .royal: return .royal } }
 
-    /// Seconds of normal roaming until the first smudge (dirt 0.05) after a wash of `tier` (the real minutes figure: plain is about 29).
+    /// Seconds of normal roaming until the first smudge (dirt 0.05) after a wash of `tier` AFTER the clean day (GrimeTuning.cleanDayHours x cleanMul game hours with no dirt at all); the real minutes figure: plain is about 48 on top of the 48-minute clean time.
     static func roamSeconds(tier: WashTier, perkMul: Float = 1) -> Float {
-        let perSecond = GrimeTuning.dirtPer5Min / 300 * perkMul / tier.cleanMul
+        let perSecond = GrimeTuning.dirtPer5Min / 300 * perkMul * GrimeTuning.afterCleanDayMul / tier.cleanMul
         return GrimeTuning.cleanBelow / perSecond
     }
 }

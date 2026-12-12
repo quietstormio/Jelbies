@@ -66,7 +66,14 @@ final class BlobGrime {
     /// How well he was last washed (WashQuality.swift): dirt builds and the Glow fades at 1 / washMul until he is dirty again, then it is 1 (persisted).
     @ObservationIgnored private(set) var washMul: Float = 1
     /// A finished wash stamps its tier (the Spa and the home bath); the latest wash replaces the earlier one.
-    func stampWash(_ t: WashTier) { washMul = max(1, t.cleanMul); save() }
+    func stampWash(_ t: WashTier) { washMul = max(1, t.cleanMul); cleanLeft = GrimeTuning.cleanDayHours * Double(washMul); save() }
+    /// The clean day (owner 12-12): after ANY wash he stays fully clean (no dirt, the Glow kept) for `GrimeTuning.cleanDayHours` GAME hours x the wash's `cleanMul`.
+    /// Game hours left (persisted with the bath; old saves have none = no guarantee). Playing spends it at 1 game hour per `gameSecondsPerHour()` seconds (60 s on the
+    /// game clock, 3600 s while "Follow real clock" is on); time away spends it only as fast as the active clock actually moved: nothing on the game clock (it stands still while the app is closed), 1 game hour per real hour while "Follow real clock" is on, or the hours a skipped night jumped. Only `step` / `applyAway` honour it:
+    /// an explicit `addDirt` (a mess) still dirties him and ends it.
+    @ObservationIgnored private(set) var cleanLeft: Double = 0
+    @ObservationIgnored var awayCleanHoursPerSecond: () -> Double = { DayClock.shared.followReal ? 1.0 / 3600 : 0 }
+    @ObservationIgnored var gameSecondsPerHour: () -> Double = { DayClock.shared.followReal ? 3600 : GameClockTuning.realSecondsPerGameHour }
     /// The perks of this Jelly (shine: the sparkle fades slower; tidy: lint comes back slower). Set by his profile.
     @ObservationIgnored var perks: JellyPerks?
 
@@ -86,8 +93,14 @@ final class BlobGrime {
     /// Walking / running adds dirt (`dirtPerUnit` per floor unit moved; `exerting` = run / zoomies / slide / scoot makes it 3x). `travelled` is the
     /// floor distance moved this step (0 when idle).
     func step(dt: Float, travelled: Float, exerting: Bool = false) {
+        if cleanLeft > 0 {          // the clean day: nothing rises, nothing fades
+            cleanLeft = max(0, cleanLeft - Double(dt) / max(1, gameSecondsPerHour()))
+            saveT += dt
+            if saveT > GrimeTuning.saveEvery { saveT = 0; save() }
+            return
+        }
         if sparkle > 0 { sparkle = max(0, sparkle - dt * (perks?.cache.fade ?? 1) / washMul / GrimeTuning.sparkleFade) }
-        if travelled > 0 { addDirt(travelled * dirtPerUnit * (exerting ? GrimeTuning.exertionMul : 1) * (perks?.cache.dirt ?? 1) / washMul) }
+        if travelled > 0 { addDirt(travelled * dirtPerUnit * (exerting ? GrimeTuning.exertionMul : 1) * (perks?.cache.dirt ?? 1) / washMul * GrimeTuning.afterCleanDayMul) }
         saveT += dt
         if saveT > GrimeTuning.saveEvery { saveT = 0; save() }
     }
@@ -95,31 +108,32 @@ final class BlobGrime {
     /// More dirt (clamped to 1). The sparkle ends the moment he is no longer clean.
     func addDirt(_ x: Float) {
         dirt = min(1, max(0, dirt + x))
-        if dirt >= GrimeTuning.cleanBelow { sparkle = 0; washMul = 1 }          // dirty again: the wash's bonus is spent
+        if dirt >= GrimeTuning.cleanBelow { sparkle = 0; washMul = 1; cleanLeft = 0 }          // dirty again: the wash's bonus is spent
     }
 
     // MARK: persistence
 
     private struct Saved: Codable {
         struct Bit: Codable { var k: UInt8; var d: [Float]; var s: Float; var z: Float }
-        var bits: [Bit]?; var sparkle: Float; var distance: Float; var made: Int?; var at: Double; var dirt: Float?; var wash: Float?
-        init(bits: [Bit]?, sparkle: Float, distance: Float, made: Int?, at: Double, dirt: Float?, wash: Float? = nil) {
-            self.bits = bits; self.sparkle = sparkle; self.distance = distance; self.made = made; self.at = at; self.dirt = dirt; self.wash = wash
+        var bits: [Bit]?; var sparkle: Float; var distance: Float; var made: Int?; var at: Double; var dirt: Float?; var wash: Float?; var clean: Double?
+        init(bits: [Bit]?, sparkle: Float, distance: Float, made: Int?, at: Double, dirt: Float?, wash: Float? = nil, clean: Double? = nil) {
+            self.bits = bits; self.sparkle = sparkle; self.distance = distance; self.made = made; self.at = at; self.dirt = dirt; self.wash = wash; self.clean = clean
         }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             bits = c.value(.bits, nil); sparkle = c.value(.sparkle, 0); distance = c.value(.distance, 0); made = c.value(.made, nil)
-            at = c.value(.at, Date().timeIntervalSince1970); dirt = c.value(.dirt, nil); wash = c.value(.wash, nil)
+            at = c.value(.at, Date().timeIntervalSince1970); dirt = c.value(.dirt, nil); wash = c.value(.wash, nil); clean = c.value(.clean, nil)
         }
     }
     func save() {
         guard persists else { return }
-        let s = Saved(bits: nil, sparkle: sparkle, distance: distance, made: nil, at: (awaySince ?? now()).timeIntervalSince1970, dirt: dirt, wash: washMul > 1 ? washMul : nil)
+        let s = Saved(bits: nil, sparkle: sparkle, distance: distance, made: nil, at: (awaySince ?? now()).timeIntervalSince1970, dirt: dirt, wash: washMul > 1 ? washMul : nil, clean: cleanLeft > 0 ? cleanLeft : nil)
         if let data = try? JSONEncoder().encode(s) { defaults.set(data, forKey: key) }
     }
     private func load() {
         guard let s = SaveRecovery.decode(Saved.self, key: key, defaults: defaults) else { return }
         distance = s.distance; dirt = min(1, max(0, s.dirt ?? 0)); washMul = dirt < GrimeTuning.cleanBelow ? min(4, max(1, s.wash ?? 1)) : 1
+        cleanLeft = dirt < GrimeTuning.cleanBelow ? min(GrimeTuning.cleanDayHours * 4, max(0, (s.clean ?? 0).isFinite ? (s.clean ?? 0) : 0)) : 0
         sparkle = s.sparkle
         applyAway(seconds: now().timeIntervalSince1970 - s.at, endingAt: now())
         save()
@@ -144,10 +158,15 @@ final class BlobGrime {
 
     /// THE time-away path (cold launch and foreground resume). The sparkle fades at the wall-clock rate; dirt grows +0.05 per 2 h away, at most +0.15
     /// from one absence (the sparkle also ends if that takes him past `cleanBelow`).
-    func applyAway(seconds: TimeInterval, endingAt end: Date? = nil) {
-        let away = TimeAway.clamp(seconds)
+    func applyAway(seconds: TimeInterval, endingAt end: Date? = nil, cleanHoursPerSecond: Double? = nil) {
+        var away = TimeAway.clamp(seconds)
         lastAway = away
         awaySince = nil
+        if cleanLeft > 0 {          // the clean day is spent first, as fast as the active clock moved; only what is left of the absence fades the Glow / dirties him
+            let r = max(0, cleanHoursPerSecond ?? awayCleanHoursPerSecond())
+            let x = AwayMath.afterCleanDay(away: away, cleanLeft: cleanLeft, rate: r)          // (the widget projects with the same function)
+            away = x.away; cleanLeft = x.cleanLeft
+        }
         var fadeAway = away, dirtAway = away
         if let end, let pk = PerkTuning.key(forGrime: key) {          // shine / tidy that were on during the absence slow the fade / the lint
             let from = end.addingTimeInterval(-away)

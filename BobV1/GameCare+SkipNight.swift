@@ -148,11 +148,12 @@ extension GameCare {
         guard !nightSkip.timeDone else { return }
         nightSkip.timeDone = true
         putEveryoneDown()
+        let skippedHours = { let h = DayClock.shared.hour; return (h < GameClockTuning.wakeHour ? GameClockTuning.wakeHour : GameClockTuning.wakeHour + 24) - h }()          // game hours the jump covers (the clean day spends exactly these)
         DayClock.shared.skipToMorning(duration: NightSkipTuning.lapse, sweep: sweep)
         if !sweep { DayClock.shared.endLapse() }
         for j in jellies {
             j.needs.applyInAppTime(seconds: GameClockTuning.skippedNightAway); j.needs.save()
-            j.grime.applyAway(seconds: GameClockTuning.skippedNightAway); j.grime.save()
+            j.grime.applyAway(seconds: GameClockTuning.skippedNightAway, cleanHoursPerSecond: skippedHours / GameClockTuning.skippedNightAway); j.grime.save()
             j.refreshLook(force: false)
         }
         // a sleepover guest leaves with the morning: the usual goodbye
