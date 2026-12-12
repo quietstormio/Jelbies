@@ -90,8 +90,9 @@ final class TutorialUITests: XCTestCase {
         let skip = el("opening-skip")
         _ = skip.waitForExistence(timeout: 40); sleep(3)
         if skip.exists { centre(skip).tap() }
-        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick your'")).firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 60)); sleep(2); centre(pick).tap(); note("picked")
+        let pick = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', free'")).firstMatch          // the welcome-gift page's one button: its label is "<species>, free"
+        if !pick.waitForExistence(timeout: 60) { shot("FAIL_species_page"); note(app.debugDescription) }
+        XCTAssertTrue(pick.exists, "no species page button"); sleep(2); centre(pick).tap(); note("picked")
         sleep(2)
         let this = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch
         XCTAssertTrue(this.waitForExistence(timeout: 20)); centre(this).tap()
@@ -142,10 +143,17 @@ final class TutorialUITests: XCTestCase {
             if goOut.exists { let before = cardText; centre(goOut).tap(); sleep(4); XCTAssertFalse(el("town-screen").exists, "Go out opened through the dim"); XCTAssertEqual(cardText, before, "the step moved after a tap on a control outside the ring"); note("go-out blocked ok") }
             tapEl("care-menu")
         }
-        waitText(closeLine, timeout: 20)
-        shot("08_menu")
-        negativeTap("Tap the heart to close")
-        tapEl("care-menu")
+        // the "Care, dress-up and more" card follows the opened menu; it moves on by itself once the menu is shut again, so it may already be past (a 300 ms poll can miss it)
+        let menuEnd = Date().addingTimeInterval(20)
+        while Date() < menuEnd, cardText != closeLine, cardText != "Tap Go out." { usleep(200_000) }
+        if cardText == closeLine {
+            note("step: \(closeLine)")
+            shot("08_menu")
+            negativeTap("Tap the heart to close")
+            tapEl("care-menu")
+        } else {
+            note("the care-menu card had already moved on to Go out")
+        }
         // 3 Go out
         waitText("Tap Go out.")
         shot("09_goout")
@@ -153,7 +161,13 @@ final class TutorialUITests: XCTestCase {
         waitText("Games earn you JellyCoins.", timeout: 20)
         XCTAssertTrue(el("town-screen").exists)
         shot("10_town_card")
-        tapEl("tutorial-button")
+        tapEl("tutorial-button")          // Got it: the Go out screens close and the walkthrough ends in the room
+        waitText("This is your Bag.", timeout: 30)
+        shot("10b_bag")
+        tapEl("tutorial-button")          // Next
+        waitText("Your journey starts now!", timeout: 30)
+        shot("10c_finale")
+        tapEl("tutorial-button")          // Let's go!
         sleep(2)
         XCTAssertFalse(el("tutorial-card").exists, "the card is gone at the end")
         XCTAssertFalse(el("tutorial-skip").exists)
@@ -185,7 +199,7 @@ final class TutorialUITests: XCTestCase {
 
     // MARK: 3. kill and relaunch mid-tour
     func testKillAndRelaunchResumes() {
-        for (kill, resume) in [("care.heart", "Tap the heart."), ("cuddle.release", nil as String?), ("out.go", "Tap Go out.")] {
+        for (kill, resume) in [("care.heart", "Tap the heart."), ("cuddle.rub", nil as String?), ("out.go", "Tap Go out.")] {
             launch(fresh + ["-TutorialAuto", "1", "-TutorialStep", kill])
             XCTAssertTrue(el("tutorial-card").waitForExistence(timeout: 90), "no card at \(kill)")
             sleep(2)

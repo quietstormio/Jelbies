@@ -82,7 +82,7 @@ final class A11yUITests: XCTestCase {
         waitHUD(app)
         app.buttons["settings-button"].tap()
         XCTAssertTrue(app.buttons["settings-accessibility"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["settings-studio"].exists)
+        XCTAssertFalse(app.buttons["settings-studio"].exists, "the developer Studio row is debug-only: a Release build has none")
         app.buttons["settings-accessibility"].tap()
         XCTAssertTrue(app.switches["a11y-captions"].waitForExistence(timeout: 5), "captions is a native switch")
         for id in ["a11y-reduce-motion", "a11y-longer-hints", "a11y-announce"] {
@@ -113,12 +113,17 @@ final class A11yUITests: XCTestCase {
             overlay(app, "hud_ax5_\(name)")
             app.buttons["care-menu"].tap()
             XCTAssertTrue(app.buttons["hud-bedtime"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["care-menu"].isHittable, "the paw stays reachable with the menu open (\(name))")
+            XCTAssertEqual(app.buttons["care-menu"].value as? String, "expanded", "the paw is the open menu's close control (\(name))")
             let mic = app.descendants(matching: .any).matching(identifier: "voice-mic").firstMatch
             XCTAssertTrue(mic.exists && win.contains(mic.frame), "the mic stays on screen with the menu open (\(name))")
             XCTAssertTrue(win.contains(app.buttons["care-menu"].frame), "the paw stays on screen with the menu open (\(name))")
             sleep(2)
             overlay(app, "paw_ax5_\(name)")
+            // reachable = a real tap on it closes the menu (isHittable is false here although nothing covers it: the open menu's controls overlap its accessibility frame)
+            app.buttons["care-menu"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let end = Date().addingTimeInterval(6)
+            while Date() < end, app.buttons["care-menu"].value as? String != "collapsed" { usleep(300_000) }
+            XCTAssertEqual(app.buttons["care-menu"].value as? String, "collapsed", "a tap on the paw closes the menu at the largest text size (\(name))")
             app.terminate()
         }
         XCUIDevice.shared.orientation = .portrait
