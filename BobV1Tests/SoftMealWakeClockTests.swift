@@ -139,15 +139,15 @@ final class SoftMealWakeClockTests: XCTestCase {
             // (2026-11-17: 1.0 -> 1.5 s. The two meals are separate simulations: with one asleep the tray spot and the places differ, so the awake diner's
             //  own walk and square-up differ, and the calm wait's facing fallback is 1.5 s. Seed 4 measured +1.19 s with the pop reason awake-first,
             //  which fires only while the sleeper lies behind his line and clear of the tray: the sleeper did not hold the tray.)
-            if mix.reason == "awake-first", let a = base.ate[0], let b = mix.ate[0] { XCTAssertLessThan(b - a, 1.5, "seed \(seed): the awake Jelmiko eats on time (\(f(b)) vs \(f(a)))") }
-            else if mix.reason == "awake-first" { XCTFail("seed \(seed): the awake one never ate") }
+            XCTAssertNotEqual(mix.reason, "awake-first", "seed \(seed): everybody eats TOGETHER (the early tray pop is OFF)")
+            if let a = mix.ate[0], let t = mix.tray { XCTAssertGreaterThanOrEqual(a, t, "seed \(seed): the awake one does not bite before the tray is out") }
             XCTAssertFalse(mix.ate.contains { $0 == nil }, "seed \(seed): all eat \(mix.ate.map(f))")
             XCTAssertNotNil(mix.end, "seed \(seed): the meal ends")
             XCTAssertEqual(mix.left, 0, "seed \(seed): nobody left in mealWaking")
             XCTAssertEqual(mix.inBox, 0, "seed \(seed): nobody inside the tray")
             XCTAssertFalse(mix.gaveUp, "seed \(seed): not given up")
         }
-        XCTAssertGreaterThanOrEqual(early, 3, "the early pop applies in most layouts (\(early) of 5)")
+        XCTAssertEqual(early, 0, "no early (awake-first) pop: all eat together")
     }
 
     /// One sleeper, nobody awake: the tray does not pop before he is up (the new pop only applies with an awake diner), and he eats.

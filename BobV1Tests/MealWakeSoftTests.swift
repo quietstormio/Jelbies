@@ -245,9 +245,8 @@ final class MealWakeSoftTests: XCTestCase {
 
     // MARK: 3 - one asleep, two awake
 
-    /// 3: one asleep, two awake (a new layout per seed): all three eat, the sleeper's wake is the soft one, and the awake two are not held back: when the tray comes out for them at once ("awake-first": the sleeper
-    /// lies behind his line and clear of the tray) their first bite is within 1.5 s of the same layout with everybody awake (the existing clock test's number); otherwise (a sleeper in front of his line or near the
-    /// tray keeps today's gathering) it is inside the gathering cap plus the step-in.
+    /// 3: one asleep, two awake (a new layout per seed): all three eat TOGETHER: the tray comes out only once the sleeper is up and at his place (never "awake-first"), no awake diner bites before the sleeper is up, and
+    /// all three first bites are within 3 s of each other.
     func testOneSleeperTwoAwakeAllEat() {
         BlobBrain.softMealWake = true
         var late: [Float] = [], reasons: [String: Int] = [:]
@@ -263,11 +262,16 @@ final class MealWakeSoftTests: XCTestCase {
                 assertFed(res, ids: [0, 1, 2], what)
                 assertSoft(res.marks[sleeper]!, what)
                 reasons[res.popReason, default: 0] += 1
+                let sUp = res.marks[sleeper]?.up ?? .infinity, sBite = res.marks[sleeper]?.eat ?? .infinity
+                XCTAssertNotEqual(res.popReason, "awake-first", "\(what): everybody eats TOGETHER: no early tray for the awake ones")
                 for a in awake {
                     let bite = res.marks[a]?.eat ?? .infinity, was = base.marks[a]?.eat ?? .infinity
                     late.append(bite - was)
-                    if res.popReason == "awake-first" { XCTAssertLessThan(bite - was, 1.5, "\(what): awake j\(a) eats on time (\(f(bite)) vs \(f(was)) all awake)") }
-                    else { XCTAssertLessThan(bite, DiningGroup.gatherCap + 3, "\(what): awake j\(a) is not held back for good (first bite \(f(bite)) s, tray by \(res.popReason))") }
+                    XCTAssertGreaterThanOrEqual(bite, sUp, "\(what): awake j\(a) bites (\(f(bite))) only after the sleeper is up (\(f(sUp)))")
+                    XCTAssertGreaterThanOrEqual(res.tray ?? .infinity, sUp - 0.02, "\(what): the tray is not out before the sleeper is up")
+                    XCTAssertGreaterThanOrEqual(bite, res.tray ?? .infinity, "\(what): no awake bite before the tray is out")
+                    XCTAssertLessThan(abs(bite - sBite), 1.5, "\(what): awake j\(a) (\(f(bite))) and the sleeper (\(f(sBite))) start eating together")
+                    XCTAssertLessThan(bite, DiningGroup.gatherCap + DiningGroup.sleeperGrace + 3, "\(what): awake j\(a) is not held back for good (first bite \(f(bite)) s, tray by \(res.popReason))")
                 }
             }
         }
@@ -321,7 +325,7 @@ final class MealWakeSoftTests: XCTestCase {
     // MARK: 5 - the morning wake and the voice wake do not change
 
     /// A stage-by-stage record of one sleeper's wake, in brain-ticks from the trigger (stage changes, the stir, the roll length, the end).
-    private struct Wake { var stirBegin: Float?, stirDur: Float?, rollBegin: Float?, rollDur: Float?, stretchBegin: Float?, end: Float? }
+    private struct Wake { var stirBegin: Float?, stirDur: Float?, rollBegin: Float?, rollDur: Float?, stretchBegin: Float?, lookBegin: Float?, end: Float? }
 
     private func sleepLab(seed: UInt64) -> SocialTests.Lab {
         let lab = SocialTests.Lab(n: 1, quiet: false, seed: seed)
@@ -346,6 +350,7 @@ final class MealWakeSoftTests: XCTestCase {
             if b.idleState.kind == .sleep {
                 if w.stirBegin == nil, b.sleep.stirT >= 0, b.sleep.stirStarted { w.stirBegin = t; w.stirDur = b.sleep.stirDur }
                 if b.sleep.stage == 4 { w.rollDur = b.sleep.rollDur }          // (the roll's length is drawn on its first tick: the last value read is the real one)
+                if w.lookBegin == nil, b.sleep.lookT0 >= 0 { w.lookBegin = t }
                 if b.sleep.stage != last {
                     last = b.sleep.stage
                     if last == 4 { w.rollBegin = t }
@@ -403,5 +408,50 @@ final class MealWakeSoftTests: XCTestCase {
             XCTAssertNotNil(w.end, "seed \(seed): the voice wake finishes")
         }
         for row in rows { say("MEALWAKE voice " + row) }
+    }
+
+    // MARK: 6 - ONE wake: the meal wake and the tap wake are the morning wake
+
+    /// The morning, a meal call and a tap on identical sleepers (same seed): every stage's length. The stir, the get-up (roll), the yawn + stretch + look (stretch begin to the end) match within a frame.
+    private func durations(seed: UInt64, how: String) -> Wake {
+        BlobBrain.softMealWake = true
+        let lab = sleepLab(seed: seed)
+        let b = lab.rigs[0].brain
+        switch how {
+        case "morning": b.idleNight = 0; b.idleDeepNight = 0; b.sleep.minHold = 0
+        case "meal": b.callToMeal(.goTo(SIMD2(0.5, 0.5))); XCTAssertTrue(b.sleep.mealWake)
+        default: b.sleepWake(groggy: true)          // (a tap: BlobBrain.swift)
+        }
+        return follow(lab)
+    }
+
+    func testMealAndTapWakeStagesEqualTheMorningWake() {
+        var table: [String] = []
+        for seed in UInt64(1)...5 {
+            let m = durations(seed: seed, how: "morning"), meal = durations(seed: seed, how: "meal"), tap = durations(seed: seed, how: "tap")
+            func span(_ x: Float?, _ y: Float?) -> Float? { guard let x, let y else { return nil }; return y - x }
+            func parts(_ w: Wake) -> [(String, Float?)] { [("stir", w.stirDur), ("get-up", w.rollDur), ("yawn+stretch", span(w.stretchBegin, w.lookBegin)), ("look+hop", span(w.lookBegin, w.end))] }
+            for (name, w) in [("meal", meal), ("tap", tap)] {
+                for (k, (stage, a)) in parts(w).enumerated() {
+                    guard let b = parts(m)[k].1, let a else { XCTFail("seed \(seed) \(name): no \(stage) duration (\(String(describing: a)) vs \(String(describing: parts(m)[k].1)))"); continue }
+                    XCTAssertEqual(a, b, accuracy: dt + 1e-4, "seed \(seed) \(name): \(stage) is the morning's (\(a) vs \(b))")
+                }
+                if let a = w.rollDur { XCTAssertGreaterThanOrEqual(a, (SleepTuning.getUpSoft.min() ?? 1.5) * 0.95 - 1e-3, "seed \(seed) \(name): the long get-up, not the short one") }
+            }
+            func row(_ w: Wake) -> String { parts(w).map { "\($0.0) \(f($0.1))" }.joined(separator: ", ") }
+            table.append("seed \(seed) | morning: \(row(m)) | meal: \(row(meal)) | tap: \(row(tap))")
+        }
+        for row in table { say("MEALWAKE ONE-WAKE " + row) }
+    }
+
+    /// A quick wake (a trip: `fast` without `slow`) keeps the short get-up and no stir.
+    func testQuickWakeKeepsTheShortGetUp() {
+        BlobBrain.softMealWake = true
+        let lab = sleepLab(seed: 2)
+        let b = lab.rigs[0].brain
+        b.sleepWake(groggy: true, fast: true)
+        let w = follow(lab)
+        XCTAssertNil(w.stirBegin, "a trip wake has no stir")
+        if let r = w.rollDur { XCTAssertLessThanOrEqual(r, SleepTuning.getUpShort.upperBound + 1e-3, "a trip wake keeps the short get-up (\(r))") } else { XCTFail("no roll") }
     }
 }

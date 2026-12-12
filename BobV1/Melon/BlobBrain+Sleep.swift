@@ -78,7 +78,7 @@ struct SleepState {
     var rollDur: Float = SleepTuning.rollBackTime
     var lookT0: Float = -1
     // MARK: the get-up (owner 2026-11-17: "getting up ... they just like slide up doesn't look natural"; `SleepTuning.getUpNew`)
-    var shortUp = false              // the wake was asked for (a poke, a name, a meal): the short get-up
+    var shortUp = false              // the wake was asked for (a poke, a name, a meal, a trip). Bookkeeping only: the get-up length follows `quick` / `softWake`
     var upSet = false               // this wake's get-up shape is chosen (variant + duration), at the first tick of stage 4
     var upVar = 0                    // 0 / 1 = prop onto one side or the other, 2 = a straighter sit-up with a bigger settle
     var upRollW: Float = 0           // the extra rock onto a side while he props up (rad, about his own head-to-foot axis)
@@ -543,14 +543,14 @@ extension BlobBrain {
 
     // MARK: waking
 
-    /// Wake now: roll back and stretch. `groggy` = a tap (a slower, sleepier stretch); `fast` = something needs him (a meal, a command): no stretch.
+    /// Wake now: roll back and stretch. `groggy` = a tap (a slower, sleepier stretch); `fast` = something needs him (a meal, a command, a trip). A staged wake is the morning wake for every cause; only a quick wake (`sleep.quick`) has the short get-up.
     /// `slow` = one of the slow causes that reaches here as `fast` (a request met by a sleeper, a bang, thunder): with `slowWakeEverywhere` on it is staged like any other; `fast` without it (race, volley, show,
     /// newcomer: the scene changes) stays the immediate wake and marks `sleep.quick`.
     func sleepWake(groggy: Bool, fast: Bool = false, slow: Bool = false) {
         if idleState.kind == .sleep { postEvent(.wokeUp) }
         guard idleState.kind == .sleep else { return }
         if sleep.stage <= 1 { idleState.yielding = true; return }          // not down yet: the usual yield ends it
-        if groggy || fast { sleep.shortUp = true }          // (somebody asked for the wake: a poke, a name, a meal: the short get-up; a natural / morning wake keeps the long one)
+        if groggy || fast { sleep.shortUp = true }          // (somebody asked for the wake: bookkeeping only; every staged wake gets the morning's long get-up)
         let slowOn = Self.slowWakeOn
         let immediate = slowOn && !sleep.mealWake && ((fast && !slow) || sleep.quick)          // (an immediate cause; always false with the switch off)
         if slowOn, fast, !slow, !sleep.mealWake { sleep.quick = true }
@@ -826,9 +826,9 @@ extension BlobBrain {
             }
         default:    // 4: roll back over the way he went down
             if SleepTuning.getUpNew {
-                if !sleep.upSet {          // the shape of this get-up: a variant per creature and wake, a long one for a normal soft wake, a short one for a poke / a meal waiting
+                if !sleep.upSet {          // the shape of this get-up: a variant per creature and wake, the long one for EVERY staged wake (the morning's: a meal, a poke, a name are the same wake), a short one only for a quick wake (a trip, a competition, a close-up, a newcomer)
                     sleep.upSet = true; _ = rand(); _ = rand(); sleep.upVar = min(2, Int(rand() * 3))          // (two draws burned: a fresh seed's first draws are small)
-                    sleep.rollDur = (sleep.mealWake || sleep.quick || !sleep.softWake || sleep.shortUp) ? rand(SleepTuning.getUpShort.lowerBound, SleepTuning.getUpShort.upperBound) : SleepTuning.getUpSoft[sleep.upVar] * rand(0.95, 1.1)
+                    sleep.rollDur = (sleep.quick || !sleep.softWake) ? rand(SleepTuning.getUpShort.lowerBound, SleepTuning.getUpShort.upperBound) : SleepTuning.getUpSoft[sleep.upVar] * rand(0.95, 1.1)
                 }
                 let u = min(sleep.t / sleep.rollDur, 1)
                 let a = smooth01(u / 0.3), b = smooth01((u - 0.3) / 0.5), s = max(0, (u - 0.8) / 0.2)

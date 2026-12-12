@@ -106,9 +106,9 @@ final class SoftMealWakeTests: XCTestCase {
     /// `callRunning` (GameCare) is cleared by the watchdog only past 20 s of the meal's own clock, only with the flag on; a fresh GameCare never has it set by a meal call to a sleeper.
     func testCallRunningWatchdog() {
         BlobBrain.softMealWake = true
-        XCTAssertFalse(GameCare.softMealWakeWatchdog(age: 19)); XCTAssertTrue(GameCare.softMealWakeWatchdog(age: 21))
+        XCTAssertFalse(GameCare.softMealWakeWatchdog(age: 19, waking: true)); XCTAssertTrue(GameCare.softMealWakeWatchdog(age: 21, waking: true)); XCTAssertFalse(GameCare.softMealWakeWatchdog(age: 21, waking: false), "an all-awake meal is the old flow")
         BlobBrain.softMealWake = false
-        XCTAssertFalse(GameCare.softMealWakeWatchdog(age: 21), "off = today's flow")
+        XCTAssertFalse(GameCare.softMealWakeWatchdog(age: 21, waking: true), "off = today's flow")
         BlobBrain.softMealWake = true
         let care = GameCare()
         XCTAssertFalse(care.callRunning)

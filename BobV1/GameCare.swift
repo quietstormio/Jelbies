@@ -822,6 +822,7 @@ final class GameCare {
     /// round trip or the loop is never bounded. `retries` restarts only on a fresh tap (`order`), a finished meal, or a dropped one (Come here).
     func endMeal() {
         notice = nil
+        if let b = brainFor(mealJelly), b.mealWaking { b.cancelMealWake() }
         standDownEater()
         AudioHub.shared.contextVoice(jelly: 0, .tasty, chance: 0.7)          // (after eating)
         dining.despawn()
@@ -864,7 +865,7 @@ final class GameCare {
         var stand = origin + layout.places[0].rel
         stand.y += c.eatStyle == .sip ? Self.sipCloser : Self.eatCloser
         wantedAge += dt
-        if wantedAge > Self.mealTimeout { wanted = nil; retries = 0; resetStandWalk(); return }
+        if wantedAge > Self.mealTimeout { brain.cancelMealWake(); wanted = nil; retries = 0; resetStandWalk(); return }
         let approach = SIMD2(stand.x, stand.y - Self.approachBack)
         // (the 11-10 spec, "tray out at once": once he is at or behind his place's line the tray pops now; C5d then walks him to his approach point first)
         if Self.trayFirst || here.y <= stand.y + Self.popTolerance {
@@ -896,7 +897,7 @@ final class GameCare {
             standIdle += dt
             if standIdle > 0.8 {
                 standIdle = 0
-                if standRetries < 3 { standRetries += 1; brain.callToMeal(.goTo(approach)) } else { wanted = nil; resetStandWalk() }
+                if standRetries < 3 { standRetries += 1; brain.callToMeal(.goTo(approach)) } else { brain.cancelMealWake(); wanted = nil; resetStandWalk() }
             }
         } else { standIdle = 0 }
     }
@@ -1046,7 +1047,7 @@ final class GameCare {
             if case .come = r { isCome = true }
             if isCome, groupActive { cancelGroup() }
             if isCome, meal != nil { endMeal(); retries = 0 }
-            if isCome, wanted != nil { wanted = nil; retries = 0; resetStandWalk() }        // a pending tray (he is still walking to his place) is dropped too
+            if isCome, wanted != nil { brainFor(mealJelly)?.cancelMealWake(); wanted = nil; retries = 0; resetStandWalk() }        // a pending tray (he is still walking to his place) is dropped too
             if isCome, dining.isPresent {
                 // the tray is poofing (its collider is already gone): he starts walking once it has gone, so he never walks through it
             } else {

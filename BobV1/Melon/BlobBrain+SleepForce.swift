@@ -75,6 +75,13 @@ extension BlobBrain {
     /// The meal tray's call (`DiningGroup.beginApproach`, `GameCare.serveWanted`): a Jelbie lying asleep is NOT hard-aborted (`requestNow` would snap him up and walking). The request just waits (`request`), the gentle wake
     /// (BlobBrain+Idle: yielding + `sleepWake(fast: true)`) sees `mealWake` and gives the soft, staggered wake: stir, roll up, stretch, then the walk to the tray. During the stretch the call is kept in `sleep.mealCall`
     /// (a pending request there would abort the stretch). Everybody else: `requestNow`, as before. The soft path only runs when `softMealWake` is on.
+    /// The meal is gone (cancelled, ended, timed out) while he is still meal-waking: the wake carries on as an ordinary slow wake (the brain's own cap bounds it) with no meal request left to start.
+    func cancelMealWake() {
+        guard sleep.mealWake else { return }
+        MealTrace.log("meal wake cancelled jelly=\(steerID) (the meal is gone)")
+        sleep.mealWake = false; sleep.mealCall = nil; pending = nil
+        if Self.slowWakeOn, !sleep.quick, sleep.stirT >= 0 || sleep.stage >= 4 { sleep.slowWake = true }          // (a wake in hand goes on, bounded by `SlowWakeTuning.cap`; one not begun is just dropped)
+    }
     func callToMeal(_ r: BlobRequest) {
         if Self.softMealWakeOn, idleState.kind == .sleep, sleep.stage >= 2, sleep.stage <= 5 {
             if !sleep.mealWake { sleep.mealWake = true; sleep.mealWakeT = 0; MealTrace.log("meal call to sleeper jelly=\(steerID) stage=\(sleep.stage)") }
@@ -95,10 +102,10 @@ enum SlowWakeTuning {
     static let yawnMouth: Float = 0.95, yawnMouthAt: Float = 0.2, yawnMouthOpenTime: Float = 0.3, yawnMouthCloseAt: Float = 0.62, yawnMouthCloseTime: Float = 0.36
     /// Eyes squeezed shut through the yawn (the `sleepy` closing; the stretch opens them as today).
     static let yawnEyes: Float = 0.95
-    /// A slow wake of the brain's own (not a meal's) that has not finished after this many seconds ends hard: lag <= 2.8 (+0.8 per extra sleeper) + stir 1.2 + roll 1.0 + yawn 1.0 + stretch 1.75 + look 0.55 + a bed hop.
-    static let cap: Float = 13
+    /// A slow wake of the brain's own (not a meal's) that has not finished after this many seconds ends hard: lag <= 2.8 (+0.8 per extra sleeper) + stir 1.2 + get-up 2.53 + yawn 1.0 + stretch 1.75 + look 0.55 + a bed hop.
+    static let cap: Float = 14
     /// The meal group's cap with the yawn in it (was 11).
-    static let mealCap: Float = 12
+    static let mealCap: Float = 13
 }
 
 extension BlobBrain {

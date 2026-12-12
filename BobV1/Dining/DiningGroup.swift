@@ -430,9 +430,9 @@ final class DiningGroup {
     /// The tray is drawn only once every diner stands at his place (his approach point), so no body ever walks across it on the way: the floor beside it is no wider than
     /// a body, there is no way round its ends (GameCare.serveWanted). Past this many seconds it pops in anyway (a diner that cannot get there is handled by the retries).
     static let gatherCap: Float = 12
-    /// Soft meal wake only: seconds the gathering cap waits longer for a diner who was asleep at the order and has not reached his place (his wake is up to ~8.4 s, then his walk).
-    static let sleeperGrace: Float = 4
-    /// The meal's soft wake takes at most about 8 s (lag 2.8 + stir 1.2 + roll 1 + stretch 1.8 + look 0.6 + a bed hop); past this a sleeper is called the hard way.
+    /// Soft meal wake only: seconds the gathering cap waits longer for a diner who was asleep at the order and has not reached his place (his wake, the same as the morning's, is up to ~11.2 s, then his walk).
+    static let sleeperGrace: Float = 5.5
+    /// The meal's wake is the morning's: at most about 11.2 s (lag 2.8 + stir 1.2 + get-up 2.53 + yawn 1.0 + stretch 1.73 + look 0.55 + a bed hop 0.53 + a flop's end 0.86); past this a sleeper is called the hard way.
     static var wakeCap: Float { BlobBrain.slowWakeOn ? SlowWakeTuning.mealCap : 11 }
     /// A bystander closer than this to the tray's rectangle holds the pop-in back (his belly + a margin), for at most 4 s past the cap.
     static let trayClearance: Float = 0.7
@@ -564,6 +564,7 @@ final class DiningGroup {
         MealTrace.log("end gaveUp=\(gaveUp) trayDespawn=\(!keepTable) inBoxTicks=\(inBoxTicks) sim-age=\(age)")
         if !keepTable { dining.despawn() }
         state = .idle; requested = false
+        for b in brains where b.mealWaking { b.cancelMealWake() }          // (a sleeper still waking for this meal: no stale walk / dine request once the tray is gone)
         for (i, b) in brains.enumerated() where i < savedFinished.count {
             b.peerGap = savedGap[i]
             if i < released.count, released[i] { continue }          // (already handed back: his hooks, reserve and idle block are his own again)
@@ -725,7 +726,7 @@ final class DiningGroup {
         switch state {
         case .approaching:
             if !trayOut, dining.phase == .absent || forcedOrigin != nil {
-                let early = lineup && !gathered && awakeFirst          // (soft meal wake only: `awakeFirst` is false with the switch off, so the old flow never takes this)
+                let early = false          // (feeding rule: everybody eats TOGETHER, so awake diners wait for the sleeper; the awake-first early tray pop and `releaseFinished` stay OFF)
                 for i in brains.indices where arrivedAt[i] == nil && !started[i] && ready(i) && isIdle(brains[i]) { arrivedAt[i] = age }
                 let arrivedTimes = arrivedAt.compactMap { $0 }.sorted()
                 // progress of the diners still on their way (a diner held for lanes, or a sleeper still waking, is not "stuck")
