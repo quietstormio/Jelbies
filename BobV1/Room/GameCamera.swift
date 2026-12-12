@@ -264,8 +264,8 @@ enum GameCamera {
     /// free part of the screen (above, below, left or right of the card), and his feet stay above the bottom controls.
     nonisolated(unsafe) static var focusAvoid: CGRect = .zero
     nonisolated(unsafe) static var focusAvoidW: Float = 0
-    /// `focusHeadNow`: the room kept above the head (world units): 0.06 for a plain head, 0.36 for Matcha's antennas (species 2: stalk 0.30 + ball 0.08 above the head surface). Set by GameCare while a tour card is up.
-    nonisolated(unsafe) static var focusHeadNow: Float = 0.06
+    /// `focusHeadNow`: the room kept above the head (world units): 0.02 for a plain head, 0.36 for Matcha's antennas (species 2: stalk 0.30 + ball 0.08 above the head surface). Set by GameCare while a tour card is up.
+    nonisolated(unsafe) static var focusHeadNow: Float = 0.02
     static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.15, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17

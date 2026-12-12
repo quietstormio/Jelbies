@@ -149,10 +149,10 @@ final class CardKeepOutTests: XCTestCase {
         return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
     }
     func testTheCloseUpBodyStaysOutOfTheCardAndIsThePlainPoseWithoutOne() {
-        defer { GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0; GameCamera.focusHeadNow = 0.06 }
+        defer { GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0; GameCamera.focusHeadNow = 0.02 }
         let cases: [(aspect: Float, card: CGRect)] = [(0.46, CGRect(x: 0.01, y: 0.13, width: 0.98, height: 0.165)),          // a phone upright: the card across the top
                                                      (2.17, CGRect(x: 0.60, y: 0.15, width: 0.32, height: 0.75))]          // a phone on its side: the card on the right
-        for head in [Float(0.06), 0.36] { GameCamera.focusHeadNow = head          // (a plain head, then Matcha's antennas)
+        for head in [Float(0.02), 0.36] { GameCamera.focusHeadNow = head          // (a plain head, then Matcha's antennas)
         for c in cases {
             GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0
             let plain = GameCamera.focusPose(aspect: c.aspect)

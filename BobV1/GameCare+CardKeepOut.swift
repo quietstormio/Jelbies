@@ -409,7 +409,7 @@ extension GameCare {
             let c = settledCard(raw).insetBy(dx: -SidewaysTour.gap, dy: -SidewaysTour.gap)          // (the tour's own 12 pt)
             st.avoidRect = CGRect(x: c.minX / size.width, y: c.minY / size.height, width: c.width / size.width, height: c.height / size.height)
             target = 1
-            GameCamera.focusHeadNow = focusGroup.ids.contains(where: { brainFor($0)?.species == 2 }) ? 0.36 : 0.06          // (Matcha's antennas reach 0.38 above the head: they stay clear of the card too)
+            GameCamera.focusHeadNow = focusGroup.ids.contains(where: { brainFor($0)?.species == 2 }) ? 0.36 : 0.02          // (Matcha's antennas reach 0.38 above the head: they stay clear of the card too)
         }
         let v = st.insetNow
         if target == 0 && v == 0 { return (.zero, 0) }
