@@ -119,7 +119,7 @@ final class A11yUITests: XCTestCase {
             XCTAssertTrue(win.contains(app.buttons["care-menu"].frame), "the paw stays on screen with the menu open (\(name))")
             sleep(2)
             overlay(app, "paw_ax5_\(name)")
-            // reachable = a real tap on it closes the menu (isHittable is false here although nothing covers it: the open menu's controls overlap its accessibility frame)
+            // reachable = a real tap on it closes the menu (XCUI isHittable reported false for the open-menu paw at this size although the picture shows nothing over it)
             app.buttons["care-menu"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let end = Date().addingTimeInterval(6)
             while Date() < end, app.buttons["care-menu"].value as? String != "collapsed" { usleep(300_000) }
