@@ -19,7 +19,7 @@ final class SkinPackPageUITests: XCTestCase {
 
     private func run(landscape: Bool, priced: Bool) {
         let app = XCUIApplication()
-        app.launchArguments += ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-PremiumBannerPlayed", "1", "-PremiumBannerReset", "1"]  + (priced ? [] : ["-TestAllSpeciesOff", "1"]) + tipsSeen
+        app.launchArguments += ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-PremiumBannerPlayed", "1", "-PremiumBannerReset", "1"]  + (priced ? [] : ["-TestAllSpeciesOff", "1", "-SpringNoProducts", "1"]) + tipsSeen
         if landscape { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
         XCTAssertTrue(el(app, "shop-screen").waitForExistence(timeout: 180)); sleep(2)
