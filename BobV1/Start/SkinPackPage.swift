@@ -34,12 +34,9 @@ struct SkinPackPage: View {
     private var info: SpeciesInfo { SpeciesInfo.of(species) }
     private var look: SpeciesLook { info.look }
 
-    /// What the gold button shows for the open Jelmiko.
-    private enum Buy: Equatable { case buy(String), yours, pending(String), unavailable }
-    private var buyState: Buy {
-        if store.owns(species) { return .yours }
-        guard store.moneyAvailable, let p = store.price(for: species) else { return .unavailable }
-        return store.isPending(species) ? .pending(p) : .buy(p)
+    /// What the gold button shows for the open Jelmiko: "Loading" until a product request has finished, "Not available right now" only after one finished with no price for him.
+    private var buyState: PremiumCardState.Bar {
+        PremiumCardState.bar(owned: store.owns(species), pending: store.isPending(species), price: store.price(for: species), settled: store.productsSettled)
     }
     /// The bundle's small button: only the eight members' pages, while not every one is yours and the bundle has a price.
     private var bundleOffer: String? {
@@ -70,6 +67,7 @@ struct SkinPackPage: View {
             .onDisappear { JellyVariants.clearPreviews() }          // (the store's own camera is taken back by its route change)
             .parentGate(isPresented: $gate, always: true) { buyNow() }
             .accessibilityIdentifier("skin-pack-page")
+            .task { if store.products.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the page opens; a second request at once waits for the first)
     }
 
     // MARK: upright
@@ -299,7 +297,7 @@ struct SkinPackPage: View {
         .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
     }
 
-    private var showsCosts: Bool { if case .buy = buyState { return true }; if case .pending = buyState { return true }; return false }
+    private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) }
 
     private func bundleButton(_ price: String) -> some View {
         Button { AudioHub.shared.uiTap(); gateTarget = .bundle; gate = true } label: {
@@ -314,11 +312,13 @@ struct SkinPackPage: View {
 
     private func bar(bottom: CGFloat, compact: Bool) -> some View {
         VStack(spacing: compact ? 6 : 4) {
+            let words = Text(PremiumCardState.barText(buyState, name: info.name))
             switch buyState {
-            case .buy(let price): buyButton(Text("\(info.name) \u{00B7} \(price)"), enabled: true, compact: compact, symbol: nil)
-            case .pending(let price): buyButton(Text("\(info.name) \u{00B7} \(price)"), enabled: false, compact: compact, symbol: "hourglass")
-            case .yours: buyButton(Text("Yours"), enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
-            case .unavailable: buyButton(Text("Not available right now"), enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
+            case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState), compact: compact, symbol: nil)
+            case .pending: buyButton(words, enabled: false, compact: compact, symbol: "hourglass")
+            case .yours: buyButton(words, enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
+            case .loading: buyButton(words, enabled: false, compact: compact, symbol: nil, flat: true)
+            case .unavailable: buyButton(words, enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
             if let b = bundleOffer {          // a bundle member: the costs line, then "All 8" and Restore on one row
                 costsLine.opacity(showsCosts ? 1 : 0)

@@ -65,7 +65,7 @@ enum PackBarState: Equatable {
             switch c { case "buy": return .buy(price: UserDefaults.standard.string(forKey: "PackCapturePrice") ?? ""); case "loading": return .loading; case "pending": return .pending; case "owned": return .owned; default: return .unavailable }
         }
         #endif
-        return of(owned: store.owns(pack: p), pending: store.isPending(pack: p), price: store.price(for: p), loaded: store.packsLoaded)
+        return of(owned: store.owns(pack: p), pending: store.isPending(pack: p), price: store.price(for: p), loaded: store.productsSettled)
     }
     @MainActor static func isOwned(_ p: Pack, store: SpringStore) -> Bool { of(p, store: store) == .owned }
 }

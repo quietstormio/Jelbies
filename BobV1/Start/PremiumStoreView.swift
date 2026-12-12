@@ -1064,7 +1064,7 @@ struct PremiumStoreView: View {
                 Text("\u{00B7} Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(soft)
             }
             .accessibilityElement(children: .combine).accessibilityLabel("\(price). Costs real money.")
-        } else if !store.packsLoaded {
+        } else if !store.productsSettled {
             Text("Loading\u{2026}").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
         } else {
             Text("Not available right now").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
@@ -1098,13 +1098,14 @@ struct PremiumStoreView: View {
     private func bundleDot(_ species: Int, size: CGFloat) -> some View {
         Circle().fill(SpeciesInfo.of(species).look.dot).frame(width: size, height: size).overlay(Circle().strokeBorder(Color.white, lineWidth: max(2, size / 12))).accessibilityHidden(true)
     }
-    private var bundleA11y: String { "The Jelly Spring, \(SpringLineup.onSale.count) Jelmiko, \(store.moneyAvailable ? "Costs real money" : "not available right now")" }
-    /// Right-hand words of the card (the same words the pack cards use).
+    private var bundleA11y: String { "The Jelly Spring, \(SpringLineup.onSale.count) Jelmiko, \(PremiumCardState.cardSpoken(store.cardPhase))" }
+    /// Right-hand words of the card (the same words the pack cards use): "Loading" until a product request has finished, "Costs real money" once an on-sale Jelmiko has a price, "Not available right now" only after a request finished with none.
     @ViewBuilder private func bundleState(ts: CGFloat = 1, stacked: Bool) -> some View {
-        if store.moneyAvailable {
-            Label("Costs real money", systemImage: "creditcard").font(Lux.font((stacked ? 13 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
+        let phase = store.cardPhase
+        if phase == .loaded {
+            Label(PremiumCardState.cardText(phase), systemImage: "creditcard").font(Lux.font((stacked ? 13 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
         } else {
-            Text("Not available right now").font(Lux.font((stacked ? 14 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
+            Text(PremiumCardState.cardText(phase)).font(Lux.font((stacked ? 14 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
         }
     }
 

@@ -25,6 +25,9 @@ final class SpringStore {
     private(set) var ownedPackIDs: Set<String> = []
     /// False until the first product request has finished (the store screen shows a loading state, never a price).
     private(set) var packsLoaded = false
+    /// True while a product request is in flight (launch, the store opening, the cash Spring opening). A screen with no price yet shows its loading state for as long as this is true, never "Not available right now".
+    private(set) var loadingProducts = false
+    private var loadTask: Task<Void, Never>?
     /// Species ids unlocked by a verified, un-refunded entitlement (a species product or the bundle).
     private(set) var owned: Set<Int> = []
     /// Product ids whose purchase is waiting (Ask to Buy) for a grown-up's approval. In memory only: a declined request sends no transaction, so a saved flag could never clear.
@@ -69,7 +72,20 @@ final class SpringStore {
     /// Stops the listener (tests only: a store per test).
     func stop() { listener?.cancel(); listener = nil }
 
+    /// True once a request has finished and none is running now: only then may a screen say a product is "Not available right now".
+    var productsSettled: Bool { packsLoaded && !loadingProducts }
+
+    /// Asks the App Store for every product. Safe to call twice at once (launch, the store opening and the cash Spring opening can overlap): a second caller waits for the request in flight, so a late failure never wipes an earlier success.
     func loadProducts() async {
+        if let running = loadTask { await running.value; return }
+        loadingProducts = true
+        let task = Task { await fetchProducts() }          // (a Task of its own: a page that closes while it runs does not cancel the App Store request)
+        loadTask = task
+        await task.value
+        loadTask = nil; loadingProducts = false
+    }
+
+    private func fetchProducts() async {
         #if targetEnvironment(simulator)
         // Test seam (simulator only): `-SpringNoProducts 1` behaves as if the App Store returned nothing, even when the scheme loads JellySpring.storekit.
         if UserDefaults.standard.bool(forKey: "SpringNoProducts") { products = [:]; packProducts = [:]; availability = .unavailable; packsLoaded = true; return }
@@ -128,6 +144,8 @@ final class SpringStore {
     func isBusy(_ id: String?) -> Bool { id.map { busyIDs.contains($0) } ?? false }
     /// Nothing is for sale (products did not load): the Spring looks exactly as it did before money.
     var moneyAvailable: Bool { availability == .available }
+    /// The cash Jelly Spring card's state: loaded once any on-sale Jelmiko has a price (the same prices its bars show), failed only after a request has finished with none.
+    var cardPhase: PremiumCardState.Phase { PremiumCardState.phase(hasPrice: SpringLineup.onSale.contains { price(for: $0) != nil }, settled: productsSettled) }
 
 
     // MARK: premium packs
