@@ -314,7 +314,7 @@ struct AdoptionCenter: View {
         #endif
         .sheet(isPresented: $bundleSheet) {
             SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false }, fitted: $bundleFit)
-                .presentationDetents(bundleFit > 0 ? [.height(bundleFit)] : (UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large])).presentationDragIndicator(.visible).padSheetSizing()          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
+                .springBundleSheetSizing(fitted: bundleFit, fallback: UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large])          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
         }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")

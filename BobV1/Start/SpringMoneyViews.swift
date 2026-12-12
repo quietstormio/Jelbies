@@ -144,7 +144,9 @@ struct SpringBundleSheet: View {
                 Text("All 8 specials").font(SK.font(26 * pz, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 Text("Adopt any of them free, for good. Or keep saving coins: every special stays on sale for JellyCoins.")
                     .font(SK.font(15 * pz, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                let cols = vsc == .compact && pinFooter ? Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 8) : [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz, alignment: .top)]          // a phone on its side: the eight in ONE row
+                let avail = min(geo.size.width - 44, (vsc == .compact && pinFooter ? 760 : 520) * pz)          // (the width the eight get: the sheet minus its 22 pt sides, capped as the content is)
+                let oneRow = avail >= 8 * 62 * pz + 7 * 4          // all eight fit in one row at the normal disc and label size; else two rows of four, never 5 + 3, 6 + 2 or 7 + 1
+                let cols = Array(repeating: GridItem(.flexible(), spacing: oneRow ? 4 : 10 * pz, alignment: .top), count: oneRow ? 8 : 4)
                 LazyVGrid(columns: cols, spacing: 12 * pz) {
                     ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s), pd = PadLayout.isPad ? pz : 1 + (pz - 1) * 3          // (the dots grow a little faster than the words: the names must stay whole in their eighth of the row)
@@ -320,5 +322,13 @@ struct SpringPreviewPaymentCard: ViewModifier {
                 .accessibilityIdentifier("preview-payment-card")
             }
         }
+    }
+}
+
+extension View {
+    /// The bundle sheet's size: the phone sheet is one detent, exactly as tall as its content (`fitted` is what the sheet measured); the iPad sheet is a form-sized card, not the full page.
+    @ViewBuilder func springBundleSheetSizing(fitted: CGFloat, fallback: [PresentationDetent]) -> some View {
+        let sized = self.presentationDetents(fitted > 0 ? [.height(fitted)] : Set(fallback)).presentationDragIndicator(.visible)
+        if HUDLayout.isPad { sized.presentationSizing(.form) } else { sized }
     }
 }
