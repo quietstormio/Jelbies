@@ -29,6 +29,7 @@ struct ShowChrome: View {
             }
             ForfeitHomeCard(care: care)
             Color.white.opacity(Double(show.wipe)).ignoresSafeArea().allowsHitTesting(false)
+            ShowCurtainView(show: show)          // (between the dance and the first turn: shut over the whole screen, then parting)
         }
         .allowsHitTesting(show.active)
         .accessibilityElement(children: .contain)

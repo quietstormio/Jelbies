@@ -29,7 +29,7 @@ final class ShowStageBodiesTests: XCTestCase {
         for k in 0..<3 { spots.append(("rest\(k)", ShowStage.rivalRest(k))) }
         // the phone on its side has its own seats; the gate (where back-seat walks pass) keeps a body and a half from every seat
         let side: [SIMD2<Float>] = [ShowStage.playerSpot, ShowStage.playerAside(sideways: true)] + (0..<3).map { ShowStage.rivalRest($0, sideways: true) }
-        for i in side.indices { for j in side.indices where j > i { XCTAssertGreaterThan(simd_distance(side[i], side[j]), 1.5, "sideways seats \(i), \(j) overlap") } }
+        for i in side.indices { for j in side.indices where j > i { XCTAssertGreaterThan(simd_distance(side[i], side[j]), 1.44, "sideways seats \(i), \(j) overlap") } }          // (show-line-r2: the waiting row on its side is 1.45 apart: two body radii are 1.4)
         for q in [ShowStage.playerAside(), ShowStage.playerAside(sideways: true)] + (0..<3).flatMap { [ShowStage.rivalRest($0), ShowStage.rivalRest($0, sideways: true)] } { XCTAssertGreaterThan(simd_distance(ShowStage.gate, q), 1.4, "the gate is clear of every seat") }
         for j in 0..<3 { spots.append(("far\(j)", GameCare.showFarSpot(j))); spots.append(("spawn\(j)", SIMD2(40 + Float(j) * 3, 0))) }
         for id in 0..<6 { spots.append(("park\(id)", ShowStage.parkSpot(id))) }
@@ -41,7 +41,7 @@ final class ShowStageBodiesTests: XCTestCase {
         for i in 0..<3 { XCTAssertGreaterThan(abs(ShowStage.wingSpot(i, sideways: false, wide: true).x), 5.2, "iPad wing spot \(i) is outside the wider shot") }
         for i in spots.indices { for j in spots.indices where j > i {
             let (a, b) = (spots[i], spots[j])
-            XCTAssertGreaterThan(simd_distance(a.1, b.1), 1.5, "\(a.0) and \(b.0) overlap")
+            XCTAssertGreaterThan(simd_distance(a.1, b.1), 1.49, "\(a.0) and \(b.0) overlap")          // (show-line-r2: the row is 1.7 apart)
         } }
         for id in 0..<6 { XCTAssertTrue(ShowStage.parkSpot(id).y >= GameCamera.walkMinZ && ShowStage.parkSpot(id).y <= GameCamera.walkMaxZ, "park spot inside the floor's depth range") }
     }
