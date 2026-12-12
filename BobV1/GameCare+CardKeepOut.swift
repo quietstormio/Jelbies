@@ -32,6 +32,13 @@ enum CardKeepOutTuning {
     static let ringPatch = (w: 10, d: 8), bodyPatch = (w: 8, d: 8)
     /// Rebuild at most this often (wall seconds) when only the camera moved (the room swipe).
     static let rebuildGap: Double = 0.25
+    /// The pen (owner 12-12): with no free patch on a "jelmiko" step the Jelmiko the ring follows idles in ONE spot of this radius (world units); needs a band under the card at least this high (points).
+    static let penRadius: Float = 0.22, penMinBand: CGFloat = 120
+    /// The rectangle (window points) a Jelmiko and his ring must sit in to be seen whole: below the card + 8 pt, right of the left rail, left of the heart button, above the bottom edge.
+    static func visibleRect(size: CGSize, card: CGRect) -> CGRect {
+        let l: CGFloat = 110, r: CGFloat = 130, top = card.maxY + 8, bot = size.height - 6
+        return CGRect(x: l, y: top, width: max(size.width - l - r, 1), height: max(bot - top, 1))
+    }
     /// Rebuild at least this often (wall seconds) while a card is up: the roaming floor may change under an unchanged card (a turn, decor).
     static let refresh: Double = 1.0
 }
@@ -88,6 +95,41 @@ struct CardKeepOutField {
             freeRing = fr.filter { $0 }.count
             ringOK = Self.hasPatch(free: fr, nx: nx, nz: nz, patch: CardKeepOutTuning.ringPatch)
         }
+    }
+
+    /// Slack (points, negative = outside) of the WHOLE Jelmiko (real body height) and his ring inside `rect` when he stands at `p`.
+    func fitSlack(at p: SIMD2<Float>, rect: CGRect, ringR: CGFloat) -> CGFloat? {
+        var lo = CGPoint(x: CGFloat.infinity, y: CGFloat.infinity), hi = CGPoint(x: -CGFloat.infinity, y: -CGFloat.infinity)
+        for dx in [Float(-0.5), 0.5] { for dz in [Float(-0.5), 0.5] { for y in [Float(0), BlobShape.H + 0.1] {
+            guard let c = Self.project(viewProj, size, SIMD3(p.x + dx, y, p.y + dz)) else { return nil }
+            lo.x = min(lo.x, c.x); lo.y = min(lo.y, c.y); hi.x = max(hi.x, c.x); hi.y = max(hi.y, c.y)
+        } } }
+        guard let m = Self.project(viewProj, size, SIMD3(p.x, BlobShape.H * 0.5, p.y)) else { return nil }
+        let bodyS = min(lo.x - rect.minX, lo.y - rect.minY, rect.maxX - hi.x, rect.maxY - hi.y)
+        let ringS = min(m.x - ringR - rect.minX, m.y - ringR - rect.minY, rect.maxX - m.x - ringR, rect.maxY - m.y - ringR)
+        return min(bodyS, ringS)
+    }
+    /// The best idle spot for the ringed Jelmiko: the floor point (with the pen's radius all round) where his whole body and ring sit most centred in `rect`. nil when no floor is on screen.
+    func penSpot(rect: CGRect, ringR: CGFloat, radius: Float) -> (p: SIMD2<Float>, slack: CGFloat)? {
+        var best: (SIMD2<Float>, CGFloat)?
+        for j in 0..<nz { for i in 0..<nx where floor[j * nx + i] {
+            let p = SIMD2(lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            var worst = CGFloat.infinity, ok = true
+            for o in [SIMD2<Float>(0, 0), SIMD2(radius, 0), SIMD2(-radius, 0), SIMD2(0, radius), SIMD2(0, -radius)] {
+                guard let sl = fitSlack(at: p + o, rect: rect, ringR: ringR) else { ok = false; break }
+                worst = min(worst, sl)
+            }
+            if ok, best == nil || worst > best!.1 { best = (p, worst) }
+        } }
+        return best.map { ($0.0, $0.1) }
+    }
+    /// Pen mode: only the disc round `c` is free for the ringed Jelmiko (the walk-out and the floor step then bring him there and hold him).
+    mutating func pen(centre c: SIMD2<Float>, radius: Float) {
+        for j in 0..<nz { for i in 0..<nx {
+            let p = SIMD2(lo.x + (Float(i) + 0.5) * CardKeepOutTuning.cell, lo.y + (Float(j) + 0.5) * CardKeepOutTuning.cell)
+            ringBlocked[j * nx + i] = simd_distance(p, c) > radius
+        } }
+        ringOK = true
     }
 
     static func project(_ vp: simd_float4x4, _ size: CGSize, _ w: SIMD3<Float>) -> CGPoint? {
@@ -211,6 +253,8 @@ final class CardKeepOutState {
     var walked: [Int: Float] = [:], walks: [Int: Int] = [:], still: [Int: Float] = [:], longestStill: [Int: Float] = [:], last: [Int: SIMD2<Float>] = [:], overlapSecs: [Int: Float] = [:]
     var minGap: [Int: CGFloat] = [:]
     var wasOn = false
+    var penOn: Bool { UserDefaults.standard.object(forKey: "CardKOPen") == nil || UserDefaults.standard.integer(forKey: "CardKOPen") != 0 }
+    var fitSecs: Float = 0, fitArrive: Float = -1
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
     var ringMargin: CGFloat = 12
@@ -297,7 +341,12 @@ extension GameCare {
         st.ringMargin = margin
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera)
         let buildMs = (CACurrentMediaTime() - now) * 1000
-        let off = !f.hasEnoughFloor
+        var off = !f.hasEnoughFloor
+        if off, let r = tourRing, st.penOn, size.height - card.maxY - 8 >= CardKeepOutTuning.penMinBand,
+           let sp = f.penSpot(rect: CardKeepOutTuning.visibleRect(size: size, card: card), ringR: r.drawn, radius: CardKeepOutTuning.penRadius) {
+            f.pen(centre: sp.p, radius: CardKeepOutTuning.penRadius); st.field = f; off = false
+            if DevArgs.enabled { NSLog("[cardko] PEN spot=(%.2f,%.2f) slack=%.0f band=%.0f", sp.p.x, sp.p.y, Double(sp.slack), Double(size.height - card.maxY - 8)) }
+        }
         if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
         st.valveOff = off
         return off ? nil : f
@@ -392,7 +441,10 @@ extension GameCare {
                     st.minRing = min(st.minRing, g); if g < 0 { st.ringSecs += 1 }
                     if g < 12 { st.ringUnder12 += 1 }
                     let rc = CardKeepOutField.ringCentre(viewProj: CardKeepOutFeed.viewProj, size: size, diameter: r.diameter, at: b.position) ?? .zero
-                    ringNote = String(format: " ringC=(%.0f,%.0f) ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f ringU12=%.0f", Double(rc.x), Double(rc.y), Double(r.drawn), Double(g), Double(st.minRing), Double(st.ringSecs), Double(st.ringUnder12))
+                    let vr = CardKeepOutTuning.visibleRect(size: size, card: card)
+                    let fit = vr.contains(real) && vr.contains(CGRect(x: rc.x - r.drawn, y: rc.y - r.drawn, width: 2 * r.drawn, height: 2 * r.drawn))
+                    if fit { st.fitSecs += 1; if st.fitArrive < 0 { st.fitArrive = st.simT } }
+                    ringNote = String(format: " fit=%d fitS=%.0f fitAt=%.0f body=%.0fpt ringC=(%.0f,%.0f) ringR=%.1f ringGap=%.0f minRingGap=%.0f ringS=%.0f ringU12=%.0f", fit ? 1 : 0, Double(st.fitSecs), Double(st.fitArrive), Double(real.height), Double(rc.x), Double(rc.y), Double(r.drawn), Double(g), Double(st.minRing), Double(st.ringSecs), Double(st.ringUnder12))
                 }
             }
             parts.append(String(format: "j%d pos(%.2f,%.2f) real=%@ model=%@ ovl=%d gap=%.0f walked=%.1f walks=%d still=%.0f maxStill=%.0f ovlS=%.0f minGap=%.0f firstClear=%.0f ovlAfter=%.0f ovlSet=%.0f cell=%d%@", a.id, b.position.x, b.position.y, NSCoder.string(for: real), NSCoder.string(for: model), gap < 0 ? 1 : 0, gap, st.walked[a.id] ?? 0, st.walks[a.id] ?? 0, st.still[a.id] ?? 0, st.longestStill[a.id] ?? 0, st.overlapSecs[a.id] ?? 0, st.minGap[a.id] ?? 0, st.firstClear[a.id] ?? -1, st.ovlAfter[a.id] ?? 0, st.ovlSettled[a.id] ?? 0, f?.cellCode(b.position) ?? -1, ringNote))
