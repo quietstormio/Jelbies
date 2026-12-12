@@ -283,7 +283,7 @@ struct TutorialOverlay: View {
                                                natural: natural, naturalSmall: naturalSmall, naturalCentre: naturalCentre))
         let r = TutorialPlacement.Result(frame: plan.frame, maxHeight: plan.maxHeight, pointer: nil)
         let cs = plan.scale, chosen = plan.style, hidesRow = plan.hidesRow, coversHeart = plan.coversHeart
-        let mainStyle: CoachIntroStyle? = isIntro ? (sideways ? .tall : .regular) : nil
+        let mainStyle: CoachIntroStyle? = isIntro ? (landscape ? .wide(height: size.height) : .regular) : nil
         ZStack(alignment: .topLeading) {
             if step.kind == .arrival {
                 Color.clear.overlay(alignment: .bottom) { CoachSkipChip { tutorial.skip() }.padding(.bottom, max(safe.bottom, 10) + 14) }

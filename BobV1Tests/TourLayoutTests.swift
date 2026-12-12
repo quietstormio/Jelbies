@@ -43,7 +43,10 @@ final class TourLayoutTests: XCTestCase {
     static func naturals(_ d: Dev, _ step: TutorialStep) -> (CGFloat, CGFloat, CGFloat) {
         let scale = padScale(d)
         switch step.kind {
-        case .intro: return d.isPad ? (300 * scale, 250 * scale, 300) : (d.size.width > d.size.height ? 324 : (d.size.height > 800 ? 282 : 360), 248, 324)
+        case .intro:
+            let wide = d.size.width > d.size.height * 1.2          // (the sideways intro: the wide three-column card, 165 pt on the SE, 177 pt elsewhere, as measured)
+            if wide { let h: CGFloat = d.size.height < 420 ? 165 : 177; return (h * (d.isPad ? scale : 1), h, h) }
+            return d.isPad ? (300 * scale, 250 * scale, 300) : ((d.size.height > 800 ? 282 : 360), 248, 324)
         case .card: let h: CGFloat = (step.text == nil ? 120 : 190) * scale; return (h, 150, 150)
         default: let h: CGFloat = (step.text == nil ? 129 : 160) * (d.isPad ? scale : 1); return (h, 150, 129)
         }
@@ -92,9 +95,7 @@ final class TourLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.5 + 0.5, "\(d.name): the intro card reaches below half the screen (\(p.frame.maxY))")
                 XCTAssertEqual(p.scale, 1, "\(d.name): the upright intro is not scaled")
             }
-            if !d.isPad && landscape { XCTAssertLessThanOrEqual(p.frame.width, d.size.width * 0.4 + 0.5, "\(d.name): the intro pane is wider than 40 % of the screen") }
             if d.isPad && !landscape { XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.45 + 0.5, "\(d.name): the intro card reaches below 45 % of the height") }
-            if d.isPad && landscape { XCTAssertLessThanOrEqual(p.frame.width, d.size.width * 0.4 + 0.5, "\(d.name): the intro pane is wider than 40 % of the screen") }
             if d.isPad { XCTAssertGreaterThanOrEqual(p.frame.minY, d.safe.top + 84 - 0.5, "\(d.name): the card is on the iPad's top row") }
         }
     }
@@ -104,9 +105,11 @@ final class TourLayoutTests: XCTestCase {
         for d in Self.devices {
             let landscape = d.size.width > d.size.height * 1.2
             let intro = Tutorial.homeSteps.first { $0.kind == .intro }!
-            let w0 = TourLayout.plan(Self.inputs(d, intro, jelmiko: nil)).frame.width
+            let first = Tutorial.homeSteps.first { $0.kind != .intro && $0.kind != .arrival }!
+            // (the sideways intro is the one allowed wider card: see testWideIntroSideways)
+            let w0 = TourLayout.plan(Self.inputs(d, landscape ? first : intro, jelmiko: nil)).frame.width
             var rights = Set<Int>()
-            for step in Tutorial.homeSteps where step.kind != .arrival {
+            for step in Tutorial.homeSteps where step.kind != .arrival && !(landscape && step.kind == .intro) {
                 let p = TourLayout.plan(Self.inputs(d, step, jelmiko: nil))
                 XCTAssertEqual(p.frame.width, w0, accuracy: 0.5, "\(d.name) / \(step.id): card width \(p.frame.width) is not the intro's \(w0)")
                 if !d.isPad && !landscape {
@@ -116,6 +119,25 @@ final class TourLayoutTests: XCTestCase {
                 if !d.isPad && landscape && p.frame.maxX > d.size.width * 0.8 { rights.insert(Int(p.frame.maxX.rounded())) }
             }
             if !d.isPad && landscape { XCTAssertLessThanOrEqual(rights.count, 1, "\(d.name): the pane cards do not share one right edge \(rights)") }
+        }
+    }
+
+    /// Owner: "make it a longer rectangle width wise and center": the sideways intro card is wide, short and centred (equal margins), at the sideways top-centre cards' top edge; about 62 % of a roomy phone, 60 % of an iPad, as wide as fits on the smallest phone; its bottom no lower than 55 % (roomy) / 62 % (SE) of the height.
+    func testWideIntroSideways() {
+        let intro = Tutorial.homeSteps.first { $0.kind == .intro }!
+        for d in Self.devices where d.size.width > d.size.height * 1.2 {
+            let p = TourLayout.plan(Self.inputs(d, intro, jelmiko: nil))
+            XCTAssertEqual(p.frame.minX, d.size.width - p.frame.maxX, accuracy: 0.5, "\(d.name): the intro card is not centred")
+            XCTAssertFalse(p.hidesRow, "\(d.name): the wide intro never hides the top row")
+            if d.isPad { XCTAssertEqual(p.frame.width, d.size.width * 0.6, accuracy: 0.5, "\(d.name)") }
+            else if d.size.height >= 420 {
+                XCTAssertEqual(p.frame.width, d.size.width * 0.62, accuracy: 0.5, "\(d.name)")
+                XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.55 + 0.5, "\(d.name): the wide intro reaches below 55 % of the height")
+            } else {
+                XCTAssertGreaterThanOrEqual(p.frame.minX, Coach.railClear - 0.5, "\(d.name): the wide intro is on the rail")
+                XCTAssertLessThanOrEqual(p.frame.maxY, d.size.height * 0.62 + 0.5, "\(d.name): the wide intro reaches below 62 % of the height")
+            }
+            if !d.isPad { XCTAssertEqual(p.frame.minY, d.safe.top + 64.5, accuracy: 0.5, "\(d.name): not at the sideways top-centre cards' top edge") }
         }
     }
 }

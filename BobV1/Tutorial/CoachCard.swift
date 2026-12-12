@@ -26,6 +26,11 @@ struct CoachIntroStyle: Equatable {
     var btnGap: CGFloat = 0          // (extra air above the button row)
     static let tall = CoachIntroStyle(title: 15, sub: 13, label: 14, disc: 26, rowGap: 6, pad: 16, gap: 12, cols: 1, buttonFont: 15, buttonPad: 10, dots: false)
     static let regular = CoachIntroStyle(title: 20, sub: 14, label: 15, disc: 30, rowGap: 8, pad: 18, gap: 14, cols: 2, buttonFont: 17, buttonPad: 18, dots: true)
+    /// The intro card held sideways (phone and iPad): a wide, short rectangle, three columns x two rows of care lines.
+    static let wide = CoachIntroStyle(title: 16, sub: 13, label: 13, disc: 22, rowGap: 7, pad: 13, gap: 7, cols: 3, buttonFont: 17, buttonPad: 18, dots: true, btnGap: 3)
+    /// The same card for the shortest screens (the SE held sideways, 375 pt high): a little less air so the card stays above 62 % of the height.
+    static let wideTight = CoachIntroStyle(title: 16, sub: 13, label: 13, disc: 22, rowGap: 4, pad: 10, gap: 4, cols: 3, buttonFont: 17, buttonPad: 18, dots: true)
+    static func wide(height: CGFloat) -> CoachIntroStyle { height < 420 ? .wideTight : .wide }
     static let small = CoachIntroStyle(title: 16, sub: 13, label: 14, disc: 24, rowGap: 8, pad: 11, gap: 10, cols: 2, buttonFont: 17, buttonPad: 18, dots: true, btnGap: 5)
 }
 
@@ -130,8 +135,8 @@ struct CoachCard: View {
         .foregroundStyle(Coach.ink).accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
     }
 
-    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle) -> some View {
-        HStack(spacing: 10) {
+    private func introCell(_ r: CoachRow, _ st: CoachIntroStyle, flex: Bool = true) -> some View {
+        HStack(spacing: flex ? 10 : 8) {
             if r.symbol == "coin" { JellyCoinIcon(size: st.disc).accessibilityHidden(true) }
             else {
                 Image(systemName: r.symbol).font(.system(size: st.disc * 0.5, weight: .bold)).foregroundStyle(.white)
@@ -139,11 +144,32 @@ struct CoachCard: View {
             }
             Text(r.text).font(SK.font(st.label, .bold)).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)          // (never cut: a line that does not fit its half wraps whole)
         }
-        .frame(maxWidth: .infinity, minHeight: st.disc, alignment: .leading)
+        .frame(maxWidth: flex ? .infinity : nil, minHeight: st.disc, alignment: .leading)
     }
 
     /// The care lines: ONE column (the tall form), or two EQUAL columns across the card (the second starts on the card's centre line).
     private func introGrid(_ st: CoachIntroStyle) -> some View {
+        if st.cols == 3 { return AnyView(wideGrid(st)) }
+        return AnyView(columnGrid(st))
+    }
+
+    /// Three columns of two lines: each column as wide as its longest line, the left-over room split evenly between the columns (equal margins, even gaps, rows aligned).
+    private func wideGrid(_ st: CoachIntroStyle) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(0..<3, id: \.self) { c in
+                if c > 0 { Spacer(minLength: 12) }
+                VStack(alignment: .leading, spacing: st.rowGap) {
+                    ForEach(0..<2, id: \.self) { r in
+                        let i = c * 2 + r
+                        if i < rows.count { introCell(rows[i], st, flex: false) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func columnGrid(_ st: CoachIntroStyle) -> some View {
         let per = Int((Double(rows.count) / Double(st.cols)).rounded(.up))
         return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: st.rowGap) {
             ForEach(0..<per, id: \.self) { rIdx in

@@ -53,9 +53,18 @@ enum TourLayout {
     static func baseWidth(step: TutorialStep, size: CGSize, safe: UIEdgeInsets, isPad: Bool, padScale: CGFloat, townTabs: CGRect?) -> CGFloat {
         // ONE card width per device and orientation, for every step (owner: "all textboxes designed similarly, no variations, it has to be exact")
         let landscape = isLandscape(size), phone = !isPad
+        if landscape && step.kind == .intro { return wideIntroWidth(size: size, safe: safe, isPad: isPad) }
         if phone && landscape { return sideWidth(step: step, size: size, safe: safe) }
         if phone { return size.width - safe.left - safe.right - 32 }
         return Coach.introWidth(size, scale: padScale, isPad: true)
+    }
+
+    /// The intro card held sideways (owner: "make it a longer rectangle width wise and center"): about 62 % of the screen on a roomy phone, 60 % on an iPad, and on the smallest phones as wide as fits
+    /// between the left rail and the right edge (centred, so the margins are equal).
+    static func wideIntroWidth(size: CGSize, safe: UIEdgeInsets, isPad: Bool) -> CGFloat {
+        if isPad { return size.width * 0.6 }
+        let fit = size.width - 2 * max(safe.left + Coach.railClear, safe.right + 16)
+        return SidewaysTour.isRoomy(size) ? min(size.width * 0.62, fit) : fit
     }
 
     /// A phone on its side: the card's width (the intro pane is never wider than 40 % of the screen).
@@ -67,7 +76,7 @@ enum TourLayout {
     static func plan(_ i: TourInputs) -> TourPlan {
         let step = i.step, size = i.size, safe = i.safe
         let landscape = isLandscape(size), phone = !i.isPad, intro = step.kind == .intro
-        let mainStyle: CoachIntroStyle? = intro ? (phone && landscape ? .tall : .regular) : nil
+        let mainStyle: CoachIntroStyle? = intro ? (landscape ? .wide(height: size.height) : .regular) : nil
         let fixedSpot: CoachSpot? = step.target == "jelmiko" ? nil : i.spot          // (his circle never places the card)
         let full: CGFloat = i.isPad ? i.padScale : 1
         let home = home(size: size)
@@ -105,6 +114,13 @@ enum TourLayout {
             let b = home.insetBy(dx: -(Coach.ringGap + SidewaysTour.ringReach), dy: 0)
             let pane = min(max(xMax - (b.maxX + SidewaysTour.gap), (b.minX - SidewaysTour.gap) - xMin), size.width * 0.4)
             return min(full, max(1, pane / 380))
+        }
+
+        if landscape && intro {          // the intro held sideways: a wide, short rectangle, centred, at the same top edge as the sideways top-centre cards (phone) / under the top row (iPad)
+            let w = TourLayout.wideIntroWidth(size: size, safe: safe, isPad: i.isPad)
+            let y = i.isPad ? safe.top + padRowClear : safe.top + 64.5
+            let r = TutorialPlacement.Result(frame: CGRect(x: (size.width - w) / 2, y: y, width: w, height: i.natural), maxHeight: size.height, pointer: nil)
+            return result(r, i.isPad ? full : 1, .wide(height: size.height), false)
         }
 
         if phone && landscape {
