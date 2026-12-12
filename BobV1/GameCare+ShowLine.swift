@@ -128,7 +128,7 @@ extension GameCare {
         guard backHere != backThere else { return simd_distance(here, seat) }
         return simd_distance(here, ShowStage.gate) + simd_distance(ShowStage.gate, seat)
     }
-    static let backRowLine: Float = -0.7
+    static let backRowLine: Float = -2.4
     /// Another body stands within a body's width of where the carry is about to be.
     private func glideBlocked(_ a: JellyActor, _ p: SIMD2<Float>, _ bodies: [JellyActor]) -> Bool {
         bodies.contains { $0.id != a.id && simd_distance(lineFloor($0), p) < Self.lineClearOf }

@@ -113,23 +113,36 @@ nonisolated enum ShowStage {
             return SIMD2(playerSpot.x + side * rank * 1.35, playerSpot.y - 0.45)
         }
     }
-    /// Where the four wait during the Trick round (2026-11-21, the owner: "the fourth isn't in the screen and they're walking all on each other"): ALL FOUR seats are inside the picture, whole bodies,
-    /// the performer on the middle and the other three sitting out: two seats beside the middle (rivals 0 and 1) and two back seats (rival 2 and his Jelmiko), each 1.5+ from every other.
-    /// A walk between a back seat and the middle goes through the GATE (a point on the middle line, 1.45+ from every seat), so that no walk ever passes through a body that sits out.
-    /// `sideways` (a phone / tablet on its side): the performer is in the left third, the chrome column is on the right; rival 2 and the player swap back seats so the walk-on from the left never crosses a seat.
-    static func playerAside(sideways: Bool = false) -> SIMD2<Float> { SIMD2(sideways ? 1.15 : -0.9, sideways ? -1.65 : -1.8) }          // (show-zoom-r1 2026-11-25, the owner: "zoom out a little for the show they need more room to walk": the Trick frame is ~19% wider and every seat / wing spreads to use it)
+    /// The Trick round's waiting seats are ONE straight row (`lineSeat`, below); the performer is on the middle. `sideways` (a phone / tablet on its side): the same row, the chrome column is on the right.
+    /// show-line-r2 (2026-12-12, the owner: "Make them line up in straight line for show they keep bumping into each other when it's their turn"): the four who wait (three entrants + his Jelmiko) stand in ONE straight row
+    /// along the back of the stage, evenly `lineStep` apart, all facing the camera, and every walk to the middle goes straight forward out of the row (no back row, no gate, no body between a seat and the middle).
+    /// Left to right: entrant 2, entrant 1, entrant 0, his Jelmiko (the walk-on below is laid out for this order).
+    static func lineSeat(_ i: Int, sideways: Bool) -> SIMD2<Float> {
+        let step: Float = sideways ? 1.45 : 1.7, y: Float = sideways ? -1.65 : -1.8
+        return SIMD2((Float(i) - 1.5) * step - (sideways ? 0.4 : 0), y)          // (on its side the row sits 0.4 left: the chrome column takes the right of the picture)
+    }
+    static func playerAside(sideways: Bool = false) -> SIMD2<Float> { lineSeat(3, sideways: sideways) }
     static let gate = SIMD2<Float>(0, 0.4)
     static func rivalRest(_ k: Int, sideways: Bool = false) -> SIMD2<Float> {
-        let fixed = [sideways ? SIMD2<Float>(-2.0, 0.0) : SIMD2<Float>(-1.6, 0.9), sideways ? SIMD2<Float>(1.8, 0.4) : SIMD2<Float>(1.6, 0.9), SIMD2<Float>(sideways ? -1.15 : 0.9, sideways ? -1.65 : -1.8)]
-        return k < fixed.count ? fixed[k] : SIMD2(1.3 + Float(k - 2) * 1.2, 0.6)
+        switch k {
+        case 0: return lineSeat(2, sideways: sideways)
+        case 1: return lineSeat(1, sideways: sideways)
+        case 2: return lineSeat(0, sideways: sideways)
+        default: return SIMD2(1.3 + Float(k - 2) * 1.2, 0.6)
+        }
     }
-    /// Where entrant k waits in the wing before she walks on to her rest spot (just outside the wide shot: left, left, right; a phone on its side: all from the left).
+    /// Where entrant k waits in the wing before she walks on to her seat: 0 from the right on a diagonal, 1 from the left along the row (to the seat next to the middle), 2 from the front left a moment later (`ShowStage.lateEntrant`)
+    /// to the far end of the row: the three paths never cross a seat or each other (checked at random speeds and set-off times in ShowLineSeatsTests).
     static func wingSpot(_ k: Int, sideways: Bool, wide: Bool = false) -> SIMD2<Float> {
-        if sideways { return [SIMD2<Float>(-6.2, -0.1), SIMD2(6.2, 0.4), SIMD2(-6.0, -1.9)][min(k, 2)] }          // (the far seat's walker comes from the other side, so no walk-on passes a seat; every wing is about 4 u from its seat)
-        var p = [SIMD2<Float>(-5.6, 0.5), SIMD2(5.8, 0.5), SIMD2(5.8, -1.9)][min(k, 2)]
-        if wide { p.x += p.x < 0 ? -0.7 : 0.7 }          // (iPad portrait: the wide shot is wider, 0.80 fill instead of 0.88)
+        let p: SIMD2<Float>
+        if sideways { p = [SIMD2<Float>(6.2, 0.9), SIMD2(-5.0, 0.4), SIMD2(-5.8, 2.0)][min(k, 2)] }
+        else if wide { p = [SIMD2<Float>(6.5, 0.5), SIMD2(-5.7, -1.0), SIMD2(-6.5, 2.5)][min(k, 2)] }          // (iPad portrait: the wide shot is wider, 0.80 fill instead of 0.88)
+        else { p = [SIMD2<Float>(5.8, 0.5), SIMD2(-5.0, -1.8), SIMD2(-5.8, 1.5)][min(k, 2)] }
         return p
     }
+    /// The entrant who sets off from the wing a couple of seconds after the other two (her path goes in front of the row's far end; the others are seated by then).
+    static let lateEntrant = 2
+    static let lateEntrantDelay: Float = 3.0
     /// A parked Jelly (a home Jelmiko the show does not need) waits far off to the LEFT, out of every camera: the borrowed rival bodies wait far to the right
     /// (`GameCare.showFarSpot`, x 40...; the visitor spawn row is x 40..., z 0), so no two bodies ever share a spot (z stays inside the room floor's depth range).
     static func parkSpot(_ id: Int) -> SIMD2<Float> { SIMD2(-40 - Float(id) * 4, 2) }
@@ -163,7 +176,7 @@ nonisolated struct ShowFrame: Equatable, Sendable {
     static func trick(pad: Bool) -> ShowFrame {
         func dev(_ key: String, _ v: Float) -> Float { DevArgs.enabled && UserDefaults.standard.object(forKey: key) != nil ? Float(UserDefaults.standard.double(forKey: key)) : v }
         return ShowFrame(spots: [ShowStage.playerSpot],
-                         screenY: dev("ShowTrickSY", pad ? 0.47 : 0.44), fill: dev("ShowTrickFill", pad ? 0.245 : 0.26),
+                         screenY: dev("ShowTrickSY", pad ? 0.47 : 0.44), fill: dev("ShowTrickFill", pad ? 0.222 : 0.235),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
                          landScreenY: dev("ShowTrickLandSY", 0.50), landFill: dev("ShowTrickLandFill", pad ? 0.42 : 0.52), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
                          elevation: dev("ShowTrickEl", 0.5), landElevation: dev("ShowTrickLandEl", 0.45))
     }

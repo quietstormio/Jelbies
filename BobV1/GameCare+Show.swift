@@ -48,6 +48,8 @@ final class ShowBook {
     var trickSet = false
     /// Seconds until the entrants set off from the wing (they stand a moment after being placed there, so the feet are settled when the walk starts).
     var enterDelay: Float?
+    /// show-line-r2: the late entrant's own set-off (`ShowStage.lateEntrantDelay` after the other two).
+    var enterLate: Float?
     /// The spotlight (Show/ShowSpotlight.swift): which body is lit and how strongly.
     var spot = ShowSpotlightState()
     /// Walks to the middle that wait for the middle to be clear: (actor id, goal, seconds waited). A walker's goal is resolved round the bodies standing near it (the floor rules keep bodies apart),
@@ -260,7 +262,7 @@ extension GameCare {
             book.parked = book.actors.indices.filter { !book.performers.contains($0) }          // every other home Jelmiko stays home: hidden, not stepped, not ticked, never moved (show-stayhome-r1)
             book.roomAway = true
             book.palettes = [:]; book.homes = [:]; book.autonomy = [:]; book.arena = [:]; book.danceRun = nil; book.flopT = nil; book.turned = []
-            book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.winPending = false; book.enterDelay = nil
+            book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.winPending = false; book.enterDelay = nil; book.enterLate = nil
             book.heading = [:]; book.via = [:]; book.pendingWalks = []; book.keep = [:]; book.touchT = [:]; book.retryAt = [:]          // (show-perfect-r1: a forfeited Show's walks never carry into the next one)
             let spots = ShowStage.spots(bodies: book.performers.count)
             for (k, aid) in book.performers.enumerated() where book.actors.indices.contains(aid) {
@@ -311,7 +313,7 @@ extension GameCare {
             }
             book.performers = []; book.parked = []; book.palettes = [:]; book.danceRun = nil
             showRemoveExtras()
-            book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.enterDelay = nil
+            book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.enterDelay = nil; book.enterLate = nil
             book.heading = [:]; book.via = [:]; book.pendingWalks = []; book.keep = [:]; book.touchT = [:]; book.turned = []; book.flopT = nil
         }
     }
@@ -498,7 +500,7 @@ extension GameCare {
     /// The stage's floor rule for a walk (instead of the room's visible floor, which clamped the wing marks onto the edge of the picture): the platform and the wings, nothing else.
     nonisolated static func showStageResolve(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(min(max(p.x, -9), 9), p.y, min(max(p.z, -2.4), 3.5)) }
     /// A walk to the middle starts once nobody else stands within `clearOf` of it (two body widths and a little: their skins never touch), and never before: no early start, no walking into anyone.
-    private static let clearOf: Float = 1.5
+    private static let clearOf: Float = 3.0          // (show-line-r2: was 1.5. The waiting row's legs to the middle are rays out of it: two bodies on neighbouring rays, one leaving and one arriving, are 1.4+ apart only once the leaver is ~3 from the middle; every seat is 3.95+ from it, so a seated body never blocks)
     private func middleClear(for id: Int) -> Bool {
         let book = showBook
         let bodies = book.performers.compactMap { book.actors.indices.contains($0) ? book.actors[$0] : nil } + book.extra
@@ -509,7 +511,7 @@ extension GameCare {
         }
     }
     /// The back row stands behind this line; a body there starts for the middle by walking to the gate, which is free when nobody is within `clearOf` of it.
-    private static let backRow: Float = -0.7
+    private static let backRow: Float = -2.4          // (show-line-r2: the waiting row is ONE row at y -1.8 / -1.65, so no seat is a "back" seat: every walk to the middle is straight, no gate leg)
     private func spotClear(_ spot: SIMD2<Float>, radius: Float, for id: Int) -> Bool {
         let book = showBook
         let bodies = book.performers.compactMap { book.actors.indices.contains($0) ? book.actors[$0] : nil } + book.extra
@@ -574,7 +576,7 @@ extension GameCare {
             else if let j = book.extra.firstIndex(where: { $0.id == a.id }) { showSnap(a, to: Self.showFarSpot(j)) }
         }
         if let p = stageActor(0) { showSnap(p, to: ShowStage.playerSpot) }
-        if !on { book.goals = [:]; book.flops = [:]; book.enterDelay = nil; book.pendingWalks = []; book.heading = [:]; book.via = [:] }
+        if !on { book.goals = [:]; book.flops = [:]; book.enterDelay = nil; book.enterLate = nil; book.pendingWalks = []; book.heading = [:]; book.via = [:] }
     }
     /// The flow asks for the rivals' turn on the bodies.
     private func showRivalCue(_ cue: ShowFlow.RivalCue) {
@@ -608,6 +610,7 @@ extension GameCare {
             let side = GameCamera.aspect > 1          // (a phone on its side: the view is shifted, all three come from the left)
             for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.wingSpot(k, sideways: side, wide: PadLayout.isPad)) } }
             book.enterDelay = 0.25
+            book.enterLate = nil
         case .formLine:          // (show-handover-r1) the backstop: a handover that has run past its ceiling puts every body that is not on its seat for this step ON it (a stall is impossible)
             let bodies = book.performers.compactMap { book.actors.indices.contains($0) ? book.actors[$0] : nil } + book.extra
             for a in bodies {
@@ -620,7 +623,7 @@ extension GameCare {
             book.placements += 1
         case .snap:
             guard let s = show.sim else { return }
-            book.enterDelay = nil
+            book.enterDelay = nil; book.enterLate = nil
             for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.rivalRest(k, sideways: GameCamera.aspect > 1)) } }
             if let p = stageActor(0) { showSnap(p, to: ShowStage.playerSpot) }
             book.goals = [:]; book.flops = [:]; book.pendingWalks = []; book.heading = [:]; book.via = [:]
@@ -830,8 +833,14 @@ extension GameCare {
         if let d = book.enterDelay {          // the walk-on: the entrants set off from the wing a moment after they were placed there
             if d - dt <= 0 {
                 book.enterDelay = nil
-                if let s = show.sim { for k in s.rivals.indices { if let a = rivalActor(k) { showRoute(a, to: ShowStage.rivalRest(k, sideways: GameCamera.aspect > 1)) } } }
+                if let s = show.sim { for k in s.rivals.indices where k != ShowStage.lateEntrant { if let a = rivalActor(k) { showRoute(a, to: ShowStage.rivalRest(k, sideways: GameCamera.aspect > 1)) } }; if s.rivals.indices.contains(ShowStage.lateEntrant) { book.enterLate = ShowStage.lateEntrantDelay } }
             } else { book.enterDelay = d - dt }
+        }
+        if let l = book.enterLate {          // (show-line-r2: the third entrant sets off a moment after the other two, so her path to the far end of the row never meets theirs)
+            if l - dt <= 0 {
+                book.enterLate = nil
+                if let a = rivalActor(ShowStage.lateEntrant) { showRoute(a, to: ShowStage.rivalRest(ShowStage.lateEntrant, sideways: GameCamera.aspect > 1)) }
+            } else { book.enterLate = l - dt }
         }
         for (aid, f0) in book.flops {          // a rival's cute flop: the move is cut short after a beat and she wobbles
             guard let a = showBody(aid), let b = a.brain else { book.flops[aid] = nil; continue }
