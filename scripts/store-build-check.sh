@@ -12,6 +12,13 @@ for sym in "TestAllSpecies" "TestOpenCourse" "Pretend it's paid" 'Pretend it\u{2
     fi
 done
 
+hits=$(grep -rnE '"[^"]*\(test\)[^"]*"' "$ROOT/BobV1/Settings" "$ROOT/BobV1/UI" 2>/dev/null)
+if [ -n "$hits" ]; then
+    echo "FAIL: a string literal containing '(test)' under BobV1/Settings or BobV1/UI:"; echo "$hits" | head -5 | sed 's/^/    /'; fail=1
+else
+    echo "OK:   no '(test)' string literal under BobV1/Settings or BobV1/UI"
+fi
+
 proj="$ROOT/BobV1.xcodeproj/project.pbxproj"
 bad=$(awk '
     /isa = XCBuildConfiguration;/ { cond = ""; seen = 0 }

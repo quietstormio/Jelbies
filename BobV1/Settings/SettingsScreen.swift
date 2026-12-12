@@ -30,10 +30,6 @@ struct SettingsScreen: View {
     @State private var showSupport = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SupportOpen") != 0          // (-SettingsOpen 1 -SupportOpen 1: capture aid, dev-args only)
     @State private var followReal = DayClock.shared.followReal
     @AppStorage(HapticSettings.key) private var hapticsOn = true
-    #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
-    @State private var cuddleLevel = CuddleJiggle.sharedLevel         // TEMPORARY owner A/B switch for the cuddle jiggle (dev builds only)
-    @State private var jiggleLevel = JellyJiggle.sharedLevel          // TEMPORARY owner A/B switch for the walking jiggle (dev builds only)
-    #endif
     @Environment(\.verticalSizeClass) private var vsc
     private var landscape: Bool { vsc == .compact }
     private let ink = CloudTheme.ink
@@ -220,22 +216,6 @@ struct SettingsScreen: View {
             }
             #if DEBUG
             if let openStudio { actionRow("Studio", "slider.horizontal.3", id: "settings-studio", action: openStudio) }
-            #endif
-            #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Jiggle (test)").font(CloudTheme.font(16, .semibold)).foregroundStyle(ink)
-                Picker("Jiggle (test)", selection: Binding(get: { jiggleLevel }, set: { jiggleLevel = $0; JellyJiggle.choose($0) })) {
-                    Text("Today").tag(0); Text("A little more").tag(1); Text("More").tag(2)
-                }
-                .pickerStyle(.segmented).accessibilityIdentifier("settings-jiggle-level")
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Cuddle jiggle (test)").font(CloudTheme.font(16, .semibold)).foregroundStyle(ink)
-                Picker("Cuddle jiggle (test)", selection: Binding(get: { cuddleLevel }, set: { cuddleLevel = $0; CuddleJiggle.choose($0) })) {
-                    Text("Today").tag(0); Text("A little more").tag(1); Text("More").tag(2)
-                }
-                .pickerStyle(.segmented).accessibilityIdentifier("settings-cuddle-jiggle-level")
-            }
             #endif
             if let care {
                 Toggle("Show trophy shelf in the room", isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) }))

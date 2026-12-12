@@ -53,7 +53,7 @@ nonisolated final class JellyJiggle {
         if DevArgs.enabled, UserDefaults.standard.object(forKey: "JiggleLevel") != nil { return min(2, max(0, UserDefaults.standard.integer(forKey: "JiggleLevel"))) }
         return 1
     }()
-    /// The Settings switch: sets the shared level (live, every Jelbie) and saves it.
+    /// Sets the shared level (live, every Jelbie) and saves it (tests and launch arguments; there is no Settings switch).
     static func choose(_ l: Int) { sharedLevel = min(2, max(0, l)); UserDefaults.standard.set(sharedLevel, forKey: "JiggleLevel") }
     /// Tests: force one instance to a level without touching the shared one.
     var levelOverride: Int? = nil
