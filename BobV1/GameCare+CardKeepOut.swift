@@ -294,7 +294,7 @@ extension GameCare {
             }
         }
         st.ringMargin = margin
-        st.field = f; st.key = (vp, size, card, rr)          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera); st.builtAt = now
+        st.field = f; st.key = (vp, size, card, rr); st.builtAt = now          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera)
         let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
         if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
