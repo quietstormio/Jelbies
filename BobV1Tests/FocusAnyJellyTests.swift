@@ -345,6 +345,40 @@ final class FocusAnyJellyTests: XCTestCase {
         }
     }
 
+    /// group-cuddle-r2 (idle life): 30 s held without a touch, each Jelmiko (single and group) blinks at least twice and makes at least one small move, stays within 0.05 of where he stood,
+    /// keeps both feet planted, and a finger on one stops his idle at once.
+    func testHeldJelmikoShowsLifeAndATouchStopsIt() {
+        for count in [1, 3] {
+            let r = FocusAnyRun(count: count, peers: true); Self.keep.append(r); r.run(1)
+            if count == 1 { r.care.comeHere() } else { r.care.comeHereEveryone() }
+            XCTAssertTrue(r.run(40) { r.care.focus.isFocused }, "focused (\(count))")
+            r.run(4)
+            let g = r.care.focusGroup
+            let start = (0..<count).map { r.centroid($0) }
+            g.lifeBlinks = [:]; g.lifeMoves = [:]
+            var lifted: Float = 0, drift: Float = 0
+            for _ in 0..<(30 * 60) {
+                r.tick()
+                for a in r.actors { lifted = max(lifted, abs(a.brain!.waveLiftApplied)) }
+                for i in 0..<count { let c = r.centroid(i); drift = max(drift, simd_distance(SIMD2(c.x, c.z), SIMD2(start[i].x, start[i].z))) }
+            }
+            for id in 0..<count {
+                XCTAssertGreaterThanOrEqual(g.lifeBlinks[id] ?? 0, 2, "Jelmiko \(id) blinks at least twice in 30 s (\(count))")
+                XCTAssertGreaterThanOrEqual(g.lifeMoves[id] ?? 0, 1, "Jelmiko \(id) makes a small move (\(count))")
+            }
+            XCTAssertLessThanOrEqual(drift, 0.05, "nobody leaves his spot (\(count))")
+            XCTAssertEqual(lifted, 0, accuracy: 1e-6, "feet stay planted (\(count))")
+            // a finger on Jelmiko 0: his timers stop within one tick
+            g.fingerOn = [0]
+            let b0 = g.lifeBlinks[0] ?? 0, m0 = g.lifeMoves[0] ?? 0
+            r.run(20)
+            XCTAssertEqual(g.lifeBlinks[0] ?? 0, b0, "no idle blink while touched (\(count))")
+            XCTAssertEqual(g.lifeMoves[0] ?? 0, m0, "no idle move while touched (\(count))")
+            g.fingerOn = []
+            r.care.release(); r.run(3)
+        }
+    }
+
     func testEveryoneRowIsWiderThanOneJelly() {
         let aspect: Float = 440.0 / 956.0
         let one = GameCamera.focusPose(aspect: aspect)

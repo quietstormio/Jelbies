@@ -756,6 +756,7 @@ final class GameCare {
     private func tickFocus(brain: BlobBrain, sim: SoftBody?, dt: Float) {
         focusFrame(dt: dt)
         if focus.phase == .focused, focusGroup.includes(0) { settleFocus(id: 0, brain: brain, sim: sim, dt: dt) }
+        if focus.phase == .focused, focusGroup.ids.contains(0) { focusLife(id: 0, brain: brain, sim: sim, dt: dt) }
         if focus.phase == .approaching {
             if focusGroup.zeroPending, focusGroup.mayGo(0, frontDistance: frontDistance(except: 0)), !(FocusGroup.sleeperFix && brain.isSleeping) {
                 focusGroup.zeroPending = false; queued = [.come(to: focusGroup.spot(of: 0))]
