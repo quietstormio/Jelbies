@@ -50,6 +50,7 @@ struct CardKeepOutField {
     let ring: (radius: CGFloat, diameter: CGFloat)?
     private(set) var ringOK = false, bodyOK = true
     private(set) var freeBody = 0, freeRing = 0          // free cells (x 0.01 = m2)
+    private(set) var visFloor = 0, visBody8 = 0, visBody12 = 0, visRing = 0          // cells (x 0.01 m2) of the floor that is on screen: all, outside the card + body + 8, outside the card + body + 12, outside the card + ring + 12
     let viewProj: simd_float4x4
     let size: CGSize
     let card: CGRect             // already grown
@@ -68,6 +69,12 @@ struct CardKeepOutField {
             floor[j * nx + i] = onFloor(p)
             if floor[j * nx + i], let r = bodyRect(at: p), r.intersects(self.card) { blocked[j * nx + i] = true }
             if floor[j * nx + i], let g = ringGap(at: p), g < 0 { ringBlocked[j * nx + i] = true }
+            if floor[j * nx + i], let r = bodyRect(at: p), let c = Self.project(viewProj, size, SIMD3(p.x, 0, p.y)), c.x >= 0, c.x <= size.width, c.y >= 0, c.y <= size.height {          // (the share of the floor you can SEE that stays free)
+                visFloor += 1
+                if !r.intersects(self.card) { visBody8 += 1 }
+                if !r.intersects(card.insetBy(dx: -12, dy: -12)) { visBody12 += 1 }
+                if ring != nil, !ringBlocked[j * nx + i] { visRing += 1 }
+            }
         } }
         let fb = (0..<(nx * nz)).map { floor[$0] && !blocked[$0] }
         freeBody = fb.filter { $0 }.count
@@ -79,6 +86,11 @@ struct CardKeepOutField {
         }
     }
 
+    static func project(_ vp: simd_float4x4, _ size: CGSize, _ w: SIMD3<Float>) -> CGPoint? {
+        let c = vp * SIMD4<Float>(w.x, w.y, w.z, 1)
+        guard c.w > 1e-4 else { return nil }
+        return CGPoint(x: CGFloat(c.x / c.w * 0.5 + 0.5) * size.width, y: CGFloat(0.5 - c.y / c.w * 0.5) * size.height)
+    }
     /// The screen box (points) of a body standing at floor point `p`: the 8 corners of its box, projected. nil when any corner is behind the camera.
     func bodyRect(at p: SIMD2<Float>) -> CGRect? {
         var lo = CGPoint(x: CGFloat.infinity, y: CGFloat.infinity), hi = CGPoint(x: -CGFloat.infinity, y: -CGFloat.infinity)
@@ -267,7 +279,7 @@ extension GameCare {
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now
         let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
-        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs) }
+        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring12 %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1))) }
         st.valveOff = off
         return off ? nil : f
     }
