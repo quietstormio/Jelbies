@@ -214,7 +214,7 @@ final class CardKeepOutState {
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
     var ringMargin: CGFloat = 12
-    var frameHeadFree = false
+    var frameHeadFree = false, rughAt: Double = 0
     var frameLatched = false, frameCard: CGRect = .zero, frameW: Float = 0
     var focusLogAt: Double = 0
     var gateT: Float = 0, gateNext: Float = 0
@@ -302,7 +302,8 @@ extension GameCare {
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera)
         let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
-        if off, !st.frameLatched, st.frameW < 0.02, focus.blend == 0, CardKeepOutState.enabledArg { st.frameLatched = true; st.frameCard = card }          // (no standing Jelmiko clears this card: the room is framed in the free part of the screen, then the rule runs in that framing)
+        if off, !st.frameLatched, st.frameW < 0.02, focus.blend == 0, CardKeepOutState.enabledArg, size.height - 4 - (card.maxY + SidewaysTour.gap) >= 120 {          // (a band under 120 pt cannot show a Jelmiko at all: that step is left alone)
+            st.frameLatched = true; st.frameCard = card }          // (no standing Jelmiko clears this card: the room is framed in the free part of the screen, then the rule runs in that framing)
         if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
         st.valveOff = off
         return off ? nil : f
@@ -441,9 +442,14 @@ extension GameCare {
             GameCamera.roomFrameHeadFree = headFree; st.frameHeadFree = headFree
             target = 1
         }
+        if DevArgs.enabled, cardFrameNow() != nil, CardKeepOutFeed.valid, CACurrentMediaTime() - st.rughAt >= 1 {
+            st.rughAt = CACurrentMediaTime()
+            let b = GameCamera.roamRectWide, cx = (b.min.x + b.max.x) / 2, cz = b.min.y + (b.max.y - b.min.y) * 0.45
+            if let a = CardKeepOutField.project(CardKeepOutFeed.viewProj, CardKeepOutFeed.size, SIMD3(cx, 0, cz)), let h = CardKeepOutField.project(CardKeepOutFeed.viewProj, CardKeepOutFeed.size, SIMD3(cx, BobShape.H, cz)) { NSLog("[cardko] RUGH h=%.0f w=%.2f latched=%d", abs(a.y - h.y), st.frameW, st.frameLatched ? 1 : 0) }
+        }
         let v = st.frameW
         if target == 0 && v == 0 { GameCamera.roomFrameW = 0; return }
-        let k = 1 - expf(-dt / 0.13)
+        let k = 1 - expf(-dt / 0.1)
         let n = v + (target - v) * k
         st.frameW = (target == 0 && n < 0.002) ? 0 : n
         GameCamera.roomFrameW = st.frameW

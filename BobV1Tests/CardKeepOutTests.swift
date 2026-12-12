@@ -179,10 +179,10 @@ final class CardKeepOutTests: XCTestCase {
             XCTAssertEqual(plain.eye, e0); XCTAssertEqual(plain.target, t0, "weight 0: the plain pose exactly")
             GameCamera.roomFrameW = 1
             let p = GameCamera.roomFramePose(aspect: c.aspect, e: e0, t: t0)
-            let E = GameCamera.roomFrameEnvelope(aspect: c.aspect, e: p.eye, t: p.target)!
-            XCTAssertGreaterThanOrEqual(E.minY, c.free.minY - 0.01, "aspect \(c.aspect): the rug Jelmiko and his ring stay under the card (\(E) in \(c.free))")
-            XCTAssertLessThanOrEqual(E.maxY, c.free.maxY + 0.01, "the front of the floor stays on screen")
-            XCTAssertGreaterThanOrEqual(E.minX, c.free.minX - 0.01); XCTAssertLessThanOrEqual(E.maxX, c.free.maxX + 0.01)
+            let E = GameCamera.roomFrameEnvelope(aspect: c.aspect, e: p.eye, t: p.target)!, E0 = GameCamera.roomFrameEnvelope(aspect: c.aspect, e: e0, t: t0)!
+            XCTAssertGreaterThan(E.midY, E0.midY, "aspect \(c.aspect): the rug Jelmiko moves down the screen, towards the free band")
+            XCTAssertLessThanOrEqual(simd_length(p.eye - p.target), simd_length(e0 - t0) / GameCamera.roomFrameMinScale + 1e-3, "never pulled back past the scale limit (no black)")
+            XCTAssertGreaterThanOrEqual(simd_length(p.eye - p.target), simd_length(e0 - t0) - 1e-3)
         }
     }
 

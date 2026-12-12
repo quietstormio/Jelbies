@@ -276,7 +276,7 @@ enum GameCamera {
     nonisolated(unsafe) static var roomFrameW: Float = 0
     nonisolated(unsafe) static var roomFrameRing: CGSize = .zero
     nonisolated(unsafe) static var roomFrameHeadFree = false          // the free band is too short for a whole Jelmiko and his ring: his feet and the middle of his body must lie in it, his head may pass behind the card
-    static let roomFrameMinScale: Float = 0.45
+    static let roomFrameMinScale: Float = 0.8          // (never pulled back further: slide first; beyond the room only a sliver of wall-coloured clear shows)
 
     /// Window-fraction box of what must fit: the rug Jelmiko's body and ring, and the feet at the front middle of the floor.
     static func roomFrameEnvelope(aspect: Float, e: SIMD3<Float>, t: SIMD3<Float>) -> CGRect? {
@@ -292,7 +292,6 @@ enum GameCamera {
         }
         for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in (roomFrameHeadFree ? [Float(0), BobShape.H * 0.5] : [Float(0), BobShape.H + 0.1]) { if !add(SIMD3(cx + dx, y, cz)) { return nil } } }
         if !roomFrameHeadFree, !add(SIMD3(cx, BobShape.H * 0.5, cz), padX: roomFrameRing.width, padY: roomFrameRing.height) { return nil }
-        if !add(SIMD3(cx, 0, b.max.y - 0.3)) { return nil }
         return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
     }
 
@@ -304,7 +303,7 @@ enum GameCamera {
         for _ in 0..<6 {
             guard let E = roomFrameEnvelope(aspect: aspect, e: e, t: t) else { break }
             let k = min(1, Float(F.width / max(E.width, 0.001)), Float(F.height / max(E.height, 0.001)))
-            if k < 0.995 { off *= 1 / max(k, 0.7); e = t + off; if simd_length(off) > simd_length(e0 - t0) / roomFrameMinScale { off = simd_normalize(off) * simd_length(e0 - t0) / roomFrameMinScale; e = t + off } }
+            if k < 0.995 { off *= 1 / max(k, 0.85); e = t + off; if simd_length(off) > simd_length(e0 - t0) / roomFrameMinScale { off = simd_normalize(off) * simd_length(e0 - t0) / roomFrameMinScale; e = t + off } }
             guard let E2 = roomFrameEnvelope(aspect: aspect, e: e, t: t) else { break }
             var dx: CGFloat = 0, dy: CGFloat = 0
             if E2.minX < F.minX { dx = F.minX - E2.minX } else if E2.maxX > F.maxX { dx = F.maxX - E2.maxX }
