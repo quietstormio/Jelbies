@@ -135,6 +135,38 @@ final class CardKeepOutTests: XCTestCase {
         XCTAssertNil(c.cardKeepOutField(), "a tip card: off")
     }
 
+    // MARK: the cuddle close-up keeps clear of the card
+
+    private func envelope(_ pose: (eye: SIMD3<Float>, target: SIMD3<Float>), aspect: Float) -> CGRect {
+        let vp = M4.mul(M4.perspective(fovy: GameCamera.fovY, aspect: aspect, near: 0.3, far: 60), M4.lookAt(eye: pose.eye, at: pose.target, up: SIMD3(0, 1, 0)))
+        var lo = CGPoint(x: 9, y: 9), hi = CGPoint(x: -9, y: -9)
+        let spot = GameCamera.callSpot
+        for dx in [-(BobShape.R + GameCamera.focusArmReach), BobShape.R + GameCamera.focusArmReach] { for y in [Float(0), BobShape.H + GameCamera.focusHeadAllowance] {
+            let c = vp * SIMD4<Float>(spot.x + dx, y, spot.y, 1)
+            let fx = CGFloat(c.x / c.w * 0.5 + 0.5), fy = CGFloat(0.5 - c.y / c.w * 0.5)
+            lo.x = min(lo.x, fx); lo.y = min(lo.y, fy); hi.x = max(hi.x, fx); hi.y = max(hi.y, fy)
+        } }
+        return CGRect(x: lo.x, y: lo.y, width: hi.x - lo.x, height: hi.y - lo.y)
+    }
+    func testTheCloseUpBodyStaysOutOfTheCardAndIsThePlainPoseWithoutOne() {
+        defer { GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0 }
+        let cases: [(aspect: Float, card: CGRect)] = [(0.46, CGRect(x: 0.04, y: 0.13, width: 0.92, height: 0.28)),          // a phone upright: the card across the top
+                                                     (2.17, CGRect(x: 0.60, y: 0.15, width: 0.32, height: 0.75))]          // a phone on its side: the card on the right
+        for c in cases {
+            GameCamera.focusAvoid = .zero; GameCamera.focusAvoidW = 0
+            let plain = GameCamera.focusPose(aspect: c.aspect)
+            GameCamera.focusAvoid = c.card; GameCamera.focusAvoidW = 0
+            let off = GameCamera.focusPose(aspect: c.aspect)
+            XCTAssertEqual(off.eye, plain.eye); XCTAssertEqual(off.target, plain.target, "weight 0: exactly the plain close-up (aspect \(c.aspect))")
+            GameCamera.focusAvoidW = 1
+            let on = GameCamera.focusPose(aspect: c.aspect)
+            let E = envelope(on, aspect: c.aspect)
+            XCTAssertFalse(E.intersects(c.card), "aspect \(c.aspect): body \(E) clear of card \(c.card)")
+            XCTAssertGreaterThan(E.height, envelope(plain, aspect: c.aspect).height * 0.55, "not smaller than the floor of the scale")
+            XCTAssertLessThanOrEqual(E.maxY, CGFloat(GameCamera.focusFeetLimit) + 0.01, "feet above the dock")
+        }
+    }
+
     func testOffWithoutACard() {
         let c = care()
         XCTAssertNil(c.cardKeepOutField())

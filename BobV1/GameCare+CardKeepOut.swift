@@ -208,6 +208,7 @@ final class CardKeepOutState {
     var minGap: [Int: CGFloat] = [:]
     var wasOn = false
     var ringUnder12 = 0
+    var avoidRect: CGRect = .zero
     var gateT: Float = 0, gateNext: Float = 0
     var minRing: CGFloat = .infinity
     var insetNow: Float = 0
@@ -381,15 +382,20 @@ extension GameCare {
         NSLog("[cardko] t=%.0f on=%d valveOff=%d card=%@ window=%@ %@", st.simT, f != nil ? 1 : 0, st.valveOff ? 1 : 0, NSCoder.string(for: card), NSCoder.string(for: size), parts.joined(separator: " | "))
     }
 
-    /// The close-up's room for a card: the screen fraction (from the top) that must stay clear above his head, eased in / out over ~0.3 s. 0 with no card or no close-up (nothing changes).
-    func focusCardInsetEased(height: CGFloat, dt: Float) -> Float {
+    /// The close-up's room for a card: the card (settled frame) grown by 12 pt as fractions of the window, and a weight 0...1 eased in / out over ~0.3 s. Weight 0 = no card or no close-up: the pose is the plain close-up.
+    func focusCardAvoidEased(size: CGSize, dt: Float) -> (rect: CGRect, weight: Float) {
         var target: Float = 0
-        if focus.blend > 0, height > 1, let raw = cardFrameNow(), CardKeepOutState.enabledArg { target = Float((settledCard(raw).maxY + 12) / height) }
-        let v = cardKO.insetNow
-        if target == 0 && v == 0 { return 0 }
+        let st = cardKO
+        if focus.blend > 0, size.width > 1, size.height > 1, let raw = cardFrameNow(), CardKeepOutState.enabledArg {
+            let c = settledCard(raw).insetBy(dx: -SidewaysTour.gap, dy: -SidewaysTour.gap)          // (the tour's own 12 pt)
+            st.avoidRect = CGRect(x: c.minX / size.width, y: c.minY / size.height, width: c.width / size.width, height: c.height / size.height)
+            target = 1
+        }
+        let v = st.insetNow
+        if target == 0 && v == 0 { return (.zero, 0) }
         let k = 1 - expf(-dt / 0.1)
         let n = v + (target - v) * k
-        cardKO.insetNow = (target == 0 && n < 0.002) ? 0 : n
-        return cardKO.insetNow
+        st.insetNow = (target == 0 && n < 0.002) ? 0 : n
+        return (st.avoidRect, st.insetNow)
     }
 }
