@@ -13,7 +13,7 @@ final class A11yUITests: XCTestCase {
 
     private func launch(_ extra: [String] = [], size: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-BlobCount", "3", "-BlobNoWander", "1"] + extra
+        app.launchArguments += ["-BlobCount", "3", "-BlobNoWander", "1", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES"] + extra
         if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         app.launch()
         return app
