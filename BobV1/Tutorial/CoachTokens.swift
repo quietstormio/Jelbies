@@ -202,3 +202,52 @@ struct CoachSpotlight: View {
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
+
+
+/// THE pop-up look, one place for every card in the game (owner 12-12: "make them glow so it stands out", "across the board").
+/// Glow = a soft honey halo OUTSIDE the card (no layout size, static; one gentle swell when the card appears, none with Reduce Motion) + a thin honey edge inside its bounds.
+/// Scrim = the dim behind an ordinary pop-up. The tour keeps its own `Coach.dim` (it has the spotlight hole). Set `scrimOpacity` to 0 for glow only.
+enum Popup {
+    static let glow = SK.honey
+    static let glowRadius: CGFloat = 12
+    static let glowOpacity: Double = 0.85
+    static let glowEdge: CGFloat = 1.5
+    static let glowSwell: Double = 1.35          // (the halo starts this much stronger and settles in 1 s)
+    static let scrimColor = Color(red: 0.16, green: 0.10, blue: 0.08)          // (the tour's dim colour family)
+    static let scrimOpacity: Double = 0.32
+}
+
+private struct PopupGlowModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let enabled: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var boost: Double = 1
+    func body(content: Content) -> some View {
+        if !enabled { content } else {
+            content
+                .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Popup.glow).opacity(Popup.glowOpacity * boost).blur(radius: Popup.glowRadius).allowsHitTesting(false))
+                .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(Popup.glow.opacity(0.9), lineWidth: Popup.glowEdge).allowsHitTesting(false))
+                .onAppear {
+                    guard !reduceMotion else { return }
+                    boost = Popup.glowSwell
+                    withAnimation(.easeOut(duration: 1.0)) { boost = 1 }
+                }
+        }
+    }
+}
+
+extension View {
+    /// The shared pop-up glow. Apply AFTER the card's own background / clip shape, with the card's corner radius (continuous). Adds no layout size. `enabled: false` = nothing.
+    func popupGlow(cornerRadius: CGFloat, enabled: Bool = true) -> some View { modifier(PopupGlowModifier(cornerRadius: cornerRadius, enabled: enabled)) }
+}
+
+/// The shared dim behind a pop-up. `catchesTouches: false` = never takes a touch (the tip window passes taps through on purpose); `true` = it also eats taps outside the card (custom cards that have no tap-outside of their own;
+/// attach `.onTapGesture` to it yourself to keep their dismissal). Covers the whole screen incl. safe areas; fades with the card (no fade with Reduce Motion): use `.transition(PopupScrim.transition(motion:))`.
+struct PopupScrim: View {
+    var catchesTouches = false
+    var opacity: Double = Popup.scrimOpacity
+    var body: some View {
+        Popup.scrimColor.opacity(opacity).ignoresSafeArea().allowsHitTesting(catchesTouches).accessibilityHidden(true)
+    }
+    static func transition(motion: Bool) -> AnyTransition { motion ? .opacity : .identity }
+}
