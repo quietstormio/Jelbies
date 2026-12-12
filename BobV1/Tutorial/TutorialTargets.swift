@@ -12,6 +12,8 @@ final class TutorialTargets {
     nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let shared = TutorialTargets()
     private(set) var spots: [String: CoachSpot] = [:]
+    /// Fixed controls that are never a step's target but must stay dimmed inside a spotlight hole (the rail, the top pills): their outline only.
+    private(set) var dims: [String: CoachSpot] = [:]
     /// The Jelmiko himself (he is a 3D body, not a view): the overlay asks for his circle in its own size.
     @ObservationIgnored var jelmiko: ((CGSize) -> CGRect?)?
 
@@ -21,6 +23,19 @@ final class TutorialTargets {
         if spots[id] != s { spots[id] = s }
     }
     func clear(_ id: String) { if spots[id] != nil { spots[id] = nil } }
+    func setDim(_ id: String, rect: CGRect, shape: CoachShape) {
+        guard rect.width > 1, rect.height > 1 else { return }
+        let s = CoachSpot(rect: rect, shape: shape)
+        if dims[id] != s { dims[id] = s }
+    }
+    func clearDim(_ id: String) { if dims[id] != nil { dims[id] = nil } }
+    /// The outlines to tint again inside the hole: every fixed control that touches the hole, except the one the step points at (or the one that holds it).
+    func dimmed(in hole: CoachSpot?, target: CoachSpot?) -> [CoachSpot] {
+        guard let hole else { return [] }
+        var all = Array(dims.values)
+        if let care = spots["care"] { all.append(care) }
+        return CoachSpot.dimmedControls(all, hole: hole, target: target)
+    }
     var ids: Set<String> { Set(spots.keys) }
 
     /// The circle the ring draws round the Jelmiko: about 42% of the short side, kept on screen (he wanders).
@@ -43,6 +58,14 @@ extension View {
     func tutorialTarget(_ id: String, shape: CoachShape = .capsule) -> some View {
         onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { r in TutorialTargets.shared.set(id, rect: r, shape: shape) })
             .onDisappear { TutorialTargets.shared.clear(id) }
+    }
+}
+
+extension View {
+    /// This control stays dimmed even where a spotlight hole overlaps it (the tour lights the room and the Jelmiko only).
+    func tutorialDim(_ id: String, shape: CoachShape = .capsule) -> some View {
+        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { r in TutorialTargets.shared.setDim(id, rect: r, shape: shape) })
+            .onDisappear { TutorialTargets.shared.clearDim(id) }
     }
 }
 

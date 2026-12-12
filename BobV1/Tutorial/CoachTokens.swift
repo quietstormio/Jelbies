@@ -18,6 +18,11 @@ enum Coach {
     static let spacing: CGFloat = 12
     static let minTap: CGFloat = 44
     /// Where a low card starts on a portrait phone: right of the left rail (16 margin + 62 rail + 14).
+    /// A title or line never ends on a single word alone: the last space is a no-break space (the spoken / test label stays the plain text).
+    static func noOrphan(_ s: String) -> String {
+        guard let i = s.lastIndex(of: " ") else { return s }
+        var t = s; t.replaceSubrange(i...i, with: "\u{00A0}"); return t
+    }
     static let railClear: CGFloat = 92
     /// The icon disc in a header and in a row.
     static let disc: CGFloat = 40
@@ -31,7 +36,7 @@ enum Coach {
     static let dim = Color(red: 0.16, green: 0.10, blue: 0.08).opacity(0.58)
 
     // MARK: type (all follow Dynamic Type through SK.font)
-    static func title() -> Font { SK.font(22, .black) }
+    static func title() -> Font { SK.font(21, .black) }          // (21: "Care, dress-up and / more are in here." takes two lines in the 240 pt sideways card of the smallest phone)
     static func body() -> Font { SK.font(15, .bold) }
     static func caption() -> Font { SK.font(14, .bold) }
     static func button() -> Font { SK.font(17, .heavy) }
@@ -51,9 +56,11 @@ enum Coach {
     }
     static let wideWidth: CGFloat = 640
     /// The tip / tutorial card's width in WINDOW points: `width` on iPhone; on iPad the same design width times `padScale` (the card is laid out at the phone width and drawn bigger, see CoachCard).
-    static func cardWidth(_ size: CGSize, scale: CGFloat? = nil) -> CGFloat { HUDLayout.isPad ? min(width(size) * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
+    static func cardWidth(_ size: CGSize, scale: CGFloat? = nil, isPad: Bool = HUDLayout.isPad) -> CGFloat { isPad ? min(width(size) * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
+    /// The intro card on an iPad: 380 pt of design width (the care lines sit in two columns on one line each), drawn `padScale` times bigger (570 pt on the 13-inch, 475 on the mini).
+    static func introWidth(_ size: CGSize, scale: CGFloat? = nil, isPad: Bool = HUDLayout.isPad) -> CGFloat { isPad ? min(380 * (scale ?? padScale), size.width - 2 * inset) : width(size) * (scale ?? 1) }
     static let compactWideWidth: CGFloat = 560          // (the iPhone-sideways intro card's design width: narrow enough to stand between the top pills at its smallest scale)
-    static func cardWideWidth(_ size: CGSize, scale: CGFloat? = nil, compact: Bool = false) -> CGFloat { HUDLayout.isPad ? min(wideWidth * (scale ?? padScale), size.width - 2 * inset) : (compact ? compactWideWidth : wideWidth) * (scale ?? 1) }
+    static func cardWideWidth(_ size: CGSize, scale: CGFloat? = nil, compact: Bool = false, isPad: Bool = HUDLayout.isPad) -> CGFloat { isPad ? min(wideWidth * (scale ?? padScale), size.width - 2 * inset) : (compact ? compactWideWidth : wideWidth) * (scale ?? 1) }
     /// The iPad scale of a floating card (1 on iPhone): HUDLayout.padCardScale of the measured window (UI/PadFit.swift).
     static var padScale: CGFloat { HUDLayout.padCardScale(size: HUDLayout.padWindowSize) }
 }
@@ -79,6 +86,15 @@ struct CoachSpot: Equatable {
     var holeRadius: CGFloat { controlRadius + Coach.ringGap }
     var holePath: Path { Path(roundedRect: hole, cornerRadius: holeRadius, style: .continuous) }
     func contains(_ p: CGPoint) -> Bool { holePath.contains(p) }
+    var controlPath: Path { Path(roundedRect: rect, cornerRadius: controlRadius, style: .continuous) }
+    /// Pure geometry: which fixed controls are drawn dimmed again inside `hole` (those that touch it, but never the step's own target or a control that holds the target).
+    static func dimmedControls(_ controls: [CoachSpot], hole: CoachSpot, target: CoachSpot?) -> [CoachSpot] {
+        controls.filter { c in
+            guard c.rect.intersects(hole.hole) else { return false }
+            if let t = target, c.rect.insetBy(dx: -1, dy: -1).contains(t.rect) { return false }
+            return true
+        }
+    }
 }
 
 /// The pointer: tip up or down.
@@ -99,11 +115,15 @@ struct CoachButton: View {
     var label: String? = nil
     var hint: String? = nil
     let id: String
+    var fill = false          // the full width of its container (the intro card's button row)
+    var fontSize: CGFloat? = nil
+    var hPad: CGFloat = 18
+    var minHeight: CGFloat = Coach.minTap
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 18).frame(minHeight: Coach.minTap)
+            Text(title).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, hPad).frame(maxWidth: fill ? .infinity : nil, minHeight: minHeight)
                 .background(Capsule().fill(Coach.accent))
                 .contentShape(Capsule())
         }
@@ -118,14 +138,17 @@ typealias TourCapsuleButton = CoachButton
 /// Skip: a small capsule on every tutorial card. Visible height 32, hit area 44 x 44.
 struct CoachSkipChip: View {
     var id = "tutorial-skip"
+    var minWidth: CGFloat = 0
+    var fontSize: CGFloat? = nil          // (the intro card and a narrow card's button row: the same label size as the primary button)
+    var height: CGFloat = 32          // the intro card's row draws it as tall as the primary button (44)
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text("Skip").font(Coach.chip())
+                Text("Skip").font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip())
                 Image(systemName: "forward.fill").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
             }
-            .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minHeight: 32)
+            .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minWidth: minWidth, minHeight: height)
             .background(Capsule().fill(Color.white.opacity(0.95)))
             .overlay(Capsule().strokeBorder(Coach.muted.opacity(0.45), lineWidth: 1.2))
             .frame(minWidth: Coach.minTap, minHeight: Coach.minTap)
@@ -156,6 +179,7 @@ struct CoachDots: View {
 struct CoachSpotlight: View {
     let spot: CoachSpot?
     var pulse = true
+    var dimmed: [CoachSpot] = []          // (fixed controls the hole overlaps: tinted again so only the room and the Jelmiko are lit)
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !pulse)) { tl in
             let k = pulse ? 0.5 + 0.5 * sin(tl.date.timeIntervalSinceReferenceDate * 3.2) : 0.5
@@ -164,6 +188,12 @@ struct CoachSpotlight: View {
                 var p = Path(CGRect(origin: .zero, size: sz))
                 p.addPath(spot.holePath)
                 ctx.fill(p, with: .color(Coach.dim), style: FillStyle(eoFill: true))
+                if !dimmed.isEmpty {
+                    ctx.drawLayer { l in
+                        l.clip(to: spot.holePath)
+                        for d in dimmed { l.fill(d.controlPath, with: .color(Coach.dim)) }
+                    }
+                }
                 let grow = 3 * k
                 let ring = spot.hole.insetBy(dx: -grow, dy: -grow)
                 ctx.stroke(Path(roundedRect: ring, cornerRadius: spot.holeRadius + grow, style: .continuous), with: .color(.white.opacity(0.55 + 0.4 * k)), lineWidth: Coach.ringWidth)

@@ -344,6 +344,7 @@ struct TownView: View {
             }
         }
         .padding(3).background(Capsule().fill(Color.white.opacity(0.8)))
+        .tutorialTarget("town-tabs", shape: .capsule)
     }
 
     private func tile(_ p: Place, compact: Bool, metrics m: TownTileMetrics? = nil) -> some View {

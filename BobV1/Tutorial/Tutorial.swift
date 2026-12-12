@@ -124,6 +124,10 @@ final class Tutorial {
     private(set) var isHint = false
     var name = ""
     private(set) var replay = false
+    /// An iPhone held sideways, the intro card is up: the top HUD row / the heart are not drawn (the card takes the row's place / reaches the heart). Set by the overlay.
+    private(set) var introHidesTopRow = false
+    private(set) var introCoversHeart = false
+    func setIntroHides(row: Bool, heart: Bool) { if introHidesTopRow != row { introHidesTopRow = row }; if introCoversHeart != heart { introCoversHeart = heart } }
     /// Bumped on every step (the overlay refocuses VoiceOver on it).
     private(set) var serial = 0
     private(set) var world = TutorialWorld()

@@ -89,6 +89,14 @@ struct GameScreen: View {
     private var a11yMotionReduced: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     private var cleaning: Bool { model.care.bath.active }
     private var racing: Bool { model.care.tripActive || model.care.play.active }          // (Play mode hides the HUD like a trip: Done is its way out)
+    /// iPhone on its side, the first-day tour's intro card is up: the top HUD row (settings / sound, coins, profile) is not drawn.
+    private func hidesTopRowForTourIntro(landscape: Bool) -> Bool {
+        !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro && Tutorial.shared.introHidesTopRow
+    }
+    private func hidesHeartForTourIntro(landscape: Bool) -> Bool {
+        landscape && !HUDLayout.isPad && Tutorial.shared.shownStep?.kind == .intro && Tutorial.shared.introCoversHeart
+    }
+
     /// Tells the message bar (and the tip cards) where the HUD's top rows end: the settings / coin row, plus the "Sleep until morning" pill when it is up. Never above the default band.
     private func updateMessageTop() {
         let info: CGFloat = (focus.isActive || cleaning || racing) ? 0 : hudInfoH
@@ -204,6 +212,7 @@ struct GameScreen: View {
                                 }
                                 .padding(.horizontal, 4)
                                 .hudFrost(in: .capsule)
+                                .tutorialDim("hud-top-left")          // (inside the iPad scale, so the frame it reports is the drawn one)
                             }
                             .scaleEffect(ps, anchor: .topLeading)          // (iPad only; 1 = no change)
                             .transition(.opacity)
@@ -212,8 +221,8 @@ struct GameScreen: View {
                         if !focus.isActive, !cleaning, !racing {
                             GlassEffectContainer(spacing: 8) {
                                 HStack(spacing: 8) {
-                                    DropsPill(wallet: model.care.bath.wallet, glass: true)
-                                    RosterButton(care: model.care, open: $rosterOpen)
+                                    DropsPill(wallet: model.care.bath.wallet, glass: true).tutorialDim("hud-drops")
+                                    RosterButton(care: model.care, open: $rosterOpen).tutorialDim("hud-roster")
                                 }
                             }
                             .scaleEffect(ps, anchor: .topTrailing)
@@ -221,7 +230,11 @@ struct GameScreen: View {
                         }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudTopH = $0 * ps; updateMessageTop() }
-                    .accessibilityElement(children: .contain)
+                    .onChange(of: Tutorial.shared.shownStep?.kind == .intro, initial: true) { _, v in GameMessageCenter.shared.tourHold = v }          // (the notice bar waits while the intro card is up: not behind it, not beside it)
+                    .opacity(hidesTopRowForTourIntro(landscape: landscapeHUD) ? 0 : 1)          // (a phone on its side: the tour's intro card stands at the top edge, so the top row is not drawn under it; it fades back with the next step)
+                    .allowsHitTesting(!hidesTopRowForTourIntro(landscape: landscapeHUD))
+                    .animation(.easeInOut(duration: 0.3), value: hidesTopRowForTourIntro(landscape: landscapeHUD))
+                    .accessibilityElement(children: hidesTopRowForTourIntro(landscape: landscapeHUD) ? .ignore : .contain)          // (not drawn: not read out either)
                     .accessibilitySortPriority(4)          // VoiceOver order: top bar, left rail (book, bag, Go out, mic), then the paw
                     if !focus.isActive, !cleaning, !racing {
                         HStack(spacing: 8) { SleepUntilMorningButton(care: model.care); Spacer() }
@@ -253,6 +266,7 @@ struct GameScreen: View {
                                 .padding(.vertical, 6)
                                 .frame(width: HUDTuning.railWidth)
                                 .hudFrost(in: .capsule)
+                                .tutorialDim("hud-rail")          // (inside the iPad scale, so the frame it reports is the drawn one)
                             }
                             .scaleEffect(ps, anchor: .bottomLeading)          // (iPad only)
                             .accessibilityElement(children: .contain)
@@ -261,6 +275,9 @@ struct GameScreen: View {
                             // RIGHT: the one main control (group / individual), alone
                             if !focus.isActive {
                                 careSlot(padScale: ps, hudWidth: hudSize.width)
+                                .opacity(hidesHeartForTourIntro(landscape: landscapeHUD) ? 0 : 1)          // (the sideways intro card reaches the heart: it is not drawn under it)
+                                .allowsHitTesting(!hidesHeartForTourIntro(landscape: landscapeHUD))
+                                .animation(.easeInOut(duration: 0.3), value: hidesHeartForTourIntro(landscape: landscapeHUD))
                                 .transition(a11yMotionReduced ? .opacity : .scale(scale: 0.5, anchor: .bottomTrailing).combined(with: .opacity))
                                 .accessibilityElement(children: .contain)
                                 .accessibilitySortPriority(1)
@@ -1397,7 +1414,7 @@ struct GameScreen: View {
     static func installTutorial(_ care: GameCare) {
         TutorialTargets.shared.jelmiko = { [weak care] size in
             guard let care, let p = ThoughtBubbleView.project(care.headWorld - SIMD3(0, BlobShape.H * 0.5, 0), size: size, focus: care.focus.blend) else { return nil }
-            let d = min(size.width, size.height) * 0.34
+            let d = min(size.width, size.height) * (0.34 + 0.2 * CGFloat(care.focus.blend))          // (the close-up: his drawn body is far bigger than the room circle)
             let x = min(max(p.x - d / 2, 8), max(size.width - d - 8, 8)), y = min(max(p.y - d / 2, 8), max(size.height - d - 8, 8))          // (kept on screen: he may stand at an edge)
             return CGRect(x: x, y: y, width: d, height: d)
         }

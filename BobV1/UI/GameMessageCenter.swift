@@ -105,6 +105,19 @@ final class GameMessageCenter {
     /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
     nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
 
+    /// The first-day tour's intro card has taken the top HUD row's place: the bar is not drawn then. A line on the bar goes back to waiting; every waiting line starts its wait again when the row is back.
+    var tourHold = false { didSet { if oldValue != tourHold { applyTourHold() } } }
+    private func applyTourHold() {
+        let now = clock()
+        if tourHold {
+            if let c = current { var r = c; r.shownAt = nil; r.posted = now; queue.insert(r, at: 0); current = nil }
+            caption = nil
+        } else {
+            for i in queue.indices { queue[i].posted = now }
+        }
+        layoutTick &+= 1
+        tick(now: now)
+    }
     /// The screen in front, as GameScreen sees it (nil = the room): "town", "shop", "race", "show", "volley", "profile", "friends", "settings", "album" (ids as the tip cards' `TipPlace.of`).
     var gamePage: String? { didSet { if oldValue != gamePage { recomputePage() } } }
     /// The menu / the Jelly Spring / the opening replace the game (ContentView).
@@ -136,6 +149,7 @@ final class GameMessageCenter {
     }
     /// A held line (a room line under a page, a Shop toast under its sheet) is not shown yet.
     private func canShow(_ m: Message) -> Bool {
+        if tourHold { return false }
         if page != nil, Self.roomOnly.contains(m.identifier) { return false }
         if sheetUp, Self.heldWhileSheet.contains(m.identifier) { return false }
         return true
@@ -199,7 +213,7 @@ final class GameMessageCenter {
     func tick(now: Date = Date()) {
         if let c = current, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { current = nil }
         if let c = caption, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { caption = nil }
-        queue.removeAll { now.timeIntervalSince($0.posted) > Self.staleAfter && !(page != nil && Self.roomOnly.contains($0.identifier)) }          // (a room-only line held under a page waits for the room: it does not go stale there)
+        queue.removeAll { !tourHold && now.timeIntervalSince($0.posted) > Self.staleAfter && !(page != nil && Self.roomOnly.contains($0.identifier)) }          // (a room-only line held under a page waits for the room: it does not go stale there)
         if current == nil, !tipShowing(), let i = queue.firstIndex(where: { canShow($0) }) { show(queue.remove(at: i), now: now) }
         pruneHooks()
         if current != nil || caption != nil || !queue.isEmpty { arm(now: now) }
