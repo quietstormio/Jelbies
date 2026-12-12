@@ -20,6 +20,9 @@ enum CardKeepOutTuning {
     /// Grid cell, world units.
     static let cell: Float = 0.1
     /// The ring is NOT a number here: its radius is the tour's own (`TutorialTargets.jelmikoSpot(size:).holeRadius` + `SidewaysTour.ringReach`, Tutorial/TutorialOverlay.swift:126), and the clear distance is `SidewaysTour.gap` (12, TutorialOverlay.swift:125).
+    /// The ring's clear distance to the card, widest first (the tour's own 12 pt, then smaller), and the share of the visible floor that must stay free outside the zone.
+    static let marginLadder: [CGFloat] = [SidewaysTour.gap, 8, 4, 0]
+    static let minFloorShare: Float = 0.6
     /// Seconds between walk-out requests for a Jelmiko standing under the card.
     static let evictEvery: Float = 1.2
     /// The card's resting frame: the frame that has stayed the same for this long (wall seconds). While it moves (a swell, a step change) the last settled one is used.
@@ -209,6 +212,7 @@ final class CardKeepOutState {
     var wasOn = false
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
+    var ringMargin: CGFloat = 12
     var gateT: Float = 0, gateNext: Float = 0
     var minRing: CGFloat = .infinity
     var insetNow: Float = 0
@@ -266,21 +270,33 @@ extension GameCare {
         let vp = CardKeepOutFeed.viewProj, size = CardKeepOutFeed.size
         // the spotlight ring follows Jelmiko 0 on the tour's "jelmiko" steps: then his ring (drawn circle + 12 pt), not his body, must clear the card
         var ringSpec: (radius: CGFloat, diameter: CGFloat)?
-        if Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) { ringSpec = (r.drawn + SidewaysTour.gap, r.diameter) }
+        let tourRing = Self.tourProbe().target == "jelmiko" ? Self.tourRing(size: size) : nil
+        if let r = tourRing { ringSpec = (r.drawn + SidewaysTour.gap, r.diameter) }
         let rr = ringSpec?.radius ?? 0
         let now = CACurrentMediaTime()
         // (the floor can change under an unchanged card: a turn of the phone, a rebuilt roaming floor, moved decor: so the grid is rebuilt at least every second)
         if let k = st.key, let f = st.field, simd_equal(k.vp, vp), k.size == size, k.card == card, k.ring == rr, now - st.builtAt < CardKeepOutTuning.refresh { return st.valveOff ? nil : f }
         if let k = st.key, let f = st.field, k.size == size, k.card == card, k.ring == rr, now - st.builtAt < CardKeepOutTuning.rebuildGap { return st.valveOff ? nil : f }          // (only the swipe moved the camera: a few rebuilds a second are enough)
         let b = GameCamera.roamRectWide
-        let f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: { p in
+        let onFloor: (SIMD2<Float>) -> Bool = { p in
             let q = GameCamera.constrain(SIMD3(p.x, 0, p.y), radius: 0.55, lowPropScale: RoomLayout.lowPropRadiusScale)
             return abs(q.x - p.x) < 0.04 && abs(q.z - p.y) < 0.04
-        }, ring: ringSpec)
-        st.field = f; st.key = (vp, size, card, rr); st.builtAt = now
+        }
+        var f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec)
+        // tie-break: the body is never under the card; if the full 12 pt margin round the ring would leave under `minFloorShare` of the visible floor, the ring's margin shrinks (8, 4, 0 pt) before the Jelmiko's room does
+        var margin = SidewaysTour.gap
+        if let r = tourRing {
+            for m in CardKeepOutTuning.marginLadder {
+                margin = m; ringSpec = (r.drawn + m, r.diameter)
+                f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec)
+                if f.ringOK, Float(f.visRing) >= CardKeepOutTuning.minFloorShare * Float(max(f.visFloor, 1)) { break }
+            }
+        }
+        st.ringMargin = margin
+        st.field = f; st.key = (vp, size, card, rr)          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera); st.builtAt = now
         let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
-        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring12 %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1))) }
+        if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
         st.valveOff = off
         return off ? nil : f
     }
