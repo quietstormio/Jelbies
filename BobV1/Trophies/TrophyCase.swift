@@ -210,7 +210,7 @@ struct TrophyCaseOverlay: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if care.trophyCardOpen {
                     // portrait: lifted clear of the left button column (as the plate is); landscape: a wider card at the right, under the coin pill and left of the paw button's column
-                    TrophyShelfCard(care: care, compact: compact, maxListHeight: compact ? g.size.height - 164 : g.size.height - lift - (lift > g.size.height * 0.31 ? 226 : 262))
+                    TrophyShelfCard(care: care, compact: compact, maxListHeight: compact ? g.size.height - 164 : 20 + g.size.height - lift - (lift > g.size.height * 0.31 ? 226 : 262))
                         .frame(maxWidth: compact ? 600 : 420)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .bottomTrailing : .bottom)
                         .padding(.leading, compact ? 12 + HUDTuning.railWidth + 16 : 12).padding(.trailing, compact ? 92 : 12).padding(.bottom, compact ? 12 : lift)          // (sideways the card also keeps clear of the left rail, so none of it shows under the card)
