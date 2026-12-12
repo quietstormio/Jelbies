@@ -264,6 +264,8 @@ enum GameCamera {
     /// free part of the screen (above, below, left or right of the card), and his feet stay above the bottom controls.
     nonisolated(unsafe) static var focusAvoid: CGRect = .zero
     nonisolated(unsafe) static var focusAvoidW: Float = 0
+    /// `focusHeadNow`: the room kept above the head (world units): 0.06 for a plain head, 0.36 for Matcha's antennas (species 2: stalk 0.30 + ball 0.08 above the head surface). Set by GameCare while a tour card is up.
+    nonisolated(unsafe) static var focusHeadNow: Float = 0.06
     static let focusHeadAllowance: Float = 0.3, focusArmReach: Float = 0.15, focusFeetLimit: Float = 0.80, focusEdge: Float = 0.02, focusMinScale: Float = 0.55
     /// Camera elevation in the close-up (rad): low, like the room camera, so the room stays softly visible behind him.
     static let focusElevation: Float = 0.17
@@ -302,7 +304,7 @@ enum GameCamera {
         func env() -> CGRect? {
             let vp = M4.mul(M4.perspective(fovy: fovY, aspect: aspect, near: 0.3, far: 60), M4.lookAt(eye: e, at: t, up: SIMD3(0, 1, 0)))
             var lo = CGPoint(x: 9, y: 9), hi = CGPoint(x: -9, y: -9)
-            for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in [Float(0), BobShape.H + focusHeadAllowance] {
+            for dx in [-(BobShape.R + focusArmReach), BobShape.R + focusArmReach] { for y in [Float(0), BobShape.H + focusHeadNow] {
                 let c = vp * SIMD4<Float>(spot.x + dx, y, spot.y, 1)
                 guard c.w > 1e-4 else { return nil }
                 let fx = CGFloat(c.x / c.w * 0.5 + 0.5), fy = CGFloat(0.5 - c.y / c.w * 0.5)

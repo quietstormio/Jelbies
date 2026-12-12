@@ -22,7 +22,8 @@ enum CardKeepOutTuning {
     /// The ring is NOT a number here: its radius is the tour's own (`TutorialTargets.jelmikoSpot(size:).holeRadius` + `SidewaysTour.ringReach`, Tutorial/TutorialOverlay.swift:126), and the clear distance is `SidewaysTour.gap` (12, TutorialOverlay.swift:125).
     /// The ring's clear distance to the card, widest first (the tour's own 12 pt, then smaller), and the share of the visible floor that must stay free outside the zone.
     static let marginLadder: [CGFloat] = [SidewaysTour.gap, 8, 4, 0]
-    static let minFloorShare: Float = 0.6
+    /// The floor share each margin must leave (8 pt is accepted at 55 %).
+    static func minFloorShare(forMargin m: CGFloat) -> Float { m == 8 ? 0.55 : 0.6 }
     /// Seconds between walk-out requests for a Jelmiko standing under the card.
     static let evictEvery: Float = 1.2
     /// The card's resting frame: the frame that has stayed the same for this long (wall seconds). While it moves (a swell, a step change) the last settled one is used.
@@ -290,7 +291,7 @@ extension GameCare {
             for m in CardKeepOutTuning.marginLadder {
                 margin = m; ringSpec = (r.drawn + m, r.diameter)
                 f = CardKeepOutField(viewProj: vp, size: size, card: card, bounds: b, onFloor: onFloor, ring: ringSpec)
-                if f.ringOK, Float(f.visRing) >= CardKeepOutTuning.minFloorShare * Float(max(f.visFloor, 1)) { break }
+                if f.ringOK, Float(f.visRing) >= CardKeepOutTuning.minFloorShare(forMargin: m) * Float(max(f.visFloor, 1)) { break }
             }
         }
         st.ringMargin = margin
@@ -408,6 +409,7 @@ extension GameCare {
             let c = settledCard(raw).insetBy(dx: -SidewaysTour.gap, dy: -SidewaysTour.gap)          // (the tour's own 12 pt)
             st.avoidRect = CGRect(x: c.minX / size.width, y: c.minY / size.height, width: c.width / size.width, height: c.height / size.height)
             target = 1
+            GameCamera.focusHeadNow = focusGroup.ids.contains(where: { brainFor($0)?.species == 2 }) ? 0.36 : 0.06          // (Matcha's antennas reach 0.38 above the head: they stay clear of the card too)
         }
         let v = st.insetNow
         if target == 0 && v == 0 { return (.zero, 0) }
