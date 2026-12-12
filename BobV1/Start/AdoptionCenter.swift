@@ -1329,22 +1329,23 @@ struct AdoptionCenter: View {
 
     private func movesTab(_ u: CGFloat, width cw: CGFloat = 408) -> some View {
         let rowW = cw - 28          // (380 on the phone)
+        let f: CGFloat = cw > 408 && info.moves.count == 1 ? 1.5 : 1          // (the wide iPad card with a single move: the row is 1.5x and stands in the middle of the card, not at the top of an empty one; phone / sideways: 1)
         return ZStack(alignment: .topLeading) {
             ForEach(Array(info.moves.enumerated()), id: \.element.id) { k, m in
-                let cy: CGFloat = [103, 160, 212][k], h: CGFloat = k == 0 ? 56 : 52, on = k == selectedMove
+                let cy: CGFloat = f > 1 ? 158 : [103, 160, 212][k], h: CGFloat = (k == 0 ? 56 : 52) * f, on = k == selectedMove
                 Button { playTapped(k, m) } label: {
                     ZStack(alignment: .topLeading) {
                         if on { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(look.rowHi).frame(width: rowW, height: h) }
-                        Circle().fill(on ? Color.white : SK.ink.opacity(0.07)).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
-                        Image(systemName: m.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38, height: 38).offset(x: 14, y: (h - 38) / 2)
+                        Circle().fill(on ? Color.white : SK.ink.opacity(0.07)).frame(width: 38 * f, height: 38 * f).offset(x: 14, y: (h - 38 * f) / 2)
+                        Image(systemName: m.icon).font(.system(size: 16 * f, weight: .bold)).foregroundStyle(SK.ink).frame(width: 38 * f, height: 38 * f).offset(x: 14, y: (h - 38 * f) / 2)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(m.title).font(SK.font(19, .black)).foregroundStyle(SK.ink)
-                            Text(m.subtitle).font(SK.font(fs(15, real: 11.5, u), .semibold)).foregroundStyle(SK.ink.opacity(0.8))
+                            Text(m.title).font(SK.font(19 * f, .black)).foregroundStyle(SK.ink)
+                            Text(m.subtitle).font(SK.font(fs(15, real: 11.5, u) * f, .semibold)).foregroundStyle(SK.ink.opacity(0.8))
                         }
-                        .offset(x: 61, y: (h - 40) / 2)
-                        Image(systemName: "play.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.cream)
-                            .frame(width: 36, height: 36).background(Circle().fill(SK.ink))
-                            .offset(x: cw - 78, y: (h - 36) / 2)
+                        .offset(x: 61 * f, y: (h - 40 * f) / 2)
+                        Image(systemName: "play.fill").font(.system(size: 13 * f, weight: .black)).foregroundStyle(SK.cream)
+                            .frame(width: 36 * f, height: 36 * f).background(Circle().fill(SK.ink))
+                            .offset(x: f > 1 ? rowW - 50 * f : cw - 78, y: (h - 36 * f) / 2)
                     }
                     .frame(width: rowW, height: h, alignment: .topLeading)
                     .contentShape(Rectangle())          // the whole row is the button, not just the play disc
