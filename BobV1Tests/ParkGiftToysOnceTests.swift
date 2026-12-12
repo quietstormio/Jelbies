@@ -29,8 +29,11 @@ final class ParkGiftToysOnceTests: XCTestCase {
         for _ in 0..<4000 where !seen { seen = ParkGifts.pick(owns: { _ in false }, count: { _ in 0 }, nicer: false, using: &rng)?.id == DecorKind.soccerball.storeID }
         XCTAssertTrue(seen)
     }
-    func testEverythingOwnedGivesNothingNew() {
+    func testEverythingOwnedNeverGivesAToy() {
         var rng = SystemRandomNumberGenerator()
-        for _ in 0..<200 { XCTAssertNil(ParkGifts.pick(owns: { _ in true }, count: { _ in 1 }, nicer: Bool.random(), using: &rng)) }
+        for _ in 0..<500 {
+            let g = ParkGifts.pick(owns: { _ in true }, count: { _ in 1 }, nicer: Bool.random(), using: &rng)
+            XCTAssertNotEqual(g?.kind, .decor, "foods are still given; a toy never is when all are owned")
+        }
     }
 }
