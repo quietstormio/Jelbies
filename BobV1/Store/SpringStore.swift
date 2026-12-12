@@ -40,6 +40,8 @@ final class SpringStore {
     typealias Purchaser = (Product) async throws -> Product.PurchaseResult
     /// How a purchase is made; tests swap it for a closure that returns `.userCancelled` / `.pending`.
     var purchaser: Purchaser = { try await $0.purchase() }
+    /// How the products are asked for; tests swap it for one that throws (a failed reload).
+    var productFetcher: ([String]) async throws -> [Product] = { try await Product.products(for: $0) }
 
     static let cacheKey = "SpringStore.owned.v1"
     private let defaults: UserDefaults
@@ -91,13 +93,14 @@ final class SpringStore {
         if UserDefaults.standard.bool(forKey: "SpringNoProducts") { products = [:]; packProducts = [:]; availability = .unavailable; packsLoaded = true; return }
         #endif
         do {
-            let found = try await Product.products(for: SpringProducts.allIDs + Packs.allProductIDs)
+            let found = try await productFetcher(SpringProducts.allIDs + Packs.allProductIDs)
             let specials = Set(SpringProducts.allIDs)
             products = Dictionary(uniqueKeysWithValues: found.filter { specials.contains($0.id) }.map { ($0.id, $0) })
             packProducts = Dictionary(uniqueKeysWithValues: found.filter { !specials.contains($0.id) }.map { ($0.id, $0) })
             availability = products.isEmpty ? .unavailable : .available
         } catch {
-            products = [:]; packProducts = [:]; availability = .unavailable
+            // a failed reload keeps the prices that had already loaded; only a store that has never loaded anything is unavailable
+            if products.isEmpty && packProducts.isEmpty { availability = .unavailable }
         }
         packsLoaded = true
     }
