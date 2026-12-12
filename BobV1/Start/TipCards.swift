@@ -114,6 +114,9 @@ struct TipOverlay: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if let id = book.shown, let card = TipBook.card(id) {
+                    if Popup.scrimOpacity > 0 {          // a light scrim behind the tip card (the tour dims on its own); never takes a touch (the window answers only to the card)
+                        PopupScrim().transition(PopupScrim.transition(motion: motion))
+                    }
                     placed(card, size: geo.size, safe: safe)
                         .transition(motion ? .opacity.combined(with: .offset(y: 8)) : .opacity)
                 }
