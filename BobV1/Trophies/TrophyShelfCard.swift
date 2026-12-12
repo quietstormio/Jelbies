@@ -132,6 +132,7 @@ private struct FitScroll<Content: View>: View {
                     Color.clear.frame(height: 1).id("end")
                 }
             }
+            .scrollEdgeFadeVertical(height: 16)          // (more rows past the bottom edge: a soft fade there, none when all fits or at the end; the project's own helper, UI/ScrollEdgeFade.swift)
             .task {          // capture aid: -TrophyCardScroll 1 scrolls the list to its end (a screenshot cannot swipe)
                 guard DevArgs.enabled, UserDefaults.standard.bool(forKey: "TrophyCardScroll") else { return }
                 try? await Task.sleep(nanoseconds: 800_000_000)
@@ -156,8 +157,8 @@ struct TrophyShelfCard: View {
         let entries = care.trophyEntries
         let big = typeSize.isAccessibilitySize, inline = compact && !big          // (landscape: the switch sits beside the title, so more of the grid shows)
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Trophy Shelf").font(SK.font(inline ? 21 : 24, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            HStack(spacing: inline ? 8 : 10) {
+                Text("Trophy Shelf").font(SK.font(inline ? 19 : 24, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                 if !entries.isEmpty {
                     Text("\(entries.count)").font(SK.font(15, .black)).foregroundStyle(TL.plateInk).padding(.horizontal, 10).frame(minHeight: 26)
                         .background(Capsule().fill(LinearGradient(colors: [TL.honey, TL.goldDeep], startPoint: .top, endPoint: .bottom)))
@@ -186,10 +187,10 @@ struct TrophyShelfCard: View {
 
     private var shelfSwitch: some View {
         Toggle(isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) })) {
-            Text("Show trophy shelf in the room").font(SK.font(13, .black)).foregroundStyle(SK.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 3).fixedSize(horizontal: false, vertical: true)
+            Text("Show trophy shelf in the room").font(SK.font(compact ? 12 : 13, .black)).foregroundStyle(SK.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
         }
         .tint(SK.sky)
-        .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
+        .padding(.horizontal, compact ? 10 : 12).padding(.vertical, 6).frame(minHeight: 44)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.8)))
         .accessibilityIdentifier("trophy-case-toggle")
     }
@@ -218,7 +219,7 @@ struct TrophyShelfCard: View {
                     TrophyPic(e: e, size: pic)
                     Capsule().fill(LinearGradient(colors: [TL.woodTop, TL.woodFront], startPoint: .top, endPoint: .bottom)).frame(height: 7).padding(.horizontal, 4)
                         .shadow(color: SK.shadow.opacity(0.25), radius: 1.5, y: 1.5)
-                    Text(e.caption).font(SK.font(12, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.96).multilineTextAlignment(.center).padding(.top, 5)
+                    Text(e.caption).font(SK.font(13, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.92).multilineTextAlignment(.center).padding(.top, 5)
                         .frame(minHeight: compact ? 16 : 30, alignment: .top)
                     if let pair = e.item.pair { PlaqueNames(names: care.trophyPairNames(pair), size: 11, ink: SK.ink).padding(.top, 2) }          // (two winners: both names, scaled to fit, else on two lines)
                     Text(e.item.dateLine).font(SK.font(12, .bold)).foregroundStyle(SK.ink.opacity(0.9)).lineLimit(2).minimumScaleFactor(0.96).multilineTextAlignment(.center)
