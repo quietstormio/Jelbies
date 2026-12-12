@@ -615,7 +615,7 @@ struct LobbySheet<Content: View>: View {
             let pad = PadLayout.isPad
             let padCap = min(g.size.height * 0.9, 900)
             ZStack(alignment: pad ? .center : .bottom) {
-                Color(red: 40 / 255, green: 26 / 255, blue: 14 / 255).opacity(0.38).ignoresSafeArea().onTapGesture { close() }.accessibilityHidden(true)
+                PopupScrim(catchesTouches: true).onTapGesture { close() }
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
                         Capsule().fill(SK.ink.opacity(0.22)).frame(width: 38, height: 5).padding(.bottom, 12).accessibilityHidden(true)
@@ -641,8 +641,8 @@ struct LobbySheet<Content: View>: View {
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
                 .frame(maxWidth: pad ? padMaxWidth : .infinity)
                 .modifier(SheetHeight(full: full && !pad, cap: g.size.height - 2))
-                .background(pad ? AnyView(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(SK.sheet))
-                                : AnyView(UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous).fill(SK.sheet).ignoresSafeArea(edges: .bottom)))
+                .background(pad ? AnyView(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(SK.sheet).popupGlow(cornerRadius: 34))
+                                : AnyView(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(SK.sheet).popupGlow(cornerRadius: 34).padding(.bottom, -40).ignoresSafeArea(edges: .bottom)))
                 .padding(pad ? 16 : 0)
                 .transition(reduceMotion ? .opacity : (pad ? .scale(scale: 0.94).combined(with: .opacity) : .move(edge: .bottom)))
             }

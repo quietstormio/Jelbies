@@ -253,7 +253,7 @@ struct GuestArrivalOverlay: View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
             ZStack(alignment: .top) {
-                Color.black.opacity(g.arrivalDim ? ArrivalTuning.dim : 0).ignoresSafeArea()
+                PopupScrim(catchesTouches: false, opacity: g.arrivalDim ? Popup.scrimOpacity : 0)
                     .animation(.easeInOut(duration: ArrivalTuning.dimFade), value: g.arrivalDim)
                 if g.arrivalCard != .hidden {
                     ArrivalCard(name: g.arrivalName, building: g.arrivalCard == .building, landscape: landscape, calm: calm)

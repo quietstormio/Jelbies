@@ -243,7 +243,7 @@ struct CampChrome: View {
     }
 
     private func dim(_ close: @escaping () -> Void) -> some View {
-        Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.42).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
+        PopupScrim(catchesTouches: true).onTapGesture(perform: close)
     }
 
     private func pickSheet(title: String, line: String?, incoming: Int?, button: String, wide: Bool, go: @escaping (Int) -> Void) -> some View {
@@ -280,7 +280,7 @@ struct CampChrome: View {
                     .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-cancel")
             }
             .padding(.horizontal, 18).padding(.top, pick.top).padding(.bottom, wide ? 8 : 16).frame(maxWidth: 560)
-            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).ignoresSafeArea(edges: .bottom))
+            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).popupGlow(cornerRadius: 32).ignoresSafeArea(edges: .bottom))
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
@@ -311,7 +311,7 @@ struct CampChrome: View {
                     .padding(.horizontal, 24).padding(.top, 4)
             }
             .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 18).frame(maxWidth: 560)
-            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).ignoresSafeArea(edges: .bottom))
+            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(hex: 0xFBF6EC)).popupGlow(cornerRadius: 32).ignoresSafeArea(edges: .bottom))
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }

@@ -178,7 +178,7 @@ struct TrophyShelfCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 12, y: 4))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(SK.cream).popupGlow(cornerRadius: 26).shadow(color: SK.shadow.opacity(0.25), radius: 12, y: 4))
         .overlay(alignment: .top) { Capsule().fill(LinearGradient(colors: [TL.honey, TL.goldDeep], startPoint: .leading, endPoint: .trailing)).frame(width: 64, height: 5).padding(.top, 7).accessibilityHidden(true) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trophy-card")

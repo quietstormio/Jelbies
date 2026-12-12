@@ -35,6 +35,7 @@ struct VolleyChrome: View {
         ZStack {
             if volley.inScene {
                 if volley.phase == .playing, volley.live { courtLayer }
+                if volley.showsCard { PopupScrim().transition(PopupScrim.transition(motion: !A11ySettings.shared.reduceMotion)) }
                 VStack(spacing: 0) {
                     topBar
                     Spacer()

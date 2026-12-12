@@ -75,7 +75,7 @@ struct ResultCardFrame<Primary: View, Secondary: View>: View {
         }
         .padding(.horizontal, tight ? 20 : 24).padding(.top, tight ? 16 : 22).padding(.bottom, tight ? 16 : 22)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.3), radius: 6, y: 3))
+        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(CareMenu.cream).popupGlow(cornerRadius: 34).shadow(color: FocusStyle.shadow.opacity(0.3), radius: 6, y: 3))
         .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
     }
 

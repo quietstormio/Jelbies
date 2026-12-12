@@ -69,8 +69,7 @@ struct RosterPanel: View {
             let avail = max(120, room / fit - chrome)          // (in the panel's own design points)
             ZStack(alignment: .topTrailing) {
                 if open {
-                    Color(red: 0.30, green: 0.20, blue: 0.14).opacity(0.22)
-                        .ignoresSafeArea()
+                    PopupScrim(catchesTouches: true)
                         .onTapGesture { withAnimation(CareMenu.spring) { open = false } }
                         .transition(.opacity)
                     PadScaled(scale: fit) {
@@ -105,7 +104,7 @@ struct RosterPanel: View {
                     .padding(12)
                     .frame(width: width)
                     .background {          // plain alpha fill: a normal blend, no glass / material / blur over the live Metal view
-                        RoundedRectangle(cornerRadius: 22, style: .continuous).fill(HUDGlass.opaque.opacity(0.9))
+                        RoundedRectangle(cornerRadius: 22, style: .continuous).fill(HUDGlass.opaque.opacity(0.9)).popupGlow(cornerRadius: 22)
                             .shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.2), radius: 6, y: 2)
                     }
                     }
