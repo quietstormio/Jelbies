@@ -168,6 +168,24 @@ final class CardKeepOutTests: XCTestCase {
         } }
     }
 
+    func testTheRoomFramedUnderAHugeCardFitsTheFreeRectangleAndIsThePlainPoseAtWeightZero() {
+        defer { GameCamera.roomFrame = .zero; GameCamera.roomFrameW = 0; GameCamera.roomFrameRing = .zero }
+        let e0 = SIMD3<Float>(0, 3.0, 9.0), t0 = SIMD3<Float>(0, 0.6, 0.5)
+        let cases: [(aspect: Float, free: CGRect, ring: CGSize)] = [(2.173, CGRect(x: 0.136, y: 0.575, width: 0.77, height: 0.405), CGSize(width: 0.09, height: 0.2)),          // Pro Max sideways: under a card 64..241 pt of 440
+                                                                    (1.779, CGRect(x: 0.195, y: 0.63, width: 0.67, height: 0.35), CGSize(width: 0.12, height: 0.2))]          // SE sideways
+        for c in cases {
+            GameCamera.roomFrame = c.free; GameCamera.roomFrameRing = c.ring; GameCamera.roomFrameW = 0
+            let plain = GameCamera.roomFramePose(aspect: c.aspect, e: e0, t: t0)
+            XCTAssertEqual(plain.eye, e0); XCTAssertEqual(plain.target, t0, "weight 0: the plain pose exactly")
+            GameCamera.roomFrameW = 1
+            let p = GameCamera.roomFramePose(aspect: c.aspect, e: e0, t: t0)
+            let E = GameCamera.roomFrameEnvelope(aspect: c.aspect, e: p.eye, t: p.target)!
+            XCTAssertGreaterThanOrEqual(E.minY, c.free.minY - 0.01, "aspect \(c.aspect): the rug Jelmiko and his ring stay under the card (\(E) in \(c.free))")
+            XCTAssertLessThanOrEqual(E.maxY, c.free.maxY + 0.01, "the front of the floor stays on screen")
+            XCTAssertGreaterThanOrEqual(E.minX, c.free.minX - 0.01); XCTAssertLessThanOrEqual(E.maxX, c.free.maxX + 0.01)
+        }
+    }
+
     func testOffWithoutACard() {
         let c = care()
         XCTAssertNil(c.cardKeepOutField())

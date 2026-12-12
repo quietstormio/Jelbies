@@ -214,6 +214,7 @@ final class CardKeepOutState {
     var ringUnder12 = 0
     var avoidRect: CGRect = .zero
     var ringMargin: CGFloat = 12
+    var frameLatched = false, frameCard: CGRect = .zero, frameW: Float = 0
     var focusLogAt: Double = 0
     var gateT: Float = 0, gateNext: Float = 0
     var minRing: CGFloat = .infinity
@@ -264,11 +265,12 @@ extension GameCare {
 
     /// The field that applies now, or nil (no card / wrong scene / a meal / the valve). Cached on (card, window, camera).
     func cardKeepOutField() -> CardKeepOutField? {
-        guard let raw = cardFrameNow() else { cardKO.field = nil; cardKO.key = nil; cardKO.settled = .zero; cardKO.lastRaw = .zero; return nil }
+        guard let raw = cardFrameNow() else { cardKO.field = nil; cardKO.key = nil; cardKO.settled = .zero; cardKO.lastRaw = .zero; cardKO.frameLatched = false; return nil }
         guard CardKeepOutState.enabledArg, CardKeepOutFeed.valid, cardKeepOutScene else { return nil }
         let st = cardKO
         let t0 = CACurrentMediaTime()
         let card = settledCard(raw)
+        if st.frameLatched, abs(card.minX - st.frameCard.minX) > 0.5 || abs(card.maxY - st.frameCard.maxY) > 0.5 || abs(card.maxX - st.frameCard.maxX) > 0.5 { st.frameLatched = false }          // (another card: judged afresh)
         let vp = CardKeepOutFeed.viewProj, size = CardKeepOutFeed.size
         // the spotlight ring follows Jelmiko 0 on the tour's "jelmiko" steps: then his ring (drawn circle + 12 pt), not his body, must clear the card
         var ringSpec: (radius: CGFloat, diameter: CGFloat)?
@@ -298,6 +300,7 @@ extension GameCare {
         st.field = f; st.key = (vp, size, card, rr); st.builtAt = now          // (rr = the full-margin radius: the cache key; the margin itself is a function of card + camera)
         let buildMs = (CACurrentMediaTime() - now) * 1000
         let off = !f.hasEnoughFloor
+        if off, !st.frameLatched, st.frameW < 0.02, focus.blend == 0, CardKeepOutState.enabledArg { st.frameLatched = true; st.frameCard = card }          // (no standing Jelmiko clears this card: the room is framed in the free part of the screen, then the rule runs in that framing)
         if DevArgs.enabled { NSLog("[cardko] RULE %@ card %@ window %@ aspect %.3f freeBody %.2f m2 freeRing %.2f m2 ringRule %d bodyRule %d build %.1f ms visFloor %.2f m2 free%%: body8 %.0f body12 %.0f ring %.0f ringMargin %.0f", off ? "OFF (no free patch)" : (ringSpec != nil && !f.ringOK ? "body (ring cannot hold)" : (ringSpec != nil ? "ring" : "body")), NSCoder.string(for: card), NSCoder.string(for: size), GameCamera.aspect, Double(f.freeBody) * 0.01, Double(f.freeRing) * 0.01, f.ringOK ? 1 : 0, f.bodyOK ? 1 : 0, buildMs, Double(f.visFloor) * 0.01, 100 * Double(f.visBody8) / Double(max(f.visFloor, 1)), 100 * Double(f.visBody12) / Double(max(f.visFloor, 1)), 100 * Double(f.visRing) / Double(max(f.visFloor, 1)), Double(margin)) }
         st.valveOff = off
         return off ? nil : f
@@ -418,5 +421,26 @@ extension GameCare {
         st.insetNow = (target == 0 && n < 0.002) ? 0 : n
         if DevArgs.enabled, focus.blend > 0, now1s() { NSLog("[cardko] FOCUS step=%@ w=%.2f target=%.0f rect=%@ card=%@", Self.tourProbe().id ?? "-", st.insetNow, target, NSCoder.string(for: st.avoidRect), NSCoder.string(for: cardFrameNow() ?? .zero)) }
         return (st.avoidRect, st.insetNow)
+    }
+
+    /// The room camera's framing for a card with no free floor (see `GameCamera.roomFrame`): the free rectangle under the card (12 pt below it to 8 pt above the bottom, clear of the left rail and the heart button
+    /// when sideways), the ring's radius, and a weight eased over ~0.4 s. Weight 0 = the plain camera.
+    func roomFrameEased(size: CGSize, dt: Float) {
+        let st = cardKO
+        var target: Float = 0
+        if st.frameLatched, focus.blend == 0, size.width > 1, size.height > 1, CardKeepOutState.enabledArg, cardFrameNow() != nil {
+            let c = st.frameCard, W = size.width, H = size.height, side = W > H
+            let x0: CGFloat = side ? 130 : 12, x1: CGFloat = side ? W - 90 : W - 12
+            GameCamera.roomFrame = CGRect(x: x0 / W, y: (c.maxY + SidewaysTour.gap) / H, width: (x1 - x0) / W, height: (H - 8 - c.maxY - SidewaysTour.gap) / H)
+            if Self.tourProbe().target == "jelmiko", let r = Self.tourRing(size: size) { GameCamera.roomFrameRing = CGSize(width: (r.drawn + 8) / W, height: (r.drawn + 8) / H) } else { GameCamera.roomFrameRing = .zero }
+            target = 1
+        }
+        let v = st.frameW
+        if target == 0 && v == 0 { GameCamera.roomFrameW = 0; return }
+        let k = 1 - expf(-dt / 0.13)
+        let n = v + (target - v) * k
+        st.frameW = (target == 0 && n < 0.002) ? 0 : n
+        GameCamera.roomFrameW = st.frameW
+        if DevArgs.enabled, st.frameW > 0, now1s() { NSLog("[cardko] FRAME w=%.2f rect=%@ ring=%@", st.frameW, NSCoder.string(for: GameCamera.roomFrame), NSCoder.string(for: GameCamera.roomFrameRing)) }
     }
 }
