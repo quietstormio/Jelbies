@@ -124,6 +124,11 @@ struct SpringBundleSheet: View {
     let home: Int, camp: Int
     var buy: () -> Void
     var close: () -> Void
+    /// The height the sheet needs to show everything with no empty band (the caller may use it as the sheet's one detent); 0 until measured.
+    var fitted: Binding<CGFloat> = .constant(0)
+    @State private var bodyH: CGFloat = 0
+    @State private var footH: CGFloat = 0
+    @State private var pinned = false          // small phones: the footer is pinned only when the content is taller than the sheet; otherwise it follows the eight directly (no empty band)
     @State private var restoring = false
     @Environment(\.verticalSizeClass) private var vsc
     /// The smallest phones (SE, a phone on its side): the sheet is short, so the buy button, Restore purchases and Done stay pinned and whole and the eight scroll above them.
@@ -139,7 +144,7 @@ struct SpringBundleSheet: View {
                 Text("All 8 specials").font(SK.font(26 * pz, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                 Text("Adopt any of them free, for good. Or keep saving coins: every special stays on sale for JellyCoins.")
                     .font(SK.font(15 * pz, .medium)).foregroundStyle(SK.ink.opacity(0.75)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                let cols = vsc == .compact && pinFooter ? Array(repeating: GridItem(.flexible(), spacing: 4), count: 8) : [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz)]          // a phone on its side: the eight in ONE row
+                let cols = vsc == .compact && pinFooter ? Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 8) : [GridItem(.adaptive(minimum: 62 * pz), spacing: 10 * pz, alignment: .top)]          // a phone on its side: the eight in ONE row
                 LazyVGrid(columns: cols, spacing: 12 * pz) {
                     ForEach(SpringProducts.bundleSpecies, id: \.self) { s in
                         let info = SpeciesInfo.of(s), has = store.owns(s), pd = PadLayout.isPad ? pz : 1 + (pz - 1) * 3          // (the dots grow a little faster than the words: the names must stay whole in their eighth of the row)
@@ -153,15 +158,19 @@ struct SpringBundleSheet: View {
                         .accessibilityElement(children: .combine).accessibilityLabel("\(info.name)\(has ? ", yours" : "")")
                     }
                 }
-                if !pinFooter { footer(state, pz) }          // iPad and tall phones: the footer scrolls with the page, as before
+                if !pinFooter || !pinned { footer(state, pz).background(GeometryReader { g in Color.clear.onAppear { footH = g.size.height }.onChange(of: g.size.height) { _, h in footH = h } }) }          // iPad and tall phones: the footer scrolls with the page; a small phone's too while everything fits
             }
-            .padding(.horizontal, 22).padding(.top, (pinFooter ? 20 : 24) * (PadLayout.isPad ? 1 : pz)).padding(.bottom, 16).frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
+            .padding(.horizontal, 22).padding(.top, (pinFooter ? 20 : 24) * (PadLayout.isPad ? 1 : pz)).padding(.bottom, pinFooter ? 8 : 16)
+            .background(GeometryReader { g in Color.clear.onAppear { bodyH = g.size.height; decide(geo.size.height) }.onChange(of: g.size.height) { _, h in bodyH = h; decide(geo.size.height) } })
+            .frame(maxWidth: (vsc == .compact && pinFooter ? 760 : 520) * pz).frame(maxWidth: .infinity).frame(minHeight: geo.size.height, alignment: pinFooter ? .top : .center)          // (small phones: the content starts under the grabber, not centred in a blank sheet)
         }
         .scrollEdgeFadeVertical()
         .safeAreaInset(edge: .bottom, spacing: 0) {          // phone: the buy button, Restore purchases and Done stay pinned and whole; the eight scroll above them
-            if pinFooter { footer(state, pz).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream) }
+            if pinFooter && pinned { footer(state, pz).padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: 760).frame(maxWidth: .infinity).background(SK.cream).background(GeometryReader { g in Color.clear.onAppear { footH = g.size.height }.onChange(of: g.size.height) { _, h in footH = h } }) }
         } }
         .background(SK.cream.ignoresSafeArea())
+        .onChange(of: fitTotal) { _, h in fitted.wrappedValue = h }
+        .onAppear { fitted.wrappedValue = fitTotal }
         .overlay(alignment: .topTrailing) {
             Button { AudioHub.shared.uiTap(); close() } label: {
                 Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink)
@@ -177,12 +186,20 @@ struct SpringBundleSheet: View {
         .accessibilityIdentifier("spring-bundle-sheet")
     }
 
+    /// What the sheet needs: the content (footer inside it) or, when pinned, the content plus the pinned footer.
+    private var fitTotal: CGFloat { pinned ? bodyH + footH + 8 : bodyH }
+    private func decide(_ sheetH: CGFloat) {
+        guard pinFooter, sheetH > 0, bodyH > 0 else { return }
+        if !pinned, bodyH > sheetH + 0.5 { pinned = true }
+        else if pinned, bodyH + footH + 8 + 12 < sheetH { pinned = false }
+    }
+
     @ViewBuilder private func footer(_ state: SpringStates.Bundle, _ pz: CGFloat) -> some View {
-        VStack(spacing: 16 * pz) {
+        VStack(spacing: (PadLayout.isPad ? 16 : 0) * pz) {
                 switch state {
                 case .hidden:
                     Label(store.ownsAll ? "All 8 are yours" : "Not available right now", systemImage: store.ownsAll ? "checkmark.seal.fill" : "wifi.slash")
-                        .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56 * pz)
+                        .font(SK.font(18 * pz, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: (PadLayout.isPad ? 56 : 44) * pz)
                 case .buy(let price, let owned):
                     bundleButton(pz, caption: SpringStates.bundleNote(total: SpringProducts.bundleSpecies.count, alreadyOwned: owned).uppercased(), price: price, enabled: true)
                 case .pending(let price):
