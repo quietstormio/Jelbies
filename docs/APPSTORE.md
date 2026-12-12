@@ -49,7 +49,7 @@ If you choose name B or C, do not reuse its words in the subtitle (Apple indexes
 ### Promotional text (limit 170)
 
 ```
-Raise up to three baby jellies. Feed them, play, dress them up, race and perform in Jelly Show. Works fully offline: no accounts, no ads, no purchases.
+Raise up to three baby jellies. Feed them, play, dress them up, race and perform in Jelly Show. Works fully offline: no accounts, no ads. Optional one-time purchases only.
 ```
 
 (Counted: 151 characters.)
@@ -81,7 +81,7 @@ Hold the mic button and say your Jelmiko's name or a trick. Listening happens on
 
 Made for calm, safe play
 - Works offline. There is no internet connection needed to play.
-- No accounts, no ads, no in-app purchases and no tracking.
+- No accounts, no ads and no tracking. Optional one-time purchases (extra Jelmiko, clothing packs) exist; nothing is needed to play.
 - JellyCoins are earned by playing and cannot be bought.
 - Anything that leaves the game (sharing a photo, opening Settings, or emailing support) is behind a grown-up hold button.
 - Voice is understood on the device and is never recorded or sent anywhere.
@@ -201,10 +201,10 @@ Expected result: **4+**.
 
 | Question | Answer | Code fact |
 |---|---|---|
-| Gambling | None | No real money, no purchases at all. |
+| Gambling | None | No gambling. The only real money is optional one-time purchases of named items; JellyCoins cannot be bought. |
 | Simulated Gambling | None | No betting or wagering of JellyCoins anywhere. Prizes are fixed by placing (Jelly Race, Jelly Show, Jelly Volleyball). |
 | Contests | None (or Infrequent, see note) | Apple defines Contests as events where users compete with one another. Jelly Race, Jelly Show and Jelly Volleyball are against computer rivals made up per race (`LocalRivalSource` in Race/RaceModel.swift). No ranking against real people exists. Apple's own table lists "Infrequent contests" under 4+, so either answer still gives 4+. |
-| Loot Boxes | None | There is no purchase of any kind, so nothing can be a purchasable loot box. Random elements are free: Park visitors can appear in a rare variant colour (`mutation` chance in Park/ParkModels.swift) and Jelly Spring shows a daily colour at a fixed price (AdoptionPrice, Start/StartFlow.swift). Neither is bought blind. This also means no Australian loot box regional rating. |
+| Loot Boxes | None | Everything bought with real money is a named item shown before buying (a Jelmiko, the bundle of eight, or a clothing pack), so nothing random can be bought. Random elements are free: Park visitors can appear in a rare variant colour (`mutation` chance in Park/ParkModels.swift) and Jelly Spring shows a daily colour at a fixed price (AdoptionPrice, Start/StartFlow.swift). Neither is bought blind. This also means no Australian loot box regional rating. |
 
 ### Result
 
@@ -218,13 +218,13 @@ Expected result: **4+**.
 
 ### Evidence
 
-- **No networking in the app code.** Grep of BobV1/, Shared/ and JelbiesWidget/ for `URLSession`, `URLRequest`, `NWConnection`, `NWPathMonitor`, `WKWebView`, `SFSafariViewController`, `Firebase`, `MetricKit`, `StoreKit`, `GameKit`, `CloudKit`, `AdSupport` and `AppTrackingTransparency` finds no use. The only `https?://` strings are not network calls. (Re-run the grep before archiving; see below.)
-- **No analytics, no ads, no accounts, no purchases.** Confirmed by the same grep; `ITSAppUsesNonExemptEncryption = false` in BobV1-Info.plist for the same reason.
+- **No networking in the app code.** Grep of BobV1/, Shared/ and JelbiesWidget/ for `URLSession`, `URLRequest`, `NWConnection`, `NWPathMonitor`, `WKWebView`, `SFSafariViewController`, `Firebase`, `MetricKit`, `GameKit`, `CloudKit`, `AdSupport` and `AppTrackingTransparency` finds no use. The only `https?://` strings are not network calls. (Re-run the grep before archiving; see below.)
+- **No analytics, no ads, no accounts.** Confirmed by the same grep. Optional one-time purchases exist (StoreKit 2, Store/SpringStore.swift): Apple handles the payment and the app sees no payment details; `ITSAppUsesNonExemptEncryption = false` in BobV1-Info.plist for the same reason.
 - **Speech runs on the device.** Voice/SpeechInput.swift uses `DictationTranscriber` and `SpeechAnalyzer` (the newer on-device framework, not `SFSpeechRecognizer`), with `AssetInventory` to install the language pack. The audio is turned into text in memory; there is no recording to a file. The microphone usage string says so: "Sound is understood on your phone and is never recorded or sent anywhere."
 - **Ears (the optional always-on listening) is off by default.** Audio/EarsListener.swift reduces the audio to signal measurements and then drops it.
-- **Photos are add-only.** `PHPhotoLibrary.requestAuthorization(for: .addOnly)` in Photo/PhotoAlbum.swift; the usage string is "Save your Jelmiko photos to your Photos library." The app never reads the photo library. There is no camera use (no `AVCaptureSession`, no camera usage string); Photo mode takes pictures of the 3D game scene.
+- **Photos stay in the app.** Pictures are kept in Documents/Photos (Photo/PhotoAlbum.swift); the app never writes to or reads the Photos library and has no photo usage string. There is no camera use (no `AVCaptureSession`, no camera usage string); Photo mode takes pictures of the 3D game scene.
 - **Share sheet is the user's choice.** The system share sheet only opens after the hold gate (`GatedShareButton`). What the user sends is up to them and is not collected by us.
-- **Apple Intelligence text stays on device.** Park/ParkText.swift, Voice/VoiceIntent.swift and AI/TierA.swift use `FoundationModels` (Apple's on-device model, no network), guarded by `canImport` and availability checks, with filtered, pre-written fallbacks.
+- **Apple Intelligence stays on device.** Voice/VoiceIntent.swift and AI/TierA.swift use `FoundationModels` (Apple's on-device model, no network) only to read free-phrased voice commands, guarded by `canImport` and availability checks, with a rule-based fallback. It writes no text the player sees.
 - **Widget and Live Activities are local.** The app and widget share data through the App Group `group.io.mgsllc.BobV1` (BobV1.entitlements). Live Activities are started with `pushType: nil` (LiveActivity/LiveActivities.swift), so there are no push tokens and nothing leaves the device.
 - **Matching documents.** docs/PRIVACY.md and the in-app Privacy page (Settings/PrivacyPage.swift) both say "no data collected".
 
@@ -244,8 +244,8 @@ After archiving, use Xcode's "Generate Privacy Report" and "Validate App" to con
 ### Things that could contradict "Data Not Collected" (checked, none is a collection by us)
 
 1. **Speech language pack download.** The first voice use may make iOS download Apple's speech model (`AssetInventory.assetInstallationRequest` in Voice/SpeechInput.swift; the in-app notice says "Connect to Wi-Fi or mobile data, then tap the mic again"). The download is done by the system, not by the app, and no game data goes with it. docs/PRIVACY.md already says this. It does mean "never online" needs one footnote: a one-time system download for voice. If a reviewer asks, point to this.
-2. **Photos add-only and share sheet.** Add-only access is not collection. Sharing is user-initiated.
-3. **Apple Intelligence.** Apple's on-device model; not off-device.
+2. **Photos and share sheet.** Pictures stay in the app; sharing is user-initiated.
+3. **Apple Intelligence.** Apple's on-device model, used only for voice commands; not off-device.
 4. **App Group and Live Activity.** Local sharing only.
 5. **Mic permission strings are in the build.** Permission prompts are not collection, but a reviewer will see them, so the review notes explain them (section 7).
 6. **Launch arguments (DEV ARGS).** In the store build (the project's default Release settings, `JELBIES_DEV_ARGS_COND` empty, not the simulator, not Debug) the code behind the `JELBIES_DEV_ARGS` condition is compiled out: `-NewGame`, `-NewGameCoins`, `-ImportSave`, `-ClearGuest` (Start/StartFlow.swift), the 10,000-coin start balance, the Jelly variant switches and the "(test)" pickers in Settings do not exist. Everything else that reads a launch argument is gated by `DevArgs.enabled` (`-PerfLog` and `-FootLog` saved flags, `-ShowAuto`, `-ShowRank`, `-ParkToys`, `-JellyLook` and the other `-Jelly*` tuning), and in addition the app clears the launch-argument domain at start when dev arguments are off (`DevArgs.stripLaunchArguments`, called first in `BobV1Main.main`). `-AudioLog` is read by Audio/AudioHub.swift without the gate, but it is inert in the store build because the launch arguments are cleared before it is read. None of these collect or send anything, and a player cannot pass launch arguments anyway.
@@ -260,7 +260,7 @@ If any of these changes before submission (for example a crash reporter or analy
 Paste into App Store Connect > App Review Information > Notes. Sign-in required: **No** (leave the demo account fields empty).
 
 ```
-Jelmiko is a fully offline pet game for iPhone and iPad. It never connects to a server: there is no login, no account, no ads, no in-app purchases, no analytics and no tracking. Nothing needs to be set up before testing. On first launch it plays a short intro (tap to skip), then the title screen: tap New Game, name the first Jelmiko, and you are in the room. Every feature is reachable offline in a few taps.
+Jelmiko is a fully offline pet game for iPhone and iPad. It never connects to a server: there is no login, no account, no ads, no analytics and no tracking. Optional one-time in-app purchases (extra Jelmiko and clothing packs, through StoreKit) exist; nothing is needed to play, no subscriptions, no consumables, purchases restore. Nothing needs to be set up before testing. On first launch it plays a short intro (tap to skip), then the title screen: tap New Game, name the first Jelmiko, and you are in the room. Every feature is reachable offline in a few taps.
 
 QUICK TOUR
 - Care: the bottom-right menu has Feed, Drink, Play, Decor and Bedtime. Tap a Jelmiko first to get Dress, Clean, Compete and Come here for that Jelmiko.
@@ -282,7 +282,7 @@ The Jelmiko widget (small, medium, large, and Lock Screen accessory sizes) shows
 OTHER NOTES
 - The app is English only, Light appearance only.
 - It is not in the Kids Category.
-- Park visitor text may be written on the device by Apple Intelligence when the phone supports it (filtered for kids); other phones use pre-written text.
+- Park visitor text is pre-written.
 - Support: dione@mgsllc.io
 ```
 
@@ -344,7 +344,7 @@ These are not in the code and were not invented here.
 2. **Public Support URL.** Required too. The text is ready in `docs/SUPPORT.md`. Host it at a public address. The support email on it is dione@mgsllc.io.
 3. **Marketing URL** is optional.
 4. **Copyright line.** The app target sets no copyright string, and the widget's `INFOPLIST_KEY_NSHumanReadableCopyright` is empty (project.pbxproj line 663). App Store Connect has its own Copyright field: enter the line there, for example `2026 MGS LLC` (year and company wording are the owner's choice).
-5. **Price.** Not set (RELEASE-1.0.md: "pricing (TBD by the user)"). The app has no in-app purchases, so the price is one fixed price or Free. Nothing in the code needs a price tier.
+5. **Price.** Not set (RELEASE-1.0.md: "pricing (TBD by the user)"). The app itself can be one fixed price or Free; the optional in-app purchases are priced in App Store Connect (see scratch store/APP_STORE_CONNECT_PRODUCTS.md). Nothing in the code needs a price tier.
 6. **Availability.** Choose countries and regions, plus the release option (manual, automatic, or phased). Remember Korea gets a regional rating because of the category.
 7. **App icon.** Confirm the final icon is in the asset catalog (RELEASE-1.0.md earlier said "still missing"; the 2026-11-09 launch checks list `AppIcon` plus seven alternate icons as present). The App Store marketing icon is the 1024 x 1024 `AppIcon` image.
 8. **Archiving with DEV ARGS off** (RELEASE-1.0.md, App Store checklist):

@@ -98,12 +98,12 @@ enum PrivacyText {
             "Anything that leaves the game is behind a grown-up hold button: sharing photos, opening the phone's Settings or Shortcuts, and emailing Support."]),
         InfoSection(heading: "Names and saves", paragraphs: [
             "The names you type and everything your Jelmiko have earned stay on this phone."]),
+        InfoSection(heading: "Purchases", paragraphs: [
+            "Optional one-time purchases (extra Jelmiko and clothing packs) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
         InfoSection(heading: "Widgets and Live Activities", paragraphs: [
             "Widgets and Live Activities show the names, moods and pictures of your Jelmiko on your own Home Screen and Lock Screen. That information stays on your phone."]),
-        InfoSection(heading: "Park visitors", paragraphs: [
-            "On phones that support Apple Intelligence, the text for Park visitors (their names and what they say) may be written on the phone by Apple Intelligence. It is asked to keep everything gentle and kid-friendly, and the result is checked and filtered before it is shown. Phones without it use words written in advance."]),
         InfoSection(heading: "Delete everything", paragraphs: [
-            "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your phone. Photos you saved to your Photos library stay there until you delete them."]),
+            "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your phone."]),
         InfoSection(heading: "Contact", paragraphs: [
             "Questions? Email \(contact)."]),
     ]
