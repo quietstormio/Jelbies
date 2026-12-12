@@ -102,10 +102,10 @@ enum SlowWakeTuning {
     static let yawnMouth: Float = 0.95, yawnMouthAt: Float = 0.2, yawnMouthOpenTime: Float = 0.3, yawnMouthCloseAt: Float = 0.62, yawnMouthCloseTime: Float = 0.36
     /// Eyes squeezed shut through the yawn (the `sleepy` closing; the stretch opens them as today).
     static let yawnEyes: Float = 0.95
-    /// A slow wake of the brain's own (not a meal's) that has not finished after this many seconds ends hard: lag <= 2.8 (+0.8 per extra sleeper) + stir 1.2 + get-up 2.53 + yawn 1.0 + stretch 1.75 + look 0.55 + a bed hop.
-    static let cap: Float = 14
+    /// A slow wake of the brain's own (not a meal's) that has not finished after this many seconds ends hard: lag <= 2.8 (+0.8 per extra sleeper) + stir 1.2 + roll 1.0 + yawn 1.0 + stretch 1.75 + look 0.55 + a bed hop.
+    static let cap: Float = 13
     /// The meal group's cap with the yawn in it (was 11).
-    static let mealCap: Float = 13
+    static let mealCap: Float = 12
 }
 
 extension BlobBrain {

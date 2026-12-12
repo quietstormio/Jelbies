@@ -410,38 +410,44 @@ final class MealWakeSoftTests: XCTestCase {
         for row in rows { say("MEALWAKE voice " + row) }
     }
 
-    // MARK: 6 - ONE wake: the meal wake and the tap wake are the morning wake
+    // MARK: 6 - a regular get-up, then the stretch, then the first step
 
-    /// The morning, a meal call and a tap on identical sleepers (same seed): every stage's length. The stir, the get-up (roll), the yawn + stretch + look (stretch begin to the end) match within a frame.
-    private func durations(seed: UInt64, how: String) -> Wake {
+    /// A meal call and a tap on identical sleepers (same seed): the get-up is the regular short one (about a second, never the morning's 1.4 - 2.5 s), the yawn + stretch + look that follow are the morning's
+    /// (about 3.3 s), and the first step comes only after the stretch has ended (never a pop-up straight into walking). The morning wake itself is `testMorningWakeIsUnchanged`.
+    private func regular(seed: UInt64, how: String) -> (w: Wake, walk: Float?) {
         BlobBrain.softMealWake = true
         let lab = sleepLab(seed: seed)
         let b = lab.rigs[0].brain
-        switch how {
-        case "morning": b.idleNight = 0; b.idleDeepNight = 0; b.sleep.minHold = 0
-        case "meal": b.callToMeal(.goTo(SIMD2(0.5, 0.5))); XCTAssertTrue(b.sleep.mealWake)
-        default: b.sleepWake(groggy: true)          // (a tap: BlobBrain.swift)
+        if how == "meal" { b.callToMeal(.goTo(SIMD2(1.6, 1.0))); XCTAssertTrue(b.sleep.mealWake) } else { b.sleepWake(groggy: true) }
+        var w = Wake(), t: Float = 0, last = -1, walk: Float?
+        while t < 30 {
+            lab.tick(watching: false); t += dt
+            if b.idleState.kind == .sleep {
+                if w.stirBegin == nil, b.sleep.stirT >= 0, b.sleep.stirStarted { w.stirBegin = t; w.stirDur = b.sleep.stirDur }
+                if b.sleep.stage == 4 { w.rollDur = b.sleep.rollDur }
+                if w.lookBegin == nil, b.sleep.lookT0 >= 0 { w.lookBegin = t }
+                if b.sleep.stage != last { last = b.sleep.stage; if last == 4 { w.rollBegin = t }; if last == 5 { w.stretchBegin = t } }
+            } else if w.end == nil { w.end = t }
+            if walk == nil, b.activity == .walking { walk = t }
+            if w.end != nil, walk != nil || how == "tap", t > (w.end ?? 0) + 3 { break }
         }
-        return follow(lab)
+        return (w, walk)
     }
 
-    func testMealAndTapWakeStagesEqualTheMorningWake() {
+    func testMealAndTapWakeAreARegularGetUpThenAStretchThenTheFirstStep() {
         var table: [String] = []
         for seed in UInt64(1)...5 {
-            let m = durations(seed: seed, how: "morning"), meal = durations(seed: seed, how: "meal"), tap = durations(seed: seed, how: "tap")
-            func span(_ x: Float?, _ y: Float?) -> Float? { guard let x, let y else { return nil }; return y - x }
-            func parts(_ w: Wake) -> [(String, Float?)] { [("stir", w.stirDur), ("get-up", w.rollDur), ("yawn+stretch", span(w.stretchBegin, w.lookBegin)), ("look+hop", span(w.lookBegin, w.end))] }
-            for (name, w) in [("meal", meal), ("tap", tap)] {
-                for (k, (stage, a)) in parts(w).enumerated() {
-                    guard let b = parts(m)[k].1, let a else { XCTFail("seed \(seed) \(name): no \(stage) duration (\(String(describing: a)) vs \(String(describing: parts(m)[k].1)))"); continue }
-                    XCTAssertEqual(a, b, accuracy: dt + 1e-4, "seed \(seed) \(name): \(stage) is the morning's (\(a) vs \(b))")
-                }
-                if let a = w.rollDur { XCTAssertGreaterThanOrEqual(a, (SleepTuning.getUpSoft.min() ?? 1.5) * 0.95 - 1e-3, "seed \(seed) \(name): the long get-up, not the short one") }
+            for how in ["meal", "tap"] {
+                let (w, walk) = regular(seed: seed, how: how)
+                guard let roll = w.rollDur, let sb = w.stretchBegin, let end = w.end, let rb = w.rollBegin else { XCTFail("seed \(seed) \(how): incomplete wake \(w)"); continue }
+                XCTAssertGreaterThanOrEqual(roll, SleepTuning.getUpShort.lowerBound - 1e-3, "seed \(seed) \(how): the regular get-up"); XCTAssertLessThanOrEqual(roll, SleepTuning.getUpShort.upperBound + 1e-3, "seed \(seed) \(how): not the long morning get-up (\(roll))")
+                XCTAssertEqual(sb - rb, roll, accuracy: 0.1, "seed \(seed) \(how): the roll lasts its get-up")
+                XCTAssertGreaterThan(end - sb, 2.5, "seed \(seed) \(how): the yawn + stretch + look play out (\(end - sb) s) before he stands")
+                if how == "meal" { XCTAssertGreaterThanOrEqual(walk ?? 0, end - dt - 1e-3, "seed \(seed): the first step only after the stretch has ended (step \(f(walk)) vs end \(f(end)))"); XCTAssertNotNil(walk) }
+                table.append("seed \(seed) \(how): stir lag+dur to roll \(f(rb)), get-up \(f(roll)), stretch phase \(f(end - sb)), wake end \(f(end)), first step \(f(walk))")
             }
-            func row(_ w: Wake) -> String { parts(w).map { "\($0.0) \(f($0.1))" }.joined(separator: ", ") }
-            table.append("seed \(seed) | morning: \(row(m)) | meal: \(row(meal)) | tap: \(row(tap))")
         }
-        for row in table { say("MEALWAKE ONE-WAKE " + row) }
+        for row in table { say("MEALWAKE REGULAR " + row) }
     }
 
     /// A quick wake (a trip: `fast` without `slow`) keeps the short get-up and no stir.
@@ -453,5 +459,30 @@ final class MealWakeSoftTests: XCTestCase {
         let w = follow(lab)
         XCTAssertNil(w.stirBegin, "a trip wake has no stir")
         if let r = w.rollDur { XCTAssertLessThanOrEqual(r, SleepTuning.getUpShort.upperBound + 1e-3, "a trip wake keeps the short get-up (\(r))") } else { XCTFail("no roll") }
+    }
+
+    // MARK: 7 - the stretch sound: a meal wake only, once per sleeper
+
+    private func countStretchSounds(_ body: () -> Void) -> Int {
+        var n = 0
+        let was = AudioHub.requestTap
+        AudioHub.requestTap = { if $0 == SFX.wakeStretch.rawValue { n += 1 } }
+        body()
+        AudioHub.requestTap = was
+        return n
+    }
+
+    func testMealWakePlaysTheStretchSoundOncePerSleeperAndATapWakeDoesNot() {
+        BlobBrain.softMealWake = true
+        let meal3 = countStretchSounds { let r = room(n: 3, asleep: [0, 1, 2], seed: 2); _ = meal(r, jelly: nil, watch: [0, 1, 2]) }
+        XCTAssertEqual(meal3, 3, "three sleepers, one stretch sound each")
+        let meal1 = countStretchSounds { let r = room(n: 3, asleep: [1], seed: 3); _ = meal(r, jelly: 1, watch: [1]) }
+        XCTAssertEqual(meal1, 1, "one sleeper, one stretch sound")
+        let tap = countStretchSounds { let lab = sleepLab(seed: 2); lab.rigs[0].brain.sleepWake(groggy: true); _ = follow(lab) }
+        XCTAssertEqual(tap, 0, "a tap wake plays no stretch sound")
+        let morning = countStretchSounds { let lab = sleepLab(seed: 2); let b = lab.rigs[0].brain; b.idleNight = 0; b.idleDeepNight = 0; b.sleep.minHold = 0; _ = follow(lab) }
+        XCTAssertEqual(morning, 0, "the morning wake plays none")
+        XCTAssertGreaterThan(SFX.wakeStretch.gain, 0); XCTAssertLessThan(SFX.wakeStretch.gain, 0.8, "quiet")
+        XCTAssertNotNil(SoundCaptions.text(.wakeStretch, jelly: nil), "captioned")
     }
 }

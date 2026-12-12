@@ -142,7 +142,7 @@ final class NightRestTests: XCTestCase {
     func testPokeWakesOnlyThatSleeper() {
         make(); allAsleep()
         care.pokeSleeper(1)
-        go(0.5)
+        go(3)          // (the tap is the staged morning wake: lag + stir ~1-2 s, then the roll; `wakeAsked` is set at the roll)
         XCTAssertTrue(brains[1].sleep.groggy && brains[1].sleep.wakeAsked, "1 rolls up groggy")
         go(10)
         XCTAssertFalse(brains[1].isSleeping, "and is up")

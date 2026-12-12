@@ -125,7 +125,7 @@ final class SleepGetUpTests: XCTestCase {
                 XCTAssertLessThan(o.endGap, 0.05, "\(kind) \(seed): standing on the floor at the end")
                 XCTAssertLessThan(o.rootJump, 0.01, "\(kind) \(seed): the root does not jump")
                 XCTAssertLessThan(o.endTilt, 0.4, "\(kind) \(seed): upright at the end")
-                XCTAssertGreaterThan(o.dur, 1.4, "\(kind): one wake: a normal wake, a poke and a meal all get the morning's long get-up (only a quick trip / competition wake is short)")
+                if kind == .normal { XCTAssertGreaterThan(o.dur, 1.4, "a normal wake takes its time") } else { XCTAssertLessThan(o.dur, 1.2, "a poke / a meal is about a second") }
             }
         }
         XCTAssertEqual(seen, [0, 1, 2], "all three variants appear")
