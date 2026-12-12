@@ -142,13 +142,14 @@ struct PremiumStoreView: View {
             let landscape = geo.size.width > geo.size.height
             ZStack {
                 Group {
-                    if let p = pack { packPage(p, size: geo.size, landscape: landscape) }
+                    if route == SkinPackPage.route { SkinPackPage(size: geo.size, inset: inset, home: home, back: { withAnimation(.easeInOut(duration: 0.3)) { route = nil } }) }
+                    else if let p = pack { packPage(p, size: geo.size, landscape: landscape) }
                     else { front(size: geo.size, landscape: landscape) }
                 }
                 .transition(.opacity)
             }
             .overlay(alignment: .top) {          // the front scrolls under a solid plum band, so nothing ever runs under the status bar or the close button
-                if pack == nil, frontPad(geo.size) == nil {
+                if pack == nil, route != SkinPackPage.route, frontPad(geo.size) == nil {
                     ZStack(alignment: .topTrailing) {
                         VStack(spacing: 0) {          // a solid band in the page's own plum, as tall as the button row (nothing readable passes under the X), then a short fade
                             Rectangle().fill(Lux.plum).frame(height: inset.top + 52)
@@ -163,10 +164,6 @@ struct PremiumStoreView: View {
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
         .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
-        .sheet(isPresented: $bundleSheet) {
-            SpringBundleSheet(store: store, home: home.count, camp: JellyCamp.load(home: home).count, buy: { Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } } }, close: { bundleSheet = false }, fitted: $bundleFit)
-                .springBundleSheetSizing(fitted: bundleFit, fallback: [.medium, .large])
-        }
         .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .onAppear {
             camera.reduceMotion = reduce
@@ -188,7 +185,8 @@ struct PremiumStoreView: View {
         .onChange(of: shown) { _, _ in refreshDress() }
         .onChange(of: dts) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
         .onChange(of: who) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
-        .onChange(of: route) { _, _ in model = nil; playing = nil; spun = false; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
+        .onChange(of: route) { _, r in model = nil; playing = nil; spun = false; camera.release(); if r == SkinPackPage.route { return }          // (the skin pack page runs its own camera and its own one stage)
+            PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
         .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
         .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("premium-store").allowsHitTesting(false) }          // (a marker: an identifier on the whole page would replace every button's own)
         #if targetEnvironment(simulator)
@@ -1128,7 +1126,7 @@ struct PremiumStoreView: View {
     }
 
     private var bundleCard: some View {
-        Button { AudioHub.shared.uiTap(); bundleSheet = true } label: {
+        Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = SkinPackPage.route } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("All 8 specials").font(Lux.font(18, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7)
@@ -1145,7 +1143,7 @@ struct PremiumStoreView: View {
 
     private func padBundleCard(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat) -> some View {
         let (d, n) = padDiscs(f, rowH: rowH, cardW: cardW, items: 3)
-        return Button { AudioHub.shared.uiTap(); bundleSheet = true } label: {
+        return Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = SkinPackPage.route } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text("All 8 specials").font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
                 Text("8 Jelmiko").font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
