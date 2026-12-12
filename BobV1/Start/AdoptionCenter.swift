@@ -80,11 +80,6 @@ struct AdoptionCenter: View {
     @State private var wallet = DropsWallet()
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
-    @State private var bundleSheet = false
-    @State private var bundleFit: CGFloat = 0          // the bundle sheet's own height (it fits its content: no empty band)
-    @State private var gateBuy = false
-    @State private var gateTarget: BuyTarget = .species
-    private enum BuyTarget { case species, bundle }
     @State private var home: [Int]
     /// Who is at Jelmiko Camp (JellyCamp): counts for names and for the twin check, and for the price once home is full.
     @State private var camp: [Int]
@@ -193,46 +188,6 @@ struct AdoptionCenter: View {
     }
     /// This page's special is already the player's (StoreKit entitlement): adopting it costs 0 coins.
     private var owns: Bool { mode == .more && info.isSpecial && store.owns(info.character) }
-    /// What the money button says for this page (hidden unless a special is for sale and the products loaded, or it is owned).
-    private var moneyState: SpringStates.Money {
-        guard mode == .more, info.isSpecial, SpringProducts.slugs[info.character] != nil else { return .hidden }          // (only the eight StoreKit specials; the test unlock does not hide it: the phone shows what a player sees)
-        let m = SpringStates.money(owned: owns, price: store.moneyAvailable ? store.price(for: info.character) : nil, pending: store.isPending(info.character), home: home.count, camp: camp.count)
-        return m == .hidden ? .unavailable : m          // (products not loaded: the button stays, greyed "Not available")
-    }
-    /// The coin half of the two-choice row.
-    private var coinChoice: SpringChoiceRow.Coin {
-        let p = AdoptionPrice.special(for: info.character)
-        switch pickState {
-        case .needMore(let n): return .need(price: p, missing: n)
-        case .full: return .full(p)
-        default: return .afford(p)
-        }
-    }
-    /// The two-choice row replaces the single coin button on a special's pick page when money is for sale and it is not owned.
-    private var showsChoice: Bool { step == .pick && pickedCand != nil && { if case .hidden = moneyState { return false }; return !owns }() }
-    /// The bundle chip ("All 8 · $9.99" / Restore): on the stage's bottom row beside "Drag to spin", never near the Jelmiko. Specials' species page only, once the products loaded.
-    @ViewBuilder private func bundleChip(_ u: CGFloat) -> some View {
-        if mode == .more, info.isSpecial, step == .species, SpringProducts.slugs[info.character] != nil {          // (the bundle is the eight StoreKit specials: not shown on Tiger's coins-only page)
-            if store.ownsAll { SpringTag(kind: .bundleOwned, u: u) { bundleSheet = true } }
-            else if store.moneyAvailable, let bp = store.bundlePrice { SpringTag(kind: .bundle(bp), u: u) { bundleSheet = true } }
-            else { SpringTag(kind: .bundleUnavailable, u: u) { bundleSheet = true } }
-        }
-    }
-    private func buyMoney() {
-        gateTarget = .species; gateBuy = true
-    }
-    private func performBuy() {
-        switch gateTarget {
-        case .species:
-            let species = pick
-            Task { @MainActor in
-                let outcome = await store.buy(species: species)
-                if outcome == .success, step == .pick, pick == species { toNaming() }
-            }
-        case .bundle:
-            Task { @MainActor in if await store.buyBundle() == .success { bundleSheet = false } }
-        }
-    }
     private var price: Int? { pickedCand.flatMap { price(for: $0) } }
     /// Affordable and room for one more (the price is nil when the room is full). Owning the species already is fine: duplicates are allowed.
     private func canAdopt(_ c: JellyCandidate) -> Bool { price(for: c).map { $0 <= wallet.count } ?? false }
@@ -291,19 +246,13 @@ struct AdoptionCenter: View {
             camera.release(); emoteTask?.cancel(); JellyVariants.clearPreviews()
             for s in 0..<JellyRoster.knownCount { for k in 0..<JellyRoster.previewSlots { StartFlow.resetCharacterState(JellyRoster.previewID(species: s, slot: k)) } }          // scratch preview ids never keep anything
         }
-        .parentGate(isPresented: $gateBuy) { performBuy() }
         #if targetEnvironment(simulator)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SpringCaptureTap"))) { n in          // capture aid (simulator only): the harness presses the same buttons a finger would
             switch n.userInfo?["what"] as? String {
-            case "money": if showsChoice, SpringStates.moneyEnabled(moneyState) { buyMoney() }
             case "coin": if step == .pick, canAdopt { ctaAction() }
             case "owned": if step == .pick, owns, canAdopt { ctaAction() }
             case "bring": if naming { bringHome() }
             case "pick": if step == .species { toPick() }
-            case "bundle": bundleSheet = true
-            case "pay": store.answerPreview(paid: true)          // (layout preview stand-in card)
-            case "cancel": store.answerPreview(paid: false)
-            case "closebundle": bundleSheet = false
             case "about": tab = .about
             case "tricks": tab = .moves
             case "move0", "move1", "move2":
@@ -312,11 +261,6 @@ struct AdoptionCenter: View {
             }
         }
         #endif
-        .sheet(isPresented: $bundleSheet) {
-            SpringBundleSheet(store: store, home: home.count, camp: camp.count, buy: { gateTarget = .bundle; performBuy() }, close: { bundleSheet = false }, fitted: $bundleFit)
-                .springBundleSheetSizing(fitted: bundleFit, fallback: UIScreen.main.bounds.height < 760 ? [.large] : [.medium, .large])          // the smallest phone (and a phone on its side): full height, the eight + buy + Restore + Done all show
-        }
-        .modifier(SpringPreviewPaymentCard(store: store, enabled: !bundleSheet))          // REMOVE BEFORE APP STORE (layout preview)
         .accessibilityIdentifier("adoption-center")
     }
 
@@ -795,7 +739,6 @@ struct AdoptionCenter: View {
     private var flowCTA: some View {
         Group {
             if naming { flowCtaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
-            else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, stacked: true, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }) }
             else { flowCtaButton(ctaLabel(1), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
@@ -1026,7 +969,7 @@ struct AdoptionCenter: View {
         return rows
     }
     /// The "Rare find" tag shows for the top tier (4,000 coins), beside the subtitle.
-    private var rareTagOn: Bool { mode == .more && info.isSpecial && AdoptionPrice.special(for: info.character) == AdoptionPrice.rareSpecial }
+    private var rareTagOn: Bool { mode == .more && info.isSpecial && AdoptionPrice.tierCoins(for: info.character) >= AdoptionPrice.rareSpecial }
 
     /// The still home-room status line (Jelly Spring only): how many Jelbies are home and how many more fit.
     private var roomText: String {
@@ -1148,7 +1091,6 @@ struct AdoptionCenter: View {
                 roundButton("chevron.right", label: "Next Jelmiko", u: u) { step(1) }.offset(x: tight ? 374 : 382, y: 399 - 130 - 22)
                 if !bottomRowHidden {          // a phone on its side while the adoption line shows: that row is the line's place
                     dragPill.pickerKeepClear().offset(x: 220 - 60, y: 571 - 130 - 15)
-                    bundleChip(u).pickerKeepClear().frame(width: 140, height: 30, alignment: .leading).offset(x: 220 + 60 + 8, y: 571 - 130 - 16)
                 }
             } else if row {
                 rowBands(proj, u: u, chips: chips)
@@ -1589,7 +1531,6 @@ struct AdoptionCenter: View {
     private func cta(_ u: CGFloat) -> some View {
         Group {
             if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
-            else if showsChoice { SpringChoiceRow(coin: coinChoice, money: moneyState, buyCoin: { ctaAction() }, buyMoney: { buyMoney() }).frame(width: 400, height: 68) }
             else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
         .pickerKeepClear()
@@ -1610,10 +1551,8 @@ struct AdoptionCenter: View {
     }
     /// The species page's button: "<name> · coin price" with one small line under it when it matters (need more / Goes to Camp / Home and Camp are full / or $2.99).
     private var speciesButton: SpringStates.SpeciesButton {
-        var money: String?
-        switch moneyState { case .buy(let p), .pending(let p): money = p; default: break }
         let coins = mode == .first ? 0 : AdoptionPrice.next(home: home.count, camp: camp.count, rare: false, special: info.isSpecial, species: info.character)
-        return SpringStates.speciesButton(first: mode == .first, owned: owns, coins: coins, wallet: wallet.count, home: home.count, camp: camp.count, money: money)
+        return SpringStates.speciesButton(first: mode == .first, owned: owns, coins: coins, wallet: wallet.count, home: home.count, camp: camp.count, money: nil)
     }
     @ViewBuilder private func speciesLabel(_ u: CGFloat) -> some View {
         let b = speciesButton

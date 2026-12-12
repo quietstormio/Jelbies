@@ -46,7 +46,7 @@ final class SpringPageTests: XCTestCase {
         let rows = AdoptionCenter.dotRows(25)
         XCTAssertEqual(rows.map(\.count), [13, 12])
         XCTAssertEqual(rows.flatMap { $0 }, Array(0..<25))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 15, "the four starters + the eight StoreKit specials + Tiger + Rose Gold + Titanium")
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 18, "the 18 on sale")
     }
 
     /// Any count of pages lays out in balanced rows that fit the canvas, and so every phone width and landscape (the canvas is scaled by `u <= screenWidth / 440`): measured as frames, no overlap.

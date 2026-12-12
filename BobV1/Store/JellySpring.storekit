@@ -3,7 +3,7 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1.99",
       "familyShareable": false,
       "internalID": "37B16B1A-D02D-46C7-82FD-4DF8448B4A27",
       "localizations": [
@@ -18,7 +18,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1.99",
       "familyShareable": false,
       "internalID": "7A4A7CC2-B9E9-436B-B611-2115FF4A1D8E",
       "localizations": [
@@ -33,7 +33,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "2.99",
       "familyShareable": false,
       "internalID": "4684420E-70BB-44BC-9275-D8FCC925EAD5",
       "localizations": [
@@ -48,7 +48,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "481A5800-4DA6-49DB-934B-18608126DBE0",
       "localizations": [
@@ -63,7 +63,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "8C400EAA-8EC5-416D-A7A0-CBD7BCAC3E51",
       "localizations": [
@@ -93,7 +93,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "0.99",
       "familyShareable": false,
       "internalID": "7275E72F-04AD-448E-8B61-F96B07ECF141",
       "localizations": [
@@ -108,7 +108,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "3C60E280-4DD9-4671-95EB-0CEC752BFCF5",
       "localizations": [
@@ -123,7 +123,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "467745CB-DE35-4D9C-AA3F-0E1B96F38950",
       "localizations": [
@@ -138,7 +138,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "4.99",
       "familyShareable": false,
       "internalID": "111317D3-FD1B-45FD-9F15-CE97A16BC546",
       "localizations": [
@@ -153,7 +153,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "1.99",
       "familyShareable": false,
       "internalID": "06AE98F5-DF59-4E2B-859B-86DF908B3D26",
       "localizations": [
@@ -228,7 +228,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "2.99",
       "familyShareable": false,
       "internalID": "7CAFBADA-D958-4865-8BFF-F1741AA6284E",
       "localizations": [
@@ -243,7 +243,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "2.99",
       "familyShareable": false,
       "internalID": "1173C83D-C0B9-4C5C-AF98-0ACD67B209C4",
       "localizations": [
@@ -258,7 +258,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "2.99",
       "familyShareable": false,
       "internalID": "CE71A23A-8EA6-4551-AF75-F0824A21DB45",
       "localizations": [
@@ -273,7 +273,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "240D5CF5-8859-4B75-A6DC-8C648E8A0956",
       "localizations": [
@@ -288,7 +288,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "3AB75341-C142-4FA0-A369-670974F0F5AF",
       "localizations": [
@@ -303,7 +303,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "1.99",
+      "displayPrice": "4.99",
       "familyShareable": false,
       "internalID": "4986FDDB-77F9-42DB-9783-EE90897F7DC0",
       "localizations": [
@@ -318,7 +318,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1.99",
       "familyShareable": false,
       "internalID": "489C9EEB-C394-47F0-AC6C-2CFF6EA5796C",
       "localizations": [
@@ -333,7 +333,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "3.99",
       "familyShareable": false,
       "internalID": "A55D96C9-14B9-48B5-8634-B36E120386FE",
       "localizations": [
@@ -348,7 +348,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "2.99",
+      "displayPrice": "4.99",
       "familyShareable": false,
       "internalID": "15DAD3B0-F98A-4970-BB90-5D5EF1F65A72",
       "localizations": [
@@ -360,6 +360,81 @@
       ],
       "productID": "io.mgsllc.BobV1.special.titanium",
       "referenceName": "Titanium",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "D41FD00C-E331-4D60-922D-3B37739FC337",
+      "localizations": [
+        {
+          "description": "Adopt Blue from the Jelly Spring, free, for good.",
+          "displayName": "Blue",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.blue",
+      "referenceName": "Blue",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "197E8FC5-DBAA-449B-9B1C-9E4073857FCC",
+      "localizations": [
+        {
+          "description": "Adopt Lemon Drop from the Jelly Spring, free, for good.",
+          "displayName": "Lemon Drop",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.lemon-drop",
+      "referenceName": "Lemon Drop",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "D5324D0F-8EDE-4DC2-856A-C1237573AD7F",
+      "localizations": [
+        {
+          "description": "Adopt Taro from the Jelly Spring, free, for good.",
+          "displayName": "Taro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.taro",
+      "referenceName": "Taro",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "0FF32D72-D91E-4977-B2B2-CB6F3F8F1D17",
+      "localizations": [
+        {
+          "description": "Adopt Matcha from the Jelly Spring, free, for good.",
+          "displayName": "Matcha",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.matcha",
+      "referenceName": "Matcha",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "71941194-F460-40AC-873B-74AE6FB57B56",
+      "localizations": [
+        {
+          "description": "Adopt Berry from the Jelly Spring, free, for good.",
+          "displayName": "Berry",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.special.berry",
+      "referenceName": "Berry",
       "type": "NonConsumable"
     },
     {

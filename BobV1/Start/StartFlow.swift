@@ -501,25 +501,15 @@ struct GameHost: View {
 /// Adoption prices (Drops). Rationale: a race pays 305-910 for a win, so an original Jelbie (600, flat) is about two Puddle wins, well above the dearest trick page
 /// (55) and decor piece (90), so the room fills over weeks. A rare Jelly Spring colour (an exclusive mutation) costs +300 on top, so the most anyone pays for an original is 900. The first Jelbie of a new game is free.
 enum AdoptionPrice {
-    /// Three special tiers (owner 2026-12-01): 2,000 / 3,000 / 4,000 coins, with the cash prices $0.99 / $1.99 / $2.99 (Store/JellySpring.storekit). `special(for:)` is the ONE source of
-    /// truth; `special` is the base tier (what a call without a species pays), `midSpecial` the middle, `rareSpecial` the "really special" top tier (the sparkle tag).
+    /// Coin prices follow the Spring's tab (owner 12-11): Classics 600, Critters 2,000, Fades 3,000, Gems 4,000, Shinies 5,000 (`SpringLineup`, the ONE table; the premium store sells the same look at $0.99 ... $4.99).
+    /// `special` is the base amount a call without a species pays; `midSpecial` / `rareSpecial` are the Fades / Gems steps (the sparkle tag shows from Gems up).
     static let special = 2000, midSpecial = 3000, rareSpecial = 4000
-    /// Base tier (2,000 coins, $0.99): Teddy, Panda, Pearl. Middle (3,000, $1.99): Moomoo, Sugar Cloud. Top (4,000, $2.99): Opal, Goldie, Stargazer, Rose Gold, Titanium.
-    static let midSpecialSpecies: Set<Int> = [JellyRoster.mooID, JellyRoster.cottonCandyID]
-    static let rareSpecialSpecies: Set<Int> = [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
-    /// The 13 later looks (coins only, no StoreKit product yet): 4,000 = Marble, Silver, Ruby, Sapphire; 3,000 = Cocoa, Rosie (Blush), Sunset, Ocean, Lagoon, Fizzy Pop, Clover, Daydream, Penny.
-    static let laterTopSpecies: Set<Int> = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
-    static let laterMidSpecies: Set<Int> = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID,
-                                            JellyRoster.lemonLimeID, JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
     static func special(for species: Int) -> Int {
         if TestAllSpecies.enabled { return 0 }          // REMOVE BEFORE APP STORE (phone test unlock)
         return tierCoins(for: species)
     }
-    /// The coin tier of a special (2,000 / 3,000 / 4,000), ignoring the test unlock: the cash tier ($0.99 / $1.99 / $2.99) follows it.
-    static func tierCoins(for species: Int) -> Int {
-        if rareSpecialSpecies.contains(species) || laterTopSpecies.contains(species) { return rareSpecial }
-        return midSpecialSpecies.contains(species) || laterMidSpecies.contains(species) ? midSpecial : special
-    }
+    /// The coin price of a species by its Spring tab (600 / 2,000 / 3,000 / 4,000 / 5,000), ignoring the test unlock: the cash step ($0.99 ... $4.99) follows it.
+    static func tierCoins(for species: Int) -> Int { SpringLineup.coins(for: species) }
     /// The four originals (Bob, Pip, Moss, Lavender): a flat 600 JellyCoins every time (owner 2026-12-01), whichever slot (2nd, 3rd, or Camp); a rare colour adds 300. The first one is free.
     static let original = 600, rareSurcharge = 300
     /// Jelly Spring specials: 2,000, 3,000 or 4,000 JellyCoins by tier (`special(for:)`), whichever slot they fill: a long saving goal, so they feel earned. A special never carries a rare colour or the rare surcharge.

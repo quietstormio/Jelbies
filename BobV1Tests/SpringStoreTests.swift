@@ -33,35 +33,35 @@ final class SpringStoreTests: XCTestCase {
 
     // MARK: ids
 
-    func testSlugTableCoversExactlyTheLaunchSpecials() {
-        let n = SpringProducts.slugs.count          // every non-original look except Berry: the 8 launch specials + Tiger + Rose Gold + Titanium + the 13 held-back looks = 24
-        XCTAssertEqual(n, 24)
-        XCTAssertEqual(Set(SpringProducts.slugs.keys), Set(SpeciesInfo.allSpecialCandidates).union([JellyRoster.tigerID]).subtracting([JellyRoster.berryID]))
+    func testSlugTableCoversEveryLookWithAProduct() {
+        let n = SpringProducts.slugs.count          // 12-11: EVERY look 0..<knownCount has a product: the 18 on sale and the 11 held back = 29
+        XCTAssertEqual(n, JellyRoster.knownCount)
+        XCTAssertEqual(Set(SpringProducts.slugs.keys), Set(0..<JellyRoster.knownCount))
         XCTAssertTrue(SpeciesInfo.storeSpecials.isSubset(of: Set(SpringProducts.slugs.keys)))
         XCTAssertEqual(Set(SpringProducts.bundleSpecies), SpeciesInfo.storeSpecials, "the bundle still covers the eight launch specials")
         XCTAssertEqual(Set(SpringProducts.slugs.values).count, n)
         XCTAssertEqual(SpringProducts.allIDs.count, n + 1)
         XCTAssertEqual(Set(SpringProducts.allIDs).count, n + 1)
-        XCTAssertNil(SpringProducts.productID(for: JellyRoster.berryID))
+        XCTAssertEqual(SpringProducts.productID(for: JellyRoster.berryID), "io.mgsllc.BobV1.special.berry")
         XCTAssertEqual(SpringProducts.ownedSpecies(entitled: [SpringProducts.bundleID]), Set(SpringProducts.bundleSpecies))
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.teddyID), "io.mgsllc.BobV1.special.teddy")
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.cottonCandyID), "io.mgsllc.BobV1.special.cotton-candy")
-        XCTAssertNil(SpringProducts.productID(for: 0))
+        XCTAssertEqual(SpringProducts.productID(for: 0), "io.mgsllc.BobV1.special.blue", "an original sold singly in the cash Spring")
+        XCTAssertEqual(SpringProducts.ownedSpecies(entitled: ["io.mgsllc.BobV1.special.lemon-drop"]), [1], "an original's product unlocks just that kind")
     }
 
-    func testAllNineProductsLoadWithTheStoreKitPrices() async {
+    func testAllProductsLoadWithTheStoreKitPrices() async {
         let store = freshStore()
         await store.loadProducts()
         XCTAssertEqual(store.availability, .available)
         XCTAssertEqual(store.products.count, SpringProducts.allIDs.count)
-        XCTAssertEqual(store.price(for: JellyRoster.teddyID)?.contains("0.99"), true)
-        XCTAssertEqual(store.price(for: JellyRoster.mooID)?.contains("1.99"), true)
-        XCTAssertEqual(store.price(for: JellyRoster.opalID)?.contains("2.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.teddyID)?.contains("1.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.mooID)?.contains("3.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.opalID)?.contains("3.99"), true)
+        XCTAssertEqual(store.price(for: JellyRoster.berryID)?.contains("0.99"), true)
         XCTAssertEqual(store.bundlePrice?.contains("9.99"), true)
-        // every product's cash price matches its coin tier: 2,000 = $0.99, 3,000 = $1.99, 4,000 = $2.99
-        let cash = [2000: "0.99", 3000: "1.99", 4000: "2.99"]
-        let saved = TestAllSpecies.enabled; TestAllSpecies.enabled = false; defer { TestAllSpecies.enabled = saved }
-        for s in SpringProducts.slugs.keys { XCTAssertEqual(store.price(for: s)?.contains(cash[AdoptionPrice.special(for: s)] ?? "?"), true, "species \(s)") }
+        // every on-sale product's cash price is its table price (SpringLineup): Classics $0.99, then $1.99 / $2.99 / $3.99 by position
+        for s in SpringLineup.onSale { XCTAssertEqual(store.price(for: s)?.contains(String(SpringLineup.cash(for: s).dropFirst())), true, "species \(s)") }
     }
 
     // MARK: buy, own, adopt free
@@ -201,11 +201,11 @@ final class SpringPreviewTests: XCTestCase {
         let o = await store.buy(species: JellyRoster.teddyID)
         XCTAssertEqual(o, .unavailable); XCTAssertNil(store.previewRequest); XCTAssertFalse(store.owns(JellyRoster.teddyID))
         TestAllSpecies.enabled = true
-        XCTAssertTrue(store.previewOn); XCTAssertEqual(store.price(for: JellyRoster.teddyID), "$0.99"); XCTAssertEqual(store.price(for: JellyRoster.opalID), "$2.99")
-        XCTAssertEqual(store.bundlePrice, "$9.99"); XCTAssertNil(store.price(for: JellyRoster.berryID)); XCTAssertNil(store.price(for: 0))
+        XCTAssertTrue(store.previewOn); XCTAssertEqual(store.price(for: JellyRoster.teddyID), "$1.99"); XCTAssertEqual(store.price(for: JellyRoster.opalID), "$3.99")
+        XCTAssertEqual(store.bundlePrice, "$9.99"); XCTAssertEqual(store.price(for: JellyRoster.berryID), "$0.99"); XCTAssertEqual(store.price(for: 0), "$0.99")
         let t = Task { await store.buy(species: JellyRoster.teddyID) }
         for _ in 0..<50 where store.previewRequest == nil { try? await Task.sleep(nanoseconds: 20_000_000) }
-        XCTAssertEqual(store.previewRequest, .init(name: "Teddy", price: "$0.99"))
+        XCTAssertEqual(store.previewRequest, .init(name: "Teddy", price: "$1.99"))
         store.answerPreview(paid: false)
         let cancelled = await t.value
         XCTAssertEqual(cancelled, .cancelled); XCTAssertFalse(store.owns(JellyRoster.teddyID))

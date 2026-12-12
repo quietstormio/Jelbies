@@ -65,26 +65,5 @@ final class SidewaysBiggerUITests: XCTestCase {
         _ = log("results_p", app, ["results-place", "results-podium", "results-scores", "results-drops", "results-cup", "results-tip", "results-again", "results-done"])
         app.terminate()
     }
-
-    @MainActor func testBundleSheetSideways() {
-        for landscape in [true, false] {
-            let app = launch(["-NewGame", "lavender", "-NewGameCoins", "10000", "-PickerMode", "more", "-PickerPage", "20", "-Jelbies.tip.spring.v1", "YES", "-Jelbies.tip.town.v1", "YES"], landscape: landscape, roster: false)
-            let tag = el(app, "spring-tag-bundle")
-            XCTAssertTrue(tag.waitForExistence(timeout: 60), "bundle tag missing")
-            tag.tap()
-            XCTAssertTrue(el(app, "spring-bundle-sheet").waitForExistence(timeout: 30))          // (the sheet carries one identifier for everything inside it)
-            sleep(2); shot(landscape ? "bundle_l" : "bundle_p")
-            let f = log(landscape ? "bundle_l" : "bundle_p", app, ["spring-bundle-sheet"])
-            if landscape {
-                let w = app.windows.firstMatch.frame
-                for (id, r) in f { XCTAssertLessThanOrEqual(r.maxY, w.maxY + 0.5, id); XCTAssertLessThanOrEqual(r.maxX, w.maxX + 0.5, id) }
-                let name = app.staticTexts["Sugar Cloud"].firstMatch.frame, title = app.staticTexts["All 8 specials"].firstMatch.frame, c = sizeClass(app)
-                try? "Sugar Cloud \(name)\nTitle \(title)\n".write(toFile: (ProcessInfo.processInfo.environment["BIG_SHOTS"] ?? "/tmp") + "/bundle_name.txt", atomically: true, encoding: .utf8)
-                XCTAssertLessThanOrEqual(name.maxX, w.maxX - 8, "the last name is cut by the edge")
-                if c.small { XCTAssertEqual(title.height, 31, accuracy: 3, "the smallest phone's title changed") }
-                if c.big { XCTAssertGreaterThan(title.height, 33) }
-            }
-            app.terminate()
-        }
-    }
+    // (testBundleSheetSideways removed 12-11: the Spring no longer sells for money; SkinPackPageUITests covers the premium store page.)
 }

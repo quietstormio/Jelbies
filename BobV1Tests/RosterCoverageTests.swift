@@ -37,8 +37,7 @@ final class RosterCoverageTests: XCTestCase {
     /// Jelly Spring: on sale (the four starters + `SpeciesInfo.special`), or held back from 1.0 with a reason.
     static let springHeldBack: [Int: String] = {
         var d: [Int: String] = [:]
-        for id in [9, 11, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26] { d[id] = "held back from 1.0: release 2-4 per update (project-held-back-specials)" }
-        d[JellyRoster.berryID] = "held back: never for sale until the owner says"
+        for id in SpringLineup.later { d[id] = "held back from 1.0: release 2-4 per update (project-held-back-specials)" }          // (12-11: Tiger and Titanium left the sale list; Berry, Sunset, Ruby, Ocean, Sapphire joined it)
         return d
     }()
 

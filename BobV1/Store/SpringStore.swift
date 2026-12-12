@@ -206,7 +206,7 @@ final class SpringStore {
     var previewRequest: PreviewRequest?
     @ObservationIgnored private var previewContinuation: CheckedContinuation<Bool, Never>?
     static func previewTierPrice(_ species: Int) -> String {
-        switch AdoptionPrice.tierCoins(for: species) { case 4000: return "$2.99"; case 3000: return "$1.99"; default: return "$0.99" }
+        SpringLineup.cash(for: species)          // (the category's price: Classics $0.99 ... Shinies $4.99)
     }
     private func previewItem(for id: String) -> PreviewRequest? {
         if id == SpringProducts.bundleID { return PreviewRequest(name: "All 8 specials", price: "$9.99") }

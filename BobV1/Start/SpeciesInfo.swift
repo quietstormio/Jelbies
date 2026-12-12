@@ -44,13 +44,12 @@ struct SpeciesInfo {
     /// The eight that have a StoreKit product AND are in the bundle: Teddy, Pearl, Panda, Opal, Moo, Gold, Midnight, Cotton Candy (the bundle stays these eight).
     /// Also on sale at launch, singly (12-10): Rose Gold 27 and Titanium 28 (4,000 coins or $2.99 each, not in the bundle) and Tiger 7 (coins only).
     static let storeSpecials: Set<Int> = [4, 5, 6, 12, 13, 10, 18, 19]
-    static let singleLaunchSpecials: Set<Int> = [JellyRoster.tigerID, JellyRoster.roseGoldID, JellyRoster.titaniumID]
     /// Back to the launch eight (12-02). To release held-back looks in an update, add their ids (e.g. `storeSpecials.union([9, 11])`): the page dots lay themselves out in one or two rows (AdoptionCenter.dotRows).
     /// Capture aid (simulator / dev builds only, `-SpringAllSpecials 1`): every look that could be sold is a Spring page, so the held-back species' moves can be filmed from the Special Moves tab.
     static let captureAll: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SpringAllSpecials") != 0
-    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : storeSpecials.union(singleLaunchSpecials) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
+    static var launchSpecials: Set<Int> { captureAll || TestAllSpecies.enabled ? Set(allSpecialCandidates) : Set(SpringLineup.onSale) }          // (Tiger 7: coins only, no StoreKit product: AdoptionPrice base tier 2,000)
     /// Every look that could be sold, in page order (the tab-grouped `springLayout`, minus the four starters); `special` is this list cut to `launchSpecials`.
-    static var allSpecialCandidates: [Int] { springLayout.map(\.id).filter { $0 >= JellyRoster.characterCount && ($0 != JellyRoster.berryID || captureAll || TestAllSpecies.enabled) } }          // (SpringTabs.springLayout order: grouped by tab)
+    static var allSpecialCandidates: [Int] { springLayout.map(\.id).filter { $0 >= JellyRoster.characterCount } }          // (SpringTabs.springLayout order: grouped by tab)
     /// The special species sold in the Jelly Spring for JellyCoins (never the free first gift), in page order: `allSpecialCandidates` that are in `launchSpecials` (AdoptionPrice.special).
     static var special: [Int] {
         #if targetEnvironment(simulator)

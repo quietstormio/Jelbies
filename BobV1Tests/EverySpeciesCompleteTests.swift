@@ -29,8 +29,8 @@ final class EverySpeciesCompleteTests: XCTestCase {
             XCTAssertNotNil(JellyCandidates.lovedSnack(id).flatMap { Consumables.with(id: $0) }, "\(tag) favourite food exists in the shop")
             if id >= JellyRoster.characterCount {
                 let price = AdoptionPrice.tierCoins(for: id)
-                XCTAssertTrue([2000, 3000, 4000].contains(price), "\(tag) price \(price)")
-                if id != JellyRoster.berryID { XCTAssertNotNil(SpringProducts.productID(for: id), "\(tag) product") }
+                XCTAssertTrue([600, 2000, 3000, 4000].contains(price), "\(tag) price \(price)")
+                XCTAssertNotNil(SpringProducts.productID(for: id), "\(tag) product")
             }
             if id >= 4 { XCTAssertEqual(NameIdeas.pool[id]?.isEmpty, false, "\(tag) name ideas") }
         }
@@ -38,17 +38,18 @@ final class EverySpeciesCompleteTests: XCTestCase {
         for id in 0..<JellyRoster.knownCount { XCTAssertEqual(WidgetBridge.character(ofColor: WidgetBridge.colorName(id)), id, "widget colour name round trip \(id)") }
     }
 
-    func testRoseGoldAndTitaniumAreOnSaleAtLaunchInShinies() {
+    func testRoseGoldIsOnSaleAtLaunchInShiniesAndTitaniumIsHeldBack() {
         TestAllSpecies.enabled = false
         let shinies = SpeciesInfo.special.filter { SpeciesInfo.springTab(of: $0) == .shinies }
-        XCTAssertEqual(shinies, [10, 5, 27, 28], "Goldie, Pearl, Rose Gold, Titanium on sale (Silver and Penny are held back)")
-        XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == .shinies }.map(\.id), [10, 11, 26, 5, 27, 28])
+        XCTAssertEqual(shinies, [5, 10, 27], "Pearl, Goldie, Rose Gold on sale in price order (Titanium, Silver and Penny are held back)")
+        XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == .shinies }.map(\.id), [5, 10, 27, 11, 26, 28])
+        XCTAssertEqual(AdoptionPrice.special(for: JellyRoster.roseGoldID), 4000)
+        XCTAssertEqual(AdoptionPrice.tierCoins(for: JellyRoster.roseGoldID), 4000)
         for id in [JellyRoster.roseGoldID, JellyRoster.titaniumID] {
-            XCTAssertEqual(AdoptionPrice.special(for: id), 4000)
-            XCTAssertEqual(AdoptionPrice.tierCoins(for: id), 4000)
             XCTAssertEqual(SpringProducts.productID(for: id), "io.mgsllc.BobV1.special." + (id == 27 ? "rose-gold" : "titanium"))
             XCTAssertFalse(SpringProducts.bundleSpecies.contains(id), "the bundle stays the same eight")
         }
+        XCTAssertFalse(SpeciesInfo.special.contains(JellyRoster.titaniumID))
         XCTAssertEqual(SpringProducts.bundleSpecies.count, 8)
     }
 

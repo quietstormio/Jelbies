@@ -25,8 +25,8 @@ final class OpalSpringTests: XCTestCase {
     }
     private func suite() -> UserDefaults { let s = "OpalSpringTests.\(UUID().uuidString)"; suites.append(s); return UserDefaults(suiteName: s)! }
 
-    /// Moo, Cocoa, Blush (cows) and Sunset, Cotton Candy, Ocean, Lagoon.
-    static let springSeven = [13, 14, 15, 16, 19, 20, 22]
+    /// 12-11: the ones of the old seven that are STILL held back (Cocoa, Blush, Lagoon); Moo, Sunset, Sugar Cloud and Ocean are on sale now (SpringLineup).
+    static let springSeven = [14, 15, 22]
 
     // MARK: the Spring
 
@@ -43,7 +43,7 @@ final class OpalSpringTests: XCTestCase {
             XCTAssertFalse(JellyRoster.defaultIDs.contains(id))
             XCTAssertFalse(JellyVariants.takesVariant(id))
             XCTAssertNotNil(NameIdeas.pool[id])
-            XCTAssertTrue(ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
+            XCTAssertTrue(id == JellyRoster.tigerID || id == JellyRoster.titaniumID || ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
             let listed = SpeciesInfo.launchSpecials.contains(id)
             XCTAssertEqual(SpeciesInfo.special.contains(id), listed, "\(id)")
             XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).contains(id), listed, "\(id)")
@@ -58,7 +58,7 @@ final class OpalSpringTests: XCTestCase {
 
     func testOpalIsOnTheSpringListWithTheSpecialsPriceAndRules() {
         XCTAssertEqual(opal, 12)
-        XCTAssertEqual(SpeciesInfo.special, [18, 4, 6, 7, 13, 19, 12, 10, 5, 27, 28], "the launch eight plus Tiger (coins only), Rose Gold and Titanium, in page order (grouped by Spring tab: Classics, Critters, Fades, Gems, Shinies)")
+        XCTAssertEqual(SpeciesInfo.special, [8, 18, 4, 6, 13, 16, 20, 19, 17, 24, 12, 5, 10, 27], "the 14 non-starter looks on sale in page order (grouped by Spring tab, inside a tab in price order)")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true), [0, 1, 3, 2] + SpeciesInfo.special, "its own page in the Gems group")
         XCTAssertTrue(SpeciesInfo.of(opal).isSpecial)
         XCTAssertEqual(SpeciesInfo.of(opal).name, "Opal")
@@ -84,20 +84,20 @@ final class OpalSpringTests: XCTestCase {
 
     /// economy-r1: the Jelly Spring offers EXACTLY the launch set; the other 13 looks are held back for later updates; Tiger and Berry never.
     func testTheStoreOffersExactlyTheLaunchSet() {
-        XCTAssertEqual(SpeciesInfo.storeSpecials, [4, 5, 6, 12, 13, 19, 10, 18], "the eight with a StoreKit product")
-        XCTAssertEqual(SpeciesInfo.launchSpecials, [4, 5, 6, 7, 12, 13, 19, 10, 18, 27, 28], "launch: the eight of the bundle plus Tiger (coins only), Rose Gold and Titanium")
-        XCTAssertEqual(Set(SpeciesInfo.special), SpeciesInfo.launchSpecials)
+        XCTAssertEqual(SpeciesInfo.storeSpecials, [4, 5, 6, 12, 13, 19, 10, 18], "the eight of the bundle")
+        XCTAssertEqual(SpeciesInfo.launchSpecials, Set(SpringLineup.onSale), "launch: the 18 on sale (12-11)")
+        XCTAssertEqual(Set(SpeciesInfo.special), SpeciesInfo.launchSpecials.subtracting(SpeciesInfo.order), "the specials are the on-sale ones that are not starters")
         XCTAssertEqual(Set(SpeciesInfo.pages(includingSpecial: true)), Set(SpeciesInfo.order).union(SpeciesInfo.launchSpecials))
-        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 4 + 11, "no duplicates")
-        let held = [9, 11, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26]
+        XCTAssertEqual(SpeciesInfo.pages(includingSpecial: true).count, 18, "no duplicates")
+        let held = SpringLineup.later
         for id in held {
             XCTAssertFalse(SpeciesInfo.special.contains(id), "\(id) held back")
             XCTAssertFalse(SpeciesInfo.pages(includingSpecial: true).contains(id), "\(id) held back")
             XCTAssertFalse(SpeciesInfo.of(id).isSpecial, "\(id)")
-            XCTAssertTrue(ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
+            XCTAssertTrue(id == JellyRoster.tigerID || id == JellyRoster.titaniumID || ParkPool.all().allSatisfy { $0.species != id }, "no park visitor of \(id)")
         }
-        XCTAssertEqual(held.count + SpeciesInfo.launchSpecials.count + 1, 25, "every look 4...28 is launch, held back, or Berry")
-        XCTAssertTrue(SpeciesInfo.special.contains(7), "Tiger is on sale (coins only)"); XCTAssertFalse(SpeciesInfo.special.contains(8), "Berry stays held back")
+        XCTAssertEqual(held.count + SpringLineup.onSale.count, JellyRoster.knownCount, "every look is on sale or held back")
+        XCTAssertFalse(SpeciesInfo.special.contains(7), "Tiger is held back"); XCTAssertTrue(SpeciesInfo.special.contains(8), "Berry is on sale (a Classic)")
         XCTAssertEqual(SpeciesInfo.pages(includingSpecial: false), [0, 1, 3, 2])
     }
 
@@ -126,7 +126,7 @@ final class OpalSpringTests: XCTestCase {
             XCTAssertFalse(SpeciesInfo.pages(includingSpecial: false).contains(id), "\(id)")
             XCTAssertFalse(SpeciesInfo.of(id).isSpecial, "\(id)")
             XCTAssertFalse(JellyRoster.defaultIDs.contains(id), "\(id)")
-            XCTAssertTrue(pool.allSatisfy { $0.species != id }, "no park visitor of \(id)")
+            XCTAssertTrue(id == JellyRoster.tigerID || id == JellyRoster.titaniumID || pool.allSatisfy { $0.species != id }, "no park visitor of \(id)")          // (Tiger and Titanium stay park visitors: 12-11 they left the sale list only)
         }
         XCTAssertEqual(JellyRoster.tigerID, 7); XCTAssertEqual(JellyRoster.berryID, 8)
     }

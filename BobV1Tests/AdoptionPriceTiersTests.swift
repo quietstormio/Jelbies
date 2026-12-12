@@ -17,22 +17,13 @@ final class AdoptionPriceTiersTests: XCTestCase {
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap))
     }
 
-    func testTheThirteenLaterLooksHaveCoinPrices() {
-        let top = [JellyRoster.marbleID, JellyRoster.silverID, JellyRoster.rubyID, JellyRoster.sapphireID]
-        let mid = [JellyRoster.cocoaID, JellyRoster.blushID, JellyRoster.sunsetID, JellyRoster.oceanID, JellyRoster.lagoonID, JellyRoster.lemonLimeID,
-                   JellyRoster.emeraldID, JellyRoster.amethystID, JellyRoster.bronzeID]
-        for s in top { XCTAssertEqual(AdoptionPrice.special(for: s), 4000, "\(s)") }
-        for s in mid { XCTAssertEqual(AdoptionPrice.special(for: s), 3000, "\(s)") }
-        XCTAssertEqual(Set(top + mid), Set(SpeciesInfo.allSpecialCandidates).subtracting(SpeciesInfo.storeSpecials).subtracting([JellyRoster.tigerID, JellyRoster.roseGoldID, JellyRoster.titaniumID]))          // (the held-back looks keep their prices for the update that releases them)
-        for s in top + mid { XCTAssertNotNil(SpringProducts.productID(for: s), "a StoreKit product for \(s)") }          // (owner 12-09: every non-original is for money too)
-    }
-
+    /// 12-11: the price follows the Spring's tab and the place in it (Classics flat 600; the other tabs 2,000 / 3,000 / 4,000); the full table is pinned in SpringLineupTests.
     func testEachSpecialTier() {
         let tiers: [(coins: Int, species: [Int])] = [
-            (2000, [JellyRoster.teddyID, JellyRoster.pandaID, JellyRoster.pearlID]),
-            (3000, [JellyRoster.mooID, JellyRoster.cottonCandyID]),
-            (4000, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID])]
-        XCTAssertEqual(Set(tiers.flatMap(\.species)), SpeciesInfo.storeSpecials.union([JellyRoster.roseGoldID, JellyRoster.titaniumID]), "the three tiers cover exactly the eight bundle specials plus the two new Shinies")
+            (600, [18]),
+            (2000, [JellyRoster.teddyID, JellyRoster.sunsetID, JellyRoster.rubyID, JellyRoster.pearlID]),
+            (3000, [JellyRoster.pandaID, JellyRoster.oceanID, JellyRoster.sapphireID, JellyRoster.goldID]),
+            (4000, [JellyRoster.mooID, JellyRoster.cottonCandyID, JellyRoster.opalID, JellyRoster.roseGoldID])]
         for t in tiers {
             for s in t.species {
                 XCTAssertEqual(AdoptionPrice.special(for: s), t.coins)
@@ -41,6 +32,5 @@ final class AdoptionPriceTiersTests: XCTestCase {
                 XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: true, species: s))
             }
         }
-        XCTAssertEqual(AdoptionPrice.rareSpecialSpecies, [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.midnightID, JellyRoster.roseGoldID, JellyRoster.titaniumID], "the sparkle tag is the top tier")
     }
 }

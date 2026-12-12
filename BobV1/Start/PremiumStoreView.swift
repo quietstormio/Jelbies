@@ -1093,33 +1093,17 @@ struct PremiumStoreView: View {
         .buttonStyle(.plain).accessibilityIdentifier("premium-card-\(p.slug)")
     }
 
-    // MARK: the Jelmiko bundle card (first in the list; opens the Spring's bundle sheet)
+    // MARK: the Jelmiko bundle card (first in the list; opens the cash Jelly Spring page)
 
-    private var bundleOwned: Bool { store.ownsAll }
-    private var bundleSpeciesShown: [Int] { Array(SpringProducts.bundleSpecies.prefix(3)) }
+    private var bundleSpeciesShown: [Int] { [JellyRoster.teddyID, JellyRoster.pearlID, JellyRoster.pandaID] }
     private func bundleDot(_ species: Int, size: CGFloat) -> some View {
         Circle().fill(SpeciesInfo.of(species).look.dot).frame(width: size, height: size).overlay(Circle().strokeBorder(Color.white, lineWidth: max(2, size / 12))).accessibilityHidden(true)
     }
-    private var bundleA11y: String {
-        let state = bundleOwned ? "yours" : (store.moneyAvailable ? (store.bundlePrice.map { "\($0). Costs real money" } ?? "not available right now") : "not available right now")
-        return "All 8 specials, 8 Jelmiko, \(state)"
-    }
-    /// Right-hand state of the bundle card: the same words the pack cards use ("Yours", the price over "Costs real money", "Not available right now").
+    private var bundleA11y: String { "The Jelly Spring, \(SpringLineup.onSale.count) Jelmiko, \(store.moneyAvailable ? "Costs real money" : "not available right now")" }
+    /// Right-hand words of the card (the same words the pack cards use).
     @ViewBuilder private func bundleState(ts: CGFloat = 1, stacked: Bool) -> some View {
-        if bundleOwned {
-            Label("Yours", systemImage: "checkmark.seal.fill").font(Lux.font(15 * ts, .heavy)).foregroundStyle(Lux.gold)
-        } else if store.moneyAvailable, let price = store.bundlePrice {
-            if stacked {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(price).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.cream)
-                    Text("Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
-                }
-            } else {
-                HStack(spacing: 6) {
-                    Text(price).font(Lux.font(15 * ts, .black)).foregroundStyle(Lux.cream)
-                    Text("\u{00B7} Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
-                }
-            }
+        if store.moneyAvailable {
+            Label("Costs real money", systemImage: "creditcard").font(Lux.font((stacked ? 13 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
         } else {
             Text("Not available right now").font(Lux.font((stacked ? 14 : 13) * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).multilineTextAlignment(.trailing)
         }
@@ -1129,8 +1113,8 @@ struct PremiumStoreView: View {
         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = SkinPackPage.route } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("All 8 specials").font(Lux.font(18, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7)
-                    Text("8 Jelmiko").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                    Text("The Jelly Spring").font(Lux.font(18, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(SpringLineup.onSale.count) Jelmiko").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
                     HStack(spacing: 8) { ForEach(bundleSpeciesShown, id: \.self) { bundleDot($0, size: 36) } }
                 }
                 Spacer(minLength: 8)
@@ -1145,8 +1129,8 @@ struct PremiumStoreView: View {
         let (d, n) = padDiscs(f, rowH: rowH, cardW: cardW, items: 3)
         return Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = SkinPackPage.route } } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Text("All 8 specials").font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
-                Text("8 Jelmiko").font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
+                Text("The Jelly Spring").font(Lux.font(17 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
+                Text("\(SpringLineup.onSale.count) Jelmiko").font(Lux.font(13 * f.ts, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).lineLimit(1).padding(.top, 4)
                 Spacer(minLength: 8)
                 HStack(spacing: 12) { ForEach(Array(bundleSpeciesShown.prefix(n)), id: \.self) { bundleDot($0, size: d) } }
                 Spacer(minLength: 8)

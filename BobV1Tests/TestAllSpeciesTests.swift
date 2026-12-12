@@ -33,8 +33,8 @@ final class TestAllSpeciesTests: XCTestCase {
         TestAllSpecies.enabled = false
         let pages = SpeciesInfo.pages(includingSpecial: true)
         XCTAssertEqual(Set(pages).count, pages.count)
-        XCTAssertEqual(pages.count, 4 + SpeciesInfo.storeSpecials.count + 3)          // starters + the eight store specials + Tiger + Rose Gold + Titanium
-        XCTAssertFalse(pages.contains(JellyRoster.berryID))
+        XCTAssertEqual(pages.count, SpringLineup.onSale.count)          // the 18 on sale (12-11: the four originals, Berry and 13 specials)
+        XCTAssertTrue(pages.contains(JellyRoster.berryID))
         XCTAssertFalse(pages.contains(JellyRoster.cocoaID))
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 2000)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: false, species: 0), 600)

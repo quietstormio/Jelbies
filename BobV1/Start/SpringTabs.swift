@@ -24,10 +24,10 @@ extension SpeciesInfo {
     static let springLayout: [(id: Int, tab: SpringTab)] = {
         let t: [(id: Int, tab: SpringTab)] = [
             (0, .classics), (1, .classics), (3, .classics), (2, .classics), (8, .classics), (18, .classics),
-            (4, .critters), (6, .critters), (7, .critters), (13, .critters), (14, .critters), (15, .critters),
-            (16, .fades), (19, .fades), (20, .fades), (22, .fades), (21, .fades),
-            (12, .gems), (17, .gems), (23, .gems), (24, .gems), (25, .gems), (9, .gems),
-            (10, .shinies), (11, .shinies), (26, .shinies), (5, .shinies), (27, .shinies), (28, .shinies),
+            (4, .critters), (6, .critters), (13, .critters), (7, .critters), (14, .critters), (15, .critters),
+            (16, .fades), (20, .fades), (19, .fades), (22, .fades), (21, .fades),
+            (17, .gems), (24, .gems), (12, .gems), (23, .gems), (25, .gems), (9, .gems),
+            (5, .shinies), (10, .shinies), (27, .shinies), (11, .shinies), (26, .shinies), (28, .shinies),
         ]
         // Fail loudly: all of 0..<knownCount, each exactly once.
         precondition(t.count == JellyRoster.knownCount && Set(t.map(\.id)) == Set(0..<JellyRoster.knownCount), "springLayout must list every species id exactly once")
