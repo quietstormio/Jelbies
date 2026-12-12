@@ -317,7 +317,7 @@ struct AdoptionCenter: View {
             let us = min((size.width - 2 * Self.padMargin(size)) / 2 / 440, (size.height - 8) / 470, Self.padCap(size)), s = min(1, us)
             return (CGPoint(x: 6 + 42 * s, y: 88 * s), s)
         }
-        if Self.padMargin(size) > 0 { let P = Self.padPort(size); return (CGPoint(x: 40 * P.u, y: 42 * P.u), P.u) }          // (the wide iPad page: its close button is at 18, 20 on the page's own canvas)
+        if Self.padMargin(size) > 0 { let P = Self.padPort(size); return (CGPoint(x: 40 * P.u, y: 48 * P.u), P.u) }          // (the wide iPad page: its close button is at 18, 26 on the page's own canvas)
         let u = min((size.width - 2 * Self.padMargin(size)) / 440, size.height / 956, Self.padCap(size))
         return (CGPoint(x: (size.width - 440 * u) / 2 + 42 * u, y: 88 * u), u)
     }
@@ -532,7 +532,7 @@ struct AdoptionCenter: View {
                 sheetCard(u, height: 252, width: P.cw).frame(width: P.cw, height: 252).offset(x: x(P.cw), y: P.cardY)
                 cta(u, width: P.cw - 8, big: true).frame(width: P.cw - 8, height: P.ctaH).offset(x: x(P.cw - 8), y: P.ctaY)
             }.offset(y: P.top)
-            roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 20)          // (centred on the coin pill's line, 24 pt in from the side like the pill)
+            roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 26)          // (near the coin pill's line, 24 pt in from the side like the pill, clear of the status bar's clock)
         }
         .frame(width: P.w, height: P.h, alignment: .topLeading)
         .scaleEffect(u, anchor: .topLeading)
