@@ -28,9 +28,8 @@ struct InfoPage<Extra: View>: View {
 
     var body: some View {
         let pal = theme.palette
-        ZStack {
-            pal.bg.ignoresSafeArea()
-            VStack(spacing: 0) {
+        let pad = HUDLayout.isPad          // iPad: the page is drawn bigger and fills the display (PadScreen in PadFit.swift); the phone keeps its layout
+        let page = VStack(spacing: 0) {
                 HStack {
                     Text(title).font(CloudTheme.font(26, .heavy)).foregroundStyle(ink)
                         .padding(.horizontal, 18).frame(minHeight: 44)
@@ -58,10 +57,13 @@ struct InfoPage<Extra: View>: View {
                         }
                         extra
                     }
-                    .padding(16).frame(maxWidth: 640)
+                    .padding(pad ? 20 : 16).frame(maxWidth: pad ? 760 : 640)
                     .frame(maxWidth: .infinity)
                 }
-            }
+        }
+        return ZStack {
+            pal.bg.ignoresSafeArea()
+            if pad { PadScreen { _ in page } } else { page }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)

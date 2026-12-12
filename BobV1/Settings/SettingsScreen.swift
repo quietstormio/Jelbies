@@ -42,6 +42,9 @@ struct SettingsScreen: View {
         let pal = theme.palette
         ZStack {
             pal.bg.ignoresSafeArea()
+            if HUDLayout.isPad {          // iPad: the whole page is drawn bigger and fills the display (PadFit.swift); the phone's layout below is untouched
+                PadScreen { v in padPage(pal, sideways: v.width > v.height) }
+            } else {
             VStack(spacing: 0) {
                 header(pal).padReadable(landscape ? 1000 : 680)
                 ScrollViewReader { proxy in
@@ -57,13 +60,10 @@ struct SettingsScreen: View {
                             .padding(16)
                     }
                 }
-                .onAppear {          // capture aid (-SettingsOpen 1 -SettingsScrollGame 1: dev args only): scroll the Game card into view
-                    if DevArgs.enabled && UserDefaults.standard.integer(forKey: "SettingsScrollGame") != 0 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { proxy.scrollTo("settings-game-card", anchor: .center) }
-                    }
-                }
+                .onAppear { scrollGameIfAsked(proxy) }
                 }
                 .padReadable(landscape ? 1000 : 680)          // iPad: a centred readable column (no-op on iPhone)
+            }
             }
             if confirmReset { resetCard }
         }
@@ -78,6 +78,36 @@ struct SettingsScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings-screen")
         .accessibilityAction(.escape) { close() }
+    }
+
+    /// Capture aid (-SettingsOpen 1 -SettingsScrollGame 1: dev args only): scroll the Game card into view.
+    private func scrollGameIfAsked(_ proxy: ScrollViewProxy) {
+        if DevArgs.enabled && UserDefaults.standard.integer(forKey: "SettingsScrollGame") != 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { proxy.scrollTo("settings-game-card", anchor: .center) }
+        }
+    }
+
+    /// iPad: the header and the cards in the design window `PadScreen` hands over (the real window / the pad scale): the cards run the width of the window (20 pt margins), one column
+    /// in portrait; sideways two columns of about equal height (Appearance, Sound, Accessibility, Voice | Game, About). Reading order stays the portrait order.
+    private func padPage(_ pal: ThemePalette, sideways: Bool) -> some View {
+        VStack(spacing: 0) {
+            header(pal)
+            ScrollViewReader { proxy in
+            ScrollView {
+                if sideways {
+                    HStack(alignment: .top, spacing: 20) {
+                        VStack(spacing: 20) { appearance(pal); sound; accessibility; voice }.frame(maxWidth: .infinity)
+                        VStack(spacing: 20) { game.id("settings-game-card"); about }.frame(maxWidth: .infinity)
+                    }
+                    .padding(20)
+                } else {
+                    VStack(spacing: 20) { appearance(pal); sound; accessibility; voice; game.id("settings-game-card"); about }
+                        .padding(20)
+                }
+            }
+            .onAppear { scrollGameIfAsked(proxy) }
+            }
+        }
     }
 
     // MARK: pieces
@@ -122,8 +152,17 @@ struct SettingsScreen: View {
                             .shadow(color: .black.opacity(0.18), radius: 3, y: 2)
                             .accessibilityLabel("App icon preview")
                     }
+                    if HUDLayout.isPad {          // iPad: all eight in one row when they fit, else two even rows of four (the adaptive grid left 6 + 2)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { ForEach(ThemePreset.allCases) { p in swatch(p) } }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                                ForEach(ThemePreset.allCases) { p in swatch(p) }
+                            }
+                        }
+                    } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 10)], spacing: 10) {
                         ForEach(ThemePreset.allCases) { p in swatch(p) }
+                    }
                     }
                     Toggle(isOn: $matchIcon) {
                         Text("Match app icon to theme").font(CloudTheme.font(15, .semibold)).foregroundStyle(ink)
@@ -132,6 +171,7 @@ struct SettingsScreen: View {
                     .onChange(of: matchIcon) { _, on in AppIconSwitcher.enabled = on; if on { AppIconSwitcher.apply(theme.currentPreset) } }
                     .accessibilityIdentifier("theme-match-icon")
                 }
+                .frame(maxHeight: HUDLayout.isPad ? .infinity : nil)          // iPad: the controls sit centred beside the preview picture (no empty strip under them); iPhone: no change
             }
         }
     }
