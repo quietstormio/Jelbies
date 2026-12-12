@@ -115,9 +115,11 @@ final class NightMealStuckTests: XCTestCase {
             DayClock.shared.forcedHour = hour
             for (drink, single) in [(false, false), (true, false), (false, true), (true, true)] {
                 GameCare.unstickOn = false
+                let softWas = BlobBrain.softMealWake; BlobBrain.softMealWake = false          // (the negative control has NO guarantee at all: the soft meal wake's own 20 s `callRunning` watchdog, `softMealWakeWatchdog`, is a second one)
                 let bad = room()
                 bad.care.callRunning = true
                 XCTAssertFalse(serve(bad, drink: drink, single: single), "hour \(hour) drink \(drink) single \(single): WITHOUT the guarantee the stale lock blocks the meal (the owner's bug)")
+                BlobBrain.softMealWake = softWas
                 GameCare.unstickOn = true
                 let r = room()
                 r.care.callRunning = true
