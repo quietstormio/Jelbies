@@ -27,6 +27,11 @@ final class FocusGroup {
     /// re-asked at once, this many times at most, while the stander steps aside (`MelonController.clearWay`); not counted against the calm retries.
     static let shortRetries = 6
     var approach: [Int: Approach] = [:]
+    /// group-cuddle-r2: a member who stands off his spot once the close-up is on (arrived at <= 0.5, or taken by the safety net up to 1.5 away) walks the rest of the way: seconds since he last stood off, tries used.
+    var settleT: [Int: Float] = [:], settleTries: [Int: Int] = [:]
+    /// group-cuddle-r2 (idle life): per Jelmiko seconds to his next blink / small move, counters (tests), and bodies a finger is on (tests set it; the game reads `touchPlay`).
+    var lifeBlinkIn: [Int: Float] = [:], lifeMoveIn: [Int: Float] = [:], lifeBlinks: [Int: Int] = [:], lifeMoves: [Int: Int] = [:], fingerOn: Set<Int> = []
+    static let settleMax = 4, settleOff: Float = 0.1, settleWait: Float = 0.6
     /// come-here-freeze-r1: Jellies whose autonomy THE CLOSE-UP switched off and has not yet given back (id -> seconds spent with no close-up on). Survives `begin` / `clear`: it is the safety net's own record
     /// (`GameCare.focusNetTick`), so a hand-back that was lost on any path is still found. A Jelly is in it from the moment the call turns his autonomy off until the hand-back turns it on.
     var took: [Int: Float] = [:]
@@ -95,7 +100,7 @@ final class FocusGroup {
 
     func begin(ids new: [Int], front frontAsked: Int? = nil, floors: [Int: SIMD2<Float>] = [:], avoiding obstacles: [SIMD2<Float>] = [], reachable: @escaping (SIMD2<Float>) -> Bool = { _ in true }) {
         ids = new; uncalled = obstacles; viaZero = nil; viaZeroNext = nil; zeroBest = .infinity; zeroStuck = 0; zeroDetours = 0; arrived = []; clock = 0; netShift = 0; netMoved = 0; netAccepted = 0; zeroPending = false; front = frontAsked.flatMap { new.contains($0) ? $0 : nil } ?? new.first ?? 0; saved = [:]; gapSaved = [:]; approach = [:]; came = []; evictT = [:]; koCache = nil; touchID = new.first ?? 0; touchAnchor = nil; petOwed = 0; petClock = 0
-        spots = [:]; GameCamera.focusFramed = []
+        spots = [:]; GameCamera.focusFramed = []; settleT = [:]; settleTries = [:]; lifeBlinkIn = [:]; lifeMoveIn = [:]; lifeBlinks = [:]; lifeMoves = [:]; fingerOn = []
         if new.count > 1 {
             let row = Self.rowAvoiding(count: new.count, spacing: rowSpacing, obstacles: obstacles, reachable: reachable)          // (the same expression a preview group is born on, moved aside only when an uncalled body would stand between or over them)
             // no fixed spot per Jelly: whoever is nearest the middle takes it, the others the free slot on their side (`Lineup`), re-read while they come (`replan`)
@@ -415,6 +420,47 @@ extension GameCare {
         }
     }
 
+    /// A Jelmiko in the close-up (single or group) waves with both feet planted: a lifted wave foot reads as a separate lump at that size (group-cuddle-r1: "the blue one's feet looked wrong").
+    /// The wave outside a close-up is unchanged.
+    func focusHoldsFeet(id: Int) -> Bool { focus.phase != .roaming && focusGroup.ids.contains(id) }
+
+    /// group-cuddle-r2: once the group close-up is on, every member stands ON his spot (the evenly spaced row the camera is framed for): one who is off it (a walk that ended 0.3 short, a body the safety
+    /// net took where it stood) and standing still walks the rest of the way (the ordinary come walk: same gait, then he faces the camera again). Not while petted; a few tries at most.
+    func settleFocus(id: Int, brain: BlobBrain, sim: SoftBody?, dt: Float) {
+        let g = focusGroup
+        guard focus.phase == .focused, g.ids.count > 1, g.ids.contains(id), !isPreview else { return }
+        if g.touchID == id, let tp = touchPlay, tp.contact { g.settleT[id] = 0; return }
+        let act = brain.activity
+        let calm = act == .idle || act == .lookingAround || act == .steppingInPlace
+        let off = simd_length(Self.floorPos(brain, sim) - g.spot(of: id))
+        guard off > FocusGroup.settleOff, calm, !brain.isWaving, (g.settleTries[id] ?? 0) < FocusGroup.settleMax else { g.settleT[id] = 0; return }
+        g.settleT[id, default: 0] += dt
+        guard g.settleT[id]! > FocusGroup.settleWait else { return }
+        g.settleT[id] = 0; g.settleTries[id, default: 0] += 1
+        brain.requestNow(.come(to: g.spot(of: id)))
+    }
+
+    /// group-cuddle-r2: a Jelmiko held in the close-up and NOT touched shows a little life in place, on his own timing: a blink every 2.5-6 s, and one small move every 4-8 s (a bounce, or a bounce and
+    /// a happy look). Existing pieces only (`blinkRequested`, `jellyKick`, `face`): no walking, no turn, no sound, the feet stay planted. A finger on him stops it at once (the petting response is untouched).
+    func focusLife(id: Int, brain: BlobBrain, sim: SoftBody?, dt: Float) {
+        let g = focusGroup
+        guard focus.phase == .focused, g.ids.contains(id), !isPreview else { return }
+        if g.fingerOn.contains(id) || (g.touchID == id && (touchPlay?.contact ?? false)) { return }
+        guard case .none = brain.script, brain.idleState.kind == nil, brain.pending == nil, !brain.isWaving, brain.activity != .touched else { return }
+        if g.ids.count > 1, simd_length(Self.floorPos(brain, sim) - g.spot(of: id)) > 0.2 { return }          // (still settling onto his spot)
+        if g.lifeBlinkIn[id] == nil { g.lifeBlinkIn[id] = Float.random(in: 0.8...4.0); g.lifeMoveIn[id] = Float.random(in: 2.0...6.5) }
+        g.lifeBlinkIn[id]! -= dt; g.lifeMoveIn[id]! -= dt
+        if g.lifeBlinkIn[id]! <= 0 {
+            g.lifeBlinkIn[id] = Float.random(in: 2.5...6.0); g.lifeBlinks[id, default: 0] += 1
+            brain.blinkRequested = true
+        }
+        if g.lifeMoveIn[id]! <= 0 {
+            g.lifeMoveIn[id] = Float.random(in: 4.0...8.0); g.lifeMoves[id, default: 0] += 1
+            brain.jellyKick = max(brain.jellyKick, 0.9)
+            if Bool.random() { brain.face(.happy, hold: 1.2); brain.blinkRequested = true }
+        }
+    }
+
     /// The close-up's per-step work for Jelly `id` (Jelly 0 from `tick`, the others from `tickOthers`): pause the Jellies that are not in it,
     /// run the ones that are to their spots, hop them when it ends, and credit the petting to the one being petted.
     func driveFocus(id: Int, brain: BlobBrain, sim: SoftBody?, dt: Float) {
@@ -491,6 +537,8 @@ extension GameCare {
                 else { focus.cancelApproach() }
             }
         case .focused:
+            settleFocus(id: id, brain: brain, sim: sim, dt: dt)
+            focusLife(id: id, brain: brain, sim: sim, dt: dt)
             if id == g.touchID, let tp = touchPlay {                 // petting Pip fills Pip's attention (Bob's goes through tickNeeds)
                 let petting = tp.contact && tp.speed > TouchPlay.strokeSpeed * 0.5
                 if petting || tp.isPurring { g.petOwed += dt * (tp.isPurring ? NeedsTuning.purrRate : NeedsTuning.petRate); if !tp.annoyed { bondTouch(slot: id, seconds: dt) } }

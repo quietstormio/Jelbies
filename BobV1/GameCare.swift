@@ -755,6 +755,8 @@ final class GameCare {
     /// Focus bookkeeping per fixed step: a stuck walk is retried, the camera spring runs, release hops and resumes roaming.
     private func tickFocus(brain: BlobBrain, sim: SoftBody?, dt: Float) {
         focusFrame(dt: dt)
+        if focus.phase == .focused, focusGroup.includes(0) { settleFocus(id: 0, brain: brain, sim: sim, dt: dt) }
+        if focus.phase == .focused, focusGroup.ids.contains(0) { focusLife(id: 0, brain: brain, sim: sim, dt: dt) }
         if focus.phase == .approaching {
             if focusGroup.zeroPending, focusGroup.mayGo(0, frontDistance: frontDistance(except: 0)), !(FocusGroup.sleeperFix && brain.isSleeping) {
                 focusGroup.zeroPending = false; queued = [.come(to: focusGroup.spot(of: 0))]
@@ -937,7 +939,7 @@ final class GameCare {
             syncPerks(id: a.id, brain: brain)
             brain.idleBlocked = (bath.active || play.ballGame || isPreview) && !brain.commanded          // (the others keep roaming in a close-up: they only keep out of the camera's wedge)
             brain.focusPaused = false
-            brain.plantedWave = plantedWave
+            brain.plantedWave = plantedWave || focusHoldsFeet(id: a.id)
             driveFocus(id: a.id, brain: brain, sim: a.sim, dt: dt)
             tickDining(id: a.id, brain: brain, sim: a.sim, dt: dt)           // his meal, when the tray is for him (GameCare+Dining.swift)
             if select.hopRequest == a.id, !focus.isActive, select.takeHopRequest() != nil, !brain.isSleeping { brain.startHopPlay(sim: a.sim, distance: 0.0001) }          // (a highlighted sleeper does not hop)
@@ -986,7 +988,7 @@ final class GameCare {
             wireWorld(brain, isBob: true)
         }
         lastBrain = brain; lastSim = sim
-        brain.plantedWave = plantedWave
+        brain.plantedWave = plantedWave || focusHoldsFeet(id: 0)
         lineupDemoTick(dt: dt)
         syncPerks(id: 0, brain: brain)
         let act = brain.activity

@@ -296,16 +296,17 @@ enum GameCamera {
     /// Where the focused Jellies REALLY stand while the group close-up is on (GameCare eases it toward their floor positions): the camera frames these, not the line-up slots,
     /// so a body that stopped off its slot (or was pushed apart by the skin wall) is still inside the picture. Same count as `focusSpots`, or empty = frame the slots.
     nonisolated(unsafe) static var focusFramed: [SIMD2<Float>] = []
+    /// (12-11 group-cuddle-r1: spacing 1.15 -> 1.5 so no body covers another; fill .88 -> .94 and room 1.2 -> 1.04 keep the bodies nearly as large on screen as before.)
     /// Share of the screen width the row of Jellies fills in the wide close-up (a little looser than the single one), and how many body widths (2R) the outermost
     /// centres get as room each side (a wide body: ears, limbs, a necklace, a hat) so the whole body is inside with a margin.
     static let focusRowTabletWiden: Float = 0.4
-    static let focusRowFill: Float = 0.88, focusRowBodyRoom: Float = 1.2
+    static let focusRowFill: Float = 0.94, focusRowBodyRoom: Float = 1.04
     /// Where the row's middle sits on screen (0 top ... 1 bottom): lower than the single close-up so the pulled-back camera does not see past the room's near edge.
     static let focusRowScreenY: Float = 0.46
     /// Distance between neighbouring Jellies' centres in the "everyone" row (body width 2R plus a gap).
-    static let focusRowSpacing: Float = 1.15
+    static let focusRowSpacing: Float = 1.5
     /// How far behind the front Jelly the two side ones stand (a shallow group-photo arc), and the hard gap between Jellies while the group is on.
-    static let focusRowBack: Float = 0.35, focusRowGap: Float = 1.0
+    static let focusRowBack: Float = 0.1, focusRowGap: Float = 1.0
 
     /// Where each of `ids` stands in the "everyone" row: abreast on the front line, in id order, centred on the call spot.
     /// Index 0 is the front Jelly (centre, on the call spot); the rest alternate left, right, a little behind.

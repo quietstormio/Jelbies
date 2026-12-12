@@ -209,11 +209,14 @@ final class FocusAnyJellyTests: XCTestCase {
                 XCTAssertLessThanOrEqual(abs(q.y / q.w), 1.0, "Jelly \(id) fits the height (\(off))")
             }
         }
-        // the targeted Jelly (Bob) is front and centre, the others a little behind at the sides
+        // the targeted Jelly (Bob) is front and centre, the others level with him or just behind at the sides, a body-and-a-bit apart (nobody stands in front of anybody)
         XCTAssertEqual(care.focusSpot(for: 0), GameCamera.callSpot)
-        XCTAssertLessThan(care.focusSpot(for: 1).y, GameCamera.callSpot.y - 0.3)
-        XCTAssertLessThan(care.focusSpot(for: 2).y, GameCamera.callSpot.y - 0.3)
-        XCTAssertLessThan(abs(care.focusSpot(for: 1).x - care.focusSpot(for: 2).x), 2.6)
+        for id in [1, 2] {
+            let d = GameCamera.callSpot.y - care.focusSpot(for: id).y
+            XCTAssertGreaterThanOrEqual(d, 0); XCTAssertLessThanOrEqual(d, 0.3)
+            XCTAssertGreaterThanOrEqual(abs(care.focusSpot(for: id).x - GameCamera.callSpot.x), 2 * BobShape.R + 0.05, "a side one clears the front one's body")
+        }
+        XCTAssertLessThan(abs(care.focusSpot(for: 1).x - care.focusSpot(for: 2).x), 3.2)
         // the touch picks the right Jelly even where they overlap, through the close-up camera
         do {
             let size = CGSize(width: 440, height: 956)
@@ -231,14 +234,6 @@ final class FocusAnyJellyTests: XCTestCase {
                                              index: r.rm.index, bodyIndexCount: r.rm.body.first + r.rm.body.count)
                     XCTAssertEqual(hit?.id, a.id, "the close-up pick at Jelly \(a.id)")
                 }
-                // on the overlap of the front Jelly and a side one: the front (nearer the camera) wins
-                let f = r.centroid(0), sd = r.centroid(1)
-                let mid = (f + sd) * 0.5
-                let q = pc.viewProj * SIMD4<Float>(mid.x, mid.y, mid.z, 1)
-                let pt = CGPoint(x: CGFloat(q.x / q.w * 0.5 + 0.5) * size.width, y: CGFloat(0.5 - q.y / q.w * 0.5) * size.height)
-                let hit = TouchPick.pick(pt, size: size, viewProj: pc.viewProj, invViewProj: pc.invViewProj, bodies: bodies,
-                                         index: r.rm.index, bodyIndexCount: r.rm.body.first + r.rm.body.count)
-                XCTAssertEqual(hit?.id, 0, "the front Jelly wins on the overlap")
             }
         }
         XCTAssertEqual(care.focusGroup.ids, [0, 1, 2])
@@ -248,6 +243,140 @@ final class FocusAnyJellyTests: XCTestCase {
         XCTAssertTrue(GameCamera.focusSpots.isEmpty, "the wide pose is gone once the camera is home")
         XCTAssertEqual(care.focusedJellies, [])
         for a in r.actors { XCTAssertFalse(a.brain!.idleBlocked, "Jelly \(a.id) wanders again") }
+    }
+
+    /// Nobody covers anybody: for every three species out of 0..<knownCount (and every order on the row, and two-Jelmiko rows) the bodies' screen extents at their spots do not overlap.
+    /// Half width = the body (R): the code exposes no per-species width, so ears / wings (about 0.05-0.15 of a body at the sides) are NOT counted; the 0.1 left between neighbours is what they may brush.
+    func testNoTwoBodiesOverlapOnScreenAtTheirSpots() {
+        let saved = (GameCamera.focusSpots, GameCamera.focusFramed)
+        defer { GameCamera.focusSpots = saved.0; GameCamera.focusFramed = saved.1 }
+        func half(_ species: Int) -> Float { BobShape.R }
+        func extent(_ vp: simd_float4x4, _ s: SIMD2<Float>, _ h: Float) -> ClosedRange<Float> {
+            func sx(_ dx: Float) -> Float { let q = vp * SIMD4<Float>(s.x + dx, 0.5 * BobShape.H, s.y, 1); return q.x / q.w }
+            return sx(-h)...sx(h)
+        }
+        let n = JellyRoster.knownCount
+        for aspect in [Float(0.46), Float(2.16)] {
+            for count in [2, 3] {
+                let spots = GameCamera.focusRowSpots(count: count)
+                GameCamera.focusSpots = spots; GameCamera.focusFramed = []
+                let vp = GameCamera.camera(aspect: aspect, focus: 1).viewProj
+                var combos: [[Int]] = []
+                if count == 3 { for a in 0..<n { for b in 0..<n { for c in 0..<n where a != b && b != c && a != c { combos.append([a, b, c]) } } } }
+                else { for a in 0..<n { for b in 0..<n where a != b { combos.append([a, b]) } } }
+                for sp in combos {
+                    let ex = sp.indices.map { extent(vp, spots[$0], half(sp[$0])) }
+                    for i in ex.indices { for j in ex.indices where j > i {
+                        XCTAssertFalse(ex[i].overlaps(ex[j]), "aspect \(aspect) species \(sp): bodies \(i) and \(j) overlap on screen")
+                    } }
+                }
+            }
+        }
+    }
+
+    /// group-cuddle-r1: in the group close-up nobody lifts a wave foot (a lifted foot reads as a lump), and 3 s after everyone has arrived each body faces the camera.
+    /// Run twice: the plain call, and the worst layout (Bob behind the two side ones, so someone is blocked and the safety net may take him).
+    func testGroupCloseUpKeepsBothFeetPlantedAndFacesTheCamera() {
+        for blocked in [false, true] {
+            let r = FocusAnyRun(count: 3, peers: true); Self.keep.append(r); r.run(1)
+            if blocked {
+                let a = GameCamera.callSpot
+                r.place(1, at: SIMD2(a.x - GameCamera.focusRowSpacing, a.y - GameCamera.focusRowBack))
+                r.place(2, at: SIMD2(a.x + GameCamera.focusRowSpacing, a.y - GameCamera.focusRowBack))
+                r.place(0, at: SIMD2(a.x, a.y - 1.6))
+            }
+            r.care.comeHereEveryone()
+            var lifted: Float = 0, waved = false
+            let steps = Int(40 * 60)
+            var focusedAt: Int?
+            for k in 0..<steps {
+                r.tick()
+                for a in r.actors { lifted = max(lifted, abs(a.brain!.waveLiftApplied)); if a.brain!.isWaving { waved = true } }
+                if focusedAt == nil, r.care.focus.isFocused { focusedAt = k }
+                if let f = focusedAt, k >= f + 3 * 60 { break }
+            }
+            XCTAssertNotNil(focusedAt, "all three arrive (blocked: \(blocked))")
+            XCTAssertTrue(waved, "somebody waved (so the planted feet are actually tested; blocked: \(blocked))")
+            XCTAssertEqual(lifted, 0, accuracy: 1e-6, "no wave foot is lifted in the close-up (blocked: \(blocked))")
+            for a in r.actors {
+                let b = a.brain!
+                var d = a.sim.yaw() - b.faceCameraYaw()
+                while d > .pi { d -= 2 * .pi }; while d < -.pi { d += 2 * .pi }
+                XCTAssertLessThan(abs(d) * 180 / .pi, 8, "Jelly \(a.id) faces the camera 3 s after arriving (blocked: \(blocked), off by \(d * 180 / .pi) deg)")
+            }
+            r.care.release()
+            r.run(5)
+        }
+    }
+
+    /// group-cuddle-r2: 20 seeds of start positions (far apart, close together, mixed), the same call: 20 s after it every body stands on his own spot (within 0.15), the two row gaps are equal within 5 %,
+    /// and every body (its width 2R at his middle; the pictures measure the wings and ears) is inside the screen with 12 pt to spare at both sides.
+    func testGroupRowIsEvenAndFullyOnScreenFromAnyStart() {
+        for seed in 0..<20 {
+            let r = FocusAnyRun(count: 3, peers: true); Self.keep.append(r); r.run(0.5)
+            var rng = FocusSplitMix(seed: UInt64(seed + 1))
+            let close = seed % 3 == 0
+            let spread: Float = close ? 0.9 : 2.2
+            var placed: [SIMD2<Float>] = []
+            for id in 0..<3 {
+                var p = SIMD2<Float>.zero
+                for _ in 0..<50 {
+                    p = SIMD2(Float.random(in: -spread...spread, using: &rng), Float.random(in: 0.6...(close ? 1.6 : 3.0), using: &rng))
+                    if placed.allSatisfy({ simd_distance($0, p) > 1.4 }) { break }
+                }
+                placed.append(p); r.place(id, at: p)
+            }
+            r.care.comeHereEveryone()
+            r.run(16)
+            XCTAssertTrue(r.care.focus.isFocused, "seed \(seed): focused")
+            let spots = (0..<3).map { r.care.focusSpot(for: $0) }
+            for id in 0..<3 {
+                XCTAssertLessThanOrEqual(simd_distance(r.actors[id].floor, spots[id]), 0.15, "seed \(seed): Jelly \(id) stands on his spot")
+            }
+            let xs = (0..<3).map { r.actors[$0].floor.x }.sorted()
+            let g1 = xs[1] - xs[0], g2 = xs[2] - xs[1]
+            XCTAssertLessThanOrEqual(abs(g1 - g2) / ((g1 + g2) / 2), 0.05, "seed \(seed): even gaps \(g1) \(g2)")
+            let cam = GameCamera.camera(aspect: 440.0 / 956.0, focus: 1)
+            for id in 0..<3 { let c = r.centroid(id); for dx in [-BobShape.R, BobShape.R] {
+                let q = cam.viewProj * SIMD4<Float>(c.x + dx, c.y, c.z, 1)
+                XCTAssertLessThanOrEqual(abs(q.x / q.w), 1 - 2 * 12 / 440, "seed \(seed): Jelly \(id) whole on screen with 12 pt at the side")
+            } }
+            r.care.release(); r.run(3)
+        }
+    }
+
+    /// group-cuddle-r2 (idle life): 30 s held without a touch, each Jelmiko (single and group) blinks at least twice and makes at least one small move, stays within 0.05 of where he stood,
+    /// keeps both feet planted, and a finger on one stops his idle at once.
+    func testHeldJelmikoShowsLifeAndATouchStopsIt() {
+        for count in [1, 3] {
+            let r = FocusAnyRun(count: count, peers: true); Self.keep.append(r); r.run(1)
+            if count == 1 { r.care.comeHere() } else { r.care.comeHereEveryone() }
+            XCTAssertTrue(r.run(40) { r.care.focus.isFocused }, "focused (\(count))")
+            r.run(4)
+            let g = r.care.focusGroup
+            let start = (0..<count).map { r.centroid($0) }
+            g.lifeBlinks = [:]; g.lifeMoves = [:]
+            var lifted: Float = 0, drift: Float = 0
+            for _ in 0..<(30 * 60) {
+                r.tick()
+                for a in r.actors { lifted = max(lifted, abs(a.brain!.waveLiftApplied)) }
+                for i in 0..<count { let c = r.centroid(i); drift = max(drift, simd_distance(SIMD2(c.x, c.z), SIMD2(start[i].x, start[i].z))) }
+            }
+            for id in 0..<count {
+                XCTAssertGreaterThanOrEqual(g.lifeBlinks[id] ?? 0, 2, "Jelmiko \(id) blinks at least twice in 30 s (\(count))")
+                XCTAssertGreaterThanOrEqual(g.lifeMoves[id] ?? 0, 1, "Jelmiko \(id) makes a small move (\(count))")
+            }
+            XCTAssertLessThanOrEqual(drift, 0.05, "nobody leaves his spot (\(count))")
+            XCTAssertEqual(lifted, 0, accuracy: 1e-6, "feet stay planted (\(count))")
+            // a finger on Jelmiko 0: his timers stop within one tick
+            g.fingerOn = [0]
+            let b0 = g.lifeBlinks[0] ?? 0, m0 = g.lifeMoves[0] ?? 0
+            r.run(20)
+            XCTAssertEqual(g.lifeBlinks[0] ?? 0, b0, "no idle blink while touched (\(count))")
+            XCTAssertEqual(g.lifeMoves[0] ?? 0, m0, "no idle move while touched (\(count))")
+            g.fingerOn = []
+            r.care.release(); r.run(3)
+        }
     }
 
     func testEveryoneRowIsWiderThanOneJelly() {
@@ -332,5 +461,19 @@ final class FocusAnyJellyTests: XCTestCase {
         r.care.select.setBlobs(JellyRoster.selectBlobs(count: 3))
         r.care.select.doubleTap(1)
         XCTAssertFalse(HUDMenu.callAllAvailable(r.care))
+    }
+}
+
+
+/// Small seeded generator for the start positions of the row tests.
+struct FocusSplitMix: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }
