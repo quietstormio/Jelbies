@@ -235,7 +235,15 @@ struct PadTwoColumnLayout: Layout {
     var gutter: CGFloat, section: CGFloat
     /// The header block ends this far under the back button's bottom edge.
     var headerInset: CGFloat = 4
+    /// Width the left column takes from the right one, given the equal column width (a carousel on the left that would show only a sliver of its next card asks for a little more room); 0 = equal columns.
+    var biasFn: (CGFloat) -> CGFloat = { _ in 0 }
+    init(gutter: CGFloat, section: CGFloat, headerInset: CGFloat = 4) {
+        self.gutter = gutter; self.section = section; self.headerInset = headerInset
+    }
+    /// (A separate step, so a trailing view closure never binds to the bias.)
+    func leftBias(_ f: @escaping (CGFloat) -> CGFloat) -> Self { var c = self; c.biasFn = f; return c }
     private func colW(_ w: CGFloat) -> CGFloat { max((w - 2 * gutter - section) / 2, 1) }
+    private func bias(_ w: CGFloat) -> CGFloat { min(max(biasFn(colW(w)), 0), colW(w) / 4) }
 
     /// The column height and the band: `H` the page height, `hdr` / `btn` / `why` the measured blocks, `l*` / `r*` the columns' least and largest heights. `colsH` = the columns' height, `V` = the visible band above and
     /// below them (back button bottom -> column top, column bottom -> button top), `y1` = the columns' top from the page top. The lower band holds the why line: `V` is never under `why + 4` while the columns are at their least.
@@ -249,11 +257,11 @@ struct PadTwoColumnLayout: Layout {
 
     private struct M { var hdr: CGFloat, btn: CGFloat, why: CGFloat, lmin: CGFloat, lmax: CGFloat, rmin: CGFloat, rmax: CGFloat }
     private func measure(_ w: CGFloat, _ s: Subviews) -> M {
-        let cw = colW(w)
+        let cw = colW(w), lw = cw + bias(w), rw = cw - bias(w)
         let one = ProposedViewSize(width: w, height: nil)
         return M(hdr: s[0].sizeThatFits(one).height, btn: s[3].sizeThatFits(one).height, why: s[4].sizeThatFits(one).height,
-                 lmin: s[1].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height, lmax: s[1].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height,
-                 rmin: s[2].sizeThatFits(ProposedViewSize(width: cw, height: nil)).height, rmax: s[2].sizeThatFits(ProposedViewSize(width: cw, height: 4000)).height)
+                 lmin: s[1].sizeThatFits(ProposedViewSize(width: lw, height: nil)).height, lmax: s[1].sizeThatFits(ProposedViewSize(width: lw, height: 4000)).height,
+                 rmin: s[2].sizeThatFits(ProposedViewSize(width: rw, height: nil)).height, rmax: s[2].sizeThatFits(ProposedViewSize(width: rw, height: 4000)).height)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         assert(subviews.count == 5, "PadTwoColumnLayout takes exactly five children: header, left, right, buttons, why line")
@@ -265,13 +273,13 @@ struct PadTwoColumnLayout: Layout {
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 5 else { return }
-        let w = bounds.width, cw = colW(w), m = measure(w, subviews)
+        let w = bounds.width, cw = colW(w), b = bias(w), m = measure(w, subviews)
         let p = Self.split(H: bounds.height, hdr: m.hdr, btn: m.btn, why: m.why, headerInset: headerInset, lmin: m.lmin, lmax: m.lmax, rmin: m.rmin, rmax: m.rmax)
         PadPlanLog.log(String(format: "PADPLAN cw=%.1f lmin/lmax/rmin/rmax=%.1f/%.1f/%.1f/%.1f colsH=%.1f V=%.1f", cw, m.lmin, m.lmax, m.rmin, m.rmax, p.colsH, p.V))
         let y1 = bounds.minY + p.y1
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.hdr))
-        subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: p.colsH))
-        subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw, height: p.colsH))
+        subviews[1].place(at: CGPoint(x: bounds.minX + gutter, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw + b, height: p.colsH))
+        subviews[2].place(at: CGPoint(x: bounds.minX + gutter + cw + b + section, y: y1), anchor: .topLeading, proposal: ProposedViewSize(width: cw - b, height: p.colsH))
         subviews[3].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.btn), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.btn))
         subviews[4].place(at: CGPoint(x: bounds.minX, y: bounds.maxY - m.btn - m.why), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: m.why))
     }

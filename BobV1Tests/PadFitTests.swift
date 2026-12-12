@@ -118,13 +118,13 @@ final class PadFitTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         XCTAssertEqual(box.f.count, 4)
         let gridW = (box.f[1]?.maxX ?? 0) - (box.f[0]?.minX ?? 0)
-        XCTAssertGreaterThanOrEqual(gridW, 452.8 - 0.5); XCTAssertLessThanOrEqual(gridW, 476.8 + 0.5)
+        XCTAssertEqual(gridW, 476.8, accuracy: 0.5, "the cards keep the full column width (the pictures, not the width, give up the height)")
         XCTAssertEqual(box.f[0]?.minX ?? -1, 0, accuracy: 0.5, "cards are leading-aligned")
         XCTAssertEqual(box.f[2]?.minX ?? -1, 0, accuracy: 0.5)
         let bottom = box.f[2]?.maxY ?? 0
         XCTAssertLessThanOrEqual(bottom, 427 + 0.5, "inside the height offered")
         XCTAssertGreaterThanOrEqual((box.f[0]?.width ?? 0), 130)
-        XCTAssertLessThan(gridW, 476.8 - 1, "the full width would be 437 tall: the grid narrowed to fit the 427 offered")
+        XCTAssertLessThan(bottom, 437, "the full-width cards would be 437 tall: they were given the 427 offered")
     }
 
     // MARK: - the carousel and the plan log
@@ -138,6 +138,17 @@ final class PadFitTests: XCTestCase {
         XCTAssertEqual(CarouselFillLayout.cardWidth(target: 999, lo: 150, hi: 386, hLo: 154.5, hHi: 260), 386, "never over the widest")
         let w = CarouselFillLayout.cardWidth(target: 207.25, lo: 150, hi: 386, hLo: 154.5, hHi: 260)
         XCTAssertEqual(w, 268, accuracy: 0.5)
+    }
+
+    func testCarouselColumnBiasShowsEnoughOfTheNextCard() {
+        XCTAssertEqual(LobbyColumnBias.carousel(343.8), 14.2, accuracy: 0.05, "two cards and a 23.8 pt sliver: 14.2 more")
+        XCTAssertEqual(LobbyColumnBias.carousel(446), 0, "126 pt of the third card already show")
+        XCTAssertEqual(LobbyColumnBias.carousel(468.5), 0)
+        XCTAssertLessThanOrEqual(LobbyColumnBias.carousel(321), 24, "never more than 24")
+        for cw in stride(from: 340.0, through: 480.0, by: 3.0) {
+            let b = LobbyColumnBias.carousel(CGFloat(cw)), k = ((CGFloat(cw) + b + 10) / 160).rounded(.down)
+            XCTAssertTrue(CGFloat(cw) + b - k * 160 >= 38 - 0.01 || abs(b - 24) < 0.001, "cw \(cw): sliver \(CGFloat(cw) + b - k * 160) with bias \(b)")
+        }
     }
 
     func testPlanLogIsOffWithoutTheDevSwitch() {

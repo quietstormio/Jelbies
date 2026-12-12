@@ -4,7 +4,7 @@
 //  scrolling (LobbyKit.swift LobbyScreen / ShowUI.swift padLandscape, PadFit.swift PadPageFill). Pinned from element frames, on the iPad the test runs on, upright and sideways:
 //  the bottom buttons are whole on screen without scrolling and sit near the bottom, the header is at the top, the content spans the window, no course / court card is cut through a word,
 //  and sideways (all three lobbies: two columns) the two column bottoms are level (4 pt), the band above the columns equals the band below them (3 pt, each at most 7 % of the window height),
-//  the page scale reaches the planned one, the cards are whole and at least 130 pt (grid) or at least 150 pt with 50 pt of the next card showing (carousel), and the Jelmiko picker's tiles have grown.
+//  the page scale reaches the planned one, the cards are whole and at least 130 pt (grid) or at least 150 pt with 56 pt of the next card showing (carousel), and the Jelmiko picker's tiles have grown.
 //  On an iPhone the test is skipped (the phone lobbies are unchanged).
 //
 
@@ -72,13 +72,21 @@ final class PadLobbyFillUITests: XCTestCase {
             XCTAssertLessThanOrEqual(statsF.maxY, minBarTop(app, bottom) + 0.5, "the columns reach into the button row")
             XCTAssertGreaterThanOrEqual(el(app, bottom[0]).frame.width + el(app, bottom.last!).frame.width, w.width * (bottom.count == 1 ? 0.6 : 0.8), "the button row does not span the page")
             XCTAssertGreaterThanOrEqual(leftF.width / scale, 340 - 1, "left column under 340 pt: \(leftF)")
-            XCTAssertGreaterThanOrEqual(statsF.width / scale, 340 - 1, "right column under 340 pt: \(statsF)")
+            XCTAssertGreaterThanOrEqual(statsF.width / scale, 340 - 15, "right column under 340 - 15 pt (the carousel column may take up to 14.2 pt): \(statsF)")
             let t = app.descendants(matching: .any).matching(NSPredicate(format: "identifier CONTAINS %@", tile)).firstMatch.frame
             let designW = t.width / scale
             let tileGrowth = (t.height / scale) / (min(0.74 * designW, 140) + 34)
             XCTAssertLessThanOrEqual(tileGrowth, 2.0 + 0.05, "Jelmiko tile is taller than 2x its design height: \(t)")
             // the two column bottoms are level, strict (no exception)
             XCTAssertEqual(leftF.maxY, statsF.maxY, accuracy: 4, "column bottoms differ: left \(leftF.maxY) vs right \(statsF.maxY), tile growth \(tileGrowth)")
+            // the buttons sit on the column grid: Upgrade spans the left column, the main button the right one, the gap between them is the gap between the columns
+            if bottom.count == 2 {
+                let up = el(app, bottom[0]).frame, main = el(app, bottom[1]).frame
+                print(String(format: "EDGES left %.1f..%.1f upgrade %.1f..%.1f right %.1f..%.1f main %.1f..%.1f", leftF.minX, leftF.maxX, up.minX, up.maxX, statsF.minX, statsF.maxX, main.minX, main.maxX))
+                XCTAssertEqual(up.minX, leftF.minX, accuracy: 1, "Upgrade starts \(up.minX) vs column \(leftF.minX)"); XCTAssertEqual(up.maxX, leftF.maxX, accuracy: 1, "Upgrade ends \(up.maxX) vs column \(leftF.maxX)")
+                XCTAssertEqual(main.minX, statsF.minX, accuracy: 1, "main button starts \(main.minX) vs column \(statsF.minX)"); XCTAssertEqual(main.maxX, statsF.maxX, accuracy: 1, "main button ends \(main.maxX) vs column \(statsF.maxX)")
+                XCTAssertEqual(main.minX - up.maxX, statsF.minX - leftF.maxX, accuracy: 1, "button gap \(main.minX - up.maxX) vs column gap \(statsF.minX - leftF.maxX)")
+            }
             // the band above the columns (back button -> column top) equals the band below (column bottom -> button row), each at most 7 % of the window height
             let above = leftF.minY - backF.maxY, below = minBarTop(app, bottom) - max(leftF.maxY, statsF.maxY)
             XCTAssertEqual(above, below, accuracy: 3, "band above \(above) vs below \(below)")
@@ -92,16 +100,16 @@ final class PadLobbyFillUITests: XCTestCase {
                     for (i, c) in frames.enumerated() where c.width > 0 { XCTAssertGreaterThanOrEqual(c.width / scale, 129.5, "card \(names[i]) is under 130 design pt wide: \(c.width)") }
                     let right = frames.map { $0.maxX }.max() ?? 0
                     XCTAssertLessThanOrEqual(right, leftF.maxX + 1, "grid runs past its column")
-                    XCTAssertGreaterThanOrEqual(right, leftF.maxX - 24.5 * scale - 1, "grid is more than 24.5 pt narrower than its column: \(right) vs \(leftF.maxX)")
+                    print(String(format: "GRIDEDGE right %.1f column right %.1f", right, leftF.maxX)); XCTAssertGreaterThanOrEqual(right, leftF.maxX - 1, "grid ends \(leftF.maxX - right) pt short of its column's right edge: \(right) vs \(leftF.maxX)")
                     XCTAssertEqual(frames.map { $0.minX }.min() ?? 0, leftF.minX, accuracy: 1, "cards do not start at the column's leading edge")
-                } else {          // the carousel: cards at least 150 pt, the art in its phone shape, and 50 pt of the next card showing when they do not all fit
+                } else {          // the carousel: cards at least 150 pt, the art in its phone shape, and 56 pt of the next card showing when they do not all fit
                     for (i, c) in frames.enumerated() where c.width > 0 {
                         XCTAssertGreaterThanOrEqual(c.width / scale, 149.5, "card \(names[i]) is under 150 design pt wide: \(c.width)")
                         let art = c.height / scale - 60.5, want = (c.width / scale - 16) * 94 / 134
                         XCTAssertEqual(art, want, accuracy: 0.01 * want + 0.5, "card \(names[i]) art is not 134:94: art \(art) vs \(want)")
                     }
                     let cut = frames.filter { $0.width > 0 && $0.minX < leftF.maxX - 0.5 && $0.maxX > leftF.maxX + 0.5 }
-                    if let c = cut.first { XCTAssertGreaterThanOrEqual(leftF.maxX - c.minX, 50, "only \(leftF.maxX - c.minX) pt of the next card shows") }
+                    if let c = cut.first { print("PEEKPT \(leftF.maxX - c.minX)"); XCTAssertGreaterThanOrEqual(leftF.maxX - c.minX, 56, "only \(leftF.maxX - c.minX) pt of the next card shows") }
                 }
             }
         }

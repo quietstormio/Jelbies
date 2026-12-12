@@ -46,6 +46,19 @@ extension EnvironmentValues {
     var lobbyGrid: Bool { get { self[LobbyGridKey.self] } set { self[LobbyGridKey.self] = newValue } }
 }
 
+/// The two-column page's carousel column: the extra width the left column asks for so the row's next card shows at least `peek` design pt (see `PadTwoColumnLayout.leftBias`).
+enum LobbyColumnBias {
+    static func carousel(_ cw: CGFloat, base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 38) -> CGFloat {
+        let k = ((cw + gap) / (base + gap)).rounded(.down)
+        let next = cw - k * (base + gap)
+        return next >= peek ? 0 : min(peek - next, 24)
+    }
+}
+private struct LobbyColumnBiasKey: EnvironmentKey { static let defaultValue: (CGFloat) -> CGFloat = { _ in 0 } }
+extension EnvironmentValues {
+    var lobbyColumnBias: (CGFloat) -> CGFloat { get { self[LobbyColumnBiasKey.self] } set { self[LobbyColumnBiasKey.self] = newValue } }
+}
+
 private struct LobbyFillHeightKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var lobbyFillHeight: Bool { get { self[LobbyFillHeightKey.self] } set { self[LobbyFillHeightKey.self] = newValue } }
@@ -103,9 +116,11 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
     }
 
     /// Sideways on iPad: header, two columns (place picker left, Jelmiko picker and stats right), the bar across the full width at the bottom (PadTwoColumnLayout). (was: both columns reach the bottom margin (the picker takes the right column's free height).
-    private func padTwoColumnPage() -> some View {
+    private func padTwoColumnPage(carousel: Bool = false) -> some View {
+        let bias: (CGFloat) -> CGFloat = carousel ? { LobbyColumnBias.carousel($0) } : { _ in 0 }
         // PadTwoColumnLayout takes EXACTLY five children, in this order: header, left column, right column, buttons, why line
-        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section) {
+        let layout = PadTwoColumnLayout(gutter: Space.gutter, section: Space.section).leftBias(bias)
+        return layout {
             header.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
             left.frame(maxWidth: .infinity, minHeight: Self.placeHeight, alignment: .topLeading)
             right.padding(.top, -Space.row).frame(maxWidth: .infinity, alignment: .top)          // (-12: the callers pad the right block 12 pt from the top, the left column has no such padding: the two headings share one baseline)
@@ -113,6 +128,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
             whyLine.padding(.horizontal, Space.gutter)
         }
         .environment(\.lobbyFillHeight, true)
+        .environment(\.lobbyColumnBias, bias)
     }
 
     /// The iPad fall-back (even scale 1 does not fit: big text): the body scrolls, the bar stays pinned.
@@ -160,7 +176,7 @@ struct LobbyScreen<Left: View, Right: View, Bar: View>: View {
                             if let c = gridColumns {          // the grid: every card visible, only if the page still lands at 1.3 or more with cards of at least 130 pt
                                 PadPageFill(window: g.size, minDesignWidth: max(736, 2 * (CGFloat(c) * 140 - 10) + 56), minScale: 1.3, continuous: true) { padTwoColumnPage().environment(\.lobbyGrid, true) }
                             }
-                            PadPageFill(window: g.size, minDesignWidth: 736, continuous: true) { padTwoColumnPage() }
+                            PadPageFill(window: g.size, minDesignWidth: 736, continuous: true) { padTwoColumnPage(carousel: gridColumns != nil) }
                             padScrollingPage
                         }
                         .frame(maxHeight: .infinity)
@@ -305,10 +321,28 @@ enum LobbyCardMetrics {
 }
 
 /// A card's picture keeps its shape everywhere: its design height, or in the grid (the card's width is the grid's) the same shape at that width.
+/// One child drawn in its design shape (`134 : artH`), scaled to FILL the frame it is given (centred, the overflow cropped by the caller's clip, never stretched). With no height proposed it is exactly the shape at that width.
+private struct ArtFillLayout: Layout {
+    var artH: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = (proposal.width ?? 134).isFinite ? (proposal.width ?? 134) : 134
+        let natural = w * artH / 134
+        return CGSize(width: w, height: (proposal.height ?? natural).isFinite ? (proposal.height ?? natural) : natural)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let c = subviews.first else { return }
+        let k = max(bounds.width / 134, bounds.height / artH), w = 134 * k, h = artH * k
+        c.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(width: w, height: h))
+    }
+}
+
 private struct CardArtFrame: ViewModifier {
     let height: CGFloat, grid: Bool, artH: CGFloat
+    /// The grid: the picture itself is wrapped in `ArtFillLayout` (see the card), the frame only takes the width.
+    var cropFill = false
     func body(content: Content) -> some View {
-        if grid { content.aspectRatio(134 / artH, contentMode: .fit).frame(maxWidth: .infinity) } else { content.frame(height: height) }
+        if cropFill { content.frame(maxWidth: .infinity) }
+        else if grid { content.aspectRatio(134 / artH, contentMode: .fit).frame(maxWidth: .infinity) } else { content.frame(height: height) }
     }
 }
 
@@ -334,14 +368,15 @@ struct LobbyCarouselCard<Art: View>: View {
         let w = min(scaledW, 230)
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
-                art.saturation(locked ? 0.15 : 1).opacity(locked ? 0.5 : 1)
+                if grid { ArtFillLayout(artH: artH) { art.saturation(locked ? 0.15 : 1).opacity(locked ? 0.5 : 1) }.clipped() }
+                else { art.saturation(locked ? 0.15 : 1).opacity(locked ? 0.5 : 1) }
                 if selected {          // (the check moves to the top-leading corner when a win badge takes the trailing one)
                     LobbyIcon(kind: .check, size: M.badge).frame(width: M.badge, height: M.badge).background(Circle().fill(SK.ink)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wins > 0 ? .topLeading : .topTrailing).padding(M.badgeInset)
                 }
                 if wins > 0 { WonBadge(count: 1, size: M.badge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(M.badgeInset) }
                 if locked { LobbyIcon(kind: .lock, color: SK.ink.opacity(0.5), size: 32).frame(width: 32, height: 32).background(Circle().fill(Color.white.opacity(0.92))) }
             }
-            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), grid: flexW, artH: artH))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
+            .modifier(CardArtFrame(height: (w - 16) * artH / 134 * (vsc == .compact && HUDLayout.isShortPhone ? 0.82 : 1), grid: flexW, artH: artH, cropFill: grid))          // (the smallest phone on its side: a shorter picture so the prize row under it shows whole)
             .clipShape(RoundedRectangle(cornerRadius: M.artRadius, style: .continuous))
             Text(name).font(SK.font(15.5, .black)).foregroundStyle(locked ? SK.muted : SK.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 7).padding(.horizontal, 2)
             Group {
@@ -399,7 +434,7 @@ struct CardGridLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let w = bounds.width
         let gw = Self.solveWidth(lo: lo(w), w: w, target: bounds.height) { height($0, subviews) }
-        let cw = cardW(gw), rows = rowHeights(gw, subviews)
+        let cw = cardW(w), rows = rowHeights(gw, subviews)          // (the cards keep the FULL width; a grid that had to be shorter gets shorter cards whose pictures lose a sliver at top and bottom)
         var y = bounds.minY
         for (r, h) in rows.enumerated() {
             for c in 0..<columns {
@@ -684,7 +719,14 @@ struct LobbyChips: View {
 struct WeightedRow: Layout {
     var weights: [CGFloat]
     var spacing: CGFloat = 12
+    /// The two-column page: two buttons sit exactly under the two columns (the column width, the gap between them `Space.section`, the left one `bias(equal column width)` wider).
+    var columns = false
+    var bias: (CGFloat) -> CGFloat = { _ in 0 }
     private func widths(_ total: CGFloat, _ n: Int) -> [CGFloat] {
+        if columns, n == 2 {
+            let cw = (total - Space.section) / 2, b = min(max(bias(cw), 0), cw / 4)
+            return [cw + b, cw - b]
+        }
         let avail = total - spacing * CGFloat(max(n - 1, 0)), sum = weights.prefix(n).reduce(0, +)
         return (0..<n).map { avail * weights[$0] / sum }
     }
@@ -699,7 +741,7 @@ struct WeightedRow: Layout {
         var x = bounds.minX
         for (i, s) in subviews.enumerated() {
             s.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: ws[i], height: bounds.height))
-            x += ws[i] + spacing
+            x += ws[i] + (columns ? Space.section : spacing)
         }
     }
 }
@@ -719,6 +761,8 @@ struct LobbyBottomBar: View {
     /// The main button's height (the Jelly Show passes `Space.buttonH`; every other lobby keeps 58).
     var height: CGFloat = 58
     @Environment(\.lobbyTheme) private var theme
+    @Environment(\.lobbyFillHeight) private var fillH
+    @Environment(\.lobbyColumnBias) private var columnBias
 
     /// The main button's tap: a blocked start says why (and nothing starts); an open one goes.
     @MainActor static func tap(blocked: Bool, why: String?, play: () -> Void) {
@@ -756,7 +800,7 @@ struct LobbyBottomBar: View {
 
     var body: some View {
         if let upgrade {
-            WeightedRow(weights: [1, 1.25], spacing: 12) {
+            WeightedRow(weights: [1, 1.25], spacing: 12, columns: fillH, bias: columnBias) {
                 Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); upgrade() } label: {
                     ViewThatFits(in: .horizontal) { upgradeContent(icon: true); upgradeContent(icon: false) }
                         .foregroundStyle(theme.secondaryText)
