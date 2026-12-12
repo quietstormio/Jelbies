@@ -254,7 +254,7 @@ private struct PhotoPreview: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { done() }
+            PopupScrim(catchesTouches: true).onTapGesture { done() }
             Group {
                 if landscape { HStack(spacing: 18) { picture; actions.frame(width: 210) } }
                 else { VStack(spacing: 14) { picture; actions } }
@@ -269,6 +269,7 @@ private struct PhotoPreview: View {
         Image(uiImage: image).resizable().scaledToFit()
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .padding(8).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+            .popupGlow(cornerRadius: 12)
             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
             .rotationEffect(.degrees(landscape ? 0 : -1.5))
             .accessibilityLabel("Your photo")

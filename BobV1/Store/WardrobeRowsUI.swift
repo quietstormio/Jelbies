@@ -266,10 +266,10 @@ private struct NameLookCard: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea()
+            PopupScrim(catchesTouches: true)
                 .contentShape(Rectangle())
                 .onTapGesture { AudioHub.shared.uiTap(); cancel() }
-                .accessibilityHidden(true).accessibilityIdentifier("name-look-dim")
+                .accessibilityIdentifier("name-look-dim")
             ScrollView {
                 VStack(spacing: vsc == .compact ? 8 : 14) {
                     Text("Name this look").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
@@ -300,6 +300,7 @@ private struct NameLookCard: View {
                         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0x4D331F).opacity(0.10), lineWidth: 1))
                         .shadow(color: Color(hex: 0x5A3A2A).opacity(0.3), radius: 10, y: 4)
                 )
+                .popupGlow(cornerRadius: 24)
                 .padding(vsc == .compact ? 12 : 24)
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("name-look-card")
