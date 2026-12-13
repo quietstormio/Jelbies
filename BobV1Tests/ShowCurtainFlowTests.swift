@@ -55,4 +55,15 @@ final class ShowCurtainFlowTests: XCTestCase {
         f.finishDance()
         XCTAssertEqual(f.curtainMode, .none, "a second press does nothing")
     }
+
+    /// Prints the show seeds whose first turn has no entrant before the player (the player goes first), to launch the real app with `-ShowSeed N`.
+    func testListPlayerFirstSeeds() {
+        var first: [Int] = []
+        for seed in 1...40 {
+            let f = ShowFlow.classic(); f.songClock = { _ in nil }; f.audioReady = { _ in true }; f.cue = { _ in }
+            f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 3, seed: UInt64(seed))
+            if f.preCount(turn: 0) == 0 { first.append(seed) }
+        }
+        print("[ShowSeeds] player goes first on seeds \(first)")
+    }
 }
