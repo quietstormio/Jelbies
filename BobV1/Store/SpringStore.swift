@@ -25,6 +25,10 @@ final class SpringStore {
     private(set) var ownedPackIDs: Set<String> = []
     /// False until the first product request has finished (the store screen shows a loading state, never a price).
     private(set) var packsLoaded = false
+    /// The Full Game product (`FullGame.productID`), kept apart from the specials and the packs. nil = not loaded / not available.
+    var fullGameProduct: Product?
+    /// True when the Full Game is owned (a verified, un-refunded entitlement), or granted by a dev argument / a test. Views read THIS so they redraw after a purchase.
+    private(set) var hasFullGame = false
     /// True while a product request is in flight (launch, the store opening, the cash Spring opening). A screen with no price yet shows its loading state for as long as this is true, never "Not available right now".
     private(set) var loadingProducts = false
     private var loadTask: Task<Void, Never>?
@@ -53,6 +57,8 @@ final class SpringStore {
         let cached = defaults.stringArray(forKey: Self.cacheKey) ?? []
         owned = SpringProducts.ownedFromCache(cached)
         ownedPackIDs = Set(cached).intersection(Packs.allProductIDs)
+        if seedsPackAccess { FullGame.entitled = cached.contains(FullGame.productID) }          // (the last-known answer fills the first moments, like the packs)
+        hasFullGame = FullGame.unlocked
         if seedsPackAccess { PackAccess.set(ownedPackIDs, fromStoreKit: false) }          // (the last-known packs fill the first moments; nothing is taken away until StoreKit has answered)
     }
 
@@ -93,10 +99,11 @@ final class SpringStore {
         if UserDefaults.standard.bool(forKey: "SpringNoProducts") { products = [:]; packProducts = [:]; availability = .unavailable; packsLoaded = true; return }
         #endif
         do {
-            let found = try await productFetcher(SpringProducts.allIDs + Packs.allProductIDs)
+            let found = try await productFetcher(SpringProducts.allIDs + Packs.allProductIDs + [FullGame.productID])
             let specials = Set(SpringProducts.allIDs)
             products = Dictionary(uniqueKeysWithValues: found.filter { specials.contains($0.id) }.map { ($0.id, $0) })
-            packProducts = Dictionary(uniqueKeysWithValues: found.filter { !specials.contains($0.id) }.map { ($0.id, $0) })
+            packProducts = Dictionary(uniqueKeysWithValues: found.filter { !specials.contains($0.id) && $0.id != FullGame.productID }.map { ($0.id, $0) })
+            fullGameProduct = found.first { $0.id == FullGame.productID }
             availability = products.isEmpty ? .unavailable : .available
         } catch {
             // a failed reload keeps the prices that had already loaded; only a store that has never loaded anything is unavailable
@@ -120,6 +127,8 @@ final class SpringStore {
     private func apply(entitled ids: Set<String>) {
         owned = SpringProducts.ownedSpecies(entitled: ids)
         ownedPackIDs = ids.intersection(Packs.allProductIDs)
+        FullGame.entitled = ids.contains(FullGame.productID)
+        hasFullGame = FullGame.unlocked
         defaults.set(ids.sorted(), forKey: Self.cacheKey)
         PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces and tricks go with it, worn ones come off)
         pendingIDs.subtract(ids)
@@ -150,6 +159,21 @@ final class SpringStore {
     /// The cash Jelly Spring card's state: loaded once any on-sale Jelmiko has a price (the same prices its bars show), failed only after a request has finished with none.
     var cardPhase: PremiumCardState.Phase { PremiumCardState.phase(hasPrice: SpringLineup.onSale.contains { price(for: $0) != nil }, settled: productsSettled) }
 
+
+    // MARK: the Full Game
+
+    /// The App Store's own price text for the Full Game; nil = not loaded (never a made-up price).
+    var fullGamePrice: String? { fullGameProduct?.displayPrice }
+    var isFullGamePending: Bool { pendingIDs.contains(FullGame.productID) }
+    var isFullGameBusy: Bool { busyIDs.contains(FullGame.productID) }
+    /// Re-reads the process-wide flag (a dev grant or a test changed it) so views redraw.
+    func syncFullGame() { hasFullGame = FullGame.unlocked }
+    /// Buys the Full Game. Never charges once owned.
+    @discardableResult
+    func buyFullGame() async -> Outcome {
+        if hasFullGame { return .alreadyOwned }
+        return await purchase(FullGame.productID)
+    }
 
     // MARK: premium packs
 
@@ -183,7 +207,7 @@ final class SpringStore {
     }
 
     private func purchase(_ id: String) async -> Outcome {
-        guard let product = products[id] ?? packProducts[id] else { return .unavailable }
+        guard let product = products[id] ?? packProducts[id] ?? (id == FullGame.productID ? fullGameProduct : nil) else { return .unavailable }
         guard !busyIDs.contains(id), !pendingIDs.contains(id) else { return .pending }
         busyIDs.insert(id); defer { busyIDs.remove(id) }
         notice = nil

@@ -38,7 +38,7 @@ Raise up to three baby jellies on Jelly Isle. Feed them, play, dress them up, ra
 ----- start of text (copy everything between the lines) -----
 Meet your Jelmiko: baby jellies from Jelly Isle who need someone to look after them.
 
-You have just moved to Jelly Isle, a little floating town in the sky. In the middle of town is the Jelly Spring, where a few dewdrops jiggle awake as Jelmiko every morning. The Spring has a welcome gift for its newest neighbour: your first Jelmiko, free. Choose Bob (blue), Pip (yellow, with a pointed tail and orange spikes), Moss (green, with two jiggly antennas) or Lavender (purple, with little wings). Later, with JellyCoins you have earned, you can adopt more friends from the Spring, including Teddy, Pearl and Panda. Up to three Jelmiko can live at home with you.
+You have just moved to Jelly Isle, a little floating town in the sky. In the middle of town is the Jelly Spring, where a few dewdrops jiggle awake as Jelmiko every morning. The Spring has a welcome gift for its newest neighbour: your first Jelmiko, free. Choose Bob (blue), Pip (yellow, with a pointed tail and orange spikes), Moss (green, with two jiggly antennas) or Lavender (purple, with little wings). Later, with JellyCoins you have earned, you can adopt more friends from the Spring, including Teddy, Pearl and Panda. Up to three Jelmiko can live at home with you once you unlock the Full Game. Free to start; unlock the full game once. The game is a free download with your first Jelmiko included. A one-time Full Game purchase (one payment, no subscription) lets you adopt up to three Jelmiko and every colour at the Jelly Spring.
 
 LOOK AFTER THEM
 Feed them snacks, fill their drinks, give them a bubbly clean until they sparkle, and enjoy a gentle squish and a cuddle. Jelmiko yawn, stretch, wander, nap, make friends and notice each other, so it is lovely just to sit and watch them. Each one has its own personality and its own little voice.
@@ -77,13 +77,13 @@ Fact sources for the description (all on phone-jelly-final):
 - Town places: BobV1/Store/TownUI.swift 'places' (Shop, Jelly Race, Jelly Show, Café, Park, Jelly Spa, Friends, Jelly Volleyball, Jelly Spring).
 - Wear slots (hats, faces, shoes, necks, hands, bodies): StoreCatalog.swift WearSlot. Photo mode: Settings > Game > Photo mode.
 - Theme colour + 'Match app icon to theme': Settings > Appearance (SettingsScreen.swift).
-- JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Jelmiko and clothing packs, 25 non-consumables bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
+- JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Full Game unlock, the Jelmiko and clothing packs, 26 non-consumables (Store/FullGame.swift) bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
 - Voice on device: Voice/SpeechInput.swift (DictationTranscriber + SpeechAnalyzer); mic permission text in project.pbxproj.
 - Purchase check (UI/ParentGate.swift): real-money purchases only. Widget + Live Activities (race, nap): JelbiesWidget/, LiveActivity/.
 Deliberately NOT promised (in flight or unverified): the Show's contestants, Park toys, anything about the Shop's furniture or named toys, Apple Intelligence,
 Siri phrases, ratings or ages, awards.
 'Works offline once installed' is used instead of 'never online' because iOS may download Apple's speech pack once when the mic is first used (done by the system, not by the game).
-The description names no price. Price is undecided (see OPEN_QUESTIONS.txt).
+The description says "Free to start; unlock the full game once" (owner decision 12-13: the app price is Free; the one-time Full Game purchase is a $3.99 non-consumable, io.mgsllc.BobV1.fullgame).
 
 ======================================================================
 5. KEYWORDS  (limit 100 characters, commas, no spaces after commas)
