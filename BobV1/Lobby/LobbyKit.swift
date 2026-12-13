@@ -507,10 +507,10 @@ struct LobbyCarousel<Content: View>: View {
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
     private var stretch: CGFloat? {
         guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return nil }
-        let base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 9
+        let base: CGFloat = 150, gap: CGFloat = 10, peek: CGFloat = 56
         let all = (rowW - gap * CGFloat(n - 1)) / CGFloat(n)
         if all >= base { return min(all, 260) }          // every card fits: they share the row
-        // the row scrolls: a whole number of cards (none narrower than 130 pt), then only a sliver of the next one (no word of it shows, the soft fade covers it)
+        // the row scrolls: a whole number of cards (none narrower than 130 pt), then a deliberate peek (56 pt) of the next one, so it reads as a scrolling row and no card is left as a hairline sliver
         let partial = rowW - CGFloat(Int(((rowW + gap) / (base + gap)).rounded(.down))) * (base + gap)
         if partial <= gap { return nil }          // the next card starts at or past the edge: nothing is cut
         let k = max(1, Int(((rowW - peek) / (130 + gap)).rounded(.down)))

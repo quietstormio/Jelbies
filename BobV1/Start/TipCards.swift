@@ -141,6 +141,7 @@ struct TipOverlay: View {
             place.offset = max(size.height - r.minY + 14, 100)
             pointer = r.midX - (size.width - w) / 2
         }
+        if card.id == "show", HUDLayout.isPad, min(size.width, size.height) >= 700 { place.offset = 156 }          // (iPad window: the lobby page fills it and its "Enter Jelly Show" bar stands up to ~145 pt above the bottom; the card sits clear above it, never over the button)
         return (place, pointer)
     }
 

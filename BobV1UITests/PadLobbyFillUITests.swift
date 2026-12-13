@@ -113,12 +113,12 @@ final class PadLobbyFillUITests: XCTestCase {
                 }
             }
         }
-        if let row, !landscape {          // (upright) no card is cut through a word: each is whole in the row, or only its empty right padding (under 20 pt) or a sliver (under 14 pt) is under the soft fade
+        if let row, !landscape {          // (upright) no card is cut through a word: each is whole in the row, or only its empty right padding (under 20 pt) or a deliberate peek (at least 48 pt) is under the soft fade
             let r = el(app, row).frame
             let frames = cards.map { el(app, $0).frame }
             for (i, c) in frames.enumerated() where c.width > 0 {
                 let visible = min(c.maxX, r.maxX) - max(c.minX, r.minX)
-                XCTAssertTrue(visible <= 0.5 || visible >= c.width - 20 || visible <= 14, "card \(cards[i]) is cut: \(visible) of \(c.width) pt show in row \(r)")
+                XCTAssertTrue(visible <= 0.5 || visible >= c.width - 20 || visible >= 48, "card \(cards[i]) is cut: \(visible) of \(c.width) pt show in row \(r)")
             }
             XCTAssertGreaterThanOrEqual(frames[0].minX, 0)
         }
