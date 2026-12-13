@@ -277,7 +277,7 @@ struct LobbyHeader: View {
                         DropsPill(wallet: wallet, lobby: true)
                     }
                     .frame(minHeight: 52)
-                    HStack(spacing: 14) { Spacer(minLength: 0); helpButton; optionsButton }          // (14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they no longer overlap).frame(height: 30).padding(.trailing, 6).padding(.top, -2)
+                    HStack(spacing: 14) { Spacer(minLength: 0); helpButton; optionsButton }.frame(height: 30).padding(.trailing, 6).padding(.top, -2)          // 14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they no longer overlap
                 }
             } else {
             HStack(spacing: 10) {
