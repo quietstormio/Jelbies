@@ -282,7 +282,10 @@ extension GameCare {
         return frame.width > 1 && frame.height > 1
     }
     /// The first-day tour card now drawn over the room (window points); nil when none is up (no tour, the hungry reminder, a tip card, between steps).
+    /// iPad: the Bag side panel's frame while it is open (window points; .zero = none). It is kept clear like a tour card, so a Jelmiko is not cut by its edge.
+    nonisolated(unsafe) static var bagPanel: CGRect = .zero
     func cardFrameNow() -> CGRect? {
+        if Self.bagPanel.width > 1, Self.bagPanel.height > 1 { return Self.bagPanel }
         let t = Tutorial.shared, st = Self.tourProbe()
         return Self.tourCardCounts(stepID: st.id, isHint: st.hint, frame: t.cardFrame) ? t.cardFrame : nil
     }

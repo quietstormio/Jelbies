@@ -323,6 +323,30 @@ struct ProfileScreen: View {
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                } else if HUDLayout.isPad {
+                    // iPad: the page is laid out at a phone-ish width and drawn bigger so it fills the display; sideways: two columns (identity + Right now | Favourites + Trophies).
+                    GeometryReader { g in
+                        let wide = g.size.width > g.size.height
+                        let base = HUDLayout.padCardScale(size: g.size)
+                        let s = base
+                        ScrollView(showsIndicators: false) {
+                            PadScaled(scale: s) {
+                                Group {
+                                    if wide {
+                                        HStack(alignment: .top, spacing: 12) {
+                                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts, columns: 2); stylesRow }.frame(maxWidth: .infinity)          // (even columns: the styles row ends the left one)
+                                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard() }.frame(maxWidth: .infinity)
+                                        }
+                                    } else {
+                                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); stylesRow }
+                                    }
+                                }
+                                .padding(.bottom, 8)
+                                .frame(width: g.size.width / s)
+                            }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); stylesRow }
@@ -524,14 +548,14 @@ struct ProfileScreen: View {
 
     // MARK: 2. right now
 
-    private func rightNowCard(_ f: Facts) -> some View {
+    private func rightNowCard(_ f: Facts, columns: Int? = nil) -> some View {
         var chips: [ProfileWords.Chip] = []
         if let s = f.state { chips = [ProfileWords.need(s, .food), ProfileWords.need(s, .water), ProfileWords.clean(s)] }
         chips.append(ProfileWords.sleep(asleep: f.asleep, hour: f.hour))
         return card {
             VStack(alignment: .leading, spacing: 10) {
                 cardTitle("Right now", icon: "clock.fill", color: SK.sky)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: columns.map { n in Array(repeating: GridItem(.flexible(), spacing: 8), count: n) } ?? [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                     ForEach(chips, id: \.title) { c in ProfileChipView(chip: c) }
                 }
             }
