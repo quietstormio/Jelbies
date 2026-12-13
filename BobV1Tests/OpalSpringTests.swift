@@ -15,9 +15,11 @@ final class OpalSpringTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        FullGame.devGrant = true          // (these tests adopt more than one Jelmiko: the Full Game lifts the free cap)
         savedMap = JellyRoster.speciesMap; savedNames = JellyRoster.extraNames; savedCurrent = JellyRoster.current
     }
     override func tearDown() {
+        FullGame.reset()
         JellyRoster.speciesMap = savedMap; JellyRoster.extraNames = savedNames; JellyRoster.current = savedCurrent
         for s in suites { UserDefaults(suiteName: s)?.removePersistentDomain(forName: s) }
         suites = []

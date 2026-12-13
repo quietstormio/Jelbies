@@ -19,12 +19,14 @@ final class CampFlowTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUp() {
+        FullGame.devGrant = true
         savedCurrent = JellyRoster.current; savedMap = JellyRoster.speciesMap; savedNames = JellyRoster.extraNames; savedBase = JellyRoster.names
         savedSuspended = JellyRoster.setRosterSuspended
         JellyRoster.speciesMap = [:]; JellyRoster.extraNames = [:]
         GameCare.newcomerPending = false; GameCare.newcomerWithOthers = false
     }
     override func tearDown() {
+        FullGame.reset()
         JellyRoster.current = savedCurrent; JellyRoster.speciesMap = savedMap; JellyRoster.extraNames = savedNames; JellyRoster.names = savedBase
         JellyRoster.setRosterSuspended = savedSuspended
         GameCare.newcomerPending = false; GameCare.newcomerWithOthers = false

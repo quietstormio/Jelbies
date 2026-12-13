@@ -64,6 +64,7 @@ final class SpringCaptureTests: XCTestCase {
                 d.set((Int(kv["coins"] ?? "5000") ?? 5000) + (kv["phase"] == "room" || kv["save"] == "1" ? n : 0), forKey: DropsWallet.key)
                 // roster: `home` creatures at home, `camp` at Camp
                 d.removeObject(forKey: JellyCamp.key)
+                FullGame.devGrant = true          // (the capture roster is built with the real purchase path: the Full Game lifts the free cap)
                 JellyRoster.save([0], to: d); JellyRoster.reloadSpecies()
                 let home = Int(kv["home"] ?? "1") ?? 1, camp = Int(kv["camp"] ?? "0") ?? 0
                 for _ in 1..<max(home, 1) { _ = StartFlow.placeNew(species: 1, name: "Pip", variant: nil, traits: nil, first: false, d) }
