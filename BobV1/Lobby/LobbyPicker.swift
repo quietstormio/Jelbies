@@ -252,6 +252,9 @@ struct LobbyJelbiePicker: View {
         } else { make(base) }
     }
 
+    /// An iPhone SE-width tile (under 125 pt): the name gets 1 pt of side padding so the whole word fits.
+    private var narrowTile: Bool { sideBySide && max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90) < 125 }
+
     private func segment(_ j: JellyProfile, portrait: CGFloat) -> some View {
         let done = checked.contains(j.id)
         let on = selected.contains(j.id) && !done
@@ -260,7 +263,7 @@ struct LobbyJelbiePicker: View {
         let tile = Button { if !done { AudioHub.shared.uiTap(); pick(j.id) } } label: {
             tileContent(portrait: portrait, spacing: 0) {
                 slot(portrait) { JelbiePortrait(care: care, who: j.id, size: $0, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1) }
-                Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(sideBySide ? 0.75 : 0.6).multilineTextAlignment(.center).padding(.horizontal, 6)
+                Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center).padding(.horizontal, narrowTile ? 1 : 6)
             }
             .frame(maxWidth: .infinity, minHeight: fillH ? nil : height(portrait), maxHeight: fillH ? .infinity : nil)
             .background(highlight(on))
