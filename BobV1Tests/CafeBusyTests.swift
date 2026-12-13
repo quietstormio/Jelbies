@@ -78,6 +78,7 @@ final class CafeBusyTests: XCTestCase {
     func testTheEntranceIsOffTheCameraFrameInBothAspects() {
         for aspect in [Float(440.0 / 956.0), Float(956.0 / 440.0)] {
             let saved = GameCamera.aspect; GameCamera.aspect = aspect
+            GameCamera.configureRoom(count: 1, option: .current)          // (pin the test host's base pose this check is written for: any suite that ran before and left the wide 2-3 Jelmiko room pose (CardKeepOutTests, CameraAspectTests ... tearDown `configureRoom(count: 1)`) shows x 4.3 on a tall phone and failed it. The café code and the camera are the same as on e7d9c768)
             RoomLayout.apply(RoomCatalog.cafe); _ = GameCamera.refreshRoam(aspect: aspect)
             for landscape in [aspect >= 1] {
                 for t in CafeTables.customerTables(landscape: landscape) {
