@@ -47,8 +47,10 @@ enum TipPlacement {
         func covers(_ r: CGRect) -> Bool { heads.contains { r.insetBy(dx: -40, dy: -50).contains($0) } || avoidMap.contains { $0.intersects(r) } }
         switch (place.kind, landscape) {
         case (.top, false):
-            let y = GameMessageLayout.top(safeTop: safe.top, portrait: true)          // the message bar's band: top left, under the top-left control (UI/GameMessageCenter.swift)
+            var y = GameMessageLayout.top(safeTop: safe.top, portrait: true)          // the message bar's band: top left, under the top-left control (UI/GameMessageCenter.swift)
+            if !HUDLayout.isPad { y = max(y, safe.top + 72) }          // (a phone: the same gap under the top pills as the race coach card, which stands 72 pt under the safe top)
             var xs: [CGFloat] = [GameMessageLayout.margin, (size.width - w) / 2, size.width - w - 16]
+            if !HUDLayout.isPad { xs = [(size.width - w) / 2, GameMessageLayout.margin, size.width - w - 16] }          // (a phone: centred like the race / volleyball / Show coach cards, equal gaps either side; the corners only when a head is under it)
             xs = xs.map { max($0, 8) }
             if !place.faces { return CGPoint(x: xs[0], y: y) }
             return xs.first { !covers(CGRect(x: $0, y: y, width: w, height: h)) }.map { CGPoint(x: $0, y: y) }
