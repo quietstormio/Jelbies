@@ -164,6 +164,8 @@ final class SpringStore {
 
     /// The App Store's own price text for the Full Game; nil = not loaded (never a made-up price).
     var fullGamePrice: String? { fullGameProduct?.displayPrice }
+    /// TRIAL ONLY: the products have settled and the Full Game is not among them (so the button grants it locally instead of saying "Not available").
+    var trialLocalUnlock: Bool { fullGameProduct == nil && productsSettled && !hasFullGame }
     var isFullGamePending: Bool { pendingIDs.contains(FullGame.productID) }
     var isFullGameBusy: Bool { busyIDs.contains(FullGame.productID) }
     /// Re-reads the process-wide flag (a dev grant or a test changed it) so views redraw.
@@ -172,6 +174,7 @@ final class SpringStore {
     @discardableResult
     func buyFullGame() async -> Outcome {
         if hasFullGame { return .alreadyOwned }
+        if trialLocalUnlock { Trial20.grantFullGame(defaults); syncFullGame(); return .success }          // TRIAL ONLY: remove before release (no product in App Store Connect yet: grant locally, no charge)
         return await purchase(FullGame.productID)
     }
 

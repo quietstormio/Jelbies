@@ -1589,9 +1589,10 @@ struct AdoptionCenter: View {
     private var unlockText: String {
         if store.isFullGamePending { return "Waiting for approval" }
         if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
+        if store.trialLocalUnlock { return "Unlock Full Game (test)" }          // TRIAL ONLY
         return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
     }
-    private var unlockEnabled: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
+    private var unlockEnabled: Bool { (store.fullGamePrice != nil || store.trialLocalUnlock) && !store.isFullGamePending && !store.isFullGameBusy }          // (trialLocalUnlock: TRIAL ONLY)
     private func unlockLabel(_ u: CGFloat) -> some View {
         VStack(spacing: 1) {
             Text(unlockText)
