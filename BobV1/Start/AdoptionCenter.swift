@@ -881,13 +881,13 @@ struct AdoptionCenter: View {
                 .fixedSize().pickerKeepClear().frame(height: 20).position(x: (mode == .more && !compact && !HUDLayout.isPad) ? 212 : 220, y: compact ? 9 : 18)
             // Only the name, epithet and Rare tag slide and fade with a swipe; the overline, dots and room line stay put.
             ZStack(alignment: .topLeading) {
-                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: compact ? 42 : 61)
+                Text(info.name).font(SK.font(52, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.6).frame(width: 330, height: 60).pickerKeepClear().position(x: 220, y: compact ? 40 : 55)
                 HStack(spacing: 8) {
                     Text(epithetLine).font(SK.font(17.5, .semibold)).foregroundStyle(look.onPage.opacity(0.94)).lineLimit(1).minimumScaleFactor(0.75)
                     if rareTagOn { SpringTag(kind: .rareFind, u: u) }          // beside the subtitle, clear of the Jelmiko
                     if owns, step != .naming { SpringTag(kind: .yours, u: u) }
                 }
-                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: compact ? 82 : (step == .pick ? 101 : (tabsOn ? 98 : 104)))
+                .frame(width: 420, height: 28).background(Color.clear.frame(width: 300, height: 28).pickerKeepClear()).position(x: 220, y: compact ? 86 : (step == .pick ? 101 : (tabsOn ? 104 : 104)))
             }
             .frame(width: 440, height: 150, alignment: .topLeading)
             .offset(x: slideX * 0.4).opacity(slideO)
