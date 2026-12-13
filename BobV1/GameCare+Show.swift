@@ -414,12 +414,12 @@ extension GameCare {
         let bodies = book.performers.compactMap { book.actors.indices.contains($0) ? book.actors[$0] : nil } + book.extra
         return bodies.filter { $0.id != id }.map { let c = $0.sim.centroid(); return SIMD2(c.x, c.z) }
     }
-    /// show-line-r1 pass 4: the waypoint 1.3 straight in front of an END seat of the row (|x| > 1.2) for a walk from it to the middle, or from the front back into it: the walker never slides across a neighbour's body on the screen.
+    /// show-line-r1 pass 4: the waypoint 1.3 straight in front of a seat of the row (|x| > 0.5) for a walk from it to the middle, or from the front back into it: the walker never slides across a neighbour's body on the screen.
     private func showRowStepOut(_ here: SIMD2<Float>, _ p: SIMD2<Float>) -> SIMD2<Float>? {
         guard GameCamera.aspect <= 1 else { return nil }
         let rowY = ShowStage.lineSeat(0, sideways: false).y, fwd: Float = 1.3
-        if simd_distance(p, ShowStage.playerSpot) < 0.01, abs(here.y - rowY) < 0.5, abs(here.x) > 1.2 { return SIMD2(here.x, rowY + fwd) }
-        if abs(p.y - rowY) < 0.3, abs(p.x) > 1.2, here.y > rowY + 1.0 { return SIMD2(p.x, rowY + fwd) }
+        if simd_distance(p, ShowStage.playerSpot) < 0.01, abs(here.y - rowY) < 0.5, abs(here.x) > 0.5 { return SIMD2(here.x, rowY + fwd) }
+        if abs(p.y - rowY) < 0.3, abs(p.x) > 0.5, here.y > rowY + 1.0 { return SIMD2(p.x, rowY + fwd) }
         return nil
     }
     /// The straight walk a -> b passes every other body by `showLegGap` (a body standing on b itself does not count: it is a seat the keeper empties).

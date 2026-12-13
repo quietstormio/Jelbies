@@ -175,7 +175,7 @@ nonisolated struct ShowFrame: Equatable, Sendable {
     static func trick(pad: Bool) -> ShowFrame {
         func dev(_ key: String, _ v: Float) -> Float { DevArgs.enabled && UserDefaults.standard.object(forKey: key) != nil ? Float(UserDefaults.standard.double(forKey: key)) : v }
         return ShowFrame(spots: [ShowStage.playerSpot],
-                         screenY: dev("ShowTrickSY", pad ? 0.47 : (ShowStage.compact ? 0.47 : 0.44)), fill: dev("ShowTrickFill", pad ? 0.2 : 0.19),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
+                         screenY: dev("ShowTrickSY", pad ? 0.47 : (ShowStage.compact ? 0.475 : 0.44)), fill: dev("ShowTrickFill", pad ? 0.2 : 0.19),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
                          landScreenY: dev("ShowTrickLandSY", 0.58), landFill: dev("ShowTrickLandFill", pad ? 0.31 : 0.40), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
                          elevation: dev("ShowTrickEl", 0.5), landElevation: dev("ShowTrickLandEl", 0.45))
     }
