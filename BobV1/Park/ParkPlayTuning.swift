@@ -45,6 +45,15 @@ nonisolated enum ParkPlayTuning {
     static let socialPickMul: Float = 2.0, socialWaitMul: Float = 0.5
     static let calmKindMul: Float = 1.35, boopMul: Float = 0.8
     static let calmKinds: Set<SocialKind> = [.sitTogether, .backToBack, .swayHug, .highFive, .cuddleLean, .line, .follow, .spinHug, .whisperGiggle]
+    // MARK: parkfriend-r1 (owner 2026-12-13: "more two person emotes at park and they make friends a little faster ... friendly, not too friendly, but a little more")
+    /// `-ParkFriendlier old`: the park's pair cadence and friendship gain as before. Park only (outingPlay brains / GameCare.tickFriends); the room and home guest visits never read them.
+    nonisolated(unsafe) static var friendlierNew: Bool = flag("ParkFriendlier")
+    /// The pair wait after a social (SocialMore.parkPairWait) and the extra pair roll interval are multiplied by this: ~1.5x the pair sessions (pair cooldowns per partner keep the same-partner spacing x this).
+    static let pairCadenceMul: Float = 0.7
+    /// The real limiter (MoveMix): after a pair / group the body is quiet 10-16 s and the same two do not pair again for 30-45 s; neither was scaled by the waits above. At the park (friendlierNew) both are multiplied by these.
+    static let quietMul: Float = 0.7, pairAgainMul: Float = 0.6
+    /// Friendship points (passive, social and the friendly-start lump) at the park are multiplied by this.
+    static let friendGainMul: Float = 1.4
     // MARK: a mixed park (`-ParkSpread old` = off)
     nonisolated(unsafe) static var spreadNew: Bool = flag("ParkSpread")
     /// A stranger whose body kind is already in this visit (while another kind is still available) is not picked; a friend of such a kind keeps this share of his weight. A stranger of one of the household's own kinds keeps this

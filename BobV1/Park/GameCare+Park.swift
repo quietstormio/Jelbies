@@ -331,13 +331,14 @@ extension GameCare {
     /// Friendship and love, from who stands near whom.
     private func tickFriends(_ actors: [JellyActor], dt: Float) {
         let book = parkBook, work = book.work
+        let gain: Float = ParkPlayTuning.friendlierNew ? ParkPlayTuning.friendGainMul : 1          // (parkfriend-r1: friendships a little faster, park only)
         for k in book.comers {
             guard actors.indices.contains(k), let prof = jelly(k) else { continue }
             let me = actors[k]
             var nearest: ParkFriendLevel?
             for (a, vid) in zip(book.actors, book.cast) {
                 guard simd_distance(me.floor, a.floor) < ParkTuning.nearRadius else { continue }
-                var rate = ParkTuning.pointsPerSecond * dt
+                var rate = ParkTuning.pointsPerSecond * dt * gain
                 let before = book.visitor(vid)?.level(with: prof.character) ?? .stranger
                 // how close they are shapes how often they do the friendly socials (BlobSocial+Friends.swift), both ways
                 let closeness = FriendTuning.closeMul[before.rawValue]
@@ -347,7 +348,7 @@ extension GameCare {
                         rate *= ParkTuning.friendlyMul
                         if work.friendSession[k] != ObjectIdentifier(s) {          // a new friendly social: a bonus
                             work.friendSession[k] = ObjectIdentifier(s)
-                            if let up = book.add(points: ParkTuning.friendlyStartBonus, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a) }
+                            if let up = book.add(points: ParkTuning.friendlyStartBonus * gain, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a) }
                         }
                     } else { rate *= ParkTuning.socialMul }
                 }
