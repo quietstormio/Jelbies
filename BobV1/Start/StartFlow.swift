@@ -400,6 +400,7 @@ final class StartFlow {
         let camp = first ? [] : JellyCamp.load(home: ids, d)
         let dest = JellyCamp.destination(home: ids.count, camp: camp.count)
         guard dest != .full else { return nil }
+        guard first || FullGame.canAdd(owned: JellyCamp.owned(home: ids, camp: camp).count) else { return nil }          // the free game keeps ONE Jelmiko (Store/FullGame.swift): nothing is placed, so nothing may be paid
         let id = JellyRoster.allocateInstance(species: s, roster: JellyCamp.owned(home: ids, camp: camp), d)
         resetCharacterState(id, d)          // always: a preview (or an old, released slot) may have left something under his keys
         JellyVariants.adopt(id, variant, d)

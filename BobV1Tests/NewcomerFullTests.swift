@@ -13,8 +13,9 @@ final class NewcomerFullTests: XCTestCase {
     private var suites: [String] = []
     private var savedMap: [Int: Int] = [:], savedCurrent: [Int] = [], savedNames: [Int: String] = [:]
 
-    override func setUp() { savedMap = JellyRoster.speciesMap; savedCurrent = JellyRoster.current; savedNames = JellyRoster.extraNames; JellyRoster.speciesMap = [:]; JellyRoster.extraNames = [:] }
+    override func setUp() { FullGame.devGrant = true; savedMap = JellyRoster.speciesMap; savedCurrent = JellyRoster.current; savedNames = JellyRoster.extraNames; JellyRoster.speciesMap = [:]; JellyRoster.extraNames = [:] }
     override func tearDown() {
+        FullGame.reset()
         JellyRoster.speciesMap = savedMap; JellyRoster.current = savedCurrent; JellyRoster.extraNames = savedNames
         JellyVariants.reload(); JellyTraitsBook.reload()
         for s in suites { UserDefaults(suiteName: s)?.removePersistentDomain(forName: s) }; suites = []

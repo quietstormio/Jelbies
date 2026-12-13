@@ -3,6 +3,21 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
+      "displayPrice": "3.99",
+      "familyShareable": false,
+      "internalID": "C1F7A0E2-5B3D-4A8E-9D61-2F4B7E8A3C10",
+      "localizations": [
+        {
+          "description": "Adopt up to three Jelmiko and every colour at the Jelly Spring.",
+          "displayName": "Full Game",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.mgsllc.BobV1.fullgame",
+      "referenceName": "Full Game",
+      "type": "NonConsumable"
+    },
+    {
       "displayPrice": "1.99",
       "familyShareable": false,
       "internalID": "37B16B1A-D02D-46C7-82FD-4DF8448B4A27",

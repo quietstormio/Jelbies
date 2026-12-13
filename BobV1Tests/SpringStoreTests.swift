@@ -24,6 +24,7 @@ final class SpringStoreTests: XCTestCase {
     }
     override func tearDown() async throws {
         session.clearTransactions(); session = nil
+        FullGame.reset()
         for s in suites { UserDefaults().removePersistentDomain(forName: s) }
     }
     private func freshStore() -> SpringStore {
@@ -104,6 +105,7 @@ final class SpringStoreTests: XCTestCase {
         let name = "springstore-adopt-\(UUID().uuidString)"; suites.append(name)
         let d = UserDefaults(suiteName: name)!
         JellyRoster.save([0], to: d)
+        FullGame.devGrant = true          // (the real adoption path adds a second Jelmiko: the Full Game lifts the free cap)
         let wallet = DropsWallet()
         let before = wallet.count
         XCTAssertTrue(AdoptionCenter.pay(0, wallet: wallet, defaults: d)); XCTAssertEqual(wallet.count, before)

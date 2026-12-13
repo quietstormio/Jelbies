@@ -17,10 +17,12 @@ final class CampLetGoTests: XCTestCase {
     private var savedBase: [String] = []
 
     override func setUp() {
+        FullGame.devGrant = true
         savedCurrent = JellyRoster.current; savedMap = JellyRoster.speciesMap; savedNames = JellyRoster.extraNames; savedBase = JellyRoster.names
         JellyRoster.speciesMap = [:]; JellyRoster.extraNames = [:]; JellyCamp.onPurge = []
     }
     override func tearDown() {
+        FullGame.reset()
         JellyRoster.current = savedCurrent; JellyRoster.speciesMap = savedMap; JellyRoster.extraNames = savedNames; JellyRoster.names = savedBase
         JellyVariants.reload(); JellyVariants.clearPreviews(); JellyTraitsBook.reload(); JellyCamp.onPurge = []
         for s in suites { UserDefaults(suiteName: s)?.removePersistentDomain(forName: s) }

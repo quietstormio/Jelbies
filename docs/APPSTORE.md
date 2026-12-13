@@ -59,7 +59,7 @@ Raise up to three baby jellies. Feed them, play, dress them up, race and perform
 ```
 Meet your Jelmiko: baby jellies from Jelly Isle who need someone to look after them.
 
-You start with one Jelmiko, a welcome gift from the Jelly Spring, and you can bring home up to three. Bob is blue, Pip is yellow with gummy spikes, Moss is green with two jiggly antennas, and Lavender is purple with tiny wings. Later you can adopt special Jelmiko in the Jelly Spring: Teddy, Pearl and Panda.
+You start with one Jelmiko, a welcome gift from the Jelly Spring, and you can bring home up to three. Free to start; unlock the full game once: a one-time Full Game purchase lets you adopt up to three Jelmiko and every colour at the Jelly Spring. Bob is blue, Pip is yellow with gummy spikes, Moss is green with two jiggly antennas, and Lavender is purple with tiny wings. Later you can adopt special Jelmiko in the Jelly Spring: Teddy, Pearl and Panda.
 
 Look after them
 Feed them snacks, fill their drinks, tidy up with a bubbly clean, and give them a gentle squish and a cuddle. Jelmiko yawn, stretch, wander, nap, make friends and notice each other, so it is lovely just to sit and watch them.
@@ -344,7 +344,7 @@ These are not in the code and were not invented here.
 2. **Public Support URL.** Required too. The text is ready in `docs/SUPPORT.md`. Host it at a public address. The support email on it is dione@mgsllc.io.
 3. **Marketing URL** is optional.
 4. **Copyright line.** The app target sets no copyright string, and the widget's `INFOPLIST_KEY_NSHumanReadableCopyright` is empty (project.pbxproj line 663). App Store Connect has its own Copyright field: enter the line there, for example `2026 MGS LLC` (year and company wording are the owner's choice).
-5. **Price.** Not set (RELEASE-1.0.md: "pricing (TBD by the user)"). The app itself can be one fixed price or Free; the optional in-app purchases are priced in App Store Connect (see scratch store/APP_STORE_CONNECT_PRODUCTS.md). Nothing in the code needs a price tier.
+5. **Price.** Owner decision 12-13: the app is Free; the one-time Full Game ($3.99, io.mgsllc.BobV1.fullgame) unlocks adopting more than one Jelmiko. the optional in-app purchases are priced in App Store Connect (see scratch store/APP_STORE_CONNECT_PRODUCTS.md). Nothing in the code needs a price tier.
 6. **Availability.** Choose countries and regions, plus the release option (manual, automatic, or phased). Remember Korea gets a regional rating because of the category.
 7. **App icon.** Confirm the final icon is in the asset catalog (RELEASE-1.0.md earlier said "still missing"; the 2026-11-09 launch checks list `AppIcon` plus seven alternate icons as present). The App Store marketing icon is the 1024 x 1024 `AppIcon` image.
 8. **Archiving with DEV ARGS off** (RELEASE-1.0.md, App Store checklist):

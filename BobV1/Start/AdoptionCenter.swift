@@ -78,6 +78,8 @@ struct AdoptionCenter: View {
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
+    /// The Full Game's press-and-hold check is up.
+    @State private var unlockGate = false
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var home: [Int]
@@ -122,11 +124,11 @@ struct AdoptionCenter: View {
         _camp = State(initialValue: c)
         _coverUp = State(initialValue: mode == .more)
         let homeSpecies = h.map(JellyRoster.species)          // `h` holds INSTANCE ids; the pages are species
-        var start = mode == .first ? 0 : (SpeciesInfo.pages(includingSpecial: mode == .more).firstIndex { !homeSpecies.contains($0) } ?? 0)
+        var start = mode == .first ? 0 : (Self.pageList(mode).firstIndex { !homeSpecies.contains($0) } ?? 0)
         var t = PickerTab.about
         #if targetEnvironment(simulator)
         let d = UserDefaults.standard
-        if d.object(forKey: "PickerPage") != nil { start = min(max(d.integer(forKey: "PickerPage"), 0), SpeciesInfo.pages(includingSpecial: mode == .more).count - 1) }
+        if d.object(forKey: "PickerPage") != nil { start = min(max(d.integer(forKey: "PickerPage"), 0), Self.pageList(mode).count - 1) }
         if d.object(forKey: "PickerTab") != nil { t = PickerTab(rawValue: min(max(d.integer(forKey: "PickerTab"), 0), 1)) ?? .about }
         #endif
         var step0 = Step.species
@@ -136,8 +138,8 @@ struct AdoptionCenter: View {
         if d.object(forKey: "PickerCandidate") != nil { pick0 = min(max(d.integer(forKey: "PickerCandidate"), 0), 2) }
         #endif
         _page = State(initialValue: start); _tab = State(initialValue: t)
-        _spTab = State(initialValue: SpeciesInfo.springTab(of: SpeciesInfo.pages(includingSpecial: mode == .more)[start]))
-        let species = SpeciesInfo.pages(includingSpecial: mode == .more)[start]
+        _spTab = State(initialValue: SpeciesInfo.springTab(of: Self.pageList(mode)[start]))
+        let species = Self.pageList(mode)[start]
         let cands = step0 == .species ? [] : Self.makeCandidates(mode: mode, species: species, dayKey: day, home: h, camp: c)
         _step = State(initialValue: step0)
         _candidates = State(initialValue: cands)
@@ -167,7 +169,11 @@ struct AdoptionCenter: View {
 
     private var reduce: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     /// The species pages of this screen: the four starters, plus Teddy, Pearl, Panda and Opal when adopting more (not the free first gift).
-    private var order: [Int] { SpeciesInfo.pages(includingSpecial: mode == .more) }
+    /// The pages of a mode: the Spring shows every look; the free first gift shows the four starters and Berry (the strawberry, the rare Classic that is not in the opening film: owner 12-13, "a special skin they get in the free version").
+    static func pageList(_ mode: StartFlow.AdoptMode) -> [Int] { mode == .more ? SpeciesInfo.pages(includingSpecial: true) : SpeciesInfo.pages(includingSpecial: false) + [JellyRoster.berryID] }
+    /// The Full Game is not owned: the Spring still shows everything, but every buy / adopt button is the one "Unlock Full Game" button (the free game keeps ONE Jelmiko, Store/FullGame.swift).
+    private var locked: Bool { mode == .more && !store.hasFullGame }
+    private var order: [Int] { Self.pageList(mode) }
     private var info: SpeciesInfo { SpeciesInfo.of(order[page]) }
     /// The tabs on offer (Jelly Spring only; the Welcome first pick has none) and whether the strip shows (two or more tabs).
     private var springTabList: [(tab: SpringTab, pages: [Int])] { mode == .more ? SpeciesInfo.springTabs(pages: order) : [] }
@@ -261,6 +267,8 @@ struct AdoptionCenter: View {
             }
         }
         #endif
+        .parentGate(isPresented: $unlockGate, always: true) { unlockNow() }
+        .task { if mode == .more, store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the Spring opens)
         .accessibilityIdentifier("adoption-center")
     }
 
@@ -782,6 +790,7 @@ struct AdoptionCenter: View {
     private var flowCTA: some View {
         Group {
             if naming { flowCtaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
+            else if locked { flowCtaButton(unlockLabel(1), enabled: unlockEnabled, id: "adopt-unlock") { unlockGate = true } }
             else { flowCtaButton(ctaLabel(1), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
@@ -1012,7 +1021,7 @@ struct AdoptionCenter: View {
         return rows
     }
     /// The "Rare find" tag shows for the top tier (4,000 coins), beside the subtitle.
-    private var rareTagOn: Bool { mode == .more && info.isSpecial && AdoptionPrice.tierCoins(for: info.character) >= AdoptionPrice.rareSpecial }
+    private var rareTagOn: Bool { info.character == JellyRoster.berryID || mode == .more && info.isSpecial && AdoptionPrice.tierCoins(for: info.character) >= AdoptionPrice.rareSpecial }
 
     /// The still home-room status line (Jelly Spring only): how many Jelbies are home and how many more fit.
     private var roomText: String {
@@ -1576,7 +1585,23 @@ struct AdoptionCenter: View {
     private var ctaID: String { step == .species ? "adopt-meet" : "adopt-pick" }
     /// The species page always opens the pick page (browsing is never blocked); the price is checked per candidate there.
     private var ctaEnabled: Bool { step == .pick ? canAdopt : true }
+    /// The locked Spring's one button: "Unlock Full Game · <App Store price>" with the real-money line under it. The press-and-hold check comes first (the same one the premium store uses).
+    private var unlockText: String {
+        if store.isFullGamePending { return "Waiting for approval" }
+        if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
+        return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
+    }
+    private var unlockEnabled: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
+    private func unlockLabel(_ u: CGFloat) -> some View {
+        VStack(spacing: 1) {
+            Text(unlockText)
+            if store.fullGamePrice != nil { Text("Costs real money").font(SK.font(fs(12.5, real: 11.5, u), .bold)).opacity(0.9) }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0). Costs real money." } ?? unlockText)
+    }
+    private func unlockNow() { Task { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) } } }
     private func ctaAction() {
+        guard !locked else { return }
         switch step {
         case .species: toPick()
         case .pick: toNaming()
@@ -1587,6 +1612,7 @@ struct AdoptionCenter: View {
     private func cta(_ u: CGFloat, width: CGFloat = 400, big: Bool = false) -> some View {
         Group {
             if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home", width: width, big: big) { bringHome() } }
+            else if locked { ctaButton(unlockLabel(u), enabled: unlockEnabled, id: "adopt-unlock", width: width, big: big) { unlockGate = true } }
             else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID, width: width, big: big) { ctaAction() } }
         }
         .pickerKeepClear()
@@ -1715,7 +1741,7 @@ struct AdoptionCenter: View {
 
     /// "Pick your <species>": the day's three Jelbies of this species stand side by side.
     private func toPick() {
-        guard step == .species, !paging else { return }
+        guard step == .species, !paging, !locked else { return }
         candidates = Self.makeCandidates(mode: mode, species: pick, dayKey: dayKey, home: home, camp: camp)
         Self.setRowPreviews(candidates)
         picked = 1; tapped = false
