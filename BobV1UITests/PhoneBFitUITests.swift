@@ -114,26 +114,6 @@ final class PhoneBFitUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(badgeFrame.midX, cf.minX); XCTAssertLessThanOrEqual(badgeFrame.midX, cf.maxX)
     }
 
-    // MARK: 73c premium pack, Tricks tab
-
-    @MainActor func testPackTricksTabFooterIsNotAboutWearing() throws {
-        let app = launch(["-StoreSeed", "1", "-StoreOpen", "shop", "-PackOpen", "capital", "-PackTab", "tricks", "-PackCaptureBar", "owned", "-PackCaptureNoRetry", "YES", "-PackCapturePrice", "$2.99"], roster: "pip,moss,lavender")
-        let owned = el(app, "premium-owned")
-        XCTAssertTrue(owned.waitForExistence(timeout: 180))
-        sleep(6)
-        shot("73c_premium-pack-tricks")
-        XCTAssertFalse(app.staticTexts["Any of your Jelmiko can wear it."].exists, "no 'wear it' line on the Tricks tab")
-        XCTAssertTrue(app.staticTexts["pack-tricks-line"].exists || el(app, "pack-tricks-line").exists, "the tricks line")
-        let w = screen(app)
-        XCTAssertTrue(w.contains(el(app, "pack-tricks-line").frame), "the line is on screen")
-        let clothes = el(app, "premium-tab-0")
-        if clothes.isHittable {          // (sideways on a short phone the switch scrolls; the tab is reachable there too, but the picture is enough)
-            clothes.tap(); sleep(1)
-            shot("73c_premium-pack-clothes")
-            XCTAssertTrue(app.staticTexts["Any of your Jelmiko can wear it."].exists, "the Clothes tab keeps its wear line")
-        }
-    }
-
     // MARK: 46 Photos album
 
     @MainActor func testPhotoGridFillsTheWidth() throws {

@@ -121,7 +121,7 @@ final class SpringStore {
         owned = SpringProducts.ownedSpecies(entitled: ids)
         ownedPackIDs = ids.intersection(Packs.allProductIDs)
         defaults.set(ids.sorted(), forKey: Self.cacheKey)
-        PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces and tricks go with it, worn ones come off)
+        PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces go with it, worn ones come off)
         pendingIDs.subtract(ids)
     }
 

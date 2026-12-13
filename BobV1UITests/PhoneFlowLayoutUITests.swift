@@ -34,24 +34,6 @@ final class PhoneFlowLayoutUITests: XCTestCase {
         if hint.exists { XCTAssertLessThanOrEqual(hint.frame.maxY, screen.maxY - 4, "the 'You have ..' line is whole: \(hint.frame)") }
     }
 
-    /// The pack page's Tricks tab: scrolled to its end, the last tile's name ends above the buy bar.
-    @MainActor
-    func testPackTricksEndAboveTheBar() {
-        let app = launch(["-StoreOpen", "shop", "-PackOpen", "capital", "-PackTab", "tricks", "-PackCaptureBar", "owned"])
-        let bar = app.staticTexts["You have this pack"].firstMatch          // (the label inside the bar's capsule: the bar starts above it)
-        XCTAssertTrue(bar.waitForExistence(timeout: 120))
-        sleep(3); shot("73c_top")
-        let moon = app.buttons["premium-play-moonwalk"]
-        let any = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'premium-play-'")).firstMatch
-        XCTAssertTrue(any.waitForExistence(timeout: 10), "a trick tile is there")
-        _ = moon
-        let before = any.frame
-        for _ in 0..<3 { any.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.05))) }
-        sleep(1); shot("73c_end")
-        print("PACKTILE before \(before) after \(any.frame) bar \(bar.frame)")
-        XCTAssertLessThanOrEqual(any.frame.maxY, bar.frame.minY + 0.5, "the tile (name included) ends above the bar: tile \(any.frame) bar \(bar.frame)")
-    }
-
     @MainActor
     func testShopCareShot() {
         let tab = ProcessInfo.processInfo.environment["PHONEFLOW_TAB"] ?? "care"

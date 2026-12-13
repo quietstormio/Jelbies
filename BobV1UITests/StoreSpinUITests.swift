@@ -104,7 +104,6 @@ final class StoreSpinUITests: XCTestCase {
     private func page(landscape: Bool, slug: String) {
         let tag = "page_\(slug)_" + (landscape ? "landscape" : "portrait")
         let app = XCUIApplication(); open(app, slug: slug, landscape: landscape)
-        let hasTricks = el(app, "premium-tab-1").waitForExistence(timeout: 6)
         spin(app, tag + "_1_bare")
         // after a piece is tried on
         if let t = firstTile(app, prefix: "premium-try-") { t.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2) }
@@ -113,33 +112,7 @@ final class StoreSpinUITests: XCTestCase {
         let who = el(app, "premium-who-1"); if who.exists { who.tap(); sleep(8); spin(app, tag + "_6_other_jelmiko") }
         XCUIDevice.shared.press(.home); sleep(3); app.activate(); sleep(5)
         spin(app, tag + "_5a_after_background_idle")
-        if !hasTricks { app.terminate(); return }          // (the Chill pack has no tricks: only the clothes cases)
-        // tricks: play one and let it finish
-        el(app, "premium-tab-1").tap(); sleep(1)
-        let plays = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'premium-play-'")).allElementsBoundByIndex.filter { $0.isHittable }
-        if let p = plays.first { p.tap(); sleep(25) }
-        spin(app, tag + "_3_after_trick")
-        // a trick interrupted by another tile, then by the Clothes switch
-        let plays2 = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'premium-play-'")).allElementsBoundByIndex.filter { $0.isHittable }
-        if plays2.count > 1 { plays2[0].tap(); sleep(2); plays2[1].tap(); sleep(2) }
-        el(app, "premium-tab-0").tap(); sleep(30)
-        spin(app, tag + "_4_after_interrupted")
-        // back from the background
-        XCUIDevice.shared.press(.home); sleep(3); app.activate(); sleep(5)
-        spin(app, tag + "_5_after_background")
-        // a trick just started (2 s), then the Jelmiko is switched / the app goes away / the pack is left and opened again
-        func startTrick() { el(app, "premium-tab-1").tap(); sleep(1); if let p = playTile(app) { p.tap(); sleep(2) } }
-        startTrick(); if who.exists { el(app, "premium-who-0").tap(); sleep(8) }; el(app, "premium-tab-0").tap(); sleep(1)
-        spin(app, tag + "_7_trick_then_switch_jelmiko")
-        startTrick(); XCUIDevice.shared.press(.home); sleep(3); app.activate(); sleep(6); el(app, "premium-tab-0").tap(); sleep(1)
-        spin(app, tag + "_8_trick_then_background")
-        startTrick(); el(app, "premium-close").tap(); sleep(3)
-        let f = el(app, "premium-card-\(slug)"); if f.waitForExistence(timeout: 5) { f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(8) }
-        spin(app, tag + "_9_trick_then_back_and_reopen")
         app.terminate()
-    }
-    private func playTile(_ app: XCUIApplication) -> XCUIElement? {
-        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'premium-play-'")).allElementsBoundByIndex.first { $0.isHittable }
     }
     private func firstTile(_ app: XCUIApplication, prefix: String) -> XCUIElement? {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).allElementsBoundByIndex.first { $0.isHittable }

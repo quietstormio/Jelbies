@@ -458,7 +458,7 @@
       "internalID": "FB8D2EBF-14E4-40FF-BF6C-370AC01E3A3D",
       "localizations": [
         {
-          "description": "Seven pieces of clothing and two tricks for your Jelmiko.",
+          "description": "Seven pieces of clothing for your Jelmiko.",
           "displayName": "DMV Pack",
           "locale": "en_US"
         }
@@ -473,7 +473,7 @@
       "internalID": "825A05E9-C716-46C6-95CA-C40FBCD67652",
       "localizations": [
         {
-          "description": "Seven pieces of clothing and two tricks for your Jelmiko.",
+          "description": "Seven pieces of clothing for your Jelmiko.",
           "displayName": "Heart Pack",
           "locale": "en_US"
         }

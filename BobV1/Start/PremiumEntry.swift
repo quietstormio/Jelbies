@@ -37,7 +37,7 @@ struct PremiumBanner: View {
         .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in frame = f } })
         .contentShape(shape)
         .onTapGesture(coordinateSpace: .global) { p in onOpen(p) }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits and new tricks. Premium packs. Costs real money.")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits. Premium packs. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
         .overlay(alignment: .topTrailing) { closeBadge.offset(x: 13 * sc, y: -13 * sc) }          // (the badge's centre sits 9 pt in from the corner: mostly on the card, 10+ pt from the screen edge)
@@ -65,7 +65,7 @@ struct PremiumBanner: View {
                 .background(Circle().fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)))
                 .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
             VStack(alignment: .leading, spacing: 2 * sc) {
-                Text("Fresh fits and new tricks").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
+                Text("Fresh fits").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Premium packs \u{00B7} Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
                     .fixedSize(horizontal: false, vertical: true)

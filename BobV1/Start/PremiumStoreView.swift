@@ -2,8 +2,8 @@
 //  PremiumStoreView.swift
 //  The premium store behind the Shop's glowing banner: a plum / midnight room with warm gold light where the premium packs (Store/Packs.swift) are sold for real money.
 //  Front page: the featured pack on a lit pedestal worn by the player's own Jelmiko, dark glass cards for the other packs, "Yours" collapsed, Restore at the bottom.
-//  A pack's page (the mockup: Main.dc.html / NotAvailable.dc.html): a pinned stage (the Jelmiko on a drawn pedestal, drag to spin), the pack's name, a Clothes / Tricks
-//  switch, one sideways row of picture tiles, and a pinned bottom bar with the buy buttons. Prices come ONLY from StoreKit (`SpringStore.price(for:)`); every buy goes through the
+//  A pack's page (the mockup: Main.dc.html / NotAvailable.dc.html): a pinned stage (the Jelmiko on a drawn pedestal, drag to spin), the pack's name,
+//  one sideways row of picture tiles, and a pinned bottom bar with the buy buttons. Prices come ONLY from StoreKit (`SpringStore.price(for:)`); every buy goes through the
 //  grown-up gate (`always: true`). App Store rules kept: "Costs real money" beside the price, Buy and Not now the same size, Restore visible, Ask to Buy shows "Waiting for a grown-up
 //  to approve", no timers, no discounts, nothing random, and when the products did not load the bar says "Not available right now" with no price and no buy button.
 //  The pure parts (count line, tile order, bar state, pictures, camera) are in PackPageKit.swift.
@@ -107,14 +107,12 @@ struct PremiumStoreView: View {
     private let store = SpringStore.shared
     @State private var who = 0
     @State private var route: String?          // nil = front page, else a pack slug
-    @State private var tab = 0                 // 0 Clothes, 1 Tricks
     @State private var yoursOpen = false
     @State private var gate = false
     @State private var shown: Set<WearLook> = []
     @State private var model: MelonModel?
     @State private var restoring = false
     @State private var message: String?
-    @State private var playing: VoiceTrick?
     @State private var camera = PackCamera()
     @State private var frontDragStart = CGPoint(x: -1, y: -1)
     @State private var frontSideways = false
@@ -182,11 +180,11 @@ struct PremiumStoreView: View {
             if p == .background { camera.release(); JellyRoster.current = restoreRoster } else if p == .active { JellyRoster.current = [wearer]; camera.engage() }
         }
         .onChange(of: shown) { _, _ in refreshDress() }
-        .onChange(of: dts) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
-        .onChange(of: who) { _, _ in model = nil; playing = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
-        .onChange(of: route) { _, r in model = nil; playing = nil; spun = false; camera.release(); if r == SkinPackPage.route { return }          // (the skin pack page runs its own camera and its own one stage)
+        .onChange(of: dts) { _, _ in model = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
+        .onChange(of: who) { _, _ in model = nil; camera.release(); PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }          // a new Jelmiko: the loader stands on the pedestal and the view starts again
+        .onChange(of: route) { _, r in model = nil; spun = false; camera.release(); if r == SkinPackPage.route { return }          // (the skin pack page runs its own camera and its own one stage)
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize); camera.engage() }
-        .task(id: route) { shown = []; tab = 0; message = nil }          // a pack opens bare: nothing tried on
+        .task(id: route) { shown = []; message = nil }          // a pack opens bare: nothing tried on
         .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("premium-store").allowsHitTesting(false) }          // (a marker: an identifier on the whole page would replace every button's own)
         #if targetEnvironment(simulator)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PackCaptureTap"))) { n in
@@ -194,11 +192,8 @@ struct PremiumStoreView: View {
             withAnimation(.easeInOut(duration: 0.3)) {
                 if w.hasPrefix("open:") { route = String(w.dropFirst(5)) }
                 else if w == "back" { route = nil }
-                else if w == "tricks", pack?.hasTricks == true { tab = 1 }
-                else if w == "clothes" { tab = 0 }
                 else if w == "yours" { yoursOpen.toggle() }
                 else if w.hasPrefix("who:") { who = Int(w.dropFirst(4)) ?? 0 }
-                else if w.hasPrefix("play:"), let p = pack, let i = Int(w.dropFirst(5)), p.tricks.indices.contains(i) { play(p.tricks[i]) }
                 else if w.hasPrefix("yaw:"), let y = Float(w.dropFirst(4)) { PhotoCam.yaw = PackCamera.startYaw + y }
                 else if w == "buy" { gate = true }
             }
@@ -289,7 +284,6 @@ struct PremiumStoreView: View {
             if interactive {
                 Color.clear.contentShape(Rectangle()).frame(width: w, height: hs)
                     .gesture(DragGesture(minimumDistance: 3).onChanged { v in
-                        guard playing == nil else { return }          // (a trick is on: the view holds still so he stays over the pedestal)
                         let dx = v.translation.width - lastDrag.width, dy = v.translation.height - lastDrag.height
                         lastDrag = v.translation; camera.drag(dx: Float(dx), dy: Float(dy))
                         if !spun { withAnimation(.easeOut(duration: 0.25)) { spun = true } }
@@ -362,7 +356,7 @@ struct PremiumStoreView: View {
         })
     }
 
-    /// Info, the Clothes / Tricks switch and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
+    /// Info and the row of tiles. The words sit in one column (at most 560 on an iPad); the row of tiles is as wide as the page and starts where the column starts, so on an iPad it
     /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
     private func lowerBlocks(_ p: Pack, compact: Bool = false, tight: Bool = false, pad: PadPack? = nil) -> some View {
         let big = dts.isAccessibilitySize && !compact
@@ -375,19 +369,18 @@ struct PremiumStoreView: View {
         .padding(.horizontal, 16)
         let title = Text(p.title).font(Lux.font((tight ? 26 : 30) * sc, .black)).foregroundStyle(Lux.cream).padding(.top, 4).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
         let line = Text(p.line).font(Lux.font(15 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).padding(.top, 4).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true)
-        let switchRow = segmented.padding(.top, tight ? 8 : (compact ? 12 : 16)).padding(.horizontal, 16)
         return VStack(alignment: .leading, spacing: 0) {
             if pad != nil { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
                 if big {
-                    title; if p.hasTricks { switchRow }
+                    title
                 } else {
-                    eyebrowRow; title; line; if p.hasTricks { switchRow }
+                    eyebrowRow; title; line
                 }
             }
             .frame(maxWidth: pad.map { $0.blockW + 32 } ?? column).frame(maxWidth: .infinity)
             if pad != nil { Spacer(minLength: 12) }
-            if let pad { padGrid(p, pad) } else { tiles(p, bleed: compact ? max(inset.right, 0) : 0).padding(.top, tight ? 6 : (compact ? 8 : (p.hasTricks ? 12 : 16))) }
+            if let pad { padGrid(p, pad) } else { tiles(p, bleed: compact ? max(inset.right, 0) : 0).padding(.top, tight ? 6 : (compact ? 8 : 16)) }
             if pad != nil { Spacer(minLength: 0) }
             if big {
                 VStack(alignment: .leading, spacing: 0) { eyebrowRow.padding(.top, 16); line }
@@ -397,36 +390,15 @@ struct PremiumStoreView: View {
         .padding(.top, pad != nil ? 0 : (tight ? 6 : (compact ? 12 : 8))).padding(.bottom, compact ? 4 : 12)
     }
 
-    private var segmented: some View {
-        HStack(spacing: 4) {
-            ForEach(Array(["Clothes", "Tricks"].enumerated()), id: \.offset) { i, name in
-                Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { tab = i } } label: {
-                    Text(name).font(Lux.font(16 * sc, .heavy)).foregroundStyle(tab == i ? Lux.ink : Lux.cream.opacity(0.88)).frame(maxWidth: .infinity).frame(minHeight: 38 * sc)
-                        .background(Capsule().fill(tab == i ? AnyShapeStyle(Lux.goldGradient) : AnyShapeStyle(Color.clear)))
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(tab == i ? .isSelected : []).accessibilityIdentifier("premium-tab-\(i)")
-            }
-        }
-        .padding(3).frame(minHeight: 44 * sc)
-        .background(Capsule().fill(Color.white.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
-    }
-
     private func tiles(_ p: Pack, bleed: CGFloat = 0) -> some View {
         let owned = PackBarState.isOwned(p, store: store)
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {          // (fixed to the tallest tile: every tile stretches to it)
-                if tab == 0 || !p.hasTricks {
-                    ForEach(PackTiles.clothingOrder(p), id: \.self) { l in
-                        let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
-                        tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
-                             id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)") {
-                            if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
-                        }
-                    }
-                } else {
-                    ForEach(p.tricks, id: \.self) { t in
-                        tile(title: t.title, picture: nil, symbol: ShowTrickInfo.symbol(t), on: playing == t, badge: .play, label: "\(t.title), play", id: "premium-play-\(t.rawValue)") { play(t) }
+                ForEach(PackTiles.clothingOrder(p), id: \.self) { l in
+                    let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
+                    tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
+                         id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)") {
+                        if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
                     }
                 }
             }
@@ -485,7 +457,7 @@ struct PremiumStoreView: View {
             var f = UIFont.systemFont(ofSize: size, weight: .heavy)
             if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: size) }
             let w = PackTileMetrics.width(for: p, scale: k) - 16 * k
-            let most = (p.clothing.map(\.title) + p.tricks.map(\.title)).map { ($0 as NSString).boundingRect(with: CGSize(width: w, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: f], context: nil).height / f.lineHeight }.max() ?? 2
+            let most = p.clothing.map(\.title).map { ($0 as NSString).boundingRect(with: CGSize(width: w, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: [.font: f], context: nil).height / f.lineHeight }.max() ?? 2
             return min(3, max(2, ceil(most - 0.1)))
         }
         func tileH(_ k: CGFloat) -> CGFloat { 92 * k + 15.6 * k * lines(k) + 3 }          // a tile's height at scale k: picture, paddings and the label
@@ -509,26 +481,20 @@ struct PremiumStoreView: View {
         return PadPack(n: n, tw: tw, s: s, blockW: blockW(n, s), ah: ah)
     }
 
-    private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?, forceClothes: Bool = false) -> [AnyView] {
+    private func tileItems(_ p: Pack, scale s: CGFloat, width w: CGFloat?) -> [AnyView] {
         let owned = PackBarState.isOwned(p, store: store)
-        if forceClothes || tab == 0 || !p.hasTricks {
-            return PackTiles.clothingOrder(p).map { l in
-                let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
-                return AnyView(tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
-                                    id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)", scale: s, width: w) {
-                    if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
-                })
-            }
+        return PackTiles.clothingOrder(p).map { l in
+            let on = owned ? book.wornPack(wearer, l.slot) == l : shown.contains(l)
+            return AnyView(tile(title: l.title, picture: PackArt.image(l), symbol: nil, on: on, badge: .check, label: "\(l.title), \(owned ? (on ? "wearing" : "not wearing") : (on ? "trying on" : "not trying on"))",
+                                id: owned ? "premium-wear-\(l.rawValue)" : "premium-try-\(l.rawValue)", scale: s, width: w) {
+                if owned { toggleWear(l) } else { withAnimation(.easeInOut(duration: 0.15)) { shown = PackTiles.toggledTryOn(shown, l) } }
+            })
         }
-        return p.tricks.map { t in AnyView(tile(title: t.title, picture: nil, symbol: ShowTrickInfo.symbol(t), on: playing == t, badge: .play, label: "\(t.title), play", id: "premium-play-\(t.rawValue)", scale: s, width: w) { play(t) }) }
     }
 
     /// Every piece of the pack on view at once (no sideways scrolling): rows of `pad.n`, every tile as tall as the tallest of its row.
-    /// The Clothes grid is always laid out (hidden on the Tricks tab), so the area under the switch is the same size on both tabs and the words and the switch never move when the tab changes;
-    /// the tricks then fill that same area (`padTrickBlock`).
     @ViewBuilder private func padGrid(_ p: Pack, _ pad: PadPack) -> some View {
-        let tricks = !(tab == 0 || !p.hasTricks)
-        let items = tileItems(p, scale: pad.s, width: pad.tw, forceClothes: true)
+        let items = tileItems(p, scale: pad.s, width: pad.tw)
         let rows = stride(from: 0, to: items.count, by: pad.n).map { Array(items[$0 ..< min($0 + pad.n, items.count)].enumerated()) }
         let clothes = Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -537,65 +503,7 @@ struct PremiumStoreView: View {
         }
         .fixedSize(horizontal: false, vertical: true)          // (its natural height: the free space goes between the blocks, not into the tiles)
         .frame(width: pad.blockW, alignment: .leading)
-        if tricks {
-            clothes.hidden().overlay { GeometryReader { g in padTrickBlock(p, size: g.size) } }.frame(maxWidth: .infinity)
-        } else {
-            clothes.frame(maxWidth: .infinity)
-        }
-    }
-
-    /// The tricks of a pack filling `size` (the Clothes grid's area): the arrangement (columns) whose cards cover the most of the area, a card at most 300 tall, the block centred in the area.
-    private func padTrickBlock(_ p: Pack, size: CGSize) -> some View {
-        let n = max(1, p.tricks.count), g: CGFloat = 12, cap: CGFloat = 300
-        func card(_ c: Int) -> CGSize {
-            let r = (n + c - 1) / c
-            return CGSize(width: (size.width - CGFloat(c - 1) * g) / CGFloat(c), height: min(cap, (size.height - CGFloat(r - 1) * g) / CGFloat(r)))
-        }
-        func score(_ c: Int) -> CGFloat { let s = card(c); return s.width * s.height - abs(s.width - s.height) * 0.01 }          // (the most area; the squarer one on a tie)
-        let cols = (1...n).max { score($0) < score($1) } ?? 1
-        let cs = card(cols)
-        let m = trickCardMetrics(cs)
-        var nameW: CGFloat?
-        if m.sideways {          // a wide card: every name gets the width of the widest name, so the pictures share one column and the names start on one line
-            let fp = UIFont.systemFont(ofSize: m.fs, weight: .heavy), f = fp.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: m.fs) } ?? fp
-            let widest = p.tricks.map { ($0.title as NSString).size(withAttributes: [.font: f]).width }.max() ?? 0
-            nameW = min(ceil(widest * 1.04) + 2, max(0, cs.width - 24 * sc - m.disc - 28 * m.k))
-        }
-        let rows = stride(from: 0, to: p.tricks.count, by: cols).map { Array(p.tricks[$0 ..< min($0 + cols, p.tricks.count)]) }
-        return VStack(spacing: g) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: g) { ForEach(Array(row.enumerated()), id: \.offset) { _, tr in padTrickCard(title: tr.title, symbol: ShowTrickInfo.symbol(tr), on: playing == tr, id: "premium-play-\(tr.rawValue)", size: cs, nameWidth: nameW) { play(tr) } } }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-    }
-
-    /// One trick card of `size`. A wide card (over 1.4 x its height) puts the picture on the left and the name beside it; a squarer one stacks them. Both grow with the card: the picture up to 2 x today's size.
-    private func trickCardMetrics(_ size: CGSize) -> (sideways: Bool, disc: CGFloat, k: CGFloat, fs: CGFloat) {
-        let base = 66 * sc, sideways = size.width > 1.4 * size.height
-        let disc = sideways ? min(base * 2, size.height * 0.62) : min(base * 2, size.width * 0.58, size.height * 0.5)
-        let k = max(1, min(2, disc / base))
-        return (sideways, disc, k, 13 * sc * k * (sideways ? 1.2 : 0.95))
-    }
-
-    private func padTrickCard(title: String, symbol: String, on: Bool, id: String, size: CGSize, nameWidth: CGFloat? = nil, action: @escaping () -> Void) -> some View {
-        let (sideways, disc, k, fs) = trickCardMetrics(size)
-        let name = Text(title).font(Lux.font(fs, .heavy)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        return Button { AudioHub.shared.uiTap(); action() } label: {
-            Group {
-                if sideways { HStack(spacing: 28 * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.leading).frame(width: nameWidth, alignment: .leading) } }
-                else { VStack(spacing: 10 * sc * k) { PackDiscArt(picture: nil, symbol: symbol, size: disc); name.multilineTextAlignment(.center) } }
-            }
-            .padding(12 * sc).frame(width: size.width, height: size.height)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Lux.gold.opacity(0.12) : Color.white.opacity(0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Lux.gold : Color.white.opacity(0.16), lineWidth: on ? 1.5 : 1))
-            .shadow(color: on ? Lux.gold.opacity(0.28) : .clear, radius: 8)
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: "play.fill").font(.system(size: 9 * sc * k, weight: .black)).foregroundStyle(Lux.ink)
-                    .frame(width: 20 * sc * k, height: 20 * sc * k).background(Circle().fill(Lux.gold)).padding(8 * sc * k)
-            }
-        }
-        .buttonStyle(.plain).accessibilityLabel("\(title), play").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(id)
+        clothes.frame(maxWidth: .infinity)
     }
 
     private func padPackPage(_ p: Pack, size: CGSize, name: String) -> AnyView {
@@ -608,7 +516,7 @@ struct PremiumStoreView: View {
         let lift = y0 - (size.height - 412 * u)
         let barH = 135 * sc / 1.35 + max(inset.bottom, 12) - 24 + 0
         let aw = rightW - max(inset.right, 0) - 2 * M
-        let ah = size.height - barH - inset.top - (p.hasTricks ? 176 : 139) - 30          // (30 = a little spare so a row never ends at the bar; the words, and the switch when there is one, take about 139 / 176; the bar about 135)
+        let ah = size.height - barH - inset.top - 139 - 30          // (30 = a little spare so a row never ends at the bar; the words take about 139; the bar about 135)
         var lay = padPackLayout(p, availW: aw, availH: ah)
         let size15 = JFont.scaledSize(15 * sc)
         var f15 = UIFont.systemFont(ofSize: size15, weight: .medium)
@@ -675,12 +583,7 @@ struct PremiumStoreView: View {
                 Label("You have this pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("premium-owned")
-                if tab == 1, p.hasTricks {          // (a pack's tricks are not worn: every Jelmiko knows them, as with a trick bought in the Shop)
-                    Text("Every Jelmiko knows these tricks.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
-                        .multilineTextAlignment(.center).frame(minHeight: 18).accessibilityIdentifier("pack-tricks-line")
-                } else {
-                    Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
-                }
+                Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
             }
         }
         .padding(.top, tight ? 8 : 12).padding(.horizontal, 16).padding(.bottom, bottomInset)
@@ -1216,43 +1119,8 @@ struct PremiumStoreView: View {
         refreshDress()
     }
 
-    private func play(_ t: VoiceTrick) {
-        guard let m = model, !m.paused, let b = m.care.brainFor(0), let k = VoiceCoordinator.idleKind(for: t) else { return }
-        playing = t
-        camera.returnToStart()          // the trick is seen from the start view (a sideways trick then travels across the picture), and the follow below keeps him over the pedestal
-        follow(b, trick: t, model: m)
-        b.commandedDizzyEnd = t == .dizzySpin
-        b.previewMoveReq = .idle(k)
-        Task { @MainActor in
-            for _ in 0..<40 {
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                guard model === m, !m.paused else { if model !== m { playing = nil }; return }          // (his stage was rebuilt: no trick is on any more)
-                if let br = m.care.brainFor(0), br.idleState.kind != nil || { if case .none = br.script { return false }; return true }() { continue }
-                m.care.brainFor(0)?.previewSettle(); m.care.previewFaceCamera(); playing = nil; camera.returnToStart(); return
-            }
-            playing = nil
-        }
-    }
-
-    /// A trick that travels (the moonwalk glides about a body-and-a-quarter backward, then walks back): the camera's target follows his root sideways, so on the stage he stays over the pedestal and the
-    /// trick plays in place (what a moonwalk is). Only the page's own camera moves (`PhotoCam.pan`); the trick itself plays exactly as everywhere else.
-    private func follow(_ b: BlobBrain, trick t: VoiceTrick, model m: MelonModel) {
-        let mark = b.previewMark ?? SIMD2(b.px, b.pz)
-        let base = GameCamera.focusPose(aspect: 1)
-        let v = base.eye - base.target, y0 = atan2f(v.x, v.z)
-        Task { @MainActor in
-            while playing == t, model === m, !m.paused {
-                let y = y0 + PhotoCam.yaw
-                let d = SIMD2(b.px, b.pz) - mark
-                PhotoCam.pan.x = max(-PhotoCam.panX, min(PhotoCam.panX, d.x * cosf(y) - d.y * sinf(y)))
-                try? await Task.sleep(nanoseconds: 16_000_000)
-            }
-            PhotoCam.pan = .zero
-        }
-    }
-
-    /// Capture aid (simulator only): `-PackOpen <slug>` (read by the host too, which opens the store at launch) opens that pack's page; `-PackTab tricks` the Tricks tab; `-PackTry a,b` tries those pieces on;
-    /// `-PackPlay <index>` plays that trick once the Jelmiko stands. One launch, one picture.
+    /// Capture aid (simulator only): `-PackOpen <slug>` (read by the host too, which opens the store at launch) opens that pack's page; `-PackTry a,b` tries those pieces on;
+    /// One launch, one picture.
     private func captureLaunch() {
         #if targetEnvironment(simulator)
         let d = UserDefaults.standard
@@ -1261,7 +1129,6 @@ struct PremiumStoreView: View {
             try? await Task.sleep(nanoseconds: 300_000_000)
             route = slug
             try? await Task.sleep(nanoseconds: 400_000_000)
-            if d.string(forKey: "PackTab") == "tricks" { tab = 1 }
             if let list = d.string(forKey: "PackTry"), let p = Packs.pack(slug: slug) { shown = Set(list.split(separator: ",").compactMap { WearLook(rawValue: String($0)) }.filter { p.clothing.contains($0) }) }
         }
         #endif
@@ -1274,13 +1141,6 @@ struct PremiumStoreView: View {
         if d.object(forKey: "PackCaptureYaw") != nil { PhotoCam.yaw = PackCamera.startYaw + d.float(forKey: "PackCaptureYaw") }
         if d.object(forKey: "PackCapturePitch") != nil { PhotoCam.pitch = d.float(forKey: "PackCapturePitch") }
         if d.object(forKey: "PackCaptureZoom") != nil { PhotoCam.zoom = d.float(forKey: "PackCaptureZoom") }
-        if d.object(forKey: "PackPlay") != nil, let p = pack {
-            let i = d.integer(forKey: "PackPlay")
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 2_500_000_000)
-                if p.tricks.indices.contains(i) { play(p.tricks[i]) }
-            }
-        }
         #endif
     }
 
