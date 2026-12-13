@@ -515,6 +515,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BobV1-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Jelmiko;
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save your Jelmiko photos to your Photos.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Your Jelmiko listen when you talk to them or turn on Ears. Sound is understood on your device and is never recorded or sent anywhere.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your Jelmiko turn what you say into words on your device so they can learn their names and tricks. Nothing is sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -553,6 +554,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BobV1-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Jelmiko;
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save your Jelmiko photos to your Photos.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Your Jelmiko listen when you talk to them or turn on Ears. Sound is understood on your device and is never recorded or sent anywhere.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your Jelmiko turn what you say into words on your device so they can learn their names and tricks. Nothing is sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
