@@ -266,9 +266,11 @@ struct LobbyHeader: View {
                 titleText.lineLimit(2).minimumScaleFactor(0.6)
             }
         } else {
-            HStack(spacing: 10) {
+            // a header with the gear (the Volleyball's) on a phone under 420 pt wide: tighter gaps, so "Jelly Volleyball" fits whole (iPhone SE 375, iPhone 17 393)
+            let tight = options != nil && !HUDLayout.isPad && UIScreen.main.bounds.width < 420
+            HStack(spacing: tight ? 4 : 10) {
                 backButton
-                titleText.lineLimit(1).minimumScaleFactor(0.6)
+                titleText.lineLimit(1).minimumScaleFactor(tight ? 0.5 : 0.6).padding(.leading, tight ? 2 : 0)
                 helpButton.offset(y: 2)
                 optionsButton.offset(y: 2)
                 Spacer(minLength: 0)
