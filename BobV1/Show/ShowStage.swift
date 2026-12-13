@@ -103,9 +103,13 @@ nonisolated enum ShowStage {
     /// show-line-r2 (2026-12-12, the owner: "Make them line up in straight line for show they keep bumping into each other when it's their turn"): the four who wait (three entrants + his Jelmiko) stand in ONE straight row
     /// along the back of the stage, evenly `lineStep` apart, all facing the camera, and every walk to the middle goes straight forward out of the row (no back row, no gate, no body between a seat and the middle).
     /// Left to right: entrant 2, entrant 1, entrant 0, his Jelmiko (the walk-on below is laid out for this order).
+    /// A compact-height phone in portrait (the iPhone SE class, aspect 0.52...1): the screen is short, so the row stands 0.6 nearer the camera and sits below the coach card.
+    nonisolated(unsafe) static var compactRowY: Float = -0.6          // (the compact phone's row depth; the tests sweep it)
+    nonisolated(unsafe) static var sideShift: Float = 0.4          // (a phone on its side: how far left of the middle the row sits)
+    static var compact: Bool { !PadLayout.isPad && GameCamera.aspect > 0.52 && GameCamera.aspect < 1 }
     static func lineSeat(_ i: Int, sideways: Bool) -> SIMD2<Float> {
-        let step: Float = sideways ? 1.45 : 1.7, y: Float = sideways ? -1.65 : -1.8
-        return SIMD2((Float(i) - 1.5) * step - (sideways ? 0.4 : 0), y)          // (on its side the row sits 0.4 left: the chrome column takes the right of the picture)
+        let step: Float = sideways ? 1.65 : 1.7, y: Float = sideways ? -1.65 : (compact ? compactRowY : -1.8)
+        return SIMD2((Float(i) - 1.5) * step - (sideways ? sideShift : 0), y)          // (on its side the row sits 0.4 left: the chrome column takes the right of the picture)
     }
     static func playerAside(sideways: Bool = false) -> SIMD2<Float> { lineSeat(3, sideways: sideways) }
     static let gate = SIMD2<Float>(0, 0.4)
@@ -171,8 +175,8 @@ nonisolated struct ShowFrame: Equatable, Sendable {
     static func trick(pad: Bool) -> ShowFrame {
         func dev(_ key: String, _ v: Float) -> Float { DevArgs.enabled && UserDefaults.standard.object(forKey: key) != nil ? Float(UserDefaults.standard.double(forKey: key)) : v }
         return ShowFrame(spots: [ShowStage.playerSpot],
-                         screenY: dev("ShowTrickSY", pad ? 0.47 : 0.44), fill: dev("ShowTrickFill", pad ? 0.2 : 0.19),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
-                         landScreenY: dev("ShowTrickLandSY", 0.50), landFill: dev("ShowTrickLandFill", pad ? 0.35 : 0.48), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
+                         screenY: dev("ShowTrickSY", pad ? 0.47 : (ShowStage.compact ? 0.47 : 0.44)), fill: dev("ShowTrickFill", pad ? 0.2 : 0.19),          // (show-line-r2: 10% wider so the row of four, 1.7 apart, is whole in the picture: the end bodies were cut by the screen edge at 0.26 / 0.245)
+                         landScreenY: dev("ShowTrickLandSY", 0.58), landFill: dev("ShowTrickLandFill", pad ? 0.31 : 0.40), landLeft: true, landShift: dev("ShowTrickLandShift", pad ? 0.27 : 0.25),
                          elevation: dev("ShowTrickEl", 0.5), landElevation: dev("ShowTrickLandEl", 0.45))
     }
     static var trick: ShowFrame { trick(pad: false) }

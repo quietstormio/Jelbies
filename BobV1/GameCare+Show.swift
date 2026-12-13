@@ -414,6 +414,14 @@ extension GameCare {
         let bodies = book.performers.compactMap { book.actors.indices.contains($0) ? book.actors[$0] : nil } + book.extra
         return bodies.filter { $0.id != id }.map { let c = $0.sim.centroid(); return SIMD2(c.x, c.z) }
     }
+    /// show-line-r1 pass 4: the waypoint 1.3 straight in front of an END seat of the row (|x| > 1.2) for a walk from it to the middle, or from the front back into it: the walker never slides across a neighbour's body on the screen.
+    private func showRowStepOut(_ here: SIMD2<Float>, _ p: SIMD2<Float>) -> SIMD2<Float>? {
+        guard GameCamera.aspect <= 1 else { return nil }
+        let rowY = ShowStage.lineSeat(0, sideways: false).y, fwd: Float = 1.3
+        if simd_distance(p, ShowStage.playerSpot) < 0.01, abs(here.y - rowY) < 0.5, abs(here.x) > 1.2 { return SIMD2(here.x, rowY + fwd) }
+        if abs(p.y - rowY) < 0.3, abs(p.x) > 1.2, here.y > rowY + 1.0 { return SIMD2(p.x, rowY + fwd) }
+        return nil
+    }
     /// The straight walk a -> b passes every other body by `showLegGap` (a body standing on b itself does not count: it is a seat the keeper empties).
     private func showLegClear(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ others: [SIMD2<Float>]) -> Bool {
         let ab = b - a, l2 = max(simd_dot(ab, ab), 1e-6)
@@ -455,6 +463,13 @@ extension GameCare {
         let c = a.sim.centroid(), here = SIMD2(c.x, c.z)
         let backHere = here.y < Self.backRow, backThere = p.y < Self.backRow, oneBack = backHere != backThere
         var length = simd_distance(here, p)
+        if Self.seatWayOn, let w = showRowStepOut(here, p) {          // (show-line-r1 pass 4: out of / into an end seat the body steps straight toward the camera first, then goes across)
+            book.via[a.id] = (w, p)
+            length = simd_distance(here, w) + simd_distance(w, p)
+            if simd_distance(p, ShowStage.playerSpot) < 0.01 { if book.heading[a.id] == nil { book.heading[a.id] = (0, length / Self.stagePace + 1.5) } } else { book.heading[a.id] = nil }
+            showWalk(a, to: w)
+            return
+        }
         if Self.seatWayOn, let w = showCorner(a.id, from: here, to: p) {          // (move-crowd-r2: a walk whose straight line passes a body goes round it through one clear corner)
             book.via[a.id] = (w, p)
             length = simd_distance(here, w) + simd_distance(w, p)
