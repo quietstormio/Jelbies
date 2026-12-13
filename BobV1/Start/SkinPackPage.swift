@@ -118,8 +118,11 @@ struct SkinPackPage: View {
                 stageBlock(s: s, width: paneL, k: k).frame(width: paneL, height: H - ins.top - bottom, alignment: .center)
                 VStack(spacing: roomy ? (PadLayout.isPad ? 0 : 14) : 6) {          // (the column sits centred; spare height goes above and below it. This page is drawn in a space scaled by k, so on an iPad the pills' and dots' own touch padding already makes each gap about 28 pt on screen: no extra spacing)
                     header(size: roomy ? (PadLayout.isPad ? 42 : 34) : 28)
+                    if roomy, PadLayout.isPad { Spacer(minLength: 0) }          // (iPad sideways: the spare height is shared between the blocks, so the column runs from the top margin to the bottom one)
                     tabStrip(width: paneR - 32)
+                    if roomy, PadLayout.isPad { Spacer(minLength: 0) }
                     dots(width: paneR - 24)
+                    if roomy, PadLayout.isPad { Spacer(minLength: 0) }
                     if roomy {
                         card(compact: true).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.top, PadLayout.isPad ? 4 : 0).padding(.bottom, PadLayout.isPad ? 8 : 0)          // (a tall screen always has the room: the whole card, never a clipped edge)
                     } else {
@@ -128,6 +131,7 @@ struct SkinPackPage: View {
                             ScrollView { card(compact: true).padding(.horizontal, 16) }.scrollBounceBehavior(.basedOnSize)
                         }
                     }
+                    if roomy, PadLayout.isPad { Spacer(minLength: 0) }
                     bar(bottom: 0, compact: true)
                 }
                 .padding(.vertical, 8)
@@ -275,7 +279,7 @@ struct SkinPackPage: View {
             Text(title).font(Lux.font(12.5, .bold)).foregroundStyle(Lux.cream.opacity(0.78)).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
                 if let dot { Circle().fill(dot).frame(width: compact ? 11 : 13, height: compact ? 11 : 13).padding(.top, 4) }
-                Text(value).font(Lux.font(compact ? 14 : 16, .black)).foregroundStyle(Lux.cream).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                Text(value).font(Lux.font(compact ? 14 : 16, .black)).foregroundStyle(Lux.cream).lineLimit(compact && PadLayout.isPad ? 1 : 2).minimumScaleFactor(compact && PadLayout.isPad ? 0.7 : 0.8).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
