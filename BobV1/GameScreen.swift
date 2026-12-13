@@ -21,6 +21,7 @@ struct GameScreen: View {
     @State private var soundOpen = UserDefaults.standard.integer(forKey: "SoundPanelOpen") != 0      // sound settings panel (-SoundPanelOpen 1: captures)
     @State private var profileWho: Int?          // profile-entry-r1: the Jelmiko whose Profile the roster panel / the name header opened (nil = the usual: the selected one)
     @State private var town: TownScreen? = GameScreen.launchTown()      // Go out: Town / Shop / Track (Store/TownUI.swift)
+    @State private var bagContentH: CGFloat = 0
     @State private var bagOpen = UserDefaults.standard.string(forKey: "StoreOpen") == "bag"
     @State private var bagTab: BagSheet.BagTab?               // Dress / Play / Decor open the Bag on that tab, for that Jelbie
     @State private var bagWho: Int?
@@ -551,16 +552,19 @@ struct GameScreen: View {
                 GeometryReader { g in
                     let panelW = min(g.size.width - 32, max(500, min(600, g.size.width * 0.42)))
                     let padS = min(HUDLayout.padCardScale(size: HUDLayout.measuredSize), max(1, panelW / 380), max(1, g.size.height / 760))          // the panel's content is laid out at about a phone's width and drawn this much bigger (bigger tiles, text, rows to fill the height)
+                    let hugH = bagContentH > 0 ? min(g.size.height, (bagContentH * padS).rounded(.up)) : g.size.height          // the panel ends under its content (a long list fills the height and scrolls)
                     PadScaled(scale: padS) {
-                        BagSheet(care: model.care, who: bagWho ?? model.care.targetJelly, tab: bagTab) { withAnimation(CareMenu.spring) { bagOpen = false } }
+                        BagSheet(care: model.care, who: bagWho ?? model.care.targetJelly, tab: bagTab, contentHeight: { bagContentH = $0 }) { withAnimation(CareMenu.spring) { bagOpen = false } }
                     }
                         .background(SK.cream)
                         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                         .shadow(color: .black.opacity(0.25), radius: 14, y: 4)
-                        .frame(width: panelW, height: g.size.height)
+                        .frame(width: panelW, height: hugH)
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { GameCare.bagPanel = $0 }          // room walkers keep clear of the panel (the tour card's keep-out)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(.top, 56).padding(.bottom, (72 * HUDLayout.padScale(size: HUDLayout.measuredSize) + 26).rounded()).padding(.trailing, 16)   // bottom-right rail (heart, 72 x padScale + margin) stays clear
+                .padding(.top, (56 + 20 * HUDLayout.padScale(size: HUDLayout.measuredSize)).rounded()).padding(.bottom, (72 * HUDLayout.padScale(size: HUDLayout.measuredSize) + 26).rounded()).padding(.trailing, 16)   // top: below the coin pill and the roster button with a gap; bottom-right rail (heart, 72 x padScale + margin) stays clear
+                .onDisappear { GameCare.bagPanel = .zero }
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }

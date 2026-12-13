@@ -652,6 +652,7 @@ struct BagSheet: View {
     let care: GameCare
     @Environment(\.dynamicTypeSize) private var typeSize
     @State var who: Int
+    var contentHeight: ((CGFloat) -> Void)? = nil          // iPad side panel: the content's height, so the panel can end under it
     var close: () -> Void
     @Environment(\.verticalSizeClass) private var vsc
     @State private var tab: BagTab
@@ -661,8 +662,8 @@ struct BagSheet: View {
     @State private var sellAsk: StoreItem?
 
     /// `tab`: the tab to open on (Dress / Play / Decor from the HUD); nil = the `-StoreTab` capture arg, else Food.
-    init(care: GameCare, who: Int, tab: BagTab? = nil, close: @escaping () -> Void) {
-        self.care = care; self._who = State(initialValue: who); self.close = close; self.fromHUD = tab != nil
+    init(care: GameCare, who: Int, tab: BagTab? = nil, contentHeight: ((CGFloat) -> Void)? = nil, close: @escaping () -> Void) {
+        self.contentHeight = contentHeight; self.care = care; self._who = State(initialValue: who); self.close = close; self.fromHUD = tab != nil
         let asked: BagTab = tab ?? BagTab(rawValue: { let n = (UserDefaults.standard.string(forKey: "StoreTab") ?? "").capitalized; return n == "Decor" ? "Furniture" : n }()) ?? .food          // (-StoreTab decor: capture aid)
         // 2026-11-15 (the user's ask: "Remove Furniture section"): the Shop sells no furniture, so the Furniture tab exists only while the player owns a piece.
         // A Bag asked to open on it (the HUD's Decor button) opens on Toys when there is none.
@@ -750,6 +751,7 @@ struct BagSheet: View {
                 }
             }
             .padding(16)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight?($0) }
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(SK.cream.ignoresSafeArea())
