@@ -1472,11 +1472,19 @@ final class AudioHub {
         }
     }
 
+    @ObservationIgnored private var crossGate = CrossfadeClockGate()
+    @ObservationIgnored private var crossTrack: MusicTrack?
+    @ObservationIgnored private var heardGate = HeardGate()
+    @ObservationIgnored private var layerGate = IntervalGate(every: 0.5)
+    /// Dev A/B (`-PerfOldAudioReads 1`, dev builds only): every player read on every tick, as before the read gates.
+    static let oldReads = DevArgs.enabled && UserDefaults.standard.bool(forKey: "PerfOldAudioReads")
+
     private func tick() {
         stateLine()
         guard started else { return }
         let now = CACurrentMediaTime()
         let dt = min(now - lastTick, 0.25)
+        let clamped = now - lastTick > 0.25
         lastTick = now
         guard active else { return }
         DayClock.shared.refresh()
@@ -1497,24 +1505,34 @@ final class AudioHub {
         inp.phase = DayPhase.of(hour: DayClock.shared.hour)
         inp.bedtime = SleepHours.isNight(hour: DayClock.shared.hour)
         // the crossfade into the next song is timed from the player that really plays the current one (a frame hitch must not outrun the file)
-        if !held, let cur = director.current, let d = PerfMeter.sub("audio.tick.read", { decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) }) { director.syncElapsed(PerfMeter.sub("audio.tick.read") { d.player.currentTime }) }
+        // (the player is asked every tick only inside the last seconds before the crossfade; twice a second otherwise: AudioReadGate.swift, `-PerfOldAudioReads 1` = every tick as before)
+        if held { crossGate.invalidate() }
+        else if let cur = director.current {
+            let changed = cur != crossTrack; crossTrack = cur
+            if Self.oldReads || crossGate.shouldRead(dt: dt, remaining: director.crossfadeIn, trackChanged: changed, clamped: clamped),
+               let d = PerfMeter.sub("audio.tick.read", { decks.last(where: { $0.track == cur && $0.fader.target > 0 && $0.player.isPlaying }) }) { director.syncElapsed(PerfMeter.sub("audio.tick.read") { d.player.currentTime }) }
+        } else { crossTrack = nil }
         let modeBefore = director.mode
         let ev = director.update(dt: dt, input: inp)
         musicDiag(ev, from: modeBefore, bedtime: inp.bedtime, napping: inp.allNapping)
         perform(ev)
         resumeFade = min(1, resumeFade + Float(dt) / Self.resumeFadeSeconds)
         homeAmbience = HomeAmbience.slew(homeAmbience, scene: director.scene, dt: dt)
-        if held { watchdog.reset() }
+        if held { watchdog.reset(); heardGate.invalidate() }
         else if !micSession, musicLevelNow > 0.01 {
             let wantsRoom = director.scene == .none && director.current != nil && director.gapLeft == nil
-            let roomHeard = PerfMeter.sub("audio.tick.read") { deckPlaying }
             let wantsScene = director.sceneTrack != nil && director.scene != .none && !director.scene.isSilentScreen
-            let sceneHeard = PerfMeter.sub("audio.tick.read") { director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false }
-            if watchdog.update(dt: dt, shouldPlay: wantsRoom || wantsScene, isPlaying: wantsRoom ? roomHeard : sceneHeard) {
+            let shouldPlay = wantsRoom || wantsScene
+            // (only the answer that is used is asked, and only while music is wanted; a heard answer is trusted for half a second, a not-heard one is re-asked every tick)
+            let heard: Bool
+            if !shouldPlay { heardGate.invalidate(); heard = false }
+            else if Self.oldReads { heard = PerfMeter.sub("audio.tick.read") { wantsRoom ? deckPlaying : (director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false) } }
+            else { heard = heardGate.heard(dt: dt, key: wantsRoom ? 1 : 2) { PerfMeter.sub("audio.tick.read") { wantsRoom ? deckPlaying : (director.sceneTrack.map { scene?.isPlaying($0) ?? false } ?? false) } } }
+            if watchdog.update(dt: dt, shouldPlay: shouldPlay, isPlaying: heard) {
                 slog("watchdog: \(wantsRoom ? "room music" : "scene \(director.sceneTrack?.rawValue ?? "?")") not playing for \(MusicWatchdog.grace) s, restarting")
                 if sessionRetry == nil { resumeAfterInterruption(verify: true, fadeIn: false) }          // a session retry in flight resumes by itself: don't hammer it every 5 s
             }
-        } else { watchdog.reset() }
+        } else { watchdog.reset(); heardGate.invalidate() }
         sceneGuardTick(dt: dt)
         mainSlew.update(mode: director.modeGain(playing: input.playing), duck: director.duckGain, dt: dt)
         for i in decks.indices { decks[i].fader.update(dt: dt) }
@@ -1528,7 +1546,7 @@ final class AudioHub {
             if d.fader.level <= 0.0001 && d.fader.target == 0 { PerfMeter.sub("audio.tick.stop") { d.player.stop() }; return true }
             return false
         }
-        if let l = layer, l.fader.level <= 0.0001, l.fader.target == 0, PerfMeter.sub("audio.tick.read", { l.player.isPlaying }) { PerfMeter.sub("audio.tick.stop") { l.player.pause() } }
+        if let l = layer, l.fader.level <= 0.0001, l.fader.target == 0, Self.oldReads || layerGate.fire(dt: dt), PerfMeter.sub("audio.tick.read", { l.player.isPlaying }) { PerfMeter.sub("audio.tick.stop") { l.player.pause() } }
         applyLevels()
     }
 
