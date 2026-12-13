@@ -14,7 +14,7 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(SK.font(17, .black)).foregroundStyle(theme.heading).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.rowTight)
-            if !trailing.isEmpty { Text(trailing).font(SK.font(12.5, .bold)).foregroundStyle(theme.subheading).lineLimit(1).minimumScaleFactor(0.8) }
+            if !trailing.isEmpty { Text(trailing).font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(theme.subheading).lineLimit(1).minimumScaleFactor(0.8) }
         }
         .padding(.horizontal, 2).padding(.bottom, Space.headerGap)
     }

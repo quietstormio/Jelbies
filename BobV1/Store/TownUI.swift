@@ -537,13 +537,13 @@ struct TrackPanel: View {
         ZStack {
             LobbyScreen(header: AnyView(LobbyHeader(title: "Jelly Race", wallet: care.bath.wallet, backID: "track-back", helpID: "track-help", back: back, help: { setHow(true) })),
                         why: blocker, whyID: "track-why") {
-                CoursePicker(care: care, runner: prof?.character ?? who, bleed: !compact, hint: hint)
+                CoursePicker(care: care, runner: prof?.character ?? who, bleed: !compact && !PadLayout.isPad, hint: hint)
             } right: {
                 runnerCard(prof).padding(.top, compact ? 0 : 12)
             } bar: {
                 LobbyBottomBar(playID: "track-race", playTitle: "Go race", playIcon: .flag, blocked: blocker != nil, why: blocker, upgradeID: "track-upgrade",
                                upgradePoints: prof.map { care.upgrades.points(.race, character: $0.character) } ?? 0, upgrade: { setUpgrade(true) }, play: race)
-            }
+            }.grid(3)          // (iPad sideways: the six courses as 3 x 2 when that fits)
             .accessibilityHidden(howOpen || upgradeOpen || badge != nil)
             if let b = badge {
                 LobbyBadgeExplainer(tap: b, course: courseTier.title, dismiss: { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { badge = nil } })
@@ -637,8 +637,8 @@ struct TrackPanel: View {
             }, footer: {
                 if let p = prof, !p.perks.raceBoost.isNone {
                     FlowLayout(spacing: 6) {
-                        ForEach(p.perks.active.filter(\.raceOnly), id: \.rawValue) { PerkChip(kind: $0, left: p.perks.remaining($0)) }
-                        Text("for the next race").font(SK.font(11, .bold)).foregroundStyle(SK.muted)
+                        ForEach(p.perks.active.filter(\.raceOnly), id: \.rawValue) { PerkChip(kind: $0, left: p.perks.remaining($0), lobby: true) }
+                        Text("for the next race").font(SK.font(PadLayout.min13(11), .bold)).foregroundStyle(SK.muted)
                     }
                 }
             })
