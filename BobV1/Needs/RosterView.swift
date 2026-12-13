@@ -193,7 +193,7 @@ struct BlobCard: View {
                 meters { ForEach(NeedKind.allCases, id: \.rawValue) { k in meter(k) } }          // the three bars only; no word rows
                     .frame(maxWidth: .infinity)
                 if perks.isEmpty {
-                    if !compact { Text("No Boosts").jFont(12, .medium).foregroundStyle(FocusStyle.brown.opacity(0.75)) }          // (sideways the line is dropped when there is nothing to say)
+                    if !compact { Text("No boosts").jFont(12, .medium).foregroundStyle(FocusStyle.brown.opacity(0.75)) }          // (sideways the line is dropped when there is nothing to say)
                 } else {
                     PerkWrapRow(spacing: 6, lineSpacing: 4) {          // natural-width chips that wrap instead of truncating
                         ForEach(perks, id: \.kind.rawValue) { p in

@@ -578,7 +578,7 @@ struct ItemSheet: View {
         if item.kind == .decor { return "Your room has \(StoreTuning.roomCapacity) spots; \(book.roomUnitsUsed) used. Place it from your Bag, then drag it where you like." }
         if item.kind == .toy { return "Pick it from Play and the Jelmiko join in." }
         if item.food != nil { return item.description }
-        if item.id == TrickCatalog.earsID { return "Dancing to your music and hearing claps, whistles and laughs. The microphone is on only while Ears is switched on (Sound panel)." }
+        if item.id == TrickCatalog.earsID { return "Dancing to your music and hearing claps and whistles. The microphone is on only while Ears is switched on (Sound panel)." }
         if item.kind == .trickPage { return item.scope == .everyone ? "Bought once: every Jelmiko knows it, adopted ones too. Say it in the room, or pick it in the Jelly Show." : "Only the Jelmiko you pick learns it. Say it in the room, or pick it in the Jelly Show." }
         return item.description
     }

@@ -195,7 +195,7 @@ final class TimeAwayTests: XCTestCase {
         XCTAssertEqual(BlobGrime.CoatTier.of(dirt: 0.69, sparkle: 0), .dirty)
         XCTAssertEqual(BlobGrime.CoatTier.of(dirt: t.dirtyBelow, sparkle: 0), .filthy)
         XCTAssertEqual(BlobGrime.CoatTier.of(dirt: 1, sparkle: 0), .filthy)
-        XCTAssertEqual(BlobGrime.CoatTier.allCases.map(\.word), ["Beautiful", "Clean", "Normal", "Dirty", "Filthy"])
+        XCTAssertEqual(BlobGrime.CoatTier.allCases.map(\.word), ["Beautiful", "Clean", "Normal", "Dirty", "Really dirty"])
         let g = BlobGrime(persists: false)
         g.sparkle = 1; XCTAssertEqual(g.coat, .beautiful)
         g.addDirt(0.04); XCTAssertEqual(g.coat, .beautiful, "a little dirt keeps the shine")
@@ -231,7 +231,7 @@ final class TimeAwayTests: XCTestCase {
         XCTAssertEqual(tier(0.199), .famished); XCTAssertEqual(tier(0), .famished)
         XCTAssertEqual(NeedTier.allCases.map { $0.word(.hunger) }, ["Full", "Normal", "Hungry", "Famished"])
         XCTAssertEqual(NeedTier.allCases.map { $0.word(.thirst) }, ["Quenched", "Normal", "Thirsty", "Parched"])
-        XCTAssertEqual(NeedTier.allCases.map { $0.word(.attention) }, ["Content", "Normal", "Lonely", "Neglected"])
+        XCTAssertEqual(NeedTier.allCases.map { $0.word(.attention) }, ["Content", "Normal", "Lonely", "Very lonely"])
         n.set(.thirst, 0.1); XCTAssertEqual(n.tier(.thirst), .famished)
     }
 

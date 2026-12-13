@@ -272,7 +272,7 @@ final class TipBookTests: XCTestCase {
             XCTAssertLessThanOrEqual(c.body.split(separator: " ").count, 21, c.body)          // (the design says 10 to 15; shipped wording runs to Feeding 16, Park / Trick book 17, Play 21)
             XCTAssertFalse(c.title.isEmpty); XCTAssertFalse(c.symbol.isEmpty)
         }
-        XCTAssertEqual(TipBook.card("clean")?.body, "Scrub, rinse, then rub to shine. Need a hand? Turn on Bath helper in Accessibility.")
+        XCTAssertEqual(TipBook.card("clean")?.body, "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility.")
         XCTAssertTrue(TipBook.card("clean")?.body.contains("Bath helper") ?? false)
         XCTAssertEqual(TipBook.card("town")?.body, "Race, dance and play to earn JellyCoins. Spend them in the Shop.")
         XCTAssertEqual(TipBook.card("camp")?.body, "When home is full, the others wait here. Tap one to bring them home.")

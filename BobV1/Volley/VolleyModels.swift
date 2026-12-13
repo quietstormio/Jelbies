@@ -16,7 +16,7 @@ nonisolated enum VolleyTier: String, CaseIterable, Codable, Sendable {
     var className: String { switch self { case .sandcastle: return "Starter"; case .shore: return "Rookie"; case .reef: return "Pro"; case .tidal: return "Champion" } }
     var blurb: String {
         switch self {
-        case .sandcastle: return "Easygoing visitors. Learn the bonk."
+        case .sandcastle: return "Easygoing visitors. Learn the basics."
         case .shore: return "Quicker feet, sneakier hits."
         case .reef: return "They dig everything. Spike it down."
         case .tidal: return "The big wave. They almost never miss."

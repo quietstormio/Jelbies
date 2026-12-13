@@ -475,7 +475,7 @@ final class TutorialTests: XCTestCase {
         XCTAssertEqual(t.step?.id, "finale")
         XCTAssertEqual(confetti, 1, "confetti when the last card comes up")
         XCTAssertEqual(t.step?.button, "Let's go!")
-        XCTAssertEqual(t.step?.head("Lemon"), "Your journey starts now!")
+        XCTAssertEqual(t.step?.head("Lemon"), "Have fun together.")
         XCTAssertTrue(t.step?.line("Lemon")?.hasPrefix("Lemon is so happy you're here.") ?? false, "the finale names the Jelmiko")
         XCTAssertTrue(t.step?.line("Lemon")?.contains("earn JellyCoins") ?? false)
         XCTAssertTrue(t.active)

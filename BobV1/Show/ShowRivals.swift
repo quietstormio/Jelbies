@@ -12,7 +12,7 @@ import simd
 
 nonisolated enum ShowPersona: String, CaseIterable, Codable, Sendable {
     case poser, dancer, trickster
-    var title: String { switch self { case .poser: return "Poser"; case .dancer: return "Dancer"; case .trickster: return "Trickster" } }
+    var title: String { switch self { case .poser: return "Show-off"; case .dancer: return "Dancer"; case .trickster: return "Trickster" } }
     /// A line for the lobby card.
     var blurb: String { switch self { case .poser: return "Dresses to the theme"; case .dancer: return "Never misses a beat"; case .trickster: return "Lands every trick" } }
 }

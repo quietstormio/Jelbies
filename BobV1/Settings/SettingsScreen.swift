@@ -265,7 +265,7 @@ struct SettingsScreen: View {
             Toggle("Follow real clock", isOn: Binding(get: { followReal }, set: { followReal = $0; DayClock.shared.setFollowReal($0) }))
                 .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).tint(theme.controlAccent).frame(minHeight: 44)
                 .accessibilityIdentifier("settings-follow-real-clock")
-            Text(followReal ? "Day and night follow your phone's clock." : "One game hour is one real minute. Day \(DayClock.shared.day) so far. You can also skip the night with the moon button.")
+            Text(followReal ? "Day and night follow your device's clock." : "One game hour is one real minute. Day \(DayClock.shared.day) so far. You can also skip the night with the moon button.")
                 .font(CloudTheme.font(13, .medium)).foregroundStyle(ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
             Button { AudioHub.shared.uiTap(); confirmReset = true } label: {
                 Label("Reset save", systemImage: "trash").font(CloudTheme.font(16, .bold)).foregroundStyle(Color(hex: 0xB3261E))
@@ -295,7 +295,7 @@ struct SettingsScreen: View {
             actionRow("Privacy", "hand.raised", id: "settings-privacy") { showPrivacy = true }
             actionRow("Help & Support", "questionmark.circle", id: "settings-support") { showSupport = true }
             Text("Made with love.").font(CloudTheme.font(14, .medium)).foregroundStyle(ink.opacity(0.75))
-            Text("Everything stays on this phone. No accounts, no internet.").font(CloudTheme.font(14, .medium)).foregroundStyle(ink.opacity(0.75))
+            Text("Everything stays on this device. No accounts. Plays offline.").font(CloudTheme.font(14, .medium)).foregroundStyle(ink.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -53,7 +53,7 @@ final class StoryEventsTests: XCTestCase {
             ("race", ["tier": "Puddle", "win": "1"], "Berry won the Puddle race today."), ("race", ["tier": "Ripple"], "Berry ran the Ripple race today."),
             ("show", ["tier": "Pond", "place": "2"], ""), ("volley", ["tier": "Shore", "win": "1"], "Berry won a volleyball match on the Shore court today."),
             ("park", [:], ""), ("cafe", [:], ""), ("bubbles", [:], ""), ("ball", [:], "Berry played with the ball today."), ("bath", [:], "Berry had a bath today."),
-            ("groom", [:], "Berry was groomed today."), ("trick", [:], "Berry did a trick when asked today."), ("meal", ["food": "popsicle"], ""), ("cuddle", [:], "Berry had a good cuddle today."),
+            ("groom", [:], "Berry went to the Jelly Spa today."), ("trick", [:], "Berry did a trick when asked today."), ("meal", ["food": "popsicle"], ""), ("cuddle", [:], "Berry had a good cuddle today."),
             ("bond", ["level": "Good friends"], "Berry has moved up to Good friends.")]
         for (kind, d, exact) in cases {
             let e = StoryEvent(kind: kind, day: 100, d: d)

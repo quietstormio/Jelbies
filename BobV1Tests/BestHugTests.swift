@@ -105,7 +105,7 @@ final class BestHugTests: XCTestCase {
 
     func testTheTrickIsCalledBond() {
         XCTAssertEqual(VoiceTrick.hug.title, "Bond"); XCTAssertTrue(BestHug.hint.hasSuffix("unlock Bond"))
-        XCTAssertEqual(BestHug.message(name: "Violet"), "Violet and you are best friends! New trick: Bond")
+        XCTAssertEqual(BestHug.message(name: "Violet"), "You and Violet are best friends! New trick: Bond")
     }
 
     func testHugOpensTheArmsSqueezesWithHeartsAndHandsBackClean() {

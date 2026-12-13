@@ -95,20 +95,20 @@ enum PrivacyText {
             "The game never connects to our servers or anyone else's. There are no accounts, no ads, no tracking and no analytics. We do not collect any data about you or your child."]),
         InfoSection(heading: "Microphone and voice", paragraphs: [
             "The microphone is only used while you hold the mic button, or while the optional always-on Ears setting is on.",
-            "What you say is turned into words on the phone by Apple's on-device speech recognition. It is never recorded to a file or sent anywhere.",
+            "What you say is turned into words on the device by Apple's on-device speech recognition. It is never recorded to a file or sent anywhere.",
             "Apple may download its speech model once over the internet. That download is done by iOS, not by Jelmiko, and no game data goes with it."]),
         InfoSection(heading: "Photos", paragraphs: [
             "Photos taken in Photo mode stay inside the app. They only leave it if you choose to share them."]),
         InfoSection(heading: "Grown-up check", paragraphs: [
-            "Anything that leaves the game is behind a grown-up hold button: sharing photos, opening the phone's Settings or Shortcuts, and emailing Support."]),
+            "Anything that leaves the game is behind a grown-up hold button: sharing photos, opening the device's Settings or Shortcuts, and emailing Support."]),
         InfoSection(heading: "Names and saves", paragraphs: [
-            "The names you type and everything your Jelmiko have earned stay on this phone."]),
+            "The names you type and everything your Jelmiko have earned stay on this device."]),
         InfoSection(heading: "Purchases", paragraphs: [
-            "Optional one-time purchases (extra Jelmiko and clothing packs) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
+            "Optional one-time purchases (extra Jelmiko, and packs of clothes and tricks) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
         InfoSection(heading: "Widgets and Live Activities", paragraphs: [
-            "Widgets and Live Activities show the names, moods and pictures of your Jelmiko on your own Home Screen and Lock Screen. That information stays on your phone."]),
+            "Widgets and Live Activities show the names, moods and pictures of your Jelmiko on your own Home Screen and Lock Screen. That information stays on your device."]),
         InfoSection(heading: "Delete everything", paragraphs: [
-            "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your phone."]),
+            "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your device."]),
         InfoSection(heading: "Contact", paragraphs: [
             "Questions? Email \(contact)."]),
     ]

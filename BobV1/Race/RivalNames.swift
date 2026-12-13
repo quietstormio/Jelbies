@@ -11,8 +11,8 @@ nonisolated enum RivalNames {
     /// Competition names: disjoint from ParkWords.names, ParkNames.spare and ParkWords.extraNames (ParkVarietyTests checks it).
     static let all = ["Dumpling", "Pudding", "Fizz", "Gumdrop", "Squish", "Boba", "Jiggles", "Bouncy", "Zuzu", "Kipper", "Lollipop", "Bubba", "Gadget",
                       "Pippin", "Rascal", "Tumble", "Nugget", "Quincy", "Rocket", "Scout", "Tater", "Waddles", "Zephyr", "Biscotti", "Churro", "Cookie",
-                      "Crumpet", "Dizzy", "Flapjack", "Fuzzy", "Giggles", "Hopper", "Mitten", "Nibbles", "Puddles", "Pogo", "Quackers", "Ravioli",
-                      "Scooter", "Sundae", "Taco", "Whoopie", "Yoyo", "Zigzag", "Bonbon", "Cobbler", "Bloop", "Sherbet", "Jolly", "Squeak", "Marbles",
+                      "Crumpet", "Dizzy", "Flapjack", "Fuzzy", "Wiggles", "Hopper", "Mitten", "Nibbles", "Puddles", "Pogo", "Quackers", "Ravioli",
+                      "Scooter", "Sundae", "Taco", "Wishbone", "Yoyo", "Zigzag", "Bonbon", "Cobbler", "Bloop", "Sherbet", "Jolly", "Squeak", "Marbles",
                       "Dandy", "Cuddles"]
     /// Pastel hues (0...1), each clearly inside one band of LocalRivalSource.signature(forTint:) (wings 0.60-0.85, spikes 0.10-0.17, daisy 0.17-0.45, else none):
     /// 5 plain (peach, pink, aqua, sky, rose), 3 wings, 1 spikes, 3 daisy.
