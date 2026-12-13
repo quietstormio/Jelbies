@@ -866,7 +866,7 @@ struct PremiumStoreView: View {
                 }
                 .padding(.leading, f.ml).padding(.top, f.bodyTop)
             } else {
-                let side = max(0.42 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
+                let side = max(0.46 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
                 let cardW = (f.contentW - f.G) / 2
                 let free = paneH - side - 24 - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
                 let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
@@ -905,9 +905,9 @@ struct PremiumStoreView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
     }
 
-    private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat) -> some View {
+    private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat, k: CGFloat = 1) -> some View {
         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-            Text("Look inside").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+            Text("Look inside").font(Lux.font(18 * f.ts * k, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56 * k).background(Capsule().fill(Lux.goldGradient))
         }
         .buttonStyle(.plain).frame(width: min(480, width)).accessibilityIdentifier("premium-featured-open")
     }
@@ -927,13 +927,14 @@ struct PremiumStoreView: View {
 
     /// Upright: the featured pack as one banner across the content width: the stage square at the left, the words and the button centred against it.
     private func padBanner(_ p: Pack, _ f: FrontPad, side: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 24) {
+        let k: CGFloat = 1.3          // the words and the button are drawn 1.3 x bigger beside the stage, so the column is as tall as the stage and no dark band is left above and below it
+        return HStack(alignment: .center, spacing: 24) {
             padStage(p, width: side, height: side).frame(width: side, height: side)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(p.title).font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream)
-                Text(p.line).font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                priceLine(p, onDark: true, ts: f.ts)
-                padOpenButton(p, f, width: f.contentW - side - 24).padding(.top, 8)
+            VStack(alignment: .leading, spacing: 8 * k) {
+                Text(p.title).font(Lux.font(24 * f.ts * k, .black)).foregroundStyle(Lux.cream)
+                Text(p.line).font(Lux.font(15 * f.ts * k, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                priceLine(p, onDark: true, ts: f.ts * k)
+                padOpenButton(p, f, width: f.contentW - side - 24, k: k).padding(.top, 8 * k)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
