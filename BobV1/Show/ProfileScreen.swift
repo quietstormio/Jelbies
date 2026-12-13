@@ -323,6 +323,30 @@ struct ProfileScreen: View {
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                } else if HUDLayout.isPad {
+                    // iPad: the page is laid out at a phone-ish width and drawn bigger so it fills the display; sideways: two columns (identity + Right now | Favourites + Trophies).
+                    GeometryReader { g in
+                        let wide = g.size.width > g.size.height
+                        let base = HUDLayout.padCardScale(size: g.size)
+                        let s = base
+                        ScrollView(showsIndicators: false) {
+                            PadScaled(scale: s) {
+                                Group {
+                                    if wide {
+                                        HStack(alignment: .top, spacing: 12) {
+                                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts) }.frame(maxWidth: .infinity)
+                                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard(); stylesRow }.frame(maxWidth: .infinity)
+                                        }
+                                    } else {
+                                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); stylesRow }
+                                    }
+                                }
+                                .padding(.bottom, 8)
+                                .frame(width: g.size.width / s)
+                            }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); stylesRow }
