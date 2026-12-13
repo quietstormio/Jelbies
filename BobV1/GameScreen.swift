@@ -100,7 +100,7 @@ struct GameScreen: View {
     /// Tells the message bar (and the tip cards) where the HUD's top rows end: the settings / coin row, plus the "Sleep until morning" pill when it is up. Never above the default band.
     private func updateMessageTop() {
         let info: CGFloat = (focus.isActive || cleaning || racing) ? 0 : hudInfoH
-        GameMessageLayout.hudBottom = max(GameMessageLayout.defaultHudBottom, 8 + hudTopH + 8 + (info > 0 ? info + 8 : 0))
+        GameMessageLayout.hudBottom = max(GameMessageLayout.defaultHudBottom, 8 + hudTopH + (HUDLayout.isPad ? 16 : 8) + (info > 0 ? info + 8 : 0))
     }
 
     private func setUpSelect() {
