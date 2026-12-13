@@ -82,10 +82,13 @@ struct VolleyChrome: View {
             GeometryReader { g in
                 let land = g.size.width > g.size.height * 1.2
                 let short = !land && g.size.height < 700
+                let pad = PadLayout.isPad
+                let sideways = land && !pad          // (a phone on its side: the sky above the sea is only ~95 pt tall, so the card is drawn smaller and wide, one line per part, and stays above the players)
+                let cardW = pad ? min(TipPlacement.width(g.size), 440) : (sideways ? min(g.size.width - 160, 500) : TipPlacement.width(g.size))          // (an iPad: the pad scale the tip cards use, capped so the text and Next sit together)
                 CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
-                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .leading : .top)
-                    .padding(.top, land ? 24 : (short ? 72 : 80))          // (the race's slot, a little lower: the score pill sits beside Home here, so the card clears it on every phone)
+                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad || sideways, scaleOverride: sideways ? 0.8 : nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (top-centre in the sky above the sea, below the Home / score pills, never over a player, the ball or the net)
+                    .padding(.top, pad ? 94 : (sideways ? 72 : (short ? 72 : 80)))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
             }
         }
     }
