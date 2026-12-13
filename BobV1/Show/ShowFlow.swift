@@ -262,18 +262,21 @@ final class ShowFlow {
         guard let s = sim, s.round == .trick, !s.tricksDone, phase == .stage, trickStage == .pick, preTurnDone != s.turns.count else { return false }
         return preCount(turn: s.turns.count) > 0
     }
-    /// show-trick-tut-r1 (the owner: "as competitors walk out add a tutorial screen that says like pick a move"): the small "Pick a move" card over the Trick round's first seconds (the walk-out, and any entrants who go
-    /// before him on turn 1), until his first go starts or a tap on it. Shown on every visit until he has picked a move once (that flag is stored under `trickTutorialKey`, the way the Volley's one-time hint is).
-    static let trickTutorialKey = "show.hint.pickMove"
+    /// The first-Show coach (the owner: every mini game teaches itself the way the Jelly Race does): a stepped CoachCard at the top of the stage at the start of the player's FIRST Show, holding the show
+    /// (no clock, no judging) until the last "Next". Written under `coachKey` on the last Next; a player who already picked a move under the old one-line "Pick a move" tip (`trickTutorialKey`) counts as having seen it.
+    static let coachKey = "show.coach.seen.v1"
+    static let trickTutorialKey = "show.hint.pickMove"          // (the old tip's flag: still read, never written)
     @ObservationIgnored var tutorialDefaults: UserDefaults = .standard
-    private(set) var tutorialDismissed = false
-    var trickTutorialUp: Bool {
-        guard let s = sim, s.round == .trick, phase == .stage, s.turns.isEmpty, !tutorialDismissed, !tutorialDefaults.bool(forKey: Self.trickTutorialKey) else { return false }
-        return trickEntering || prePending || (trickStage == .rivals && rivalPre)
+    /// Whether this show shows the coach (tests set it; the app: not a unit-test host, not the dev auto player, neither flag set).
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
+    private(set) var coachPending = false
+    private(set) var coachStep = 0
+    /// "Next": the following step, or (after the last) the card goes, the flag is written and the show goes on exactly as before.
+    func advanceCoach() {
+        guard coachPending else { return }
+        if coachStep + 1 < ShowHelp.steps.count { coachStep += 1 } else { coachPending = false; tutorialDefaults.set(true, forKey: Self.coachKey) }
+        revision += 1
     }
-    func dismissTrickTutorial() { tutorialDismissed = true; revision += 1 }
-    /// The walk-out lasts at least this long while the card is up (so it can be read).
-    static let tutorialMin: Float = 3.0
     /// The trick menu takes taps: his go, the round not over, no entrant still to go before him.
     var pickLive: Bool { trickStage == .pick && !(sim?.tricksDone ?? true) && !prePending && !trickEntering }
     /// show-perfect-r1: the trick cards are up and take a tap from the moment the Trick round starts until his third trick is in (a tap that is not his go yet is queued).
@@ -373,6 +376,7 @@ final class ShowFlow {
         sim = ShowSim(rank: r, theme: theme, dayKey: day, player: input, rivals: rivals, seed: seed)
         danceSong = DanceSong.pick(seed: seed)
         resetStage()
+        coachPending = !auto && coachNeeded() && !tutorialDefaults.bool(forKey: Self.coachKey) && !tutorialDefaults.bool(forKey: Self.trickTutorialKey)          // (first Show only)
         phase = .fade; fadeDest = .stage; fadeStage = .out; holdT = 0; swapped = false; leaving = false
         started += 1
         JLog.show("show begin rank=\(r.rawValue) seed=\(seed) pre=\((0..<3).map { preCount(turn: $0) })")
@@ -383,7 +387,7 @@ final class ShowFlow {
         beat = .idle; countdown = 0; countdownLeft = 0; audioWait = 0; song = 0; flash = nil; flashAge = 0; dancedAge = 0; lookAge = 0; goAge = 0
         danceT = 0; danceMusicOn = false; danceHeard = false; danceAudioWait = 0; danceFallback = nil; danceNoClock = 0
         trickStage = .pick; clock = 0; lastTurn = nil; performLeft = 0; burstFlash = 0
-        tutorialDismissed = false; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
+        coachPending = false; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
         rivalTurn = nil; rivalStep = .walkIn; rivalRound = 0; rivalQueue = []; rivalT = 0; rivalPre = false; preTurnDone = -1; rivalPerformed = []
         queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
@@ -569,7 +573,6 @@ final class ShowFlow {
         guard var s = sim, s.round == .trick, phase == .stage, !s.tricksDone, wipe == 0, !leaving else { return }
         guard pickLive else {          // not his go yet (the walk-on, an entrant before him, the entrants after his trick): the tap is QUEUED and runs the instant his go starts
             if queuedPick != t { queuedPick = t; queuedWait = 0 }          // (a tap on another card swaps the move; the same card stays picked)
-            tutorialDefaults.set(true, forKey: Self.trickTutorialKey)
             JLog.show("pick queued \(queuedPick?.rawValue ?? "none") stage=\(trickStage) turns=\(s.turns.count)")
             revision += 1
             return
@@ -578,7 +581,6 @@ final class ShowFlow {
         guard let turn = s.perform(t) else { return }
         JLog.show("pick \(t.rawValue) turn=\(s.turns.count) ok=\(turn.success)")
         sim = s
-        tutorialDefaults.set(true, forKey: Self.trickTutorialKey)          // (he has picked a move: the card is never shown again)
         land(turn)
     }
     /// The Glow Burst button.
@@ -661,7 +663,7 @@ final class ShowFlow {
         let maxT = Self.entranceMax + (curtainEnabled && preCount(turn: 0) == 0 ? 7 : 0)          // (he goes first: his walk from the row to the middle is part of the entrance)
         guard curtainMode == .none else { return }          // (the first turn starts once the curtain is open)
         if curtainEnabled, entranceT >= Self.curtainBeat, !playerWalkSent, preCount(turn: 0) == 0 { playerWalkSent = true; onRival(.playerAside(false)) }          // (he goes first: he stands in the row through the curtain and the beat, then walks up)
-        if entranceT >= (trickTutorialUp ? Self.tutorialMin : curtainEnabled ? Self.curtainBeat : Self.entranceMin) && arrived && (lineFormed() || entranceT > maxT - 1) || entranceT > maxT || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0 && (!curtainEnabled || lineFormed())) {
+        if entranceT >= (curtainEnabled ? Self.curtainBeat : Self.entranceMin) && arrived && (lineFormed() || entranceT > maxT - 1) || entranceT > maxT || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0 && (!curtainEnabled || lineFormed())) {
             if !arrived { onRival(.snap) }
             entranceDone = true
             revision += 1
@@ -814,6 +816,7 @@ final class ShowFlow {
         case .fade: tickFade(dt: dt); return
         case .stage: break
         }
+        if coachPending { return }          // (the first Show's coach card holds everything, the way the race's card holds the countdown)
         tickCurtain(dt: dt)
         guard wipe == 0 else { return }
         guard let s = sim else { return }
@@ -869,7 +872,7 @@ final class ShowFlow {
     func abort() {
         guard phase != .off else { return }
         if cameraBlend > 0 || (swapped && fadeDest == .stage) { onSwap(.room) }
-        cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; curtain = 0; curtainMode = .none
+        cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; coachPending = false; curtain = 0; curtainMode = .none
         trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; queuedPick = nil; playerCalled = false
         onDance(nil, false)
         revision += 1

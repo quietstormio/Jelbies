@@ -734,11 +734,7 @@ struct StudioScreen: View {
             }
             .accessibilityHidden(howOpen)
             if howOpen {
-                LobbyHowSheet(rows: [
-                    (.hanger, "Dress for the theme", "Pick the rank, then tap Dress up. Clothes in today\u{2019}s style count most. A gold edge means a match."),
-                    (.drop, "Feed and shine", "Theme foods fill the jars. A Clean before the Jelly Show adds Glow."),
-                    (.trophy, "Enter the Jelly Show", "Look, Dance and Trick, each scored out of 100."),
-                ], close: { setHow(false) })
+                LobbyHowSheet(rows: ShowHelp.lobbyRows, close: { setHow(false) })
                 .zIndex(1)
             }
         }

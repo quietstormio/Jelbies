@@ -27,6 +27,7 @@ struct ShowChrome: View {
                 case .results: if show.trickStage != .pick { TrickRound(care: care) } else { ResultsScreen(show: show) }          // (the last turn's rivals still perform)
                 }
             }
+            if show.coachPending, show.onStage, show.wipe == 0 { ShowCoachCard(show: show) }          // (first Show: the race-style stepped card at the top; nothing runs before the last Next)
             ForfeitHomeCard(care: care)
             Color.white.opacity(Double(show.wipe)).ignoresSafeArea().allowsHitTesting(false)
             ShowCurtainView(show: show)          // (between the dance and the first turn: shut over the whole screen, then parting)
@@ -588,7 +589,6 @@ struct TrickRound: View {
                                 SideHeader(round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
                             }
                             Spacer(minLength: 0)
-                            if show.trickTutorialUp { tutorialCard.frame(maxWidth: size.width * 0.44) }          // (the empty floor under the performer, bottom left: under the title it covered the performer and the back row)
                         }
                         Spacer(minLength: 0)
                         VStack(spacing: 8) {
@@ -607,7 +607,6 @@ struct TrickRound: View {
                             Color.clear.frame(width: size.width * 0.55 - 16)
                             VStack(spacing: 10) {
                                 turns
-                                if show.trickTutorialUp { tutorialCard }
                                 Spacer(minLength: 0)
                                 bottomStack(full: full, rowCap: 6, burstHeight: 48 * sc)
                             }
@@ -619,7 +618,6 @@ struct TrickRound: View {
                     VStack(spacing: 10) {
                         RoundHeader(care: care, round: 3, title: "Trick", kicker: turnPips.kicker, turns: turnPips)
                         turns.padReadable(760)
-                        if show.trickTutorialUp { tutorialCard.padReadable(760) }          // (the empty space under the turn chips, above the stage)
                         Spacer(minLength: 0)
                         bottomStack(full: full, rowCap: nil, burstHeight: 40 * sc).padReadable(760)
                     }
@@ -667,17 +665,6 @@ struct TrickRound: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Skip").accessibilityIdentifier("rivals-skip")
-    }
-
-    /// "Pick a move": a CoachCard (Tutorial/CoachCard.swift): the same header (disc + title), body and card as every tip and tutorial step, in its own slot under the turn chips so it stays off the performer. A tap puts it away.
-    private var tutorialCard: some View {
-        Button { AudioHub.shared.uiTap(); show.dismissTrickTutorial() } label: {
-            CoachCard(symbol: "hand.tap.fill", title: "Pick a move", text: (compact || HUDLayout.isShortPhone) ? nil : "More stars, more points.", trailing: "arrow.down", identifier: "trick-tutorial-card")          // (a phone on its side has no room above the performer for the body line: the same card, one part fewer)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Pick a move. More stars, more points.").accessibilityHint("Tap to hide").accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("trick-tutorial")
-        .transition(.opacity)
     }
 
     private var rivalsOn: Bool { show.trickStage == .rivals }
@@ -1202,4 +1189,34 @@ private struct CardProbe: ViewModifier {
 }
 private extension View {
     func cardProbe(_ id: String) -> some View { modifier(CardProbe(id: id)) }
+}
+
+
+/// What the Show teaches itself with, and the Studio lobby's "How to play" sheet shows: the same words (one list, two places). Symbols: the CoachCard draws SF Symbols, the lobby sheet its own icon set.
+enum ShowHelp {
+    struct Step { let icon: LobbyIcon.Kind, symbol: String, title: String, text: String }
+    static let steps: [Step] = [
+        Step(icon: .hanger, symbol: HUDMenu.symbol(.dress), title: "Dress for the theme", text: "Pick the rank, then tap Dress up. Clothes in today\u{2019}s style count most. A gold edge means a match."),
+        Step(icon: .drop, symbol: "drop.fill", title: "Feed and shine", text: "Theme foods fill the jars. A Clean before the Jelly Show adds Glow."),
+        Step(icon: .trophy, symbol: "trophy.fill", title: "Enter the Jelly Show", text: "Look, Dance and Trick, each scored out of 100."),
+        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a move", text: "More stars, more points."),
+    ]
+    /// The lobby sheet's rows: the first three steps (the Trick tip is the Show's own).
+    static var lobbyRows: [(LobbyIcon.Kind, String, String)] { steps.prefix(3).map { ($0.icon, $0.title, $0.text) } }
+}
+
+/// The first Show's stepped coach card, placed and sized as the race's (RaceChrome.swift): top, under the Home pill, a scrim under it that takes the touches, "Next" on every step.
+private struct ShowCoachCard: View {
+    let show: ShowFlow
+    var body: some View {
+        let step = ShowHelp.steps[min(show.coachStep, ShowHelp.steps.count - 1)]
+        PopupScrim(catchesTouches: true)
+        GeometryReader { g in
+            let land = g.size.width > g.size.height * 1.2
+            CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Next", buttonID: "tip-got-it", buttonHint: show.coachStep + 1 < ShowHelp.steps.count ? "Next step" : "Starts the show",
+                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, dots: (show.coachStep + 1, ShowHelp.steps.count), width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .trailing : .bottom)          // (portrait: the performer fills the upper stage, so the card sits on the quiet score panel at the bottom; sideways the performer has the left, the card the right)
+                .padding(.top, land ? 24 : 0).padding(.bottom, land ? 0 : 24).padding(.trailing, land ? 24 : 0)
+        }
+    }
 }
