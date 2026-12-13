@@ -866,7 +866,7 @@ struct PremiumStoreView: View {
                 }
                 .padding(.leading, f.ml).padding(.top, f.bodyTop)
             } else {
-                let side = max(0.42 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
+                let side = max(0.49 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
                 let cardW = (f.contentW - f.G) / 2
                 let free = paneH - side - 24 - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
                 let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
@@ -894,7 +894,7 @@ struct PremiumStoreView: View {
     /// The stage on the iPad front: the 390 x 412 drawing is scaled up (never past what the stage can hold: the figure's cap 12 points under the top, the glow inside the width) and lowered as far as the floor glow still fits inside the frame (no hard cut). The figure then fills about 85% of the stage instead of 65%.
     private func padStage(_ p: Pack, width: CGFloat, height: CGFloat, fadeTop: CGFloat = 24, fadeBottom: CGFloat = 48) -> some View {
         let u0 = height / 412
-        let k = max(1, min(1.29, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
+        let k = max(1, min(1.37, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
         let ue = u0 * k
         return stage(width: width, height: height, u: ue, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)", lift: max(0, 18 * ue - 4))
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: min(0.2, fadeTop / max(height, 1))), .init(color: .black, location: max(0.7, 1 - fadeBottom / max(height, 1))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))          // (the stage's top 24 and bottom 48 points fade out: no hard edge of the box, no flat cut of the floor glow)
@@ -905,9 +905,9 @@ struct PremiumStoreView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frontStageRect = $0 }
     }
 
-    private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat) -> some View {
+    private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat, k: CGFloat = 1) -> some View {
         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-            Text("Look inside").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+            Text("Look inside").font(Lux.font(18 * f.ts * k, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56 * k).background(Capsule().fill(Lux.goldGradient))
         }
         .buttonStyle(.plain).frame(width: min(480, width)).accessibilityIdentifier("premium-featured-open")
     }
@@ -927,13 +927,14 @@ struct PremiumStoreView: View {
 
     /// Upright: the featured pack as one banner across the content width: the stage square at the left, the words and the button centred against it.
     private func padBanner(_ p: Pack, _ f: FrontPad, side: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 24) {
+        let k: CGFloat = 1.45          // the words and the button are drawn 1.45 x bigger beside the stage, so the column is as tall as the stage and no dark band is left above and below it
+        return HStack(alignment: .center, spacing: 24) {
             padStage(p, width: side, height: side).frame(width: side, height: side)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(p.title).font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream)
-                Text(p.line).font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                priceLine(p, onDark: true, ts: f.ts)
-                padOpenButton(p, f, width: f.contentW - side - 24).padding(.top, 8)
+            VStack(alignment: .leading, spacing: 8 * k) {
+                Text(p.title).font(Lux.font(24 * f.ts * k, .black)).foregroundStyle(Lux.cream)
+                Text(p.line).font(Lux.font(15 * f.ts * k, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                priceLine(p, onDark: true, ts: f.ts * k)
+                padOpenButton(p, f, width: f.contentW - side - 24, k: k).padding(.top, 8 * k)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

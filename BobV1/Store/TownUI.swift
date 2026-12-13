@@ -347,9 +347,11 @@ struct TownView: View {
                     .frame(width: L.mapW, height: L.mapH)
                     .offset(x: L.mapX, y: L.mapY)
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
+                    let rem = shown.count % L.cols, lastRow = i / L.cols == (shown.count - 1) / L.cols
+                    let centre: CGFloat = (rem > 0 && shown.count > L.cols && lastRow) ? CGFloat(L.cols - rem) * (L.tileW + L.gap) / 2 : 0          // a partly filled last row stands in the middle, not against the left edge
                     tile(p, compact: false, metrics: m)
                         .frame(width: L.tileW, height: L.tileH)
-                        .offset(x: L.blockX + CGFloat(i % L.cols) * (L.tileW + L.gap), y: L.blockY + CGFloat(i / L.cols) * (L.tileH + L.gap))
+                        .offset(x: L.blockX + centre + CGFloat(i % L.cols) * (L.tileW + L.gap), y: L.blockY + CGFloat(i / L.cols) * (L.tileH + L.gap))
                 }
             }
             .frame(width: size.width, height: max(size.height, L.usedHeight), alignment: .topLeading)

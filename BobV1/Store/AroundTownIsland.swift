@@ -192,8 +192,11 @@ private enum IslandArt {
             }
         }
         if e > 24 {
+            let base = 200 + e          // soft far hills close the sky card at the bottom (the island stays centred; the extra height is scenery, not a blank band)
+            ctx.fill(ellipsePath(80, base + 8, 250, e * 0.5), with: .color(C(0xBFE6C8, 0.85)))
+            ctx.fill(ellipsePath(330, base + 16, 230, e * 0.56), with: .color(C(0xA9DDB6, 0.9)))
             cloud(0.45, 70, -e * 0.55, 1.1); cloud(0.35, 300, -e * 0.3, 0.9)
-            cloud(0.35, 340, 200 + e * 0.6, 1.0); cloud(0.4, 110, 200 + e * 0.35, 1.2)
+            cloud(0.35, 340, 200 + e * 0.3, 1.0); cloud(0.4, 110, 200 + e * 0.2, 1.2)
         }
     }
 
@@ -290,7 +293,7 @@ struct AroundTownIsland: View {
                     var c = ctx
                     IslandArt.skyExtension(&c, extend: ext / s); IslandArt.sky(&c, gradient: false, glow: false)
                 }
-                content(s: s, size: CGSize(width: geo.size.width, height: ih), drawSky: false).offset(y: ext)
+                content(s: s, size: CGSize(width: geo.size.width, height: ih), drawSky: false).scaleEffect(1.08).offset(y: ext)          // (iPad sideways: the island 8 % bigger, its rim still inside the card)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .clipShape(RoundedRectangle(cornerRadius: 30 * s, style: .continuous))
@@ -332,7 +335,7 @@ struct AroundTownIsland: View {
                         ctx.scaleBy(x: s, y: s)
                         var c = ctx
                         func bob(_ phase: Double) -> CGFloat { reduceMotion ? 0 : CGFloat(-0.9 * (0.5 + 0.5 * sin(t * 1.6 + phase))) }
-                        IslandArt.jelbie(&c, x: 201, y: 70, scale: 0.9, body: 0xFFE27E, edge: 0xF2C24E, shine: 0xFFF6D2, feet: 0xF7C95C, shadow: 0.16, brow: (-7.6, 3.8, 0, 0), eyes: (-5.6, 5.6), bob: bob(0))
+                        IslandArt.jelbie(&c, x: 201, y: HUDLayout.isPad ? 60 : 70, scale: 0.9, body: 0xFFE27E, edge: 0xF2C24E, shine: 0xFFF6D2, feet: 0xF7C95C, shadow: 0.16, brow: (-7.6, 3.8, 0, 0), eyes: (-5.6, 5.6), bob: bob(0))
                         IslandArt.jelbie(&c, x: 147, y: 146, scale: 0.5, body: 0xF8B6C7, edge: 0xE897AD, shine: 0xFFE6EE, feet: 0xEFA3B8, shadow: 0.12, brow: (-6.6, 4.8, 0, 0), eyes: (-4.6, 6.6), bob: bob(1.3))
                         IslandArt.jelbie(&c, x: 159, y: 150, scale: 0.5, body: 0xAED6EF, edge: 0x88BFE0, shine: 0xE8F4FB, feet: 0x97C9E8, shadow: 0.12, brow: (-8.6, 2.8, 0, 0), eyes: (-6.6, 4.6), bob: bob(2.6))
                         IslandArt.jelbie(&c, x: 304, y: 67, scale: 0.5, body: 0xABE3C3, edge: 0x86CFA6, shine: 0xE6F9EE, feet: 0x95D8B1, shadow: 0.12, brow: (-8.6, 2.8, 0, 0), eyes: (-6.6, 4.6), bob: bob(3.9))
