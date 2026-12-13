@@ -60,6 +60,8 @@ final class RoomWatchTests: XCTestCase {
         var starts: [(t: Float, kind: String)] = []
         var epEndedAt: Float = -9
         var ring: [Snap] = []; var lastLabel = ""; var labelSince: Float = 0; var hadSocial = false; var lastSocialEnd: Float = -99
+        // emote-mix-r1 probe (measure only): the last 0.2 s window of this body (path length, summed |yaw change| in degrees, highest foot gaps, where the window began)
+        var winPath: Float = 0, winYaw: Float = 0, winGap: [Float] = [0, 0], winP0 = SIMD2<Float>.zero, winFirst = true
     }
     struct Over { var t0: Float; var depth: Float; var intended: Bool; var tag: String; var x: Float; var z: Float; var ctxA = "", ctxB = "", lift: [Float] = [0, 0], startDist: Float = 0, startGap: Float = 0 }
     struct Snap { var t: Float; var pos: SIMD2<Float>; var yaw: Float; var speed: Float; var cat: Int; var label: String; var lift: Float }
@@ -167,6 +169,7 @@ final class RoomWatchTests: XCTestCase {
         var prevN = [Int](repeating: 0, count: 6)
         var pushT: Float = -9; var pushAt = 0
         var overCtx: [String] = []
+        var mixRows: [String] = [], mixSess: [ObjectIdentifier: Int] = [:], mixSessN = 0          // (emote-mix-r1 probe)
 
         let perfOn = env["RW_PERF"] == "1"          // (travel-goals-r1: PerfProbe on for the run; the summary gets its pick / leg lines)
         if perfOn { PerfProbe.reset(); PerfProbe.on = true }
@@ -405,6 +408,8 @@ final class RoomWatchTests: XCTestCase {
                 if let e = s.ep {
                     if gaps[0] > 0.03 && gaps[1] > 0.03 { e.airFrames += 1; e.bothUpT += dt; e.bothUpMax = max(e.bothUpMax, e.bothUpT) } else { e.bothUpT = 0 }
                 }
+                if s.winFirst { s.winP0 = p; s.winFirst = false }
+                s.winPath += dpos; s.winYaw += dyaw; s.winGap[0] = max(s.winGap[0], gaps[0]); s.winGap[1] = max(s.winGap[1], gaps[1])          // (emote-mix probe)
                 var label = "idle:\(b.activity)"
                 if let sn = b.social { label = "social:\(sn.kind.rawValue)/ph\(sn.phase)" }
                 else if let k2 = kidle, k2 != .wander { label = (BlobBrain.travelKinds.contains(k2) ? "travel:" : "solo:") + k2.rawValue + (b.isWalkScript ? "+walk" : "") }
@@ -413,6 +418,26 @@ final class RoomWatchTests: XCTestCase {
                 if b.social != nil { s.hadSocial = true } else if s.hadSocial { s.hadSocial = false; s.lastSocialEnd = t }
                 s.ring.append(Snap(t: t, pos: root, yaw: yaw, speed: speed, cat: cat, label: label, lift: min(gaps[0], gaps[1])))
                 if s.ring.count > 140 { s.ring.removeFirst() }
+            }
+            // 3b. emote-mix-r1 probe (measure only): every 0.2 s, one row per body in a pair / group session (raw numbers; the geometry classes are made offline)
+            if (k + 1) % 12 == 0 {
+                var live = Set<ObjectIdentifier>()
+                for i in 0..<n {
+                    let b = lab.rigs[i].brain, s = tr[i]
+                    if let sn = b.social {
+                        let oid = ObjectIdentifier(sn); live.insert(oid)
+                        if mixSess[oid] == nil { mixSessN += 1; mixSess[oid] = mixSessN }
+                        let scope = (sn.crew.count >= 3 || sn.idC >= 0) ? "group" : "pair"
+                        let r = lab.rigs[i]
+                        var row: [String] = [tagName, String(mixSess[oid]!), sn.kind.rawValue, scope, f(t, 2), String(sn.phase), f(sn.t, 2), f(sn.phaseT, 2), String(i)]
+                        row += [f(b.position.x, 3), f(b.position.y, 3), f(b.yaw, 3), f(b.faceCameraYaw(), 3), f(b.cameraPosXZ.x, 2), f(b.cameraPosXZ.y, 2)]
+                        row += [f(s.winPath, 4), f(simd_distance(b.position, s.winP0), 4), f(s.winYaw, 1), f(r.renderedFootGap(0), 4), f(r.renderedFootGap(1), 4), f(s.winGap[0], 4), f(s.winGap[1], 4)]
+                        row += [b.idleState.kind?.rawValue ?? "-", b.isPerched ? "1" : "0", "\(b.activity)", String(sn.crew.isEmpty ? 2 : sn.crew.count)]
+                        mixRows.append(row.joined(separator: "\t"))
+                    }
+                }
+                for key in mixSess.keys where !live.contains(key) { mixSess[key] = nil }
+                for i in 0..<n { let s = tr[i]; s.winPath = 0; s.winYaw = 0; s.winGap = [0, 0]; s.winP0 = lab.rigs[i].brain.position }
             }
             // 4. pairs
             var allClose = n >= 2
@@ -505,10 +530,13 @@ final class RoomWatchTests: XCTestCase {
         try w("frozen", "tag\tt\tid\tkind\tsecs", MoveLog.shared.frozenLog.map { "\(tagName)\t\(f($0.t, 2))\t\($0.id)\t\($0.kind)\t\(f($0.secs, 1))" })
         try w("sessions", "tag\tgameT kind how phase phaseT t round crew", MoveLog.shared.sessionLog.map { "\(tagName)\t\($0)" })
         try w("sec", "tag\tt\t(x z cat kind speed) per rig", secs)
+        try w("mixsamples", "tag\tsess\tkind\tscope\tt\tphase\tsessT\tphaseT\trig\tx\tz\tyaw\tfaceCamYaw\tcamX\tcamZ\twinPath\twinDisp\twinYawDeg\tgapL\tgapR\twinGapMaxL\twinGapMaxR\tidleKind\tperched\tactivity\tcrew", mixRows)
+        try SigMoves.owner.keys.map { $0.rawValue }.sorted().joined(separator: "\n").write(toFile: "\(out)/\(tagName)_sigkinds.txt", atomically: true, encoding: .utf8)
         if ledgerOn { try w("stall", StallLedger.header, StallLedger.shared.rows) }
         let mt = MoveLog.shared.total
         var sum: [String] = []
         sum.append("tag \(tagName) seconds \(seconds) n \(n) watching \(watching) wall \(Int(Date().timeIntervalSince(wallStart))) s gapNilFallbacks \(gapNil)")
+        sum.append("SWITCHES seed \(seed) n \(n) seconds \(seconds) mood \(moodName) pace \(pace) paceOffset \(paceOff) hashing \(env["SWIFT_DETERMINISTIC_HASHING"] ?? "UNSET") sleep \(sleepOn) rails \(rails) watching \(watching) music \(musicOn) force \(forceKind?.rawValue ?? "-") budgetDefault \(defaultBudget) species \(speciesIDs.prefix(n))")
         sum.append("movelog counts per name: " + zip(MoveLog.names, mt.n).map { "\($0)=\($1)" }.joined(separator: " ") + " bump(standing/one walking/both walking)=\(mt.bump) gameSec \(mt.gameSec)")
         sum.append("groupfix circle=\(GroupFix.circleOn) leave=\(GroupFix.leaveOn) circleExtra=\(GroupFix.circleExtra) outwardHops=\(GroupFix.outwardTried) fellBack=\(GroupFix.outwardFell)")          // (group-emotes-r1: proves which switches this run had)
         sum.append("stallLedger on=\(ledgerOn) watchdog on=\(watchdogOn) pushes \(watchdog.pushes) replans \(watchdog.replans) giveUps \(watchdog.giveUps)")

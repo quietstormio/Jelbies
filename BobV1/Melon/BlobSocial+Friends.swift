@@ -17,7 +17,9 @@ import simd
 extension SocialKind {
     /// The "we like each other" kinds (the Park gives friendship a bonus while one is on).
     var isFriendly: Bool {
-        switch self { case .chestBump, .highFive, .cheekSquish, .twirl, .hopAlong, .littleRace, .tag, .leapfrog, .peekaboo, .bellyBounce, .mirrorDance, .backToBack, .cuddleLean, .ringAround, .swayHug, .danceOff, .whisperGiggle, .shyWave, .groupHug, .groupCheer, .conga, .circleDance, .congaLine, .ringDance, .spinHug: return true; default: return false }
+        switch self { case .chestBump, .highFive, .cheekSquish, .twirl, .hopAlong, .littleRace, .tag, .leapfrog, .peekaboo, .bellyBounce, .mirrorDance, .backToBack, .cuddleLean, .ringAround, .swayHug, .danceOff, .whisperGiggle, .shyWave, .groupHug, .groupCheer, .conga, .circleDance, .congaLine, .ringDance, .spinHug: return true
+        case .orbit, .upDown, .jumpTurns, .spinTogether: return !PairMix.old          // (as before c67b29ae; PairMix.swift)
+        default: return false }
     }
 }
 
@@ -64,7 +66,7 @@ extension BlobBrain {
     func socialFriendWeights(into w: inout [(SocialKind, Float)], partner o: BlobBrain, grumpy: Bool, night: Float, fastOK: Bool) {
         let c = socialCloseness(to: o)
         let taste = FriendTuning.taste[personalityKey] ?? []
-        for (k, base) in FriendTuning.base {
+        for (k, base) in FriendTuning.base + (anticsEnabled ? PairMix.restored : []) {
             if k.isFast && !fastOK { continue }
             if k == socialBook.lastKind || k == o.socialBook.lastKind { continue }
             if k == .highFive, (socialBook.fiveCool[o.steerID] ?? 0) > 0 || (o.socialBook.fiveCool[steerID] ?? 0) > 0 { continue }          // (a pair high-fives at most once a minute)
