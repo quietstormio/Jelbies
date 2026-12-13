@@ -1449,7 +1449,6 @@ struct AdoptionCenter: View {
                         .overlay(Image(systemName: p.symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(SK.ink)).offset(x: 16, y: 16)
                     Text(p.title).font(SK.font(26, .black)).foregroundStyle(SK.ink).lineLimit(1).frame(height: 40, alignment: .leading).offset(x: 66, y: 16)
                     if c.variant?.rare == true { rareTag().offset(x: 408 - 16 - 56, y: 25) }
-                    if c.variant?.rare == true, let left = RareOffers.timeLeft(species: pick) { Text(RareOffers.endsText(left)).font(SK.font(11, .bold)).foregroundStyle(SK.ink.opacity(0.62)).frame(width: 84, alignment: .trailing).offset(x: 408 - 16 - 56 - 8 - 84, y: 29).accessibilityIdentifier("adopt-rare-ends") }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
                     HStack(alignment: .top, spacing: 8) {
                         stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)

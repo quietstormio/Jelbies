@@ -84,7 +84,7 @@ The Town map leads to ten places.
 
 Competitions are how JellyCoins are earned.
 
-- **Jelly Race.** Five courses, from a straight sprint to a course with ten hurdles: Puddle, Ripple, Splash, Wave and Tsunami. Winning one opens the next. Training points raise a Jelmiko's speed and focus.
+- **Jelly Race.** Five courses, from a straight sprint to a course with ten hurdles: Puddle, Ripple, Splash, Wave and Geyser. Winning one opens the next. Training points raise a Jelmiko's speed and focus.
 - **Jelly Show.** A daily theme (Sweet Tea Party, Starlight Gala, Beach Games, Cool Cats, Bunny Picnic) and three rounds: **Look** (the outfit against the theme), **Dance** (tap on the beat) and **Trick** (choose three tricks). Four ranks: Puddle, Pond, Lagoon and Ocean.
 - **Jelly Volleyball.** Two against two on the beach, with one of your other Jelmiko or a park friend as your teammate. Four courts: Sandcastle, Shore, Reef and Tidal.
 - **Ribbons, cups and trophies** for all three. Volleyball trophies carry both teammates' names. Trophies stand on the **Trophy Shelf** on the room's back wall, each with a plaque, and are listed on the winner's Profile.
