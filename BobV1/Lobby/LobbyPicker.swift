@@ -143,7 +143,8 @@ struct LobbyJelbiePicker: View {
         let roster: [JellyProfile] = care.jellies.prefix(Self.slots).map { $0 }
         let segW = max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90)
         let longName = sideBySide && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 9
-        let basePortrait = min(segW * (sideBySide ? 0.5 : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
+        let narrowName = sideBySide && segW < 125 && ((roster.map { $0.name.count } + friends.map { $0.name.count }).max() ?? 0) > 6          // (an iPhone SE-width tile: the head steps down so a name like Lavender keeps its whole word)
+        let basePortrait = min(segW * (sideBySide ? (narrowName ? 0.38 : 0.5) : 0.74), portraitCap, longName ? 72 : .infinity)          // a long name gets more width: the head shrinks a little (still well over the old 58 pt)
         // fill mode: the tile may grow to `fillGrowth` times its design height; the picture grows with it (whole, never wider than its tile), the name stays under it
         // the tile may grow to `fillGrowth` times its design height; the picture grows with it as far as the tile is wide (0.92 of it), whole and centred
         let portrait = basePortrait, tileCap = height(basePortrait) * Self.fillGrowth
@@ -251,6 +252,9 @@ struct LobbyJelbiePicker: View {
         } else { make(base) }
     }
 
+    /// An iPhone SE-width tile (under 125 pt): the name gets 1 pt of side padding so the whole word fits.
+    private var narrowTile: Bool { sideBySide && max((rowW - 2 * (Self.border + Self.gap) - 2 * Self.gap) / 3, 90) < 125 }
+
     private func segment(_ j: JellyProfile, portrait: CGFloat) -> some View {
         let done = checked.contains(j.id)
         let on = selected.contains(j.id) && !done
@@ -259,7 +263,7 @@ struct LobbyJelbiePicker: View {
         let tile = Button { if !done { AudioHub.shared.uiTap(); pick(j.id) } } label: {
             tileContent(portrait: portrait, spacing: 0) {
                 slot(portrait) { JelbiePortrait(care: care, who: j.id, size: $0, head: true, frameless: true, centreVisible: sideBySide).accessibilityHidden(true).opacity(done ? 0.55 : 1) }
-                Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(sideBySide ? 2 : 1).minimumScaleFactor(sideBySide ? 0.7 : 0.6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: sideBySide).padding(.horizontal, 6)
+                Text(j.name).font(SK.font(15.5, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center).padding(.horizontal, narrowTile ? 1 : 6)
             }
             .frame(maxWidth: .infinity, minHeight: fillH ? nil : height(portrait), maxHeight: fillH ? .infinity : nil)
             .background(highlight(on))

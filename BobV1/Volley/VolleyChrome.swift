@@ -39,12 +39,18 @@ struct VolleyChrome: View {
                 VStack(spacing: 0) {
                     topBar
                     Spacer()
-                    if volley.showsCard { VolleyResultsCard(volley: volley, maxHeight: ResultCardMetrics.maxHeight(screenH: padH)) { volley.goHome() }.resultCardSlot().transition(.scale(scale: 0.85).combined(with: .opacity)) }
+                    if volley.showsCard, PadLayout.isPad { VolleyResultsCard(volley: volley, maxHeight: ResultCardMetrics.maxHeight(screenH: padH)) { volley.goHome() }.resultCardSlot().transition(.scale(scale: 0.85).combined(with: .opacity)) }
                     Spacer()
                     if volley.phase == .playing, !volley.hasResults { controls }
                 }
                 .padding(.horizontal, 14).padding(.bottom, compact ? 8 : 14)
                 .animation(CareMenu.spring, value: volley.showsCard)
+                if volley.showsCard, !PadLayout.isPad {          // (a phone: the card is centred in the screen, as the Race's is, not in what the score pill leaves)
+                    VolleyResultsCard(volley: volley, maxHeight: ResultCardMetrics.maxHeight(screenH: padH)) { volley.goHome() }.resultCardSlot()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .animation(CareMenu.spring, value: volley.showsCard)
+                }
                 if volley.live, volley.ui.phase == .intro { banner("Jelly Volleyball!") }
                 Text(fxText).font(.system(size: fxTone == 3 ? 52 : 40, weight: .heavy, design: .rounded))
                     .foregroundStyle(fxTone == 1 || fxTone == 3 ? Color(red: 1.0, green: 0.85, blue: 0.25) : fxTone == 2 ? Color.white.opacity(0.85) : .white)
