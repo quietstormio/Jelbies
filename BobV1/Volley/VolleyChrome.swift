@@ -63,6 +63,7 @@ struct VolleyChrome: View {
                         withAnimation(.easeOut(duration: 1.0)) { fxY = -40; fxOpacity = 0 }
                     }
             }
+            if volley.coachPending, volley.phase == .playing { coachCard }
             ForfeitHomeCard(care: care)
             Color.white.opacity(Double(volley.wipe)).ignoresSafeArea().allowsHitTesting(false)
         }
@@ -71,6 +72,22 @@ struct VolleyChrome: View {
         .allowsHitTesting(volley.active)
         .accessibilityElement(children: .contain)
         .padStatusBarHidden(volley.inScene)
+    }
+
+    /// The first match's card: the race's first-race card (same CoachCard, same slot under the Home pill, same Next button), one rule per step.
+    private var coachCard: some View {
+        let rows = VolleyHelp.rows, step = min(volley.coachStep, rows.count - 1), row = rows[step]
+        return ZStack {
+            PopupScrim(catchesTouches: true)
+            GeometryReader { g in
+                let land = g.size.width > g.size.height * 1.2
+                let short = !land && g.size.height < 700
+                CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
+                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .leading : .top)
+                    .padding(.top, land ? 24 : (short ? 72 : 80))          // (the race's slot, a little lower: the score pill sits beside Home here, so the card clears it on every phone)
+            }
+        }
     }
 
     // MARK: top

@@ -344,6 +344,7 @@ extension GameCare {
             volley.sim = s
             return
         }
+        if volley.coachPending { return }          // the first-match card holds the match still, like the race's card holds its countdown
         if forfeitAsk { return }          // the "Go home?" card holds the match still (ball, score, clocks)
         // where the soft bodies are
         for (i, a) in w.players.enumerated() where i < s.players.count {

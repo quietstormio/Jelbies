@@ -56,12 +56,7 @@ struct VolleyLobby: View {
                     case .options:
                         LobbySheet(title: "Options", close: { close() }) { optionsCard.padding(.top, 4) }.accessibilityIdentifier("volley-options-sheet")
                     case .how:
-                        LobbyHowSheet(rows: [
-                            (.three, "Three touches a side", "Bump, set, then spike it over the net."),
-                            (.ring, "Tap on the ring", "Tap as the ring closes for a Perfect hit."),
-                            (.tap, "Steer a Jelmiko", "Double-tap a Jelmiko to move them yourself."),
-                            (.trophy, "First to \(VolleyTuning.pointsToWin) points", "Win a match to open the next court."),
-                        ], close: { close() })
+                        LobbyHowSheet(rows: VolleyHelp.rows, close: { close() })
                     }
                 }
                 .zIndex(1)
