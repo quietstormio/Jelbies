@@ -119,13 +119,24 @@ struct CoachButton: View {
     var fontSize: CGFloat? = nil
     var hPad: CGFloat = 18
     var minHeight: CGFloat = Coach.minTap
+    /// A compact card draws a shorter capsule than the 44 pt tap area (the area overflows the drawing, above and below). nil = the capsule is the tap area (every other card).
+    var drawnHeight: CGFloat? = nil
     let action: () -> Void
     var body: some View {
         Button(action: action) {
+            if let drawn = drawnHeight, drawn < minHeight {
+                Text(title).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, hPad).frame(maxWidth: fill ? .infinity : nil, minHeight: drawn)
+                    .background(Capsule().fill(Coach.accent))
+                    .frame(minHeight: minHeight)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -(minHeight - drawn) / 2)
+            } else {
             Text(title).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.button()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, hPad).frame(maxWidth: fill ? .infinity : nil, minHeight: minHeight)
                 .background(Capsule().fill(Coach.accent))
                 .contentShape(Capsule())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label ?? title).accessibilityHint(hint ?? "").accessibilityIdentifier(id)

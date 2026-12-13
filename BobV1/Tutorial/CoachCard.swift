@@ -61,15 +61,17 @@ struct CoachCard: View {
     var scaleOverride: CGFloat? = nil
     /// The tour's intro card: its own structure (title, subtitle, a grid of care lines, one button row: Skip + Show me how).
     var intro: CoachIntroStyle? = nil
+    /// A short phone (the SE, under 700 pt high): smaller title / body / button type and tighter padding. Off everywhere else: the card is then exactly as before.
+    var compact = false
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, intro: CoachIntroStyle? = nil) {
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, intro: CoachIntroStyle? = nil, compact: Bool = false) {
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
-        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.intro = intro
+        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.intro = intro; self.compact = compact
     }
 
     private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil }
@@ -108,7 +110,7 @@ struct CoachCard: View {
             }
             if hasFooter, intro == nil { footer(scaled: scale != 1) }
         }
-        .padding(.horizontal, intro?.pad ?? Coach.inset).padding(.vertical, intro?.pad ?? Coach.inset)
+        .padding(.horizontal, intro?.pad ?? (compact ? 14 : Coach.inset)).padding(.vertical, intro?.pad ?? (compact ? 10 : Coach.inset))
         .frame(width: width, alignment: .leading)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Coach.cardRadius, style: .continuous).fill(Coach.fill).shadow(color: Coach.shadow, radius: 10, y: 4))
@@ -204,10 +206,10 @@ struct CoachCard: View {
     /// A safe guess for the pinned footer's height, used only to size the scroll area.
     private var footerEstimate: CGFloat { hasFooter ? Coach.minTap + Coach.spacing : 0 }
 
-    private var gap: CGFloat { intro != nil ? 0 : Coach.spacing }
+    private var gap: CGFloat { intro != nil ? 0 : (compact ? 6 : Coach.spacing) }
     private var textView: some View {
-        Text(Coach.noOrphan(text ?? "")).font(Coach.body()).foregroundStyle(Coach.muted)
-            .lineSpacing(2).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text ?? "")
+        Text(Coach.noOrphan(text ?? "")).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
+            .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text ?? "")
             .accessibilityIdentifier(measuring ? "" : "coach-text")
     }
     private var top: some View {
@@ -224,10 +226,10 @@ struct CoachCard: View {
         HStack(spacing: 12) {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: 20, weight: .heavy)).foregroundStyle(Coach.ink)
-                    .frame(width: Coach.disc, height: Coach.disc).background(Circle().fill(SK.honey)).accessibilityHidden(true)
+                    .frame(width: compact ? 30 : Coach.disc, height: compact ? 30 : Coach.disc).background(Circle().fill(SK.honey)).accessibilityHidden(true)
             }
             if let title {
-                Text(Coach.noOrphan(title)).font(Coach.title()).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)
+                Text(Coach.noOrphan(title)).font(compact ? SK.font(18, .black) : Coach.title()).foregroundStyle(Coach.ink).fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(title).accessibilityAddTraits(.isHeader).accessibilityFocused($textFocus).accessibilityIdentifier(measuring ? "" : "coach-title")
             }
             if let trailing {
@@ -265,10 +267,10 @@ struct CoachCard: View {
             HStack(spacing: 8) {
                 dotsView
                 Spacer(minLength: 4)
-                buttonView(scaled: scaled)
+                buttonView(scaled: scaled, fontSize: compact ? 15 : nil)
                 skipView
             }
-            .frame(minHeight: button == nil ? 32 : Coach.minTap)          // (a Skip-only row is as tall as the chip you see: the gap above it is the same 12 pt as above a button; the chip's 44 pt hit area overflows into the padding)
+            .frame(minHeight: button == nil ? 32 : (compact ? 34 : Coach.minTap))          // (a Skip-only row is as tall as the chip you see: the gap above it is the same 12 pt as above a button; the chip's 44 pt hit area overflows into the padding)
             if button != nil {          // too narrow for one row: the dots on their own line, then ONE row: the primary button fills, Skip at its natural width, both 44 pt tall with the same label size
                 VStack(alignment: .leading, spacing: 8) {
                     dotsView
@@ -289,7 +291,7 @@ struct CoachCard: View {
     @ViewBuilder private var dotsView: some View { if let dots { CoachDots(current: dots.current, count: dots.count) } }
     @ViewBuilder private func buttonView(scaled: Bool, fill: Bool = false, fontSize: CGFloat? = nil) -> some View {
         if let button {
-            CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, fill: fill, fontSize: fontSize, action: onButton)
+            CoachButton(title: button, hint: buttonHint, id: measuring ? "" : buttonID, fill: fill, fontSize: fontSize, drawnHeight: compact ? 34 : nil, action: onButton)
                 .background(GeometryReader { g in
                     if scaled { Color.clear.preference(key: CoachLocalButtonKey.self, value: g.frame(in: .named("coach-card-local"))) }          // (a scaled card: the frame in its own unscaled space; the wrapper maps it to window points)
                     else { Color.clear.preference(key: CoachButtonFrameKey.self, value: g.frame(in: .global)) }

@@ -277,7 +277,7 @@ struct LobbyHeader: View {
                         DropsPill(wallet: wallet, lobby: true)
                     }
                     .frame(minHeight: 52)
-                    HStack(spacing: 8) { Spacer(minLength: 0); helpButton; optionsButton }.frame(height: 30).padding(.trailing, 6).padding(.top, -2)
+                    HStack(spacing: 14) { Spacer(minLength: 0); helpButton; optionsButton }          // (14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they no longer overlap).frame(height: 30).padding(.trailing, 6).padding(.top, -2)
                 }
             } else {
             HStack(spacing: 10) {
@@ -926,7 +926,7 @@ struct LobbySheet<Content: View>: View {
                     }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { close() } })
-                    ScrollView { content.padding(.bottom, full || pad ? 0 : 94).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
+                    ScrollView { content.padding(.bottom, 0).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollEdgeFadeVertical()
                         .onPreferenceChange(SheetContentHeight.self) { contentH = $0 }
