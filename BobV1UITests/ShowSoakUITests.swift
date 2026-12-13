@@ -144,12 +144,14 @@ final class ShowSoakUITests: XCTestCase {
         let t0 = Date()
         var returned = false, turnsDone = -1, lastProgress = Date(), results = false, picks = 0
         var fired = Set<String>()
+        var coachTaps = 0
         let bgPhases = ["walkout", "rival-go", "player-go", "results"]
         var cardsSeenAt = Date(), cardsCheckedAt = Date.distantPast, queuedTurns = Set<Int>(), yourGoSince: Date?
         let homeAt = ["walkout", "rival-go", "player-go", "player-trick", "player-back"][rand(5)]          // (no Home pill on the results card: Done is the way home there)
         while Date().timeIntervalSince(t0) < 480 {
             guard app.state == .runningForeground else { XCTFail("[\(tag)] the app is not in the foreground (crashed?): \(app.state.rawValue)"); shot("\(tag)_gone"); return false }
             reportFails(tag)
+            if env["SOAK_SHOTS"] != "1", coachTaps < 4 { let t = el(app, "tip-got-it"); if t.exists, t.isHittable { press(t); coachTaps += 1; log("[\(tag)] coach Next (before begin)"); usleep(600_000); continue } }          // (the first Show's coach card holds the Show: begin comes only after the last Next)
             if count("begin") <= begins { usleep(500_000); if Date().timeIntervalSince(t0) > 40 { XCTFail("[\(tag)] the Show never began"); shot("\(tag)_nobegin"); return false }; continue }
             if count("end") >= count("begin") { break }          // (home again: after a Forfeit)
             let f = lastFlow() ?? [:]
