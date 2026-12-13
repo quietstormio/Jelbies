@@ -44,9 +44,11 @@ struct InfoPage<Extra: View>: View {
                     .accessibilityIdentifier("\(identifier)-done")
                 }
                 .padding(.horizontal, 20).padding(.vertical, 10)
+                GeometryReader { vp in
                 ScrollView {
-                    VStack(spacing: 16) {
-                        ForEach(sections) { s in
+                    VStack(spacing: pad ? 0 : 16) {
+                        ForEach(Array(sections.enumerated()), id: \.element.id) { i, s in
+                            if pad, i > 0 { Spacer(minLength: 16) }          // iPad: a short page spreads its cards over the sheet's height (no empty blue under the last one); a long page scrolls as before
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(s.heading).font(CloudTheme.font(18, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
                                 ForEach(s.paragraphs, id: \.self) { p in
@@ -55,10 +57,13 @@ struct InfoPage<Extra: View>: View {
                             }
                             .padding(16).frame(maxWidth: .infinity, alignment: .leading).cloudCard(radius: 26)
                         }
+                        if pad, Extra.self != EmptyView.self { Spacer(minLength: 16) }
                         extra
                     }
                     .padding(pad ? 20 : 16).frame(maxWidth: pad ? 760 : 640)
+                    .frame(minHeight: pad ? vp.size.height : nil)
                     .frame(maxWidth: .infinity)
+                }
                 }
         }
         return ZStack {
