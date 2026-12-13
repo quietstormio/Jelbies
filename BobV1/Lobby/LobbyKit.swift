@@ -502,6 +502,7 @@ struct LobbyCarousel<Content: View>: View {
     var padCount: Int? = nil
     let content: Content
     @State private var rowW: CGFloat = 0
+    @State private var moreToRight = false
     @Environment(\.lobbyGrid) private var grid
     @Environment(\.lobbyFillHeight) private var fillH
     init(bleed: Bool = true, scrollTo: String? = nil, padCount: Int? = nil, @ViewBuilder content: () -> Content) { self.bleed = bleed; self.scrollTo = scrollTo; self.padCount = padCount; self.content = content() }
@@ -513,8 +514,28 @@ struct LobbyCarousel<Content: View>: View {
         // the row scrolls: a whole number of cards (none narrower than 130 pt), then a deliberate peek (56 pt) of the next one, so it reads as a scrolling row and no card is left as a hairline sliver
         let partial = rowW - CGFloat(Int(((rowW + gap) / (base + gap)).rounded(.down))) * (base + gap)
         if partial <= gap { return nil }          // the next card starts at or past the edge: nothing is cut
-        let k = max(1, Int(((rowW - peek) / (130 + gap)).rounded(.down)))
+        let k = max(1, Int(((rowW - peek) / (base + gap)).rounded(.down)))          // (cards of at least 150: the card view never draws narrower than its own 150 in this row, so a narrower share would not give the peek)
         return min((rowW - peek - gap * CGFloat(k)) / CGFloat(k), 260)
+    }
+    /// iPad: the row scrolls and shows a deliberate peek of the next card (see `stretch`): that peek fades out (its picture softly, its text band fully) so no sliced word shows.
+    private var peeks: Bool {
+        guard PadLayout.isPad, !bleed, let n = padCount, n > 0, rowW > 0 else { return false }
+        let base: CGFloat = 150, gap: CGFloat = 10
+        if (rowW - gap * CGFloat(n - 1)) / CGFloat(n) >= base { return false }
+        let partial = rowW - CGFloat(Int(((rowW + gap) / (base + gap)).rounded(.down))) * (base + gap)
+        return partial > gap
+    }
+    private var peekMask: some View {
+        let peek: CGFloat = 56, w = max(rowW, 1)
+        let edge = (w - peek - 6) / w          // (the last whole card ends at w - peek - 10: full strength up to just past it)
+        return ZStack(alignment: .bottom) {
+            LinearGradient(stops: [.init(color: .black, location: edge), .init(color: .black.opacity(0.4), location: 1)], startPoint: .leading, endPoint: .trailing)          // (the picture fades softly)
+            LinearGradient(stops: [.init(color: .clear, location: edge), .init(color: .black, location: min(edge + 0.02, 1))], startPoint: .leading, endPoint: .trailing)          // (the title / subtitle band is taken out of the peek, its top edge feathered)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)], startPoint: .top, endPoint: .bottom))
+                .frame(height: 80)
+                .blendMode(.destinationOut)
+        }
+        .compositingGroup()
     }
     /// The grid arrangement (two-column iPad page only): 6 cards = 3 across, 4 cards = 2 across; every card visible, nothing scrolls.
     private var gridColumns: Int? { guard grid, PadLayout.isPad, !bleed else { return nil }; return padCount == 6 ? 3 : padCount == 4 ? 2 : nil }
@@ -548,6 +569,8 @@ struct LobbyCarousel<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .modifier(FadeIf(on: !bleed))          // (a phone on its side: the next card fades instead of being cut hard)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.x + $0.containerSize.width < $0.contentSize.width - 1 } action: { _, more in moreToRight = more }
+            .mask { if peeks && moreToRight { peekMask } else { Rectangle() } }
             .padding(.horizontal, bleed ? -16 : 0)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowW = $0 }
             .onAppear { if let id = scrollTo { proxy.scrollTo(id, anchor: .center) } }

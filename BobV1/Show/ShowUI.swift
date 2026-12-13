@@ -654,6 +654,8 @@ struct StudioScreen: View {
     }
     private var enterBar: some View {
         LobbyBottomBar(playID: "studio-show", playTitle: "Enter Jelly Show", playIcon: .star, blocked: blocker != nil, why: blocker, play: { show() }, height: Space.buttonH)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { TipWindowHost.showBarFrame = $0 })          // (the tip card stands clear above it on iPad)
+            .onDisappear { TipWindowHost.showBarFrame = .zero }
     }
 
     /// iPad landscape only: the stage, ranks and prizes on the left, the contestant picker and the Show-ready card on the right, the Enter bar right under them
