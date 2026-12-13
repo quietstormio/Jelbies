@@ -866,7 +866,7 @@ struct PremiumStoreView: View {
                 }
                 .padding(.leading, f.ml).padding(.top, f.bodyTop)
             } else {
-                let side = max(0.46 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
+                let side = max(0.49 * f.contentW, f.contentW - 24 - 480)          // the text column is at most 480, so "Look inside" ends on the right margin
                 let cardW = (f.contentW - f.G) / 2
                 let free = paneH - side - 24 - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
                 let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
@@ -894,7 +894,7 @@ struct PremiumStoreView: View {
     /// The stage on the iPad front: the 390 x 412 drawing is scaled up (never past what the stage can hold: the figure's cap 12 points under the top, the glow inside the width) and lowered as far as the floor glow still fits inside the frame (no hard cut). The figure then fills about 85% of the stage instead of 65%.
     private func padStage(_ p: Pack, width: CGFloat, height: CGFloat, fadeTop: CGFloat = 24, fadeBottom: CGFloat = 48) -> some View {
         let u0 = height / 412
-        let k = max(1, min(1.29, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
+        let k = max(1, min(1.37, (width - 16) / (275 * u0), (height - 16) / (300.5 * u0)))
         let ue = u0 * k
         return stage(width: width, height: height, u: ue, interactive: false, label: "\(JellyRoster.nameOf(wearer)) wearing the \(p.title)", lift: max(0, 18 * ue - 4))
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: min(0.2, fadeTop / max(height, 1))), .init(color: .black, location: max(0.7, 1 - fadeBottom / max(height, 1))), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))          // (the stage's top 24 and bottom 48 points fade out: no hard edge of the box, no flat cut of the floor glow)
@@ -927,7 +927,7 @@ struct PremiumStoreView: View {
 
     /// Upright: the featured pack as one banner across the content width: the stage square at the left, the words and the button centred against it.
     private func padBanner(_ p: Pack, _ f: FrontPad, side: CGFloat) -> some View {
-        let k: CGFloat = 1.3          // the words and the button are drawn 1.3 x bigger beside the stage, so the column is as tall as the stage and no dark band is left above and below it
+        let k: CGFloat = 1.45          // the words and the button are drawn 1.45 x bigger beside the stage, so the column is as tall as the stage and no dark band is left above and below it
         return HStack(alignment: .center, spacing: 24) {
             padStage(p, width: side, height: side).frame(width: side, height: side)
             VStack(alignment: .leading, spacing: 8 * k) {
