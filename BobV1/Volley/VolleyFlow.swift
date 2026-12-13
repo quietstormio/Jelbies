@@ -105,7 +105,20 @@ final class VolleyFlow {
     var cameraBlend: Float { inScene ? 1 : 0 }
     var tier: VolleyTier { if case .match(let t) = mode { return t }; return book.chosen }
     var showsCard: Bool { phase == .playing && sim?.phase == .over }
-    var live: Bool { phase == .playing && sim != nil && sim?.phase != .over }
+    var live: Bool { phase == .playing && sim != nil && sim?.phase != .over && !coachPending }
+    /// The first-match card is up (the four rules, one per step) and holds the match until the last Next: nothing is served, no input reaches the court. Only a player who has not seen it.
+    private(set) var coachPending = false
+    private(set) var coachStep = 0
+    /// Whether this match shows the card (tests set it; the app: not a unit-test host, the "volleycoach" flag not set; the same TipBook flag pattern as the race's card).
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("volleycoach") }
+    @ObservationIgnored var coachSeen: () -> Void = { TipBook.shared.markSeen("volleycoach") }
+    static let coachSteps = 4
+    /// "Next": the next rule; after the last one the card goes, the flag is written and the match starts.
+    func advanceCoach() {
+        guard coachPending else { return }
+        if coachStep + 1 < Self.coachSteps { coachStep += 1; return }
+        coachPending = false; coachSeen(); refreshUI()
+    }
     var hasResults: Bool { sim?.phase == .over }
 
     func begin(mode m: VolleyMode, playerID id: Int, character: Int, name: String, sim s: VolleySim) {
@@ -114,6 +127,7 @@ final class VolleyFlow {
         sim = s; ui = VolleyUI()
         earned = 0; awards = TrophyAwards(); unlockedNow = nil; gain = VolleyStats(speed: 0, power: 0, hops: 0, timing: 0); settled = false; forfeited = false; pointsEarned = 0; pointsAfter = 0; pointsMate = nil; pointsGiven = false; cueSerial = 0; winMusic = false
         phase = .goOut; wipe = 0; holdFrames = 0; started += 1
+        coachStep = 0; coachPending = coachNeeded()
     }
 
     func goHome() {

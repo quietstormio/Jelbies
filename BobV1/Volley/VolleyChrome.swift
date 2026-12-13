@@ -25,6 +25,7 @@ struct VolleyChrome: View {
     @AppStorage("volley.hint.doubleTap") private var doubleTapHintSeen = false
     @State private var aimShown: SIMD2<Float>?
     @State private var padH: CGFloat = 0
+    @State private var scorePillMaxX: CGFloat = 0
     @State private var fxText = ""
     @State private var fxTone = 0
     @State private var fxY: CGFloat = 0
@@ -63,6 +64,7 @@ struct VolleyChrome: View {
                         withAnimation(.easeOut(duration: 1.0)) { fxY = -40; fxOpacity = 0 }
                     }
             }
+            if volley.coachPending, volley.phase == .playing { coachCard }
             ForfeitHomeCard(care: care)
             Color.white.opacity(Double(volley.wipe)).ignoresSafeArea().allowsHitTesting(false)
         }
@@ -71,6 +73,36 @@ struct VolleyChrome: View {
         .allowsHitTesting(volley.active)
         .accessibilityElement(children: .contain)
         .padStatusBarHidden(volley.inScene)
+    }
+
+    /// The first match's card: the race's first-race card (same CoachCard, same slot under the Home pill, same Next button), one rule per step.
+    private var coachCard: some View {
+        let rows = VolleyHelp.rows, step = min(volley.coachStep, rows.count - 1), row = rows[step]
+        return ZStack {
+            PopupScrim(catchesTouches: true)
+            GeometryReader { g in
+                let land = g.size.width > g.size.height * 1.2
+                let short = !land && g.size.height < 700
+                let pad = PadLayout.isPad
+                let sideways = land && !pad          // (a phone on its side: the sky above the sea is only ~95 pt tall, so the card is drawn smaller and wide, one line per part, and stays above the players)
+                let cardW = pad ? min(TipPlacement.width(g.size), 440) : TipPlacement.width(g.size)          // (an iPad: the pad scale the tip cards use, capped so the text and Next sit together)
+                if sideways {
+                    // (a phone on its side: the top-trailing corner, right of the score pill and of every player, above the Hit button; text wraps, normal size if it fits, else 0.85)
+                    let pillEdge = scorePillMaxX > 0 ? scorePillMaxX - g.frame(in: .global).minX : g.size.width * 0.66
+                    let room = max(g.size.width - pillEdge - 48, 150)
+                    let w = min(260, room), small = w < 200
+                    CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
+                              onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: w, maxHeight: max(g.size.height - 12 - 170, 140), identifier: "volley-coach-card", padScaled: small, scaleOverride: small ? 0.85 : nil)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, 12).padding(.trailing, 24)
+                } else {
+                CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
+                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (top-centre in the sky above the sea, below the Home / score pills, never over a player, the ball or the net)
+                    .padding(.top, pad ? 94 : (short ? 72 : 80))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
+                }
+            }
+        }
     }
 
     // MARK: top
@@ -115,6 +147,7 @@ struct VolleyChrome: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Score. You \(u.score[0]), them \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
             .accessibilityIdentifier("volley-score")
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
         }
     }
 
