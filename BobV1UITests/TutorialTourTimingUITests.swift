@@ -64,7 +64,7 @@ final class TutorialTourTimingUITests: XCTestCase {
         tap("tutorial-button", "town-got-it")
         _ = waitTitle({ $0 == "This is your Bag." }, "bag.show"); sleep(1); shot("\(tag)_10_bag")
         tap("tutorial-button", "bag-next")
-        _ = waitTitle({ $0 == "Your journey starts now!" || $0 == "You're all set!" }, "finale"); sleep(3); shot("\(tag)_11_finale")
+        _ = waitTitle({ $0 == "Have fun together." || $0 == "You're all set!" }, "finale"); sleep(3); shot("\(tag)_11_finale")
         XCTAssertFalse(el("town-screen").exists, "the walkthrough ends in the room")
         tap("tutorial-button", "lets-go")
         sleep(2)

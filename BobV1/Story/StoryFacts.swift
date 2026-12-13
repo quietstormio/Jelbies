@@ -77,15 +77,15 @@ nonisolated enum StoryPhrases {
     static let activity: [String: String] = [
         "bounce": "bouncing about", "jacks": "doing jumping jacks", "sway": "swaying to the music", "window": "looking out of the window", "tail": "chasing a tail",
         "chirp": "chirping a little tune", "skipHop": "skipping about",
-        "hopscotch": "playing hopscotch", "legSpin": "spinning about", "trot": "trotting about", "giggle": "giggling", "proudStrut": "strutting about", "flapHop": "flapping and hopping", "peek": "peeking round the sofa",
+        "hopscotch": "playing hopscotch", "legSpin": "spinning about", "trot": "trotting about", "giggle": "being silly", "proudStrut": "strutting about", "flapHop": "flapping and hopping", "peek": "peeking round the sofa",
         "decorSit": "settling into a cushion", "decorKick": "kicking the ball about", "decorHop": "bouncing on the mat", "decorPeek": "peeking in the toy box",
         "decorSlide": "riding the slide", "slide": "sliding about", "scoot": "scooting about", "zoomies": "zooming about", "run": "running about", "toy": "playing with the toys",
         // together
         "chase": "playing chase", "tag": "playing tag", "dance": "dancing together", "highFive": "swapping high fives", "pass": "passing the ball", "hopAlong": "hopping along together",
         "twirl": "twirling together", "leapfrog": "playing leapfrog", "peekaboo": "playing peekaboo", "mirrorDance": "mirror dancing", "sitTogether": "sitting side by side",
-        "bagSit": "sharing a beanbag", "cuddle": "cuddling on the couch", "cuddleLean": "leaning on each other", "nuzzle": "sitting close", "boop": "giving little boops",
+        "bagSit": "sharing a beanbag", "cuddle": "cuddling on the sofa", "cuddleLean": "leaning on each other", "nuzzle": "sitting close", "boop": "giving little boops",
         "follow": "following each other about", "line": "walking in a line", "chestBump": "bumping tummies", "littleRace": "having little races", "bellyBounce": "bouncing tummies",
-        "backToBack": "standing back to back", "ringAround": "going round in a ring", "swayHug": "swaying in a hug", "danceOff": "having a dance-off", "whisperGiggle": "whispering and giggling",
+        "backToBack": "standing back to back", "ringAround": "going round in a ring", "swayHug": "swaying in a hug", "danceOff": "having a dance-off", "whisperGiggle": "whispering together",
         "shyWave": "waving hello", "cheekSquish": "squishing side by side", "spinHug": "spinning in a hug", "keepAway": "playing keep away", "greet": "saying hello", "spinTogether": "spinning together",
         "orbit": "circling round", "upDown": "bouncing up and down together", "jumpTurns": "taking turns to jump",
     ]
@@ -96,7 +96,7 @@ nonisolated enum StoryPhrases {
         "fruitskewer": "fruit skewers", "nuggets": "nuggets", "cakeslice": "cake",
     ]
     /// {SPOT}
-    static let spot: [String: String] = ["window": "by the window", "rug": "on the rug", "couch": "near the couch", "front": "at the front of the room"]
+    static let spot: [String: String] = ["window": "by the window", "rug": "on the rug", "couch": "near the sofa", "front": "at the front of the room"]
     /// The words of a personality, lower case ("a sleepy type").
     static func personality(_ p: String?) -> String? { p?.lowercased() }
     /// The longest name the game allows (JellyRoster caps at 14); names are cleaned and cut here too.
@@ -126,7 +126,7 @@ nonisolated enum StoryFill {
         if let mate, let e = mate.topEmote, let p = StoryPhrases.activity[e] { v["EMOTE"] = p }
         if f.trophies.raceWins > 0, let t = f.trophies.bestRaceTier { v["RACE"] = t }
         if let t = f.trophies.bestShowRank, f.trophies.showCups > 0 { v["SHOW"] = t }
-        if let p = f.personality { v["PERS"] = p.lowercased() }
+        if let p = f.personality { v["PERS"] = (p == "giggly" ? "jolly" : p).lowercased() }          // (the saved id stays "giggly"; the shown word is "jolly")
         if let n = f.news {
             v["WHEN"] = f.today - n.day <= 0 ? "today" : "yesterday"
             if let t = n.d["tier"], !t.isEmpty { v["TIER"] = t }

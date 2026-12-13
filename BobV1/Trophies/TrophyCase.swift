@@ -67,7 +67,7 @@ extension TrophyBook {
             let (c, d) = earliest("volley.\(t.rawValue)", among: holders)
             let pair = c.flatMap { shelves["\($0)"]?.volleyPairs?[t.rawValue] }          // (the earliest winner's record: both names, in the order asked / teammate)
             let face = pair.map { holders.contains($0.asked) ? $0.asked : c } ?? c
-            out.append(TrophyShelfItem(id: "volley.\(t.rawValue)", event: "Beach Volleyball (\(t.title)) \u{2013} 1st", character: face, date: d, before: since, pair: pair))
+            out.append(TrophyShelfItem(id: "volley.\(t.rawValue)", event: "Jelly Volleyball (\(t.title)) \u{2013} 1st", character: face, date: d, before: since, pair: pair))
         }
         return out
     }

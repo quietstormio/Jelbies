@@ -333,7 +333,7 @@ struct AdoptionCenter: View {
                 Text("Jelly Spring").font(SK.font(56, .black)).foregroundStyle(look.onPage).lineLimit(1).minimumScaleFactor(0.5)
                 if reduce { ProgressView().tint(look.onPage.opacity(0.6)).controlSize(.large).frame(height: 40) }
                 else { SpringLoaderDots(colors: order.map { SpeciesInfo.of($0).look.dot }).frame(height: 40) }
-                Text("Every adoption helps the Spring care for the Jelmiko still waiting.").font(SK.font(13, .semibold)).foregroundStyle(look.onPage.opacity(0.72))
+                Text("Every Jelmiko here is happy to meet you.").font(SK.font(13, .semibold)).foregroundStyle(look.onPage.opacity(0.72))
                     .lineLimit(3).minimumScaleFactor(0.8).multilineTextAlignment(.center).padding(.horizontal, 36)
             }
             .padding(.horizontal, 20)
@@ -1032,7 +1032,7 @@ struct AdoptionCenter: View {
     /// The line under the big name: the species' epithet, or the pick page's question.
     private var epithetLine: String { step == .pick ? "Which one will it be?" : info.epithet }
     private var headerLabel: String {
-        let lead = mode == .more ? "The Jelly Spring. \(roomText). Every adoption helps the Spring care for the Jelmiko still waiting. " : ""
+        let lead = mode == .more ? "The Jelly Spring. \(roomText). Every Jelmiko here is happy to meet you. " : ""
         switch step {
         case .species: return "\(lead)\(info.name), \(info.epithet). Jelmiko \(page + 1) of \(order.count)"
         case .pick: return "\(lead)Pick one of three \(info.name)"

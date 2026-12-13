@@ -490,7 +490,7 @@ struct ProfileScreen: View {
     /// The two long-press actions on a housemate note.
     @ViewBuilder private func storyActions(_ f: Facts, _ h: StoryFacts.Housemate) -> some View {
         if let sf = f.story {
-            Button { Task { _ = await StoryBook.shared.writeAnother(sf, with: h); storyRev += 1 } } label: { Label("Write another", systemImage: "arrow.triangle.2.circlepath") }
+            Button { Task { _ = await StoryBook.shared.writeAnother(sf, with: h); storyRev += 1 } } label: { Label("Show another", systemImage: "arrow.triangle.2.circlepath") }
                 .disabled(StoryBook.shared.rewritesLeft(sf, h) == 0)
             Button(role: .destructive) { StoryBook.shared.dontShow(sf, with: h); storyRev += 1 } label: { Label("Don't show this one", systemImage: "hand.raised") }
         }

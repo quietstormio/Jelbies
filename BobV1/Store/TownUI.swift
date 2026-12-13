@@ -213,7 +213,7 @@ struct TownView: View {
             Place(id: "town-beach", title: "Jelly Volleyball", sub: "Bump and spike", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", color: SK.honey, cats: [.play]) { go(.volley) },
             Place(id: "town-camp", title: "Jelmiko Camp", sub: CampUI.townSub(count: campCount), symbol: "tent.fill", color: SK.mint, cats: [.friends]) { camp() },
             Place(id: "town-adopt", title: "Jelly Spring", sub: SpringStates.townSub(home: atHome, camp: campCount), symbol: "drop.fill", color: SK.sky, cats: [.friends], enabled: open,
-                  tag: TownTag.mutationAvailable(day: JellyVariantBook.dayKey(), home: atHome, camp: campCount, rareNow: RareOffers.anyOnOffer()) ? "Mutation Available" : nil) { if !open { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(TownRefusals.springFull) } else { adopt() } },
+                  tag: TownTag.mutationAvailable(day: JellyVariantBook.dayKey(), home: atHome, camp: campCount, rareNow: RareOffers.anyOnOffer()) ? "Rare colour today" : nil) { if !open { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(TownRefusals.springFull) } else { adopt() } },
         ]
     }
 

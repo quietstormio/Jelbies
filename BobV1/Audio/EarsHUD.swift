@@ -110,8 +110,8 @@ struct EarsSettingsRow: View {
     /// The accent as text: the theme colour mixed 30 % toward black (sliders and switches keep the accent itself).
     static func linkInk(_ accent: Color) -> Color { accent.mix(with: .black, by: 0.3) }
 
-    static let privacyText = "Your Jelmiko listen for claps, whistles, laughter and music while the app is open, and react. Sound is understood right on your phone. Nothing is recorded or sent anywhere."
-    static let lockedText = "Get it in the Shop. They dance to your music and react to claps, whistles and laughs. Uses the microphone while on."
+    static let privacyText = "Your Jelmiko listen for claps, whistles, laughter and music while the app is open, and react. Sound is understood right on your device. Nothing is recorded or sent anywhere."
+    static let lockedText = "Get it in the Shop. They dance to your music and react to claps and whistles. Uses the microphone while on."
     static let deniedText = "The microphone is turned off for this app. Allow it in Settings to use Ears."
 
     var body: some View {

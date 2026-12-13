@@ -13,7 +13,7 @@ import Foundation
 nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
     case bouncy, cuddly, curious, sleepy, giggly, brave, gentle, cheeky
 
-    var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    var title: String { self == .giggly ? "Jolly" : rawValue.prefix(1).uppercased() + rawValue.dropFirst() }          // (the saved id stays `giggly`; only the shown title is "Jolly")
     /// One kid line (at most 34 characters).
     var blurb: String {
         switch self {
@@ -21,7 +21,7 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .cuddly: return "Loves a big squishy hug."
         case .curious: return "Pokes at everything."
         case .sleepy: return "Never far from a nap."
-        case .giggly: return "Giggles at nothing at all."
+        case .giggly: return "Smiles at nothing at all."
         case .brave: return "Not scared of anything."
         case .gentle: return "Soft, calm and kind."
         case .cheeky: return "A little rascal."

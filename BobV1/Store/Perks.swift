@@ -26,20 +26,20 @@ nonisolated enum PerkKind: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .cozy: return "Cozy"; case .zoomies: return "Sugar rush"; case .focus: return "Focused"; case .fullBelly: return "Full belly"
+        case .cozy: return "Cosy"; case .zoomies: return "Sugar rush"; case .focus: return "Focused"; case .fullBelly: return "Full belly"
         case .shine: return "Shiny"; case .tidy: return "Tidy"; case .bedtime: return "Deep sleep"; case .bouncy: return "Bouncy"; case .social: return "Social"
         case .fresh: return "Fresh"; case .bubbly: return "Bubbly"; case .snuggly: return "Snuggly"
         }
     }
     var blurb: String {
         switch self {
-        case .cozy: return "Stays happy longer and needs less love."
+        case .cozy: return "Stays happy longer and needs love less often."
         case .zoomies: return "Zoomies now, and a little faster in the next race."
         case .focus: return "Fewer stumbles in the next race."
         case .fullBelly: return "Gets hungry much more slowly."
         case .shine: return "Clean shine lasts longer."
         case .tidy: return "Lint comes back slower."
-        case .bedtime: return "Naps last longer, and needs drop slower while asleep."
+        case .bedtime: return "Naps last longer, and needs fall more slowly while asleep."
         case .bouncy: return "Bounces and plays more."
         case .social: return "Plays with the others more."
         case .fresh: return "Stays clean about 50% longer after the bath."

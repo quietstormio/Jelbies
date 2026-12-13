@@ -35,7 +35,7 @@ nonisolated enum NeedTier: Int, CaseIterable, Sendable {
         case (.thirst, .famished): return "Parched"
         case (.attention, .full): return "Content"
         case (.attention, .hungry): return "Lonely"
-        case (.attention, .famished): return "Neglected"
+        case (.attention, .famished): return "Very lonely"
         default: return "Normal"
         }
     }
@@ -136,7 +136,7 @@ nonisolated enum GrimeTuning {
 /// How dirty he looks (the named tier of dirt + sparkle). `BlobGrime.CoatTier` is an alias of this.
 nonisolated enum JellyCoatTier: Int, CaseIterable, Sendable {
     case beautiful, clean, normal, dirty, filthy
-    var word: String { ["Beautiful", "Clean", "Normal", "Dirty", "Filthy"][rawValue] }
+    var word: String { ["Beautiful", "Clean", "Normal", "Dirty", "Really dirty"][rawValue] }
     static func of(dirt: Float, sparkle: Float) -> JellyCoatTier {
         if dirt < GrimeTuning.cleanBelow { return sparkle > 0 ? .beautiful : .clean }
         if dirt < GrimeTuning.normalBelow { return .normal }

@@ -140,7 +140,7 @@ nonisolated enum DecorKind: String, CaseIterable, Codable, Sendable {
     /// What it does, in a sentence (shop and bag).
     var use: String {
         switch self {
-        case .beanbag: return "A big squishy seat. Jelmiko sink into it. Cozy-lite: love drains 15% slower while it is in the room."
+        case .beanbag: return "A big squishy seat. Jelmiko sink into it. Love drains 15% slower while it is in the room."
         case .cushion: return "A soft cushion. Jelmiko sit on it."
         case .plant: return "Jelmiko sniff and boop it, and the leaves wiggle."
         case .ball: return "Jelmiko kick it and it rolls across the room."

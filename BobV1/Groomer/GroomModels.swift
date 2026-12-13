@@ -19,7 +19,7 @@ nonisolated enum GroomTier: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .quick: return "Squeaky clean, lint gone."
         case .spa: return "Clean, full shine and sparkle that lasts much longer."
-        case .royal: return "The longest shine, cozy and tidy too: a Jelly Show glow."
+        case .royal: return "The longest shine, cosy and tidy too: a Jelly Show glow."
         }
     }
     /// Perks granted (seconds). A home Clean gives none; the spa's shine perk slows the sparkle's fade (and so keeps the Show glow up).

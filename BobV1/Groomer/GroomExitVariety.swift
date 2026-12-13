@@ -6,9 +6,9 @@ import Foundation
 
 nonisolated enum SpaSlogans {
     static let all: [String] = [
-        "Fit for royalty! \u{2728}", "Freshly polished \u{2728}", "Simply radiant \u{2728}", "Glowing and gorgeous \u{2728}", "Pampered to perfection \u{2728}",
-        "Spotless and shining \u{2728}", "A little luxury \u{2728}", "Polished and poised \u{2728}", "Feeling refreshed \u{2728}", "Shimmering softly \u{2728}",
-        "Perfectly pampered \u{2728}", "Radiant as ever \u{2728}", "Beautifully refreshed \u{2728}", "Sparkling clean \u{2728}", "Looking splendid \u{2728}",
+        "Fit for royalty! \u{2728}", "Freshly polished \u{2728}", "All clean and fluffy \u{2728}", "Fresh from the Spa \u{2728}", "Shiny and happy \u{2728}",
+        "Spotless and shining \u{2728}", "Clean as a bubble \u{2728}", "Soft and shiny \u{2728}", "Feeling refreshed \u{2728}", "Shimmering softly \u{2728}",
+        "So fresh and so clean \u{2728}", "All sparkly \u{2728}", "Squeaky clean \u{2728}", "Sparkling clean \u{2728}", "Ready to show off \u{2728}",
     ]
     /// A shuffle bag: every slogan once, in random order, then a new shuffle whose first is never the last one shown.
     struct Bag {

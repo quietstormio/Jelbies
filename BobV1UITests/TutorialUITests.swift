@@ -165,7 +165,7 @@ final class TutorialUITests: XCTestCase {
         waitText("This is your Bag.", timeout: 30)
         shot("10b_bag")
         tapEl("tutorial-button")          // Next
-        waitText("Your journey starts now!", timeout: 30)
+        waitText("Have fun together.", timeout: 30)
         shot("10c_finale")
         tapEl("tutorial-button")          // Let's go!
         sleep(2)

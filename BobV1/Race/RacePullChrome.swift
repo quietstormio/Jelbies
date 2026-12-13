@@ -468,7 +468,7 @@ struct RacePullTopRow: View {
             default: break          // (a weak hop pops nothing)
             }
         }
-        .onChange(of: ui.bonkSerial) { _, _ in show("Bonk!", bg: hexColor(0xFBE0D6), ink: hexColor(0x963720)) }
+        .onChange(of: ui.bonkSerial) { _, _ in show("Oof!", bg: hexColor(0xFBE0D6), ink: hexColor(0x963720)) }
         .onChange(of: ui.hurdleAhead) { _, ahead in if ahead { barHints += 1 } }
         .task(id: pop?.id) {
             guard pop != nil else { return }

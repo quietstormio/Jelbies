@@ -25,7 +25,7 @@ nonisolated enum BestHug {
     }
     /// What a locked Hug chip says.
     static let hint = "Reach Best friends to unlock Bond"
-    static func message(name: String) -> String { "\(name) and you are best friends! New trick: Bond" }
+    static func message(name: String) -> String { "You and \(name) are best friends! New trick: Bond" }
 
     static func revealKey(_ id: Int) -> String { "BestHug.revealShown.\(id)" }
     static func revealShown(_ id: Int, _ d: UserDefaults = .standard) -> Bool { d.bool(forKey: revealKey(id)) }

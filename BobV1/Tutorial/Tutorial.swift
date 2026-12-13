@@ -90,7 +90,7 @@ final class Tutorial {
         TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got it", place: .top, wait: .button),
         // the Go out screens close here: the walkthrough ends in the room
         TutorialStep(id: "bag.show", chapter: 3, kind: .spot, title: "This is your Bag.", text: "Your food, clothes and toys are inside.", button: "Next", target: "bag", wait: .button, missing: .advance),
-        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Your journey starts now!", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's go!", place: .top, wait: .button),
+        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Have fun together.", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's go!", place: .top, wait: .button),
     ]
 
     /// The first-hungry reminder: heart, Feed, then the food (or, with an empty bag, the way to the Shop).

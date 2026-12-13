@@ -196,7 +196,7 @@ nonisolated enum ParkTuning {
 /// The hand-written text: names, personalities, greetings, level-up lines. Everything works with these alone.
 nonisolated enum ParkWords {
     static let names = ["Poppy", "Biscuit", "Tango", "Mochi", "Pickle", "Juniper", "Waffles", "Peppy", "Nimbus", "Pebble", "Sprout", "Marlo",
-                        "Tilly", "Bean", "Dot", "Fig", "Olive", "Rumble", "Pudge", "Zinnia", "Taffy", "Bumble", "Noodle", "Sunny"]
+                        "Tilly", "Bean", "Dot", "Fig", "Olive", "Rumble", "Dolly", "Zinnia", "Taffy", "Bumble", "Noodle", "Sunny"]
 
     /// The one-line personalities of a style (ParkWordLists.swift).
     static func blurbs(_ s: ParkStyle) -> [String] {

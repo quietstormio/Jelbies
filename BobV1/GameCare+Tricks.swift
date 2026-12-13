@@ -49,12 +49,12 @@ extension GameCare {
     /// Why he cannot do a trick right now, in a few words (nil = he can).
     func trickBlocker(jelly id: Int) -> String? {
         guard let b = brainFor(id) else { return "Not in the room" }
-        let name = jelly(id)?.name ?? "He"
+        let name = jelly(id)?.name ?? "Your Jelmiko"
         if b.isSleeping { return "\(name) is asleep" }
         if trayOut || meal != nil || wanted != nil || b.activity == .eating || b.activity == .drinking { return "Not while eating" }
         if bath.active { return "Not while cleaning" }
         if tripActive || raceBusy || cafe.active { return "Not while away" }
-        if b.activity == .touched || b.held { return "Not while you're holding him" }
+        if b.activity == .touched || b.held { return "Let \(name) go first" }
         return nil
     }
 

@@ -41,7 +41,7 @@ final class PackPageTests: XCTestCase {
         XCTAssertEqual(Packs.pack(slug: "capital")!.line, "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.")
         XCTAssertTrue(Packs.excludedLooks.isEmpty, "nothing is excluded today")
         XCTAssertEqual(Packs.pack(slug: "chill")!.clothing, [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy, .earmuffsFluffy, .headbandKnit, .wristWarmers, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold])
-        XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cozy days.")
+        XCTAssertEqual(Packs.pack(slug: "chill")!.line, "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cosy days.")
         XCTAssertEqual(PackText.count(Packs.pack(slug: "chill")!), "14 clothes")
     }
 

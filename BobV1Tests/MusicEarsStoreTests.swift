@@ -22,7 +22,7 @@ final class MusicEarsStoreTests: XCTestCase {
     func testTheShopSellsMusicEarsOnceForEveryone() {
         let item = StoreCatalog.item(TrickCatalog.earsID)!
         XCTAssertEqual(item.name, "Music Ears"); XCTAssertEqual(item.scope, .everyone); XCTAssertEqual(item.price, 150)
-        XCTAssertEqual(item.description, "They dance to your music and react to claps, whistles and laughs. Uses the microphone while on.")
+        XCTAssertEqual(item.description, "They dance to your music and react to claps and whistles. Uses the microphone while on.")
         XCTAssertTrue(ShopTab.tricks.items.contains { $0.id == item.id })
         let w = DropsWallet(persists: false); w.add(200, silent: true)
         let b = StoreBook(wallet: w, persists: false, defaults: suite(), key: "MusicEars.book")

@@ -129,7 +129,7 @@ final class WidgetSnapshotTests: XCTestCase {
         // a Famished item outranks a Hungry one
         let f = JellySnapshot(savedAt: t0, jellies: [rec(0, "Bob", levels: [0.4, 0.9, 0.9]), rec(1, "Pip", levels: [0.9, 0.9, 0.1])]).project(at: t0)
         XCTAssertEqual(JellyState.neediest(in: f)?.id, 1)
-        XCTAssertEqual(f[1].headline, "Pip is neglected!")
+        XCTAssertEqual(f[1].headline, "Pip is very lonely!")
         // ties: lowest id; empty list: nil
         let tie = JellySnapshot(savedAt: t0, jellies: [rec(1, "Pip"), rec(0, "Bob")]).project(at: t0)
         XCTAssertEqual(JellyState.neediest(in: tie)?.id, 0)
@@ -141,8 +141,8 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(sp.headline, "Bob is sparkling!")
         let fi = JellySnapshot(savedAt: t0, jellies: [rec(0, "Bob", dirt: 0.8)]).project(at: t0)[0]
         XCTAssertEqual(fi.tier(.soap), .famished)
-        XCTAssertEqual(fi.headline, "Bob is filthy!")
-        XCTAssertEqual(fi.word(.soap), "Filthy")
+        XCTAssertEqual(fi.headline, "Bob is really dirty!")
+        XCTAssertEqual(fi.word(.soap), "Really dirty")
         XCTAssertEqual(NeedTier.of(level: 0.5), .normal)
         XCTAssertEqual(NeedTier.of(level: 0.499), .hungry)
     }

@@ -1828,7 +1828,7 @@ struct CareMenu: View {
             return it.id
         }
     }
-    static let noFoodLine = "No food. Visit the store."
+    static let noFoodLine = "No food. Visit the Shop."
 
     /// One entry of the Feed / Drink row.
     private struct PickEntry: Identifiable {

@@ -188,7 +188,7 @@ final class TutorialTopRowUITests: XCTestCase {
         waitText("This is your Bag.")
         check(n, "bag_show"); n += 1
         tapEl("tutorial-button")
-        waitText("Your journey starts now!")
+        waitText("Have fun together.")
         check(n, "finale"); n += 1
         tapEl("tutorial-button")
         let gone = Date().addingTimeInterval(15)

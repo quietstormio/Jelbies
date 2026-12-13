@@ -46,7 +46,7 @@ nonisolated enum Packs {
              clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset], tricks: []),
         Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats, bow ties and a dress watch for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker, .fedoraGrey, .tophatSilk, .bowtieSatin, .bowtieDots, .watchDress], tricks: []),
-        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cozy days.",
+        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cosy days.",
              clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy, .earmuffsFluffy, .headbandKnit, .wristWarmers, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold], tricks: []),
         Pack(slug: "showtime", title: "Showtime Pack", line: "A star tiara, gold sneakers, a laurel and headphones for the big stage.",
              clothing: [.laurelGold, .starBangle, .headphonesStudio, .tiaraStar, .shadesStarstud, .sneakerGold], tricks: []),
