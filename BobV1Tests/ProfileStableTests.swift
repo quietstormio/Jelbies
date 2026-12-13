@@ -122,7 +122,7 @@ final class ProfileStableTests: XCTestCase {
     /// Every line the pre-written bank can say with the longest names, plus the longest text the guard allows (90 characters that still fit two lines at 375 pt) and "no line".
     private func livingLines() -> [String] {
         var out: [String] = [""]
-        let v = ["A": "Marshmallow", "B": "Fluffernutter", "PERS": "cheeky", "FOOD": "cheeseburgers", "ACT": "flapping and hopping", "SPOT": "at the front of the room", "RACE": "Tsunami", "SHOW": "Lagoon", "EMOTE": "bouncing up and down together",
+        let v = ["A": "Marshmallow", "B": "Fluffernutter", "PERS": "cheeky", "FOOD": "cheeseburgers", "ACT": "flapping and hopping", "SPOT": "at the front of the room", "RACE": "Geyser", "SHOW": "Lagoon", "EMOTE": "bouncing up and down together",
                  "LEFT": "three more race wins", "WHEN": "yesterday", "TIER": "Sandcastle", "PLACE": "second", "LEVEL": "Close friends"]
         for p in StoryTemplates.aboutBank + StoryTemplates.newsBank { out.append(StoryFill.apply(p.text, v)) }
         let longest = out.filter { StoryGuard.checkFinal($0, kind: .about, checkTone: false) == nil }.max { $0.count < $1.count } ?? ""

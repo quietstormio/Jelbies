@@ -430,7 +430,7 @@ final class CourseProgressionTests: XCTestCase {
         XCTAssertEqual(p.unlockedTiers, [.puddle, .ripple, .splash, .wave], "a win on the Splash opens the Wave")
         p.record(tier: .wave, place: 1)
         XCTAssertEqual(p.unlockedTiers, [.puddle, .ripple, .splash, .wave, .tsunami], "a win on the Wave opens the Tsunami")
-        XCTAssertFalse(p.unlocked(.whirlpool)); XCTAssertEqual(p.requirement(.whirlpool), "Win on Tsunami to open it")
+        XCTAssertFalse(p.unlocked(.whirlpool)); XCTAssertEqual(p.requirement(.whirlpool), "Win on Geyser to open it")
         p.record(tier: .tsunami, place: 1)
         XCTAssertEqual(p.unlockedTiers, CourseTier.allCases, "a win on the Tsunami opens the Whirlpool")
     }
