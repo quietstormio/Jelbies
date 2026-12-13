@@ -29,17 +29,27 @@ enum ParentGate {
 struct ParentGateView: View {
     var pass: () -> Void
     var cancel: () -> Void
+    /// True before a real-money purchase (the `always` call sites): the body says it costs real money instead of "goes outside Jelmiko".
+    var purchase = false
     @State private var confirmVO = false
 
     var body: some View {
         ZStack {
-            FocusStyle.cream.ignoresSafeArea()
-            if HUDLayout.isPad {
-                GeometryReader { geo in gateScroll(minHeight: geo.size.height) }          // iPad: centred on the screen, not pinned to the top
-            } else {
-                gateScroll(minHeight: nil)
+            PopupScrim(catchesTouches: true)          // dims the store behind; a tap on it does NOT pass (or close) the gate
+            GeometryReader { geo in
+                if HUDLayout.isPad {          // iPad: the card scaled by the shared pad helper, centred in the window
+                    card(width: min(340, geo.size.width - 48))
+                        .padCard(window: geo.size, maxShare: CGSize(width: 0.92, height: 0.92), scrolls: true, centered: true)
+                } else {
+                    ScrollView {
+                        card(width: nil).padding(24).frame(maxWidth: .infinity).frame(minHeight: geo.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)          // large text / landscape: the card scrolls instead of clipping its buttons
+                }
             }
         }
+        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+        .presentationBackground(.clear)
         .confirmationDialog("Are you a grown-up?", isPresented: $confirmVO, titleVisibility: .visible) {
             Button("Yes, I am a grown-up") { pass() }
             Button("Cancel", role: .cancel) { }
@@ -47,34 +57,30 @@ struct ParentGateView: View {
         .accessibilityIdentifier("parent-gate")
     }
 
-    private func gateScroll(minHeight: CGFloat?) -> some View {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Image(systemName: "person.2.fill")
-                        .font(.system(size: HUDLayout.isPad ? 44 : 34, weight: .semibold)).foregroundStyle(FocusStyle.brown)
-                        .accessibilityHidden(true)
-                    Text("Ask a grown-up")
-                        .font(SK.font(HUDLayout.isPad ? 32 : 24, .heavy)).foregroundStyle(FocusStyle.brown)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("This goes outside Jelmiko. A grown-up can press and hold the button for 2 seconds.")
-                        .font(SK.font(HUDLayout.isPad ? 20 : 16, .medium)).foregroundStyle(FocusStyle.brown)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    HoldToConfirm(title: "Hold for a grown-up", id: "parent-gate-hold", tint: FocusStyle.brown,
-                                  done: pass, accessibilityActivate: { confirmVO = true })
-                        .padding(.top, 6)
-                    Button { cancel() } label: {
-                        Text("Cancel").font(SK.font(18, .bold)).foregroundStyle(FocusStyle.brown)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Capsule().strokeBorder(FocusStyle.brown, lineWidth: 2))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("parent-gate-cancel")
-                }
-                .padding(24).frame(maxWidth: HUDLayout.isPad ? 560 : 440).frame(maxWidth: .infinity)
-                .frame(minHeight: minHeight)
+    private func card(width: CGFloat?) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 30, weight: .semibold)).foregroundStyle(FocusStyle.brown)
+                .accessibilityHidden(true)
+            Text("Ask a grown-up")
+                .font(SK.font(24, .heavy)).foregroundStyle(FocusStyle.brown)
+                .accessibilityAddTraits(.isHeader)
+            Text(purchase ? "This costs real money. A grown-up can press and hold the button for 2 seconds." : "This goes outside Jelmiko. A grown-up can press and hold the button for 2 seconds.")
+                .font(SK.font(15, .medium)).foregroundStyle(FocusStyle.brown)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HoldToConfirm(title: "Hold for a grown-up", id: "parent-gate-hold", tint: FocusStyle.brown,
+                          done: pass, accessibilityActivate: { confirmVO = true })
+                .padding(.top, 4)
+            Button { cancel() } label: {
+                Text("Cancel").font(SK.font(18, .bold)).foregroundStyle(FocusStyle.brown)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().strokeBorder(FocusStyle.brown, lineWidth: 2))
+                    .contentShape(Capsule())
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("parent-gate-cancel")
+        }
+        .padding(20).frame(maxWidth: width == nil ? 340 : nil).frame(width: width).cloudCard(radius: 30).popupGlow(cornerRadius: 30)
     }
 }
 
@@ -90,7 +96,7 @@ private struct ParentGateModifier: ViewModifier {
             // Run the action only once the gate is fully gone, so Settings / the share sheet do not fight the cover.
             if passed { passed = false; onPass() }
         }) {
-            ParentGateView(pass: { passed = true; isPresented = false }, cancel: { passed = false; isPresented = false })
+            ParentGateView(pass: { passed = true; isPresented = false }, cancel: { passed = false; isPresented = false }, purchase: always)
         }
         .onChange(of: isPresented) { _, now in
             if ParentGate.intercept(isPresented: now, required: ParentGate.required || always, onPass: onPass) { isPresented = false }          // (gate off: the action runs at once, no gate screen)
