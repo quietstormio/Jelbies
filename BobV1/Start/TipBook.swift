@@ -52,6 +52,8 @@ final class TipBook {
     nonisolated static func key(_ id: String) -> String { id == "show" ? "Jelbies.tip.show.v2" : "Jelbies.tip.\(id).v1" }          // (show: v2 12-04: the owner never saw the Jelly Show card; any stale v1 flag left on a device by an earlier build no longer hides it)
     nonisolated static let ids = ["feed", "clean", "tricks", "book", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
+    /// The coach cards that keep their flags beside the tips (Show coach + its old one-line tip, volleyball coach): "Show tips again" clears these too.
+    nonisolated static var coachKeys: [String] { [ShowFlow.coachKey, ShowFlow.trickTutorialKey, key("volleycoach")] }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
     static let cards: [TipCard] = [
@@ -228,7 +230,7 @@ final class TipBook {
 
     /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays.
     func resetFlags() {
-        for k in Self.allKeys { defaults.removeObject(forKey: k) }
+        for k in Self.allKeys + Self.coachKeys { defaults.removeObject(forKey: k) }
         queue.removeAll(); current = nil; cardFrame = .zero; lastEnd = nil
     }
 
