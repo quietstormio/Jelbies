@@ -55,6 +55,8 @@ final class StallLedger {
     var sceneOverride: String?
     /// The dance line-up spots the reactor handed out (body id -> spot): published by `EarsReactor.update` while the ledger is on.
     var lineUp: [Int: SIMD2<Float>] = [:]
+    /// The diners the meal line-up HOLDS standing (lane hold, DiningGroup `held`): body ids, published by `DiningGroup.tick` while the ledger is on. Tells a lane hold from "at my place, waiting for the tray" (both are `mealWait`).
+    var mealHold: Set<Int> = []
 
     final class Ep {
         var t0: Double, cls: Cls, reason: R, key: String, sig: String, dest: SIMD2<Float>?, destKind: String, dist: Float, blocker: String, blockerKind: String
@@ -290,7 +292,7 @@ final class StallLedger {
         sig.append("idle=\(b.idleState.kind?.rawValue ?? "-")")
         sig.append("steerWait=\(String(format: "%.2f", b.steerWait))"); sig.append("steerStall=\(String(format: "%.2f", b.steerStall))"); sig.append("stuckT=\(String(format: "%.2f", b.stuckT))"); sig.append("walkStallT=\(String(format: "%.2f", b.walkStallT))")
         sig.append("yieldT=\(String(format: "%.2f", b.yieldT))"); sig.append("held=\(b.heldByPeer ? 1 : 0)"); sig.append("giveUpFlag=\(b.steerGiveUp ? 1 : 0)"); sig.append("route=\(b.route.count)")
-        sig.append("commanded=\(b.commanded ? 1 : 0)"); sig.append("reserved=\(b.reserved ? 1 : 0)"); sig.append("perched=\(b.isPerched ? 1 : 0)"); sig.append("napping=\(b.isNapping ? 1 : 0)")
+        sig.append("mealHold=\(mealHold.contains(b.steerID) ? 1 : 0)"); sig.append("commanded=\(b.commanded ? 1 : 0)"); sig.append("reserved=\(b.reserved ? 1 : 0)"); sig.append("perched=\(b.isPerched ? 1 : 0)"); sig.append("napping=\(b.isNapping ? 1 : 0)")
         sig.append("eat=\(b.activity == .eating ? 1 : 0)"); sig.append("drink=\(b.activity == .drinking ? 1 : 0)")
         sig.append("dine=\(b.job.map { r -> String in if case .dine = r { return "dine/\(b.dinePhaseName)" }; if case .sip = r { return "sip/\(b.dinePhaseName)" }; return "-" } ?? "-")")
         sig.append("toyWait=\(b.toy.waitUID)"); sig.append("toyChase=\(b.toy.chaseSpot != nil ? 1 : 0)"); sig.append("toyAud=\(b.toy.audUID)/\(b.toy.audStage)")

@@ -16,6 +16,8 @@ nonisolated enum MealTrace {
     nonisolated(unsafe) private static var handle: FileHandle?
     nonisolated(unsafe) private static var t0: Double = 0
     nonisolated(unsafe) private static var opened = false
+    /// Measure-only hook (stuck-soak-r1): tests set it to receive every trace line as text (simulator builds only; nil in the app, where nothing changes).
+    nonisolated(unsafe) static var sink: ((String) -> Void)?
     private static func arg(_ name: String) -> String? {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: name), i + 1 < a.count else { return nil }
@@ -68,6 +70,7 @@ nonisolated enum MealTrace {
     /// The Feed order was just seen: the clock for every later line starts here.
     static func begin(_ what: @autoclosure () -> String) {
         #if targetEnvironment(simulator)
+        if let sink { sink("BEGIN " + what()) }
         guard let path else { return }
         if !opened {
             opened = true
@@ -81,6 +84,7 @@ nonisolated enum MealTrace {
 
     static func log(_ event: @autoclosure () -> String) {
         #if targetEnvironment(simulator)
+        if let sink { sink(event()) }
         guard path != nil, handle != nil else { return }
         write(String(format: "t=%.2f ", Date().timeIntervalSince1970 - t0) + event())
         #endif
