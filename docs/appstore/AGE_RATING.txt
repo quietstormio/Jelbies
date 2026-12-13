@@ -8,17 +8,17 @@ EXPECTED RESULT: 4+.
 ----------------------------------------------------------------------
 IN-APP CONTROLS
 ----------------------------------------------------------------------
-Parental Controls            -> No.   Reason: the grown-up hold button (UI/ParentGate.swift) only blocks a child from leaving the app (share sheet, system Settings, Shortcuts, the support email button). It does not limit or filter anything for a child. If the form's wording makes you want to say Yes, that does not change the rating.
-In-app purchases            -> Yes, but there is no separate rating question for them (answer Gambling and Loot Boxes below). 25 optional non-consumables bought through StoreKit 2: single Jelmiko, one bundle, clothing packs. No subscriptions, no consumables, no coin packs. Purchase screens sit behind the grown-up hold button and show "Costs real money".
+Parental Controls            -> No.   Reason: the purchase check (UI/ParentGate.swift) is a 2-second press-and-hold shown only before a real-money purchase. It does not limit or filter anything for a child. If the form's wording makes you want to say Yes, that does not change the rating.
+In-app purchases            -> Yes, but there is no separate rating question for them (answer Gambling and Loot Boxes below). 25 optional non-consumables bought through StoreKit 2: single Jelmiko, one bundle, clothing packs. No subscriptions, no consumables, no coin packs. Purchase screens sit behind the 2-second press-and-hold purchase check and show "Costs real money".
 Age Assurance                -> No.   Reason: no age checks, no accounts, no Declared Age Range use anywhere in the source.
 
 ----------------------------------------------------------------------
 CAPABILITIES
 ----------------------------------------------------------------------
-Unrestricted Web Access      -> No.   Reason: no web view and no browser anywhere in the code (checked: no WKWebView, no SFSafariViewController). The only things the app opens outside itself are the system Settings, the Shortcuts app and a mail link, all behind the hold button.
+Unrestricted Web Access      -> No.   Reason: no web view and no browser anywhere in the code (checked: no WKWebView, no SFSafariViewController). The only things the app opens outside itself are the system Settings, the Shortcuts app and a mail link; none of them is gated.
 User-Generated Content       -> No.   Reason: the player types names for their own Jelmiko; they stay on the device and are never shown to anyone else through the app.
 Messaging and Chat           -> No.   Reason: no player-to-player communication of any kind. Park friends are computer-controlled visitors.
-Social Media / sharing feed  -> No.   Reason: none. A photo can leave only through the system share sheet, behind the hold button.
+Social Media / sharing feed  -> No.   Reason: none. A photo can leave only through the system share sheet or be saved to the Photos library (add-only); there is no feed.
 Advertising                  -> No.   Reason: no ad code; the app never connects to a server.
 
 ----------------------------------------------------------------------
@@ -60,9 +60,9 @@ Loot Boxes                -> None.   Reason: everything bought with real money i
 ----------------------------------------------------------------------
 MADE FOR KIDS / KIDS CATEGORY
 ----------------------------------------------------------------------
-Answer: No.  The owner decided on 2026-11-08 that the app is NOT in the Kids Category (it would limit what the app may do and the hold gate was added instead).
+Answer: No.  The owner decided on 2026-11-08 that the app is NOT in the Kids Category (it would limit what the app may do and the purchase check was added instead).
 What choosing No means here (verify in App Store Connect and App Review Guidelines):
-- You are not subject to the extra Kids Category rules (no third-party analytics or ads, a parental gate before links or purchases, etc.). This app has no analytics, ads or links. It has optional one-time purchases (non-consumable, no subscriptions); their screens sit behind the hold gate, and the hold gate is also in front of everything that leaves the app.
+- You are not subject to the extra Kids Category rules (no third-party analytics or ads, a purchase gate before links or purchases, etc.). This app has no analytics, ads or links. It has optional one-time purchases (non-consumable, no subscriptions); each purchase is behind the 2-second press-and-hold purchase check.
 - The app is not listed in the Kids section of the store, and the store's "made for kids" badge is not shown.
 - The listing must not say the app is in the Kids Category or "made for kids" (the text in LISTING.txt does not).
 - A children's app that is not in the Kids Category still has to follow Apple's rules on data from children (Guideline 5.1.4) and the law (for example COPPA, GDPR-K). The app collects no data, so there is nothing to put at risk; this is also why privacy.html says in plain words that nothing is collected.

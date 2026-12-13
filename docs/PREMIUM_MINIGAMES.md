@@ -6,7 +6,7 @@ Status: documented only, not built.
 
 More mini games will be buyable as a premium feature. The premium unlock is a real-money purchase (StoreKit, one-time).
 The rest of the game stays offline-only, and the in-game currency (JellyCoins / Drops) stays earn-only: it can never be bought.
-It is a kids game, so there is no pressure buying, no ads, no timers, and a parental gate on the purchase sheet.
+It is a kids game, so there is no pressure buying, no ads, no timers, and a press-and-hold check on the purchase sheet.
 
 ## Today
 
