@@ -162,7 +162,7 @@ extension BlobBrain {
     func mixSessionEnded(_ s: SocialSession, hard: Bool) {
         guard MoveMix.on, s.kind != .look, s.kind != .zoomies else { return }
         let now = variety.now
-        mix.quietUntil = now + rand(MoveMix.quiet.lowerBound, MoveMix.quiet.upperBound)
+        mix.quietUntil = now + rand(MoveMix.quiet.lowerBound, MoveMix.quiet.upperBound) * (outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.quietMul : 1)          // (parkfriend-r1)
         socialBook.cooldown = max(socialBook.cooldown, mix.quietUntil - now)
         guard !hard, s.kind != .greet else { return }
         var mates = [Int]()

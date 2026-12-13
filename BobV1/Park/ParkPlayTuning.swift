@@ -50,6 +50,8 @@ nonisolated enum ParkPlayTuning {
     nonisolated(unsafe) static var friendlierNew: Bool = flag("ParkFriendlier")
     /// The pair wait after a social (SocialMore.parkPairWait) and the extra pair roll interval are multiplied by this: ~1.5x the pair sessions (pair cooldowns per partner keep the same-partner spacing x this).
     static let pairCadenceMul: Float = 0.7
+    /// The real limiter (MoveMix): after a pair / group the body is quiet 10-16 s and the same two do not pair again for 30-45 s; neither was scaled by the waits above. At the park (friendlierNew) both are multiplied by these.
+    static let quietMul: Float = 0.7, pairAgainMul: Float = 0.6
     /// Friendship points (passive, social and the friendly-start lump) at the park are multiplied by this.
     static let friendGainMul: Float = 1.4
     // MARK: a mixed park (`-ParkSpread old` = off)
