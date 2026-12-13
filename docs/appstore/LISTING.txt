@@ -61,7 +61,7 @@ Hold the mic button and say your Jelmiko's name or a trick word. Your voice is t
 CALM AND PRIVATE
 - Works offline once installed. No account or sign-in.
 - No ads and no tracking. Optional one-time purchases (extra Jelmiko and clothing packs) are never needed to play: no subscriptions, nothing consumed, and purchases can be restored.
-- Anything that leaves the game (sharing a photo, opening the system Settings, or emailing support) is behind a grown-up hold button.
+- Real-money purchases ask for a 2-second press-and-hold check first.
 
 ON YOUR HOME SCREEN
 A widget shows how your Jelmiko are doing, and Live Activities can follow a race or bedtime.
@@ -79,7 +79,7 @@ Fact sources for the description (all on phone-jelly-final):
 - Theme colour + 'Match app icon to theme': Settings > Appearance (SettingsScreen.swift).
 - JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Jelmiko and clothing packs, 25 non-consumables bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
 - Voice on device: Voice/SpeechInput.swift (DictationTranscriber + SpeechAnalyzer); mic permission text in project.pbxproj.
-- Gate: UI/ParentGate.swift (share sheet, Settings, Shortcuts, support email). Widget + Live Activities (race, nap): JelbiesWidget/, LiveActivity/.
+- Purchase check (UI/ParentGate.swift): real-money purchases only. Widget + Live Activities (race, nap): JelbiesWidget/, LiveActivity/.
 Deliberately NOT promised (in flight or unverified): the Show's contestants, Park toys, anything about the Shop's furniture or named toys, Apple Intelligence,
 Siri phrases, ratings or ages, awards.
 'Works offline once installed' is used instead of 'never online' because iOS may download Apple's speech pack once when the mic is first used (done by the system, not by the game).

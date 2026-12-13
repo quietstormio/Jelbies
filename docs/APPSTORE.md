@@ -83,7 +83,7 @@ Made for calm, safe play
 - Works offline. There is no internet connection needed to play.
 - No accounts, no ads and no tracking. Optional one-time purchases (extra Jelmiko, clothing packs) exist; nothing is needed to play.
 - JellyCoins are earned by playing and cannot be bought.
-- Anything that leaves the game (sharing a photo, opening Settings, or emailing support) is behind a grown-up hold button.
+- Real-money purchases ask for a 2-second press-and-hold check first.
 - Voice is understood on the device and is never recorded or sent anywhere.
 
 Also on your Home Screen and Lock Screen
@@ -134,7 +134,7 @@ Count: 98 characters.
 - **Secondary: Entertainment.** Reason: it fits the "watch your pets" side of the app. (Alternative secondary: Education is not recommended, the app makes no learning claims.)
 - **Games subgenres to pick if prompted:** Simulation, then Family.
 
-Not in the Kids Category (owner decision, see memory "Launch decisions 11-08"). The grown-up hold gate is there so the app behaves well around children, but nothing in the listing should say "Kids Category" or "Made for Kids".
+Not in the Kids Category (owner decision, see memory "Launch decisions 11-08"). The purchase check is there so the app behaves well around children, but nothing in the listing should say "Kids Category" or "Made for Kids".
 
 Side effect to know about: Apple's page says apps with Games or Entertainment as primary or secondary category get an extra Korea regional rating (GRAC) on the Korean App Store. That is automatic and the rating is based on the answers in section 5.
 
@@ -152,15 +152,15 @@ Expected result: **4+**.
 
 | Question | Answer | Code fact |
 |---|---|---|
-| Parental Controls | No | The grown-up hold gate (UI/ParentGate.swift) stops a child from leaving the app (Settings, Shortcuts, the share sheet, the support email). It does not monitor, limit or filter content for a child, so the safest honest answer is No. If the form's wording makes you want to say Yes, it does not change the rating. |
+| Parental Controls | No | The purchase check (UI/ParentGate.swift) is a 2-second press-and-hold shown only before a real-money purchase. It does not monitor, limit or filter content for a child, so the safest honest answer is No. If the form's wording makes you want to say Yes, it does not change the rating. |
 | Age Assurance | No | No age checks, no Declared Age Range calls, no accounts (grep of the source finds none). |
 
 ### Capabilities
 
 | Question | Answer | Code fact |
 |---|---|---|
-| Unrestricted Web Access | No | No WKWebView or SFSafariViewController anywhere in BobV1/, Shared/ or JelbiesWidget/. The only URLs opened are `UIApplication.openSettingsURLString`, `shortcuts://` and a `mailto:` link, all behind the hold gate (UI/ParentGate.swift, Settings/SupportPage.swift) or the Ears "denied" hint. |
-| User-Generated Content | No | The player types Jelmiko names that stay on the device. Nothing is distributed to other people inside the app. A photo can be shared only through the system share sheet after the gate. |
+| Unrestricted Web Access | No | No WKWebView or SFSafariViewController anywhere in BobV1/, Shared/ or JelbiesWidget/. The only URLs opened are `UIApplication.openSettingsURLString`, `shortcuts://` and a `mailto:` link, all opened from Settings (Settings/SupportPage.swift) or the Ears "denied" hint. |
+| User-Generated Content | No | The player types Jelmiko names that stay on the device. Nothing is distributed to other people inside the app. A photo can leave only through the system share sheet. |
 | Social Media | No | No feeds, likes or sharing inside the app. |
 | Messaging and Chat | No | No player-to-player communication of any kind. Friends in the Park are computer-controlled visitors. |
 | Advertising | No | No ad SDK. The app never connects to anything. |
@@ -222,8 +222,8 @@ Expected result: **4+**.
 - **No analytics, no ads, no accounts.** Confirmed by the same grep. Optional one-time purchases exist (StoreKit 2, Store/SpringStore.swift): Apple handles the payment and the app sees no payment details; `ITSAppUsesNonExemptEncryption = false` in BobV1-Info.plist for the same reason.
 - **Speech runs on the device.** Voice/SpeechInput.swift uses `DictationTranscriber` and `SpeechAnalyzer` (the newer on-device framework, not `SFSpeechRecognizer`), with `AssetInventory` to install the language pack. The audio is turned into text in memory; there is no recording to a file. The microphone usage string says so: "Sound is understood on your phone and is never recorded or sent anywhere."
 - **Ears (the optional always-on listening) is off by default.** Audio/EarsListener.swift reduces the audio to signal measurements and then drops it.
-- **Photos stay in the app.** Pictures are kept in Documents/Photos (Photo/PhotoAlbum.swift); the app never writes to or reads the Photos library and has no photo usage string. There is no camera use (no `AVCaptureSession`, no camera usage string); Photo mode takes pictures of the 3D game scene.
-- **Share sheet is the user's choice.** The system share sheet only opens after the hold gate (`GatedShareButton`). What the user sends is up to them and is not collected by us.
+- **Photos stay in the app.** Pictures are kept in Documents/Photos (Photo/PhotoAlbum.swift); the player can save one to the Photos library through the share sheet's Save Image (add-only permission, `NSPhotoLibraryAddUsageDescription`: "Save your Jelmiko photos to your Photos."); the app never reads the library. There is no camera use (no `AVCaptureSession`, no camera usage string); Photo mode takes pictures of the 3D game scene.
+- **Share sheet is the user's choice.** The system share sheet opens at once (`GatedShareButton`; the purchase check is not applied to it). What the user sends is up to them and is not collected by us.
 - **Apple Intelligence stays on device.** Voice/VoiceIntent.swift and AI/TierA.swift use `FoundationModels` (Apple's on-device model, no network) only to read free-phrased voice commands, guarded by `canImport` and availability checks, with a rule-based fallback. It writes no text the player sees.
 - **Widget and Live Activities are local.** The app and widget share data through the App Group `group.io.mgsllc.BobV1` (BobV1.entitlements). Live Activities are started with `pushType: nil` (LiveActivity/LiveActivities.swift), so there are no push tokens and nothing leaves the device.
 - **Matching documents.** docs/PRIVACY.md and the in-app Privacy page (Settings/PrivacyPage.swift) both say "no data collected".
@@ -244,7 +244,7 @@ After archiving, use Xcode's "Generate Privacy Report" and "Validate App" to con
 ### Things that could contradict "Data Not Collected" (checked, none is a collection by us)
 
 1. **Speech language pack download.** The first voice use may make iOS download Apple's speech model (`AssetInventory.assetInstallationRequest` in Voice/SpeechInput.swift; the in-app notice says "Connect to Wi-Fi or mobile data, then tap the mic again"). The download is done by the system, not by the app, and no game data goes with it. docs/PRIVACY.md already says this. It does mean "never online" needs one footnote: a one-time system download for voice. If a reviewer asks, point to this.
-2. **Photos and share sheet.** Pictures stay in the app; sharing is user-initiated.
+2. **Photos and share sheet.** Pictures stay in the app; saving to Photos (add-only) and sharing are user-initiated.
 3. **Apple Intelligence.** Apple's on-device model, used only for voice commands; not off-device.
 4. **App Group and Live Activity.** Local sharing only.
 5. **Mic permission strings are in the build.** Permission prompts are not collection, but a reviewer will see them, so the review notes explain them (section 7).
@@ -270,8 +270,8 @@ QUICK TOUR
 - Photo mode: gear icon (top-left) > Settings > Photo mode.
 - Settings (gear icon) also has Sound, Accessibility, Voice, Privacy, Help & Support, Reset save and a theme colour with matching alternate app icons.
 
-GROWN-UP GATE
-Anything that leaves the game is behind a grown-up check: sharing a photo, opening the system Settings or Shortcuts, and the "Write to us" support email button. The check is a button that must be pressed and held for 2 seconds. With VoiceOver on, activating the button asks "Are you a grown-up?" once more. Hold the button to pass. Cancel closes it.
+PURCHASE CHECK
+Before any real-money purchase the game shows a check: a button that must be pressed and held for 2 seconds. With VoiceOver on, activating the button asks "Are you sure?" once more. Cancel closes it. Nothing else is gated: sharing a photo, opening the system Settings or Shortcuts, and the "Write to us" email button work at once.
 
 MICROPHONE AND SPEECH RECOGNITION
 The microphone is used only while the player holds the mic button (bottom-left) to say a Jelmiko's name or a trick word, or while the optional "Ears" setting is on (off by default). Speech is turned into text on the device by Apple's on-device speech framework (DictationTranscriber / SpeechAnalyzer). Audio is not recorded to a file and is never sent anywhere. The first use may make iOS download Apple's small speech language pack once; the app itself makes no network request. If permission is denied, the app keeps working, and commands can be typed in the trick book instead. Photos permission is add-only, used only for the Save to Photos button in Photo mode. There is no camera access.
