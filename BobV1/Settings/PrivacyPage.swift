@@ -83,14 +83,10 @@ extension InfoPage where Extra == EmptyView {
 }
 
 enum PrivacyText {
-    static let effective = "2026-11-09"
     static let contact = "dione@mgsllc.io"
-    /// The page's sections; the "Grown-up check" one only while `ParentGate.required` (the gate is off by default).
-    static var sections: [InfoSection] { ParentGate.required ? allSections : allSections.filter { $0.heading != "Grown-up check" } }
+    /// The page's sections; the "Hold button" one only while `ParentGate.required` (the gate is off by default).
+    static var sections: [InfoSection] { ParentGate.required ? allSections : allSections.filter { $0.heading != "Hold button" } }
     private static let allSections: [InfoSection] = [
-        InfoSection(heading: "Who we are", paragraphs: [
-            "Jelmiko is made by MGS LLC. Effective \(effective).",
-            "In short: Jelmiko works offline and never sends anything anywhere."]),
         InfoSection(heading: "No data collected", paragraphs: [
             "The game never connects to our servers or anyone else's. There are no accounts, no ads, no tracking and no analytics. We do not collect any data about you or your child."]),
         InfoSection(heading: "Microphone and voice", paragraphs: [
@@ -98,9 +94,9 @@ enum PrivacyText {
             "What you say is turned into words on the device by Apple's on-device speech recognition. It is never recorded to a file or sent anywhere.",
             "Apple may download its speech model once over the internet. That download is done by iOS, not by Jelmiko, and no game data goes with it."]),
         InfoSection(heading: "Photos", paragraphs: [
-            "Photos taken in Photo mode stay inside the app. They only leave it if you choose to share them."]),
-        InfoSection(heading: "Grown-up check", paragraphs: [
-            "Anything that leaves the game is behind a grown-up hold button: sharing photos, opening the device's Settings or Shortcuts, and emailing Support."]),
+            "Photos taken in Photo mode stay inside the app unless you choose to save or share them."]),
+        InfoSection(heading: "Hold button", paragraphs: [
+            "Anything that leaves the game is behind a hold button: sharing photos, opening the device's Settings or Shortcuts, and emailing Support."]),
         InfoSection(heading: "Names and saves", paragraphs: [
             "The names you type and everything your Jelmiko have earned stay on this device."]),
         InfoSection(heading: "Purchases", paragraphs: [
@@ -111,6 +107,9 @@ enum PrivacyText {
             "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your device."]),
         InfoSection(heading: "Contact", paragraphs: [
             "Questions? Email \(contact)."]),
+        InfoSection(heading: "Who we are", paragraphs: [
+            "Jelmiko is made by MGS LLC.",
+            "In short: Jelmiko works offline and never sends anything anywhere."]),
     ]
 }
 

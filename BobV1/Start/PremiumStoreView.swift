@@ -668,7 +668,7 @@ struct PremiumStoreView: View {
                 quietCapsule("Not available right now", id: "premium-unavailable")
                 Text("Packs can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
             case .pending:
-                Label("Waiting for a grown-up to approve", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
+                Label("Waiting for approval", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                     .accessibilityIdentifier("premium-pending")
             case .owned:

@@ -50,8 +50,8 @@ struct ParentGateView: View {
         }
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         .presentationBackground(.clear)
-        .confirmationDialog("Are you a grown-up?", isPresented: $confirmVO, titleVisibility: .visible) {
-            Button("Yes, I am a grown-up") { pass() }
+        .confirmationDialog("Are you sure?", isPresented: $confirmVO, titleVisibility: .visible) {
+            Button("Yes") { pass() }
             Button("Cancel", role: .cancel) { }
         }
         .accessibilityIdentifier("parent-gate")
@@ -62,13 +62,13 @@ struct ParentGateView: View {
             Image(systemName: "person.2.fill")
                 .font(.system(size: 30, weight: .semibold)).foregroundStyle(FocusStyle.brown)
                 .accessibilityHidden(true)
-            Text("Ask a grown-up")
+            Text("Press and hold")
                 .font(SK.font(24, .heavy)).foregroundStyle(FocusStyle.brown)
                 .accessibilityAddTraits(.isHeader)
-            Text(purchase ? "This costs real money. A grown-up can press and hold the button for 2 seconds." : "This goes outside Jelmiko. A grown-up can press and hold the button for 2 seconds.")
+            Text(purchase ? "This costs real money. Press and hold the button for 2 seconds." : "This goes outside Jelmiko. Press and hold the button for 2 seconds.")
                 .font(SK.font(15, .medium)).foregroundStyle(FocusStyle.brown)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HoldToConfirm(title: "Hold for a grown-up", id: "parent-gate-hold", tint: FocusStyle.brown,
+            HoldToConfirm(title: "Hold to continue", id: "parent-gate-hold", tint: FocusStyle.brown,
                           done: pass, accessibilityActivate: { confirmVO = true })
                 .padding(.top, 4)
             Button { cancel() } label: {
@@ -126,7 +126,6 @@ struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     static func make(items: [Any]) -> UIActivityViewController {
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        vc.excludedActivityTypes = [.saveToCameraRoll]          // (no saving to the phone's photo library from the share sheet either)
         return vc
     }
     func makeUIViewController(context: Context) -> UIActivityViewController { Self.make(items: items) }
