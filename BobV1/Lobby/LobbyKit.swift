@@ -926,7 +926,7 @@ struct LobbySheet<Content: View>: View {
                     }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 60 { close() } })
-                    ScrollView { content.padding(.bottom, full || pad ? 0 : 94).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
+                    ScrollView { content.padding(.bottom, 0).background(GeometryReader { Color.clear.preference(key: SheetContentHeight.self, value: $0.size.height) }) }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollEdgeFadeVertical()
                         .onPreferenceChange(SheetContentHeight.self) { contentH = $0 }
