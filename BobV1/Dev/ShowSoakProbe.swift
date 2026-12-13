@@ -170,7 +170,7 @@ final class ShowSoakProbe {
     }
     /// Fields that exist only on the newer builds (show-trick-tut-r1): the one place to stub when this file is carried onto an older commit.
     private func newFields(_ show: ShowFlow) -> [String: Any] {
-        ["rivalPre": show.rivalPre, "prePending": show.prePending, "tutorialUp": show.trickTutorialUp, "preTurnDone": show.soakPreTurnDone, "tutDismissed": show.tutorialDismissed,
+        ["rivalPre": show.rivalPre, "prePending": show.prePending, "tutorialUp": show.coachPending, "preTurnDone": show.soakPreTurnDone,
          "hintStored": UserDefaults.standard.bool(forKey: ShowFlow.trickTutorialKey)]
     }
     private func flowSig(_ o: [String: Any]) -> String {

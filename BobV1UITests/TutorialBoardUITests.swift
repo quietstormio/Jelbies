@@ -43,10 +43,8 @@ final class TutorialBoardUITests: XCTestCase {
     }
 
     func testPickAMove() {
-        let n = launch(["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-ShowStart", "1", "-ShowAuto", "1", "-ShowRank", "puddle"])
-        let end = Date().addingTimeInterval(240)
-        while Date() < end, !el("trick-tutorial").exists { usleep(500_000) }
-        XCTAssertTrue(el("trick-tutorial").exists, "Pick a move never showed"); shot("\(n)_pickamove")
+        let n = launch(["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-ShowStart", "1", "-ShowRank", "puddle"])
+        XCTAssertTrue(el("tip-show-coach").waitForExistence(timeout: 120), "the first Show's coach card never showed"); shot("\(n)_showcoach")
     }
 
     /// Capture aid (11-29 pinned walkthrough): the step in TUT_STEP, pictured in TUT_CONFIG's orientation.

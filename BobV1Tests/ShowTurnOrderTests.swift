@@ -95,34 +95,39 @@ final class ShowTurnOrderTests: XCTestCase {
         XCTAssertTrue(slots.contains(where: { $0 > 0 }), "sometimes the entrants go first")
     }
 
-    /// The tutorial card: up over the walk-out until his first go (or a tap), on every visit until he has picked a move once; then never.
-    func testTrickTutorialShowsUntilAMoveIsPickedOnce() {
-        let suite = "show.tests.tutorial.\(UUID().uuidString)"
+    /// The first-Show coach: the stepped card holds the Show (no clock) until the last Next, is remembered, and is never shown again; an old "Pick a move" flag counts as seen; the Trick round has no card of its own.
+    func testFirstShowCoachIsShownOnceAndOldFlagCountsAsSeen() {
+        let suite = "show.tests.coach.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: suite)!
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func newFlow() -> ShowFlow {
             let f = ShowFlow(); f.songClock = { _ in nil }; f.audioReady = { _ in true }; f.cue = { _ in }
-            f.randomTurnOrder = false; f.tutorialDefaults = d
+            f.randomTurnOrder = false; f.tutorialDefaults = d; f.coachNeeded = { true }
             f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
             run(f, seconds: 2) { f.phase == .stage }
-            f.finishLook(); run(f, seconds: 6) { f.beat == .dancing }; run(f, seconds: 30) { f.beat == .danced }
-            f.finishDance()
             return f
         }
         let a = newFlow()
-        XCTAssertTrue(a.trickEntering); XCTAssertTrue(a.trickTutorialUp, "up while they walk out")
-        run(f: a, 0.5)
-        XCTAssertTrue(a.trickTutorialUp, "held for a readable moment")
-        run(a, seconds: 8) { !a.trickEntering }
-        XCTAssertFalse(a.trickEntering); XCTAssertFalse(a.trickTutorialUp, "gone when his go starts")
-        XCTAssertFalse(d.bool(forKey: ShowFlow.trickTutorialKey), "not picked yet: still owed")
-        let b = newFlow()
-        XCTAssertTrue(b.trickTutorialUp, "next visit: shown again, he never picked")
-        b.dismissTrickTutorial(); XCTAssertFalse(b.trickTutorialUp, "a tap puts it away")
-        run(b, seconds: 8) { !b.trickEntering }
-        b.pick(.sit)
-        XCTAssertTrue(d.bool(forKey: ShowFlow.trickTutorialKey), "a pick lands: remembered")
-        XCTAssertFalse(newFlow().trickTutorialUp, "never again")
+        XCTAssertTrue(a.coachPending, "the first Show: the card is up")
+        let held = a.lookAge; run(f: a, 5)
+        XCTAssertEqual(a.lookAge, held, "the Show waits behind the card")
+        XCTAssertEqual(a.round, .look)
+        for i in 0..<ShowHelp.steps.count {
+            XCTAssertTrue(a.coachPending); XCTAssertEqual(a.coachStep, i)
+            XCTAssertFalse(d.bool(forKey: ShowFlow.coachKey), "written only on the last Next")
+            a.advanceCoach()
+        }
+        XCTAssertFalse(a.coachPending); XCTAssertTrue(d.bool(forKey: ShowFlow.coachKey))
+        run(f: a, 1); XCTAssertGreaterThan(a.lookAge, held, "after the last Next the Show runs as before")
+        XCTAssertFalse(newFlow().coachPending, "never again")
+        let old = UserDefaults(suiteName: suite + ".old")!
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite + ".old") }
+        old.set(true, forKey: ShowFlow.trickTutorialKey)
+        let f = ShowFlow(); f.tutorialDefaults = old; f.coachNeeded = { true }
+        f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
+        XCTAssertFalse(f.coachPending, "the old Pick a move flag counts as seen")
+        XCTAssertTrue(ShowHelp.steps.contains { $0.title == "Pick a move" && $0.text == "More stars, more points." })
+        XCTAssertEqual(ShowHelp.lobbyRows.count, 3)
     }
     private func run(f: ShowFlow, _ s: Float) { run(f, seconds: s) }
 

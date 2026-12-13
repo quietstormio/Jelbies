@@ -144,12 +144,14 @@ final class ShowSoakUITests: XCTestCase {
         let t0 = Date()
         var returned = false, turnsDone = -1, lastProgress = Date(), results = false, picks = 0
         var fired = Set<String>()
+        var coachTaps = 0
         let bgPhases = ["walkout", "rival-go", "player-go", "results"]
         var cardsSeenAt = Date(), cardsCheckedAt = Date.distantPast, queuedTurns = Set<Int>(), yourGoSince: Date?
         let homeAt = ["walkout", "rival-go", "player-go", "player-trick", "player-back"][rand(5)]          // (no Home pill on the results card: Done is the way home there)
         while Date().timeIntervalSince(t0) < 480 {
             guard app.state == .runningForeground else { XCTFail("[\(tag)] the app is not in the foreground (crashed?): \(app.state.rawValue)"); shot("\(tag)_gone"); return false }
             reportFails(tag)
+            if env["SOAK_SHOTS"] != "1", coachTaps < 4 { let t = el(app, "tip-got-it"); if t.exists, t.isHittable { press(t); coachTaps += 1; log("[\(tag)] coach Next (before begin)"); usleep(600_000); continue } }          // (the first Show's coach card holds the Show: begin comes only after the last Next)
             if count("begin") <= begins { usleep(500_000); if Date().timeIntervalSince(t0) > 40 { XCTFail("[\(tag)] the Show never began"); shot("\(tag)_nobegin"); return false }; continue }
             if count("end") >= count("begin") { break }          // (home again: after a Forfeit)
             let f = lastFlow() ?? [:]
@@ -196,10 +198,10 @@ final class ShowSoakUITests: XCTestCase {
             let next = el(app, "dance-next")
             if Int(Date().timeIntervalSince(t0)) % 10 == 0, fired.insert("hb\(Int(Date().timeIntervalSince(t0)))").inserted { log("[\(tag)] poll phase=\(phase) round=\(round) turns=\(turns) next.exists=\(next.exists) hittable=\(next.exists && next.isHittable)") }
             if round == "dance", next.exists, next.isEnabled, !next.frame.isEmpty { press(next); log("[\(tag)] Next: Trick"); continue }
-            if round == "trick", f["tutorialUp"] as? Bool == true, env["SOAK_SHOTS"] != "1", rand(6) == 0, fired.insert("tut\(turns)").inserted { let t = el(app, "trick-tutorial"); if t.exists { t.tap() } }
+            if f["tutorialUp"] as? Bool == true, env["SOAK_SHOTS"] != "1" { let t = el(app, "tip-got-it"); if t.exists, t.isHittable { press(t); log("[\(tag)] coach Next"); continue } }          // (the first Show's coach card holds the Show until the last Next)
             // evidence frames (SOAK_SHOTS=1): the hint card over a first-ever Show, and the always-up cards while the entrants go
             if env["SOAK_SHOTS"] == "1" {
-                if round == "trick", f["tutorialUp"] as? Bool == true, fired.insert("shot-hint").inserted { usleep(1_200_000); shot("\(tag)_hintcard"); usleep(2_500_000); shot("\(tag)_hintcard_later") }
+                if f["tutorialUp"] as? Bool == true, fired.insert("shot-hint").inserted { usleep(1_200_000); shot("\(tag)_hintcard"); usleep(2_500_000); shot("\(tag)_hintcard_later") }
                 if round == "trick", phase == "rival-go", turns >= 1, fired.insert("shot-cards").inserted { usleep(900_000); shot("\(tag)_cards_while_rivals_go") }
             }
             // show-perfect-r1: the cards are up and enabled from the first second of the Trick round (every 3 s the screen is asked); not his go yet = a tap QUEUES the move ("Up next"), once per turn at random
