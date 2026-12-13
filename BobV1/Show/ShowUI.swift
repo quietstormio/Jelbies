@@ -590,6 +590,13 @@ struct SlotChip: View {
 
 // MARK: - Studio
 
+/// The stage's frame: its design height, or on the iPad two-column page anything up to 2 times that (the free height goes into the picture; 2 so the left column can keep up with a taller right one).
+private struct StageFrame: ViewModifier {
+    let height: CGFloat
+    @Environment(\.lobbyFillHeight) private var fillH
+    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, minHeight: height, maxHeight: fillH ? height * 2 : height) }
+}
+
 struct StudioScreen: View {
     let care: GameCare
     @Binding var who: Int
@@ -624,6 +631,7 @@ struct StudioScreen: View {
             rankRow.padding(.top, Space.groupTight)
             placeInfo.padding(.top, Space.rowTight).padding(.horizontal, 2)
         }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage-column")
     }
     /// The rank's one-line blurb (8 under the chips, its natural height) and, 12 under it, the prize pills.
     private var placeInfo: some View {
@@ -640,17 +648,44 @@ struct StudioScreen: View {
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }) { who = $0 }
+            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, padHeadingGap: Space.headerGap) { who = $0 }
             readyCard
         }
     }
     private var enterBar: some View {
         LobbyBottomBar(playID: "studio-show", playTitle: "Enter Jelly Show", playIcon: .star, blocked: blocker != nil, why: blocker, play: { show() }, height: Space.buttonH)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { TipWindowHost.showBarFrame = $0 })          // (the tip card stands clear above it on iPad)
+            .onDisappear { TipWindowHost.showBarFrame = .zero }
     }
 
     /// iPad landscape only: the stage, ranks and prizes on the left, the contestant picker and the Show-ready card on the right, the Enter bar right under them
     /// (LobbyScreen's one capped column leaves wide empty sides and a gap above the button).
     private var padLandscape: some View {
+        GeometryReader { g in
+            // the same arrangement, laid out in a smaller design window and drawn bigger by the largest scale at which all of it fits (PadFit.swift, PadPageFill); the page below is the fall-back
+            ViewThatFits(in: .vertical) {
+                PadPageFill(window: g.size, minDesignWidth: 736, continuous: true) { padLandscapeFilled }
+                padLandscapeScrolling
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .background(LobbyTheme.studio.background.ignoresSafeArea())
+    }
+
+    private var padLandscapeFilled: some View {
+        // PadTwoColumnLayout takes EXACTLY five children, in this order: header, left column, right column, buttons, why line
+        PadTwoColumnLayout(gutter: Space.gutter, section: Space.section) {
+            lobbyHeader.padding(.top, Space.rowTight).padding(.horizontal, Space.gutter)
+            leftColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+            rightColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+            VStack(spacing: 0) { enterBar }.padding(.horizontal, Space.gutter).padding(.bottom, Space.gutter)
+            Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8).padding(.horizontal, Space.gutter)
+        }
+        .environment(\.lobbyFillHeight, true)
+    }
+
+    private var padLandscapeScrolling: some View {
         VStack(spacing: 0) {
             lobbyHeader.padding(.top, 8).padding(.horizontal, 24)
             // when both columns fit they take their natural height (so the Enter bar sits right under them); only if they do not fit do they scroll
@@ -666,7 +701,7 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, 24).padding(.top, 6)
             VStack(spacing: 0) {
-                Text(blocker ?? " ").font(SK.font(12, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
+                Text(blocker ?? " ").font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("studio-why")
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
                 enterBar
             }
@@ -749,9 +784,9 @@ struct StudioScreen: View {
                 Spacer()
                 HStack(alignment: .bottom) {
                     if dressed {
-                        Text("Gold edge =\nmatches \(theme.main.title)").font(SK.font(12.5, .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
+                        Text("Gold edge =\nmatches \(theme.main.title)").font(SK.font(PadLayout.min13(12.5), .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
                     } else {
-                        Text("Dress for \(theme.main.title) + \(theme.friend.title)").font(SK.font(12.5, .black)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 124, alignment: .leading)
+                        Text("Dress for \(theme.main.title) + \(theme.friend.title)").font(SK.font(PadLayout.min13(12.5), .black)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 124, alignment: .leading)
                             .accessibilityIdentifier("studio-dress-hint")
                     }
                     Spacer(minLength: 6)
@@ -770,13 +805,13 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, Space.card).padding(.top, Space.rowTight).padding(.bottom, Space.row)          // (caption + Dress up sit inside the corner arcs)
         }
-        .frame(maxWidth: .infinity, minHeight: Self.stageHeight(compact), maxHeight: Self.stageHeight(compact))          // tall: the contestant is a big action shot
+        .modifier(StageFrame(height: Self.stageHeight(compact)))          // tall: the contestant is a big action shot
         .clipShape(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage")
     }
 
     private func themeChip(_ t: WearTag, _ prefix: String) -> some View {
-        Text("\(prefix)\(t.title)").font(SK.font(12, .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
+        Text("\(prefix)\(t.title)").font(SK.font(PadLayout.min13(12), .black)).foregroundStyle(SK.ink).padding(.horizontal, 9).frame(minHeight: 22).background(Capsule().fill(ShowUI.tag(t)))
     }
 
     /// The rank to enter: one pill per rank (locked ones say what opens them).
@@ -806,7 +841,7 @@ struct StudioScreen: View {
                 }
             }
             .padding(.vertical, -((Space.tapMin - Space.chipH) / 2))
-            if let rankHint { Text(rankHint).font(SK.font(12, .bold)).foregroundStyle(ShowUI.lilacPale).lineLimit(2).accessibilityIdentifier("studio-rank-hint") }
+            if let rankHint { Text(rankHint).font(SK.font(PadLayout.min13(12), .bold)).foregroundStyle(ShowUI.lilacPale).lineLimit(2).accessibilityIdentifier("studio-rank-hint") }
         }
         .padding(.horizontal, 2)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-ranks")

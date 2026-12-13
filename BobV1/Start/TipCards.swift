@@ -16,6 +16,7 @@ struct TipPlace: Equatable {
     var offset: CGFloat = 62
     var faces = false
     var pointerX: CGFloat? = nil
+    var lift: CGFloat? = nil          // (iPad landscape, bottom cards: the card's bottom edge this far above the screen bottom, instead of the corner spot)
 
     static func of(_ id: String) -> TipPlace {
         switch id {
@@ -61,7 +62,7 @@ enum TipPlacement {
             let bottom = size.height - (place.offset < 0 ? safe.bottom + 12 : place.offset)
             return CGPoint(x: (size.width - w) / 2, y: bottom - h)
         case (.bottom, true):
-            let bottom = size.height - safe.bottom - 12
+            let bottom = size.height - (place.lift ?? (safe.bottom + 12))
             let x = size.width - max(safe.right, 40) - 20 - w
             let c = CGPoint(x: x, y: bottom - h)
             if !avoidMap.isEmpty, covers(CGRect(origin: c, size: CGSize(width: w, height: h))) {
@@ -141,6 +142,11 @@ struct TipOverlay: View {
             place.offset = max(size.height - r.minY + 14, 100)
             pointer = r.midX - (size.width - w) / 2
         }
+        if card.id == "show", HUDLayout.isPad, min(size.width, size.height) >= 700 {
+            let r = TipWindowHost.showBarFrame          // (published by the Enter bar: the card's bottom edge stands 16 pt above it, whatever the page scale)
+            place.offset = r.height > 0 ? max(size.height - r.minY + 16, 108) : 156
+            if landscape { place.lift = place.offset }
+        }          // (iPad window: the lobby page fills it and its "Enter Jelly Show" bar stands up to ~145 pt above the bottom; the card sits clear above it, never over the button)
         return (place, pointer)
     }
 
@@ -216,6 +222,7 @@ enum TipWindowHost {
     static var springSlot: CGRect?
     /// The Profile's Styles row in window points (published by the row; the "styles" card stands on it).
     static var stylesFrame: CGRect = .zero
+    static var showBarFrame: CGRect = .zero          // (iPad: the Jelly Show lobby's Enter bar, global frame; zero when it is not up)
     /// The Profile's Trophies card in window points (published by the card; the "trophies" card stands on it).
     static var trophiesFrame: CGRect = .zero
 
