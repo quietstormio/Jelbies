@@ -304,7 +304,8 @@ struct SkinPackPage: View {
         .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
     }
 
-    private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) }
+    private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) && !(locked && Self.isBuy(buyState)) }
+    private static func isBuy(_ s: PremiumCardState.Bar) -> Bool { if case .buy = s { return true }; return false }          // (the Full Game button carries its price only: the premium store has the "Costs real money" line)
 
     private func bundleButton(_ price: String) -> some View {
         Button { AudioHub.shared.uiTap(); gateTarget = .bundle; gate = true } label: {

@@ -1594,11 +1594,8 @@ struct AdoptionCenter: View {
     }
     private var unlockEnabled: Bool { (store.fullGamePrice != nil || store.trialLocalUnlock) && !store.isFullGamePending && !store.isFullGameBusy }          // (trialLocalUnlock: TRIAL ONLY)
     private func unlockLabel(_ u: CGFloat) -> some View {
-        VStack(spacing: 1) {
-            Text(unlockText)
-            if store.fullGamePrice != nil { Text("Costs real money").font(SK.font(fs(12.5, real: 11.5, u), .bold)).opacity(0.9) }
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0). Costs real money." } ?? unlockText)
+        Text(unlockText)          // (no "Costs real money" line here: the premium store says it; the price is on the button)
+            .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? unlockText)
     }
     private func unlockNow() { Task { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) } } }
     private func ctaAction() {
