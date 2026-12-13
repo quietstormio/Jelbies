@@ -49,7 +49,12 @@ final class JellyPortraitRenderer {
 
     /// Builds a portrait rig without a long stall of the main thread: the body is built and dropped off-main, the walk to the front spot (the brain is
     /// main-actor) runs in short slices that yield in between. Returns nil when the GPU is unavailable, the task is cancelled or `deadline` passes.
-    static func make(size: Int = 360, deadline: ContinuousClock.Instant? = nil) async -> JellyPortraitRenderer? {
+    /// Dev A/B (`-PerfOldWidget 1`, dev builds only): the old path (a 15-tick slice per yield, the render blocks main until the GPU is done).
+    static let oldPath = DevArgs.enabled && UserDefaults.standard.bool(forKey: "PerfOldWidget")
+    /// The main thread works at most this long per slice of the walk (then sleeps `sliceRest` so frames are drawn in between). Slicing never changes the tick sequence, so the pictures are the same.
+    static let sliceBudget = 0.004, sliceRest = Duration.milliseconds(12)
+
+    static func make(size: Int = 360, deadline: ContinuousClock.Instant? = nil, legacy: Bool = oldPath) async -> JellyPortraitRenderer? {
         let rig = await Task.detached(priority: .utility) { Rig() }.value
         let sim = rig.sim, skinner = rig.skinner
         guard !Task.isCancelled else { return nil }
@@ -74,11 +79,20 @@ final class JellyPortraitRenderer {
         let brain = built.brain, r = built.r, t = built.t
         // walk to the front (call) spot, face the camera and settle: the same spot the focus close-up frames
         brain.request(.goTo(GameCamera.callSpot))
-        var left = 60 * 5 + 30
+        var left = 60 * 5 + 30          // (330 ticks, the same for both paths)
         while left > 0 {
-            PerfMeter.span("widget.make.walk") { for _ in 0..<min(15, left) { brain.tick(sim: sim, skinner: skinner, dt: sim.stepDt, touched: false); sim.step() } }
-            left -= 15
-            await Task.yield()
+            if legacy {
+                PerfMeter.span("widget.make.walk") { for _ in 0..<min(15, left) { brain.tick(sim: sim, skinner: skinner, dt: sim.stepDt, touched: false); sim.step() } }
+                left -= 15
+                await Task.yield()
+            } else {
+                // ticks for about 4 ms of main-thread time (at least one), then a real pause: a frame is drawn between two slices
+                let t0 = CACurrentMediaTime()
+                PerfMeter.span("widget.make.walk") {
+                    repeat { brain.tick(sim: sim, skinner: skinner, dt: sim.stepDt, touched: false); sim.step(); left -= 1 } while left > 0 && CACurrentMediaTime() - t0 < sliceBudget
+                }
+                try? await Task.sleep(for: sliceRest)
+            }
             if Task.isCancelled || deadline.map({ ContinuousClock.now >= $0 }) == true { return nil }
         }
         return JellyPortraitRenderer(size: size, sim: sim, skinner: skinner, brain: brain, ren: r, target: t)
@@ -123,6 +137,7 @@ final class JellyPortraitRenderer {
         let light = GameCamera.light(centroid: sim.centroid())
         var ok = true
         for _ in 0..<max(frames, 1) {
+            let enc = PerfMeter.sub("widget.render.encode") { () -> MTLCommandBuffer? in
             ren.beginFrame()
             skinner.update(x: sim.x, index: Self.renderMesh.index, into: ren.dynPointer)
             var fp = FrameParams()
@@ -132,13 +147,50 @@ final class JellyPortraitRenderer {
             ren.setUniforms(camera: cam, light: light, palette: pal, params: fp, viewSize: SIMD2<Float>(Float(size), Float(size)))
             guard let cmd = ren.queue.makeCommandBuffer() else { return nil }
             ren.draw(to: target, commandBuffer: cmd, showMesh: false)
-            cmd.waitUntilCompleted()
+            return cmd
+            }
+            guard let cmd = enc else { return nil }
+            PerfMeter.sub("widget.render.wait") { cmd.waitUntilCompleted() }
             if cmd.status != .completed { ok = false }
         }
         guard ok else { return nil }
+        return PerfMeter.sub("widget.render.getBytes") { readPixels() }
+    }
+
+    private func readPixels() -> [UInt8] {
         var px = [UInt8](repeating: 0, count: size * size * 4)
         px.withUnsafeMutableBytes { target.getBytes($0.baseAddress!, bytesPerRow: size * 4, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0) }
         return px
+    }
+
+    /// The same picture as `render`, but the main thread does not block while the GPU draws: each frame is encoded (main), then awaited; the pixels are read after the last one.
+    func renderAsync(palette pal: Palette, look: BathLook, frames: Int = 2) async -> [UInt8]? {
+        ren.bathLook = look
+        ren.roomCacheEnabled = false
+        let cam = camera()
+        let light = GameCamera.light(centroid: sim.centroid())
+        var ok = true
+        for _ in 0..<max(frames, 1) {
+            let status: MTLCommandBufferStatus? = await withCheckedContinuation { (c: CheckedContinuation<MTLCommandBufferStatus?, Never>) in
+                PerfMeter.sub("widget.render.encode") {
+                    ren.beginFrame()
+                    skinner.update(x: sim.x, index: Self.renderMesh.index, into: ren.dynPointer)
+                    var fp = FrameParams()
+                    fp.shape = SIMD4<Float>(Shape.T, Shape.Ro, Shape.skin, Shape.pale)
+                    fp.exposure = 1; fp.meshAlpha = 0; fp.time = 3.7
+                    fp.bg = pal.matte ? melonCreamLinear : melonBackgroundLinear
+                    ren.setUniforms(camera: cam, light: light, palette: pal, params: fp, viewSize: SIMD2<Float>(Float(size), Float(size)))
+                    guard let cmd = ren.queue.makeCommandBuffer() else { c.resume(returning: nil); return }
+                    cmd.addCompletedHandler { c.resume(returning: $0.status) }
+                    ren.draw(to: target, commandBuffer: cmd, showMesh: false)
+                    if cmd.status == .notEnqueued { cmd.enqueue(); cmd.commit() }          // (draw declined to commit: nothing would ever complete)
+                }
+            }
+            guard let status else { return nil }
+            if status != .completed { ok = false }
+        }
+        guard ok else { return nil }
+        return PerfMeter.sub("widget.render.getBytes") { readPixels() }
     }
 
     /// PNG-encodes BGRA pixels (opaque) to `url`, atomically.

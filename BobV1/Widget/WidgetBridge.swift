@@ -188,7 +188,8 @@ final class WidgetBridge {
             await Task.yield()
             // GPU work only while active, and only inside the time budget: otherwise the previous PNG simply stays
             guard !Task.isCancelled, isForeground(), ContinuousClock.now < deadline, let url = portraitURL(i.id) else { break }
-            guard let px = renderer.render(palette: i.character.map { Self.palette($0) } ?? Self.palette(color: i.color), look: JellyPortraitRenderer.look(dirt: i.dirt, sparkle: i.sparkle)) else {
+            let pal = i.character.map { Self.palette($0) } ?? Self.palette(color: i.color), lk = JellyPortraitRenderer.look(dirt: i.dirt, sparkle: i.sparkle)
+            guard let px = JellyPortraitRenderer.oldPath ? renderer.render(palette: pal, look: lk) : await renderer.renderAsync(palette: pal, look: lk) else {
                 self.renderer = nil; break          // the GPU refused: rebuild the rig next time
             }
             let size = renderer.size
