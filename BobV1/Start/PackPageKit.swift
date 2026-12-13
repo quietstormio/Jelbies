@@ -9,19 +9,9 @@ import UIKit
 
 /// The words on the pack page that depend on the pack.
 enum PackText {
-    /// "5 clothes · 2 tricks"; singular forms "1 piece of clothing" / "1 trick"; a part that is zero is left out.
-    static func count(clothes: Int, tricks: Int) -> String {
-        var parts: [String] = []
-        if clothes > 0 { parts.append(clothes == 1 ? "1 piece of clothing" : "\(clothes) clothes") }
-        if tricks > 0 { parts.append(tricks == 1 ? "1 trick" : "\(tricks) tricks") }
-        return parts.joined(separator: " \u{00B7} ")
-    }
-    static func count(_ p: Pack) -> String { count(clothes: p.clothing.count, tricks: p.tricks.count) }
-}
-
-extension Pack {
-    /// A pack with no tricks has no Clothes / Tricks switch: the tile row moves up and shows the clothes.
-    var hasTricks: Bool { !tricks.isEmpty }
+    /// "7 clothes"; singular "1 piece of clothing".
+    static func count(clothes: Int) -> String { clothes == 1 ? "1 piece of clothing" : "\(clothes) clothes" }
+    static func count(_ p: Pack) -> String { count(clothes: p.clothing.count) }
 }
 
 /// The order of the clothes tiles: the pieces tried on by default first (one per slot, in pack order), then the rest in pack order.
@@ -123,7 +113,7 @@ enum PackTileMetrics {
         let size = labelSize(scale: sc)
         var f = UIFont.systemFont(ofSize: size, weight: .heavy)
         if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: size) }
-        let titles = p.clothing.map(\.title) + p.tricks.map(\.title)
+        let titles = p.clothing.map(\.title)
         let widest = titles.flatMap { $0.split(separator: " ").map(String.init) }.map { ($0 as NSString).size(withAttributes: [.font: f]).width }.max() ?? 0
         return max(base, ceil(widest) + 16 * sc + 6)          // (8 pt of padding each side, and a little room)
     }

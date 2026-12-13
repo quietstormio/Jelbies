@@ -53,8 +53,6 @@ final class PackPageCaptureUITests: XCTestCase {
         run("03b_cap_off_bare_head_portrait", bar: "buy") { app in
             for id in ["snapbackDc", "watchSport", "snapbackDc"] { self.el(app, "premium-try-\(id)").tap() }; sleep(3)
         }
-        run("04a_tricks_portrait", bar: "buy") { app in self.el(app, "premium-tab-1").tap(); sleep(1) }
-        run("04b_trick_playing_portrait", bar: "buy") { app in self.el(app, "premium-tab-1").tap(); sleep(1); self.el(app, "premium-play-moonwalk").tap(); sleep(2) }
         run("08a_owned_portrait", bar: "owned")
         run("08b_waiting_portrait", bar: "pending")
         run("08c_loading_portrait", bar: "loading")

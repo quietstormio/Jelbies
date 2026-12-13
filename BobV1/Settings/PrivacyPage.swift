@@ -100,7 +100,7 @@ enum PrivacyText {
         InfoSection(heading: "Names and saves", paragraphs: [
             "The names you type and everything your Jelmiko have earned stay on this device."]),
         InfoSection(heading: "Purchases", paragraphs: [
-            "Optional one-time purchases (extra Jelmiko, and packs of clothes and tricks) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
+            "Optional one-time purchases (extra Jelmiko, and packs of clothes) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
         InfoSection(heading: "Widgets and Live Activities", paragraphs: [
             "Widgets and Live Activities show the names, moods and pictures of your Jelmiko on your own Home Screen and Lock Screen. That information stays on your device."]),
         InfoSection(heading: "Delete everything", paragraphs: [

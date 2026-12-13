@@ -130,7 +130,7 @@ final class SpringStore {
         FullGame.entitled = ids.contains(FullGame.productID)
         hasFullGame = FullGame.unlocked
         defaults.set(ids.sorted(), forKey: Self.cacheKey)
-        PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces and tricks go with it, worn ones come off)
+        PackAccess.set(ownedPackIDs, fromStoreKit: true)          // (a refund / revoke leaves `ids`: the pieces go with it, worn ones come off)
         pendingIDs.subtract(ids)
     }
 

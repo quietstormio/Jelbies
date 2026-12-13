@@ -1,7 +1,7 @@
 //
 //  PackStoreTests.swift
 //  Premium packs (Store/Packs.swift): the pure content rules, then StoreKit's test environment (SKTestSession + JellySpring.storekit) for buy, Ask to Buy, refund, Restore,
-//  entitlement-owned wearables and tricks, no sell-back, and the not-loaded state (no price, no buy).
+//  entitlement-owned wearables (a pack never grants a trick), no sell-back, and the not-loaded state (no price, no buy).
 //
 
 import XCTest
@@ -55,7 +55,6 @@ final class PackStoreTests: XCTestCase {
             XCTAssertFalse(p.title.isEmpty); XCTAssertFalse(p.line.isEmpty); XCTAssertFalse(p.clothing.isEmpty)
             XCTAssertTrue(p.pilot, "pilot content is marked until the owner signs it off")
             for l in p.clothing { XCTAssertTrue(WearLook.unlisted.contains(l), "\(l) is an unlisted pack-2 pilot, so no coin shop sells it too") }
-            for t in p.tricks { XCTAssertFalse(TrickCatalog.isDefault(t)); XCTAssertNotNil(VoiceCoordinator.idleKind(for: t), "\(t) can be played as a preview") }
         }
         XCTAssertEqual(Set(Packs.allProductIDs).count, Packs.all.count)
     }
@@ -114,15 +113,15 @@ final class PackStoreTests: XCTestCase {
 
     // MARK: buy, entitlement grants everything
 
-    func testBuyGrantsEveryPieceAndTrickAndNothingIsCounted() async {
+    func testBuyGrantsEveryPieceAndNoTrickAndNothingIsCounted() async {
         let store = freshStore(); await store.loadProducts()
         let b = book()
         for l in capital.clothing { XCTAssertFalse(b.ownsLook(l)) }
-        for t in capital.tricks { XCTAssertFalse(b.knows(t, character: 0)) }
+        let locked = VoiceTrick.allCases.filter { !b.knows($0, character: 0) }          // (a pack never unlocks a trick)
         let out = await store.buy(pack: capital)
         XCTAssertEqual(out, .success); XCTAssertTrue(store.owns(pack: capital)); XCTAssertFalse(store.owns(pack: Packs.all[1]))
         for l in capital.clothing { XCTAssertTrue(b.ownsLook(l), "\(l)"); XCTAssertEqual(b.copies(l), 0, "never a copy"); XCTAssertTrue(PackAccess.grants(l)) }
-        for t in capital.tricks { XCTAssertTrue(b.knows(t, character: 0)); XCTAssertTrue(b.knows(t, character: 7), "every Jelmiko"); XCTAssertEqual(b.trickScope(t, character: 0), .everyone) }
+        for t in locked { XCTAssertFalse(b.knows(t, character: 0), "\(t): no pack grants a trick"); XCTAssertFalse(b.knows(t, character: 7)) }
         XCTAssertTrue(b.saved.wearables.isEmpty)
         let again = await store.buy(pack: capital)
         XCTAssertEqual(again, .alreadyOwned)
@@ -178,7 +177,6 @@ final class PackStoreTests: XCTestCase {
         }
         XCTAssertFalse(store.owns(pack: capital))
         for l in capital.clothing { XCTAssertFalse(b.ownsLook(l)) }
-        for t in capital.tricks { XCTAssertFalse(b.knows(t, character: 0)) }
         XCTAssertNil(b.worn(0, .head)); XCTAssertNil(b.worn(1, .head)); XCTAssertNil(b.worn(0, .hands))
         XCTAssertNil(b.saved.lastShow?["0"]?["head"])
     }

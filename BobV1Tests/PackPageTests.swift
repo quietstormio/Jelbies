@@ -1,7 +1,7 @@
 //
 //  PackPageTests.swift
 //  The premium pack page's pure parts (PackPageKit.swift) and the six pilot packs' table: the batch is exactly the 51 approved pieces (27 pilot + 24 of round 3), every piece has a picture,
-//  the tile order, the one-per-slot try-on, the count line, the bar state for each StoreKit state, packs without tricks, a feet piece, and the camera handed back on close.
+//  the tile order, the one-per-slot try-on, the count line, the bar state for each StoreKit state, no pack mentions tricks, a feet piece, and the camera handed back on close.
 //
 
 import XCTest
@@ -27,13 +27,14 @@ final class PackPageTests: XCTestCase {
         for l in all { XCTAssertNil(StoreCatalog.item(wearing: l), "\(l) is not a coin item") }
     }
 
-    func testPacksWithoutTricksHideTheSwitchAndReadRight() {
-        for slug in ["shades", "dapper", "chill", "showtime"] {
-            let p = Packs.pack(slug: slug)!
-            XCTAssertTrue(p.tricks.isEmpty, slug); XCTAssertFalse(p.hasTricks, slug)
-            XCTAssertEqual(PackText.count(p), "\(p.clothing.count) clothes", slug)
+    func testNoPackMentionsTricksAndCountsAreRight() {
+        for p in Packs.all {
+            XCTAssertEqual(PackText.count(p), p.clothing.count == 1 ? "1 piece of clothing" : "\(p.clothing.count) clothes", p.slug)
+            XCTAssertEqual(p.itemCount, p.clothing.count, p.slug)
+            XCTAssertFalse((p.title + p.line + PackText.count(p)).lowercased().contains("trick"), p.slug)
         }
-        XCTAssertTrue(Packs.featured.hasTricks); XCTAssertTrue(Packs.pack(slug: "hearts")!.hasTricks)
+        XCTAssertEqual(PackText.count(Packs.featured), "7 clothes")
+        XCTAssertEqual(PackText.count(Packs.pack(slug: "hearts")!), "7 clothes")
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.count, 8)
         XCTAssertEqual(Packs.pack(slug: "shades")!.clothing.suffix(4), [.nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset])
         XCTAssertEqual(Packs.pack(slug: "shades")!.line, "Shades and specs for every kind of day.")
@@ -48,11 +49,9 @@ final class PackPageTests: XCTestCase {
     // MARK: the page's words, order and try-on
 
     func testCountLineSingularAndPlural() {
-        XCTAssertEqual(PackText.count(clothes: 5, tricks: 2), "5 clothes \u{00B7} 2 tricks")
-        XCTAssertEqual(PackText.count(clothes: 1, tricks: 1), "1 piece of clothing \u{00B7} 1 trick")
-        XCTAssertEqual(PackText.count(clothes: 1, tricks: 0), "1 piece of clothing")
-        XCTAssertEqual(PackText.count(clothes: 0, tricks: 3), "3 tricks")
-        XCTAssertEqual(PackText.count(Packs.featured), "7 clothes \u{00B7} 2 tricks")
+        XCTAssertEqual(PackText.count(clothes: 5), "5 clothes")
+        XCTAssertEqual(PackText.count(clothes: 1), "1 piece of clothing")
+        XCTAssertEqual(PackText.count(Packs.featured), "7 clothes")
     }
 
     func testTileOrderIsTheDefaultTryOnFirstThenTheRestInPackOrder() {
@@ -208,7 +207,7 @@ final class PackPageTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(w, 104 * sc, p.slug)
                 var f = UIFont.systemFont(ofSize: PackTileMetrics.labelSize(scale: sc), weight: .heavy)
                 if let d = f.fontDescriptor.withDesign(.rounded) { f = UIFont(descriptor: d, size: f.pointSize) }
-                for t in p.clothing.map(\.title) + p.tricks.map(\.title) {
+                for t in p.clothing.map(\.title) {
                     for word in t.split(separator: " ") { XCTAssertLessThanOrEqual((String(word) as NSString).size(withAttributes: [.font: f]).width + 16 * sc, w, "\(t): \(word)") }
                 }
             }
