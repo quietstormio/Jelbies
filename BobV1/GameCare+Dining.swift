@@ -11,8 +11,8 @@ import Foundation
 import simd
 
 extension GameCare {
-    /// `callRunning` (set by a Come call, cleared when it arrives) can never hold a meal for more than this many seconds of the meal's own clock; only with the soft wake on.
-    static func softMealWakeWatchdog(age: Float) -> Bool { BlobBrain.softMealWakeOn && age > 20 }
+    /// `callRunning` (set by a Come call, cleared when it arrives) can never hold a meal for more than this many seconds of the meal's own clock; only with the soft wake on AND a diner who is asleep or waking (`waking`): an all-awake meal is the old flow exactly.
+    static func softMealWakeWatchdog(age: Float, waking: Bool) -> Bool { BlobBrain.softMealWakeOn && waking && age > 20 }
     /// Serves the last picked drink to Jelly `jelly` (same as `water(jelly:)`).
     func drink(jelly: Int? = nil) { drink(selectedDrinkID, jelly: jelly) }
     /// The Jelly the tray / meal is for (0 when none).
@@ -55,7 +55,7 @@ extension GameCare {
             eaterFinished.removeAll()
         }
         orderAge += dt
-        if own, callRunning, Self.softMealWakeWatchdog(age: orderAge) { MealTrace.log("callRunning watchdog cleared (single)"); callRunning = false }
+        if own, callRunning, Self.softMealWakeWatchdog(age: orderAge, waking: brain.isSleeping || brain.mealWaking) { MealTrace.log("callRunning watchdog cleared (single)"); callRunning = false }
         if own, orderAge > Self.staleCallAfter { _ = clearStaleCall(brain: brain, why: "single order") }          // (night-meal-r1)
         let free = !own || (!callRunning && queued.isEmpty)
         // a meal-woken sleeper whose wake has run past its longest legal length (a stuck stage) is called the hard way, once (the group's `wakeCap` fallback, for the single flow)

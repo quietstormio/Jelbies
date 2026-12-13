@@ -78,7 +78,7 @@ struct SleepState {
     var rollDur: Float = SleepTuning.rollBackTime
     var lookT0: Float = -1
     // MARK: the get-up (owner 2026-11-17: "getting up ... they just like slide up doesn't look natural"; `SleepTuning.getUpNew`)
-    var shortUp = false              // the wake was asked for (a poke, a name, a meal): the short get-up
+    var shortUp = false              // the wake was asked for (a poke, a name, a meal, a trip). Picks the short get-up (the natural / morning wake never sets it)
     var upSet = false               // this wake's get-up shape is chosen (variant + duration), at the first tick of stage 4
     var upVar = 0                    // 0 / 1 = prop onto one side or the other, 2 = a straighter sit-up with a bigger settle
     var upRollW: Float = 0           // the extra rock onto a side while he props up (rad, about his own head-to-foot axis)
@@ -93,6 +93,7 @@ struct SleepState {
     var quick = false                // an immediate cause (race / volley / show / newcomer) woke him: nothing here slows or keeps anything
     var wakeWhenDown = false         // asked while the flop was still falling: the stir starts when he is down
     var yawnSounded = false
+    var stretchSounded = false          // (the meal wake's stretch sound played once)
     var heldIdle: IdleKind?, heldFlip = false, heldDecor: (kind: IdleKind, only: DecorKind)?, heldNameHop = false          // a voice / trick command that came during the wake: started when it ends
 }
 
@@ -543,7 +544,7 @@ extension BlobBrain {
 
     // MARK: waking
 
-    /// Wake now: roll back and stretch. `groggy` = a tap (a slower, sleepier stretch); `fast` = something needs him (a meal, a command): no stretch.
+    /// Wake now: roll back and stretch. `groggy` = a tap (a slower, sleepier stretch); `fast` = something needs him (a meal, a command, a trip). A staged wake asked for by somebody (poke, name, meal, bang) gets the regular short get-up, then the yawn and stretch, THEN the call starts; the natural / morning wake keeps the long get-up.
     /// `slow` = one of the slow causes that reaches here as `fast` (a request met by a sleeper, a bang, thunder): with `slowWakeEverywhere` on it is staged like any other; `fast` without it (race, volley, show,
     /// newcomer: the scene changes) stays the immediate wake and marks `sleep.quick`.
     func sleepWake(groggy: Bool, fast: Bool = false, slow: Bool = false) {
@@ -680,6 +681,7 @@ extension BlobBrain {
                 gaitPose(sway: 0.04, bob: 0.0, rock: 0.2)
                 return
             }
+            if sleep.mealWake, !sleep.stretchSounded { sleep.stretchSounded = true; MealTrace.log("wake STRETCH jelly=\(steerID)"); AudioHub.shared.wakeStretch(jelly: steerID, x: px) }          // (a MEAL wake only: a tap / voice / morning wake plays none)
             let slow: Float = (sleep.groggy ? (sleep.softWake ? SleepTuning.softStretch : 1.5) : 1) * SleepTuning.stretchTime / 2.7
             let t = st / slow
             let k0: Float = yawning ? SlowWakeTuning.yawnLift : 0
@@ -826,7 +828,7 @@ extension BlobBrain {
             }
         default:    // 4: roll back over the way he went down
             if SleepTuning.getUpNew {
-                if !sleep.upSet {          // the shape of this get-up: a variant per creature and wake, a long one for a normal soft wake, a short one for a poke / a meal waiting
+                if !sleep.upSet {          // the shape of this get-up: a variant per creature and wake, a long one for the natural / morning wake, the regular short one (about a second) for a wake somebody asked for (a poke, a name, a meal, a trip); the stretch always plays before the first step
                     sleep.upSet = true; _ = rand(); _ = rand(); sleep.upVar = min(2, Int(rand() * 3))          // (two draws burned: a fresh seed's first draws are small)
                     sleep.rollDur = (sleep.mealWake || sleep.quick || !sleep.softWake || sleep.shortUp) ? rand(SleepTuning.getUpShort.lowerBound, SleepTuning.getUpShort.upperBound) : SleepTuning.getUpSoft[sleep.upVar] * rand(0.95, 1.1)
                 }

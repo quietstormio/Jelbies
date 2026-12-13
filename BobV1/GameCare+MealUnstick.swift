@@ -33,7 +33,7 @@ extension GameCare {
         var cleared: [String] = []
         if callRunning, let b0 = brainFor(0), b0.job == nil, b0.pending == nil { callRunning = false; cleared.append("callRunning") }
         if mealLockAge > Self.staleMealAfter {
-            if wanted != nil { wanted = nil; cleared.append("wanted") }
+            if wanted != nil { brainFor(mealJelly)?.cancelMealWake(); wanted = nil; cleared.append("wanted") }
             if meal != nil { endMeal(); cleared.append("meal") }
             if groupWanted != nil || group.isActive || !groupQueue.isEmpty { cancelGroup(); cleared.append("group") }
             if dining.phase != .absent { dining.despawn(); cleared.append("tray") }

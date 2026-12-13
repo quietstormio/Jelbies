@@ -65,7 +65,7 @@ extension BlobBrain {
     /// 2026-11-12: on again, with the fixes the first version lacked (the group meal and the single flow count a meal-waking sleeper as busy, `mealWaking`; the end of the wake starts the walk in the
     /// same tick, `sleepFinish`; a call during the stretch is kept, not pending; the group's bounded fallback). Off (or `-MealOld 1` in the simulator) = every meal call is `requestNow`, exactly as
     /// before the staggered-sleep change; on = a sleeper is woken softly (stir, roll up, stretch) and then walks to the tray.
-    nonisolated(unsafe) static var softMealWake = false          // OLD FLOW (feeding-old-r1): a meal call wakes a sleeper at once
+    nonisolated(unsafe) static var softMealWake = true          // 2026-12-12 (feed-wake-slow-r1, the owner: "When they're sleep and I put out food they need to wake up slowly"): on again; was false from 6f246ad3 (a sleeper shot up at once)
 
     /// True while the meal's soft wake is in hand: he is "busy" to every idle check of the tray (his `activity` can read idle for a tick between two wake stages).
     var mealWaking: Bool { idleState.kind == .sleep && sleep.mealWake }
@@ -75,6 +75,13 @@ extension BlobBrain {
     /// The meal tray's call (`DiningGroup.beginApproach`, `GameCare.serveWanted`): a Jelbie lying asleep is NOT hard-aborted (`requestNow` would snap him up and walking). The request just waits (`request`), the gentle wake
     /// (BlobBrain+Idle: yielding + `sleepWake(fast: true)`) sees `mealWake` and gives the soft, staggered wake: stir, roll up, stretch, then the walk to the tray. During the stretch the call is kept in `sleep.mealCall`
     /// (a pending request there would abort the stretch). Everybody else: `requestNow`, as before. The soft path only runs when `softMealWake` is on.
+    /// The meal is gone (cancelled, ended, timed out) while he is still meal-waking: the wake carries on as an ordinary slow wake (the brain's own cap bounds it) with no meal request left to start.
+    func cancelMealWake() {
+        guard sleep.mealWake else { return }
+        MealTrace.log("meal wake cancelled jelly=\(steerID) (the meal is gone)")
+        sleep.mealWake = false; sleep.mealCall = nil; pending = nil
+        if Self.slowWakeOn, !sleep.quick, sleep.stirT >= 0 || sleep.stage >= 4 { sleep.slowWake = true }          // (a wake in hand goes on, bounded by `SlowWakeTuning.cap`; one not begun is just dropped)
+    }
     func callToMeal(_ r: BlobRequest) {
         if Self.softMealWakeOn, idleState.kind == .sleep, sleep.stage >= 2, sleep.stage <= 5 {
             if !sleep.mealWake { sleep.mealWake = true; sleep.mealWakeT = 0; MealTrace.log("meal call to sleeper jelly=\(steerID) stage=\(sleep.stage)") }

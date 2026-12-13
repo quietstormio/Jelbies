@@ -1080,6 +1080,17 @@ final class AudioHub {
         fire("\(sfx.rawValue)_\(v)", volume: vol, pan: panFor(x: x), rate: rate)
     }
 
+    /// The meal wake's stretch sound (one per sleeper, at the start of his stretch). Three staggered sleepers never stack loudly: a play within `wakeStretchOverlap` s of another's goes out at `wakeStretchOverlapGain`.
+    static let wakeStretchOverlap: Double = 1.5, wakeStretchOverlapGain: Float = 0.6
+    private var lastWakeStretch: Double = -100
+    func wakeStretch(jelly: Int, x: Float? = nil) {
+        let now = Self.clock()
+        let v: Float = now - lastWakeStretch < Self.wakeStretchOverlap ? Self.wakeStretchOverlapGain : 1
+        lastWakeStretch = now
+        NSLog("[wakesfx] meal wake stretch jelly=%d gain=%.2f", jelly, v)
+        play(.wakeStretch, jelly: jelly, x: x, volume: v)
+    }
+
     /// The haptic an effect carries (`SFXCue`: squish / boop / wobble ...) WITHOUT its sound: where a special move's own clip replaces an effect cue, the cue's haptic stays exactly as it was (same energy, same beat).
     func hapticOnly(_ sfx: SFX, volume: Float) {
         if !PlayHaptics.ownsTap, let c = SFXCue(rawValue: sfx.rawValue) { HapticDriver.room?.cue(.sfx(c), energy: volume) }

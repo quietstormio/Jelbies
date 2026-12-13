@@ -430,7 +430,9 @@ final class DiningGroup {
     /// The tray is drawn only once every diner stands at his place (his approach point), so no body ever walks across it on the way: the floor beside it is no wider than
     /// a body, there is no way round its ends (GameCare.serveWanted). Past this many seconds it pops in anyway (a diner that cannot get there is handled by the retries).
     static let gatherCap: Float = 12
-    /// The meal's soft wake takes at most about 8 s (lag 2.8 + stir 1.2 + roll 1 + stretch 1.8 + look 0.6 + a bed hop); past this a sleeper is called the hard way.
+    /// Soft meal wake only: seconds the gathering cap waits longer for a diner who was asleep at the order and has not reached his place (his wake is up to ~9.8 s, then his walk).
+    static let sleeperGrace: Float = 4
+    /// The meal's wake is the morning's: at most about 9.8 s (lag 2.8 + stir 1.2 + get-up 1.15 + yawn 1.0 + stretch 1.73 + look 0.55 + a bed hop 0.53 + a flop's end 0.86); past this a sleeper is called the hard way.
     static var wakeCap: Float { BlobBrain.slowWakeOn ? SlowWakeTuning.mealCap : 11 }
     /// A bystander closer than this to the tray's rectangle holds the pop-in back (his belly + a margin), for at most 4 s past the cap.
     static let trayClearance: Float = 0.7
@@ -500,7 +502,12 @@ final class DiningGroup {
         for i in brains.indices where !released[i] {
             // a diner who starts at or behind his stand line walks straight to his stand (`startSitting`: the dine request walks, squares up on the way and eats); only one who has to come round uses the approach point
             if lineup {
-                if lanes[i] != nil { held.insert(i); heldFor[i] = lanes[i] ?? []; brains[i].mealFaceYaw = nil; MealTrace.log("diner \(memberIDs[i]) held for lanes of " + (lanes[i] ?? []).map { "\(memberIDs[$0])" }.joined(separator: ",")); continue }
+                if lanes[i] != nil {
+                    held.insert(i); heldFor[i] = lanes[i] ?? []; brains[i].mealFaceYaw = nil; MealTrace.log("diner \(memberIDs[i]) held for lanes of " + (lanes[i] ?? []).map { "\(memberIDs[$0])" }.joined(separator: ","))
+                    // (feed-wake-slow-r1: a lane-held SLEEPER wakes now, softly, and stands where he lies until he is let go: the hold and his ~5 s wake overlap instead of following each other; awake diners and the hard path are untouched)
+                    if BlobBrain.softMealWakeOn, brains[i].isSleeping, brains[i].sleep.stage >= 2 { MealTrace.log("diner \(memberIDs[i]) held: woken in place"); brains[i].callToMeal(.goTo(brains[i].position)) }
+                    continue
+                }
                 MealTrace.log("diner \(memberIDs[i]) lines up place=\(placeOf[i]) from=(\(floor(i).x),\(floor(i).y))"); brains[i].callToMeal(.goTo(approachPoint(blob: i)))
             } else if Self.straightWalk, forcedOrigin == nil, trayOut, floor(i).y <= stands[placeOf[i]].y + GameCare.popTolerance {
                 if heldFront || lanes[i] != nil {
@@ -557,6 +564,7 @@ final class DiningGroup {
         MealTrace.log("end gaveUp=\(gaveUp) trayDespawn=\(!keepTable) inBoxTicks=\(inBoxTicks) sim-age=\(age)")
         if !keepTable { dining.despawn() }
         state = .idle; requested = false
+        for b in brains where b.mealWaking { b.cancelMealWake() }          // (a sleeper still waking for this meal: no stale walk / dine request once the tray is gone)
         for (i, b) in brains.enumerated() where i < savedFinished.count {
             b.peerGap = savedGap[i]
             if i < released.count, released[i] { continue }          // (already handed back: his hooks, reserve and idle block are his own again)
@@ -718,7 +726,7 @@ final class DiningGroup {
         switch state {
         case .approaching:
             if !trayOut, dining.phase == .absent || forcedOrigin != nil {
-                let early = false
+                let early = false          // (feeding rule: everybody eats TOGETHER, so awake diners wait for the sleeper; the awake-first early tray pop and `releaseFinished` stay OFF)
                 for i in brains.indices where arrivedAt[i] == nil && !started[i] && ready(i) && isIdle(brains[i]) { arrivedAt[i] = age }
                 let arrivedTimes = arrivedAt.compactMap { $0 }.sorted()
                 // progress of the diners still on their way (a diner held for lanes, or a sleeper still waking, is not "stuck")
@@ -730,8 +738,10 @@ final class DiningGroup {
                 }
                 let late = lineup && arrivedTimes.count >= 2 && (Self.lineupPatient ? stuckAt.contains { $0.map { age - $0 < 0.1 } ?? false } : age - arrivedTimes[1] >= Self.lateGrace)          // (the last diner has not moved 0.15 m in 2.5 s: truly stuck)
                 if lineup, Self.lineupPatient { hurryLate() }
-                if !lineup || (gathered || late) && !trayBusy || age > Self.gatherCap + (Self.lineupPatient && lineup ? 0 : (trayBusy ? 4 : 0)) {
-                    popReason = forcedOrigin != nil ? "cafe" : (!lineup ? "tray-first" : (gathered && !trayBusy ? "gathered" : (late && !trayBusy ? "late-grace" : "cap")))
+                // (soft meal wake only: a diner who lay asleep at the order and is not at his place yet is still on his way, the wake alone takes up to ~8.4 s with the slot lags: the cap waits `sleeperGrace` more for him, so it never pops the tray under a late walker)
+                let sleeperGrace: Float = BlobBrain.softMealWakeOn && age > Self.gatherCap && brains.indices.contains(where: { awakeAtStart.indices.contains($0) && !awakeAtStart[$0] && started.indices.contains($0) && !started[$0] && !(released.indices.contains($0) && released[$0]) && !ready($0) }) ? Self.sleeperGrace : 0
+                if !lineup || (gathered || late || early) && !trayBusy || age > Self.gatherCap + sleeperGrace + (Self.lineupPatient && lineup ? 0 : (trayBusy ? 4 : 0)) {
+                    popReason = forcedOrigin != nil ? "cafe" : (!lineup ? "tray-first" : (gathered && !trayBusy ? "gathered" : (late && !trayBusy ? "late-grace" : (early && !trayBusy ? "awake-first" : "cap"))))
                     earlyPop = popReason == "awake-first"
                     spawnTray()
                 }

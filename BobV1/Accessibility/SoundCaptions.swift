@@ -62,6 +62,7 @@ nonisolated enum SoundCaptions {
         case .emoteWelcome: return "Excited welcome"
         case .emoteCheckIn: return "Hello?"
         case .emoteTwinkle: return "Twinkle"
+        case .wakeStretch: return "Sleepy stretch"
         case .emoteStrut: return "Proud marching"
         case .emoteSploot: return "Soft flop"
         // the special-move clips: the caption of the sound each one replaced

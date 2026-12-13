@@ -115,16 +115,35 @@ final class NightMealStuckTests: XCTestCase {
             DayClock.shared.forcedHour = hour
             for (drink, single) in [(false, false), (true, false), (false, true), (true, true)] {
                 GameCare.unstickOn = false
+                let softWas = BlobBrain.softMealWake; BlobBrain.softMealWake = false          // (the negative control has NO guarantee at all: the soft meal wake's own 20 s `callRunning` watchdog, `softMealWakeWatchdog`, is a second one)
                 let bad = room()
                 bad.care.callRunning = true
                 XCTAssertFalse(serve(bad, drink: drink, single: single), "hour \(hour) drink \(drink) single \(single): WITHOUT the guarantee the stale lock blocks the meal (the owner's bug)")
                 GameCare.unstickOn = true
                 let r = room()
                 r.care.callRunning = true
-                XCTAssertTrue(serve(r, drink: drink, single: single), "hour \(hour) drink \(drink) single \(single): with the guarantee the meal runs; \(state(r))")
+                XCTAssertTrue(serve(r, drink: drink, single: single), "hour \(hour) drink \(drink) single \(single): with the guarantee ALONE (soft meal wake off) the meal runs; \(state(r))")
+                BlobBrain.softMealWake = softWas
             }
         }
         GameCare.unstickOn = true
+    }
+
+    /// The same stale lock with the soft meal wake ON: the unstick guarantee (all awake, so the sleeper-only watchdog is not involved) starts the meal well before the 20 s watchdog would.
+    func testStaleCallRunningSoftOnStartsBefore20s() {
+        for (hour, drink, single) in [(14.0, false, false), (14.0, true, true), (22.0, false, false), (22.0, true, true)] {
+            DayClock.shared.forcedHour = hour
+            GameCare.unstickOn = true
+            let softWas = BlobBrain.softMealWake; BlobBrain.softMealWake = true
+            let r = room()
+            r.care.callRunning = true
+            hungry(r)
+            if drink { r.care.water(jelly: single ? 0 : nil) } else { r.care.feed(jelly: single ? 0 : nil) }
+            var tray: Float?, t: Float = 0
+            while t < 20, tray == nil { step(r, 0.1); t += 0.1; if r.care.dining.isPresent { tray = t } }
+            BlobBrain.softMealWake = softWas
+            XCTAssertNotNil(tray, "drink \(drink) single \(single): the tray is out before 20 s with the soft wake on (\(state(r)))")
+        }
     }
 
     /// A tray / wanted meal that outlived any real meal (nobody eating, lock older than the limit) is cleared by the next tap; a LIVE meal is left alone and the tap is refused as ever.

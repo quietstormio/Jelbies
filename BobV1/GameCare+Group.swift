@@ -70,7 +70,7 @@ extension GameCare {
         if let c = groupWanted {
             if groupAge == 0 { MealTrace.begin(groupQueue.isEmpty ? "order food/drink tap (first tickGroup)" : "order2 second sitting") }
             groupAge += dt
-            if callRunning, Self.softMealWakeWatchdog(age: groupAge) { MealTrace.log("callRunning watchdog cleared (group)"); callRunning = false }
+            if callRunning, Self.softMealWakeWatchdog(age: groupAge, waking: actors.contains { $0.brain.map { $0.isSleeping || $0.mealWaking } == true }) { MealTrace.log("callRunning watchdog cleared (group)"); callRunning = false }
             let ready = actors.count == jellies.count && actors.allSatisfy { $0.brain != nil } && !callRunning && queued.isEmpty && (dining.phase == .absent || cafeBook.tableOut)
             if focus.isActive || bath.active || groupAge > Self.mealTimeout {
                 if groupAge > Self.mealTimeout { noticeAtBob = true; notice = "The table couldn't be set — try again"; noticeSerial += 1; noticeAge = 0 }          // (was silent)
