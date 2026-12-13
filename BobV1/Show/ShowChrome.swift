@@ -165,11 +165,10 @@ struct LookRound: View {
                 if compact {
                     HStack(alignment: .bottom, spacing: 12) {
                         Spacer(minLength: 0)
-                        VStack(spacing: 8) { score; cta }.frame(width: min(size.width * 0.52, 520))
+                        VStack(spacing: 8) { score; cta }.frame(width: min(size.width * 0.52, 520)).opacity(show.coachPending ? 0 : 1)          // (the first Show's coach card sits over this corner: hide, keep the layout)
                     }
                 } else {
-                    score
-                    cta.padding(.top, 20)
+                    VStack(spacing: 0) { score; cta.padding(.top, 20) }.opacity(show.coachPending ? 0 : 1)          // (the first Show's coach card sits over this: hide the panel and button, keep the layout)
                 }
             }
             .padding(.horizontal, 16).padding(.top, 0).padding(.bottom, PadLayout.isPad ? 14 : 4)
