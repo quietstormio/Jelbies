@@ -399,7 +399,7 @@ struct AdoptionCenter: View {
         let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
         let colH = landH + 252 + 68 + 12
         // the pick page's three-Jelmiko row is width-bound, so its card column is capped at scale 1.2 on the large iPads, 1 on the mini (the card keeps its design width, so nothing can truncate) and the stage pane gets the rest
-        let ur = min(((size.width - 2 * m) / 2 - 20) / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.2 : 1) : .infinity)
+        let ur = min((size.width - 2 * m) * 0.58 / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.2 : 1) : .infinity)
         let cardW = 408 * ur
         let pane = size.width - 2 * m - g - cardW
         // naming: no arrows, so the span is the platform and a little (55...385) and the Jelmiko grows again, up to the window's height
@@ -1312,7 +1312,7 @@ struct AdoptionCenter: View {
             Text(title).font(SK.font(fs(12.5, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk).lineLimit(1)
             HStack(alignment: .top, spacing: 6) {
                 if let dot { Circle().fill(dot).frame(width: 13, height: 13).padding(.top, 4) }          // (centred on the first line of the value)
-                Text(value).font(SK.font(17, .black)).foregroundStyle(SK.ink).lineSpacing(2).lineLimit(2)
+                Text(value).font(SK.font(17, .black)).foregroundStyle(SK.ink).lineSpacing(2).lineLimit(HUDLayout.isPad && !fit ? 1 : 2).minimumScaleFactor(HUDLayout.isPad && !fit ? 0.7 : 1)          // (iPad sideways card: "Blue flash" stays on one line)
                     .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
