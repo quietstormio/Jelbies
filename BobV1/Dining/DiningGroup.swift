@@ -116,6 +116,60 @@ final class DiningGroup {
         return m
     }
     static let holdMax: Float = 7
+    /// `-MealHoldRing 0` (env `MEAL_HOLD_RING=0` for tests) = the lane hold of 947c1546: with three diners bunched together the pairwise waits can form a ring (0 waits for 1, 1 for 2, 2 for 0) and all three stand until `holdMax`.
+    nonisolated(unsafe) static var holdRing: Bool = !((DevArgs.enabled && UserDefaults.standard.object(forKey: "MealHoldRing") != nil && UserDefaults.standard.integer(forKey: "MealHoldRing") == 0) || ProcessInfo.processInfo.environment["MEAL_HOLD_RING"] == "0")
+    /// Who waits for whom at the start of a line-up (a function of the floors, the stands and who is eligible, so a test can call it without a room): diner i waits (stands where he is) until every diner in `lanes[i]` is at his stand.
+    /// Each pair of diners whose lanes pass closer than `laneClear` gets one waiter. `breakRings`: while the waits contain a ring that can never end (waiting only on each other, nobody within 0.4 of his stand),
+    /// the diner of the ring whose straight lane is clearest of the other bodies (clearance capped at `laneClear`; then the shortest walk, then the lower index) stops waiting for the ring's members; nobody else's waits change. (First try: the shortest walk alone: 4 of 150 meals in the hug scenario ended early, the walker had to pass a standing body.)
+    static func laneWaits(floors: [SIMD2<Float>], stands: [SIMD2<Float>], eligible: [Int], breakRings: Bool) -> [Int: [Int]] {
+        var lanes: [Int: [Int]] = [:]
+        // (who waits: if one lane passes the OTHER's stand, the other would have to be walked round once he stands there, so the one whose lane passes it goes first and the other waits;
+        //  with both or neither, the longer walk waits)
+        func passes(_ i: Int, _ j: Int) -> Bool { segmentGap(floors[i], stands[i], stands[j], stands[j]) < laneClear }
+        for i in eligible { for j in eligible where j != i {
+            guard segmentGap(floors[i], stands[i], floors[j], stands[j]) < laneClear else { continue }
+            let li = simd_distance(floors[i], stands[i]), lj = simd_distance(floors[j], stands[j])
+            let iPassesJ = passes(i, j), jPassesI = passes(j, i)
+            let iWaits = iPassesJ == jPassesI ? (li > lj || (li == lj && i > j)) : jPassesI
+            if iWaits { lanes[i, default: []].append(j) }
+        } }
+        if breakRings {
+            while true {
+                let ring = lockedRing(lanes, floors: floors, stands: stands)
+                // (the one who goes must not have to walk through a body that stands: his straight lane's clearance from the others' floors, capped at `laneClear`, comes first; then the shortest walk, then the lower index)
+                func clearance(_ r: Int) -> Float {
+                    var m = laneClear
+                    for o in eligible where o != r { m = min(m, pointSegmentGap(floors[o], floors[r], stands[r])) }
+                    return m
+                }
+                guard let r = ring.min(by: { a, b in
+                    let ca = clearance(a), cb = clearance(b)
+                    if ca != cb { return ca > cb }
+                    let da = simd_distance(floors[a], stands[a]), db = simd_distance(floors[b], stands[b])
+                    return da != db ? da < db : a < b
+                }) else { break }
+                let rest = (lanes[r] ?? []).filter { !ring.contains($0) }
+                lanes[r] = rest.isEmpty ? nil : rest
+            }
+        }
+        return lanes
+    }
+    /// Distance from point p to the segment a-b.
+    static func pointSegmentGap(_ p: SIMD2<Float>, _ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float {
+        let d = b - a, l = simd_dot(d, d)
+        let t = l > 0 ? max(0, min(1, simd_dot(p - a, d) / l)) : 0
+        return simd_distance(p, a + d * t)
+    }
+    /// The held diners that can never be released: none within 0.4 of his stand (`arrived`), and each waits for another of them.
+    static func lockedRing(_ lanes: [Int: [Int]], floors: [SIMD2<Float>], stands: [SIMD2<Float>]) -> Set<Int> {
+        var s = Set(lanes.keys.filter { simd_distance(floors[$0], stands[$0]) >= 0.4 })
+        var changed = true
+        while changed {
+            changed = false
+            for i in s.sorted() where !(lanes[i] ?? []).contains(where: { s.contains($0) }) { s.remove(i); changed = true }
+        }
+        return s
+    }
     /// feeding-old-r1 (the owner 2026-11-18: "if it\'s better for them to line up then the tray"): LINE UP FIRST. With no tray on the floor the three walk straight to their places (left to right,
     /// ending in the place\'s yaw, with the lane rules); the tray pops once all stand there (or 3 s after the second one if the third is late, `lateGrace`), and each eats at once and leaves when done.
     /// `-MealTrayFirst 1` = the tray at the order, as in 3f941ded. The café (forcedOrigin) never lines up first: its table is out already.
@@ -487,16 +541,12 @@ final class DiningGroup {
         var lanes: [Int: [Int]] = [:]
         if Self.straightWalk, Self.laneHold, forcedOrigin == nil, trayOut || lineup {
             let eligible = brains.indices.filter { !released[$0] && (lineup || floor($0).y <= stands[placeOf[$0]].y + GameCare.popTolerance) }
-            // (who waits: if one lane passes the OTHER's stand, the other would have to be walked round once he stands there, so the one whose lane passes it goes first and the other waits;
-            //  with both or neither, the longer walk waits)
-            func passes(_ i: Int, _ j: Int) -> Bool { Self.segmentGap(floor(i), stands[placeOf[i]], stands[placeOf[j]], stands[placeOf[j]]) < Self.laneClear }
-            for i in eligible { for j in eligible where j != i {
-                guard Self.segmentGap(floor(i), stands[placeOf[i]], floor(j), stands[placeOf[j]]) < Self.laneClear else { continue }
-                let li = simd_distance(floor(i), stands[placeOf[i]]), lj = simd_distance(floor(j), stands[placeOf[j]])
-                let iPassesJ = passes(i, j), jPassesI = passes(j, i)
-                let iWaits = iPassesJ == jPassesI ? (li > lj || (li == lj && i > j)) : jPassesI
-                if iWaits { lanes[i, default: []].append(j) }
-            } }
+            let fl = brains.indices.map { floor($0) }, sd = brains.indices.map { stands[placeOf[$0]] }
+            lanes = Self.laneWaits(floors: fl, stands: sd, eligible: eligible, breakRings: Self.holdRing && lineup)
+            if Self.holdRing, lineup {          // (trace only, and only in a meal with a ring: who stopped waiting)
+                let plain = Self.laneWaits(floors: fl, stands: sd, eligible: eligible, breakRings: false)
+                if plain != lanes { MealTrace.log("ring break: waits before \(plain.sorted { $0.key < $1.key }) after \(lanes.sorted { $0.key < $1.key })") }
+            }
         }
         heldFront = !lineup && DiningLayout.ends && sideSet && frontCount() > 0
         for i in brains.indices where !released[i] {
@@ -565,6 +615,7 @@ final class DiningGroup {
         if !keepTable { dining.despawn() }
         state = .idle; requested = false
         for b in brains where b.mealWaking { b.cancelMealWake() }          // (a sleeper still waking for this meal: no stale walk / dine request once the tray is gone)
+        if StallLedger.on { StallLedger.shared.mealHold = [] }
         for (i, b) in brains.enumerated() where i < savedFinished.count {
             b.peerGap = savedGap[i]
             if i < released.count, released[i] { continue }          // (already handed back: his hooks, reserve and idle block are his own again)
@@ -721,6 +772,7 @@ final class DiningGroup {
         varBoard.clock = age
         if age > GameCare.mealTimeout { MealTrace.log("giveup reason=timeout"); end(); gaveUp = true; return }
         traceTick()
+        if StallLedger.on { StallLedger.shared.mealHold = Set(held.compactMap { brains.indices.contains($0) ? brains[$0].steerID : nil }) }          // (stuck-meal-r1: measuring only, the ledger learns who is held)
         if Self.quietPlaces { updateQuiet() }
         for i in brains.indices where releasedT.indices.contains(i) && released.indices.contains(i) && released[i] { releasedT[i] += dt }
         switch state {
