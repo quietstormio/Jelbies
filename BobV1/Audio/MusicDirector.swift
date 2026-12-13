@@ -238,6 +238,12 @@ nonisolated struct MusicDirector {
         elapsed = max(elapsed, t)
     }
 
+    /// Seconds until the playlist starts the next track (the crossfade point), nil in a gap / without a track.
+    var crossfadeIn: Double? {
+        guard let cur = current, gapLeft == nil else { return nil }
+        return max(length(cur) - fade, 0.1) - elapsed
+    }
+
     static let skipFade = 1.5          // crossfade on Skip
     static let skipMinInterval = 0.75  // taps inside this do nothing (each playTrack spawns a deck)
     private var sinceSkip = 100.0
