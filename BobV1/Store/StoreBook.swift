@@ -491,12 +491,13 @@ final class StoreBook {
         guard let k = item.decor, dev || !k.isPlayOnly, unplaced(item.id) > 0, roomUnitsUsed + k.spec.units <= StoreTuning.roomCapacity else { return false }
         return DecorPlacement.findSpot(k, among: placedDecor) != nil
     }
+    static let roomFullLine = "The room is full. Put something away first."
     /// Why a piece cannot be placed (nil = it can).
     func placeBlocker(_ item: StoreItem) -> String? {
         guard let k = item.decor else { return "Not decor" }
         if k.isPlayOnly { return "It comes out when you play" }
         if unplaced(item.id) == 0 { return "All of them are in the room" }
-        if roomUnitsUsed + k.spec.units > StoreTuning.roomCapacity { return "The room is full. Put something away first." }
+        if roomUnitsUsed + k.spec.units > StoreTuning.roomCapacity { return Self.roomFullLine }
         if DecorPlacement.findSpot(k, among: placedDecor) == nil { return "No free floor for it. Move something." }
         return nil
     }

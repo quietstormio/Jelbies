@@ -1010,7 +1010,7 @@ final class DecorField {
             return simd_length(gr) > 1e-6 ? simd_normalize(gr) : SIMD2(0, 1)
         }
         bounce(RoomLayout.sofaDistanceXZ(p), normal(RoomLayout.sofaDistanceXZ))
-        for c in feet where c.uid != uid && c.spec.solid { bounce(c.distance(p), normal { c.distance($0) }) }
+        for c in feet where c.uid != uid && (c.spec.solid || c.kind == .spintop) { bounce(c.distance(p), normal { c.distance($0) }) }          // (toyfix-r1: the spinning top is not solid for a body but a lying block never lands in it)
         for c in RoomLayout.cylinders {
             let d = p - c.centre, len = simd_length(d)
             bounce(len - c.radius, len > 1e-6 ? d / len : SIMD2(0, 1))
