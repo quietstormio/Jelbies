@@ -1516,18 +1516,14 @@ struct AdoptionCenter: View {
 
     /// The card's tile with the chip on top, then the small label, then the value (three share a row: each value may take two lines, never truncated).
     private func stackTile(_ title: String, symbol: String?, tint: Color, dot: Color?, value: String, u: CGFloat = 1) -> some View {
-        let small = u < 0.9          // a small phone: the chip sits beside the label (which may take two lines), so the label stays at 11 pt and is never cut
+        let small = u < 0.9          // a small phone: tighter padding, a smaller chip, the label may shrink
         let chip: AnyView = symbol.map { AnyView(Image(systemName: $0).font(.system(size: small ? 17 : 19, weight: .bold)).foregroundStyle(tint).frame(height: 20, alignment: .leading)) }
             ?? dot.map { AnyView(Circle().fill($0).frame(width: small ? 16 : 20, height: small ? 16 : 20).overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)).frame(height: 20, alignment: .leading)) }
             ?? AnyView(EmptyView())
         let label = Text(title).font(SK.font(fs(12, real: 11.5, u), .bold)).foregroundStyle(Self.labelInk)
         return VStack(alignment: .leading, spacing: 2) {
-            if small {
-                HStack(alignment: .top, spacing: 4) { chip.frame(width: 19, alignment: .leading); label.lineLimit(2).fixedSize(horizontal: false, vertical: true) }
-            } else {
-                chip
-                label.lineLimit(1).minimumScaleFactor(0.92)
-            }
+            chip          // (a small phone too: the chip on its own line, the label one line under it, shrunk to fit, so the two never touch)
+            label.lineLimit(1).minimumScaleFactor(small ? 0.7 : 0.92)
             Text(value).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
