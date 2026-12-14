@@ -202,12 +202,33 @@ final class PickThreeTests: XCTestCase {
 
     func testEveryPersonalitysShowStyleIsItsLargestTilt() {
         let expected: [JellyPersonality: String] = [.bouncy: "Sporty", .cuddly: "Cute", .curious: "Sparkly", .sleepy: "Sweet",
-                                                    .giggly: "Sparkly", .brave: "Cool", .gentle: "Sweet", .cheeky: "Cool"]
+                                                    .giggly: "Sparkly", .brave: "Cool", .gentle: "Sweet", .cheeky: "Cool",
+                                                    .sunny: "Sweet", .dreamy: "Cute", .zippy: "Sporty", .chatty: "Cool", .fancy: "Sparkly", .clumsy: "Sporty", .snacky: "Cute", .shy: "Sweet"]
         for p in JellyPersonality.allCases {
             XCTAssertEqual(p.showStyle, expected[p], "\(p)")
             XCTAssertEqual(p.tilt[p.showStyleIndex], p.tilt.max())
             XCTAssertNotNil(WearTag(rawValue: p.showStyle.lowercased()), "\(p): the style has a Show tag colour")
         }
+    }
+
+    func testSixteenPersonalitiesAreWellFormedAndTheDailyThreeReachesAll() {
+        XCTAssertEqual(JellyPersonality.allCases.count, 16)
+        XCTAssertEqual(Set(JellyPersonality.allCases.map(\.title)).count, 16, "titles are unique")
+        for p in JellyPersonality.allCases {
+            XCTAssertLessThanOrEqual(p.blurb.count, 34, "\(p)")
+            XCTAssertLessThanOrEqual(abs(p.tilt.reduce(0, +)), 10, "\(p)")
+            XCTAssertEqual(p.snacks.count, 3)
+            for id in p.snacks { XCTAssertNotNil(Consumables.with(id: id), "\(p): \(id)") }
+        }
+        var seen = Set<JellyPersonality>()
+        for s in 0..<JellyRoster.knownCount {
+            for d in 800_000..<800_120 {
+                let c = JellyCandidates.make(species: s, dayKey: d, classic: false, owned: 0)
+                XCTAssertEqual(Set(c.map(\.traits.personality)).count, 3)
+                seen.formUnion(c.map(\.traits.personality))
+            }
+        }
+        XCTAssertEqual(seen.count, 16)
     }
 
     // MARK: row geometry
