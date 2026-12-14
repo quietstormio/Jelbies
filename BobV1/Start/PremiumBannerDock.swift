@@ -47,11 +47,23 @@ nonisolated final class PlayTime: @unchecked Sendable {
         defaults.set((hasSave ? Date.distantPast : now).timeIntervalSince1970, forKey: Self.firstKey)
     }
     var firstPlayed: Date? { defaults.object(forKey: Self.firstKey) == nil ? nil : Date(timeIntervalSince1970: defaults.double(forKey: Self.firstKey)) }
-    func becameActive(now: Date = Date()) { if activeSince == nil { activeSince = now } }
+    /// The daily streak's own play seconds since the game (or the last New Game) began. Separate from `secondsKey` (which the Shop banner and the rating prompt use), so New Game restarts only this one.
+    static let streakKey = "Jelbies.streakForegroundSeconds.v1"
+    private var streakActiveSince: Date?
+    func becameActive(now: Date = Date()) { if activeSince == nil { activeSince = now }; if streakActiveSince == nil { streakActiveSince = now } }
     func leftForeground(now: Date = Date()) {
+        if let t = streakActiveSince { streakActiveSince = nil; defaults.set(defaults.double(forKey: Self.streakKey) + max(now.timeIntervalSince(t), 0), forKey: Self.streakKey) }
         guard let t = activeSince else { return }
         activeSince = nil
         defaults.set(defaults.double(forKey: Self.secondsKey) + max(now.timeIntervalSince(t), 0), forKey: Self.secondsKey)
+    }
+    func streakSeconds(now: Date = Date()) -> TimeInterval {
+        defaults.double(forKey: Self.streakKey) + (streakActiveSince.map { max(now.timeIntervalSince($0), 0) } ?? 0)
+    }
+    /// New Game: the streak's play clock starts again from zero (the stored total is gone with the wiped save; the session already running must not count).
+    func resetStreakClock(now: Date = Date()) {
+        defaults.removeObject(forKey: Self.streakKey)
+        if streakActiveSince != nil { streakActiveSince = now }
     }
     func totalSeconds(now: Date = Date()) -> TimeInterval {
         defaults.double(forKey: Self.secondsKey) + (activeSince.map { max(now.timeIntervalSince($0), 0) } ?? 0)

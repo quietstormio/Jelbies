@@ -105,4 +105,23 @@ final class StreakTests: XCTestCase {
         c.tick(now: Date())
         XCTAssertEqual(c.current?.text, "Day 1 streak! +20 JellyCoins"); XCTAssertEqual(paid, 1, "paid when it comes up, not before")
     }
+    @MainActor func testTheStreakLineStaysUpAtLeastFiveSeconds() {
+        let c = bar(); let t0 = Date()
+        GameCare.postStreakMessage(day: 1, coins: 30, center: c) { }
+        let shown = c.current?.shownAt ?? t0
+        c.tick(now: shown + 4.5)
+        XCTAssertNotNil(c.current, "still readable at 4.5 s")
+        c.tick(now: shown + 5.5)
+        XCTAssertNil(c.current)
+    }
+    func testNewGameRestartsTheStreakPlayClockOnly() {
+        let play = PlayTime(defaults: d); let t0 = Date(timeIntervalSince1970: 1_000)
+        play.becameActive(now: t0)
+        XCTAssertEqual(play.streakSeconds(now: t0 + 700), 700, accuracy: 0.01)
+        play.resetStreakClock(now: t0 + 700)
+        XCTAssertEqual(play.streakSeconds(now: t0 + 710), 10, accuracy: 0.01, "the running session before New Game does not count")
+        XCTAssertEqual(play.totalSeconds(now: t0 + 710), 710, accuracy: 0.01, "the shared total (rating / Shop banner) is untouched")
+        play.leftForeground(now: t0 + 720)
+        XCTAssertEqual(play.streakSeconds(now: t0 + 800), 20, accuracy: 0.01)
+    }
 }

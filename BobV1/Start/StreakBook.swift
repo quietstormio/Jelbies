@@ -28,7 +28,7 @@ nonisolated enum StreakBook {
         return base + (n > 0 && n % 7 == 0 ? 150 : 0)
     }
 
-    /// The very first streak (a save with no streak record yet) waits for this much foreground play in total since the game began (PlayTime, summed across sessions).
+    /// The very first streak (a save with no streak record yet) waits for this much foreground play in total since the game began (PlayTime.streakSeconds, summed across sessions, restarted by New Game).
     static let firstStreakPlaySeconds: TimeInterval = 600
     /// Every later day: this long at home (the room up and ready) in the current launch, so the line never pops the instant the app opens.
     static let homeSecondsBeforeLine: TimeInterval = 60

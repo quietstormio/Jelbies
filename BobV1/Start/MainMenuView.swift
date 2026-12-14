@@ -100,6 +100,7 @@ struct MainMenuView: View {
             }
         }
         .ignoresSafeArea()
+        .allowsHitTesting(flow.phase != .wiping)          // the 0.6 s New Game fade: no second New Game / Continue tap can land during it
         .animation(.easeInOut(duration: 0.2), value: confirmNew)
         .animation(.easeInOut(duration: 0.5), value: theme.selection)
         .onAppear {

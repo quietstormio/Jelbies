@@ -12,6 +12,8 @@ import UIKit
 
 extension GameCare {
     static let streakIdentifier = "streak-day"
+    /// The streak line stays up at least this long (counted from when it is shown), so the reward can be read (the usual 2.5-4 s line is too quick for it).
+    static let streakLineSeconds: TimeInterval = 5
 
     /// The one line: "Day 3 streak! +40 JellyCoins".
     nonisolated static func streakText(day: Int, coins: Int) -> String { "Day \(day) streak! +\(coins) JellyCoins" }
@@ -22,7 +24,7 @@ extension GameCare {
         // capture aid (dev arguments only): `-StreakHold 1` keeps the line up until it is dismissed (the simulator draws a frame every few seconds, so a 3 s line can come and go inside one drawn frame)
         let hold = DevArgs.enabled && UserDefaults.standard.integer(forKey: "StreakHold") != 0
         guard center.current?.identifier != streakIdentifier, !center.queue.contains(where: { $0.identifier == streakIdentifier }) else { return false }
-        center.post(streakText(day: day, coins: coins), icon: "flame.fill", identifier: streakIdentifier, sticky: hold, onShown: onShown)
+        center.post(streakText(day: day, coins: coins), icon: "flame.fill", identifier: streakIdentifier, sticky: hold, life: streakLineSeconds, onShown: onShown)
         return true
     }
 
@@ -45,7 +47,7 @@ extension GameCare {
         let center = GameMessageCenter.shared
         guard center.current?.identifier != Self.streakIdentifier, !center.queue.contains(where: { $0.identifier == Self.streakIdentifier }) else { return }
         if DevArgs.enabled, !Self.streakSeeded, d.integer(forKey: "StreakDay") > 0 { Self.streakSeeded = true; StreakBook.seed(day: d.integer(forKey: "StreakDay")) }          // capture aid: `-StreakDay N` makes today day N
-        guard StreakBook.mayOffer(hasRecord: StreakBook.read(d) != nil, totalPlaySeconds: max(PlayTime.shared.totalSeconds(), DevArgs.enabled ? TimeInterval(d.integer(forKey: "StreakPlaySeconds")) : 0), homeSecondsThisLaunch: Self.streakHomeSeconds) else { return }          // the first streak waits for 10 minutes of play; later days for 1 minute at home
+        guard StreakBook.mayOffer(hasRecord: StreakBook.read(d) != nil, totalPlaySeconds: max(PlayTime.shared.streakSeconds(), DevArgs.enabled ? TimeInterval(d.integer(forKey: "StreakPlaySeconds")) : 0), homeSecondsThisLaunch: Self.streakHomeSeconds) else { return }          // the first streak waits for 10 minutes of play; later days for 1 minute at home
         guard let next = StreakBook.peek() else { return }
         Self.postStreakMessage(day: next.claim.day, coins: next.claim.coins) { [weak self] in
             guard let c = StreakBook.claim(ready: true) else { return }

@@ -83,8 +83,10 @@ final class GameMessageCenter {
         var page: String? = nil
         /// A hint that stays until the player acts (VoiceOver / "Longer hints"): up to `stickyMax`, or until `dismiss(identifier:)`.
         var sticky = false
+        /// A reward line that must be readable: stays at least this long (nil = the usual 2.5-4 s by length).
+        var life: TimeInterval? = nil
         var shownAt: Date?
-        var duration: TimeInterval { sticky ? GameMessageCenter.stickyMax : GameMessageCenter.duration(for: text) }
+        var duration: TimeInterval { sticky ? GameMessageCenter.stickyMax : max(GameMessageCenter.duration(for: text), life ?? 0) }
     }
 
     static let minDuration: TimeInterval = 2.5, maxDuration: TimeInterval = 4.0
@@ -175,7 +177,7 @@ final class GameMessageCenter {
 
     nonisolated deinit {}
 
-    func post(_ text: String, icon: String? = nil, priority: Priority = .normal, scope: Scope = .none, identifier: String = "game-message", announce: Bool = true, sticky: Bool = false, onShown: (() -> Void)? = nil, now: Date = Date()) {
+    func post(_ text: String, icon: String? = nil, priority: Priority = .normal, scope: Scope = .none, identifier: String = "game-message", announce: Bool = true, sticky: Bool = false, life: TimeInterval? = nil, onShown: (() -> Void)? = nil, now: Date = Date()) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         stuckSerial &+= 1          // (no-stuck-r1: the dev stuck detector reads "the game said something")
@@ -190,7 +192,7 @@ final class GameMessageCenter {
         if current?.text == text || queue.contains(where: { $0.text == text }) { return }          // a repeat: merged
         if let l = lastShown, l.text == text, now.timeIntervalSince(l.at) < Self.mergeWindow { return }
         seq += 1
-        let m = Message(id: seq, text: text, icon: icon, priority: priority, scope: scope, identifier: identifier, announce: announce, posted: now, page: Self.roomOnly.contains(identifier) ? nil : page, sticky: sticky, shownAt: nil)
+        let m = Message(id: seq, text: text, icon: icon, priority: priority, scope: scope, identifier: identifier, announce: announce, posted: now, page: Self.roomOnly.contains(identifier) ? nil : page, sticky: sticky, life: life, shownAt: nil)
         if let onShown { hooks[m.id] = onShown }
         if canShow(m) {
             if let c = current, Self.replaces(m, c) { show(m, now: now); return }
