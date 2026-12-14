@@ -221,7 +221,7 @@ struct AdoptionCenter: View {
                 PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
-                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else if Self.padMargin(geo.size) > 0, step == .species { padPortraitLayout(geo.size) } else if Self.padMargin(geo.size) > 0, step == .pick { padPickPortraitLayout(geo.size) } else { portraitLayout(geo.size) }
+                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, step == .pick, !naming { padPickLandscapeLayout(geo.size) } else if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else if Self.padMargin(geo.size) > 0, step == .species { padPortraitLayout(geo.size) } else if Self.padMargin(geo.size) > 0, step == .pick { padPickPortraitLayout(geo.size) } else { portraitLayout(geo.size) }
                     if HUDLayout.isPad, mode == .more, !landscape, !bigText {          // iPad portrait: the coin pill sits in the top-right corner, clear of the title and the status bar
                         dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
@@ -591,6 +591,38 @@ struct AdoptionCenter: View {
                 cta(u, width: P.cw - 8, big: true).frame(width: P.cw - 8, height: P.ctaH).offset(x: x(P.cw - 8), y: P.ctaY)
             }.offset(y: P.top)
             roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 26)
+        }
+        .frame(width: P.w, height: P.h, alignment: .topLeading)
+        .scaleEffect(u, anchor: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    /// iPad sideways pick step, stacked: the back button and the compact title at the top, the stage across about 90 % of the width, then one wide card (title + blurb left, the four tiles in a row) and the button at the card's width.
+    struct PadPickLand { var u: CGFloat, w: CGFloat, h: CGFloat, top: CGFloat, sg: CGFloat, cw: CGFloat, stageY: CGFloat, cardY: CGFloat, ctaY: CGFloat, cardH: CGFloat, ctaH: CGFloat }
+    static func padPickLand(_ size: CGSize) -> PadPickLand {
+        let seenTop: CGFloat = 136, cardH: CGFloat = 120, ctaH: CGFloat = 68, seenH: CGFloat = pickStageBottom - 185
+        let fixedH = seenTop + 14 + cardH + 12 + ctaH + 16
+        let frac: CGFloat = 0.9
+        var u = (size.height - seenH * frac * size.width / 420) / fixedH
+        u = max(0.5, min(u, (size.width - 2 * padMargin(size)) / 440))
+        let sg = max(1, frac * size.width / (420 * u))
+        let w = size.width / u, h = size.height / u
+        let need = fixedH + seenH * sg
+        let cardY = seenTop + seenH * sg + 14
+        return PadPickLand(u: u, w: w, h: h, top: max(0, h - need) / 2, sg: sg, cw: 0.9 * w, stageY: seenTop - (pickStageBottom - seenH * sg), cardY: cardY, ctaY: cardY + cardH + 12, cardH: cardH, ctaH: ctaH)
+    }
+
+    private func padPickLandscapeLayout(_ size: CGSize) -> some View {
+        let P = Self.padPickLand(size), u = P.u
+        let x = { (width: CGFloat) -> CGFloat in (P.w - width) / 2 }
+        return ZStack(alignment: .topLeading) {
+            Group {
+                stageBlock(u * P.sg).scaleEffect(P.sg, anchor: UnitPoint(x: 0.5, y: Self.pickStageBottom / 470)).offset(x: x(440), y: P.stageY)
+                headerBlock(u).frame(width: 440).offset(x: x(440), y: 4)
+                sheetCard(u, height: P.cardH, width: P.cw).frame(width: P.cw, height: P.cardH).offset(x: x(P.cw), y: P.cardY)
+                cta(u, width: P.cw, big: true).frame(width: P.cw, height: P.ctaH).offset(x: x(P.cw), y: P.ctaY)
+            }.offset(y: P.top)
+            roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 14, y: 30)
         }
         .frame(width: P.w, height: P.h, alignment: .topLeading)
         .scaleEffect(u, anchor: .topLeading)
@@ -1503,12 +1535,22 @@ struct AdoptionCenter: View {
         Group {
             if let c = pickedCand {
                 let t = c.traits, p = t.personality, snack = snackInfo(t.snack), shade = shadeInfo(c)
+                let row = height < 160          // the iPad's sideways pick card: title + blurb on the left, the four tiles in one row on the right
                 ZStack(alignment: .topLeading) {
                     Circle().fill(look.rowHi).frame(width: 40, height: 40)
                         .overlay(Image(systemName: p.symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(SK.ink)).offset(x: 16, y: 16)
                     Text(p.title).font(SK.font(26, .black)).foregroundStyle(SK.ink).lineLimit(1).frame(height: 40, alignment: .leading).offset(x: 66, y: 16)
-                    if c.variant?.rare == true { rareTag().offset(x: cw - 16 - 56, y: 25) }
+                    if c.variant?.rare == true { rareTag().offset(x: row ? 150 : cw - 16 - 56, y: row ? 70 : 25) }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
+                    if row {
+                        HStack(alignment: .top, spacing: 8) {
+                            stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
+                            stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
+                            stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
+                            stackTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature, u: u)
+                        }
+                        .frame(width: cw - 244, height: height - 24).offset(x: 230, y: 12)
+                    } else {
                     HStack(alignment: .top, spacing: 8) {
                         stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
                         stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
@@ -1518,6 +1560,7 @@ struct AdoptionCenter: View {
                     if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
                         pickTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature, u: u)
                             .frame(width: cw - 28, height: 60).offset(x: 14, y: 198)
+                    }
                     }
                 }
                 .frame(width: cw, height: height, alignment: .topLeading)
