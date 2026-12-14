@@ -223,10 +223,19 @@ final class TipBook {
     }
     private func hide() { current = nil; cardFrame = .zero; lastEnd = now() }
 
+    /// Cards that belong to a screen the player opens (not to something that happens in the room): they show when that screen is first opened.
+    nonisolated static let screenTips: Set<String> = ["book", "dress", "shop", "town", "spring", "trophies", "styles", "volley", "show", "race"]
+    /// Index in the queue of a screen card whose screen is open now and that nothing else blocks (the home walkthrough also holds it).
+    func screenTipReady(_ ctx: TipContext) -> Int? {
+        guard !ctx.walkthrough else { return nil }
+        return queue.firstIndex { Self.screenTips.contains($0) && open.contains($0) && !ctx.blocked(for: $0) }
+    }
+
     /// The pump: shows the first queued card whose screen is open (flag written now), or hides the one up when the game becomes busy.
     func tick() {
         trackCover()
         let ctx = context()
+        if let c = current, c == "streak", !coverUp(), screenTipReady(ctx) != nil { drop() }          // a screen's first-visit card outranks the day's streak card: the streak was paid when it appeared
         if let c = current {
             if coverUp() { noteCover(); return }          // under a cover: nothing changes (it comes back as it was, or is dropped below once the cover lifts and its place is not the one up)
             if ctx.blocked(for: c) || !holds.isEmpty || !open.contains(c) || landscapePhone() { drop() }
@@ -234,10 +243,15 @@ final class TipBook {
             return
         }
         if DevArgs.enabled, !queue.isEmpty { let line = "queue=\(queue) open=\(open.sorted()) ctx=\(ctx) holds=\(holds.sorted())"; if line != lastLog { lastLog = line; NSLog("[tips] %@", line) } }
-        guard !queue.isEmpty, !coverUp(), holds.isEmpty, !landscapePhone(), now().timeIntervalSince(quietUntil) >= 0 else { return }          // landscape iPhone: the queue holds, no flag is written
-        if let last = lastEnd, now().timeIntervalSince(last) < Self.gap, !(queue.first == forced && forced != nil) { return }
-        if GameMessageCenter.shared.current != nil { return }          // one place: a tip card waits for the message on the bar (the bar waits for a tip too)
-        guard let i = queue.firstIndex(where: { open.contains($0) && !ctx.blocked(for: $0) }) else { return }
+        guard !queue.isEmpty, !coverUp(), holds.isEmpty, !landscapePhone() else { return }          // landscape iPhone: the queue holds, no flag is written
+        var pick = screenTipReady(ctx)          // the first time a screen is opened its card comes at once: no gap, quiet time or bar message holds it (the player may close the screen again in seconds)
+        if pick == nil {
+            guard now().timeIntervalSince(quietUntil) >= 0 else { return }
+            if let last = lastEnd, now().timeIntervalSince(last) < Self.gap, !(queue.first == forced && forced != nil) { return }
+            if GameMessageCenter.shared.current != nil { return }          // one place: a tip card waits for the message on the bar (the bar waits for a tip too)
+            pick = queue.firstIndex(where: { open.contains($0) && !ctx.blocked(for: $0) })
+        }
+        guard let i = pick else { return }
         let id = queue.remove(at: i)
         defaults.set(true, forKey: Self.key(id))          // written when the card APPEARS
         current = id
