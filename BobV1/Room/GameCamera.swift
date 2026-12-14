@@ -378,6 +378,8 @@ enum GameCamera {
     }
     /// The pick page's row (the Adoption Center only): wider apart than the game's "everyone" row (a body is 2R = 1.4 wide) so the three never overlap, wings and tails included.
     static let pickRowSpacing: Float = 1.5
+    /// How far an arm (or a wing, tail, ear, antenna) reaches out sideways beyond the body's own half width R, in world units: the pick row must keep body + this inside the stage (pick3-r1: the outer arms were clipped).
+    static let pickRowSideReach: Float = 0.3
     static func pickRowSpots(count n: Int) -> [SIMD2<Float>] { previewRowSpots(count: n, spacing: pickRowSpacing) }
 
     /// Where one body of a group close-up appears on the stage view (all 0...1 of the view, y down): feet, middle, top, and the body's width.

@@ -22,7 +22,9 @@ final class PickerCamera {
     }
     /// The pick page's row of three: a little wider than the single view so the outer bodies keep a margin, and a small fixed yaw (a big one would stack the row in depth
     /// and overlap wings and tails). Orbit and pinch are off there. Simulator flags `-PickerRowZoom` / `-PickerRowYaw` try other values.
-    static let rowZoom: Float = 0.88
+    /// (12-14 pick3-r1: 0.88 -> 1.08 (PhotoCam.zoomRange top). At 0.88 the outer bodies' own edges touched the stage's sides, so the outer arms (about 0.3 beyond the body, wings and tails more) were cut off; the camera is
+    /// pulled back so the arms-inclusive row (`GameCamera.pickRowSideReach`) has a margin inside the stage. The row spacing stays: a body is 1.4 wide, the three cannot stand closer.)
+    static let rowZoom: Float = 1.08
     static func rowYaw(_ species: Int) -> Float {
         #if targetEnvironment(simulator)
         if UserDefaults.standard.object(forKey: "PickerRowYaw") != nil { return UserDefaults.standard.float(forKey: "PickerRowYaw") }
