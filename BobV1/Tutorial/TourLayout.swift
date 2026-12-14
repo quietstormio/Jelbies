@@ -161,8 +161,9 @@ enum TourLayout {
             return result(sideways(width: designW * cs, scale: cs / full, floor: safe.top + padRowClear), cs, mainStyle, false)
         }
 
-        if phone, !landscape, step.id == "out.town", let tabs {          // the town step upright: under the tab row, the same width and left edge as every other card
-            return result(TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: tabs.maxY + 8, width: size.width - safe.left - safe.right - 32, height: i.natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
+        if phone, !landscape, step.id == "out.town" {          // the town step upright: the same width and left edge as every other card, at the BOTTOM, over the lower place tiles, so it covers neither the map nor the Unlock Full Game bar
+            let y = size.height - safe.bottom - 16 - i.natural
+            return result(TutorialPlacement.Result(frame: CGRect(x: safe.left + 16, y: y, width: size.width - safe.left - safe.right - 32, height: i.natural), maxHeight: size.height, pointer: nil), 1, mainStyle, false)
         }
 
         // upright phone (a step card), iPad upright: stationary under the top row
