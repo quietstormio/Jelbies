@@ -1,35 +1,49 @@
 //
 //  GameCare+Streak.swift
-//  The daily streak card (model and numbers: Start/StreakBook.swift). Checked once a second from the room's step. The first open of a day, once the room is up and the welcome gift / home tour
-//  are over, queues ONE tip card: "Day N streak!" + "+X JellyCoins" + "Got it". The day is claimed and paid at the moment the card APPEARS (like every tip's flag), through the wallet's own
-//  earn path (the coin sound and the jump for joy), so a card that never comes up (a cover, landscape, the app closed) costs the player nothing: the next check offers it again.
+//  The daily streak message (model and numbers: Start/StreakBook.swift). Checked once a second from the room's step. The first open of a day, once the room is up and the welcome gift / home tour
+//  are over, posts ONE line on the game's message bar (GameMessageCenter, the same slim pill as the rare-colour notice): "Day N streak! +X JellyCoins" with a flame. It is a message, not an instruction,
+//  so it is never a big tip card (see docs/UI_MESSAGES.md). The day is claimed and paid at the moment the line APPEARS on the bar (the bar's own `onShown`), through the wallet's own earn path
+//  (the coin sound and the jump for joy) with a success haptic, so a line that never comes up (a cover, a page in front, landscape, the app closed) costs the player nothing: the next check offers it again.
+//  If the rare notice (or any line) is up, the streak line queues behind it; the bar never stacks two.
 //
 
 import Foundation
 import UIKit
 
 extension GameCare {
+    static let streakIdentifier = "streak-day"
+
+    /// The one line: "Day 3 streak! +40 JellyCoins".
+    nonisolated static func streakText(day: Int, coins: Int) -> String { "Day \(day) streak! +\(coins) JellyCoins" }
+
+    /// Posts the streak line on the message bar; `onShown` runs once, when it is actually on the bar (pay then). A line already up or waiting is not posted twice.
+    @MainActor @discardableResult
+    static func postStreakMessage(day: Int, coins: Int, center: GameMessageCenter = .shared, onShown: @escaping () -> Void) -> Bool {
+        guard center.current?.identifier != streakIdentifier, !center.queue.contains(where: { $0.identifier == streakIdentifier }) else { return false }
+        center.post(streakText(day: day, coins: coins), icon: "flame.fill", identifier: streakIdentifier, onShown: onShown)
+        return true
+    }
+
     func tickStreak(dt: Float) {
         streakClock -= dt
         guard streakClock <= 0 else { return }
         streakClock = 1.0
         guard !isPreview, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         let book = TipBook.shared
-        if streakPosted { roomCovered ? book.screenClosed("streak") : book.screenOpened("streak") }          // the card belongs to the home room only
         let d = UserDefaults.standard
         if DevArgs.enabled, d.integer(forKey: "StreakOff") != 0 { return }
         let ready = !tripActive && !focus.isActive && !greeting && !roomCovered && !book.coverUp() && !FirstDayTour.shared.holdsGame && !Self.introHold
             && newcomer == nil && newcomerWelcome == nil && !Self.newcomerPending
-        guard ready, book.current != "streak", !book.queue.contains("streak") else { return }
+        guard ready else { return }
+        let center = GameMessageCenter.shared
+        guard center.current?.identifier != Self.streakIdentifier, !center.queue.contains(where: { $0.identifier == Self.streakIdentifier }) else { return }
         if DevArgs.enabled, !Self.streakSeeded, d.integer(forKey: "StreakDay") > 0 { Self.streakSeeded = true; StreakBook.seed(day: d.integer(forKey: "StreakDay")) }          // capture aid: `-StreakDay N` makes today day N
         guard let next = StreakBook.peek() else { return }
-        book.onStreakAppeared = { [weak self] in
+        Self.postStreakMessage(day: next.claim.day, coins: next.claim.coins) { [weak self] in
             guard let c = StreakBook.claim(ready: true) else { return }
             self?.bath.wallet.add(c.coins)          // the one earn path: the coin sound and a jump for joy
             Haptic.notify(.success)
         }
-        book.requestStreak(day: next.claim.day, coins: next.claim.coins)
-        streakPosted = true
     }
     nonisolated(unsafe) static var streakSeeded = false
 }

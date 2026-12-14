@@ -1,5 +1,7 @@
 //
 //  GameMessageCenter.swift
+//  THE MESSAGE STYLE: this slim one-line banner is for EVERY message, notification, reward and status (the streak, a rare colour, a purchase, a result). The big card (TipBook / CoachCard) is for tutorials and
+//  instructions only. See docs/UI_MESSAGES.md; MessageStyleTests enforces it.
 //  ONE place for every short on-screen message (voice lines, guest / park lines, refusals, toasts, sound captions): a single queue and a single bar.
 //  The bar is the cream capsule at the top LEFT, at the HUD's left margin directly under the top-left control (the same pills the close-up's cuddle line always used), drawn in its own pass-through window (like the tip cards) so it
 //  stands in the same spot over the room, the park, a Town screen or a sheet. Never over the left rail, the mic, the heart or a menu (they are at the bottom).
@@ -101,7 +103,7 @@ final class GameMessageCenter {
     }
 
     /// Lines that only make sense in the room: under a page they are held (shown when the room is back, or dropped as stale), and a shown one is dropped when a page comes in front.
-    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "play-hint", "play-net-none"]
+    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none"]
     /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
     nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
 

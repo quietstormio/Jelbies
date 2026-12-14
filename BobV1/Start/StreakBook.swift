@@ -1,7 +1,7 @@
 //
 //  StreakBook.swift
 //  The daily streak: consecutive real calendar days (local time) the game was opened. The first open of a day pays a small JellyCoins reward on top of the one it earns
-//  (20 on day 1, +10 a day up to 80 from day 7 on, +100 more on every 7th day). Free and Full Game players both get it. The card is a tip card (GameCare+Streak.swift);
+//  (20 on day 1, +10 a day up to 80 from day 7 on, +100 more on every 7th day). Free and Full Game players both get it. The reward is a one-line banner (GameCare+Streak.swift);
 //  the numbers live here so tests can run them. Date-safe: days are calendar ordinals (no Date <= / >= anywhere), and a clock moved back never pays twice.
 //
 

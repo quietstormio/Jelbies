@@ -62,35 +62,29 @@ final class StreakTests: XCTestCase {
         XCTAssertEqual(StreakBook.claim(ready: true, now: day(0), calendar: cal, d)?.day, 7)
         XCTAssertEqual(StreakBook.read(d)?.best, 7)
     }
-    @MainActor func testTheCardPaysOnceWhenItAppearsAndNeverBlocksTheNextDay() {
-        let book = TipBook(defaults: d)
-        book.landscapePhone = { false }
+    @MainActor private func bar() -> GameMessageCenter { let c = GameMessageCenter(); c.autoSchedule = false; c.tipShowing = { false }; return c }
+    @MainActor func testTheBannerPaysOnceWhenItAppearsAndNeverBlocksTheNextDay() {
+        let c = bar(); let t0 = Date()
         var paid = 0
-        book.onStreakAppeared = { paid += 1 }
-        book.requestStreak(day: 3, coins: 40)
-        XCTAssertEqual(TipBook.card("streak")?.title, "Day 3 streak!"); XCTAssertEqual(TipBook.card("streak")?.body, "+40 JellyCoins")
-        XCTAssertEqual(book.queue, ["streak"]); XCTAssertEqual(paid, 0, "queued is not paid")
-        book.tick()
-        XCTAssertEqual(book.current, "streak"); XCTAssertEqual(paid, 1)
-        book.tick(); book.tick()
+        GameCare.postStreakMessage(day: 3, coins: 40, center: c) { paid += 1 }
+        XCTAssertEqual(c.current?.text, "Day 3 streak! +40 JellyCoins"); XCTAssertEqual(paid, 1)
+        c.tick(now: t0 + 0.5); c.tick(now: t0 + 1)
         XCTAssertEqual(paid, 1, "once")
-        book.dismiss()
-        XCTAssertNil(book.current)
-        book.requestStreak(day: 4, coins: 50)          // a dismissed card never blocks the next day's
-        XCTAssertEqual(book.queue, ["streak"])
+        c.tick(now: t0 + 10)
+        XCTAssertNil(c.current)
+        GameCare.postStreakMessage(day: 4, coins: 50, center: c) { paid += 1 }          // the next day's line is never blocked
+        XCTAssertEqual(c.current?.text, "Day 4 streak! +50 JellyCoins")
     }
-    @MainActor func testACardHeldByACoverIsNotPaid() {
-        let book = TipBook(defaults: d)
-        book.landscapePhone = { false }
-        var cover = true
-        book.coverUp = { cover }
+    @MainActor func testABannerHeldBehindATipIsNotPaidUntilItComesUp() {
+        let c = bar()
+        var tip = true
+        c.tipShowing = { tip }
         var paid = 0
-        book.onStreakAppeared = { paid += 1 }
-        book.requestStreak(day: 1, coins: 20)
-        book.tick()
-        XCTAssertNil(book.current); XCTAssertEqual(paid, 0)
-        cover = false
-        book.tick()
-        XCTAssertEqual(book.current, "streak"); XCTAssertEqual(paid, 1, "paid when it comes up, not before")
+        GameCare.postStreakMessage(day: 1, coins: 20, center: c) { paid += 1 }
+        c.tick(now: Date())
+        XCTAssertNil(c.current); XCTAssertEqual(paid, 0)
+        tip = false
+        c.tick(now: Date())
+        XCTAssertEqual(c.current?.text, "Day 1 streak! +20 JellyCoins"); XCTAssertEqual(paid, 1, "paid when it comes up, not before")
     }
 }
