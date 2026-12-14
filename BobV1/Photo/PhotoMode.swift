@@ -44,6 +44,12 @@ final class PhotoMode {
         withAnimation(.easeInOut(duration: 0.25)) { active = false }
     }
 
+    /// Background close (GameCare+BackgroundClose.swift): the same as `close()`, with no animation.
+    func closeNow() {
+        PhotoCam.active = false; PhotoCam.onTapJelly = nil; PhotoCam.reset()
+        shot = nil; panel = nil; active = false
+    }
+
     // MARK: poses
 
     /// A move the Jelbies already have, run on `who` now.

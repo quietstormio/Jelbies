@@ -57,6 +57,17 @@ struct GameScreen: View {
         let busy = !(town == nil || town == .town) || settingsOpen || c.trayOut || c.meal != nil || c.bath.active || c.tripActive || c.play.active || c.arranging || c.focus.isActive
         return StartFlow.returnShowsMenu(busy: busy)
     }
+    /// The app went to `.background`: every sheet / menu / panel / picker is put away at once, no animation (GameCare+BackgroundClose.swift for what stays).
+    private func closeEverythingForBackground() {
+        var p = HomePanelState(menuOpen: menuOpen, rosterOpen: rosterOpen, bookOpen: bookOpen, soundOpen: soundOpen, bagOpen: bagOpen, settingsOpen: settingsOpen, a11yOpen: a11yOpen, extrasOpen: extrasOpen, openPicker: openPicker, profileWho: profileWho, town: town)
+        p.closeForBackground(purchasing: !SpringStore.shared.busyIDs.isEmpty, competing: model.care.competitionOn)
+        var t = Transaction(animation: nil); t.disablesAnimations = true
+        withTransaction(t) {
+            menuOpen = p.menuOpen; rosterOpen = p.rosterOpen; bookOpen = p.bookOpen; soundOpen = p.soundOpen; bagOpen = p.bagOpen
+            settingsOpen = p.settingsOpen; a11yOpen = p.a11yOpen; extrasOpen = p.extrasOpen; openPicker = p.openPicker; profileWho = p.profileWho; town = p.town
+        }
+        model.care.closePanelsForBackground()
+    }
     /// Out somewhere (a Town screen, a race / show / volleyball, the café, the park, the groomer): the game clock runs faster (DayClock.setOutingRate).
     private var outing: Bool {
         let c = model.care
@@ -465,6 +476,7 @@ struct GameScreen: View {
                 router.apply(care: model.care)
             } else if p == .background {          // (.inactive is the system's permission alert or a swipe: nothing is torn down, the listen is not cut)
                 wentBackground = true
+                closeEverythingForBackground()          // owner 12-14: a menu up when he leaves is down when he returns (never on .inactive)
                 model.care.leftActive(); model.care.voice.training.save(); model.care.voice.cancel()
                 DayClock.shared.leaving()
                 AudioHub.shared.setForeground(false)
