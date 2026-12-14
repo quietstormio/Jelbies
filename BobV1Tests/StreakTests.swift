@@ -18,22 +18,22 @@ final class StreakTests: XCTestCase {
     private func day(_ n: Int, hour: Int = 0) -> Date { cal.date(byAdding: .day, value: n, to: start)!.addingTimeInterval(Double(hour) * 3600) }
     private func claim(_ n: Int, ready: Bool = true) -> StreakBook.Claim? { StreakBook.claim(ready: ready, now: day(n), calendar: cal, d) }
 
-    func testDayOnePaysTwenty() {
+    func testDayOnePaysThirty() {
         let c = claim(0)
-        XCTAssertEqual(c?.day, 1); XCTAssertEqual(c?.coins, 20); XCTAssertEqual(c?.bonus, false)
+        XCTAssertEqual(c?.day, 1); XCTAssertEqual(c?.coins, 30); XCTAssertEqual(c?.bonus, false)
     }
     func testConsecutiveDaysRiseThenCap() {
         let paid = (0..<8).compactMap { claim($0)?.coins }
         XCTAssertEqual(paid, [30, 45, 60, 75, 90, 105, 270, 120])          // day 7: the 120 cap + the 150 bonus; day 8: the cap again
     }
     func testEverySeventhDayAddsTheBonus() {
-        XCTAssertEqual([7, 14, 21, 28].map { StreakBook.coins(day: $0) }, [180, 180, 180, 180])
-        XCTAssertEqual([6, 8, 13, 15, 30].map { StreakBook.coins(day: $0) }, [70, 80, 80, 80, 80])
+        XCTAssertEqual([7, 14, 21, 28].map { StreakBook.coins(day: $0) }, [270, 270, 270, 270])
+        XCTAssertEqual([6, 8, 13, 15, 30].map { StreakBook.coins(day: $0) }, [105, 120, 120, 120, 120])
     }
     func testSkippingADayStartsOverAndKeepsTheBest() {
         for n in 0..<4 { _ = claim(n) }
         let c = claim(5)          // day 4 missed
-        XCTAssertEqual(c?.day, 1); XCTAssertEqual(c?.coins, 20)
+        XCTAssertEqual(c?.day, 1); XCTAssertEqual(c?.coins, 30)
         XCTAssertEqual(StreakBook.read(d), StreakBook.Record(last: StreakBook.dayKey(day(5), calendar: cal), current: 1, best: 4))
     }
     func testSameDayTwiceIsOneClaim() {
@@ -52,7 +52,7 @@ final class StreakTests: XCTestCase {
     func testNotReadyClaimsNothingUntilTheWelcomeIsDone() {
         XCTAssertNil(claim(0, ready: false))          // the welcome gift / home tour is still going
         XCTAssertNil(StreakBook.read(d))
-        XCTAssertEqual(claim(0)?.coins, 20)           // done: day 1 pays
+        XCTAssertEqual(claim(0)?.coins, 30)           // done: day 1 pays
     }
     func testWordsAndDays() {
         XCTAssertEqual(StreakBook.days(1), "1 day"); XCTAssertEqual(StreakBook.days(0), "0 days"); XCTAssertEqual(StreakBook.days(12), "12 days")
