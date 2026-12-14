@@ -318,8 +318,8 @@ struct ProfileScreen: View {
                 if compact {
                     ScrollView(showsIndicators: false) {
                         HStack(alignment: .top, spacing: 12) {
-                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts) }.frame(maxWidth: .infinity)
-                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard(); streakCard(); stylesRow }.frame(maxWidth: .infinity)
+                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); streakCard() }.frame(maxWidth: .infinity)
+                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard(); stylesRow }.frame(maxWidth: .infinity)
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -334,11 +334,11 @@ struct ProfileScreen: View {
                                 Group {
                                     if wide {
                                         HStack(alignment: .top, spacing: 12) {
-                                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts, columns: 2); stylesRow }.frame(maxWidth: .infinity)          // (even columns: the styles row ends the left one)
-                                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard(); streakCard() }.frame(maxWidth: .infinity)
+                                            VStack(spacing: 12) { whoCard(facts); rightNowCard(facts, columns: 2); streakCard(); stylesRow }.frame(maxWidth: .infinity)          // (even columns: the styles row ends the left one)
+                                            VStack(spacing: 12) { favouritesCard(facts); trophiesCard() }.frame(maxWidth: .infinity)
                                         }
                                     } else {
-                                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); streakCard(); stylesRow }
+                                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); streakCard(); favouritesCard(facts); trophiesCard(); stylesRow }
                                     }
                                 }
                                 .padding(.bottom, 8)
@@ -349,7 +349,7 @@ struct ProfileScreen: View {
                     }
                 } else {
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); favouritesCard(facts); trophiesCard(); streakCard(); stylesRow }
+                        VStack(spacing: 12) { whoCard(facts); rightNowCard(facts); streakCard(); favouritesCard(facts); trophiesCard(); stylesRow }
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
@@ -690,7 +690,7 @@ struct ProfileScreen: View {
 
     // MARK: streak
 
-    /// The daily streak (Start/StreakBook.swift): the days in a row so far, and the best run. Not about one Jelmiko, so it sits under the trophies.
+    /// The daily streak (Start/StreakBook.swift): the days in a row so far, and the best run. Not about one Jelmiko, so it stands apart under Right now.
     private func streakCard() -> some View {
         let r = StreakBook.read()
         let now = r?.current ?? 0, best = max(r?.best ?? 0, now)
