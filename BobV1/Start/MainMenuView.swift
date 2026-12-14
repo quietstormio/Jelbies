@@ -94,6 +94,7 @@ struct MainMenuView: View {
                     Spacer(minLength: 0)
                 }
                 if confirmNew { confirmCard.transition(.opacity) }
+                Color(hex: 0x070A2B).ignoresSafeArea().opacity(flow.phase == .wiping ? 1 : 0).allowsHitTesting(false)          // New Game: the whole screen (the backdrop is a layer of its own, a view transition does not dim it) fades to the story's first colour over StartFlow.fadeOutSeconds
             }
             .frame(width: w, height: h)
             }

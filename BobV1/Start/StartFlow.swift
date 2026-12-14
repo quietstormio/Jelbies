@@ -282,13 +282,17 @@ final class StartFlow {
 
     /// Menu: New game / Start (and Settings > Reset save). Clears the screen first (so the room stops writing), then the opening story, then the Adoption Center.
     /// Nothing is wiped here: the old save goes when the first Jelbie is brought home (`bringHome`), so backing out keeps it.
+    /// The menu fades to the story's own first colour (`wiping`: night navy, not cream), then the story fades in over it, so nothing cuts. The one slow bit of
+    /// main-thread work (the old save's snapshot) happens before the fade begins, not in the middle of it. (The title screen has no music of its own; the story's
+    /// music ramps in over 1.5 s.)
+    static let fadeOutSeconds = 0.6, fadeInSeconds = 0.5
     func startOver() {
         FirstDayTour.shared.reset()
-        phase = .wiping
+        if Self.hasSave() { oldSaveSnapshot = OpeningStoryView.saveSnapshot() }          // nothing is running over a menu: safe before the fade, no hitch in it
+        withAnimation(.easeInOut(duration: Self.fadeOutSeconds)) { phase = .wiping }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            if Self.hasSave() { oldSaveSnapshot = OpeningStoryView.saveSnapshot() }          // after the room has stopped writing, before the previews start
-            phase = .opening
+            try? await Task.sleep(for: .seconds(Self.fadeOutSeconds + 0.05))
+            withAnimation(.easeInOut(duration: Self.fadeInSeconds)) { phase = .opening }
         }
     }
 

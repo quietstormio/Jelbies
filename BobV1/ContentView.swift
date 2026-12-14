@@ -33,6 +33,7 @@ struct ContentView: View {
                 if let n = flow.campNote, flow.phase == .game { CampNoteBanner(text: n) { flow.campNote = nil } }
                 if let w = flow.welcome, flow.phase == .game, JellyRoster.savedIDs().count < 2 { WelcomeBanner(name: w) { flow.welcome = nil } }          // (with others at home the arrival moment says it: GameCare+Newcomer.swift)
             }
+            .background { if flow.phase == .wiping || (flow.phase == .opening && !flow.replaying) { Color(hex: 0x070A2B).ignoresSafeArea() } }          // the new-game fade runs over the story's own first colour, never a dip to the window
             .onOpenURL { url in _ = GameRouter.shared.handle(url) }          // widget / Live Activity tap: jelbies://jelly|feed|water|bed|race|pet. Here at the root (not on GameScreen) so a tap that COLD-launches into the menu is heard; the route waits in `pending` until the room is up
             .onAppear { OrientationForce.apply(); PlayTime.shared.becameActive(); GameMessageCenter.shared.menuUp = flow.phase != .game }
             .onChange(of: flow.phase) { _, p in GameMessageCenter.shared.menuUp = p != .game }          // the menu / the Spring / the opening are a page in front of the room: the message bar keeps off their back buttons (UI/GameMessageCenter.swift)
@@ -68,8 +69,7 @@ struct ContentView: View {
                     .accessibilityHidden(flow.phase == .opening)
             }
             switch flow.phase {
-            case .menu: MainMenuView(flow: flow)
-            case .wiping: Color(hex: 0x070A2B).ignoresSafeArea()          // the night sky's colour: the opening starts from it (cream flashed for half a second between the menu and the night)
+            case .menu, .wiping: MainMenuView(flow: flow)          // `.wiping`: the menu stays up and fades itself to the night sky's colour (MainMenuView's veil), which the opening starts from
             case .opening:
                 OpeningStoryView(replay: flow.replaying) { withAnimation(.easeInOut(duration: 1.0)) { flow.finishOpening() } }.transition(.opacity).zIndex(1)
             case .adopt(let mode):
