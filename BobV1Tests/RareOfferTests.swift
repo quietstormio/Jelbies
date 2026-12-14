@@ -12,8 +12,28 @@ final class RareOfferTests: XCTestCase {
     private var d: UserDefaults!
     private var suite = ""
 
-    override func setUp() { suite = "rare-\(UUID().uuidString)"; d = UserDefaults(suiteName: suite)! }
-    override func tearDown() { UserDefaults().removePersistentDomain(forName: suite) }
+    override func setUp() {
+        suite = "rare-\(UUID().uuidString)"; d = UserDefaults(suiteName: suite)!
+        FullGame.devGrant = true          // (a full-game player who has played a long while, unless a test says otherwise)
+    }
+    override func tearDown() { FullGame.reset(); UserDefaults().removePersistentDomain(forName: suite) }
+
+    func testNoNoticeForAFreePlayerOrInTheFirstTwoDays() throws {
+        let now = try rareEvening(); roster([0])
+        var said = 0
+        func check(full: Bool, day: Int) -> Bool { GameCare.rareNoticeCheck(coins: 10_000, coverUp: false, tipUp: false, busyBar: false, now: now, calendar: cal, defaults: d, fullGame: full, gameDay: day, post: { _ in said += 1 }) }
+        XCTAssertFalse(check(full: false, day: 30), "a free player cannot adopt: never")
+        XCTAssertFalse(check(full: true, day: 1), "brand-new player: quiet")
+        XCTAssertFalse(check(full: true, day: 2), "still quiet on game day 2")
+        XCTAssertEqual(said, 0)
+        XCTAssertTrue(check(full: true, day: 3), "from game day 3 a full-game player hears it"); XCTAssertEqual(said, 1)
+    }
+
+    func testFullGamePlayerLaterHearsIt() throws {
+        let now = try rareEvening(); roster([0])
+        var said = 0
+        XCTAssertTrue(GameCare.rareNoticeCheck(coins: 10_000, coverUp: false, tipUp: false, busyBar: false, now: now, calendar: cal, defaults: d, fullGame: true, gameDay: 5, post: { _ in said += 1 })); XCTAssertEqual(said, 1)
+    }
 
     /// 22:00 UTC on the first seeded-rare day for `species` whose next two days are not rare.
     private func rareEvening(species: Int = 0) throws -> Date {
@@ -62,7 +82,7 @@ final class RareOfferTests: XCTestCase {
         let now = try rareEvening(); roster([0])
         var said: [String] = []
         func check(_ coins: Int, cover: Bool = false, tip: Bool = false, busy: Bool = false, at t: Date? = nil) -> Bool {
-            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: t ?? now, calendar: cal, defaults: d, post: { said.append($0) })
+            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: t ?? now, calendar: cal, defaults: d, fullGame: true, gameDay: 9, post: { said.append($0) })
         }
         XCTAssertEqual(rarePrice, AdoptionPrice.original + AdoptionPrice.rareSurcharge)
         XCTAssertFalse(check(rarePrice - 1)); XCTAssertTrue(said.isEmpty, "coins below the price: no notice")
@@ -76,7 +96,7 @@ final class RareOfferTests: XCTestCase {
         let now = try rareEvening(); roster([0])
         var said = 0
         func check(coins: Int = 10_000, cover: Bool = false, tip: Bool = false, busy: Bool = false) -> Bool {
-            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: now, calendar: cal, defaults: d, post: { _ in said += 1 })
+            GameCare.rareNoticeCheck(coins: coins, coverUp: cover, tipUp: tip, busyBar: busy, now: now, calendar: cal, defaults: d, fullGame: true, gameDay: 9, post: { _ in said += 1 })
         }
         XCTAssertFalse(check(cover: true), "never over the loading cover")
         XCTAssertFalse(check(tip: true), "never over a tutorial card")

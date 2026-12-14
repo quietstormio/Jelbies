@@ -113,7 +113,7 @@ final class StartFlow {
         applyClearGuest(arg: UserDefaults.standard.object(forKey: clearGuestKey) != nil ? UserDefaults.standard.integer(forKey: clearGuestKey) : nil)
         // Not simulator-gated (but dev-args-gated): a device dev-args Release build can restart the game with `-NewGame lavender,pearl,teddy [-NewGameCoins 10000]` (once per value).
         applyNewGame(text: UserDefaults.standard.string(forKey: newGameKey),
-                     coins: UserDefaults.standard.object(forKey: newGameCoinsKey) != nil ? UserDefaults.standard.integer(forKey: newGameCoinsKey) : 10_000)
+                     coins: DevArgs.coinsArgument(UserDefaults.standard) ?? StoreTuning.starterDrops)          // (no `-NewGameCoins`: the store's starter; and `-NewGame` itself only acts when passed)
         #if targetEnvironment(simulator)
         applyCampSeed()
         #endif

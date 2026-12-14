@@ -156,4 +156,16 @@ final class NewGameFirstTests: XCTestCase {
         XCTAssertFalse(b.grantStarterIfNeeded())
         XCTAssertEqual(w.count, 10_000)
     }
+
+    /// A dev-args build with NO `-NewGameCoins` starts like the store build: no coin override, the store's starter (500) is granted once.
+    func testNoCoinsArgumentMeansTheStoreStarter() {
+        let name = "newplayer-coins-\(UUID().uuidString)"; let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        XCTAssertNil(DevArgs.coinsArgument(d)); XCTAssertNil(DevArgs.phoneNewGameCoins)
+        XCTAssertNil(StartFlow.applyPendingFirstCoins(DevArgs.coinsArgument(d), first: true, defaults: d), "no override: nothing set")
+        XCTAssertNil(d.object(forKey: DropsWallet.key))
+        let w = DropsWallet(persists: false)
+        let b = StoreBook(wallet: w, persists: true, defaults: d)
+        XCTAssertTrue(b.grantStarterIfNeeded()); XCTAssertEqual(w.count, 500)
+        d.set(7, forKey: StartFlow.newGameCoinsKey); XCTAssertEqual(DevArgs.coinsArgument(d), 7, "the argument still works when passed")
+    }
 }
