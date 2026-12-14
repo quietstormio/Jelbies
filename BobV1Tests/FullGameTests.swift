@@ -108,4 +108,24 @@ final class FullGameTests: XCTestCase {
         XCTAssertEqual(AdoptionCenter.pageList(.more), SpeciesInfo.pages(includingSpecial: true))
         XCTAssertEqual(SpeciesInfo.springTab(of: JellyRoster.berryID), .classics)
     }
+
+    // MARK: the locked button never dead-ends (FullGameCTA)
+
+    func testLockedWithNoProductOpensThePremiumStore() {
+        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: false), .openStore)
+        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: true), .openStore)
+        XCTAssertEqual(FullGameCTA.label(price: nil, pending: false), "Unlock Full Game")
+    }
+
+    func testLockedWithProductBuys() {
+        XCTAssertEqual(FullGameCTA.action(hasPrice: true, pending: false, busy: false), .buy)
+        XCTAssertEqual(FullGameCTA.action(hasPrice: true, pending: false, busy: true), .wait)
+        XCTAssertEqual(FullGameCTA.label(price: "$3.99", pending: false), "Unlock Full Game \u{00B7} $3.99")
+    }
+
+    func testPendingWaitsWhateverThePrice() {
+        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: true, busy: false), .wait)
+        XCTAssertEqual(FullGameCTA.action(hasPrice: true, pending: true, busy: false), .wait)
+        XCTAssertEqual(FullGameCTA.label(price: "$3.99", pending: true), "Waiting for approval")
+    }
 }

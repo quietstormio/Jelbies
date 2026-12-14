@@ -180,6 +180,12 @@ struct TownView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage("townCategory") private var categoryRaw = TownCategory.all.rawValue
+    private let spring = SpringStore.shared
+    @State private var premiumRequest: CGPoint?
+    @State private var premiumOpen = false
+    /// The header's two ends (the Home pill and the coin pill): the title stands on the screen's centre line with room for the wider of them on both sides.
+    @State private var homeW: CGFloat = 0
+    @State private var coinsW: CGFloat = 0
 
     enum TownCategory: String, CaseIterable {
         case all = "All", play = "Play", shops = "Shops", friends = "Friends"
@@ -239,7 +245,7 @@ struct TownView: View {
     /// Extra space under the map while the tour map is active: the tile block starts 12 pt under the card's real bottom edge (0 when it is already clear, e.g. the Pro Max).
     private var tourTileClear: CGFloat {
         guard tourCardBottom > 0 else { return 0 }
-        let tilesTop = scrollTop + mapBottomInContent + 12          // (where the tiles start with no spacer; a spacer of height h moves them by h + 12, so h = card bottom - tilesTop)
+        let tilesTop = scrollTop + mapBottomInContent + (spring.hasFullGame ? 0 : 52 + 12) + 12          // (where the tiles start with no spacer; a spacer of height h moves them by h + 12, so h = card bottom - tilesTop)
         return TourLayout.townTileClear(cardBottom: tourCardBottom, tilesTop: tilesTop)
     }
 
@@ -256,6 +262,13 @@ struct TownView: View {
     private var shown: [Place] { category == .all ? places : places.filter { $0.cats.contains(category) } }
 
     var body: some View {
+        townBody
+            .accessibilityHidden(premiumOpen)
+            .overlay { PremiumStoreHost(book: care.store, request: $premiumRequest, isOpen: $premiumOpen) }          // the premium store over the whole screen (the Shop's own host), opened by the Unlock Full Game bar
+            .task { if !spring.hasFullGame, spring.fullGameProduct == nil { await spring.loadProducts() } }          // (offline at launch: ask again when the Town opens, so the bar can say the price)
+    }
+
+    @ViewBuilder private var townBody: some View {
         if PadLayout.isPad {
             // iPad: the column is centred in the real window width and sits below the status bar (the window's own top inset, in case the host ignores it)
             GeometryReader { geo in
@@ -292,19 +305,25 @@ struct TownView: View {
     private func content(pad: CGFloat) -> some View {
         let compact = vsc == .compact
         return VStack(spacing: PadLayout.isPad ? Space.row * pad : (compact ? 6 : 10)) {
-            HStack(spacing: 10) {
-                Button { AudioHub.shared.uiTap(); home() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
-                        Text("Home").font(SK.font(15, .heavy))
+            ZStack {
+                HStack(spacing: 10) {
+                    Button { AudioHub.shared.uiTap(); home() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
+                            Text("Home").font(SK.font(15, .heavy))
+                        }
+                        .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(Color.white.opacity(0.85)))
                     }
-                    .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(Color.white.opacity(0.85)))
+                    .buttonStyle(.plain).accessibilityIdentifier("town-home")
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { homeW = $0 })
+                    Spacer(minLength: 0)
+                    DropsPill(wallet: care.bath.wallet)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { coinsW = $0 })
                 }
-                .buttonStyle(.plain).accessibilityIdentifier("town-home")
-                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+                // the title stands on the screen's centre line: the same room is kept free on both sides (the wider of the two pills + 10 pt); too long for it, it shrinks, never moves off centre
+                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                    .padding(.horizontal, max(homeW, coinsW) + 10).frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                DropsPill(wallet: care.bath.wallet)
             }
             chips
             if PadLayout.isPad {
@@ -318,6 +337,11 @@ struct TownView: View {
                         .frame(maxWidth: tourMapWidth ?? 520)
                         .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
                         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("townContent")).maxY }, action: { mapBottomInContent = $0 })
+                    if !spring.hasFullGame {
+                        unlockBar(h: 52)
+                            .frame(maxWidth: tourMapWidth ?? 520)
+                            .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
+                    }
                     if tourMapWidth != nil, tourTileClear > 0 { Color.clear.frame(height: tourTileClear) }          // (the tour card stands in the right pane: the tile block starts 12 pt under its bottom edge)
                     LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
                         ForEach(shown) { p in tile(p, compact: compact) }
@@ -338,14 +362,19 @@ struct TownView: View {
 
     /// iPad page: the map and the tiles at the sizes `TownPadLayout` works out for the free area; the scroll view is only a safety net (big text) and does not move when everything fits.
     private func padPage(size: CGSize, pad: CGFloat) -> some View {
-        let all = TownPadLayout.make(size: size, pad: pad, count: 10)
-        let L = shown.count == 10 ? all : TownPadLayout.make(size: size, pad: pad, count: shown.count, basedOn: all)
+        let locked = !spring.hasFullGame
+        let barH = 56 * pad, extra = locked ? barH + Space.row * pad : 0          // the Unlock Full Game bar under the map (upright: the tiles move down by it; sideways: the map is that much shorter)
+        let sz = (locked && size.width <= size.height) ? CGSize(width: size.width, height: max(0, size.height - extra)) : size
+        let all0 = TownPadLayout.make(size: sz, pad: pad, count: 10)
+        var L = shown.count == 10 ? all0 : TownPadLayout.make(size: sz, pad: pad, count: shown.count, basedOn: all0)
+        if locked { if L.landscape { L.mapH = max(0, L.mapH - extra) } else { L.blockY += extra; L.usedHeight += extra } }
         let m = TownTileMetrics(tileW: L.tileW, tileH: L.tileH)
         return ScrollView(.vertical, showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home, fillHeight: L.landscape)
                     .frame(width: L.mapW, height: L.mapH)
                     .offset(x: L.mapX, y: L.mapY)
+                if locked { unlockBar(h: barH).frame(width: L.mapW).offset(x: L.mapX, y: L.mapY + L.mapH + L.gap) }
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
                     let rem = shown.count % L.cols, lastRow = i / L.cols == (shown.count - 1) / L.cols
                     let centre: CGFloat = (rem > 0 && shown.count > L.cols && lastRow) ? CGFloat(L.cols - rem) * (L.tileW + L.gap) / 2 : 0          // a partly filled last row stands in the middle, not against the left edge
@@ -357,6 +386,30 @@ struct TownView: View {
             .frame(width: size.width, height: max(size.height, L.usedHeight), alignment: .topLeading)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// The persistent "Unlock Full Game" bar under the map (only while the Full Game is not owned): the premium store's gold, the price once it has loaded; it always opens the premium store at its Full Game card (which asks the App Store again when there is no price).
+    private func unlockBar(h: CGFloat) -> some View {
+        let price = spring.fullGamePrice
+        let words = FullGameCTA.label(price: price, pending: false)
+        return Button {
+            AudioHub.shared.uiTap()
+            premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").font(.system(size: h * 0.36, weight: .black))
+                Text(words).font(Lux.font(h * 0.36, .black)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(Lux.ink).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: h, maxHeight: h)
+            .background(Capsule().fill(Lux.goldGradient))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+            .shadow(color: SK.shadow.opacity(0.10), radius: 5, y: 2)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(price.map { "Unlock Full Game, \($0)." } ?? FullGameCTA.accessibilityNoPrice)
+        .accessibilityHint("Opens the premium store")
+        .accessibilityIdentifier("town-unlock")
     }
 
     /// iPhone: 4 columns on its side, else 2 (as before).

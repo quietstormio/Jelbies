@@ -80,6 +80,10 @@ struct AdoptionCenter: View {
     @State private var wallet = DropsWallet()
     /// The Full Game's press-and-hold check is up.
     @State private var unlockGate = false
+    /// The premium store, opened from the locked button when the Full Game's price is not there (the same host the Shop uses; its own book, the Spring having no room behind it).
+    @State private var premiumBook: StoreBook?
+    @State private var premiumRequest: CGPoint?
+    @State private var premiumOpen = false
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var home: [Int]
@@ -269,6 +273,8 @@ struct AdoptionCenter: View {
         #endif
         .parentGate(isPresented: $unlockGate, always: true) { unlockNow() }
         .task { if mode == .more, store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the Spring opens)
+        .accessibilityHidden(premiumOpen)
+        .overlay { if let b = premiumBook { PremiumStoreHost(book: b, request: $premiumRequest, isOpen: $premiumOpen) } }
         .accessibilityIdentifier("adoption-center")
     }
 
@@ -790,7 +796,7 @@ struct AdoptionCenter: View {
     private var flowCTA: some View {
         Group {
             if naming { flowCtaButton(Text(namingText), enabled: true, id: "adopt-bring-home") { bringHome() } }
-            else if locked { flowCtaButton(unlockLabel(1), enabled: unlockEnabled, id: "adopt-unlock") { unlockGate = true } }
+            else if locked { flowCtaButton(unlockLabel(1), enabled: unlockEnabled, id: "adopt-unlock") { unlockTapped() } }
             else { flowCtaButton(ctaLabel(1), enabled: ctaEnabled, id: ctaID) { ctaAction() } }
         }
     }
@@ -1586,17 +1592,26 @@ struct AdoptionCenter: View {
     /// The species page always opens the pick page (browsing is never blocked); the price is checked per candidate there.
     private var ctaEnabled: Bool { step == .pick ? canAdopt : true }
     /// The locked Spring's one button: "Unlock Full Game · <App Store price>" with the real-money line under it. The press-and-hold check comes first (the same one the premium store uses).
-    private var unlockText: String {
-        if store.isFullGamePending { return "Waiting for approval" }
-        if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
-        return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
-    }
-    private var unlockEnabled: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
+    private var unlockText: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
+    private var unlockAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
+    private var unlockEnabled: Bool { unlockAct != .wait }
     private func unlockLabel(_ u: CGFloat) -> some View {
         Text(unlockText)          // (no "Costs real money" line here: the premium store says it; the price is on the button)
-            .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? unlockText)
+            .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? (store.isFullGamePending ? unlockText : FullGameCTA.accessibilityNoPrice))
     }
     private func unlockNow() { Task { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) } } }
+    /// The locked button: with a price the hold check comes first; with none (not loaded, failed, offline) it opens the premium store at its Full Game card, which asks the App Store again.
+    private func unlockTapped() {
+        switch unlockAct {
+        case .buy: unlockGate = true
+        case .openStore: openPremiumStore()
+        case .wait: break
+        }
+    }
+    private func openPremiumStore() {
+        if premiumBook == nil { premiumBook = StoreBook(wallet: wallet) }
+        DispatchQueue.main.async { premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY) }
+    }
     private func ctaAction() {
         guard !locked else { return }
         switch step {
@@ -1609,7 +1624,7 @@ struct AdoptionCenter: View {
     private func cta(_ u: CGFloat, width: CGFloat = 400, big: Bool = false) -> some View {
         Group {
             if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home", width: width, big: big) { bringHome() } }
-            else if locked { ctaButton(unlockLabel(u), enabled: unlockEnabled, id: "adopt-unlock", width: width, big: big) { unlockGate = true } }
+            else if locked { ctaButton(unlockLabel(u), enabled: unlockEnabled, id: "adopt-unlock", width: width, big: big) { unlockTapped() } }
             else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID, width: width, big: big) { ctaAction() } }
         }
         .pickerKeepClear()
