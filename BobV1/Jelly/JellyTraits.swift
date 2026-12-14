@@ -12,6 +12,8 @@ import Foundation
 
 nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
     case bouncy, cuddly, curious, sleepy, giggly, brave, gentle, cheeky
+    /// Appended later (raw values of the first eight stay as saved).
+    case sunny, dreamy, zippy, chatty, fancy, clumsy, snacky, shy
 
     var title: String { self == .giggly ? "Jolly" : rawValue.prefix(1).uppercased() + rawValue.dropFirst() }          // (the saved id stays `giggly`; only the shown title is "Jolly")
     /// One kid line (at most 34 characters).
@@ -25,6 +27,14 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .brave: return "Not scared of anything."
         case .gentle: return "Soft, calm and kind."
         case .cheeky: return "A little rascal."
+        case .sunny: return "Brightens up every room."
+        case .dreamy: return "Head up in the clouds."
+        case .zippy: return "Never walks, always zooms."
+        case .chatty: return "Always has something to say."
+        case .fancy: return "Loves to look its best."
+        case .clumsy: return "Trips over nothing at all."
+        case .snacky: return "Always thinking about food."
+        case .shy: return "Takes a little time to warm up."
         }
     }
     /// SF Symbol for the chip.
@@ -38,6 +48,14 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .brave: return "shield.fill"
         case .gentle: return "leaf.fill"
         case .cheeky: return "sparkles"
+        case .sunny: return "sun.max.fill"
+        case .dreamy: return "cloud.fill"
+        case .zippy: return "hare.fill"
+        case .chatty: return "bubble.left.fill"
+        case .fancy: return "crown.fill"
+        case .clumsy: return "bandage.fill"
+        case .snacky: return "fork.knife"
+        case .shy: return "eye.fill"
         }
     }
     /// Jar tilt in the order Cute, Sweet, Sparkly, Cool, Sporty (SpeciesInfo.jarNames).
@@ -51,6 +69,14 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .brave: return [-8, -8, -2, 12, 12]
         case .gentle: return [4, 12, 2, -2, -14]
         case .cheeky: return [-4, -10, 8, 10, 4]
+        case .sunny: return [4, 12, 2, -8, -10]
+        case .dreamy: return [12, 6, 4, -8, -14]
+        case .zippy: return [-2, -8, 2, -4, 12]
+        case .chatty: return [0, -4, 6, 12, -14]
+        case .fancy: return [-2, -6, 14, 4, -10]
+        case .clumsy: return [-4, 2, -2, -8, 12]
+        case .snacky: return [10, 6, -2, -6, -8]
+        case .shy: return [2, 8, -2, 2, -10]
         }
     }
     /// The Jelly Show style this personality is strongest in: the largest `tilt` entry (the first one on a tie), named through SpeciesInfo.jarNames.
@@ -67,6 +93,14 @@ nonisolated enum JellyPersonality: String, CaseIterable, Codable, Sendable {
         case .brave: return ["cheeseburger", "taco", "cinnamonroll"]
         case .gentle: return ["onigiri", "fruitskewer", "popsicle"]
         case .cheeky: return ["nuggets", "fries", "cakeslice"]
+        case .sunny: return ["fruitskewer", "popsicle", "cinnamonroll"]
+        case .dreamy: return ["cupcake", "popsicle", "pancakestack"]
+        case .zippy: return ["taco", "sandwich", "nuggets"]
+        case .chatty: return ["dumplings", "minipizza", "donut"]
+        case .fancy: return ["sushi", "cakeslice", "cupcake"]
+        case .clumsy: return ["pancakestack", "cookie", "fries"]
+        case .snacky: return ["cheeseburger", "donut", "minipizza"]
+        case .shy: return ["onigiri", "cookie", "fruitskewer"]
         }
     }
 }

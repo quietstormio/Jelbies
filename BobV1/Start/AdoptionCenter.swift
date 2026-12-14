@@ -41,6 +41,13 @@ extension JellyPersonality {
         case .giggly, .brave: return .face(.excited)
         case .gentle: return .face(.hopeful)
         case .cheeky: return .hop          // (front-facing: the tail idle turns the body away from the camera)
+        case .sunny: return .face(.excited)
+        case .dreamy: return .idle(.stretch)
+        case .zippy: return .idle(.bounce)
+        case .chatty: return .idle(.look)
+        case .fancy: return .idle(.sway)
+        case .clumsy: return .hop
+        case .snacky, .shy: return .face(.hopeful)
         }
     }
 }
@@ -1200,10 +1207,10 @@ struct AdoptionCenter: View {
                         if chips {
                             HStack(spacing: 5) {
                                 Image(systemName: pers.symbol).font(.system(size: 14, weight: .black))
-                                Text(pers.title).font(SK.font(14, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(pers.title).font(SK.font(14, .black)).lineLimit(1).minimumScaleFactor(0.55)
                             }
                             .foregroundStyle(sel ? SK.cream : SK.ink)
-                            .padding(.horizontal, 6).frame(width: chipW, height: chipH)
+                            .padding(.horizontal, 10).frame(width: chipW, height: chipH)
                             .background(Capsule().fill(sel ? SK.ink : Color.white.opacity(0.7)))
                             .pickerKeepClear()
                             .scaleEffect(sel ? 1 : (tapped || reduce ? 1 : (breathe ? 1.05 : 1)))
