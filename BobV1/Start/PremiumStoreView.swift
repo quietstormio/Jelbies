@@ -604,10 +604,9 @@ struct PremiumStoreView: View {
     private var fullGameLabel: String {
         if store.isFullGamePending { return "Waiting for approval" }
         if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
-        if store.trialLocalUnlock { return "Unlock Full Game (test)" }          // TRIAL ONLY
         return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
     }
-    private var fullGameOn: Bool { (store.fullGamePrice != nil || store.trialLocalUnlock) && !store.isFullGamePending && !store.isFullGameBusy }
+    private var fullGameOn: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
     private func openFullGameGate() { AudioHub.shared.uiTap(); gateFull = true; gate = true }
     private func buyFull() async {
         message = nil

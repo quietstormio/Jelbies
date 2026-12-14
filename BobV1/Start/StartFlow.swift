@@ -101,7 +101,6 @@ final class StartFlow {
     static func applyLaunchArguments() {
         JellyCamp.resumeRelease()          // a "Say goodbye" a kill interrupted is finished before anything reads the save
         applyClearCamp()                   // `-ClearCamp <token>` (dev arguments only, once per token)
-        Trial20.applyAtLaunch()            // TRIAL ONLY: remove before release (first launch of trial 20: a brand-new game)
         #if DEBUG || targetEnvironment(simulator)
         if UserDefaults.standard.integer(forKey: "ResetForAdoption") != 0 { wipeAll() }
         #endif
@@ -461,9 +460,7 @@ final class StartFlow {
     /// widget timelines and Live Activities. (The intro-seen flag survives.)
     static func wipeAll() {
         let introSeen = UserDefaults.standard.bool(forKey: IntroGate.seenKey)
-        let trialKeep = Trial20.keep()          // TRIAL ONLY: remove before release
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
-        Trial20.restore(trialKeep)          // TRIAL ONLY
         if introSeen { IntroGate.markSeen() }          // starting over does not replay the intro
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "BobSave.json"))
         let fm = FileManager.default

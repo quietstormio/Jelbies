@@ -1589,10 +1589,9 @@ struct AdoptionCenter: View {
     private var unlockText: String {
         if store.isFullGamePending { return "Waiting for approval" }
         if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
-        if store.trialLocalUnlock { return "Unlock Full Game (test)" }          // TRIAL ONLY
         return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
     }
-    private var unlockEnabled: Bool { (store.fullGamePrice != nil || store.trialLocalUnlock) && !store.isFullGamePending && !store.isFullGameBusy }          // (trialLocalUnlock: TRIAL ONLY)
+    private var unlockEnabled: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
     private func unlockLabel(_ u: CGFloat) -> some View {
         Text(unlockText)          // (no "Costs real money" line here: the premium store says it; the price is on the button)
             .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? unlockText)

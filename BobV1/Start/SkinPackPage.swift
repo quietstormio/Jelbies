@@ -356,9 +356,9 @@ struct SkinPackPage: View {
     /// "Unlock Full Game · $3.99" on the same gold bar (the App Store's own price text; "Costs real money" sits under it like on every bar here).
     private func unlockButton(compact: Bool) -> some View {
         let price = store.fullGamePrice
-        let on = (price != nil || store.trialLocalUnlock) && !store.isFullGamePending && !store.isFullGameBusy
+        let on = price != nil && !store.isFullGamePending && !store.isFullGameBusy
         return Button { AudioHub.shared.uiTap(); gateTarget = .fullGame; gate = true } label: {
-            Text(price.map { "Unlock Full Game \u{00B7} \($0)" } ?? (store.trialLocalUnlock ? "Unlock Full Game (test)" : store.productsSettled ? "Not available right now" : "Loading\u{2026}"))
+            Text(price.map { "Unlock Full Game \u{00B7} \($0)" } ?? (store.productsSettled ? "Not available right now" : "Loading\u{2026}"))
                 .font(Lux.font(compact ? 20 : 22, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 50 : 56)
                 .background(Capsule().fill(Lux.goldGradient)).opacity(on ? 1 : 0.55)
