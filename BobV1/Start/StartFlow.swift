@@ -429,6 +429,7 @@ final class StartFlow {
         }
         Self.applyPendingFirstCoins(pendingCoins ?? (DevArgs.enabled ? DevArgs.phoneNewGameCoins : nil), first: first, defaults: d)          // the room's wallet is created after this (it reads the key in init), so it shows the balance at once
         // the first day at home in the REAL room (FirstDayTour.swift); .card = the old illustrated screen
+        BerryWelcome.arm(species: s, first: first, defaults: d)          // (the free first pick Berry: one Berry bloom once the tour is over, GameCare+BerryWelcome.swift)
         let room = first && FirstDayStyle.current == .room && FirstDayTour.shared.arm(name: name, replay: false, reduceMotion: A11ySettings.shared.reduceMotion || UIAccessibility.isReduceMotionEnabled)
         GameCare.newcomerPending = true; GameCare.newcomerWithOthers = JellyRoster.savedIDs(d).count > 1 || FirstDayTour.shared.armed          // (others at home, or the tour's run-in: the curtain is held until he is off-screen)
         if room { welcome = nil; enterGame(); return }          // the tour says "Welcome home" itself
