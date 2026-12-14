@@ -180,6 +180,9 @@ struct TownView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage("townCategory") private var categoryRaw = TownCategory.all.rawValue
+    /// The header's two ends (the Home pill and the coin pill): the title stands on the screen's centre line with room for the wider of them on both sides.
+    @State private var homeW: CGFloat = 0
+    @State private var coinsW: CGFloat = 0
 
     enum TownCategory: String, CaseIterable {
         case all = "All", play = "Play", shops = "Shops", friends = "Friends"
@@ -292,19 +295,25 @@ struct TownView: View {
     private func content(pad: CGFloat) -> some View {
         let compact = vsc == .compact
         return VStack(spacing: PadLayout.isPad ? Space.row * pad : (compact ? 6 : 10)) {
-            HStack(spacing: 10) {
-                Button { AudioHub.shared.uiTap(); home() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
-                        Text("Home").font(SK.font(15, .heavy))
+            ZStack {
+                HStack(spacing: 10) {
+                    Button { AudioHub.shared.uiTap(); home() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
+                            Text("Home").font(SK.font(15, .heavy))
+                        }
+                        .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(Color.white.opacity(0.85)))
                     }
-                    .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(Color.white.opacity(0.85)))
+                    .buttonStyle(.plain).accessibilityIdentifier("town-home")
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { homeW = $0 })
+                    Spacer(minLength: 0)
+                    DropsPill(wallet: care.bath.wallet)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { coinsW = $0 })
                 }
-                .buttonStyle(.plain).accessibilityIdentifier("town-home")
-                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
+                // the title stands on the screen's centre line: the same room is kept free on both sides (the wider of the two pills + 10 pt); too long for it, it shrinks, never moves off centre
+                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                    .padding(.horizontal, max(homeW, coinsW) + 10).frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                DropsPill(wallet: care.bath.wallet)
             }
             chips
             if PadLayout.isPad {
