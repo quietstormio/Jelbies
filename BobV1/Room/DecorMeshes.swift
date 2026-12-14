@@ -34,6 +34,14 @@ nonisolated enum DecorMeshes {
             for i in a.parts.indices { a.parts[i].pivot *= m; a.parts[i].positions = a.parts[i].positions.map { $0 * m } }
             return a
         }
+        /// Everything moved up so the lowest point is at y = 0 (nothing when it already is; never moves a piece down).
+        func onFloor() -> Art {
+            let lo = bounds.lo.y
+            guard lo < -1e-4, lo > -0.2 else { return self }
+            var a = self
+            for i in a.parts.indices { a.parts[i].pivot.y -= lo; a.parts[i].positions = a.parts[i].positions.map { SIMD3($0.x, $0.y - lo, $0.z) } }
+            return a
+        }
         var bounds: (lo: SIMD3<Float>, hi: SIMD3<Float>) {
             var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
             for p in parts { for v in p.positions { lo = simd_min(lo, v); hi = simd_max(hi, v) } }
@@ -46,9 +54,11 @@ nonisolated enum DecorMeshes {
     /// Every piece that loaded, by kind. Thread-safe lazy static.
     static let loaded: [DecorKind: Art] = {
         var out: [DecorKind: Art] = [:]
-        for k in DecorKind.allCases { if let a = load(k.rawValue) { out[k] = k.scale == 1 ? a : a.scaled(k.scale, x: k.scaleX) } }
+        for k in DecorKind.allCases { if let a = load(k.rawValue) { let s = k.scale == 1 ? a : a.scaled(k.scale, x: k.scaleX); out[k] = groundedKinds.contains(k) ? s.onFloor() : s } }
         return out
     }()
+    /// toyfix-r1: these four exports sit a few cm below y = 0 (plush bear 3 cm, yarn ball / plush dino / soccer net 1 cm): their lowest point is lifted onto the floor.
+    static let groundedKinds: Set<DecorKind> = [.plushbear, .plushdino, .yarnball, .minigoal]
 
     static func load(_ id: String, prefix: String = "decor_") -> Art? {
         let url = Bundle.main.url(forResource: "\(prefix)\(id)", withExtension: "bin") ?? Bundle(for: Token.self).url(forResource: "\(prefix)\(id)", withExtension: "bin")

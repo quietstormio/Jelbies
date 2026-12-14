@@ -530,7 +530,7 @@ struct ItemSheet: View {
         if item.isWearable && book.owns(item) { return "You have \(book.owned(item)) \u{00B7} buy another so two Jelmiko can match" }
         if item.unique && book.owns(item) { return "In your Bag" }
         if left < 0 { return "Win a Jelly Race to earn more JellyCoins" }
-        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it now or from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? "Place it from your Bag" : "goes to your Bag"
+        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it now or from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? (item.decor.map { book.roomUnitsUsed + $0.spec.units > StoreTuning.roomCapacity } == true ? "Goes to your Bag \u{00B7} \(StoreBook.roomFullLine)" : "Place it from your Bag") : "goes to your Bag"
         return "You'll have \(left) JellyCoins left \u{00B7} \(dest)"
     }
 
@@ -539,6 +539,7 @@ struct ItemSheet: View {
         if item.kind == .room { return "\(what) is yours \u{00B7} live there from Rooms" }
         if item.kind == .wallFrame { return "\(what) frame is yours \u{00B7} hang a picture in it" }
         if item.kind == .trickPage { return "\(what) unlocked" }
+        if let k = item.decor, !k.isPlayOnly, book.roomUnitsUsed + k.spec.units > StoreTuning.roomCapacity { return "\(what) added to your Bag \u{00B7} \(StoreBook.roomFullLine)" }          // (toyfix-r1: a full room says so at once; the piece is safe in the Bag, nothing is lost)
         return "\(what) added to your Bag"
     } }
 
