@@ -50,6 +50,8 @@ final class GameCare {
     @ObservationIgnored var bondHintRestore = false          // the cuddle hint comes back after an in-place Bond
     @ObservationIgnored var bondHugSeen = false
     @ObservationIgnored var roomCovered = false          // a full-screen screen (town, a lobby, Settings) hides the home room: home-only notices wait (GameScreen sets it)
+    @ObservationIgnored var streakClock: Float = 6          // the daily streak check timer; the first check waits a few seconds (GameCare+Streak.swift)
+    @ObservationIgnored var streakPosted = false
     @ObservationIgnored var rareNoticeClock: Float = 0          // the Spring's rare-colour notice check timer (GameCare+RareNotice.swift)
     @ObservationIgnored var revealClock: Float = 0          // the best-friends hug reveal's check timer (GameCare+BestHug.swift)
     /// The "Go home?" card of a competition is up (Race/ForfeitHome.swift); the race / show / match waits behind it.
@@ -1008,6 +1010,7 @@ final class GameCare {
         }
         tickFavouriteHearts(dt: dt)
         tickBestHug(dt: dt)          // (the hug's hearts / buzz and the best-friends reveal: GameCare+BestHug.swift)
+        tickStreak(dt: dt)          // (the daily streak reward and its card: GameCare+Streak.swift)
         tickRareNotice(dt: dt)          // ("a rare colour is at the Jelly Spring": GameCare+RareNotice.swift)
         if greetHearts > 0 { greetT -= dt; if greetT <= 0 { greetT = 0.45; greetHearts -= 1; touchPlay?.spawnHeart(now: CACurrentMediaTime()) } }
 

@@ -75,7 +75,9 @@ final class TipBook {
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
         TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
-    static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
+    /// The daily streak card: its words change every day, so it is built when the reward is paid (`requestStreak`), not listed above. It has no first-time flag.
+    static var streakCard: TipCard?
+    static func card(_ id: String) -> TipCard? { id == "streak" ? streakCard : cards.first { $0.id == id } }
 
     // MARK: state
 
@@ -163,11 +165,24 @@ final class TipBook {
     /// A screen's trigger. Ignored when the flag is set, the id is already queued / up, or `ready` is false (the Camp card waits for somebody to be there).
     func request(_ id: String, when ready: Bool = true) {
         guard ready, Self.card(id) != nil else { return }
-        guard forced == id || !isSeen(id) else { return }
+        guard forced == id || id == "streak" || !isSeen(id) else { return }
         guard current != id, !queue.contains(id) else { return }
         queue.append(id)
         startPump()
     }
+
+    /// The day's streak card ("Day 3 streak!", "+40 JellyCoins"): queued like any tip, on the home room.
+    func requestStreak(day: Int, coins: Int) {
+        Self.streakCard = TipCard(id: "streak", symbol: "flame.fill", title: "Day \(day) streak!", body: "+\(coins) JellyCoins")
+        queue.removeAll { $0 == "streak" }
+        if current == "streak" { current = nil }
+        if defaults === UserDefaults.standard { TipWindowHost.install() }          // (the window is made by the first screen that asks for a card: the home room has no tip screen of its own)
+        screenOpened("streak")
+        request("streak")
+    }
+
+    /// Run once when the streak card comes up: the day is claimed and paid then (GameCare+Streak.swift).
+    @ObservationIgnored var onStreakAppeared: (() -> Void)?
 
     func screenOpened(_ id: String) { open.insert(id) }
     func screenClosed(_ id: String) {
@@ -226,6 +241,7 @@ final class TipBook {
         let id = queue.remove(at: i)
         defaults.set(true, forKey: Self.key(id))          // written when the card APPEARS
         current = id
+        if id == "streak" { let pay = onStreakAppeared; onStreakAppeared = nil; pay?() }
     }
 
     /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays.
