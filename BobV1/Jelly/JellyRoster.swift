@@ -26,14 +26,19 @@ import simd
 /// `-AudioLog` (AudioHub) is intentionally NOT gated: it is a silent, read-only diagnostic that grants nothing.
 /// Capture-aid blocks in GameScreen (runDebugScript, runStoreDemo, launchTown) are gated at their entry; Park/Volley/Groom Start* hooks are simulator-only.
 nonisolated enum DevArgs {
-    /// The owner's phone test builds only (Release with JELBIES_DEV_ARGS, on a device): a New game's first Jelmiko comes home to this balance.
+    /// The owner's phone test builds only (Release with JELBIES_DEV_ARGS, on a device): a New game's first Jelmiko comes home to this balance, ONLY when the launch
+    /// argument `-NewGameCoins <n>` is passed. With no argument a dev-args build starts exactly like the App Store build (the normal starter, StoreTuning.starterDrops).
     /// nil in Debug, in the simulator and in the App Store archive (JELBIES_DEV_ARGS is stripped there), so tests and players get the normal start.
     static var phoneNewGameCoins: Int? {
         #if JELBIES_DEV_ARGS && !DEBUG && !targetEnvironment(simulator)
-        return 10_000
+        return coinsArgument(UserDefaults.standard)
         #else
         return nil
         #endif
+    }
+    /// The `-NewGameCoins <n>` argument, or nil when it was not passed.
+    static func coinsArgument(_ d: UserDefaults) -> Int? {
+        d.object(forKey: StartFlow.newGameCoinsKey) != nil ? max(d.integer(forKey: StartFlow.newGameCoinsKey), 0) : nil
     }
     static var enabled: Bool {
         #if DEBUG || JELBIES_DEV_ARGS || targetEnvironment(simulator)
