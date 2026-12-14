@@ -25,7 +25,7 @@ final class GiftPickCaptureUITests: XCTestCase {
         _ = skip.waitForExistence(timeout: 40); sleep(3)
         if skip.exists { tap(skip) }
         sleep(8)          // the species page: its button is the brown pill at the bottom
-        let meet = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'free'")).firstMatch
+        let meet = app.buttons.matching(NSPredicate(format: "label == 'Take Home'")).firstMatch
         XCTAssertTrue(meet.waitForExistence(timeout: 20)); tap(meet)
         sleep(6)
         shot(app, "pick_a_nothing_selected", dir)
