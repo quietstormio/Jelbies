@@ -420,7 +420,7 @@ struct AdoptionCenter: View {
         let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
         let colH = landH + 252 + 68 + 12
         // the pick page's three-Jelmiko row is width-bound, so its card column is capped at scale 1.2 on the large iPads, 1 on the mini (the card keeps its design width, so nothing can truncate) and the stage pane gets the rest
-        let ur = min((size.width - 2 * m) * 0.58 / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.55 : 1.3) : .infinity)
+        let ur = min((size.width - 2 * m) * 0.58 / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.7 : 1.4) : .infinity)
         let cardW = 408 * ur
         let pane = size.width - 2 * m - g - cardW
         // naming: no arrows, so the span is the platform and a little (55...385) and the Jelmiko grows again, up to the window's height
@@ -498,7 +498,9 @@ struct AdoptionCenter: View {
         let headH = step == .species ? landH : min(landH, 150)          // (no tabs / dots on the pick and naming steps: the card moves up under the title, the title keeps its place)
         let L = Self.padLand(size, landH: landH, pick: pick, naming: naming)
         let cardH: CGFloat = naming ? Self.padNameCardH : pick ? Self.pickCardTallH : 252          // (the pick card shows its second row, the Signature, as upright does)
-        let colH = headH + cardH + 68 + 12          // this step's own column, centred top to bottom (the species page is the tallest)
+        // the pick page's column (its scale is width-bound, so it is short): the spare height goes into the gap under the title, so title + card + button fill about 88 % of the window's height; card and button stay together
+        let gap: CGFloat = pick ? max(6, 6 + (0.88 * size.height / L.ur - (headH + cardH + 68 + 12))) : 6
+        let colH = headH + cardH + 68 + 12 + (gap - 6)          // this step's own column, centred top to bottom (the species page is the tallest)
         let colY = (size.height - colH * L.ur) / 2
         return ZStack(alignment: .topLeading) {
             stageBlock(L.us, tight: !pick).frame(width: 440, height: 470, alignment: .topLeading)
@@ -506,7 +508,7 @@ struct AdoptionCenter: View {
                 .offset(x: L.stageX, y: L.stageY - celebrationLift(size, landscape: true)).animation(.easeOut(duration: 0.25), value: celebrating)
             topBar(pill: false, u: 1).frame(width: 440, height: 130, alignment: .topLeading).offset(x: 6)
             VStack(spacing: 6) {
-                headerBlock(L.ur).frame(width: 440, height: headH, alignment: .top)
+                headerBlock(L.ur).frame(width: 440, height: headH, alignment: .top).padding(.bottom, gap - 6)
                 sheetCard(L.ur, height: cardH).frame(width: 408, height: cardH)
                 cta(L.ur).frame(width: 400, height: 68)
             }
