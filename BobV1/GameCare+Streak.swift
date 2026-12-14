@@ -19,8 +19,10 @@ extension GameCare {
     /// Posts the streak line on the message bar; `onShown` runs once, when it is actually on the bar (pay then). A line already up or waiting is not posted twice.
     @MainActor @discardableResult
     static func postStreakMessage(day: Int, coins: Int, center: GameMessageCenter = .shared, onShown: @escaping () -> Void) -> Bool {
+        // capture aid (dev arguments only): `-StreakHold 1` keeps the line up until it is dismissed (the simulator draws a frame every few seconds, so a 3 s line can come and go inside one drawn frame)
+        let hold = DevArgs.enabled && UserDefaults.standard.integer(forKey: "StreakHold") != 0
         guard center.current?.identifier != streakIdentifier, !center.queue.contains(where: { $0.identifier == streakIdentifier }) else { return false }
-        center.post(streakText(day: day, coins: coins), icon: "flame.fill", identifier: streakIdentifier, onShown: onShown)
+        center.post(streakText(day: day, coins: coins), icon: "flame.fill", identifier: streakIdentifier, sticky: hold, onShown: onShown)
         return true
     }
 
