@@ -69,6 +69,14 @@ enum HUDLayout {
     }
     static func padScale(size: CGSize) -> CGFloat { padScale(short: min(size.width, size.height)) }
 
+    /// THE heart menu's size token (care menu: round buttons, label pills, label text, heart, trick / compete chips, their stars and gaps).
+    /// iPad follows `padScale`; a tall phone held upright gets 1.15; a short phone (iPhone SE class) or a phone on its side keeps 1.0 so everything still fits.
+    static let phoneMenuScale: CGFloat = 1.15
+    static func menuScale(padScale: CGFloat, tight: Bool, shortPhone: Bool = isShortPhone) -> CGFloat {
+        if isPad { return padScale }
+        return tight || shortPhone ? 1 : phoneMenuScale
+    }
+
     /// The size the iPad rails are laid out for: the measured HUD, else the screen.
     static var padSize: CGSize { measuredSize.width > 0 && measuredSize.height > 0 ? measuredSize : UIScreen.main.bounds.size }
 

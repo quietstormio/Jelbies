@@ -563,7 +563,7 @@ struct GameScreen: View {
                         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { GameCare.bagPanel = $0 }          // room walkers keep clear of the panel (the tour card's keep-out)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(.top, (56 + 20 * HUDLayout.padScale(size: HUDLayout.measuredSize)).rounded()).padding(.bottom, (72 * HUDLayout.padScale(size: HUDLayout.measuredSize) + 26).rounded()).padding(.trailing, 16)   // top: below the coin pill and the roster button with a gap; bottom-right rail (heart, 72 x padScale + margin) stays clear
+                .padding(.top, (56 + 20 * HUDLayout.padScale(size: HUDLayout.measuredSize)).rounded()).padding(.bottom, (72 * HUDLayout.menuScale(padScale: HUDLayout.padScale(size: HUDLayout.measuredSize), tight: HUDLayout.measuredSize.width > HUDLayout.measuredSize.height) + 26).rounded()).padding(.trailing, 16)   // top: below the coin pill and the roster button with a gap; bottom-right rail (heart, 72 x padScale + margin) stays clear
                 .onDisappear { GameCare.bagPanel = .zero }
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
@@ -1713,14 +1713,15 @@ struct CareMenu: View {
     @AccessibilityFocusState private var focusedRow: HUDItem?
     private var calm: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     private var tight: Bool { vsc == .compact }          // (an iPad window is never that short, so iPad landscape keeps the roomy rows)          // a phone on its side: only ~400 pt of height, so the rows shrink
-    private var iconSize: CGFloat { tight ? 44 : (HUDLayout.isPad ? (54 * padScale).rounded() : 54) }          // iPad: bigger targets on a big screen (54 x the iPad scale, ~64-70)
-    private var rowGap: CGFloat { tight ? 5 : 14 }
+    private var ms: CGFloat { HUDLayout.menuScale(padScale: padScale, tight: tight) }          // the one size token of this menu (HUDLayout.menuScale)
+    private var iconSize: CGFloat { tight ? 44 : (54 * ms).rounded() }          // iPad: bigger targets on a big screen (54 x the iPad scale, ~64-70)
+    private var rowGap: CGFloat { tight ? 5 : (14 * ms).rounded() }
 
     var body: some View {
         // A phone on its side has no room for the picker row AND every other row: while Feed / Drink is unfolded only those two rows stay (Play, Bedtime come back when it folds).
         let all = HUDMenu.visibleItems(mode, care: care)
         let items = all          // (the Feed / Drink / Play options and the Tricks / Compete chips no longer live inside the column, so no row is ever sent away to make room for them)
-        CareScroller(natural: $careNatural, reserved: tight ? 58 : 72 * padScale) {
+        CareScroller(natural: $careNatural, reserved: tight ? 58 : 72 * ms) {
             VStack(alignment: .trailing, spacing: rowGap) {
                 if open {
                     ForEach(Array(items.enumerated()), id: \.element.rawValue) { index, item in
@@ -1771,7 +1772,7 @@ struct CareMenu: View {
             stripContent
                 .fixedSize(horizontal: false, vertical: true)          // (the sideways scroll would otherwise take the column's whole height)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { pickerSize = $0 }
-                .offset(x: tight ? -(size.width + 12) : 0, y: tight ? 0 : -(size.height + 8))          // upright: just above the top row; on its side: just left of the column
+                .offset(x: tight ? -(size.width + 12) : 0, y: tight ? 0 : -(size.height + (8 * ms).rounded()))          // upright: just above the top row; on its side: just left of the column
                 .opacity(size == .zero ? 0 : 1)          // (not drawn until measured, so it never shows in the wrong place)
                 .transition(.opacity.animation(.easeOut(duration: 0.14)))
         }
@@ -1790,7 +1791,7 @@ struct CareMenu: View {
     private func chipStrip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             content()
-                .padding(.horizontal, 8).padding(.vertical, 6)
+                .padding(.horizontal, 8).padding(.vertical, 6 * ms)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
         }
         .frame(width: min(max(chipsWidth, 1), stripCap))
@@ -1963,14 +1964,14 @@ struct CareMenu: View {
         let blocker = care.trickBlocker(jelly: id)
         return VStack(alignment: .trailing, spacing: 4) {
             if let blocker {
-                Text(blocker).jFont(12, .bold).foregroundStyle(Self.brown)
+                Text(blocker).jFont(12 * ms, .bold).foregroundStyle(Self.brown)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 16).fill(Self.cream))
                     .padding(.trailing, 8)
                     .accessibilityIdentifier("hud-tricks-blocker")
             }
             chipStrip {
-                HStack(spacing: 10) {
+                HStack(spacing: 10 * ms) {
                     ForEach(Array(chips.enumerated()), id: \.element.id) { i, c in
                         trickChip(c, jelly: id, blocked: blocker != nil, index: i)
                     }
@@ -1999,23 +2000,23 @@ struct CareMenu: View {
             }
         } label: {
             VStack(spacing: 3) {
-                HStack(spacing: 6) {
-                    Image(systemName: VoiceTrickBook.symbol(t)).font(.system(size: 15, weight: .semibold))
-                    Text(t.title).jFont(15, .semibold).lineLimit(1)
+                HStack(spacing: 6 * ms) {
+                    Image(systemName: VoiceTrickBook.symbol(t)).font(.system(size: 15 * ms, weight: .semibold))
+                    Text(t.title).jFont(15 * ms, .semibold).lineLimit(1)
                 }
                 HStack(spacing: 2) {
-                    ForEach(0..<3, id: \.self) { k in Image(systemName: k < stars ? "star.fill" : "star").font(.system(size: 9, weight: .black)).foregroundStyle(k < stars ? ShowUI.goldDeep : Self.brown.opacity(0.35)) }
+                    ForEach(0..<3, id: \.self) { k in Image(systemName: k < stars ? "star.fill" : "star").font(.system(size: 9 * ms, weight: .black)).foregroundStyle(k < stars ? ShowUI.goldDeep : Self.brown.opacity(0.35)) }
                     if !c.known, c.hint != nil {
-                        Image(systemName: "heart.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Color(red: 0.914, green: 0.541, blue: 0.643)).padding(.leading, 4)
+                        Image(systemName: "heart.fill").font(.system(size: 10 * ms, weight: .bold)).foregroundStyle(Color(red: 0.914, green: 0.541, blue: 0.643)).padding(.leading, 4)
                     } else if !c.known {
-                        Image(systemName: "lock.fill").font(.system(size: 10, weight: .bold)).padding(.leading, 4)
-                        JellyCoinIcon(size: 12)
-                        Text("\(c.price)").jFont(11, .black)
+                        Image(systemName: "lock.fill").font(.system(size: 10 * ms, weight: .bold)).padding(.leading, 4)
+                        JellyCoinIcon(size: 12 * ms)
+                        Text("\(c.price)").jFont(11 * ms, .black)
                     }
                 }
             }
             .foregroundStyle(Self.brown)
-            .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 44)
+            .padding(.horizontal, 14 * ms).padding(.vertical, 4 * ms).frame(minHeight: 44 * ms)
             .background(Capsule().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.2), radius: 6, y: 2))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
             .opacity(dim ? 0.45 : 1)
@@ -2031,19 +2032,19 @@ struct CareMenu: View {
         let opts: [(String, String, TownScreen, Bool, String)] = [("Jelly Race", Self.raceSymbol, .track, care.canRace(jelly: id), "hud-compete-track"),
                                                                     ("Jelly Show", "sparkles", .studio, care.canShow(jelly: id), "hud-compete-show"),
                                                                     ("Jelly Volleyball", UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", .volley, care.canVolley(jelly: id), "hud-compete-volley")]
-        return chipStrip { HStack(spacing: 10) {
+        return chipStrip { HStack(spacing: 10 * ms) {
             ForEach(Array(opts.enumerated()), id: \.offset) { i, o in
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap()
                     if case .town(let t, let who) = HUDMenu.compete(o.2, id: id) { openTown(t, who) }
                     withAnimation(Self.spring) { competeRow = false; open = false }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: o.1).font(.system(size: 15, weight: .semibold))
-                        Text(o.0).jFont(15, .semibold)
+                    HStack(spacing: 6 * ms) {
+                        Image(systemName: o.1).font(.system(size: 15 * ms, weight: .semibold))
+                        Text(o.0).jFont(15 * ms, .semibold)
                     }
                     .foregroundStyle(Self.brown)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .padding(.horizontal, 14 * ms).frame(minHeight: 44 * ms)
                     .background(Capsule().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.2), radius: 6, y: 2))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
                     .opacity(o.3 ? 1 : 0.45)
@@ -2084,14 +2085,14 @@ struct CareMenu: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap()
             tap(item)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 10 * ms) {
                 Text(title)
-                    .jFont(16 * padScale, .semibold)
+                    .jFont(16 * ms, .semibold)
                     .foregroundStyle(Self.brown)
-                    .padding(.horizontal, 15).padding(.vertical, tight ? 5 : 8)
+                    .padding(.horizontal, 15 * ms).padding(.vertical, tight ? 5 : 8 * ms)
                     .background(Capsule().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.18), radius: 6, y: 2))
                 Image(systemName: HUDMenu.symbol(item))
-                    .font(.system(size: (tight ? 17 : 21) * padScale, weight: .semibold))
+                    .font(.system(size: (tight ? 17 : 21 * ms), weight: .semibold))
                     .foregroundStyle(Self.brown)
                     .frame(width: iconSize, height: iconSize)
                     .background(Circle().fill(Self.cream).shadow(color: Color(red: 0.3, green: 0.2, blue: 0.12).opacity(0.22), radius: 7, y: 3))
@@ -2152,19 +2153,19 @@ struct CareMenu: View {
             } label: {
                 ZStack {
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 29 * padScale, weight: .semibold))
+                        .font(.system(size: 29 * ms, weight: .semibold))
                         .opacity(open ? 0 : 1)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .scaleEffect(open ? 0.4 : 1)
                     Image(systemName: "xmark")
-                        .font(.system(size: 24 * padScale, weight: .bold))
+                        .font(.system(size: 24 * ms, weight: .bold))
                         .opacity(open ? 1 : 0)
                         .rotationEffect(.degrees(open ? 0 : -90))
                         .scaleEffect(open ? 1 : 0.4)
                 }
                 .animation(Self.spring, value: open)          // (the heart <-> X turn keeps its spring)
                 .foregroundStyle(Color.white)
-                .frame(width: tight ? 58 : 72 * padScale, height: tight ? 58 : 72 * padScale)
+                .frame(width: tight ? 58 : 72 * ms, height: tight ? 58 : 72 * ms)
                 .contentShape(Circle())
                 .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3) } }
             }
