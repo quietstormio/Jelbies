@@ -45,6 +45,24 @@ final class TipBookTests: XCTestCase {
         TipWindowHost.stylesFrame = .zero
     }
 
+    /// The owner opened the trick book first on a new game and no card came: a gap, the walkthrough's quiet time or a streak card held it until the sheet was closed.
+    func testScreenCardShowsAtOnceWhenItsScreenOpensDespiteGapQuietAndStreakCard() {
+        let (b, d, done) = make(); defer { done() }
+        b.landscapePhone = { false }
+        b.screenOpened("streak"); b.requestStreak(day: 1, coins: 20); b.tick()
+        XCTAssertEqual(b.current, "streak"); _ = d
+        b.quiet(for: 45)                                   // the walkthrough just ended
+        b.screenOpened("book"); b.request("book"); b.tick()
+        XCTAssertEqual(b.current, "book", "the first time the tricks sheet opens its card comes at once, over the streak card, through the quiet time")
+        b.dismiss(); b.screenOpened("shop"); b.request("shop"); b.tick()
+        XCTAssertEqual(b.current, "shop", "no 1.5 s gap for a screen's first visit either")
+        var c = TipContext(); c.meal = true
+        b.dismiss(); b.context = { c }; b.screenOpened("dress"); b.request("dress"); b.tick()
+        XCTAssertNil(b.current, "a busy game (meal) still holds it")
+        c.meal = false; b.tick()
+        XCTAssertEqual(b.current, "dress", "and it shows as soon as the game is free while the screen is still open")
+    }
+
     func testRequestTwiceIsOneCardAndTheFlagIsWrittenWhenItAppears() {
         let (b, d, done) = make(); defer { done() }
         b.screenOpened("feed")
@@ -166,13 +184,13 @@ final class TipBookTests: XCTestCase {
 
     func testOneAtATimeThenTheNextWaitsOnePointFiveSeconds() {
         let (b, _, done) = make(); defer { done() }
-        b.screenOpened("town"); b.screenOpened("shop")
-        b.request("town"); b.request("shop")
-        b.tick(); XCTAssertEqual(b.current, "town")
-        t0 += 5; b.tick(); XCTAssertEqual(b.current, "town", "one at a time: the shop card never stacks")
+        b.screenOpened("feed"); b.screenOpened("clean")
+        b.request("feed"); b.request("clean")
+        b.tick(); XCTAssertEqual(b.current, "feed")
+        t0 += 5; b.tick(); XCTAssertEqual(b.current, "feed", "one at a time: the clean card never stacks")
         b.dismiss()
         t0 += 1.4; b.tick(); XCTAssertNil(b.current, "1.4 s after Got it is too early")
-        t0 += 0.2; b.tick(); XCTAssertEqual(b.current, "shop", "1.6 s after Got it")
+        t0 += 0.2; b.tick(); XCTAssertEqual(b.current, "clean", "1.6 s after Got it")
     }
 
     func testTheNextOnlyShowsIfItsScreenIsStillOpen() {

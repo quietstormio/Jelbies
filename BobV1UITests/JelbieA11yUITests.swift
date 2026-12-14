@@ -181,6 +181,33 @@ final class TrickBookTypingUITests: XCTestCase {
     @MainActor func testTrickBookLandscape() { capture("trickbook_landscape", orientation: "left", ax: false) }
     @MainActor func testTrickBookAX5Landscape() { capture("trickbook_ax5_landscape", orientation: "left", ax: true) }
 
+    /// Sending an understood typed command slides the whole sheet away; a command nobody understands keeps it open.
+    @MainActor func testTypedCommandClosesSheet() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-NewGame", "bob", "-MainMenu", "0", "-TipsReset", "1", "-VoiceFakeMic", "1", "-VoiceLearned", "1", "-ClockHour", "12"]
+        app.launch()
+        let bookBtn = app.buttons["voice-tricks"]
+        XCTAssertTrue(bookBtn.waitForExistence(timeout: 150))
+        sleep(2)
+        bookBtn.tap()
+        let gotIt = app.buttons["tip-got-it"]
+        if gotIt.waitForExistence(timeout: 4) { gotIt.tap(); sleep(1) }
+        let book = app.descendants(matching: .any).matching(identifier: "voice-trickbook").firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 20), "the trick book opens")
+        let field = app.textFields["voice-typed-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let dir = ProcessInfo.processInfo.environment["TYPECMD_OUT"] ?? "/private/tmp/claude-501/s/528375216675/scratchpad/final/typecmd"
+        func shot(_ n: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(n).png")) }
+        field.tap(); field.typeText("zzqx flarp"); app.buttons["voice-typed-send"].tap()
+        sleep(3)
+        XCTAssertTrue(book.exists, "a command nobody understands keeps the sheet open")
+        shot("not_understood")
+        field.tap(); field.typeText("sit"); shot("before_send")
+        app.buttons["voice-typed-send"].tap()
+        XCTAssertTrue(book.waitForNonExistence(timeout: 6), "an understood command slides the sheet closed")
+        sleep(1); shot("after_send")
+    }
+
     /// "Got it" on the tip card over the trick book sheet closes the card only: the book stays open.
     @MainActor func testGotItKeepsBookOpen() {
         let app = XCUIApplication()
