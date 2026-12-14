@@ -287,6 +287,7 @@ struct VoiceTrickBook: View {
     private func showSent(_ r: VoiceCoordinator.TypedResult) {
         guard awaitingResult else { return }
         awaitingResult = false; sentTask?.cancel()
+        if r.ran { focus = nil; close(); return }          // understood: the sheet slides all the way down (like the X) so the trick is seen
         withAnimation(.easeOut(duration: 0.2)) { sentLine = (r.ran ? "Sent!" : "No trick called that. Try one below.", r.ran) }
         sentTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
