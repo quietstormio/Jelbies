@@ -99,6 +99,8 @@ struct PremiumStoreHost: View {
     @Binding var isOpen: Bool
     /// The Shop's own stage is paused while the store is up (and runs again on the way out).
     var stagePaused: (Bool) -> Void = { _ in }
+    /// Called once the store is gone and the shared roster / orbit camera have been put back (after the fade): a screen with its own PhotoCam view (the Jelly Spring's picker) sets its camera again here.
+    var onClosed: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var phase: PremiumPhase = .closed
@@ -162,7 +164,7 @@ struct PremiumStoreHost: View {
         stagePaused(false)
         Task { @MainActor in          // after the fade (the store's own onDisappear has put the roster back by then): nothing global may outlive the store
             try? await Task.sleep(nanoseconds: 700_000_000)
-            if phase == .closed { restoreGlobals() }
+            if phase == .closed { restoreGlobals(); onClosed() }
         }
     }
 

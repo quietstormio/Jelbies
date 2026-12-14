@@ -274,17 +274,13 @@ struct AdoptionCenter: View {
         .parentGate(isPresented: $unlockGate, always: true) { unlockNow() }
         .task { if mode == .more, store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the Spring opens)
         .accessibilityHidden(premiumOpen)
-        .onChange(of: premiumOpen) { _, open in
-            // the premium store runs its own stage camera (PhotoCam is shared) and lets it go when it closes: hand the Spring's own camera back, or the Jelmiko comes back too big
-            guard !open else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(450))
-                guard !premiumOpen else { return }
-                if step == .pick { camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
-            }
-        }
-        .overlay { if let b = premiumBook { PremiumStoreHost(book: b, request: $premiumRequest, isOpen: $premiumOpen) } }
+        .overlay { if let b = premiumBook { PremiumStoreHost(book: b, request: $premiumRequest, isOpen: $premiumOpen, onClosed: handBackCamera) } }
         .accessibilityIdentifier("adoption-center")
+    }
+
+    /// The premium store's host lets the shared orbit camera go (PhotoCam) a moment after it closes (PremiumStoreHost.restoreGlobals); this puts the Spring's own camera back for the step it is on, or the Jelmiko comes back too big.
+    private func handBackCamera() {
+        if step == .pick { camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
     }
 
     // MARK: layouts (design space 440 x 956)
