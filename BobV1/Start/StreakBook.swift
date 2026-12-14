@@ -28,6 +28,15 @@ nonisolated enum StreakBook {
         return base + (n > 0 && n % 7 == 0 ? 150 : 0)
     }
 
+    /// The very first streak (a save with no streak record yet) waits for this much foreground play in total since the game began (PlayTime, summed across sessions).
+    static let firstStreakPlaySeconds: TimeInterval = 600
+    /// Every later day: this long at home (the room up and ready) in the current launch, so the line never pops the instant the app opens.
+    static let homeSecondsBeforeLine: TimeInterval = 60
+    /// May the streak line be offered now? First streak: 10 minutes of total play. Later days: at least 1 minute at home since launch. (The readiness gate in GameCare+Streak.swift applies on top.)
+    static func mayOffer(hasRecord: Bool, totalPlaySeconds: TimeInterval, homeSecondsThisLaunch: TimeInterval) -> Bool {
+        hasRecord ? homeSecondsThisLaunch >= homeSecondsBeforeLine : totalPlaySeconds >= firstStreakPlaySeconds
+    }
+
     /// What the first open of a new day would do (nothing is written). nil = nothing to pay: the same day again, or a clock moved back (no claim).
     static func peek(now: Date = Date(), calendar: Calendar = .current, _ d: UserDefaults = .standard) -> (record: Record, claim: Claim)? {
         let today = dayKey(now, calendar: calendar)

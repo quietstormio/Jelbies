@@ -35,9 +35,11 @@ extension GameCare {
         let ready = !tripActive && !focus.isActive && !greeting && !roomCovered && !book.coverUp() && !FirstDayTour.shared.holdsGame && !Self.introHold
             && newcomer == nil && newcomerWelcome == nil && !Self.newcomerPending
         guard ready else { return }
+        Self.streakHomeSeconds += 1          // (this tick is one second at home, ready, this launch)
         let center = GameMessageCenter.shared
         guard center.current?.identifier != Self.streakIdentifier, !center.queue.contains(where: { $0.identifier == Self.streakIdentifier }) else { return }
         if DevArgs.enabled, !Self.streakSeeded, d.integer(forKey: "StreakDay") > 0 { Self.streakSeeded = true; StreakBook.seed(day: d.integer(forKey: "StreakDay")) }          // capture aid: `-StreakDay N` makes today day N
+        guard StreakBook.mayOffer(hasRecord: StreakBook.read(d) != nil, totalPlaySeconds: PlayTime.shared.totalSeconds(), homeSecondsThisLaunch: Self.streakHomeSeconds) else { return }          // the first streak waits for 10 minutes of play; later days for 1 minute at home
         guard let next = StreakBook.peek() else { return }
         Self.postStreakMessage(day: next.claim.day, coins: next.claim.coins) { [weak self] in
             guard let c = StreakBook.claim(ready: true) else { return }
@@ -46,4 +48,5 @@ extension GameCare {
         }
     }
     nonisolated(unsafe) static var streakSeeded = false
+    nonisolated(unsafe) static var streakHomeSeconds: TimeInterval = 0
 }

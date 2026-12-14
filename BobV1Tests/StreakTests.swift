@@ -54,6 +54,24 @@ final class StreakTests: XCTestCase {
         XCTAssertNil(StreakBook.read(d))
         XCTAssertEqual(claim(0)?.coins, 30)           // done: day 1 pays
     }
+    func testFirstStreakWaitsForTenMinutesOfPlay() {
+        XCTAssertFalse(StreakBook.mayOffer(hasRecord: false, totalPlaySeconds: 5 * 60, homeSecondsThisLaunch: 5 * 60))
+        XCTAssertFalse(StreakBook.mayOffer(hasRecord: false, totalPlaySeconds: 599, homeSecondsThisLaunch: 599))
+        XCTAssertTrue(StreakBook.mayOffer(hasRecord: false, totalPlaySeconds: 600, homeSecondsThisLaunch: 0))
+        // play time is summed across sessions: 4 + 7 minutes in two launches is enough, even with little time at home in this launch
+        let pt = PlayTime(defaults: d)
+        pt.becameActive(now: start); pt.leftForeground(now: start.addingTimeInterval(240))
+        pt.becameActive(now: start.addingTimeInterval(9000))
+        XCTAssertFalse(StreakBook.mayOffer(hasRecord: false, totalPlaySeconds: pt.totalSeconds(now: start.addingTimeInterval(9000 + 300)), homeSecondsThisLaunch: 10))
+        XCTAssertTrue(StreakBook.mayOffer(hasRecord: false, totalPlaySeconds: pt.totalSeconds(now: start.addingTimeInterval(9000 + 420)), homeSecondsThisLaunch: 10))
+    }
+    func testLaterDaysWaitOneMinuteAtHome() {
+        _ = claim(0)          // a record exists now
+        XCTAssertFalse(StreakBook.mayOffer(hasRecord: true, totalPlaySeconds: 99_999, homeSecondsThisLaunch: 0))
+        XCTAssertFalse(StreakBook.mayOffer(hasRecord: true, totalPlaySeconds: 99_999, homeSecondsThisLaunch: 59))
+        XCTAssertTrue(StreakBook.mayOffer(hasRecord: true, totalPlaySeconds: 0, homeSecondsThisLaunch: 60))
+        XCTAssertNotNil(StreakBook.read(d))
+    }
     func testWordsAndDays() {
         XCTAssertEqual(StreakBook.days(1), "1 day"); XCTAssertEqual(StreakBook.days(0), "0 days"); XCTAssertEqual(StreakBook.days(12), "12 days")
     }
