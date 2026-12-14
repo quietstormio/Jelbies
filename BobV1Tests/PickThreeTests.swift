@@ -232,8 +232,9 @@ final class PickThreeTests: XCTestCase {
             XCTAssertLessThan(order[0].foot.x, order[1].foot.x)
             XCTAssertLessThan(order[1].foot.x, order[2].foot.x)
             for q in p {
-                XCTAssertGreaterThan(q.foot.x - q.bodyW / 2, 0.04, "species \(species)")
-                XCTAssertLessThan(q.foot.x + q.bodyW / 2, 0.96, "species \(species)")
+                let reach = q.bodyW / 2 * (1 + GameCamera.pickRowSideReach / BobShape.R)          // the body plus its arms / wings / tail: the whole Jelmiko, not just the 2R body (pick3-r1: arms were clipped; the margin is 0.01 of the 420-wide stage, which sits 10 pt in from each screen edge, so 12 pt or more on every phone)
+                XCTAssertGreaterThan(q.foot.x - reach, 0.01, "species \(species)")
+                XCTAssertLessThan(q.foot.x + reach, 0.99, "species \(species)")
                 XCTAssertGreaterThan(q.top.y, 0.02)
                 XCTAssertLessThan(q.foot.y, 0.98)
             }
