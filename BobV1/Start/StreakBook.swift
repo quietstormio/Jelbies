@@ -1,7 +1,7 @@
 //
 //  StreakBook.swift
 //  The daily streak: consecutive real calendar days (local time) the game was opened. The first open of a day pays a small JellyCoins reward on top of the one it earns
-//  (20 on day 1, +10 a day up to 80 from day 7 on, +100 more on every 7th day). Free and Full Game players both get it. The reward is a one-line banner (GameCare+Streak.swift);
+//  (30 on day 1, +15 a day up to 120 from day 7 on, +150 more on every 7th day). Free and Full Game players both get it. The reward is a one-line banner (GameCare+Streak.swift);
 //  the numbers live here so tests can run them. Date-safe: days are calendar ordinals (no Date <= / >= anywhere), and a clock moved back never pays twice.
 //
 
@@ -22,10 +22,10 @@ nonisolated enum StreakBook {
     }
     private static func write(_ r: Record, _ d: UserDefaults) { d.set(["last": r.last, "n": r.current, "best": r.best], forKey: key) }
 
-    /// The coins for streak day `n`: 20 + 10 x (n - 1), at most 80, and +100 on every 7th day.
+    /// The coins for streak day `n`: 30 + 15 x (n - 1), at most 120, and +150 on every 7th day.
     static func coins(day n: Int) -> Int {
-        let base = min(20 + 10 * (max(n, 1) - 1), 80)
-        return base + (n > 0 && n % 7 == 0 ? 100 : 0)
+        let base = min(30 + 15 * (max(n, 1) - 1), 120)
+        return base + (n > 0 && n % 7 == 0 ? 150 : 0)
     }
 
     /// What the first open of a new day would do (nothing is written). nil = nothing to pay: the same day again, or a clock moved back (no claim).

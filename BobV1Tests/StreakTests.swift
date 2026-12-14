@@ -24,7 +24,7 @@ final class StreakTests: XCTestCase {
     }
     func testConsecutiveDaysRiseThenCap() {
         let paid = (0..<8).compactMap { claim($0)?.coins }
-        XCTAssertEqual(paid, [20, 30, 40, 50, 60, 70, 180, 80])          // day 7: the 80 cap + the 100 bonus; day 8: the cap again
+        XCTAssertEqual(paid, [30, 45, 60, 75, 90, 105, 270, 120])          // day 7: the 120 cap + the 150 bonus; day 8: the cap again
     }
     func testEverySeventhDayAddsTheBonus() {
         XCTAssertEqual([7, 14, 21, 28].map { StreakBook.coins(day: $0) }, [180, 180, 180, 180])
@@ -66,8 +66,8 @@ final class StreakTests: XCTestCase {
     @MainActor func testTheBannerPaysOnceWhenItAppearsAndNeverBlocksTheNextDay() {
         let c = bar(); let t0 = Date()
         var paid = 0
-        GameCare.postStreakMessage(day: 3, coins: 40, center: c) { paid += 1 }
-        XCTAssertEqual(c.current?.text, "Day 3 streak! +40 JellyCoins"); XCTAssertEqual(paid, 1)
+        GameCare.postStreakMessage(day: 3, coins: 60, center: c) { paid += 1 }
+        XCTAssertEqual(c.current?.text, "Day 3 streak! +60 JellyCoins"); XCTAssertEqual(paid, 1)
         c.tick(now: t0 + 0.5); c.tick(now: t0 + 1)
         XCTAssertEqual(paid, 1, "once")
         c.tick(now: t0 + 10)
