@@ -18,21 +18,23 @@ final class RareOfferTests: XCTestCase {
     }
     override func tearDown() { FullGame.reset(); UserDefaults().removePersistentDomain(forName: suite) }
 
-    func testNoNoticeForAFreePlayerOrInTheFirstTwoDays() throws {
+    func testNoNoticeForAFreePlayerOrInTheFirstSixDays() throws {
         let now = try rareEvening(); roster([0])
         var said = 0
         func check(full: Bool, day: Int) -> Bool { GameCare.rareNoticeCheck(coins: 10_000, coverUp: false, tipUp: false, busyBar: false, now: now, calendar: cal, defaults: d, fullGame: full, gameDay: day, post: { _ in said += 1 }) }
         XCTAssertFalse(check(full: false, day: 30), "a free player cannot adopt: never")
         XCTAssertFalse(check(full: true, day: 1), "brand-new player: quiet")
         XCTAssertFalse(check(full: true, day: 2), "still quiet on game day 2")
+        XCTAssertFalse(check(full: true, day: 3), "still quiet on game day 3")
+        XCTAssertFalse(check(full: true, day: 6), "still quiet on game day 6")
         XCTAssertEqual(said, 0)
-        XCTAssertTrue(check(full: true, day: 3), "from game day 3 a full-game player hears it"); XCTAssertEqual(said, 1)
+        XCTAssertTrue(check(full: true, day: 7), "from game day 7 a full-game player hears it"); XCTAssertEqual(said, 1)
     }
 
     func testFullGamePlayerLaterHearsIt() throws {
         let now = try rareEvening(); roster([0])
         var said = 0
-        XCTAssertTrue(GameCare.rareNoticeCheck(coins: 10_000, coverUp: false, tipUp: false, busyBar: false, now: now, calendar: cal, defaults: d, fullGame: true, gameDay: 5, post: { _ in said += 1 })); XCTAssertEqual(said, 1)
+        XCTAssertTrue(GameCare.rareNoticeCheck(coins: 10_000, coverUp: false, tipUp: false, busyBar: false, now: now, calendar: cal, defaults: d, fullGame: true, gameDay: 9, post: { _ in said += 1 })); XCTAssertEqual(said, 1)
     }
 
     /// 22:00 UTC on the first seeded-rare day for `species` whose next two days are not rare.
