@@ -512,6 +512,8 @@ final class GameCare {
     /// Jelbies in a warm social session right now (GameCare+SocialLove.swift).
     @ObservationIgnored var socialLoveActive: Set<Int> = []
     @ObservationIgnored var newcomer: NewcomerWalk?          // the bring-home walk (GameCare+Newcomer.swift)
+    @ObservationIgnored var berryWelcomeLive = BerryWelcome.pending()          // the welcome gift's Berry bloom is still to come (GameCare+BerryWelcome.swift)
+    @ObservationIgnored var berryWelcomeGate = BerryWelcome.Gate()
     @ObservationIgnored var newcomerPendingT: Float = 0          // how long the bring-home flag has waited (a stale one is dropped)
     @ObservationIgnored var newcomerWelcome: NewcomerWelcome?          // the bring-home arrival + welcome, when others are at home (GameCare+Newcomer.swift)
     @ObservationIgnored var greetOthers: [Int: (age: Float, spot: SIMD2<Float>, arrived: Float)] = [:]

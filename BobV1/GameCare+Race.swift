@@ -390,6 +390,7 @@ extension GameCare {
             } else { raceWait = w }
         }
         tickNewcomer(actors, dt: dt)
+        tickBerryWelcome(actors, dt: dt)
         forfeitTick()
         raceHome(actors, dt: dt)
         if !race.active, let l = live, l.raceLive { l.raceFinished(place: 0, drops: 0) }          // a trip that ended without results (abort): the card goes quietly
