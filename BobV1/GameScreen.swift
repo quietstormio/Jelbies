@@ -9,6 +9,7 @@ import QuartzCore
 import AppIntents
 import AVFoundation
 import simd
+import StoreKit
 
 struct GameScreen: View {
     @State private var model = GameScreen.makeGameModel()
@@ -34,6 +35,7 @@ struct GameScreen: View {
     private var jellyNames: [String] { model.care.jellies.map(\.name) }
     @State private var openPicker: ConsumableKind?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview          // the system rating sheet (Start/RatingPrompt.swift decides when)
     /// "Welcome back" cover (resume after more than 20 s away; never at a cold launch): up the moment the app goes to the background, so the first frame back is never the half-restored room.
     @State private var welcomeCover = false
     /// The app really went to the background (not just `.inactive`: a permission alert, Control Centre, the app switcher peek, a call banner). Only then is the leave work done and the return work needed.
@@ -86,6 +88,23 @@ struct GameScreen: View {
         case .friends: return "friends"
         case .volley: return "volley"
         }
+    }
+    /// What the rating ask checks before it may fire: the plain room and nothing in front of it.
+    private var ratingScene: RatingRules.Scene {
+        let c = model.care
+        let away = town != nil || c.race.active || c.show.active || c.volley.active || c.cafe.active || c.park.active || c.groom.active || c.tripActive || c.raceWait != nil
+        let menus = menuOpen || rosterOpen || bookOpen || soundOpen || bagOpen || settingsOpen || a11yOpen || extrasOpen || openPicker != nil || profileWho != nil
+            || !TipBook.shared.holds.isEmpty || TipBook.shared.current != nil || Tutorial.shared.holdsGame || Tutorial.shared.active || FirstDayTour.shared.holdsGame
+            || PhotoMode.shared.active || c.wallAlbumOpen || PhotoMode.shared.albumOpen || welcomeCover || LaunchGate.shared.visible || StartFlow.shared.phase != .game
+            || c.select.sheetOpen || c.guestBook.phase != .away
+        #if DEBUG
+        let studio = showStudio
+        #else
+        let studio = false
+        #endif
+        return RatingRules.Scene(home: !away, active: scenePhase == .active, overlayOpen: menus || studio,
+                                 micOpen: c.voice.isListening || c.voice.micLive,
+                                 busy: c.trayOut || c.meal != nil || c.bath.active || c.play.active || c.arranging || c.focus.isActive || c.nightSkip.active || GameCare.introHold)
     }
     private var a11yMotionReduced: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
     private var cleaning: Bool { model.care.bath.active }
@@ -483,6 +502,13 @@ struct GameScreen: View {
             model.paused = t != nil; AudioHub.shared.setTownScene(GameScreen.townMusic(t))
         }
         .onChange(of: outing) { _, on in DayClock.shared.setOutingRate(on) }
+        .task {          // the rating ask: a cuddle's hearts are a happy moment (a race / Show win arms it in GameCare); then ~3 s of calm at home, once (Start/RatingPrompt.swift)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !model.touch.hearts.isEmpty { RatingPrompt.shared.noteHappy() }
+                if RatingPrompt.shared.armed, model.touch.hearts.isEmpty, RatingPrompt.shared.tick(ratingScene) { requestReview() }
+            }
+        }
         // home from a competition or the park: the day moves on a little (one nudge per return; each place has its own flag)
         .onChange(of: model.care.race.active) { was, on in if was && !on { cameHomeNudge() } }
         .onChange(of: model.care.show.active) { was, on in if was && !on { cameHomeNudge() } }

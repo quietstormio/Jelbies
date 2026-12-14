@@ -38,7 +38,7 @@ struct ContentView: View {
             .onChange(of: flow.phase) { _, p in GameMessageCenter.shared.menuUp = p != .game }          // the menu / the Spring / the opening are a page in front of the room: the message bar keeps off their back buttons (UI/GameMessageCenter.swift)
             .onChange(of: scenePhase) { _, p in
                 if p == .background { StartFlow.noteLeft() }
-                if p == .active { PlayTime.shared.becameActive() } else { PlayTime.shared.leftForeground() }          // foreground seconds, summed across sessions (the Shop's big premium banner waits for 30 minutes or a second day)
+                if p == .active { PlayTime.shared.becameActive(); RatingPrompt.shared.noteDay() } else { PlayTime.shared.leftForeground() }          // foreground seconds, summed across sessions (the Shop's big premium banner waits for 30 minutes or a second day)
             }          // "last on screen", for the first-return-of-the-day menu (any screen)
             .overlay { if !introOn && !logoOn { LaunchCurtain(gate: LaunchGate.shared).allowsHitTesting(LaunchGate.shared.visible) } }          // no curtain over the intro clip
             .animation(.easeOut(duration: 0.45), value: LaunchGate.shared.visible)
