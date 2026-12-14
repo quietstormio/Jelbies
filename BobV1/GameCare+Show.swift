@@ -898,6 +898,7 @@ extension GameCare {
     /// Back in the room: a 1st is celebrated like a race win (everybody bounces); "Show again" reopens the lobby.
     func showWelcomeHome(_ id: Int, won: Bool, again: Bool) {
         showWardrobeHome()          // (idempotent: the swap home did it already)
+        if won { RatingPrompt.shared.noteHappy() }          // a happy moment for the rating ask (Start/RatingPrompt.swift)
         let book = raceBook
         book.returner = id; book.won = won; book.homeAge = 0; book.returnerHopped = false; book.celebrated = false
         greetPending = Set((0..<max(jellies.count, 1)).filter { $0 != id && $0 > 0 && selectBrain($0)?.isSleeping != true })          // (a housemate who slept through the show sleeps on)

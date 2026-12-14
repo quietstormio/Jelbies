@@ -440,6 +440,7 @@ extension GameCare {
     func raceWelcomeHome(_ id: Int, won: Bool) {
         let book = raceBook
         if won { AudioHub.shared.contextVoice(jelly: id, .yay, chance: 1); selectBrain(id)?.proudStrutCue() }       // (batch-2 emote: he struts when he is next free)
+        if won { RatingPrompt.shared.noteHappy() }          // a happy moment for the rating ask (Start/RatingPrompt.swift): the room waits for calm, then asks once
         if won { store.awardMedal() }                     // a first place on the Circuit earns the winner medal (wearable from the Bag; never sold)
         book.returner = id; book.won = won; book.homeAge = 0; book.returnerHopped = false; book.celebrated = false
         greetPending = Set((0..<max(jellies.count, 1)).filter { $0 != id && $0 > 0 && selectBrain($0)?.isSleeping != true })          // (race-depart-r2: a housemate who slept through the race sleeps on; the greeting is for the ones who are up)
