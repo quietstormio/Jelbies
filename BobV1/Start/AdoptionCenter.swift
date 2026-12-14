@@ -221,7 +221,7 @@ struct AdoptionCenter: View {
                 PickerBackdrop(top: look.top, bottom: look.bottom, calm: reduce, rayOriginY: landscape ? 0.45 : 0.38, keepClear: keepClear)
                     .animation(.easeInOut(duration: reduce ? 0.2 : 0.55), value: page)
                 Group {
-                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else if Self.padMargin(geo.size) > 0, step == .species { padPortraitLayout(geo.size) } else { portraitLayout(geo.size) }
+                    if bigText { flowLayout(geo.size, insets: geo.safeAreaInsets) } else if landscape { if Self.padMargin(geo.size) > 0, !(naming && kbUp) { padLandscapeLayout(geo.size) } else { landscapeLayout(geo.size) } } else if Self.padMargin(geo.size) > 0, step == .species { padPortraitLayout(geo.size) } else if Self.padMargin(geo.size) > 0, step == .pick { padPickPortraitLayout(geo.size) } else { portraitLayout(geo.size) }
                     if HUDLayout.isPad, mode == .more, !landscape, !bigText {          // iPad portrait: the coin pill sits in the top-right corner, clear of the title and the status bar
                         dropsPill.padding(.top, Self.padPillTop).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
@@ -420,7 +420,7 @@ struct AdoptionCenter: View {
         let m = padMargin(size), g: CGFloat = size.width >= 1200 ? 24 : 16
         let colH = landH + 252 + 68 + 12
         // the pick page's three-Jelmiko row is width-bound, so its card column is capped at scale 1.2 on the large iPads, 1 on the mini (the card keeps its design width, so nothing can truncate) and the stage pane gets the rest
-        let ur = min((size.width - 2 * m) * 0.58 / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.2 : 1) : .infinity)
+        let ur = min((size.width - 2 * m) * 0.58 / 440, (size.height - 2 * m) / colH, pick ? (size.width >= 1200 ? 1.55 : 1.3) : .infinity)
         let cardW = 408 * ur
         let pane = size.width - 2 * m - g - cardW
         // naming: no arrows, so the span is the platform and a little (55...385) and the Jelmiko grows again, up to the window's height
@@ -554,6 +554,41 @@ struct AdoptionCenter: View {
                 cta(u, width: P.cw - 8, big: true).frame(width: P.cw - 8, height: P.ctaH).offset(x: x(P.cw - 8), y: P.ctaY)
             }.offset(y: P.top)
             roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 26)          // (near the coin pill's line, 24 pt in from the side like the pill, clear of the status bar's clock)
+        }
+        .frame(width: P.w, height: P.h, alignment: .topLeading)
+        .scaleEffect(u, anchor: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    /// iPad upright pick step (welcome gift and Spring): the stage, card and button fill the window's width instead of the phone canvas's 61 %. One canvas as wide as the window (`w` design units, scale `u`);
+    /// the three-Jelmiko stage grows by `sg` about the pedestal's bottom so the platform spans about 87 % of the width, the card and button run 88 % wide, and the scale is the one that makes the stack fill the height.
+    struct PadPick { var u: CGFloat, w: CGFloat, h: CGFloat, top: CGFloat, sg: CGFloat, cw: CGFloat, hdrTop: CGFloat, stageY: CGFloat, cardY: CGFloat, ctaY: CGFloat, ctaH: CGFloat }
+    static func padPick(_ size: CGSize) -> PadPick {
+        let hdrTop: CGFloat = 24, seenTop: CGFloat = 150, ctaH: CGFloat = 72, seenH: CGFloat = pickStageBottom - 185
+        let fixedH = seenTop + 20 + pickCardTallH + 16 + ctaH + 24
+        let frac: CGFloat = 0.87
+        // u * (fixedH + seenH * sg) = H with sg = frac * W / (420 u)  =>  u = (H - seenH * frac * W / 420) / fixedH
+        var u = (size.height - seenH * frac * size.width / 420) / fixedH
+        u = max(0.5, min(u, (size.width - 2 * padMargin(size)) / 440))
+        let sg = max(1, frac * size.width / (420 * u))
+        let w = size.width / u, h = size.height / u
+        let need = fixedH + seenH * sg
+        let cardY = seenTop + seenH * sg + 20
+        return PadPick(u: u, w: w, h: h, top: max(0, h - need) / 2, sg: sg, cw: min(w - 24, 0.88 * w), hdrTop: hdrTop,
+                       stageY: seenTop - (pickStageBottom - seenH * sg), cardY: cardY, ctaY: cardY + pickCardTallH + 16, ctaH: ctaH)
+    }
+
+    private func padPickPortraitLayout(_ size: CGSize) -> some View {
+        let P = Self.padPick(size), u = P.u
+        let x = { (width: CGFloat) -> CGFloat in (P.w - width) / 2 }
+        return ZStack(alignment: .topLeading) {
+            Group {
+                stageBlock(u * P.sg).scaleEffect(P.sg, anchor: UnitPoint(x: 0.5, y: Self.pickStageBottom / 470)).offset(x: x(440), y: P.stageY)
+                headerBlock(u).frame(width: 440).offset(x: x(440), y: P.hdrTop)
+                sheetCard(u, height: Self.pickCardTallH, width: P.cw).frame(width: P.cw, height: Self.pickCardTallH).offset(x: x(P.cw), y: P.cardY)
+                cta(u, width: P.cw - 8, big: true).frame(width: P.cw - 8, height: P.ctaH).offset(x: x(P.cw - 8), y: P.ctaY)
+            }.offset(y: P.top)
+            roundButton(backSymbol, label: backLabel, id: "adopt-back", u: u) { goBack() }.offset(x: 18, y: 26)
         }
         .frame(width: P.w, height: P.h, alignment: .topLeading)
         .scaleEffect(u, anchor: .topLeading)
@@ -1263,7 +1298,7 @@ struct AdoptionCenter: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(look.card).shadow(color: look.glow.opacity(0.22), radius: 6, y: 3)
             Capsule().fill(SK.ink.opacity(0.16)).frame(width: 22, height: 5).offset(x: (cw - 22) / 2, y: 8).accessibilityHidden(true)
-            if naming { nameCard(u) } else if step == .pick { pickCard(u, height: height) } else {
+            if naming { nameCard(u) } else if step == .pick { pickCard(u, height: height, width: cw) } else {
                 tabs(u, width: cw - 28).offset(x: 14, y: 23)
                 Group {
                     switch tab {
@@ -1462,7 +1497,7 @@ struct AdoptionCenter: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func pickCard(_ u: CGFloat, height: CGFloat) -> some View {
+    private func pickCard(_ u: CGFloat, height: CGFloat, width cw: CGFloat = 408) -> some View {
         Group {
             if let c = pickedCand {
                 let t = c.traits, p = t.personality, snack = snackInfo(t.snack), shade = shadeInfo(c)
@@ -1470,25 +1505,25 @@ struct AdoptionCenter: View {
                     Circle().fill(look.rowHi).frame(width: 40, height: 40)
                         .overlay(Image(systemName: p.symbol).font(.system(size: 18, weight: .bold)).foregroundStyle(SK.ink)).offset(x: 16, y: 16)
                     Text(p.title).font(SK.font(26, .black)).foregroundStyle(SK.ink).lineLimit(1).frame(height: 40, alignment: .leading).offset(x: 66, y: 16)
-                    if c.variant?.rare == true { rareTag().offset(x: 408 - 16 - 56, y: 25) }
+                    if c.variant?.rare == true { rareTag().offset(x: cw - 16 - 56, y: 25) }
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
                     HStack(alignment: .top, spacing: 8) {
                         stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
                         stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
                         stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
                     }
-                    .frame(width: 380, height: 96).offset(x: 14, y: 94)
+                    .frame(width: cw - 28, height: 96).offset(x: 14, y: 94)
                     if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
                         pickTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature, u: u)
-                            .frame(width: 380, height: 60).offset(x: 14, y: 198)
+                            .frame(width: cw - 28, height: 60).offset(x: 14, y: 198)
                     }
                 }
-                .frame(width: 408, height: height, alignment: .topLeading)
+                .frame(width: cw, height: height, alignment: .topLeading)
                 .id("pick-\(picked ?? -1)").transition(.opacity)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("\(p.title). \(p.blurb) Favourite snack \(snack.name). \(shade.label) \(shade.value). Jelly Show style \(p.showStyle).")
             } else {
-                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: 408, height: height)
+                Text("Tap a Jelmiko to meet them").font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(width: cw, height: height)
             }
         }
         .animation(.easeOut(duration: 0.18), value: picked)

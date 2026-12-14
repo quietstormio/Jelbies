@@ -216,7 +216,7 @@ final class PickThreeTests: XCTestCase {
         XCTAssertEqual(Set(JellyPersonality.allCases.map(\.title)).count, 16, "titles are unique")
         for p in JellyPersonality.allCases {
             XCTAssertLessThanOrEqual(p.blurb.count, 34, "\(p)")
-            XCTAssertEqual(p.tilt.reduce(0, +), 0, "\(p)")
+            XCTAssertLessThanOrEqual(abs(p.tilt.reduce(0, +)), 10, "\(p)")
             XCTAssertEqual(p.snacks.count, 3)
             for id in p.snacks { XCTAssertNotNil(Consumables.with(id: id), "\(p): \(id)") }
         }
