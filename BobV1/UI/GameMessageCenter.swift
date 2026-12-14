@@ -348,8 +348,12 @@ struct GameMessageCapsule: View {
     var identifier = "game-message"
     /// The sound caption's size: a smaller pill, same look.
     var small = false
+    /// iPad: the pill is laid out at its phone design size and drawn `HUDLayout.padScale` bigger (the top pills' scale: text, icon, padding and corner radius together, so it reads at the same size as the HUD). 1 on iPhone.
+    static var padScale: CGFloat { HUDLayout.padScale(size: HUDLayout.padWindowSize) }
 
-    var body: some View {
+    var body: some View { PadScaled(scale: Self.padScale) { pill } }
+
+    private var pill: some View {
         HStack(spacing: 8) {
             if let icon { Image(systemName: icon).font(.system(size: small ? 12 : 16, weight: .bold)).foregroundStyle(Coach.accent).accessibilityHidden(true) }
             Text(text)
