@@ -45,15 +45,14 @@ final class TipBookTests: XCTestCase {
         TipWindowHost.stylesFrame = .zero
     }
 
-    /// The owner opened the trick book first on a new game and no card came: a gap, the walkthrough's quiet time or a streak card held it until the sheet was closed.
-    func testScreenCardShowsAtOnceWhenItsScreenOpensDespiteGapQuietAndStreakCard() {
+    /// The owner opened the trick book first on a new game and no card came: a gap or the walkthrough's quiet time held it until the sheet was closed.
+    func testScreenCardShowsAtOnceWhenItsScreenOpensDespiteGapAndQuiet() {
         let (b, d, done) = make(); defer { done() }
         b.landscapePhone = { false }
-        b.screenOpened("streak"); b.requestStreak(day: 1, coins: 20); b.tick()
-        XCTAssertEqual(b.current, "streak"); _ = d
+        _ = d
         b.quiet(for: 45)                                   // the walkthrough just ended
         b.screenOpened("book"); b.request("book"); b.tick()
-        XCTAssertEqual(b.current, "book", "the first time the tricks sheet opens its card comes at once, over the streak card, through the quiet time")
+        XCTAssertEqual(b.current, "book", "the first time the tricks sheet opens its card comes at once, through the quiet time")
         b.dismiss(); b.screenOpened("shop"); b.request("shop"); b.tick()
         XCTAssertEqual(b.current, "shop", "no 1.5 s gap for a screen's first visit either")
         var c = TipContext(); c.meal = true

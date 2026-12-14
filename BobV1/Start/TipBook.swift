@@ -224,7 +224,6 @@ final class TipBook {
     func tick() {
         trackCover()
         let ctx = context()
-        if let c = current, c == "streak", !coverUp(), screenTipReady(ctx) != nil { drop() }          // a screen's first-visit card outranks the day's streak card: the streak was paid when it appeared
         if let c = current {
             if coverUp() { noteCover(); return }          // under a cover: nothing changes (it comes back as it was, or is dropped below once the cover lifts and its place is not the one up)
             if ctx.blocked(for: c) || !holds.isEmpty || !open.contains(c) || landscapePhone() { drop() }
