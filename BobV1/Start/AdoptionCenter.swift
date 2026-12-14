@@ -1635,6 +1635,10 @@ struct AdoptionCenter: View {
     }
     @ViewBuilder private func speciesLabel(_ u: CGFloat) -> some View {
         let b = speciesButton
+        if mode == .first { Text("Take home").accessibilityLabel("Take home") }          // the welcome gift: one pick, the same words on every page (no name, no "Free")
+        else { speciesLabelFull(u, b) }
+    }
+    @ViewBuilder private func speciesLabelFull(_ u: CGFloat, _ b: SpringStates.SpeciesButton) -> some View {
         VStack(spacing: 1) {
             HStack(spacing: 8) {
                 Text(info.name)
