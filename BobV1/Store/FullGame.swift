@@ -31,3 +31,19 @@ nonisolated enum FullGame {
     /// Tests: back to a free install.
     static func reset() { entitled = false; devGrant = false }
 }
+
+/// What the locked pages' one "Unlock Full Game" button does. No price (not loaded yet, failed, offline): it opens the premium store, whose Full Game card asks the App Store again; with a price: the hold check, then the buy.
+/// Never a disabled dead end for a locked page.
+nonisolated enum FullGameCTA: Equatable {
+    case openStore, buy, wait
+    static func action(hasPrice: Bool, pending: Bool, busy: Bool) -> FullGameCTA {
+        if pending { return .wait }
+        if !hasPrice { return .openStore }
+        return busy ? .wait : .buy
+    }
+    static func label(price: String?, pending: Bool) -> String {
+        if pending { return "Waiting for approval" }
+        return price.map { "Unlock Full Game \u{00B7} \($0)" } ?? "Unlock Full Game"
+    }
+    static let accessibilityNoPrice = "Unlock Full Game, opens the premium store"
+}

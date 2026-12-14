@@ -326,6 +326,7 @@ struct SkinPackPage: View {
             case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState), compact: compact, symbol: nil)
             case .pending: buyButton(words, enabled: false, compact: compact, symbol: "hourglass")
             case .yours: buyButton(words, enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
+            case .loading where locked, .unavailable where locked: unlockButton(compact: compact)          // (a locked page never ends in a disabled button: no price opens the premium store)
             case .loading: buyButton(words, enabled: false, compact: compact, symbol: nil, flat: true)
             case .unavailable: buyButton(words, enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
@@ -356,14 +357,22 @@ struct SkinPackPage: View {
     /// "Unlock Full Game · $3.99" on the same gold bar (the App Store's own price text; "Costs real money" sits under it like on every bar here).
     private func unlockButton(compact: Bool) -> some View {
         let price = store.fullGamePrice
-        let on = price != nil && !store.isFullGamePending && !store.isFullGameBusy
-        return Button { AudioHub.shared.uiTap(); gateTarget = .fullGame; gate = true } label: {
-            Text(price.map { "Unlock Full Game \u{00B7} \($0)" } ?? (store.productsSettled ? "Not available right now" : "Loading\u{2026}"))
+        let act = FullGameCTA.action(hasPrice: price != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy)
+        return Button {
+            AudioHub.shared.uiTap()
+            switch act {
+            case .openStore: back()          // (this page lives inside the premium store: its front page opens with the Full Game card at the top, which asks the App Store again)
+            case .buy: gateTarget = .fullGame; gate = true
+            case .wait: break
+            }
+        } label: {
+            Text(FullGameCTA.label(price: price, pending: store.isFullGamePending))
                 .font(Lux.font(compact ? 20 : 22, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 50 : 56)
-                .background(Capsule().fill(Lux.goldGradient)).opacity(on ? 1 : 0.55)
+                .background(Capsule().fill(Lux.goldGradient)).opacity(act == .wait ? 0.55 : 1)
         }
-        .buttonStyle(.plain).disabled(!on).accessibilityIdentifier("skin-pack-unlock")
+        .buttonStyle(.plain).disabled(act == .wait).accessibilityIdentifier("skin-pack-unlock")
+        .accessibilityLabel(price.map { "Unlock Full Game, \($0)." } ?? FullGameCTA.accessibilityNoPrice)
     }
 
     private func buyButton(_ label: Text, enabled: Bool, compact: Bool, symbol: String?, flat: Bool = false) -> some View {

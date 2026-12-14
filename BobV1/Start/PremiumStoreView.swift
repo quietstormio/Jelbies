@@ -141,7 +141,7 @@ struct PremiumStoreView: View {
             let landscape = geo.size.width > geo.size.height
             ZStack {
                 Group {
-                    if route == SkinPackPage.route { SkinPackPage(size: geo.size, inset: inset, home: home, back: { withAnimation(.easeInOut(duration: 0.3)) { route = nil } }) }
+                    if route == SkinPackPage.route { SkinPackPage(size: geo.size, inset: inset, home: home, back: { withAnimation(.easeInOut(duration: 0.3)) { route = nil }; frontScroll.scrollTo(y: 0) }) }
                     else if let p = pack { packPage(p, size: geo.size, landscape: landscape) }
                     else { front(size: geo.size, landscape: landscape) }
                 }
@@ -174,7 +174,7 @@ struct PremiumStoreView: View {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "PackCaptureNoRetry") { return }          // (capture aid: keep the forced not-available state)
             #endif
-            Task { if !store.packsLoaded || store.packProducts.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
+            Task { if !store.packsLoaded || store.packProducts.isEmpty || store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
         }
         .onDisappear { camera.release(); JellyRoster.current = restoreRoster }
         .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole and the camera is handed back while it is gone
@@ -601,13 +601,13 @@ struct PremiumStoreView: View {
 
     // MARK: the Full Game card (the free game keeps one Jelmiko; this is the one-time unlock, Store/FullGame.swift)
 
-    private var fullGameLabel: String {
-        if store.isFullGamePending { return "Waiting for approval" }
-        if let price = store.fullGamePrice { return "Unlock Full Game \u{00B7} \(price)" }
-        return store.productsSettled ? "Not available right now" : "Loading\u{2026}"
+    private var fullGameLabel: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
+    private var fullGameAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
+    private func openFullGameGate() {
+        AudioHub.shared.uiTap()
+        if fullGameAct == .openStore { Task { await store.loadProducts() }; return }          // (no price yet: try loading the price again; the button turns into the price when it answers)
+        gateFull = true; gate = true
     }
-    private var fullGameOn: Bool { store.fullGamePrice != nil && !store.isFullGamePending && !store.isFullGameBusy }
-    private func openFullGameGate() { AudioHub.shared.uiTap(); gateFull = true; gate = true }
     private func buyFull() async {
         message = nil
         switch await store.buyFullGame() {
@@ -619,9 +619,9 @@ struct PremiumStoreView: View {
     private func fullGameButton(ts: CGFloat = 1) -> some View {
         Button { openFullGameGate() } label: {
             Text(fullGameLabel).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * ts).background(Capsule().fill(Lux.goldGradient)).opacity(fullGameOn ? 1 : 0.55)
+                .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * ts).background(Capsule().fill(Lux.goldGradient)).opacity(fullGameAct == .wait ? 0.55 : 1)
         }
-        .buttonStyle(.plain).disabled(!fullGameOn).accessibilityIdentifier("premium-fullgame-buy")
+        .buttonStyle(.plain).disabled(fullGameAct == .wait).accessibilityIdentifier("premium-fullgame-buy")
     }
     private func costsLine(ts: CGFloat = 1) -> some View {
         HStack(spacing: 6) {
