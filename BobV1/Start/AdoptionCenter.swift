@@ -382,7 +382,7 @@ struct AdoptionCenter: View {
         let padNaming = HUDLayout.isPad && naming && !compact          // iPad naming step: a snug card with the button right under it (no empty lower half)
         let cardH: CGFloat = compact ? Self.nameCardCompactH : naming ? (HUDLayout.isPad ? Self.padNameCardH : Self.nameCardH) : step == .pick ? Self.pickCardTallH : 252          // the naming card is snug: prompt, field, idea chips
         let pickTight = step == .pick && !naming && !compact          // the pick page: stage, card and button are one tight group (card 20 below the pedestal, button 16 below the card)
-        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - (HUDLayout.isPad ? 0 : Self.pickStageLift)          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
+        let pickCardY: CGFloat = 862 - 16 - Self.pickCardTallH, pickStageY: CGFloat = pickCardY - 20 - Self.pickStageBottom - (HUDLayout.isPad ? 0 : h >= 900 ? Self.pickStageLiftTall : Self.pickStageLift)          // bottom-anchored: the button stays where it always was, the spare height sits between the header and the stage
         let cardY: CGFloat = compact ? 108 + (showStage ? 470 * su : 0) : pickTight ? pickCardY : naming && !padNaming ? 849 - Self.nameCardH : 849 - cardH          // (phone: its bottom stays where the tall card's was, right over the button)
         let ctaY: CGFloat = compact ? cardY + cardH + 6 : pickTight ? 862 : padNaming ? cardY + cardH + 16 : 862
         let canvasH: CGFloat = compact ? h : 956
@@ -410,6 +410,7 @@ struct AdoptionCenter: View {
     /// Where the pedestal under the three ends inside the stage block (design units); the pick card sits 20 below it.
     /// The spare height is split evenly: this much of it goes between the pedestal and the card (the rest stays between the title and the stage).
     private static let pickStageLift: CGFloat = 54
+    private static let pickStageLiftTall: CGFloat = 24          // (a tall phone such as the Pro Max: the stage sits 30 units lower, so the band under the pedestal matches the small phone's)
     private static let pickStageBottom: CGFloat = 385
     private static let nameCardH: CGFloat = 220, nameCardCompactH: CGFloat = 192
     /// iPad: the naming card is as tall as its content (26 + prompt 23...46 + 14 + field 56 + 14 + ideas 36 = 169...192) plus a little, so nothing hangs empty under "Ideas".
