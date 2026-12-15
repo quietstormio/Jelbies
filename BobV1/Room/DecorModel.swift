@@ -309,8 +309,15 @@ struct DecorFoot: Equatable, Sendable {
         let sp = spec          // (once: `box` is read every step by every body's footprint tests)
         var c = centre, h = sp.half
         // park-hopscotch-r1: while a game is on the wall runs out west to the floor's edge (the strip beside the court is narrower than a body: a dead end)
-        if kind == .hopscotch, quarter == 0, HopscotchTuning.walled { c.x -= HopscotchTuning.westExtend / 2; h.x += HopscotchTuning.westExtend / 2 }
+        // (hopscotch-fix-r2: only where that strip really is too narrow for a body, the portrait floor; the landscape floor leaves 0.4 m for a body's centre between the wall and the floor's edge, so the strip stays open: sealing it shut left the floor corner south of the court a pocket with no way out)
+        if kind == .hopscotch, quarter == 0, HopscotchTuning.walled, Self.westStripTooNarrow(centre: c, half: h) { c.x -= HopscotchTuning.westExtend / 2; h.x += HopscotchTuning.westExtend / 2 }
         return .init(centre: c, half: h, height: sp.height + lift, radius: min(sp.corner, min(sp.half.x, sp.half.y)))
+    }
+    /// The room between the court's wall (one body radius, 0.56, beyond the west edge) and the roam floor's left edge, over the court's length, is less than `HopscotchTuning.westStripMin`.
+    private static func westStripTooNarrow(centre c: SIMD2<Float>, half h: SIMD2<Float>) -> Bool {
+        guard let rf = GameCamera.roamFloor else { return true }
+        let hw = min(rf.halfWidth(at: c.y - h.y), rf.halfWidth(at: c.y + h.y))
+        return hw - (-(c.x - h.x) + 0.7 * HopscotchTuning.wallReach) < HopscotchTuning.westStripMin
     }
     /// Distance from `p` to the edge of the footprint (negative inside).
     func distance(_ p: SIMD2<Float>) -> Float { RoomLayout.boxDistanceXZ(p, box) }

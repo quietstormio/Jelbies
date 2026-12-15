@@ -61,6 +61,8 @@ nonisolated enum HopscotchTuning {
     static let clearWait: Float = 12
     /// The wall's west side runs out to the floor's edge: the strip between the court and the left edge of the floor is narrower than a body, a dead end.
     static let westExtend: Float = 1.0
+    /// ... but only when the floor leaves less than this between the wall and its left edge (a body's centre needs some room; landscape leaves about 0.4, portrait less than 0).
+    static let westStripMin: Float = 0.25
     /// While a game is on, the bystanders' wander goals keep this far beyond the wall (no standing about at the court's edge).
     static let noRest: Float = 0.75
     /// ... and one who stands still there this long is walked off.
