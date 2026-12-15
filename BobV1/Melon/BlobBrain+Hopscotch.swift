@@ -129,7 +129,7 @@ extension BlobBrain {
         hopIdleT += dt
         guard hopIdleT > HopscotchTuning.idleMax else { return false }
         hopIdleT = 0
-        if toy.noticeUID == f.uid { toy.noticeAt = min(toy.noticeAt, DecorField.shared.toys.clock) }
+        // (a joiner who has noticed keeps his own notice time: pulling it forward to "now" sent him for a queue slot while the friend ahead was still walking to the start, his decorStart failed, and he sat in the slow queue wait 3 s longer than on the base: ParkHopscotchKeepOutTests.testJoinTimeMatchesTheBase)
         switch kind {
         case .sit, .slump, .look, .yawn, .stretch, .window, .sway, .stopLook, .lieDown:
             idleState.yielding = true; idleState.yieldT = 0; feet.reset(); stepLive = false

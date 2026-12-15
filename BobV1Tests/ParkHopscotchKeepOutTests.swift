@@ -281,6 +281,7 @@ final class ParkHopscotchKeepOutTests: XCTestCase {
     /// A shove frame = the floor spot moved more than 1 cm sideways of his facing in one tick (or more than 5 cm in all) within the wall's reach of the court.
     func testCrossingWalkerIsNotShoved() {
         HopscotchTuning.guardOn = true; HopscotchTuning.joinChance = 0
+        let rate0 = ParkPlayTuning.toyRateNew; ParkPlayTuning.toyRateNew = false; defer { ParkPlayTuning.toyRateNew = rate0 }          // (the park's pick roll (`parkToyGate`, 40 %) is for autonomous picks: this test starts the game, it is not rolled)
         var shoves = 0, frames = 0, maxLat: Float = 0
         for (k, frac) in ([0.15, 0.4, 0.6, 0.85] as [Float]).enumerated() {
             let lab = parkLab(n: 2, seed: UInt64(20 + k), starts: [SIMD2(-2.1, -3.2), SIMD2(-2.1, 1.9)], quiet: false)
@@ -476,7 +477,7 @@ final class ParkHopscotchKeepOutTests: XCTestCase {
         var dead: [String] = [], probes = 0
         for j in 1..<(nz - 1) { for i in 1..<(nx - 1) {
             let p = pt(i, j)
-            guard floor(p), court.distance(p) < 1.5 else { continue }
+            guard floor(p), court.distance(p) < 1.5, disp(p, soft: true) < 0.06 else { continue }          // (a spot the floor rules move a body off even with the court ignored - landscape: the bench / Go home cut-out below z 4.1, the floor edge - is no place to stand, so no dead end)
             probes += 1
             var ok = comp[j * nx + i]
             if !ok {
