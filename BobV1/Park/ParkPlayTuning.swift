@@ -54,6 +54,16 @@ nonisolated enum ParkPlayTuning {
     static let quietMul: Float = 0.7, pairAgainMul: Float = 0.6
     /// Friendship points (passive, social and the friendly-start lump) at the park are multiplied by this.
     static let friendGainMul: Float = 1.4
+    // MARK: parkfast-r1 (owner 12-14, third ask: "Make them interact and become friends a little faster at the park"; "faster, not overwhelming, fun, a reason to come back")
+    /// `-ParkFaster old`: the numbers of parkfriend-r1 (above). Park only. The gaps stay calm: a body is still quiet >= 5 s after a session, the same two wait >= 13 s, the no-repeat rules are untouched.
+    nonisolated(unsafe) static var fasterNew: Bool = flag("ParkFaster")
+    static let fastPairCadenceMul: Float = 0.5, fastQuietMul: Float = 0.5, fastPairAgainMul: Float = 0.45, fastFriendGainMul: Float = 1.8
+    /// At the start of a visit (park playing) each body's first-social wait (default 10 s) and first extra pair roll (default 10 s) are drawn from these (seconds).
+    static let fastFirstCooldown: ClosedRange<Float> = 1.0...3.0, fastFirstRoll: ClosedRange<Float> = 2...5
+    static var pairCadence: Float { fasterNew ? fastPairCadenceMul : pairCadenceMul }
+    static var quiet: Float { fasterNew ? fastQuietMul : quietMul }
+    static var pairAgain: Float { fasterNew ? fastPairAgainMul : pairAgainMul }
+    static var friendGain: Float { fasterNew ? fastFriendGainMul : friendGainMul }
     // MARK: a mixed park (`-ParkSpread old` = off)
     nonisolated(unsafe) static var spreadNew: Bool = flag("ParkSpread")
     /// A stranger whose body kind is already in this visit (while another kind is still available) is not picked; a friend of such a kind keeps this share of his weight. A stranger of one of the household's own kinds keeps this

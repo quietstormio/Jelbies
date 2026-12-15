@@ -213,8 +213,8 @@ extension GameCare {
         if park.active { for a in actors { a.brain?.sleepLocked = true } }
         // the pieces and toys are open to the ones who came and the visitors while the park plays (sleep and bedtime stay locked); cleared every step otherwise, so it never leaks home
         let playing = park.active && park.inScene && park.phase == .playing
-        for (k, a) in actors.enumerated() { a.brain?.outingPlay = playing && parkBook.comers.contains(k) }
-        for a in parkBook.actors { a.brain?.outingPlay = playing }
+        for (k, a) in actors.enumerated() { let was = a.brain?.outingPlay ?? false; a.brain?.outingPlay = playing && parkBook.comers.contains(k); if !was, a.brain?.outingPlay == true { a.brain?.parkVisitBegan() } }
+        for a in parkBook.actors { let was = a.brain?.outingPlay ?? false; a.brain?.outingPlay = playing; if !was, playing { a.brain?.parkVisitBegan() } }          // (parkfast-r1: the first social comes within a few seconds)
         park.step(dt: dt, blocked: park.phase == .goOut && parkFadeBlocked)
         guard park.active else { return }
         guard park.inScene else { return }
@@ -331,7 +331,7 @@ extension GameCare {
     /// Friendship and love, from who stands near whom.
     private func tickFriends(_ actors: [JellyActor], dt: Float) {
         let book = parkBook, work = book.work
-        let gain: Float = ParkPlayTuning.friendlierNew ? ParkPlayTuning.friendGainMul : 1          // (parkfriend-r1: friendships a little faster, park only)
+        let gain: Float = ParkPlayTuning.friendlierNew ? ParkPlayTuning.friendGain : 1          // (parkfriend-r1: friendships a little faster, park only)
         for k in book.comers {
             guard actors.indices.contains(k), let prof = jelly(k) else { continue }
             let me = actors[k]
@@ -409,13 +409,13 @@ extension GameCare {
         if let b = visitorBody.brain, b.commandedIdle == nil, b.idleState.kind == nil, case .none = b.script { b.startHopPlay(sim: visitorBody.sim, distance: 0.0001) }
     }
 
-    /// Plans the visit's gift: due on about 1 visit in 3 or 4, with one guaranteed after 4 dry visits (the count is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
+    /// Plans the visit's gift: due on every 3rd park visit (the count is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
     private func parkPlanGift() {
         let book = parkBook, work = book.work
         work.giftState = 0
-        var rng = SystemRandomNumberGenerator()
+        let visitNumber = book.countGiftVisit()          // (parkfast-r1: every park visit counts, persisted)
         guard !book.actors.isEmpty, !book.comers.isEmpty else { return }
-        guard ParkGifts.isDue(dryVisits: book.dryVisits, using: &rng) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // about 1 visit in 3 or 4, and always after 4 dry ones
+        guard ParkGifts.isDue(visit: visitNumber) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // a gift only on every 3rd visit
         work.giftState = 1; work.giftT = 0
         work.giftWait = Float.random(in: ParkTuning.giftWait)
         work.giftGiver = Int.random(in: 0..<book.actors.count)

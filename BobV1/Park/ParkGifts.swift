@@ -1,6 +1,6 @@
 //
 //  ParkGifts.swift
-//  The park's friends: how many come on a visit, and the gift a friend brings over on about every other visit. Pure rules (no bodies): GameCare+Park.swift
+//  The park's friends: how many come on a visit, and the gift a friend brings over on every third visit. Pure rules (no bodies): GameCare+Park.swift
 //  drives the walk-over and the hand-off. Gifts are real store goods added to the bag (never Drops).
 //
 
@@ -20,14 +20,12 @@ nonisolated enum ParkVisit {
 }
 
 nonisolated enum ParkGifts {
-    /// A gift is due on this share of visits (was 85 % after a visit with none, about every other visit; now about 1 in 3 or 4), and always after `guaranteeAfterDry` visits without one, so it never feels dead.
-    /// (0.25 per visit with the guarantee works out at about 30 % of visits and never more than 4 dry visits in a row.)
-    static let chance = 0.25, guaranteeAfterDry = 4
+    /// parkfast-r1 (owner 12-14: "gifts should be once every three park visits only"): a gift can come on park visits 3, 6, 9 ... (counted per save, persisted in the ledger) and never more than one per visit.
+    static let everyNthVisit = 3
     /// One visit in this share brings the nicer kind of gift.
     static let nicerShare = 0.10
-    static func isDue(dryVisits: Int, using rng: inout some RandomNumberGenerator) -> Bool {
-        dryVisits >= guaranteeAfterDry || Double.random(in: 0..<1, using: &rng) < chance
-    }
+    /// `visit` is the 1-based count of park visits in this save.
+    static func isDue(visit: Int) -> Bool { visit > 0 && visit % everyNthVisit == 0 }
 
     /// What the player already has: for foods and toys a count (more is fine, a stack), for one-of-a-kind goods whether they own it.
     static func pick(owns: (StoreItem) -> Bool, count: (StoreItem) -> Int, nicer: Bool, using rng: inout some RandomNumberGenerator) -> StoreItem? {

@@ -696,7 +696,7 @@ extension BlobBrain {
             }
             if MoveMix.on {          // (MoveMix.swift: after a PAIR the same two do not pair again for 30...45 s; after a group no new group for 110...170 s at home, half at the park)
                 if !s.kind.isGroup {
-                    let again = rand(MoveMix.pairAgain.lowerBound, MoveMix.pairAgain.upperBound) * (outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairAgainMul : 1)          // (parkfriend-r1: the real limiter of park pairs)
+                    let again = rand(MoveMix.pairAgain.lowerBound, MoveMix.pairAgain.upperBound) * (outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairAgain : 1)          // (parkfriend-r1: the real limiter of park pairs)
                     socialBook.pair[pid] = again
                     if s.idC >= 0, s.idC != steerID { socialBook.pair[s.idC] = again }
                 } else {

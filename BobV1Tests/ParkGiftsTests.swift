@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BobV1
 
@@ -15,7 +16,7 @@ struct ParkGiftsTests {
     }
     @Test func giftNeverTwiceRunningAndSkipsOwnedUniques() {
         var rng = SystemRandomNumberGenerator()
-        for _ in 0..<50 { #expect(ParkGifts.isDue(dryVisits: ParkGifts.guaranteeAfterDry, using: &rng)) }          // (a gift is guaranteed after 4 dry visits)
+        #expect(ParkGifts.isDue(visit: 3) && !ParkGifts.isDue(visit: 4))          // (a gift only on every 3rd visit)
         for nicer in [false, true] {
             for _ in 0..<300 {
                 guard let i = ParkGifts.pick(owns: { $0.isWearable ? $0.price <= 40 : false }, count: { _ in 0 }, nicer: nicer, using: &rng) else { Issue.record("none"); continue }
@@ -24,5 +25,22 @@ struct ParkGiftsTests {
                 if !nicer { #expect(!(i.isWearable && i.price <= 40)) }
             }
         }
+    }
+
+    /// parkfast-r1: over 12 visits exactly 4 gifts, on visits 3, 6, 9, 12; the counter survives a relaunch (a new ParkBook on the same defaults).
+    @Test func giftOnlyEveryThirdVisitAndCounterPersists() {
+        let suite = "parkfast.gifts.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        var book = ParkBook(defaults: d)
+        var giftVisits: [Int] = []
+        for visit in 1...12 {
+            if visit == 7 { book = ParkBook(defaults: d) }          // save and load in the middle
+            let n = book.countGiftVisit()
+            #expect(n == visit)
+            if ParkGifts.isDue(visit: n) { giftVisits.append(visit) }
+        }
+        #expect(giftVisits == [3, 6, 9, 12])
+        #expect(ParkBook(defaults: d).giftVisits == 12)
     }
 }

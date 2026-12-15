@@ -24,7 +24,16 @@ nonisolated enum SocialMore {
 
 extension BlobBrain {
     var moreGroupWaitMul: Float { SocialMore.on ? (outingPlay ? SocialMore.parkGroupWait : SocialMore.homeGroupWait) : 1 }
-    var morePairWaitMul: Float { SocialMore.on ? (outingPlay ? SocialMore.parkPairWait * (ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairCadenceMul : 1) : SocialMore.homePairWait) : 1 }          // (parkfriend-r1: the park's a little shorter)
+    var morePairWaitMul: Float { SocialMore.on ? (outingPlay ? SocialMore.parkPairWait * (ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairCadence : 1) : SocialMore.homePairWait) : 1 }          // (parkfriend-r1: the park's a little shorter)
+}
+
+extension BlobBrain {
+    /// parkfast-r1: a visit has begun (park playing): the first social and the first extra pair roll come within a few seconds instead of ~10 (park only, `-ParkFaster old` = off).
+    func parkVisitBegan() {
+        guard outingPlay, ParkPlayTuning.fasterNew else { return }
+        socialBook.cooldown = min(socialBook.cooldown, rand(ParkPlayTuning.fastFirstCooldown.lowerBound, ParkPlayTuning.fastFirstCooldown.upperBound))
+        socialBook.pairRoll = 0; socialBook.pairRollLimit = min(socialBook.pairRollLimit, rand(ParkPlayTuning.fastFirstRoll.lowerBound, ParkPlayTuning.fastFirstRoll.upperBound))
+    }
 }
 
 extension BlobBrain {
@@ -34,7 +43,7 @@ extension BlobBrain {
         socialBook.pairRoll += dt
         guard socialBook.pairRoll >= socialBook.pairRollLimit else { return }
         let r = outingPlay ? SocialMore.parkPairRoll : SocialMore.homePairRoll
-        let k: Float = outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairCadenceMul : 1          // (parkfriend-r1)
+        let k: Float = outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairCadence : 1          // (parkfriend-r1)
         socialBook.pairRoll = 0; socialBook.pairRollLimit = rand(r.0, r.1) * k
         if mixSoccerUrge(sim) { return }          // (MoveMix round 3b: a free body also looks for a ball pass here, every 4-8 s: the others are rarely free at his scheduler pick)
         _ = socialMaybeStart(sim)
