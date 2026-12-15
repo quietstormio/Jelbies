@@ -206,7 +206,7 @@ struct LookRound: View {
     }
 
     private var cta: some View {
-        ShowCTA(title: "Next: Dance", symbol: nil, id: "look-next", height: compact ? 50 : 60) { show.finishLook() }
+        ShowCTA(title: "Start Dance Contest", symbol: nil, id: "look-next", height: compact ? 50 : 60) { show.finishLook() }
     }
 }
 
@@ -1200,6 +1200,11 @@ enum ShowHelp {
         Step(icon: .trophy, symbol: "trophy.fill", title: "Enter the Jelly Show", text: "Look, Dance and Trick, each scored out of 100."),
         Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a move", text: "More stars, more points."),
     ]
+    /// The first Show's how-to-play cards, one as each round starts: the Dance (controls, timing) and the Trick (how to pick). The Look round only shows the outfit, so it has none.
+    static let coachSteps: [Step] = [
+        Step(icon: .tap, symbol: "figure.dance", title: "Dance", text: "Tap the L or R button as that chip reaches the ring. Right on the beat is Perfect."),
+        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a move", text: "Pick a trick for each of your three turns. More stars, more points."),
+    ]
     /// The lobby sheet's rows: the first three steps (the Trick tip is the Show's own).
     static var lobbyRows: [(LobbyIcon.Kind, String, String)] { steps.prefix(3).map { ($0.icon, $0.title, $0.text) } }
 }
@@ -1208,14 +1213,14 @@ enum ShowHelp {
 private struct ShowCoachCard: View {
     let show: ShowFlow
     var body: some View {
-        let step = ShowHelp.steps[min(show.coachStep, ShowHelp.steps.count - 1)]
+        let step = ShowHelp.coachSteps[min(show.coachStep, ShowHelp.coachSteps.count - 1)]
         PopupScrim(catchesTouches: true)
         GeometryReader { g in
             let land = g.size.width > g.size.height * 1.2
-            CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Next", buttonID: "tip-got-it", buttonHint: show.coachStep + 1 < ShowHelp.steps.count ? "Next step" : "Starts the show",
-                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, dots: (show.coachStep + 1, ShowHelp.steps.count), onDisable: { TipBook.shared.disableHelpers(); show.skipCoach() }, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .trailing : .bottom)          // (portrait: the performer fills the upper stage, so the card sits on the quiet score panel at the bottom; sideways the performer has the left, the card the right)
-                .padding(.top, land ? 24 : 0).padding(.bottom, land ? 0 : 24).padding(.trailing, land ? 24 : 0)
+            CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Got it", buttonID: "tip-got-it", buttonHint: "Starts the round",
+                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, onDisable: { TipBook.shared.disableHelpers(); show.skipCoach() }, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .trailing : .top)          // (portrait: the card stands up under the header, over the dimmed performer, so the lane, the count and the L / R buttons it explains stay in view; sideways the performer has the left, the card the right)
+                .padding(.top, land ? 24 : 112).padding(.trailing, land ? 24 : 0)
         }
     }
 }
