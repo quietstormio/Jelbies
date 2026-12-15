@@ -36,11 +36,15 @@ enum GameMessageLayout {
     /// The HUD's left margin (GameScreen pads its rows 16 pt).
     static let margin: CGFloat = 16
     /// The bar's width: the screen less the margins (and the left safe inset), at most 520; on a phone on its side at most 55% so it stays clear of the right-hand corner.
-    static func width(_ size: CGSize, safeLeft: CGFloat = 0) -> CGFloat {
+    static func width(_ size: CGSize, safeLeft: CGFloat = 0, boost: CGFloat = 1) -> CGFloat {
         let landscape = size.width > size.height * 1.2
         let room = size.width - 2 * margin - safeLeft
-        return landscape ? min(size.width * 0.55, 520, room) : min(room, 520)
+        let cap = 520 * boost          // (a boosted voice line is drawn `boost` times bigger on iPad, so it gets that much more width; 1 = every other line)
+        return landscape ? min(size.width * 0.55, cap, room) : min(room, cap)
     }
+    /// iPad only: the heard / understood voice lines are drawn this much bigger than the other lines (owner: "make the text for iPad larger for commands"). 1 on iPhone and for every other line.
+    static let voiceBoost: CGFloat = 1.5
+    static func boost(for identifier: String?) -> CGFloat { HUDLayout.isPad && (identifier == "voice-heard" || identifier == "voice-understood") ? voiceBoost : 1 }
     static func left(safeLeft: CGFloat) -> CGFloat { safeLeft + margin }
 
     /// Where a line stands while a page is in front: the page's free bottom band, the same place its first-visit tip card uses (TipPlacement, Start/TipCards.swift): clear of the home indicator and of the page's pinned bottom bar.
@@ -280,7 +284,7 @@ struct GameMessageBar: View {
         GeometryReader { geo in
             let safe = GameMessageHost.safeInsets
             let _ = center.layoutTick
-            let w = GameMessageLayout.width(geo.size, safeLeft: safe.left)
+            let w = GameMessageLayout.width(geo.size, safeLeft: safe.left, boost: GameMessageLayout.boost(for: center.current?.identifier))
             // a caption sits under the message, or under a top tip card (a caption is never dropped for a tip); alone it takes the bar's place
             let tipBottom: CGFloat? = book.current != nil && book.cardFrame.minY < geo.size.height / 2 && book.cardFrame != .zero ? book.cardFrame.maxY + 6 : nil
             let top = GameMessageLayout.top(safeTop: safe.top, portrait: geo.size.height > geo.size.width)
@@ -353,7 +357,7 @@ struct GameMessageCapsule: View {
     /// iPad: the pill is laid out at its phone design size and drawn `HUDLayout.padScale` bigger (the top pills' scale: text, icon, padding and corner radius together, so it reads at the same size as the HUD). 1 on iPhone.
     static var padScale: CGFloat { HUDLayout.padScale(size: HUDLayout.padWindowSize) }
 
-    var body: some View { PadScaled(scale: Self.padScale) { pill } }
+    var body: some View { PadScaled(scale: Self.padScale * GameMessageLayout.boost(for: identifier)) { pill } }
 
     private var pill: some View {
         HStack(spacing: 8) {
