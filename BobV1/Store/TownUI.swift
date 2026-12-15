@@ -392,7 +392,7 @@ struct TownView: View {
     private func unlockBar(h: CGFloat) -> some View {
         let price = spring.fullGamePrice
         let words = FullGameCTA.label(price: price, pending: false)
-        return Button {
+        let button = Button {
             AudioHub.shared.uiTap()
             fullGameRequest = true
         } label: {
@@ -410,7 +410,10 @@ struct TownView: View {
         .accessibilityLabel(price.map { "Unlock Full Game, \($0)." } ?? FullGameCTA.accessibilityNoPrice)
         .accessibilityHint("Opens the Full Game page")
         .accessibilityIdentifier("town-unlock")
-    }
+        return TimelineView(.animation(paused: reduceMotion)) { ctx in          // a soft warm glow that breathes (about 2 s in, 2 s out); Reduce Motion: steady, no pulse. A shadow only: nothing moves in the layout.
+            let k = reduceMotion ? 0.5 : 0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 2 * .pi / 4)
+            button.shadow(color: Lux.gold.opacity(0.22 + 0.2 * k), radius: 6 + 8 * k)
+        }
 
     /// iPhone: 4 columns on its side, else 2 (as before).
     private func gridColumns(compact: Bool) -> [GridItem] {
