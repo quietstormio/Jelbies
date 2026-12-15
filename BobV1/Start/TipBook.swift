@@ -84,7 +84,7 @@ final class TipBook {
         TipCard(id: "park", symbol: "tree.fill", title: "The Park", body: "Tap a visitor to see their card. The more they play together, the closer friends they become."),
         TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball matches. Every trophy is kept here."),
         TipCard(id: "race", symbol: "flag.checkered", title: "Jelly Race", body: RaceHelp.tip),
-        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "Match today's theme with clothes from the Shop, then dance and do a trick."),
+        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "1. Dress in today\u{2019}s style. Matching clothes score most; a gold edge means a match.\n2. Pick a stage. Bigger stages pay more.\n3. Enter, tap L and R to the beat, then finish with a trick. The top 3 earn the most JellyCoins."),
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Tap as the ring closes to hit the ball. Tap ? to learn more."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
         TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
