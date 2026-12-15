@@ -74,7 +74,7 @@ final class RaceFlow {
     /// This race showed the first-time card (set at the race start, stays true after Got it, cleared by the next start): the countdown hint would repeat the card, so it stays away.
     private(set) var tutorialThisRace = false
     /// Whether this race shows the card (tests set it; the app: not a unit-test host, the "race" tip not seen).
-    @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") }
+    @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") && !TipBook.shared.isDisabled }
     @ObservationIgnored var tutorialSeen: () -> Void = { TipBook.shared.markSeen("race") }
     /// "Got it": the card goes, the flag is written, the countdown starts.
     func dismissTutorial() {

@@ -92,12 +92,12 @@ struct VolleyChrome: View {
                     let room = max(g.size.width - pillEdge - 48, 150)
                     let w = min(260, room), small = w < 200
                     CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
-                              onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: w, maxHeight: max(g.size.height - 12 - 170, 140), identifier: "volley-coach-card", padScaled: small, scaleOverride: small ? 0.85 : nil)
+                              onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: w, maxHeight: max(g.size.height - 12 - 170, 140), identifier: "volley-coach-card", padScaled: small, scaleOverride: small ? 0.85 : nil)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(.top, 12).padding(.trailing, 24)
                 } else {
                 CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: "Next", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
-                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad)
+                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (top-centre in the sky above the sea, below the Home / score pills, never over a player, the ball or the net)
                     .padding(.top, pad ? 94 : (short ? 72 : 80))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
                 }

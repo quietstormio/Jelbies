@@ -1213,7 +1213,7 @@ private struct ShowCoachCard: View {
         GeometryReader { g in
             let land = g.size.width > g.size.height * 1.2
             CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Next", buttonID: "tip-got-it", buttonHint: show.coachStep + 1 < ShowHelp.steps.count ? "Next step" : "Starts the show",
-                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, dots: (show.coachStep + 1, ShowHelp.steps.count), width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true)
+                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, dots: (show.coachStep + 1, ShowHelp.steps.count), onDisable: { TipBook.shared.disableHelpers(); show.skipCoach() }, width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .trailing : .bottom)          // (portrait: the performer fills the upper stage, so the card sits on the quiet score panel at the bottom; sideways the performer has the left, the card the right)
                 .padding(.top, land ? 24 : 0).padding(.bottom, land ? 0 : 24).padding(.trailing, land ? 24 : 0)
         }

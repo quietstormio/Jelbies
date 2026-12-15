@@ -268,7 +268,7 @@ final class ShowFlow {
     static let trickTutorialKey = "show.hint.pickMove"          // (the old tip's flag: still read, never written)
     @ObservationIgnored var tutorialDefaults: UserDefaults = .standard
     /// Whether this show shows the coach (tests set it; the app: not a unit-test host, not the dev auto player, neither flag set).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isDisabled }
     private(set) var coachPending = false
     private(set) var coachStep = 0
     /// "Next": the following step, or (after the last) the card goes, the flag is written and the show goes on exactly as before.
@@ -276,6 +276,11 @@ final class ShowFlow {
         guard coachPending else { return }
         if coachStep + 1 < ShowHelp.steps.count { coachStep += 1 } else { coachPending = false; tutorialDefaults.set(true, forKey: Self.coachKey) }
         revision += 1
+    }
+    /// Disable > Yes on the card: the card goes, the flag is written, the show goes on.
+    func skipCoach() {
+        guard coachPending else { return }
+        coachPending = false; tutorialDefaults.set(true, forKey: Self.coachKey); revision += 1
     }
     /// The trick menu takes taps: his go, the round not over, no entrant still to go before him.
     var pickLive: Bool { trickStage == .pick && !(sim?.tricksDone ?? true) && !prePending && !trickEntering }

@@ -56,6 +56,17 @@ final class TipBook {
     /// ADDING AN ID HERE REQUIRES adding it to `MessageStyleTests.tutorialAllowList` with a note that it is an INSTRUCTION (teaches how to use something). A reward / notification / status is a banner, never a card here.
     nonisolated static let ids = ["feed", "clean", "tricks", "book", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
+    /// "Disable" on a tip / coach card, then Yes on "Disable Helpers?": no tip card and no coach card shows again (banners are not cards and are unaffected). "Show tips again" in Settings clears it.
+    nonisolated static let disabledKey = "Jelbies.tips.disabled.v1"
+    /// True once the player turned the helpers off. Read by the tip queue and by the race / volleyball / Show coach-card gates.
+    var isDisabled: Bool { defaults.bool(forKey: Self.disabledKey) }
+    /// Yes on "Disable Helpers?": the flag is written, the card up goes, the queue empties, and the first-day tour (if it is running) ends.
+    func disableHelpers() {
+        defaults.set(true, forKey: Self.disabledKey)
+        queue.removeAll(); suspended = nil
+        if current != nil { hide() }
+        if FirstDayTour.shared.holdsGame { FirstDayTour.shared.skip() }
+    }
     /// The coach cards that keep their flags beside the tips (Show coach + its old one-line tip, volleyball coach): "Show tips again" clears these too.
     nonisolated static var coachKeys: [String] { [ShowFlow.coachKey, ShowFlow.trickTutorialKey, key("volleycoach")] }
 
@@ -166,7 +177,7 @@ final class TipBook {
 
     /// A screen's trigger. Ignored when the flag is set, the id is already queued / up, or `ready` is false (the Camp card waits for somebody to be there).
     func request(_ id: String, when ready: Bool = true) {
-        guard ready, Self.card(id) != nil else { return }
+        guard ready, !isDisabled, Self.card(id) != nil else { return }
         guard forced == id || !isSeen(id) else { return }
         guard current != id, !queue.contains(id) else { return }
         queue.append(id)
@@ -223,6 +234,7 @@ final class TipBook {
     /// The pump: shows the first queued card whose screen is open (flag written now), or hides the one up when the game becomes busy.
     func tick() {
         trackCover()
+        if isDisabled, !queue.isEmpty || current != nil { queue.removeAll(); if current != nil { drop() } }
         let ctx = context()
         if let c = current {
             if coverUp() { noteCover(); return }          // under a cover: nothing changes (it comes back as it was, or is dropped below once the cover lifts and its place is not the one up)
@@ -247,7 +259,7 @@ final class TipBook {
 
     /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays.
     func resetFlags() {
-        for k in Self.allKeys + Self.coachKeys { defaults.removeObject(forKey: k) }
+        for k in Self.allKeys + Self.coachKeys + [Self.disabledKey] { defaults.removeObject(forKey: k) }
         queue.removeAll(); current = nil; cardFrame = .zero; lastEnd = nil
     }
 

@@ -370,4 +370,52 @@ final class TipBookTests: XCTestCase {
         land = false; t0 += 5; b.tick(); XCTAssertNil(b.current, "it does not come back")
         XCTAssertTrue(b.queue.isEmpty)
     }
+
+    // MARK: Disable helpers ("Disable" on a card, then Yes on "Disable Helpers?")
+
+    func testDisableHelpersClosesTheCardAndBlocksEveryTipForGood() {
+        let (b, d, done) = make(); defer { done() }
+        b.landscapePhone = { false }
+        b.screenOpened("shop"); b.screenOpened("book"); b.request("shop"); b.tick()
+        XCTAssertEqual(b.current, "shop")
+        b.request("book")
+        b.disableHelpers()
+        XCTAssertNil(b.current, "Yes closes the card")
+        XCTAssertTrue(b.queue.isEmpty, "and empties the queue")
+        XCTAssertTrue(b.isDisabled); XCTAssertTrue(d.bool(forKey: TipBook.disabledKey), "the flag is persisted")
+        t0 += 10
+        for id in TipBook.ids { b.screenOpened(id); b.request(id) }
+        b.tick()
+        XCTAssertNil(b.current, "no card of any id shows once disabled")
+        XCTAssertTrue(b.queue.isEmpty, "nothing is even queued")
+        let again = TipBook(defaults: d)
+        XCTAssertTrue(again.isDisabled, "it survives a relaunch")
+    }
+
+    func testShowTipsAgainReEnablesTheHelpers() {
+        let (b, d, done) = make(); defer { done() }
+        b.landscapePhone = { false }
+        b.disableHelpers()
+        b.resetFlags()                                       // Settings > Show tips again
+        XCTAssertFalse(b.isDisabled); XCTAssertNil(d.object(forKey: TipBook.disabledKey))
+        b.screenOpened("shop"); b.request("shop"); b.tick()
+        XCTAssertEqual(b.current, "shop", "tips are back")
+    }
+
+    func testDisableAlsoStopsTheRaceVolleyAndShowCoachCards() {
+        let v = VolleyFlow(); v.coachNeeded = { true }
+        v.begin(mode: .match(.sandcastle), playerID: 0, character: 0, name: "Bob", sim: VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0))
+        XCTAssertTrue(v.coachPending)
+        v.skipCoach()
+        XCTAssertFalse(v.coachPending, "Disable > Yes on the volleyball card lets the match start")
+        let s = ShowFlow(); let d = UserDefaults(suiteName: "TipBookTests.show.\(UUID().uuidString)")!; s.tutorialDefaults = d
+        s.skipCoach()                                        // not pending: nothing happens
+        XCTAssertFalse(s.coachPending)
+        // the three gates read the flag (the closures skip it under XCTest, so the source is pinned)
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for f in ["BobV1/Race/RaceFlow.swift", "BobV1/Volley/VolleyFlow.swift", "BobV1/Show/ShowFlow.swift"] {
+            let src = try? String(contentsOfFile: root.appendingPathComponent(f).path, encoding: .utf8)
+            XCTAssertTrue(src?.contains("!TipBook.shared.isDisabled") == true, "\(f) gate must check the disabled flag")
+        }
+    }
 }

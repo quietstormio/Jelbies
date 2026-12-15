@@ -86,7 +86,7 @@ struct TipCardView: View {
 
     var body: some View {
         CoachCard(symbol: card.symbol, title: card.title, text: card.body, button: "Got it", buttonID: "tip-got-it", buttonHint: "Hides this tip",
-                  onButton: { AudioHub.shared.uiTap(); onGotIt() },
+                  onButton: { AudioHub.shared.uiTap(); onGotIt() }, onDisable: { TipBook.shared.disableHelpers() },
                   pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)", padScaled: true)
     }
 }
