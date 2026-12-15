@@ -22,7 +22,7 @@ final class ProfileNoBoxUITests: XCTestCase {
         let p0 = app.buttons["roster-profile-0"]
         XCTAssertTrue(p0.waitForExistence(timeout: 5))
         p0.tap()
-        let got = app.buttons["Got it"]; if got.waitForExistence(timeout: 3) { got.tap() }
+        let got = app.buttons["Got It"]; if got.waitForExistence(timeout: 3) { got.tap() }
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 8), "the Profile opens")
         XCTAssertTrue(app.descendants(matching: .any)["profile-about"].waitForExistence(timeout: 5), "the description paragraph is still there")
         sleep(2)

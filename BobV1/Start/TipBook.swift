@@ -73,22 +73,22 @@ final class TipBook {
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
     static let cards: [TipCard] = [
         TipCard(id: "feed", symbol: "fork.knife", title: "Feeding", body: "Tap a food to put it on the tray. No food? Get some in the Shop."),
-        TipCard(id: "clean", symbol: CareMenu.cleanSymbol, title: "Bath time", body: "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility."),
+        TipCard(id: "clean", symbol: CareMenu.cleanSymbol, title: "Bath Time", body: "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility."),
         TipCard(id: "tricks", symbol: HUDMenu.symbol(.tricks), title: "Tricks", body: "Tap a trick and your Jelmiko does it. Locked ones are in the Shop."),
-        TipCard(id: "book", symbol: "book.closed.fill", title: "Trick book", body: "Tap a trick to see it, or say its word. Add nicknames your Jelmiko will answer to."),
-        TipCard(id: "dress", symbol: HUDMenu.symbol(.dress), title: "Dress up", body: "Tap Wear to put clothes on. Get more clothes in the Shop."),
+        TipCard(id: "book", symbol: "book.closed.fill", title: "Trick Book", body: "Tap a trick to see it, or say its word. Add nicknames your Jelmiko will answer to."),
+        TipCard(id: "dress", symbol: HUDMenu.symbol(.dress), title: "Dress Up", body: "Tap Wear to put clothes on. Get more clothes in the Shop."),
         TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy. Flick a ball and they bump it back, or hold the bubble wand and they chase the bubbles."),
         TipCard(id: "shop", symbol: "bag.fill", title: "The Shop", body: "Spend JellyCoins on food, clothes and tricks. It all goes to your Bag."),
-        TipCard(id: "town", symbol: "door.left.hand.open", title: "Where to?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
+        TipCard(id: "town", symbol: "door.left.hand.open", title: "Where To?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
         TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three can live at home."),
         TipCard(id: "park", symbol: "tree.fill", title: "The Park", body: "Tap a visitor to see their card. The more they play together, the closer friends they become."),
         TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball matches. Every trophy is kept here."),
         TipCard(id: "race", symbol: "flag.checkered", title: "Jelly Race", body: RaceHelp.tip),
-        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "1. Dress in today\u{2019}s style. Matching clothes score most; a gold edge means a match.\n2. Pick a stage. Bigger stages pay more.\n3. Enter, tap L and R to the beat, then finish with a trick. The top 3 earn the most JellyCoins."),
+        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "Dress in today\u{2019}s style. A gold edge means a match.\nPick a stage. Bigger stages pay more.\nDance to the beat, then pick three tricks."),
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Tap as the ring closes to hit the ball. Tap ? to learn more."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
-        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
-        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
+        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-Up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
+        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show Styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
 
@@ -121,7 +121,7 @@ final class TipBook {
     private(set) var open: Set<String> = []
     /// The card's frame in window points while it is drawn (the tap-outside check reads it).
     @ObservationIgnored var cardFrame: CGRect = .zero
-    /// Landscape "Where to?": the island fills the screen, so the card covers map buttons whatever its place; there only "Got it" takes touches and the rest of the card lets them through to the map.
+    /// Landscape "Where To?": the island fills the screen, so the card covers map buttons whatever its place; there only "Got It" takes touches and the rest of the card lets them through to the map.
     @ObservationIgnored var passThrough = false
     @ObservationIgnored var gotItFrame: CGRect = .zero
     /// Screens that hold every card while they are up (Settings, a "?" sheet, Photo mode): `hold("settings", true)`.

@@ -30,7 +30,7 @@ final class ProfileEntryUITests: XCTestCase {
         let target = second.exists ? second : p0
         // (XCUITest reports the Profile chip as not hittable because the roster card above it is one accessibility element; a real tap on its centre opens the Profile)
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let got = app.buttons["Got it"]; if got.waitForExistence(timeout: 3) { got.tap() }
+        let got = app.buttons["Got It"]; if got.waitForExistence(timeout: 3) { got.tap() }
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 8), "the Profile opens")          // (the Trophies tip card shows once on a first Profile)
         sleep(2); shot("2_profile_from_roster")
         app.buttons["Back"].tap()

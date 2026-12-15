@@ -1,12 +1,12 @@
 //
 //  VolleyHelp.swift
-//  The four Jelly Volleyball rules, in one place: the lobby's "How to play" sheet and the first match's coach card read the same strings.
+//  The four Jelly Volleyball rules, in one place: the lobby's "How to Play" sheet and the first match's coach card read the same strings.
 //
 
 import Foundation
 
 enum VolleyHelp {
-    /// The "How to play" rows of the volleyball lobby (also the four steps of the first-match card).
+    /// The "How to Play" rows of the volleyball lobby (also the four steps of the first-match card).
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
         (.three, "Three touches a side", "Bump, set, then spike it over the net."),
         (.ring, "Tap on the ring", "Tap as the ring closes for a Perfect hit."),

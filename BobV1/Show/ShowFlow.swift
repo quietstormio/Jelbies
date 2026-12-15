@@ -278,7 +278,7 @@ final class ShowFlow {
     @ObservationIgnored private var coachDue: Int?
     /// "Disable Helpers" was answered Yes (TipBook); a card never waits then, and one that is up when it flips is released by the next tick.
     @ObservationIgnored var helpersDisabled: () -> Bool = { TipBook.shared.isDisabled }
-    /// "Got it": the card goes and the round starts; the flag is written after the Trick card (the last).
+    /// "Got It": the card goes and the round starts; the flag is written after the Trick card (the last).
     func advanceCoach() {
         guard coachPending else { return }
         coachPending = false

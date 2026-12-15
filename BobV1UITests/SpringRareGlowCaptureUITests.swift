@@ -24,7 +24,7 @@ final class SpringRareGlowCaptureUITests: XCTestCase {
         let skip = app.buttons["Skip"]
         if skip.waitForExistence(timeout: 2) { skip.tap() }
         XCTAssertTrue(app.buttons["Next Jelmiko"].waitForExistence(timeout: 60))
-        let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
+        let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
         sleep(4)
         let name = env["SPRING_NAME"] ?? "shot"
         try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))

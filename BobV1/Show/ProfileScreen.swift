@@ -3,7 +3,7 @@
 //  The Profile of a Jelmiko (replaces the "Condition" screen the circled close-up button and the Studio's card link used to open): a head picture, the name and
 //  kind, ONE plain sentence on how they are (the same words Siri and the Lock Screen say: Shared/JellyStatus.swift), the RELATIONSHIP (five hearts that fill partly + a level name; Jelly/JellyBond.swift), four status chips
 //  (food, water, clean, sleep), the favourites the save really holds, the trophies, and "See today's Jelly Show". No meters with numbers: the old jelly jars
-//  are one small row at the bottom ("Jelly Show styles") that opens the old jars card (ConditionScreen in `sheetMode`).
+//  are one small row at the bottom ("Jelly Show Styles") that opens the old jars card (ConditionScreen in `sheetMode`).
 //
 
 import SwiftUI
@@ -715,7 +715,7 @@ struct ProfileScreen: View {
         return Button { AudioHub.shared.uiTap(); stylesOpen = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "flask.fill").font(.system(size: 13, weight: .black)).foregroundStyle(SK.muted).accessibilityHidden(true)
-                Text("Jelly Show styles").font(SK.font(14, .heavy)).foregroundStyle(SK.muted)
+                Text("Jelly Show Styles").font(SK.font(14, .heavy)).foregroundStyle(SK.muted)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .black)).foregroundStyle(SK.muted).accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, minHeight: 44)

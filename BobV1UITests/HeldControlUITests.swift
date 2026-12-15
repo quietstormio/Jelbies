@@ -47,11 +47,11 @@ final class HeldControlUITests: XCTestCase {
     }
     private func mic() -> XCUIElement { el("voice-mic") }
     private func micValue() -> String { (mic().value as? String) ?? "?" }
-    /// "Got it" style tips that can cover the HUD.
+    /// "Got It" style tips that can cover the HUD.
     private func tips() {
         for _ in 0..<3 {
             var hit = false
-            for l in ["Got it", "Okay", "OK"] where app.buttons[l].exists && app.buttons[l].isHittable { app.buttons[l].tap(); step("tip \(l)"); hit = true; sleep(1) }
+            for l in ["Got It", "Okay", "OK"] where app.buttons[l].exists && app.buttons[l].isHittable { app.buttons[l].tap(); step("tip \(l)"); hit = true; sleep(1) }
             if el("tip-got-it").exists { el("tip-got-it").tap(); hit = true; sleep(1) }
             if !hit { break }
         }
@@ -183,7 +183,7 @@ final class HeldControlUITests: XCTestCase {
         step("volley play tapped")
         XCTAssertTrue(el("volley-jump").waitForExistence(timeout: 60), "no hit button")
         sleep(8)
-        for l in ["Got it", "Okay", "OK", "Skip"] where app.buttons[l].exists && app.buttons[l].isHittable { app.buttons[l].tap(); sleep(1) }
+        for l in ["Got It", "Okay", "OK", "Skip"] where app.buttons[l].exists && app.buttons[l].isHittable { app.buttons[l].tap(); sleep(1) }
     }
 
     func testC_VolleyStickHeldWhileInactive() throws {

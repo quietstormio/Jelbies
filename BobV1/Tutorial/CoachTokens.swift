@@ -109,7 +109,7 @@ struct CoachPointer: SwiftUI.Shape {
     }
 }
 
-/// The primary button: ONE view for the tour's "Show me how", every tip's "Got it" and the forfeit sheet's button.
+/// The primary button: ONE view for the tour's "Show me how", every tip's "Got It" and the forfeit sheet's button.
 struct CoachButton: View {
     let title: String
     var label: String? = nil

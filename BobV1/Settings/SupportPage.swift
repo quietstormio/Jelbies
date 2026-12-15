@@ -9,7 +9,7 @@ import SwiftUI
 enum SupportText {
     static let email = "dione@mgsllc.io"
     static let sections: [InfoSection] = [
-        InfoSection(heading: "How to play", paragraphs: [
+        InfoSection(heading: "How to Play", paragraphs: [
             "Feed: tap the heart, then Feed, and pick a snack.",
             "Drink: tap the heart, then Drink.",
             "Power-ups: some foods give a boost for a while. The Shop shows which.",

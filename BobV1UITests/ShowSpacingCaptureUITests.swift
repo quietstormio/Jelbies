@@ -25,7 +25,7 @@ final class ShowSpacingCaptureUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(el(app, "rank-pond").waitForExistence(timeout: 60))
         sleep(6)
-        let gotIt = app.buttons["Got it"]; if gotIt.exists { gotIt.tap(); sleep(1) }
+        let gotIt = app.buttons["Got It"]; if gotIt.exists { gotIt.tap(); sleep(1) }
         shot(landscape ? "land_a_fresh" : "port_a_fresh")
         el(app, "studio-dress").tap(); sleep(2)
         if el(app, "dressup-back").waitForExistence(timeout: 5) { el(app, "dressup-back").tap(); sleep(2) }

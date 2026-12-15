@@ -46,7 +46,7 @@ final class WardrobeRedesignCaptureUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(el(app, "rank-pond").waitForExistence(timeout: 120))
         sleep(6)
-        let gotIt = app.buttons["Got it"]; if gotIt.exists { gotIt.tap(); sleep(1) }
+        let gotIt = app.buttons["Got It"]; if gotIt.exists { gotIt.tap(); sleep(1) }
         el(app, "studio-dress").tap(); sleep(4)
         shot(landscape ? "dressup_land_a" : "dressup_port_a")
         let more = el(app, "wardrobe-more-toggle")

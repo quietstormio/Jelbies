@@ -787,7 +787,7 @@ struct StudioScreen: View {
                     }
                     Spacer(minLength: 6)
                     Button { AudioHub.shared.uiTap(); wardrobeOpen = true } label: {
-                        Text("Dress up").font(SK.font(14, .black)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 7)
+                        Text("Dress Up").font(SK.font(14, .black)).foregroundStyle(SK.ink).padding(.horizontal, 14).padding(.vertical, 7)
                             .background(Capsule().fill(dressed ? ShowUI.light : ShowUI.gold))
                             .shadow(color: ShowUI.gold.opacity(dressed ? 0 : (pulse ? 0.95 : 0.35)), radius: dressed ? 0 : (pulse ? 10 : 3))
                             .scaleEffect(dressed || reduceMotion ? 1 : (pulse ? 1.07 : 1))
@@ -843,7 +843,7 @@ struct StudioScreen: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-ranks")
     }
 
-    /// "Show ready": Look / Shine / Diet / Dance, each with a word on what to do.
+    /// "Show Ready": Look / Shine / Diet / Dance, each with a word on what to do.
     private var readyCard: some View {
         let p = care.jelly(who)
         let outfit = care.store.outfit(who)
@@ -853,7 +853,7 @@ struct StudioScreen: View {
         let glow = p?.grime.sparkle ?? 0
         let main = p?.stats.condition(theme.main.condition) ?? 0, friend = p?.stats.condition(theme.friend.condition) ?? 0
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
-        let card = LobbyStatsCard(title: "Show ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
+        let card = LobbyStatsCard(title: "Show Ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
             LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: "about \(fc.total) of 300\nabout \(fc.rivals) entrants"),
             LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
             LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
@@ -1013,7 +1013,7 @@ struct DressUpScreen: View {
     private var grid: some View {
         WardrobeStrip(care: care, who: who, theme: theme, filter: filter, openShop: openShop).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    private var header: some View { ShowHeader(title: "Dress up", light: true, backID: "dressup-back", back: close) { EmptyView() } }
+    private var header: some View { ShowHeader(title: "Dress Up", light: true, backID: "dressup-back", back: close) { EmptyView() } }
 
     var body: some View {
         GeometryReader { g in
@@ -1084,7 +1084,7 @@ struct ConditionScreen: View {
     var feed: (() -> Void)? = nil
     /// Same for the Drink picker (the jar card shows the button only when an owned drink fills the jar).
     var drink: (() -> Void)? = nil
-    /// The old jars card on its own, as the sheet the Profile's "Jelly Show styles" row opens (no header, pills, Trophies row or Show button; a close button instead).
+    /// The old jars card on its own, as the sheet the Profile's "Jelly Show Styles" row opens (no header, pills, Trophies row or Show button; a close button instead).
     var sheetMode = false
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.dynamicTypeSize) private var dts
@@ -1104,7 +1104,7 @@ struct ConditionScreen: View {
                 VStack(spacing: 12) {
                     HStack(alignment: compact ? .center : .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Jelly Show styles").font(SK.font(22, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
+                            Text("Jelly Show Styles").font(SK.font(22, .black)).foregroundStyle(SK.ink).jLine(1, scale: 0.7)
                             Text(ConditionGuide.subtitle).font(SK.font(13, .bold)).foregroundStyle(SK.muted).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("condition-subtitle")
                         }

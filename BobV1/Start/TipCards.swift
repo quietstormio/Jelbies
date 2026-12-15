@@ -85,7 +85,7 @@ struct TipCardView: View {
     var onGotIt: () -> Void
 
     var body: some View {
-        CoachCard(symbol: card.symbol, title: card.title, text: card.body, button: "Got it", buttonID: "tip-got-it", buttonHint: "Hides this tip",
+        CoachCard(symbol: card.symbol, title: card.title, text: card.body, button: "Got It", buttonID: "tip-got-it", buttonHint: "Hides this tip",
                   onButton: { AudioHub.shared.uiTap(); onGotIt() }, onDisable: { TipBook.shared.disableHelpers() },
                   pointer: pointerX.map { (up: false, x: $0) }, width: width, maxHeight: maxHeight, identifier: "tip-\(card.id)", padScaled: true)
     }
@@ -185,7 +185,7 @@ struct TipOverlay: View {
 }
 
 /// The card's live frame in window points, read from the real view when asked. The SwiftUI preference above only reports on a CHANGE and can report a stale or zero frame (the window is made the first time a
-/// screen asks for a card, and over a sheet the first report was zero): a zero card frame made the tip window pass the "Got it" touch to the sheet beneath, which then dismissed itself. Every touch decision
+/// screen asks for a card, and over a sheet the first report was zero): a zero card frame made the tip window pass the "Got It" touch to the sheet beneath, which then dismissed itself. Every touch decision
 /// (TipWindow.hitTest, the tap-outside recognizer) calls `TipWindowHost.refreshCardFrame()` first, so it never depends on a cached value.
 private struct TipFrameProbe: UIViewRepresentable {
     func makeUIView(context: Context) -> TipProbeView { let v = TipProbeView(); TipWindowHost.probe = v; return v }

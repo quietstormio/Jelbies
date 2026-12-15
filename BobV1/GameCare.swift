@@ -18,7 +18,7 @@ import simd
 final class GameCare {
     /// A tray is out (or about to be): Feed and Drink are disabled until it has poofed away.
     private(set) var trayOut = false
-    /// The meal on the tray gives a power-up (the first-time tip "Power-up!" comes when the tray is gone).
+    /// The meal on the tray gives a power-up (the first-time tip "Power-Up!" comes when the tray is gone).
     @ObservationIgnored private var mealHasPerk = false
     /// night-meal-r1: seconds the tray / a wanted meal / a group serving has been continuously on (GameCare+MealUnstick.swift: a lock that outlives any real meal is cleared when the player asks again).
     @ObservationIgnored var mealLockAge: Float = 0

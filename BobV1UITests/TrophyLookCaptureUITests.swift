@@ -23,7 +23,7 @@ final class TrophyLookCaptureUITests: XCTestCase {
         let sheet = app.otherElements["trophies-sheet"]
         XCTAssertTrue(app.buttons["trophies-close"].waitForExistence(timeout: 120), "the Trophies sheet never opened")
         sleep(3)
-        for _ in 0..<3 where app.buttons["Got it"].exists { app.buttons["Got it"].tap(); sleep(1) }          // (the first-visit tip card)
+        for _ in 0..<3 where app.buttons["Got It"].exists { app.buttons["Got It"].tap(); sleep(1) }          // (the first-visit tip card)
         func shot(_ name: String) { try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(tag)_\(name).png")) }
         shot("port_1_top")
         for k in 2...4 { app.swipeUp(velocity: .slow); sleep(1); shot("port_\(k)_scroll") }

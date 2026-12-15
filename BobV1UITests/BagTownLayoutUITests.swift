@@ -47,7 +47,7 @@ final class BagTownLayoutUITests: XCTestCase {
     func testCampEmptyCardClearsTopBar() throws {
         let app = launch(["-StartCamp", "1"])
         XCTAssertTrue(app.otherElements["camp-header"].waitForExistence(timeout: 120))
-        let got = app.buttons["Got it"]
+        let got = app.buttons["Got It"]
         if got.waitForExistence(timeout: 4) { got.tap() }
         let card = app.descendants(matching: .any)["camp-empty"]
         XCTAssertTrue(card.waitForExistence(timeout: 20))

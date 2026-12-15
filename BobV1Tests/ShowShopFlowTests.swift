@@ -55,7 +55,7 @@ final class ShowShopFlowTests: XCTestCase {
 
     func testShowCardExplainsTheLoop() {
         let body = TipBook.card("show")?.body ?? ""
-        XCTAssertTrue(body.contains("style") && body.contains("stage") && body.contains("JellyCoins") && body.contains("beat") && body.contains("trick") && body.contains("gold edge"), body)
+        XCTAssertTrue(body.contains("style") && body.contains("stage") && body.contains("beat") && body.contains("trick") && body.contains("gold edge"), body)
     }
 
     // MARK: last Show outfit (show-flow-r1)

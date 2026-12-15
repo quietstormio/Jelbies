@@ -120,7 +120,7 @@ final class ShowTurnOrderTests: XCTestCase {
         XCTAssertFalse(d.bool(forKey: ShowFlow.coachKey), "written only after the Trick card")
         a.advanceCoach()
         XCTAssertFalse(a.coachPending)
-        XCTAssertEqual(ShowHelp.coachSteps.count, 2); XCTAssertEqual(ShowHelp.coachSteps[1].title, "Pick a move")
+        XCTAssertEqual(ShowHelp.coachSteps.count, 2); XCTAssertEqual(ShowHelp.coachSteps[1].title, "Pick a Move")
         XCTAssertFalse(d.bool(forKey: ShowFlow.coachKey), "(the Trick card is still to come)")
         d.set(true, forKey: ShowFlow.coachKey)          // (the Trick card done)
         let b = newFlow(); b.finishLook(); XCTAssertFalse(b.coachPending, "Disable / seen: never again")
@@ -130,7 +130,7 @@ final class ShowTurnOrderTests: XCTestCase {
         let f = ShowFlow(); f.tutorialDefaults = old; f.coachNeeded = { true }
         f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
         XCTAssertFalse(f.coachPending, "the old Pick a move flag counts as seen")
-        XCTAssertTrue(ShowHelp.coachSteps.contains { $0.title == "Pick a move" })
+        XCTAssertTrue(ShowHelp.coachSteps.contains { $0.title == "Pick a Move" })
         XCTAssertEqual(ShowHelp.lobbyRows.count, 3)
     }
     /// The dance waits only while its how-to card can be on screen: disabled helpers, a seen card, or a card turned off while it is up never hold the Show.

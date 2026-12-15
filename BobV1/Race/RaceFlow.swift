@@ -76,7 +76,7 @@ final class RaceFlow {
     /// Whether this race shows the card (tests set it; the app: not a unit-test host, the "race" tip not seen).
     @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") && !TipBook.shared.isDisabled }
     @ObservationIgnored var tutorialSeen: () -> Void = { TipBook.shared.markSeen("race") }
-    /// "Got it": the card goes, the flag is written, the countdown starts.
+    /// "Got It": the card goes, the flag is written, the countdown starts.
     func dismissTutorial() {
         guard tutorialPending else { return }
         tutorialPending = false; tutorialSeen(); introT = 0; refreshUI()

@@ -27,7 +27,7 @@ final class TipBookTests: XCTestCase {
         XCTAssertEqual(b.current, "trophies", "asked for first: one card at a time")
         b.dismiss(); t0 += 2; b.tick()
         XCTAssertEqual(b.current, "styles")
-        XCTAssertEqual(TipBook.card("styles")?.title, "Jelly Show styles")
+        XCTAssertEqual(TipBook.card("styles")?.title, "Jelly Show Styles")
         b.dismiss(); t0 += 2; b.request("styles"); b.tick()
         XCTAssertNil(b.current, "never again after Got it")
         b.resetFlags(); b.request("styles"); b.tick()

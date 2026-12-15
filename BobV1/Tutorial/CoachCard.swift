@@ -229,6 +229,25 @@ struct CoachCard: View {
     private var footerEstimate: CGFloat { hasFooter ? Coach.minTap + Coach.spacing : 0 }
 
     private var gap: CGFloat { intro != nil ? 0 : (compact ? 6 : Coach.spacing) }
+    /// A text with line breaks is a short list: one row per line, a number badge, the words hanging beside it (a wrapped line starts under the first word, never under the badge).
+    private var stepLines: [String] { (text ?? "").split(separator: "\n").map(String.init) }
+    private var stepsView: some View {
+        let badge: CGFloat = compact ? 20 : 24
+        return VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            ForEach(Array(stepLines.enumerated()), id: \.offset) { i, line in
+                HStack(alignment: .top, spacing: compact ? 8 : 10) {
+                    Text("\(i + 1)").font(SK.font(compact ? 12 : 14, .black)).foregroundStyle(.white)
+                        .frame(width: badge, height: badge).background(Circle().fill(Coach.accent)).accessibilityHidden(true)
+                    Text(line).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
+                        .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: badge, alignment: .leading)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(stepLines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: " "))
+        .accessibilityIdentifier(measuring ? "" : "coach-text")
+    }
+    @ViewBuilder private var textBlock: some View { if stepLines.count > 1 { stepsView } else { textView } }
     private var textView: some View {
         Text(Coach.noOrphan(text ?? "")).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
             .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text ?? "")
@@ -237,7 +256,7 @@ struct CoachCard: View {
     private var top: some View {
         VStack(alignment: .leading, spacing: gap) {
             if title != nil || symbol != nil { header }
-            if text != nil { textView }
+            if text != nil { textBlock }
             if !rows.isEmpty { rowsView }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

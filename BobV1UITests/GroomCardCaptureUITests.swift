@@ -1,7 +1,7 @@
 //
 //  GroomCardCaptureUITests.swift
 //  Capture aid, not a regression test: launches the REAL app straight into the Jelly Spa street (`-GroomAuto visit`) and saves portrait screenshots
-//  to GROOM_CARD_OUT (TEST_RUNNER_GROOM_CARD_OUT) for the town "Where to?" Groomer card (town_preview_groom). Skips without it.
+//  to GROOM_CARD_OUT (TEST_RUNNER_GROOM_CARD_OUT) for the town "Where To?" Groomer card (town_preview_groom). Skips without it.
 //
 
 import XCTest
