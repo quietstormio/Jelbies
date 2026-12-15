@@ -247,7 +247,7 @@ struct LobbyHeader: View {
         Button { AudioHub.shared.uiTap(); help() } label: {
             Text("?").font(SK.font(16, .black)).foregroundStyle(theme.subheading).frame(width: 30, height: 30).background(Circle().fill(theme.heading.opacity(0.12)))
                 .frame(width: 44, height: 44).contentShape(Circle())
-        }.buttonStyle(.plain).padding(-7).accessibilityLabel("How to play").accessibilityIdentifier(helpID)
+        }.buttonStyle(.plain).padding(-7).accessibilityLabel("How to Play").accessibilityIdentifier(helpID)
     }
     @ViewBuilder private var optionsButton: some View {
         if let options, let optionsID {
@@ -974,7 +974,7 @@ struct LobbyHowSheet: View {
     let rows: [(LobbyIcon.Kind, String, String)]
     var close: () -> Void
     var body: some View {
-        LobbySheet(title: "How to play", close: close) {
+        LobbySheet(title: "How to Play", close: close) {
             VStack(spacing: 0) {
                 ForEach(rows.indices, id: \.self) { i in LobbyHowRow(icon: rows[i].0, title: rows[i].1, text: rows[i].2, first: i == 0) }
             }

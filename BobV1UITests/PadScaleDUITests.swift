@@ -193,7 +193,7 @@ final class PadScaleDUITests: XCTestCase {
 
     private func checkVolley(landscape: Bool) {
         let app = launch(["-StartVolley", "1"], landscape: landscape)
-        let hint = app.staticTexts["Hold the left side to move"].firstMatch
+        let hint = app.staticTexts["Hold the Left Side to Move"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 180), "hint pill missing"); sleep(2)
         shot("volleyhint_\(landscape ? "l" : "p")")
         let s = scale(app)

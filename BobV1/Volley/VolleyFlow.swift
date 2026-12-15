@@ -106,13 +106,13 @@ final class VolleyFlow {
     var tier: VolleyTier { if case .match(let t) = mode { return t }; return book.chosen }
     var showsCard: Bool { phase == .playing && sim?.phase == .over }
     var live: Bool { phase == .playing && sim != nil && sim?.phase != .over && !coachPending }
-    /// The first-match card is up (the four rules, one per step) and holds the match until the last Next: nothing is served, no input reaches the court. Only a player who has not seen it.
+    /// The first-match card is up (the five steps) and holds the match until the last Next: nothing is served, no input reaches the court. Only a player who has not seen it.
     private(set) var coachPending = false
     private(set) var coachStep = 0
     /// Whether this match shows the card (tests set it; the app: not a unit-test host, the "volleycoach" flag not set; the same TipBook flag pattern as the race's card).
     @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("volleycoach") }
     @ObservationIgnored var coachSeen: () -> Void = { TipBook.shared.markSeen("volleycoach") }
-    static let coachSteps = 4
+    static let coachSteps = 5
     /// "Next": the next rule; after the last one the card goes, the flag is written and the match starts.
     func advanceCoach() {
         guard coachPending else { return }

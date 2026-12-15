@@ -97,7 +97,7 @@ struct VolleyChrome: View {
                         .padding(.top, 12).padding(.trailing, 24)
                 } else {
                 CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: step + 1 < rows.count ? "Next" : "Play", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
-                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad)
+                          onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad, scaleOverride: pad && land ? Coach.padScale * 0.8 : nil)          // (an iPad on its side: the sky is short, so the card is drawn smaller and ends well above the net)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (top-centre in the sky above the sea, below the Home / score pills, never over a player, the ball or the net)
                     .padding(.top, pad ? 94 : (short ? 72 : 80))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
                 }
@@ -303,7 +303,7 @@ struct VolleyChrome: View {
                 }.padding(.bottom, 8 * HUDLayout.padCardScale(size: HUDLayout.padWindowSize))
             } else if stickOrigin == nil {
                 PadScaled(scale: HUDLayout.padCardScale(size: HUDLayout.padWindowSize)) {
-                    Text("Hold the left side to move").playFont(12, .semibold).foregroundStyle(CareMenu.brown.opacity(0.85)).padding(.horizontal, 10).padding(.vertical, 5)
+                    Text("Hold the Left Side to Move").playFont(12, .semibold).foregroundStyle(CareMenu.brown.opacity(0.85)).padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Capsule().fill(CareMenu.cream.opacity(0.75)))
                 }.padding(.bottom, 10 * HUDLayout.padCardScale(size: HUDLayout.padWindowSize)).allowsHitTesting(false)
             }

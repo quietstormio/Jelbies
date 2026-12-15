@@ -101,6 +101,8 @@ final class VolleyCoachTests: XCTestCase {
         let tip = TipBook.card("volley")!.body
         for w in banned { XCTAssertFalse(tip.localizedCaseInsensitiveContains(w), w) }
         for r in VolleyHelp.rows { for w in banned { XCTAssertFalse((r.1 + r.2).localizedCaseInsensitiveContains(w), "\(r.1): \(w)") } }
-        XCTAssertEqual(VolleyHelp.rows.map { $0.1 }, ["Move and Hit", "Time Your Hit", "Aim and Serve", "First to \(VolleyTuning.pointsToWin) Wins"])
+        XCTAssertEqual(VolleyHelp.rows.map { $0.1 }, ["Move and Hit", "Time Your Hit", "Aim Your Hit", "Serve", "Win the Match"])
+        XCTAssertEqual(tip, "Your first match starts with a quick lesson on how to play.")
+        XCTAssertFalse(tip.contains("?"))
     }
 }
