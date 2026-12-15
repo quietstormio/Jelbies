@@ -207,6 +207,7 @@ struct LookRound: View {
 
     private var cta: some View {
         ShowCTA(title: "Start Dance Contest", symbol: nil, id: "look-next", height: compact ? 50 : 60) { show.finishLook() }
+            .onAppear { show.lookWaitsForTap = true }          // (the wait is for a screen that HAS the button: a caller with no screen - tests, the dev auto-player - never hangs in Look)
     }
 }
 

@@ -109,6 +109,11 @@ final class ShowSoakUITests: XCTestCase {
     /// `isHittable` reads false for every button over the Metal stage on this simulator (dance-next is plainly on screen), so "usable" = exists, enabled, a real frame on the screen;
     /// the tap is a coordinate tap at its centre (so a card covered by an overlay would still FAIL to be accepted: the turn counter is the proof).
     private func press(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    /// A tap at an element's snapshot centre; false when it is gone (a coach card that leaves between the look and the tap is not a failure).
+    @discardableResult private func pressIfThere(_ app: XCUIApplication, _ e: XCUIElement) -> Bool {
+        guard let s = try? e.snapshot(), !s.frame.isEmpty else { return false }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: s.frame.midX, dy: s.frame.midY)).tap(); return true
+    }
     /// A card as the screen showed it a moment ago (a snapshot: an element that disappears mid-read - the turn moved on - is skipped instead of aborting the run under load).
     private struct Row { let el: XCUIElement; let label: String; let enabled: Bool; let frame: CGRect }
     private func trickRows(_ app: XCUIApplication) -> [Row] {
@@ -140,7 +145,10 @@ final class ShowSoakUITests: XCTestCase {
         for _ in 0..<30 where !go.isEnabled { sleep(1) }          // (a sleeper is woken first, a meal out finishes)
         XCTAssertTrue(go.isEnabled, "[\(tag)] Enter Jelly Show is enabled: \(el(app, "studio-why").label)")
         let begins = count("begin")
-        go.tap()
+        // the first visit's lobby tip card ("Jelly Show") is up over the lobby: Got It first, then Enter (a coordinate tap: `tap()` on this Metal-backed screen resolved the hit point to {-1, -1})
+        let lobbyTip = el(app, "tip-got-it")
+        if lobbyTip.waitForExistence(timeout: 3), pressIfThere(app, lobbyTip) { log("[\(tag)] lobby tip Got It"); sleep(1) }
+        press(go)
         let t0 = Date()
         var returned = false, turnsDone = -1, lastProgress = Date(), results = false, picks = 0
         var fired = Set<String>()
@@ -151,7 +159,7 @@ final class ShowSoakUITests: XCTestCase {
         while Date().timeIntervalSince(t0) < 480 {
             guard app.state == .runningForeground else { XCTFail("[\(tag)] the app is not in the foreground (crashed?): \(app.state.rawValue)"); shot("\(tag)_gone"); return false }
             reportFails(tag)
-            if env["SOAK_SHOTS"] != "1", coachTaps < 4 { let t = el(app, "tip-got-it"); if t.exists, t.isHittable { press(t); coachTaps += 1; log("[\(tag)] coach Next (before begin)"); usleep(600_000); continue } }          // (the first Show's coach card holds the Show: begin comes only after the last Next)
+            if env["SOAK_SHOTS"] != "1", coachTaps < 4 { let t = el(app, "tip-got-it"); if t.exists, pressIfThere(app, t) { coachTaps += 1; log("[\(tag)] coach Next (before begin)"); usleep(600_000); continue } }          // (the first Show's coach card holds the Show: begin comes only after the last Next)
             if count("begin") <= begins { usleep(500_000); if Date().timeIntervalSince(t0) > 40 { XCTFail("[\(tag)] the Show never began"); shot("\(tag)_nobegin"); return false }; continue }
             if count("end") >= count("begin") { break }          // (home again: after a Forfeit)
             let f = lastFlow() ?? [:]
@@ -195,10 +203,11 @@ final class ShowSoakUITests: XCTestCase {
                 if sk.exists, !sk.frame.isEmpty, fired.insert("skip-\(key)").inserted, rand(3) != 0 { log("[\(tag)] Skip at \(phase) turns=\(turns) pre=\(pre)"); press(sk); sleep(1); continue }
             }
             // the screens ------------------------------------------------------------------------
+            if round == "look" { let st = el(app, "look-next"); if st.exists, pressIfThere(app, st) { log("[\(tag)] Start Dance Contest"); usleep(800_000); continue } }          // (Look waits for the tap)
             let next = el(app, "dance-next")
-            if Int(Date().timeIntervalSince(t0)) % 10 == 0, fired.insert("hb\(Int(Date().timeIntervalSince(t0)))").inserted { log("[\(tag)] poll phase=\(phase) round=\(round) turns=\(turns) next.exists=\(next.exists) hittable=\(next.exists && next.isHittable)") }
-            if round == "dance", next.exists, next.isEnabled, !next.frame.isEmpty { press(next); log("[\(tag)] Next: Trick"); continue }
-            if f["tutorialUp"] as? Bool == true, env["SOAK_SHOTS"] != "1" { let t = el(app, "tip-got-it"); if t.exists, t.isHittable { press(t); log("[\(tag)] coach Next"); continue } }          // (the first Show's coach card holds the Show until the last Next)
+            if Int(Date().timeIntervalSince(t0)) % 10 == 0, fired.insert("hb\(Int(Date().timeIntervalSince(t0)))").inserted { log("[\(tag)] poll phase=\(phase) round=\(round) turns=\(turns) next.exists=\(next.exists)") }
+            if round == "dance", next.exists, pressIfThere(app, next) { log("[\(tag)] Next: Trick"); continue }
+            if f["tutorialUp"] as? Bool == true, env["SOAK_SHOTS"] != "1" { let t = el(app, "tip-got-it"); if t.exists, pressIfThere(app, t) { log("[\(tag)] coach Next"); continue } }          // (the first Show's coach card holds the Show until the last Next)
             // evidence frames (SOAK_SHOTS=1): the hint card over a first-ever Show, and the always-up cards while the entrants go
             if env["SOAK_SHOTS"] == "1" {
                 if f["tutorialUp"] as? Bool == true, fired.insert("shot-hint").inserted { usleep(1_200_000); shot("\(tag)_hintcard"); usleep(2_500_000); shot("\(tag)_hintcard_later") }
@@ -221,7 +230,7 @@ final class ShowSoakUITests: XCTestCase {
                     tapRow(app, r)
                     var queued = false
                     for _ in 0..<8 { usleep(400_000); let q = lastFlow()?["queued"] as? String ?? "-"; if q != "-" || (lastFlow()?["pickLive"] as? Bool ?? false) || (lastFlow()?["turns"] as? Int ?? 0) > turns { queued = true; break } }
-                    if !queued { XCTFail("[\(tag)] a tap on a dim trick card was NOT queued (turn \(turns + 1), \(phase))"); shot("\(tag)_notqueued") }
+                    if !queued, el(app, "tip-got-it").exists { log("[\(tag)] queue tap met the Pick a Move card (not a failure)") } else if !queued { XCTFail("[\(tag)] a tap on a dim trick card was NOT queued (turn \(turns + 1), \(phase))"); shot("\(tag)_notqueued") }
                     continue
                 }
             }
