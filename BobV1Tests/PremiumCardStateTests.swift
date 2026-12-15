@@ -20,12 +20,12 @@ final class PremiumCardStateTests: XCTestCase {
 
     func testCardWordsPerPhase() {
         XCTAssertEqual(PremiumCardState.cardText(.loading), "Loading\u{2026}")
-        XCTAssertEqual(PremiumCardState.cardText(.loaded), "Costs real money")
-        XCTAssertEqual(PremiumCardState.cardText(.failed), "Not available right now")
+        XCTAssertEqual(PremiumCardState.cardText(.loaded), "Costs Real Money")
+        XCTAssertEqual(PremiumCardState.cardText(.failed), "Not Available Right Now")
         XCTAssertEqual(PremiumCardState.cardSpoken(.loading), "loading")
         XCTAssertEqual(PremiumCardState.cardSpoken(.loaded), "Costs real money")
         XCTAssertEqual(PremiumCardState.cardSpoken(.failed), "not available right now")
-        for p in [PremiumCardState.Phase.loading, .loaded, .failed] { XCTAssertEqual(PremiumCardState.cardText(p) == "Not available right now", p == .failed) }
+        for p in [PremiumCardState.Phase.loading, .loaded, .failed] { XCTAssertEqual(PremiumCardState.cardText(p) == "Not Available Right Now", p == .failed) }
     }
 
     // MARK: the bar
@@ -40,7 +40,7 @@ final class PremiumCardStateTests: XCTestCase {
     func testBarAfterAFailedRequestSaysNotAvailable() {
         let b = PremiumCardState.bar(owned: false, pending: false, price: nil, settled: true)
         XCTAssertEqual(b, .unavailable)
-        XCTAssertEqual(PremiumCardState.barText(b, name: "Teddy"), "Not available right now")
+        XCTAssertEqual(PremiumCardState.barText(b, name: "Teddy"), "Not Available Right Now")
         XCTAssertFalse(PremiumCardState.barEnabled(b)); XCTAssertFalse(PremiumCardState.barShowsCosts(b))
     }
 

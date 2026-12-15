@@ -138,7 +138,7 @@ nonisolated enum PremiumCardState {
     static func phase(hasPrice: Bool, settled: Bool) -> Phase { hasPrice ? .loaded : (settled ? .failed : .loading) }
     /// The card's right-hand line: "Costs real money" only when a bar inside can really charge.
     static func cardText(_ p: Phase) -> String {
-        switch p { case .loading: return "Loading\u{2026}"; case .loaded: return "Costs real money"; case .failed: return "Not Available Right Now" }
+        switch p { case .loading: return "Loading\u{2026}"; case .loaded: return "Costs Real Money"; case .failed: return "Not Available Right Now" }
     }
     /// The card's spoken ending.
     static func cardSpoken(_ p: Phase) -> String {
