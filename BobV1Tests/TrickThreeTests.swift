@@ -132,7 +132,7 @@ final class TrickThreeTests: XCTestCase {
         let r = make()
         r.care.jelly(1)?.training.unlocked = { $0 != .bow }
         say(r, "Pip take a bow")
-        XCTAssertTrue(r.care.voice.understood?.text.contains("doesn't know Take a bow yet") == true, "\(String(describing: r.care.voice.understood))")
+        XCTAssertTrue(r.care.voice.understood?.text.contains("doesn't know Take a Bow yet") == true, "\(String(describing: r.care.voice.understood))")
         XCTAssertFalse(r.care.voice.feedbackLog.contains(.obeyed(.bow)))
     }
 }
