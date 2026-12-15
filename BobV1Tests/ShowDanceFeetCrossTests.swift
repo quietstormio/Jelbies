@@ -45,7 +45,7 @@ final class ShowDanceFeetCrossTests: XCTestCase {
         ready(care)
         for b in ShowRank.allCases where b.index < rank.index { care.show.progress.record(rank: b, place: 1, theme: .bunnyPicnic, character: 0, burst: false, perfectDance: false, hatTrick: false) }
         care.show.progress.chosen = rank
-        care.show.auto = false
+        care.show.auto = false; care.show.lookWaitsForTap = false          // (no screen here: the Look round goes on by itself, as it did before the Start Dance Contest button)
         care.startShow(jelly: 0, rank: rank, seed: ShowDanceStepsTests.seed(forSong: song))
         let b = room.actors[0].brain!, a = room.actors[0]
         for _ in 0..<(60 * 40) { step(room); if care.show.onStage { break } }

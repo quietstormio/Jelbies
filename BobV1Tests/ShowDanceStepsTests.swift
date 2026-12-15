@@ -46,7 +46,7 @@ final class ShowDanceStepsTests: XCTestCase {
         ready(care)
         for b in ShowRank.allCases where b.index < rank.index { care.show.progress.record(rank: b, place: 1, theme: .bunnyPicnic, character: 0, burst: false, perfectDance: false, hatTrick: false) }
         care.show.progress.chosen = rank
-        care.show.auto = auto
+        care.show.auto = auto; care.show.lookWaitsForTap = false          // (no screen here: the Look round goes on by itself, as it did before the Start Dance Contest button)
         care.startShow(jelly: 0, rank: rank, seed: Self.seed(forSong: song))
         XCTAssertEqual(care.show.rank, rank, "the rank is unlocked and chosen")
         var r = Result(); r.song = care.show.danceSong.song; r.rank = rank

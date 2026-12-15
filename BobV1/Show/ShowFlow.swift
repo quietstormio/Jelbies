@@ -201,8 +201,8 @@ final class ShowFlow {
     static let performSeconds: Float = 2.6
     /// How long the judged walk-on (Look) shows before it moves on by itself.
     static let lookSeconds: Float = 3
-    /// The Look round waits for the "Start Dance Contest" tap (the owner: it must not run straight into the dance). Set by the Look screen when its button appears; false = no screen, it goes on by itself.
-    @ObservationIgnored var lookWaitsForTap = false
+    /// The Look round waits for the "Start Dance Contest" tap (the owner: it must not run straight into the dance).
+    @ObservationIgnored var lookWaitsForTap = true
 
     init() {}
     nonisolated deinit {}
