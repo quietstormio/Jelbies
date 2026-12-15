@@ -252,7 +252,7 @@ final class NeedsTests: XCTestCase {
             XCTAssertEqual(care.tapBubble(), want)
             XCTAssertNil(care.bubbleNeed, "it goes away when tapped")
             XCTAssertEqual(care.bubbleEnd.serial, serial + 1); XCTAssertFalse(care.bubbleEnd.fixed)
-            if want == .comeHere { XCTAssertEqual(care.focus.phase, .approaching, "Come here") }
+            if want == .comeHere { XCTAssertEqual(care.focus.phase, .approaching, "Come Here") }
             else { XCTAssertEqual(care.focus.phase, .roaming) }
             // while focus is on the bubble stays down
             if want == .comeHere { r.run(8); XCTAssertNil(care.bubbleNeed) }

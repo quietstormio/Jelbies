@@ -26,7 +26,7 @@ final class AITierBTests: XCTestCase {
         c.items += [CatalogItem(id: "beanbag", name: "Beanbag", kind: .decor, aliases: ["bean bag"]),
                     CatalogItem(id: "rug", name: "Rug", kind: .decor),
                     CatalogItem(id: "ball", name: "Ball", kind: .toy),
-                    CatalogItem(id: "pirate_hat", name: "Pirate hat", kind: .wearable, aliases: ["hat"])]
+                    CatalogItem(id: "pirate_hat", name: "Pirate Hat", kind: .wearable, aliases: ["hat"])]
         return c
     }()
     /// The shipped catalog: no decor / toys / wearables yet.
@@ -161,7 +161,7 @@ final class AITierBTests: XCTestCase {
         let n = JellyNames(defaults: UserDefaults(suiteName: "AITierBTests.berry.\(UUID().uuidString)")!, key: "nick", persists: false)
         n.roster = berryHome ? [1, 2, 100] : [1, 2, 3]
         var c = AICatalogRegistry.catalog(jellies: [(0, "Pip"), (1, "Moss"), (2, berryHome ? "Berry" : "Lavender")])
-        c.items.append(CatalogItem(id: "smoothie", name: "Berry smoothie", kind: .drink))
+        c.items.append(CatalogItem(id: "smoothie", name: "Berry Smoothie", kind: .drink))
         return (n, c)
     }
     func testACreatureNamedBerryAtHomeIsTheNameFirstAndTheFoodAfterSomeoneIsNamed() {

@@ -126,7 +126,7 @@ final class PlayTossTests: XCTestCase {
 
     func begin(_ r: MotionRig, _ p: PlayToss, size: CGSize = PlayTossTests.portrait) {
         p.viewSize = size
-        p.begin(ball: .ball, title: "Bouncy ball", jellies: [jelly(r)], snapCamera: true)
+        p.begin(ball: .ball, title: "Bouncy Ball", jellies: [jelly(r)], snapCamera: true)
         run(r, p, seconds: 3) { false }          // (he walks to his spot)
     }
 
@@ -325,7 +325,7 @@ final class PlayTossTests: XCTestCase {
             r.brain.currentPose(r.sim)
             let p = PlayToss()
             p.viewSize = size; p.forceQuality = quality; p.seed(seed &* 7 &+ 1)
-            p.begin(ball: .ball, title: "Bouncy ball", jellies: [PlayJelly(id: 0, brain: r.brain, sim: r.sim, skinner: r.skinner)], snapCamera: true)
+            p.begin(ball: .ball, title: "Bouncy Ball", jellies: [PlayJelly(id: 0, brain: r.brain, sim: r.sim, skinner: r.skinner)], snapCamera: true)
             current = p
             return true
         }, each: { r in

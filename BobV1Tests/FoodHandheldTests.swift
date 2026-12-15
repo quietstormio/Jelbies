@@ -13,8 +13,8 @@ final class FoodHandheldTests: XCTestCase {
     private let retired = ["ramen", "macncheese", "fruitcup"]
     /// removed id -> (replacement id, name, price, perk): the owner's pairs; perk and price are the old food's own.
     private let pairs: [(old: String, new: String, name: String, price: Int, perk: PerkKind)] = [
-        ("ramen", "cinnamonroll", "Cinnamon roll", 18, .cozy),
-        ("fruitcup", "fruitskewer", "Fruit skewer", 11, .shine)]
+        ("ramen", "cinnamonroll", "Cinnamon Roll", 18, .cozy),
+        ("fruitcup", "fruitskewer", "Fruit Skewer", 11, .shine)]
 
     private func suite(_ n: String) -> UserDefaults {
         let d = UserDefaults(suiteName: "FoodHandheldTests.\(n)")!
@@ -36,7 +36,7 @@ final class FoodHandheldTests: XCTestCase {
         func hit(_ s: String) -> Bool { words.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
         for i in sold { XCTAssertFalse(hit(i.name) || hit(i.description), "\(i.name): a bowl / cup food (\(i.description))") }
         for t in CafeMenu.foods { XCTAssertFalse(hit(t.name) || hit(t.blurb), "café \(t.name): a bowl / cup food") }
-        XCTAssertEqual(CafeMenu.treat(.sundae).name, "Ice cream cone"); XCTAssertEqual(CafeMenu.treat(.jellycup).name, "Jelly puff")
+        XCTAssertEqual(CafeMenu.treat(.sundae).name, "Ice Cream Cone"); XCTAssertEqual(CafeMenu.treat(.jellycup).name, "Jelly Puff")
     }
 
     func testEachReplacementKeepsThePerkAndThePrice() {
@@ -107,7 +107,7 @@ final class FoodHandheldTests: XCTestCase {
         // a stale tray / dev argument / old record naming a retired food finds its replacement
         XCTAssertEqual(Consumables.with(id: "ramen")?.id, "cinnamonroll"); XCTAssertEqual(Consumables.with(id: "macncheese")?.id, "donut"); XCTAssertEqual(Consumables.with(id: "fruitcup")?.id, "fruitskewer")
         XCTAssertNil(Consumables.with(id: "nonsense"))
-        XCTAssertEqual(JellyTraits(personality: .brave, jars: [50, 50, 50, 50, 50], snack: "ramen").snackName, "Cinnamon roll")
+        XCTAssertEqual(JellyTraits(personality: .brave, jars: [50, 50, 50, 50, 50], snack: "ramen").snackName, "Cinnamon Roll")
         // the food diary stores the meal's NAME as text: an old "Ramen bowl" line still decodes and reads as it did
         let entry = try JSONDecoder().decode(MealEntry.self, from: Data(#"{"food":"Ramen bowl","at":1000,"gains":{"0":0.1}}"#.utf8))
         XCTAssertEqual(entry.food, "Ramen bowl")
@@ -135,7 +135,7 @@ final class FoodHandheldTests: XCTestCase {
 
     func testCafeTreatsCanBeServedStraightInTheSimulator() {
         #if targetEnvironment(simulator)
-        XCTAssertEqual(Consumables.with(id: "cafe-sundae")?.name, "Ice cream cone"); XCTAssertEqual(Consumables.with(id: "cafe-jellycup")?.name, "Jelly puff")
+        XCTAssertEqual(Consumables.with(id: "cafe-sundae")?.name, "Ice Cream Cone"); XCTAssertEqual(Consumables.with(id: "cafe-jellycup")?.name, "Jelly Puff")
         XCTAssertEqual(Consumables.with(id: "cafe-sundae")?.kind, .food); XCTAssertEqual(Consumables.with(id: "cafe-sundae")?.stored, false)
         #endif
         XCTAssertNil(Consumables.with(id: "cafe-nonsense"))

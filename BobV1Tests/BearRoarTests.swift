@@ -68,14 +68,14 @@ final class BearRoarTests: XCTestCase {
             XCTAssertEqual(info.emotes.contains { $0 == .idle(.roar) }, bear, "\(info.name) emotes")
             if bear {
                 let row = info.moves[0]
-                XCTAssertEqual(row.title, info.character == JellyRoster.tigerID ? "Tiger roar" : "Roar"); XCTAssertEqual(row.subtitle, "Signature move"); XCTAssertEqual(row.move, .idle(.roar))
+                XCTAssertEqual(row.title, info.character == JellyRoster.tigerID ? "Tiger Roar" : "Roar"); XCTAssertEqual(row.subtitle, "Signature Move"); XCTAssertEqual(row.move, .idle(.roar))
                 XCTAssertLessThanOrEqual(info.moves.count, 3, "the Tricks tab has three rows")
             }
         }
         let t = SpeciesInfo.of(JellyRoster.teddyID).moves, p = SpeciesInfo.of(JellyRoster.pandaID).moves
         XCTAssertEqual(t.map(\.title), ["Roar", "Sway"]); XCTAssertEqual(t[1].subtitle, "A cosy little sway")
         XCTAssertEqual(p.map(\.title), ["Roar", "Stretch", "Sway"]); XCTAssertEqual(p[1].subtitle, "A big lazy stretch")
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.tigerID).moves.map(\.title), ["Tiger roar"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.tigerID).moves.map(\.title), ["Tiger Roar"])
     }
 
     /// Temporary: the signature moves that two species still share, each named. Later waves empty this list.
@@ -86,7 +86,7 @@ final class BearRoarTests: XCTestCase {
         XCTAssertTrue(Self.sharedSignatureAllowList.isEmpty, "the temporary allow-list is gone")
         var by: [String: [String]] = [:]
         for info in SpeciesInfo.all {
-            for m in info.moves where m.subtitle == "Signature move" { by[String(describing: m.move), default: []].append(info.name) }
+            for m in info.moves where m.subtitle == "Signature Move" { by[String(describing: m.move), default: []].append(info.name) }
         }
         var shared: [String: Set<String>] = [:]
         for (k, v) in by where v.count > 1 { shared[k] = Set(v) }

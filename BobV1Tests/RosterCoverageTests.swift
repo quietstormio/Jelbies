@@ -71,7 +71,7 @@ final class RosterCoverageTests: XCTestCase {
             XCTAssertFalse(info.about.isEmpty, "\(tag): About text (SkinAbout)")
             // signature move: row 1, unique, can start (also from a rare / instance id)
             let row = try XCTUnwrap(info.moves.first, "\(tag): moves")
-            XCTAssertEqual(row.subtitle, "Signature move", "\(tag): row 1 is the signature move")
+            XCTAssertEqual(row.subtitle, "Signature Move", "\(tag): row 1 is the signature move")
             XCTAssertLessThanOrEqual(info.moves.count, 3, "\(tag): at most three rows")
             byMove[String(describing: row.move), default: []].append(id)
             for sp in [id, JellyRoster.previewBase + id] {          // (a species id and a preview scratch instance of it: the rare / adopted ids resolve to the base species)

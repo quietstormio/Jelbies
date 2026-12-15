@@ -238,7 +238,7 @@ final class PlayFrameTests: XCTestCase {
         defer { AudioHub.dropTap = nil; AudioHub.dryRun = false; AudioHub.clock = { CACurrentMediaTime() } }
         var now = 70_000.0 + Double(seed) * 1000; AudioHub.clock = { now }
         let p = PlayToss(); p.viewSize = size
-        p.beginToy(title: "Bubble wand", snapCamera: true)
+        p.beginToy(title: "Bubble Wand", snapCamera: true)
         wand.viewSize = size
         wand.activate(care: nil)
         wand.demo = { _ in 0.7 }

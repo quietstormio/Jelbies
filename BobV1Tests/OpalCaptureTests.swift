@@ -63,7 +63,7 @@ extension FeatureCaptureTests {
         _ = try pandaDir(); DayClock.shared.forcedHour = 12
         let id = JellyRoster.opalID
         var cells: [UIImage] = []
-        if let hat = WearLook.looks(.head).first(where: { $0.title == "Honey pom-pom beanie" }) {
+        if let hat = WearLook.looks(.head).first(where: { $0.title == "Honey Pom-Pom Beanie" }) {
             for yaw in [Float(0.6), 2.5] { cells.append(pandaLabelled(try pandaStill(id: id, outfit: [.head: hat], yaw: yaw, size: 768, dist: 3.3, lookY: 0.6, lift: 0.12), "Opal hat \(yaw > 2 ? "(back 3/4)" : "")")) }
         }
         if let shoes = WearLook.looks(.feet).first {

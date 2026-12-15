@@ -84,7 +84,7 @@ final class HUDMenuTests: XCTestCase {
         let care = care3()
         XCTAssertEqual(HUDMenu.items(.group).last, .callAll, "Come here is the last option, after Bedtime")
         XCTAssertEqual(HUDMenu.visibleItems(.group, care: care).last, .callAll)
-        XCTAssertEqual(HUDMenu.title(.callAll, .group, care: care), "Come here")
+        XCTAssertEqual(HUDMenu.title(.callAll, .group, care: care), "Come Here")
         XCTAssertEqual(HUDMenu.spokenLabel(.callAll, .group, care: care), "Call everyone")
         XCTAssertEqual(HUDItem.callAll.rawValue, "hud-call-all")
         XCTAssertEqual(HUDMenu.perform(.callAll, .group, care: care), .none)

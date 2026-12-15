@@ -178,7 +178,7 @@ final class PadScaleDUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 90), "arrange mode missing"); sleep(6)
         shot("arrange_\(landscape ? "l" : "p")")
         let s = scale(app), w = window(app)
-        let next = app.buttons["Next piece"].firstMatch, banner = app.staticTexts["Arrange the room"].firstMatch
+        let next = app.buttons["Next Piece"].firstMatch, banner = app.staticTexts["Arrange the Room"].firstMatch
         rec(app, "arrange-done", done.frame); rec(app, "arrange-next", next.frame); rec(app, "arrange-selected", banner.frame)
         near(done.frame.height, 52 * s, 1.5, "Done height \(done.frame)")
         near(next.frame.height, 48 * s, 1.5, "Pick a piece height \(next.frame)")

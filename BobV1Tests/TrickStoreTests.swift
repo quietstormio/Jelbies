@@ -54,7 +54,7 @@ final class TrickStoreTests: XCTestCase {
         for (t, stars, scope, price) in want {
             let d = TrickCatalog.def(t)
             XCTAssertEqual(d?.stars, stars, "\(t) stars"); XCTAssertEqual(d?.scope, scope, "\(t) scope"); XCTAssertEqual(d?.price, price, "\(t) price")
-            XCTAssertEqual(d?.scope.tag, scope == .everyone ? "For all your Jelmiko" : "Only one Jelmiko")
+            XCTAssertEqual(d?.scope.tag, scope == .everyone ? "For All Your Jelmiko" : "Only One Jelmiko")
             XCTAssertFalse(TrickCatalog.isDefault(t)); XCTAssertTrue(ShowTrickInfo.stageTricks.contains(t))
             XCTAssertNotNil(VoiceCoordinator.idleKind(for: t), "\(t) has a move"); XCTAssertEqual(VoiceCoordinator.trick(for: VoiceCoordinator.idleKind(for: t)), t)
             XCTAssertNotNil(StoreCatalog.item("trick-\(t.rawValue)"), "\(t) is in the Shop")

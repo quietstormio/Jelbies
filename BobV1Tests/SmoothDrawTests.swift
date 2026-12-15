@@ -185,7 +185,7 @@ final class SmoothDrawTests: XCTestCase {
         let p = PlayToss(); p.forceQuality = .good; p.seed(11); p.viewSize = CGSize(width: 393, height: 852)
         let jelly = { PlayJelly(id: 0, brain: r.brain, sim: r.sim, skinner: r.skinner) }
         var w = TossWorld(); w.xHalf = { DecorPlacement.visibleHalf(z: $0) + 0.3 }
-        p.begin(ball: .ball, title: "Bouncy ball", jellies: [jelly()], snapCamera: true)
+        p.begin(ball: .ball, title: "Bouncy Ball", jellies: [jelly()], snapCamera: true)
         p.onEvent = { e in PlayHaptics.play(e, incoming: SmoothDraw.incomingSpeed, outgoing: simd_length(p.ball.vel)) }          // (the stage's feel hook)
         var out: [String] = []
         for k in 0..<(60 * 14) {

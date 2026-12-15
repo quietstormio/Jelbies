@@ -37,7 +37,7 @@ final class PlayNetTests: XCTestCase {
         let b2 = book(); b2.grant("decor-minigoal")
         XCTAssertTrue(PlayToyRegistry.offered(book: b2).isEmpty, "the net alone (no soccer ball): no card")
         XCTAssertFalse(PlayToyRegistry.offered(book: b, park: true).contains { $0.toyID == SoccerNetToy.id }, "the park's strip never shows the net")
-        XCTAssertEqual(PlayToyRegistry.toy(SoccerNetToy.id)?.title, "Soccer net")
+        XCTAssertEqual(PlayToyRegistry.toy(SoccerNetToy.id)?.title, "Soccer Net")
         XCTAssertNotNil(StoreCatalog.item(PlayToyRegistry.toy(SoccerNetToy.id)!.storeID), "the card's picture is the Mini goal's store art")
         XCTAssertEqual(PlayToyRegistry.toy(SoccerNetToy.id)?.storeID, "decor-minigoal")
         XCTAssertEqual(b.count("decor-minigoal"), 1, "showing the card bought nothing more")
@@ -52,7 +52,7 @@ final class PlayNetTests: XCTestCase {
     /// Owner 2026-11-23: the net is bought in the Shop (decor-minigoal), is not a room piece, and an old save with one placed puts it away (still owned).
     func testTheSoccerNetIsSoldOwnedNotPlaceableAndAPlacedOneIsPutAwayOnLoad() throws {
         let item = try XCTUnwrap(StoreCatalog.item("decor-minigoal"))
-        XCTAssertEqual(item.name, "Soccer net"); XCTAssertEqual(item.price, 70)
+        XCTAssertEqual(item.name, "Soccer Net"); XCTAssertEqual(item.price, 70)
         XCTAssertEqual(item.description, "A goal for soccer. Comes out in Play.")
         XCTAssertTrue(ShopTab.toys.items.contains { $0.id == "decor-minigoal" }, "still sold")
         let b = book(); b.wallet.add(500)
@@ -204,7 +204,7 @@ final class PlayNetTests: XCTestCase {
         var events: [PlayEvent] = []
         p.onEvent = { events.append($0) }
         var goalCalls: [Int?] = []
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: js(), snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: js(), snapCamera: true)
         XCTAssertFalse(p.netUp, "without the net call: no net")
         p.netStart(blockers: [])
         XCTAssertTrue(p.netUp)
@@ -250,7 +250,7 @@ final class PlayNetTests: XCTestCase {
         let rs = rigs(3)
         func js() -> [PlayJelly] { rs.enumerated().map { PlayJelly(id: $0.offset, brain: $0.element.brain, sim: $0.element.sim, skinner: $0.element.skinner) } }
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: js(), snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: js(), snapCamera: true)
         p.netStart(blockers: [])
         p.net.returnsToPlayer = returns
         let n = p.net.spec!
@@ -337,7 +337,7 @@ final class PlayNetTests: XCTestCase {
         let rs = rigs(3)
         func js() -> [PlayJelly] { rs.enumerated().map { PlayJelly(id: $0.offset, brain: $0.element.brain, sim: $0.element.sim, skinner: $0.element.skinner) } }
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: js(), snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: js(), snapCamera: true)
         p.netStart(blockers: [])
         var w = TossWorld(); w.xHalf = PlayToss.ballXHalf; w.net = p.net.spec
         for _ in 0..<120 { for r in rs { r.tick() }; p.tick(dt: rs[0].sim.stepDt, world: w, jellies: js()) }
@@ -355,7 +355,7 @@ final class PlayNetTests: XCTestCase {
         let rs = rigs(3)
         func js() -> [PlayJelly] { rs.enumerated().map { PlayJelly(id: $0.offset, brain: $0.element.brain, sim: $0.element.sim, skinner: $0.element.skinner) } }
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: [], snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: [], snapCamera: true)
         XCTAssertNil(p.shotSpot(ball: SIMD2(0, 0)), "no net: no spot")
         p.netStart(blockers: [])
         let n = p.net.spec!
@@ -392,7 +392,7 @@ final class PlayNetTests: XCTestCase {
         XCTAssertEqual(DecorField.shared.kinds(.minigoal).count, 1)
         let ownUID = DecorField.shared.kinds(.minigoal)[0].uid
         let ownAt = DecorField.shared.kinds(.minigoal)[0].centre
-        care.play.begin(ball: .soccerball, title: "Soccer ball", jellies: [], snapCamera: true)
+        care.play.begin(ball: .soccerball, title: "Soccer Ball", jellies: [], snapCamera: true)
         care.play.netStart(blockers: [])
         care.syncDecor()
         let goals = DecorField.shared.kinds(.minigoal)
@@ -420,7 +420,7 @@ final class PlayNetTests: XCTestCase {
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
         var goals = 0
         p.net.onGoal = { _ in goals += 1 }
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: js(), snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: js(), snapCamera: true)
         p.netStart(blockers: [])
         XCTAssertNotNil(p.net.onGoal, "the goal callback survives the start")
         var w = TossWorld(); w.xHalf = PlayToss.ballXHalf
@@ -441,7 +441,7 @@ final class PlayNetTests: XCTestCase {
         PlayTossTests.room(PlayTossTests.portrait)
         let rs = rigs(1)
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: [PlayJelly(id: 0, brain: rs[0].brain, sim: rs[0].sim, skinner: rs[0].skinner)], snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: [PlayJelly(id: 0, brain: rs[0].brain, sim: rs[0].sim, skinner: rs[0].skinner)], snapCamera: true)
         // a blocker body in front of every candidate: none fits
         let wall = stride(from: Float(-6), through: 6, by: 0.5).flatMap { x in stride(from: Float(-3), through: 3, by: 0.5).map { SIMD2(x, $0) } }
         p.netStart(blockers: wall)
@@ -458,7 +458,7 @@ final class PlayNetTests: XCTestCase {
         let rs = rigs(3)
         func js() -> [PlayJelly] { rs.enumerated().map { PlayJelly(id: $0.offset, brain: $0.element.brain, sim: $0.element.sim, skinner: $0.element.skinner) } }
         let p = PlayToss(); p.viewSize = PlayTossTests.portrait
-        p.begin(ball: .soccerball, title: "Soccer ball", jellies: js(), snapCamera: true)
+        p.begin(ball: .soccerball, title: "Soccer Ball", jellies: js(), snapCamera: true)
         p.netStart(blockers: [])
         var w = TossWorld(); w.xHalf = PlayToss.ballXHalf; w.net = p.net.spec
         for _ in 0..<120 { for r in rs { r.tick() }; p.tick(dt: rs[0].sim.stepDt, world: w, jellies: js()) }

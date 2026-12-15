@@ -78,9 +78,9 @@ final class HelpFixesTests: XCTestCase {
 
     // play hint
     func testPlayHintNamesTheToy() {
-        XCTAssertEqual(PlayHint.text(toy: "Bouncy ball"), "Flick the bouncy ball to a Jelmiko")
+        XCTAssertEqual(PlayHint.text(toy: "Bouncy Ball"), "Flick the bouncy ball to a Jelmiko")
         XCTAssertEqual(PlayHint.text(toy: "Frisbee"), "Flick the frisbee to a Jelmiko")
         XCTAssertEqual(PlayHint.text(toy: ""), "Flick the toy to a Jelmiko")
-        XCTAssertFalse(PlayHint.text(toy: "Yarn ball").contains("the ball"))
+        XCTAssertFalse(PlayHint.text(toy: "Yarn Ball").contains("the ball"))
     }
 }

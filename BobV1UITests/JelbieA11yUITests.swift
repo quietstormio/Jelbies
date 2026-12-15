@@ -105,7 +105,7 @@ final class JelbieA11yUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 120), "the Jelmiko are accessibility elements")
         sleep(2)
         let room = app.descendants(matching: .any).matching(identifier: "room").firstMatch
-        XCTAssertTrue(room.exists); XCTAssertEqual(room.label, "Living room")
+        XCTAssertTrue(room.exists); XCTAssertEqual(room.label, "Living Room")
         var seen = gather(app)
         XCTAssertEqual(seen.count, 3)
         let screen = app.windows.firstMatch.frame

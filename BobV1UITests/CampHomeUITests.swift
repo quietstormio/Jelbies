@@ -24,8 +24,8 @@ final class CampHomeUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'camp-chip-'")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         chip.tap()
-        XCTAssertTrue(app.buttons["Bring home"].waitForExistence(timeout: 10))
-        app.buttons["Bring home"].tap()
+        XCTAssertTrue(app.buttons["Bring Home"].waitForExistence(timeout: 10))
+        app.buttons["Bring Home"].tap()
         sleep(1)
         let pick = app.buttons["camp-pick-1"]          // (a full home asks who goes to Camp: Pip swaps)
         if pick.waitForExistence(timeout: 3) { pick.tap(); app.buttons["camp-sheet-go"].tap() }

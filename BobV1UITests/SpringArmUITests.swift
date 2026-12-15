@@ -45,7 +45,7 @@ final class SpringArmUITests: XCTestCase {
             try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/moves.png"))
             app.terminate(); return
         }
-        if mode == "row" {          // Tricks tab, tap the row named SPRING_ROW (e.g. "Pearly wings") on the page SPRING_PAGE, SPRING_TAPS times (default 2, SPRING_GAP s apart, default 5); a wall-clock mark per tap in SPRING_OUT/marks.txt
+        if mode == "row" {          // Tricks tab, tap the row named SPRING_ROW (e.g. "Pearly Wings") on the page SPRING_PAGE, SPRING_TAPS times (default 2, SPRING_GAP s apart, default 5); a wall-clock mark per tap in SPRING_OUT/marks.txt
             let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
             let title = env["SPRING_ROW"] ?? "Roar"
@@ -59,10 +59,10 @@ final class SpringArmUITests: XCTestCase {
             }
             app.terminate(); return
         }
-        if mode == "tailwag" || mode == "tailwagspin" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
+        if mode == "tailwag" || mode == "tailwagspin" {          // Tricks tab, tap the first row ("Tail Wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
             let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
-            let row = app.buttons["Play Tail wag"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
+            let row = app.buttons["Play Tail Wag"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
             sleep(2)
             if mode == "tailwagspin" {          // "Drag to spin": turn the Jelmiko toward 3/4 back before the wag (SPRING_DRAG = fraction of the width, default 0.35)
                 let f = Double(env["SPRING_DRAG"] ?? "0.35") ?? 0.35

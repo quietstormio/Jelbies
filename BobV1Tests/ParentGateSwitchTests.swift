@@ -41,10 +41,10 @@ final class ParentGateSwitchTests: XCTestCase {
     func testGrownUpWordingFollowsTheSwitch() {
         ParentGate.required = false
         XCTAssertEqual(ParentGate.hint("Asks you to hold a button first, then opens Mail", ungated: "Opens Mail"), "Opens Mail")
-        XCTAssertFalse(PrivacyText.sections.contains { $0.heading == "Hold button" })
+        XCTAssertFalse(PrivacyText.sections.contains { $0.heading == "Hold Button" })
         ParentGate.required = true
         XCTAssertEqual(ParentGate.hint("Asks you to hold a button first, then opens Mail", ungated: "Opens Mail"), "Asks you to hold a button first, then opens Mail")
-        XCTAssertTrue(PrivacyText.sections.contains { $0.heading == "Hold button" })
+        XCTAssertTrue(PrivacyText.sections.contains { $0.heading == "Hold Button" })
     }
 
     func testShareSheetOffersSaveImage() {

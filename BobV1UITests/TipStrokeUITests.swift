@@ -40,9 +40,9 @@ final class TipStrokeUITests: XCTestCase {
         for _ in 0..<4 where !opened {          // (a busy simulator answers a query late: tap the heart, give it time, look again)
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.91)).tap()
             sleep(4)
-            opened = app.staticTexts["Come here"].waitForExistence(timeout: 30)
+            opened = app.staticTexts["Come Here"].waitForExistence(timeout: 30)
         }
-        XCTAssertTrue(opened, "the heart menu is open"); app.staticTexts["Come here"].tap()
+        XCTAssertTrue(opened, "the heart menu is open"); app.staticTexts["Come Here"].tap()
         XCTAssertTrue(app.buttons["focus-release"].waitForExistence(timeout: 150), "the close-up is up")
         sleep(3)
         let before = haptics(log).total

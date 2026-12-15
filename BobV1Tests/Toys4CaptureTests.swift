@@ -242,8 +242,8 @@ final class Toys4CaptureTests: XCTestCase {
         try frame(tn, "Play tunnel: peeking in", focus: SIMD2(1.0, 0.3), until: { tn.brain.idleState.decorBooped }, extra: 8)
         try frame(tn, "Play tunnel: the ripple", focus: SIMD2(1.0, 0.3), until: { tn.brain.idleState.decorBooped }, extra: 22)
         // ring stacker, rocket, dino, scooter: the boop and its aftermath
-        for (kind, name, at) in [(DecorKind.ringstacker, "Ring stacker", SIMD2<Float>(1.1, 0.5)), (.toyrocket, "Toy rocket", SIMD2(1.0, 0.3)),
-                                 (.plushdino, "Plush dino", SIMD2(1.1, 0.5)), (.kickscooter, "Kick scooter", SIMD2(1.0, 0.5))] {
+        for (kind, name, at) in [(DecorKind.ringstacker, "Ring Stacker", SIMD2<Float>(1.1, 0.5)), (.toyrocket, "Toy Rocket", SIMD2(1.0, 0.3)),
+                                 (.plushdino, "Plush Dino", SIMD2(1.1, 0.5)), (.kickscooter, "Kick Scooter", SIMD2(1.0, 0.5))] {
             let r = scene(kind, at: at, start: .decorBoop, from: SIMD2(-1.2, 1.3))
             try frame(r, "\(name): the boop", focus: at, until: { r.brain.idleState.decorBooped }, extra: 5)
             try frame(r, "\(name): a moment later", focus: at, until: { r.brain.idleState.decorBooped }, extra: 14)

@@ -55,8 +55,8 @@ final class OpalSpeciesTests: XCTestCase {
         XCTAssertEqual(JellyCandidates.baseJars(opal), [72, 68, 90, 50, 38])
         XCTAssertEqual(JellyCandidates.lovedSnack(opal), "popsicle")
         XCTAssertNotNil(Consumables.with(id: "popsicle"), "the loved snack is a store food (Ice pop)")
-        XCTAssertEqual(Consumables.with(id: "popsicle")?.name, "Ice pop")
-        XCTAssertEqual(info.loves, "Ice pop")
+        XCTAssertEqual(Consumables.with(id: "popsicle")?.name, "Ice Pop")
+        XCTAssertEqual(info.loves, "Ice Pop")
         XCTAssertEqual(info.emotes.count, 5)
         // earlier species keep their jars / snacks
         XCTAssertEqual(JellyCandidates.baseJars(JellyRoster.pandaID), [70, 80, 35, 40, 55])

@@ -35,7 +35,7 @@ final class BubbleWandTests: XCTestCase {
     func testWandPlaysInsideThePlayMode() {
         let c = GameCare(jellyCount: 3, persistent: false, defaults: UserDefaults(suiteName: "BubbleWand.\(UUID())")!)
         let t = PlayToss()
-        t.beginToy(title: "Bubble wand")
+        t.beginToy(title: "Bubble Wand")
         XCTAssertTrue(t.active); XCTAssertEqual(t.phase, .toy)
         XCTAssertFalse(t.ballGame, "the Jelmiko are not held to a play line")
         t.end()
@@ -166,7 +166,7 @@ final class BubbleWandTests: XCTestCase {
 
     func testBubbleModeShowsNoBall() {
         let c = GameCare(jellyCount: 3, persistent: false, defaults: UserDefaults(suiteName: "Bubbles.noball.\(UUID())")!)
-        c.play.begin(ball: .beachball, title: "Beach ball", jellies: [], snapCamera: true)
+        c.play.begin(ball: .beachball, title: "Beach Ball", jellies: [], snapCamera: true)
         XCTAssertTrue(c.play.ballGame, "the beach ball game draws its ball")
         c.endPlay()
         c.play.beginToy(title: wand.title); wand.begin(care: c)          // (what beginPlay(wand:) does once canPlay allows it)

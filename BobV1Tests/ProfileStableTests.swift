@@ -60,8 +60,8 @@ final class ProfileStableTests: XCTestCase {
     func testEveryChipValueTakesTheSameHeight() {
         var chips: [ProfileWords.Chip] = []
         for hour in stride(from: 0.0, to: 24.0, by: 0.5) { chips.append(ProfileWords.sleep(asleep: true, hour: hour)); chips.append(ProfileWords.sleep(asleep: false, hour: hour)) }
-        for (t, v) in [("Food", "Full"), ("Food", "Not hungry"), ("Food", "Peckish"), ("Food", "Very hungry"), ("Water", "Quenched"), ("Water", "A little thirsty"),
-                       ("Water", "Very thirsty"), ("Clean", "Sparkling clean"), ("Clean", "A bit grubby"), ("Clean", "Needs a bath")] {
+        for (t, v) in [("Food", "Full"), ("Food", "Not Hungry"), ("Food", "Peckish"), ("Food", "Very Hungry"), ("Water", "Quenched"), ("Water", "A Little Thirsty"),
+                       ("Water", "Very Thirsty"), ("Clean", "Sparkling Clean"), ("Clean", "A Bit Grubby"), ("Clean", "Needs a Bath")] {
             chips.append(.init(title: t, value: v, icon: "drop.fill", tone: .good))
         }
         for w in phones {
@@ -75,10 +75,10 @@ final class ProfileStableTests: XCTestCase {
     func testEveryFavouriteRowTakesTheSameHeight() {
         for w in phones {
             var food: [String: CGFloat] = [:], friend: [String: CGFloat] = [:], perks: [String: CGFloat] = [:]
-            for v in ["Ice pop", "Still finding out", "Cheeseburger"] { food[v] = height(ProfileFavRow(title: "Favourite food", value: { ProfileFavText(text: v) }) { Color.clear }, width: inner(w)) }
-            for v in ["Still finding out", "Moomoo \u{00B7} Best friend", "A very long visitor name \u{00B7} Good friends"] { friend[v] = height(ProfileFavRow(title: "Best friend at the Park", value: { ProfileFavText(text: v, lines: 2) }) { Color.clear }, width: inner(w)) }
-            let sets: [[String]] = [[], ["Full belly"], ["Full belly", "Tidy"], ["Full belly", "Tidy", "Cozy", "Shiny"], ["Full belly", "Tidy", "Cozy", "Shiny", "Zoomy", "Lucky"]]
-            for n in sets { perks[n.joined(separator: ",")] = height(ProfileFavRow(title: "Power-ups", value: { ProfilePerkNames(names: n) }) { Color.clear }, width: inner(w)) }
+            for v in ["Ice Pop", "Still Finding Out", "Cheeseburger"] { food[v] = height(ProfileFavRow(title: "Favourite Food", value: { ProfileFavText(text: v) }) { Color.clear }, width: inner(w)) }
+            for v in ["Still Finding Out", "Moomoo \u{00B7} Best friend", "A very long visitor name \u{00B7} Good friends"] { friend[v] = height(ProfileFavRow(title: "Best Friend at the Park", value: { ProfileFavText(text: v, lines: 2) }) { Color.clear }, width: inner(w)) }
+            let sets: [[String]] = [[], ["Full Belly"], ["Full Belly", "Tidy"], ["Full Belly", "Tidy", "Cozy", "Shiny"], ["Full Belly", "Tidy", "Cozy", "Shiny", "Zoomy", "Lucky"]]
+            for n in sets { perks[n.joined(separator: ",")] = height(ProfileFavRow(title: "Power-Ups", value: { ProfilePerkNames(names: n) }) { Color.clear }, width: inner(w)) }
             assertSame("favourite food row @\(w)", food); assertSame("friend row @\(w)", friend); assertSame("power-ups row @\(w)", perks)
         }
     }
@@ -123,7 +123,7 @@ final class ProfileStableTests: XCTestCase {
     private func livingLines() -> [String] {
         var out: [String] = [""]
         let v = ["A": "Marshmallow", "B": "Fluffernutter", "PERS": "cheeky", "FOOD": "cheeseburgers", "ACT": "flapping and hopping", "SPOT": "at the front of the room", "RACE": "Geyser", "SHOW": "Lagoon", "EMOTE": "bouncing up and down together",
-                 "LEFT": "three more race wins", "WHEN": "yesterday", "TIER": "Sandcastle", "PLACE": "second", "LEVEL": "Close friends"]
+                 "LEFT": "three more race wins", "WHEN": "yesterday", "TIER": "Sandcastle", "PLACE": "second", "LEVEL": "Close Friends"]
         for p in StoryTemplates.aboutBank + StoryTemplates.newsBank { out.append(StoryFill.apply(p.text, v)) }
         let longest = out.filter { StoryGuard.checkFinal($0, kind: .about, checkTone: false) == nil }.max { $0.count < $1.count } ?? ""
         out.append(longest)

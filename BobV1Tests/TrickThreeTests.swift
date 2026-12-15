@@ -27,7 +27,7 @@ final class TrickThreeTests: XCTestCase {
     override func tearDown() { for n in suites { UserDefaults.standard.removePersistentDomain(forName: n) }; suites = [] }
 
     func testShopRows() {
-        let want: [(VoiceTrick, String, Int, TrickScope, Int)] = [(.bow, "Take a bow", 1, .everyone, 40), (.bellyDrum, "Belly drum", 2, .perJelbie, 70), (.dizzySpin, "Dizzy spin", 2, .perJelbie, 70)]
+        let want: [(VoiceTrick, String, Int, TrickScope, Int)] = [(.bow, "Take a Bow", 1, .everyone, 40), (.bellyDrum, "Belly Drum", 2, .perJelbie, 70), (.dizzySpin, "Dizzy Spin", 2, .perJelbie, 70)]
         for (t, name, stars, scope, price) in want {
             let d = TrickCatalog.def(t)
             XCTAssertEqual(d?.name, name); XCTAssertEqual(d?.stars, stars); XCTAssertEqual(d?.scope, scope); XCTAssertEqual(d?.price, price)

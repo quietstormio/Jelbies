@@ -54,7 +54,7 @@ final class PadCutFitUITests: XCTestCase {
     private func checkWall(landscape: Bool) {
         let dir = "/private/tmp/claude-501/s/528375216675/scratchpad/sweep/wallphotos"
         let app = launch(["-StoreSeed", "1", "-GrantFrames", "all", "-WallSeedPhotos", dir, "-WallEdit", "1", "-WallEditPhoto", "\(dir)/a.jpg"], landscape: landscape)
-        let banner = app.staticTexts["Hang your picture"].firstMatch
+        let banner = app.staticTexts["Hang Your Picture"].firstMatch
         let move = el(app, "wall-edit-mode-size")
         XCTAssertTrue(move.waitForExistence(timeout: 60), "wall editor missing")
         sleep(3)

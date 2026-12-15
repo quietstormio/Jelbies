@@ -15,7 +15,7 @@ final class PadModesMicUITests: PadModesBase {
         if !found { record(app, "mic_missing", landscape: landscape, frames: [("tree", .zero)]); NSLog("[padb] %@", app.debugDescription) }
         XCTAssertTrue(found, "mic notice missing")
         sleep(1)
-        let title = app.staticTexts["Talk to your Jelmiko"].firstMatch
+        let title = app.staticTexts["Talk to Your Jelmiko"].firstMatch
         record(app, "mic", landscape: landscape, frames: [("sheet", sheet.frame), ("title", title.frame), ("continue", cont.frame), ("close", close.frame)])
         if isPad {
             XCTAssertGreaterThanOrEqual(cont.frame.width, 440 * 1.1, "iPad: buttons are phone size \(cont.frame)")

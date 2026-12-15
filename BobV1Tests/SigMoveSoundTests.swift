@@ -98,7 +98,7 @@ final class SigMoveSoundTests: XCTestCase {
 
     func testFizzysOrdinaryBounceHasNoClipAndKeepsItsHops() {
         // Fizzy's Signature move keeps its three hop sounds; only the old bubble pop at its start went. (An ordinary bounce of anyone has no clip.)
-        let rec = SigMoveRecorder.run(species: JellyRoster.lemonLimeID, move: .idle(.zestyBounce), title: "Fizzy bounce")
+        let rec = SigMoveRecorder.run(species: JellyRoster.lemonLimeID, move: .idle(.zestyBounce), title: "Fizzy Bounce")
         XCTAssertEqual(rec.requests.filter { $0.name == "jump" }.count, 3, rec.line)
         let plain = SigMoveRecorder.run(species: 0, move: .idle(.bounce), title: "Bob bounce")
         XCTAssertTrue(plain.requests.allSatisfy { !$0.name.hasPrefix("sigmove_") }, plain.line)
@@ -108,7 +108,7 @@ final class SigMoveSoundTests: XCTestCase {
     // MARK: shared moves
 
     func testPearlsFlutterHopKeepsTodaysSounds() {
-        let rec = SigMoveRecorder.run(species: JellyRoster.pearlID, move: .idle(.flapHop), title: "Flutter hop")
+        let rec = SigMoveRecorder.run(species: JellyRoster.pearlID, move: .idle(.flapHop), title: "Flutter Hop")
         XCTAssertEqual(rec.requests.map(\.name), ["jump", "squish"], rec.line)
         XCTAssertEqual(rec.requests[0].t, 0, accuracy: 0.001)
         XCTAssertEqual(rec.requests[1].t, 3.333, accuracy: 0.02)
@@ -116,7 +116,7 @@ final class SigMoveSoundTests: XCTestCase {
     }
 
     func testTaroAndOnlyTaroPlaysTheFlutterClip() {
-        let taro = SigMoveRecorder.run(species: 3, move: .idle(.flapHop), title: "Flutter hop")
+        let taro = SigMoveRecorder.run(species: 3, move: .idle(.flapHop), title: "Flutter Hop")
         XCTAssertEqual(taro.requests.map(\.name), ["sigmove_taro_flutter_hop"], taro.line)
         // the plop's haptic is kept (Taro's squish cue is silent now, its haptic stays)
         XCTAssertTrue(taro.haptics.contains { $0.name == "sfx.squish" }, taro.line)
@@ -137,7 +137,7 @@ final class SigMoveSoundTests: XCTestCase {
 
     func testPipsFlourishKeepsItsTailSound() {
         // the Tail wag is Lemon Drop's clip; the same body's other tail move (the plain flourish) is untouched
-        let wag = SigMoveRecorder.run(species: 1, move: .idle(.tailWag), title: "Tail wag")
+        let wag = SigMoveRecorder.run(species: 1, move: .idle(.tailWag), title: "Tail Wag")
         XCTAssertEqual(wag.requests.map(\.name), ["sigmove_lemondrop_tail_wag"], wag.line)
         let flourish = SigMoveRecorder.run(species: 1, move: .idle(.signatureFlourish), title: "Flourish")
         XCTAssertTrue(flourish.requests.allSatisfy { !$0.name.hasPrefix("sigmove_") }, flourish.line)
@@ -156,37 +156,37 @@ final class SigMoveSoundTests: XCTestCase {
         }
     }
     static let base: [(species: Int, title: String, duration: Float, haptics: [String])] = [
-        (0, "Blue flash", 3.367, ["idle.blueFlash@-1.000"]),
-        (1, "Tail wag", 3.200, ["idle.tailWag@-1.000"]),
-        (2, "Antenna shake", 2.867, ["idle.antennaShake@-1.000", "sfx.boop@1.567"]),
-        (3, "Flutter hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
+        (0, "Blue Flash", 3.367, ["idle.blueFlash@-1.000"]),
+        (1, "Tail Wag", 3.200, ["idle.tailWag@-1.000"]),
+        (2, "Antenna Shake", 2.867, ["idle.antennaShake@-1.000", "sfx.boop@1.567"]),
+        (3, "Flutter Hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
         (4, "Roar", 2.467, ["idle.roar@-1.000"]),
-        (5, "Pearly wings", 2.967, ["idle.pearlyWings@-1.000"]),
+        (5, "Pearly Wings", 2.967, ["idle.pearlyWings@-1.000"]),
         (6, "Roar", 2.467, ["idle.roar@-1.000"]),
-        (7, "Tiger roar", 2.467, ["idle.roar@-1.000"]),
-        (8, "Berry bloom", 3.067, ["idle.berryBloom@-1.000", "sfx.boop@1.817"]),
-        (9, "Ribbon swirl", 3.367, ["idle.ribbonSwirl@-1.000"]),
-        (10, "Golden gleam", 3.167, ["idle.goldenGleam@-1.000"]),
-        (11, "Mirror shine", 3.067, ["idle.mirrorShine@-1.000"]),
-        (12, "Rainbow glow", 2.967, ["idle.rainbowGlow@-1.000"]),
-        (13, "Patchy jiggle", 2.767, ["idle.puddingJiggle@-1.000", "sfx.squish@1.017"]),
-        (14, "Cosy snuggle", 3.367, ["idle.cosySnuggle@-1.000"]),
-        (15, "Rosy blush", 3.067, ["idle.rosyBlush@-1.000"]),
-        (16, "Sunset glow", 3.067, ["idle.sunsetGlow@-1.000"]),
-        (17, "Ruby glow", 3.067, ["idle.rubyGlow@-1.000", "sfx.boop@0.650", "sfx.boop@1.367", "sfx.boop@2.067"]),
-        (18, "Moonlit sway", 3.367, ["idle.moonlitSway@-1.000"]),
-        (19, "Candy swirl", 3.067, ["idle.candySwirl@-1.000"]),
-        (20, "Tide sway", 3.067, ["idle.tideSway@-1.000"]),
-        (21, "Fizzy bounce", 1.900, ["idle.bounce@-1.000"]),
-        (22, "Lagoon glow", 3.367, ["idle.lagoonGlow@-1.000"]),
-        (23, "Clover glow", 3.067, ["idle.cloverLuck@-1.000", "sfx.boop@1.767"]),
-        (24, "Sapphire glow", 3.367, ["idle.sapphireGlow@-1.000"]),
-        (25, "Daydream glow", 3.367, ["idle.daydreamFloat@-1.000"]),
-        (26, "Penny shine", 3.067, ["idle.pennyShine@-1.000"]),
-        (27, "Rose gleam", 3.167, ["idle.roseGleam@-1.000"]),
-        (28, "Titanium shine", 3.067, ["idle.titaniumShine@-1.000"]),
+        (7, "Tiger Roar", 2.467, ["idle.roar@-1.000"]),
+        (8, "Berry Bloom", 3.067, ["idle.berryBloom@-1.000", "sfx.boop@1.817"]),
+        (9, "Ribbon Swirl", 3.367, ["idle.ribbonSwirl@-1.000"]),
+        (10, "Golden Gleam", 3.167, ["idle.goldenGleam@-1.000"]),
+        (11, "Mirror Shine", 3.067, ["idle.mirrorShine@-1.000"]),
+        (12, "Rainbow Glow", 2.967, ["idle.rainbowGlow@-1.000"]),
+        (13, "Patchy Jiggle", 2.767, ["idle.puddingJiggle@-1.000", "sfx.squish@1.017"]),
+        (14, "Cosy Snuggle", 3.367, ["idle.cosySnuggle@-1.000"]),
+        (15, "Rosy Blush", 3.067, ["idle.rosyBlush@-1.000"]),
+        (16, "Sunset Glow", 3.067, ["idle.sunsetGlow@-1.000"]),
+        (17, "Ruby Glow", 3.067, ["idle.rubyGlow@-1.000", "sfx.boop@0.650", "sfx.boop@1.367", "sfx.boop@2.067"]),
+        (18, "Moonlit Sway", 3.367, ["idle.moonlitSway@-1.000"]),
+        (19, "Candy Swirl", 3.067, ["idle.candySwirl@-1.000"]),
+        (20, "Tide Sway", 3.067, ["idle.tideSway@-1.000"]),
+        (21, "Fizzy Bounce", 1.900, ["idle.bounce@-1.000"]),
+        (22, "Lagoon Glow", 3.367, ["idle.lagoonGlow@-1.000"]),
+        (23, "Clover Glow", 3.067, ["idle.cloverLuck@-1.000", "sfx.boop@1.767"]),
+        (24, "Sapphire Glow", 3.367, ["idle.sapphireGlow@-1.000"]),
+        (25, "Daydream Glow", 3.367, ["idle.daydreamFloat@-1.000"]),
+        (26, "Penny Shine", 3.067, ["idle.pennyShine@-1.000"]),
+        (27, "Rose Gleam", 3.167, ["idle.roseGleam@-1.000"]),
+        (28, "Titanium Shine", 3.067, ["idle.titaniumShine@-1.000"]),
         (2, "Hover", 3.367, ["idle.alienHover@-1.000", "sfx.boop@2.967"]),
-        (5, "Flutter hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
+        (5, "Flutter Hop", 4.100, ["idle.flapHop@-1.000", "sfx.squish@3.333"]),
     ]
 
     // MARK: really played, after the guards

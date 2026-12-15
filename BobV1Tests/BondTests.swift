@@ -164,8 +164,8 @@ final class BondTests: XCTestCase {
 
     func testLevelNamesAndHeartFillsAtTheThresholds() {
         let names = BondTuning.levelNames
-        XCTAssertEqual(names, ["Just met", "Getting to know you", "Friends", "Good friends", "Close friends", "Best friends"])
-        XCTAssertEqual(BondLevel(points: 0).name, "Just met"); XCTAssertEqual(BondLevel(points: 0).partial, 0)
+        XCTAssertEqual(names, ["Just Met", "Getting to Know You", "Friends", "Good Friends", "Close Friends", "Best Friends"])
+        XCTAssertEqual(BondLevel(points: 0).name, "Just Met"); XCTAssertEqual(BondLevel(points: 0).partial, 0)
         for (i, t) in BondTuning.heartFull.enumerated() {
             XCTAssertEqual(BondLevel(points: t - 1).hearts, i, "one below the threshold of heart \(i + 1)")
             XCTAssertEqual(BondLevel(points: t - 1).name, names[i])
@@ -177,7 +177,7 @@ final class BondTests: XCTestCase {
         XCTAssertEqual(half.hearts, 1); XCTAssertEqual(half.partial, 0.5, accuracy: 1e-9)
         XCTAssertEqual(half.fill(0), 1); XCTAssertEqual(half.fill(1), 0.5, accuracy: 1e-9); XCTAssertEqual(half.fill(2), 0)
         let max = BondLevel(points: 5000)
-        XCTAssertEqual(max.hearts, 5); XCTAssertEqual(max.partial, 0); XCTAssertEqual(max.name, "Best friends")
+        XCTAssertEqual(max.hearts, 5); XCTAssertEqual(max.partial, 0); XCTAssertEqual(max.name, "Best Friends")
         XCTAssertEqual(BondLevel(points: 150).spoken, "Relationship: Good friends, 3 of 5 hearts")
     }
 

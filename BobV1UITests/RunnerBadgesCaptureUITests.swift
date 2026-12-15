@@ -46,7 +46,7 @@ final class RunnerBadgesCaptureUITests: XCTestCase {
         app.descendants(matching: .any)["badge-explainer-dismiss"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
         trophies.element(boundBy: 0).tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Course winner"].exists)
+        XCTAssertTrue(app.staticTexts["Course Winner"].exists)
         sleep(1); shot("\(tag)_3_trophy")
         card.tap()
         XCTAssertFalse(card.waitForExistence(timeout: 1), "a tap on the card dismisses too")

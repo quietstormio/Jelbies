@@ -229,7 +229,7 @@ final class WardrobeRedesignTests: XCTestCase {
         let owned = WearLook.pieces + WearLook.shoes
         let s = WardrobeLayout.sections(owned: owned, filter: .all, theme: theme, history: WardrobeHistory(), now: now)
         guard let today = s.rows.first, today.kind == .today else { return XCTFail("the first row is today's theme") }
-        XCTAssertEqual(today.title, "For today's theme")
+        XCTAssertEqual(today.title, "For Today's Theme")
         XCTAssertTrue(today.looks.allSatisfy { theme.match($0.tags) >= 1 })
         XCTAssertLessThanOrEqual(today.looks.count, WardrobeLayout.smartCap)
         XCTAssertFalse(s.rows.contains { $0.kind == .new || $0.kind == .lately })
@@ -258,7 +258,7 @@ final class WardrobeRedesignTests: XCTestCase {
         let s = WardrobeLayout.sections(owned: owned, filter: .all, theme: nil, history: h, now: now)
         XCTAssertEqual(s.rows.map(\.kind).prefix(2), [.new, .lately])
         XCTAssertEqual(s.rows[0].looks, [.crownGold]); XCTAssertEqual(s.rows[1].looks, [.capeHero])
-        XCTAssertEqual(s.rows[0].title, "New"); XCTAssertEqual(s.rows[1].title, "Worn lately")
+        XCTAssertEqual(s.rows[0].title, "New"); XCTAssertEqual(s.rows[1].title, "Worn Lately")
     }
 
     func testASmallWardrobeIsNeverFolded() {

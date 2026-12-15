@@ -7,7 +7,7 @@ import XCTest
 final class PadModesPlayUITests: PadModesBase {
     private func check(landscape: Bool) {
         let app = launch(["-BubbleDemo", "1"], landscape: landscape)
-        let wand = el(app, "Bubble wand"), done = app.buttons["play-done"].firstMatch
+        let wand = el(app, "Bubble Wand"), done = app.buttons["play-done"].firstMatch
         XCTAssertTrue(wand.waitForExistence(timeout: 90), "wand controls missing")
         XCTAssertTrue(done.waitForExistence(timeout: 5), "Done pill missing")
         sleep(3)

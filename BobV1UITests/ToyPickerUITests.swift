@@ -96,7 +96,7 @@ final class ToyPickerUITests: XCTestCase {
             XCTAssertTrue(onScreen(card, app), "\(id) is not on screen \(card.frame)")
             shot("tap_\(id)_before")
             if card.isHittable { card.tap() } else { card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() }          // (a card in a scroll view under a touch-watching gesture can report isHittable false while a finger hits it)
-            let started = app.buttons["play-done"].waitForExistence(timeout: 30) || app.buttons["Bubble wand"].waitForExistence(timeout: 5)
+            let started = app.buttons["play-done"].waitForExistence(timeout: 30) || app.buttons["Bubble Wand"].waitForExistence(timeout: 5)
             XCTAssertTrue(started, "\(id): Play did not start")
             sleep(3)
             shot("tap_\(id)_playing")

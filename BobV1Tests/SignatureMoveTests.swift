@@ -23,17 +23,17 @@ final class SignatureMoveTests: XCTestCase {
     }
 
     static let all: [(kind: IdleKind, species: Int, title: String)] = [
-        (.pearlyWings, JellyRoster.pearlID, "Pearly wings"), (.rainbowGlow, JellyRoster.opalID, "Rainbow glow"), (.puddingJiggle, JellyRoster.mooID, "Patchy jiggle"),
-        (.goldenGleam, JellyRoster.goldID, "Golden gleam"), (.moonlitSway, JellyRoster.midnightID, "Moonlit sway"), (.candySwirl, JellyRoster.cottonCandyID, "Candy swirl"),
-        (.antennaShake, 2, "Antenna shake"), (.roseGleam, JellyRoster.roseGoldID, "Rose gleam")]          // (Rose Gold: Goldie's gleam under its own kind)
+        (.pearlyWings, JellyRoster.pearlID, "Pearly Wings"), (.rainbowGlow, JellyRoster.opalID, "Rainbow Glow"), (.puddingJiggle, JellyRoster.mooID, "Patchy Jiggle"),
+        (.goldenGleam, JellyRoster.goldID, "Golden Gleam"), (.moonlitSway, JellyRoster.midnightID, "Moonlit Sway"), (.candySwirl, JellyRoster.cottonCandyID, "Candy Swirl"),
+        (.antennaShake, 2, "Antenna Shake"), (.roseGleam, JellyRoster.roseGoldID, "Rose Gleam")]          // (Rose Gold: Goldie's gleam under its own kind)
     /// Wave 2 (the held-back specials) and Berry: kind, species, title, FxSweep mode (0 = none), sparkle style (0 = none).
     static let wave2: [(kind: IdleKind, species: Int, title: String, fx: Int, style: Int)] = [
-        (.cosySnuggle, JellyRoster.cocoaID, "Cosy snuggle", 14, 5), (.rosyBlush, JellyRoster.blushID, "Rosy blush", 13, 6), (.sunsetGlow, JellyRoster.sunsetID, "Sunset glow", 5, 0),
-        (.tideSway, JellyRoster.oceanID, "Tide sway", 6, 8), (.lagoonGlow, JellyRoster.lagoonID, "Lagoon glow", 7, 17), (.ribbonSwirl, JellyRoster.marbleID, "Ribbon swirl", 8, 9),
-        (.mirrorShine, JellyRoster.silverID, "Mirror shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Fizzy bounce", 0, 16),
-        (.cloverLuck, JellyRoster.emeraldID, "Clover glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream glow", 16, 14),
-        (.pennyShine, JellyRoster.bronzeID, "Penny shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry bloom", 17, 18), (.blueFlash, 0, "Blue flash", 18, 0),
-        (.titaniumShine, JellyRoster.titaniumID, "Titanium shine", 9, 10)]          // (Titanium: Silver's mirror shine under its own kind)
+        (.cosySnuggle, JellyRoster.cocoaID, "Cosy Snuggle", 14, 5), (.rosyBlush, JellyRoster.blushID, "Rosy Blush", 13, 6), (.sunsetGlow, JellyRoster.sunsetID, "Sunset Glow", 5, 0),
+        (.tideSway, JellyRoster.oceanID, "Tide Sway", 6, 8), (.lagoonGlow, JellyRoster.lagoonID, "Lagoon Glow", 7, 17), (.ribbonSwirl, JellyRoster.marbleID, "Ribbon Swirl", 8, 9),
+        (.mirrorShine, JellyRoster.silverID, "Mirror Shine", 9, 10), (.rubyGlow, JellyRoster.rubyID, "Ruby Glow", 10, 11), (.zestyBounce, JellyRoster.lemonLimeID, "Fizzy Bounce", 0, 16),
+        (.cloverLuck, JellyRoster.emeraldID, "Clover Glow", 15, 12), (.sapphireGlow, JellyRoster.sapphireID, "Sapphire Glow", 11, 13), (.daydreamFloat, JellyRoster.amethystID, "Daydream Glow", 16, 14),
+        (.pennyShine, JellyRoster.bronzeID, "Penny Shine", 12, 15), (.berryBloom, JellyRoster.berryID, "Berry Bloom", 17, 18), (.blueFlash, 0, "Blue Flash", 18, 0),
+        (.titaniumShine, JellyRoster.titaniumID, "Titanium Shine", 9, 10)]          // (Titanium: Silver's mirror shine under its own kind)
     /// Matcha's second row (owner 2026-12-03: "the big stretch is boring"): not a first-row signature, so it is kept out of `everything` (whose rows are checked as row 1).
     static let hoverMove: (kind: IdleKind, species: Int, title: String) = (.alienHover, 2, "Hover")
     static var everything: [(kind: IdleKind, species: Int, title: String)] { all + wave2.map { ($0.kind, $0.species, $0.title) } }
@@ -80,23 +80,23 @@ final class SignatureMoveTests: XCTestCase {
     func testRowsFirstWithSignatureSubtitleAndOldRowBelow() {
         for m in Self.everything {
             let info = SpeciesInfo.of(m.species)
-            if m.kind != .antennaShake { XCTAssertEqual(info.signature, m.title, "\(info.name): the row title is the species' signature string") }          // (Matcha's species line is "Antennas"; its row is the owner's "Antenna shake")
-            XCTAssertEqual(info.moves[0].title, m.title); XCTAssertEqual(info.moves[0].subtitle, "Signature move"); XCTAssertEqual(info.moves[0].move, .idle(m.kind))
+            if m.kind != .antennaShake { XCTAssertEqual(info.signature, m.title, "\(info.name): the row title is the species' signature string") }          // (Matcha's species line is "Antennas"; its row is the owner's "Antenna Shake")
+            XCTAssertEqual(info.moves[0].title, m.title); XCTAssertEqual(info.moves[0].subtitle, "Signature Move"); XCTAssertEqual(info.moves[0].move, .idle(m.kind))
             XCTAssertLessThanOrEqual(info.moves.count, 3, "\(info.name): the Tricks tab holds three rows")
             for other in SpeciesInfo.all where other.character != m.species { XCTAssertFalse(other.moves.contains { $0.move == .idle(m.kind) }, "\(other.name) has \(m.kind)") }
-            for row in info.moves.dropFirst() { XCTAssertNotEqual(row.subtitle, "Signature move", "\(info.name): \(row.title) is not a signature row") }
+            for row in info.moves.dropFirst() { XCTAssertNotEqual(row.subtitle, "Signature Move", "\(info.name): \(row.title) is not a signature row") }
         }
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.mooID).moves.map(\.title), ["Patchy jiggle"])
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.midnightID).moves.map(\.title), ["Moonlit sway"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.mooID).moves.map(\.title), ["Patchy Jiggle"])
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.midnightID).moves.map(\.title), ["Moonlit Sway"])
         for id in [JellyRoster.opalID, JellyRoster.goldID, JellyRoster.cottonCandyID] {
             let mv = SpeciesInfo.of(id).moves; XCTAssertEqual(mv[1].title, "Twirl"); XCTAssertEqual(mv[1].subtitle, "A dreamy spin")
         }
-        XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue flash", "Side-eye"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.lemonLimeID).moves[0].title, "Fizzy bounce")
-        XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna shake", "Hover", "Sleepy sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "Lifts off for a moment"); XCTAssertEqual(SpeciesInfo.of(2).moves[1].move, .idle(.alienHover))
-        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly wings", "Flutter hop", "Twirl"])
+        XCTAssertEqual(SpeciesInfo.of(0).moves.map(\.title), ["Blue Flash", "Side-Eye"]); XCTAssertEqual(SpeciesInfo.of(0).moves[1].move, .idle(.look))
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.lemonLimeID).moves[0].title, "Fizzy Bounce")
+        XCTAssertEqual(SpeciesInfo.of(2).moves.map(\.title), ["Antenna Shake", "Hover", "Sleepy Sway"]); XCTAssertEqual(SpeciesInfo.of(2).moves[1].subtitle, "Lifts off for a moment"); XCTAssertEqual(SpeciesInfo.of(2).moves[1].move, .idle(.alienHover))
+        XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves.map(\.title), ["Pearly Wings", "Flutter Hop", "Twirl"])
         // Pearl's old shared row stays below, plain: Flutter hop is Taro's signature alone now
-        XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(3).moves[0].subtitle, "Signature move")
+        XCTAssertEqual(SpeciesInfo.of(3).moves[0].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(3).moves[0].subtitle, "Signature Move")
         XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].move, .idle(.flapHop)); XCTAssertEqual(SpeciesInfo.of(JellyRoster.pearlID).moves[1].subtitle, "A fluttery little hop")
         // no signature move is a shop trick (StoreCatalog trickPage / TrickCatalog)
         let shopKinds: Set<String> = Set(TrickCatalog.forSale.map { String(describing: $0.trick) })

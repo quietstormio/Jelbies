@@ -99,7 +99,7 @@ final class BestHugTests: XCTestCase {
         XCTAssertNil(d.object(forKey: JellyBond.key(5)))
         d.set(["p": 839], forKey: JellyBond.key(5)); XCTAssertFalse(BestHug.bestFriends(5, d))
         d.set(["p": 840], forKey: JellyBond.key(5)); XCTAssertTrue(BestHug.bestFriends(5, d), "five hearts full = Best friends")
-        XCTAssertEqual(BondLevel(points: 840).name, "Best friends")
+        XCTAssertEqual(BondLevel(points: 840).name, "Best Friends")
         XCTAssertFalse(BestHug.bestFriends(6, d), "per character")
     }
 

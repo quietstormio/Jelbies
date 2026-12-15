@@ -107,7 +107,7 @@ extension FeatureCaptureTests {
         let hats = WearLook.looks(.head)
         for (who, id) in tigerBerryPair() {
             var cells: [UIImage] = []
-            for (title, yaw) in [("Honey pom-pom beanie", Float(0.6)), ("Honey pom-pom beanie", 2.5), ("Royal crown", 0.6), ("Royal crown", 2.5), ("Flower crown", 0.6), ("Cat-ear headband", 0.6)] {
+            for (title, yaw) in [("Honey Pom-Pom Beanie", Float(0.6)), ("Honey Pom-Pom Beanie", 2.5), ("Royal Crown", 0.6), ("Royal Crown", 2.5), ("Flower Crown", 0.6), ("Cat-Ear Headband", 0.6)] {
                 guard let look = hats.first(where: { $0.title == title }) else { continue }
                 let s = try pandaStill(id: id, outfit: [.head: look], yaw: yaw, size: 520, dist: 3.3, lookY: 0.6, lift: 0.12)
                 cells.append(pandaLabelled(s, "\(who) - \(title)\(yaw > 2 ? " (back 3/4)" : "")"))

@@ -83,7 +83,7 @@ final class CampMovesTests: XCTestCase {
         let (d, _) = suite()
         let (care, home) = inTheYard(d, home: [0, 1, 2], camp: [3, 4])
         XCTAssertEqual(CampUI.shared.members.map(\.id), [3, 4], "header count 2/6 and one chip each")
-        XCTAssertEqual(CampUI.townSub(count: 0), "Nobody here yet"); XCTAssertEqual(CampUI.townSub(count: 2), "2 at Camp")
+        XCTAssertEqual(CampUI.townSub(count: 0), "Nobody Here Yet"); XCTAssertEqual(CampUI.townSub(count: 2), "2 at Camp")
         XCTAssertEqual(CampUI.shared.members.map(\.name), [JellyRoster.nameOf(3), JellyRoster.nameOf(4)])
         _ = (care, home)
     }

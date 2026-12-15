@@ -299,7 +299,7 @@ final class TipBookTests: XCTestCase {
             XCTAssertFalse(c.title.isEmpty); XCTAssertFalse(c.symbol.isEmpty)
         }
         XCTAssertEqual(TipBook.card("clean")?.body, "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility.")
-        XCTAssertTrue(TipBook.card("clean")?.body.contains("Bath helper") ?? false)
+        XCTAssertTrue(TipBook.card("clean")?.body.contains("Bath Helper") ?? false)
         XCTAssertEqual(TipBook.card("town")?.body, "Race, dance and play to earn JellyCoins. Spend them in the Shop.")
         XCTAssertEqual(TipBook.card("camp")?.body, "When home is full, the others wait here. Tap one to bring them home.")
     }
