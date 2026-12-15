@@ -107,22 +107,30 @@ struct FullGamePageView: View {
         let proj = GameCamera.projectRow(spots: rowSpots)
         let top = proj.map { CGFloat($0.top.y) }.min() ?? 0.3
         let ringTop = heroRing(side: 1)
-        return (max(0, top - 0.09), min(1.2, ringTop.yc + ringTop.h * 0.78 + 0.02))
+        return (max(0, top - 0.04), min(1.2, ringTop.yc + ringTop.h * 0.68))
     }
     private var extentH: CGFloat { max(0.3, heroExtent.bottom - heroExtent.top) }
 
-    private func portrait(W: CGFloat, H: CGFloat, ts: CGFloat) -> some View {
+    private func portrait(W: CGFloat, H: CGFloat, ts baseTs: CGFloat) -> some View {
         let big = dts.isAccessibilitySize
         let compact = H < 720
         let colW = PadLayout.isPad ? W - 2 * 28 : W - 2 * Space.gutter
-        let textW = PadLayout.isPad ? min(colW, 760) : colW
+        let textW = PadLayout.isPad ? min(colW, 920) : colW
+        // Fill: the hero is as wide as the screen lets it be (the stage square's edges are empty, so a phone's hero may use the full width); when that leaves the picture shorter than the space,
+        // the words grow to take the rest (about 430 pt of words at scale 1, 330 compact), so no empty band is left over.
+        let avail = H - (inset.top + 48) - (max(inset.bottom, Space.gutter) + 8)
+        let heroH = extentH * (PadLayout.isPad ? colW : W)
+        let wordsH: CGFloat = compact ? 330 : 430
+        let fit = big ? baseTs : (avail - heroH) / wordsH
+        let ts = big ? baseTs : max(baseTs, min(fit, baseTs * (PadLayout.isPad ? 1.35 : 1.2)))
+        let air = big ? 1 : max(1, min(fit / ts, 1.8))          // (what the type cannot take, the spacing does: taller rows, a taller button, roomier gaps)
         let column = VStack(spacing: 0) {
             if big { hero(side: min(W - 2 * Space.gutter, 320)).padding(.bottom, Space.row) }
-            else { heroFlex(maxSide: colW).frame(maxHeight: .infinity) }
+            else { heroFlex(maxSide: PadLayout.isPad ? colW : W).frame(maxHeight: .infinity) }
             VStack(spacing: 0) {
                 titleBlock(ts: ts, compact: compact)
-                perksCard(ts: ts, compact: compact).padding(.top, compact ? Space.row : Space.groupTight)
-                buyBlock(ts: ts).padding(.top, compact ? Space.row : Space.section)
+                perksCard(ts: ts, compact: compact, air: air).padding(.top, (compact ? Space.row : Space.groupTight) * air)
+                buyBlock(ts: ts, air: air).padding(.top, (compact ? Space.row : Space.section) * air)
             }
             .frame(width: textW)
         }
@@ -139,7 +147,7 @@ struct FullGamePageView: View {
         let left = max(inset.left, 0), right = max(inset.right, 0)
         if PadLayout.isPad { return AnyView(padLandscape(W: W, H: H, ts: ts, left: left, right: right)) }
         let gap = Space.section
-        let rightW = min(max(W * 0.42 - right, 320), 560)
+        let rightW = min(max(W * 0.40 - right, 300), 520)
         let heroW = W - left - right - rightW - gap - 2 * Space.gutter
         return AnyView(HStack(spacing: gap) {
             GeometryReader { g in
@@ -148,12 +156,12 @@ struct FullGamePageView: View {
             .frame(width: heroW, height: H)
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
-                    titleBlock(ts: ts, compact: false)
-                    perksCard(ts: ts, compact: false).padding(.top, Space.groupTight)
-                    buyBlock(ts: ts).padding(.top, Space.section)
+                    titleBlock(ts: ts, compact: true)
+                    perksCard(ts: ts, compact: true).padding(.top, Space.row)
+                    buyBlock(ts: ts).padding(.top, Space.row)
                 }
                 .frame(width: rightW)
-                .padding(.vertical, max(inset.top, 8) + 28)
+                .padding(.top, max(inset.top, 8) + 24).padding(.bottom, 8)
                 .frame(minHeight: H)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -236,9 +244,9 @@ struct FullGamePageView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func perksCard(ts: CGFloat, compact: Bool) -> some View {
+    private func perksCard(ts: CGFloat, compact: Bool, air: CGFloat = 1) -> some View {
         let icon: CGFloat = (compact ? 28 : 32) * ts
-        return VStack(alignment: .leading, spacing: (compact ? 6 : 10) * ts) {
+        return VStack(alignment: .leading, spacing: (compact ? 6 : 10) * ts * air) {
             ForEach(FullGamePageKit.perks, id: \.text) { p in
                 HStack(spacing: 12 * ts) {
                     Image(systemName: p.symbol).font(.system(size: icon * 0.47, weight: .heavy)).foregroundStyle(Lux.gold)
@@ -248,7 +256,7 @@ struct FullGamePageView: View {
                 }
             }
         }
-        .padding((compact ? 12 : Space.card) * ts).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, (compact ? 12 : Space.card) * ts).padding(.vertical, (compact ? 12 : Space.card) * ts * air).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous).fill(Color.white.opacity(0.07))
             .overlay(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous).strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1)))
         .accessibilityElement(children: .combine).accessibilityIdentifier("fullgame-perks")
@@ -256,17 +264,17 @@ struct FullGamePageView: View {
 
     // MARK: the button
 
-    @ViewBuilder private func buyBlock(ts: CGFloat) -> some View {
-        VStack(spacing: 6 * ts) {
+    @ViewBuilder private func buyBlock(ts: CGFloat, air: CGFloat = 1) -> some View {
+        VStack(spacing: 6 * ts * air) {
             switch state {
             case .unlocked:
                 Label("Unlocked", systemImage: "checkmark.seal.fill").font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.gold)
-                    .frame(maxWidth: .infinity, minHeight: Space.buttonH * ts).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
+                    .frame(maxWidth: .infinity, minHeight: Space.buttonH * ts * sqrt(air)).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("fullgame-unlocked")
             case .offer(let label, let action):
                 Button { tapBuy(action) } label: {
                     Text(label).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Space.buttonH * ts).background(Capsule().fill(Lux.goldGradient)).opacity(action == .wait ? 0.55 : 1)
+                        .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Space.buttonH * ts * sqrt(air)).background(Capsule().fill(Lux.goldGradient)).opacity(action == .wait ? 0.55 : 1)
                 }
                 .buttonStyle(.plain).disabled(action == .wait).accessibilityIdentifier("fullgame-buy")
                 .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? (store.isFullGamePending ? label : FullGameCTA.accessibilityRetry))
