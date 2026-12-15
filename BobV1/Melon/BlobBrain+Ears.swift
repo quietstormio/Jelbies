@@ -360,6 +360,8 @@ final class EarsReactor {
     private var steadySince: Double = 0
     private(set) var placing: [Int: Placing] = [:]
     var locks = Locks()
+    /// The Full Game page's hero: only the two-step, never the other two dances of the rotation.
+    var twoStepOnly = false
     /// Another worker's lock (the race): read every tick.
     var extraLock: () -> Bool = { false }
     /// Care hooks (GameCare.comeHere / comeHereEveryone); tests count them.
@@ -735,7 +737,7 @@ final class EarsReactor {
         if originK == nil { originK = ((k + 3) / 4) * 4 }          // (every dancer shares the origin: the first full block starts on a multiple of four steps)
         let origin = originK ?? 0, yaw = wrapAngle(b.yaw - b.faceCameraYaw())
         let slot = EarsDanceTwo.slot(k: k, origin: origin, first: firstDance, blockSteps: EarsDanceTwo.blockSteps(every: every))
-        var which = slot.dance
+        var which = twoStepOnly ? 0 : slot.dance
         if which == 2, k < origin || lineUp == .active { which = 0 }          // (in the formation the turning dance is the two-step: everyone faces the camera and no arm swings out)
         var c3 = 0
         let spec: DanceStepSpec, apart: Bool

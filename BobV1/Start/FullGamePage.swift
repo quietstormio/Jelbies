@@ -20,11 +20,13 @@ nonisolated enum FullGamePageKit {
     /// What the Full Game unlocks. Every line is a rule in the code:
     /// - three Jelmiko: `FullGame.canAdd` (free cap 1, `StartFlow.placeNew`) with `JellyRoster.maxCount` 3;
     /// - every colour at the Jelly Spring: `AdoptionCenter.locked` swaps every adopt button for the unlock button;
-    /// - rare colour notices: `GameCare.rareNoticeCheck` returns early unless the Full Game is owned.
+    /// - rare colour alerts: `GameCare.rareNoticeCheck` returns early unless the Full Game is owned; it posts a message on the HOME screen only (its home only guard);
+    /// - the premium pack store: its Shop entries show only to owners (`ShopUI`), `PremiumStoreHost.open` shows this page to anyone else, and `SpringStore.buy(pack:)` refuses without it.
     static let perks: [Perk] = [
-        Perk(symbol: "person.3.fill", text: "Adopt up to three Jelmiko"),
-        Perk(symbol: "paintpalette.fill", text: "Every colour at the Jelly Spring"),
-        Perk(symbol: "sparkles", text: "Rare colour notices"),
+        Perk(symbol: "person.3.fill", text: "Adopt Up to Three Jelmiko"),
+        Perk(symbol: "paintpalette.fill", text: "Every Colour at the Jelly Spring"),
+        Perk(symbol: "bell.badge.fill", text: "Rare Colour Alerts at Home"),
+        Perk(symbol: "bag.fill", text: "Unlocks the Premium Pack Store"),
     ]
     static let title = "Full Game"
     static let oneTime = "One-Time Purchase"          // (`JellySpring.storekit`: the product's type is NonConsumable)
@@ -38,10 +40,15 @@ nonisolated enum FullGamePageKit {
         return .offer(label: FullGameCTA.label(price: price, pending: pending), action: FullGameCTA.action(hasPrice: price != nil, pending: pending, busy: busy))
     }
     /// The three Jelmiko of the hero: a Gem in the middle (stage slot 0), a Critter and a Shiny beside it. Species ids of the Spring's own tabs (SpringTabs.swift): 17 Ruby, 4 Teddy, 10 Goldie.
+    /// The hero's dance: the Ears dance's own two-step (`EarsTwoStep`, BlobBrain+Ears.swift) on a private reactor, on a fixed slow beat, in place, no music and no listening (the real `Ears.shared` is never touched). The Jelmiko step in unison.
+    @MainActor static func makeDancer() -> EarsReactor {
+        let r = EarsReactor(); r.store = nil; r.lineUpAfter = nil; r.twoStepOnly = true
+        return r
+    }
     static let heroSpecies = [17, 4, 10]
     static func heroIDs() -> [Int] { heroSpecies.enumerated().map { JellyRoster.previewID(species: $1, slot: $0) } }
     /// The type scale: 1 on a phone, 1.2 to 1.5 on an iPad (from the window's short side), so the iPad's page fills its display.
-    static func scale(width: CGFloat, height: CGFloat, isPad: Bool) -> CGFloat { isPad ? min(1.5, max(1.2, min(width, height) / 700)) : 1 }
+    static func scale(width: CGFloat, height: CGFloat, isPad: Bool) -> CGFloat { isPad ? min(1.5, max(1.2, min(width, height) / 700)) : (height > width ? min(1.15, max(1, height / 820)) : 1) }
 }
 
 struct FullGamePageView: View {
@@ -95,15 +102,29 @@ struct FullGamePageView: View {
 
     // MARK: layouts
 
+    /// The hero's vertical extent as fractions of the stage square: the highest head (and ear) to the bottom of the ring's glow. The layout box is exactly this tall, so no empty band hides in the square's transparent top and bottom.
+    private var heroExtent: (top: CGFloat, bottom: CGFloat) {
+        let proj = GameCamera.projectRow(spots: rowSpots)
+        let top = proj.map { CGFloat($0.top.y) }.min() ?? 0.3
+        let ringTop = heroRing(side: 1)
+        return (max(0, top - 0.09), min(1.2, ringTop.yc + ringTop.h * 0.78 + 0.02))
+    }
+    private var extentH: CGFloat { max(0.3, heroExtent.bottom - heroExtent.top) }
+
     private func portrait(W: CGFloat, H: CGFloat, ts: CGFloat) -> some View {
         let big = dts.isAccessibilitySize
-        let colW = min(W - 2 * Space.gutter, 640 * ts)
+        let compact = H < 720
+        let colW = PadLayout.isPad ? W - 2 * 28 : W - 2 * Space.gutter
+        let textW = PadLayout.isPad ? min(colW, 760) : colW
         let column = VStack(spacing: 0) {
             if big { hero(side: min(W - 2 * Space.gutter, 320)).padding(.bottom, Space.row) }
-            else { heroFlex().frame(maxHeight: colW) }
-            titleBlock(ts: ts)
-            perksCard(ts: ts).padding(.top, Space.groupTight)
-            buyBlock(ts: ts).padding(.top, Space.section)
+            else { heroFlex(maxSide: colW).frame(maxHeight: .infinity) }
+            VStack(spacing: 0) {
+                titleBlock(ts: ts, compact: compact)
+                perksCard(ts: ts, compact: compact).padding(.top, compact ? Space.row : Space.groupTight)
+                buyBlock(ts: ts).padding(.top, compact ? Space.row : Space.section)
+            }
+            .frame(width: textW)
         }
         .frame(width: colW)
         .padding(.top, inset.top + 48).padding(.bottom, max(inset.bottom, Space.gutter) + 8)
@@ -116,16 +137,19 @@ struct FullGamePageView: View {
 
     private func landscape(W: CGFloat, H: CGFloat, ts: CGFloat) -> some View {
         let left = max(inset.left, 0), right = max(inset.right, 0)
+        if PadLayout.isPad { return AnyView(padLandscape(W: W, H: H, ts: ts, left: left, right: right)) }
         let gap = Space.section
-        let rightW = min(max(W * 0.42 - right, 320), 560 * ts)
+        let rightW = min(max(W * 0.42 - right, 320), 560)
         let heroW = W - left - right - rightW - gap - 2 * Space.gutter
-        let side = min(heroW, H - max(inset.top, 8) - max(inset.bottom, 16) - 16)
-        return HStack(spacing: gap) {
-            hero(side: max(side, 120)).frame(width: heroW, height: H).padding(.leading, 0)
+        return AnyView(HStack(spacing: gap) {
+            GeometryReader { g in
+                hero(side: max(min(heroW, (g.size.height - 16) / extentH), 120)).frame(width: g.size.width, height: g.size.height)
+            }
+            .frame(width: heroW, height: H)
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
-                    titleBlock(ts: ts)
-                    perksCard(ts: ts).padding(.top, Space.groupTight)
+                    titleBlock(ts: ts, compact: false)
+                    perksCard(ts: ts, compact: false).padding(.top, Space.groupTight)
                     buyBlock(ts: ts).padding(.top, Space.section)
                 }
                 .frame(width: rightW)
@@ -136,66 +160,95 @@ struct FullGamePageView: View {
             .frame(width: rightW)
         }
         .padding(.leading, left + Space.gutter).padding(.trailing, right + Space.gutter)
-        .frame(width: W, height: H, alignment: .leading)
+        .frame(width: W, height: H, alignment: .leading))
+    }
+
+    /// iPad sideways: the hero across the top (it takes all the height the words leave), then the title, and the list and the buy block side by side. A left / right split would leave a wide, short hero in a tall pane.
+    private func padLandscape(W: CGFloat, H: CGFloat, ts: CGFloat, left: CGFloat, right: CGFloat) -> some View {
+        let colW = W - left - right - 2 * 40
+        let half = (min(colW, 1240) - 32) / 2
+        return VStack(spacing: 0) {
+            heroFlex(maxSide: colW).frame(maxHeight: .infinity)
+            titleBlock(ts: ts, compact: false)
+            HStack(alignment: .center, spacing: 32) {
+                perksCard(ts: ts, compact: false).frame(width: half)
+                buyBlock(ts: ts).frame(width: half)
+            }
+            .padding(.top, Space.groupTight)
+        }
+        .padding(.top, max(inset.top, 8) + 44).padding(.bottom, max(inset.bottom, 24) + 8)
+        .padding(.leading, left + 40).padding(.trailing, right + 40)
+        .frame(width: W, height: H)
     }
 
     // MARK: the hero
 
-    private func heroFlex() -> some View {
+    private func heroFlex(maxSide: CGFloat) -> some View {
         GeometryReader { g in
-            hero(side: max(min(g.size.width, g.size.height), 120)).frame(width: g.size.width, height: g.size.height)
+            hero(side: max(min(maxSide, g.size.width, g.size.height / extentH), 120)).frame(width: g.size.width, height: g.size.height)
         }
     }
 
-    /// Three Jelmiko on one gold-ringed stage: the real 3D stage (the Spring's own row, `ShowcaseStage` + `PickerCamera.setRow`), the ring drawn under their feet where the camera puts them.
-    private func hero(side: CGFloat) -> some View {
-        _ = camEpoch
+    /// The ring under the three bodies, as fractions of the stage square: its centre (x, y), width and height. Centred on the feet (a touch lower, so the feet stand well inside it).
+    private func heroRing(side: CGFloat) -> (xc: CGFloat, yc: CGFloat, w: CGFloat, h: CGFloat) {
         let proj = GameCamera.projectRow(spots: rowSpots)
         let xs = proj.map { CGFloat($0.foot.x) }, ys = proj.map { CGFloat($0.foot.y) }
         let bw = CGFloat(proj.map(\.bodyW).max() ?? 0.3)
-        let xc = ((xs.min() ?? 0.5) + (xs.max() ?? 0.5)) / 2 * side
-        let yf = (ys.reduce(0, +) / CGFloat(max(ys.count, 1))) * side
-        let ringW = min(side * 0.98, ((xs.max() ?? 0.7) - (xs.min() ?? 0.3) + bw * 1.5) * side), ringH = ringW * 0.2
+        let w = min(0.98, ((xs.max() ?? 0.7) - (xs.min() ?? 0.3) + bw * 1.7)), h = w * 0.2
+        let yf = ys.reduce(0, +) / CGFloat(max(ys.count, 1))
+        return (((xs.min() ?? 0.5) + (xs.max() ?? 0.5)) / 2 * side, (yf + h * 0.1) * side, w * side, h * side)
+    }
+
+    /// Three Jelmiko on one gold-ringed stage: the real 3D stage (the Spring's own row, `ShowcaseStage` + `PickerCamera.setRow`), the ring drawn under their feet where the camera puts them.
+    /// The box is `side` wide and only as tall as the picture (`extentH`): the square stage is drawn shifted up inside it.
+    private func hero(side: CGFloat) -> some View {
+        _ = camEpoch
+        let ext = heroExtent
+        let r = heroRing(side: side)
+        let xc = r.xc, yc = r.yc, ringW = r.w, ringH = r.h
         return ZStack(alignment: .topLeading) {
             Circle().fill(RadialGradient(stops: [.init(color: Lux.gold.opacity(0.26), location: 0), .init(color: Lux.gold.opacity(0.07), location: 0.66), .init(color: Lux.gold.opacity(0), location: 1)], center: .center, startRadius: 0, endRadius: side * 0.5))
                 .frame(width: side, height: side).offset(x: 0, y: -side * 0.04)
             Ellipse().fill(RadialGradient(colors: [Lux.gold.opacity(0.38), Lux.gold.opacity(0)], center: .center, startRadius: 0, endRadius: ringW * 0.5))
-                .frame(width: ringW * 1.15, height: ringH * 1.5).blur(radius: 6).offset(x: xc - ringW * 0.575, y: yf - ringH * 0.75 + ringH * 0.2)
+                .frame(width: ringW * 1.15, height: ringH * 1.5).blur(radius: 6).offset(x: xc - ringW * 0.575, y: yc - ringH * 0.75)
             Ellipse().fill(RadialGradient(stops: [.init(color: Color(hex: 0x56307E), location: 0), .init(color: Color(hex: 0x33175A), location: 0.55), .init(color: Color(hex: 0x1F0D3A), location: 1)], center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: ringW * 0.5))
                 .overlay(Ellipse().strokeBorder(Lux.gold, lineWidth: 1.5))
                 .shadow(color: Lux.gold.opacity(0.45), radius: 13)
-                .frame(width: ringW, height: ringH).offset(x: xc - ringW / 2, y: yf - ringH / 2 + ringH * 0.2)
-            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
+                .frame(width: ringW, height: ringH).offset(x: xc - ringW / 2, y: yc - ringH / 2)
+            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true; if !reduce { m.heroDancer = FullGamePageKit.makeDancer() } }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
                 .frame(width: side, height: side)
                 .opacity(ready ? 1 : 0).animation(reduce ? nil : .easeInOut(duration: 0.3), value: ready)
                 .allowsHitTesting(false)
         }
         .frame(width: side, height: side, alignment: .topLeading)
+        .offset(y: -ext.top * side)
+        .frame(width: side, height: (ext.bottom - ext.top) * side, alignment: .topLeading)
         .accessibilityElement().accessibilityLabel("Three Jelmiko together").accessibilityIdentifier("fullgame-stage")
     }
 
     // MARK: words
 
-    private func titleBlock(ts: CGFloat) -> some View {
+    private func titleBlock(ts: CGFloat, compact: Bool) -> some View {
         VStack(spacing: 4 * ts) {
-            Text(FullGamePageKit.title).font(Lux.font(32 * ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+            Text(FullGamePageKit.title).font(Lux.font((compact ? 28 : 32) * ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
             Text(FullGamePageKit.oneTime).font(Lux.font(14 * ts, .bold)).foregroundStyle(Lux.gold)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func perksCard(ts: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 10 * ts) {
+    private func perksCard(ts: CGFloat, compact: Bool) -> some View {
+        let icon: CGFloat = (compact ? 28 : 32) * ts
+        return VStack(alignment: .leading, spacing: (compact ? 6 : 10) * ts) {
             ForEach(FullGamePageKit.perks, id: \.text) { p in
                 HStack(spacing: 12 * ts) {
-                    Image(systemName: p.symbol).font(.system(size: 15 * ts, weight: .heavy)).foregroundStyle(Lux.gold)
-                        .frame(width: 32 * ts, height: 32 * ts).background(Circle().fill(Color.white.opacity(0.08))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.45), lineWidth: 1))
-                    Text(p.text).font(Lux.font(17 * ts, .bold)).foregroundStyle(Lux.cream).fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: p.symbol).font(.system(size: icon * 0.47, weight: .heavy)).foregroundStyle(Lux.gold)
+                        .frame(width: icon, height: icon).background(Circle().fill(Color.white.opacity(0.08))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.45), lineWidth: 1))
+                    Text(p.text).font(Lux.font(17 * ts, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                 }
             }
         }
-        .padding(Space.card * ts).frame(maxWidth: .infinity, alignment: .leading)
+        .padding((compact ? 12 : Space.card) * ts).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous).fill(Color.white.opacity(0.07))
             .overlay(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous).strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1)))
         .accessibilityElement(children: .combine).accessibilityIdentifier("fullgame-perks")
@@ -219,7 +272,7 @@ struct FullGamePageView: View {
                 .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? (store.isFullGamePending ? label : FullGameCTA.accessibilityRetry))
                 HStack(spacing: 6) {
                     Image(systemName: "creditcard").font(.system(size: 13 * ts, weight: .bold)).foregroundStyle(Lux.gold)
-                    Text("Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream)
+                    Text("Costs Real Money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream)
                 }
                 .frame(minHeight: 18)
                 Button {
@@ -273,6 +326,8 @@ struct FullGameHost: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var open = false
     @State private var rosterAtOpen: [Int] = []
+    @State private var focusSpotsAtOpen: [SIMD2<Float>] = []          // (the three-Jelmiko close-up sets the camera's GLOBAL focus spots: the Spring's one-Jelmiko close-up must get its own back, or he comes back small)
+    @State private var focusFramedAtOpen: [SIMD2<Float>] = []
 
     var body: some View {
         GeometryReader { geo in
@@ -306,6 +361,7 @@ struct FullGameHost: View {
 
     private func openNow() {
         rosterAtOpen = JellyRoster.current          // (the 3D stage overwrites it: this is what goes back)
+        focusSpotsAtOpen = GameCamera.focusSpots; focusFramedAtOpen = GameCamera.focusFramed
         AudioHub.shared.play(.sparkle, volume: 0.6)
         withAnimation(.easeInOut(duration: reduce ? 0.2 : 0.4)) { open = true }
     }
@@ -321,5 +377,7 @@ struct FullGameHost: View {
     private func restoreGlobals() {
         if !rosterAtOpen.isEmpty { JellyRoster.current = rosterAtOpen }
         if PhotoCam.active { PhotoCam.active = false; PhotoCam.reset() }
+        GameCamera.focusSpots = focusSpotsAtOpen; GameCamera.focusFramed = focusFramedAtOpen
     }
 }
+

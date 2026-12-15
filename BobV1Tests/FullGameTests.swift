@@ -170,10 +170,11 @@ final class FullGameTests: XCTestCase {
     }
 
     func testPageListsOnlyWhatTheCodeGates() throws {
-        XCTAssertEqual(FullGamePageKit.perks.map(\.text), ["Adopt up to three Jelmiko", "Every colour at the Jelly Spring", "Rare colour notices"])
+        XCTAssertEqual(FullGamePageKit.perks.map(\.text), ["Adopt Up to Three Jelmiko", "Every Colour at the Jelly Spring", "Rare Colour Alerts at Home", "Unlocks the Premium Pack Store"])
         XCTAssertEqual(JellyRoster.maxCount, 3); XCTAssertEqual(FullGame.freeCap, 1)
         XCTAssertTrue(try source("Start/AdoptionCenter.swift").contains("mode == .more && !store.hasFullGame"))
         XCTAssertTrue(try source("GameCare+RareNotice.swift").contains("guard fullGame,"))
+        XCTAssertTrue(try source("Store/SpringStore.swift").contains("guard FullGame.unlocked else { return .unavailable }"), "the premium pack store needs the Full Game")
         XCTAssertEqual(FullGamePageKit.heroSpecies.map { SpeciesInfo.springTab(of: $0) }, [.gems, .critters, .shinies])
         XCTAssertEqual(Set(FullGamePageKit.heroIDs()).count, 3)
     }

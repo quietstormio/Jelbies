@@ -682,6 +682,12 @@ final class MelonController: NSObject, MTKViewDelegate {
         lapEnd(.audio, &lt)
         let pe = PerfProbe.begin()
         if game, !model.preview { Ears.shared.tick(actors: actors, care: model.care, dt: sim.stepDt) }          // (a showcase does not listen: the real room's ears stay)
+        if game, model.preview, let r = model.heroDancer {          // the Full Game page's hero: the Ears two-step on a private reactor, a fixed 96 bpm beat, in place
+            let js = actors.compactMap { a in a.brain.map { EarsReactor.Jelly(id: a.id, brain: $0, sim: a.sim) } }
+            let now = CACurrentMediaTime()
+            if !r.isDancing { r.handle(.musicStarted(EarBeat(bpm: 96, anchor: now, strength: 2)), jellies: js, now: now) }
+            r.tick(jellies: js, dt: sim.stepDt, now: now)
+        }
         PerfProbe.end("ears.tick", pe)      // sound reactions (Audio/EarsListener.swift)
         if game, BubbleWand.shared.active {          // the bubble wand toy (Toys/BubbleWand.swift): bubbles float, the Jelbies watch / chase / pop them
             let pb = PerfProbe.begin()
