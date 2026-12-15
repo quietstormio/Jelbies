@@ -121,7 +121,7 @@ nonisolated enum RaceHelp {
         case .whirlpool: return "One big loop out and back, twelve hurdles. Keep your rhythm."
         }
     }
-    /// The "How to play" rows of the race lobby.
+    /// The "How to Play" rows of the race lobby.
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
         (.feet, "Pull and let go", "Pull down anywhere, then let go in the green to hop."),
         (.bend, "Hop again at once", "Hop again as you land. Perfect hops in a row make each hop faster, up to five."),

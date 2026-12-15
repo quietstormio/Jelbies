@@ -109,7 +109,7 @@ struct CoachPointer: SwiftUI.Shape {
     }
 }
 
-/// The primary button: ONE view for the tour's "Show me how", every tip's "Got it" and the forfeit sheet's button.
+/// The primary button: ONE view for the tour's "Show me how", every tip's "Got It" and the forfeit sheet's button.
 struct CoachButton: View {
     let title: String
     var label: String? = nil
@@ -152,12 +152,15 @@ struct CoachSkipChip: View {
     var minWidth: CGFloat = 0
     var fontSize: CGFloat? = nil          // (the intro card and a narrow card's button row: the same label size as the primary button)
     var height: CGFloat = 32          // the intro card's row draws it as tall as the primary button (44)
+    var label = "Skip"
+    var icon: String? = "forward.fill"
+    var hint = "Skips the tutorial"
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text("Skip").font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip())
-                Image(systemName: "forward.fill").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
+                Text(label).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip()).lineLimit(1).minimumScaleFactor(0.8)
+                if let icon { Image(systemName: icon).font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
             }
             .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minWidth: minWidth, minHeight: height)
             .background(Capsule().fill(Color.white.opacity(0.95)))
@@ -166,7 +169,7 @@ struct CoachSkipChip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Skip").accessibilityHint("Skips the tutorial").accessibilityIdentifier(id)
+        .accessibilityLabel(label).accessibilityHint(hint).accessibilityIdentifier(id)
     }
 }
 

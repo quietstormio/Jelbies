@@ -110,13 +110,18 @@ final class VolleyFlow {
     private(set) var coachPending = false
     private(set) var coachStep = 0
     /// Whether this match shows the card (tests set it; the app: not a unit-test host, the "volleycoach" flag not set; the same TipBook flag pattern as the race's card).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("volleycoach") }
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("volleycoach") && !TipBook.shared.isDisabled }
     @ObservationIgnored var coachSeen: () -> Void = { TipBook.shared.markSeen("volleycoach") }
     static let coachSteps = 5
     /// "Next": the next rule; after the last one the card goes, the flag is written and the match starts.
     func advanceCoach() {
         guard coachPending else { return }
         if coachStep + 1 < Self.coachSteps { coachStep += 1; return }
+        coachPending = false; coachSeen(); refreshUI()
+    }
+    /// Disable > Yes on the card: the card goes, the match starts (the flag is written like after the last Next).
+    func skipCoach() {
+        guard coachPending else { return }
         coachPending = false; coachSeen(); refreshUI()
     }
     var hasResults: Bool { sim?.phase == .over }

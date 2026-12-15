@@ -87,7 +87,7 @@ final class Tutorial {
         TutorialStep(id: "care.menu", chapter: 2, kind: .spot, title: "Care, dress-up and more are in here.", text: "Tap the heart to close it.", target: "care", pinned: true, wait: .menuClosed),
         // 3 Go out
         TutorialStep(id: "out.go", chapter: 3, kind: .spot, title: "Tap Go out.", text: "Visit the town.", target: "goout", beside: true, wait: .townOpen),
-        TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got it", place: .top, wait: .button),
+        TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got It", place: .top, wait: .button),
         // the Go out screens close here: the walkthrough ends in the room
         TutorialStep(id: "bag.show", chapter: 3, kind: .spot, title: "This is your Bag.", text: "Your food, clothes and toys are inside.", button: "Next", target: "bag", wait: .button, missing: .advance),
         TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Have fun together.", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's go!", place: .top, wait: .button),
@@ -224,7 +224,7 @@ final class Tutorial {
         index = i; serial += 1; stepStart = now(); missingSince = nil; sawMenuOpen = false; sawMenuClosed = false; sawUnsatisfied = false
         if DevArgs.enabled { NSLog("[tut] -> %@", steps.indices.contains(i) ? steps[i].id : "-") }
         if step?.id == "finale" { onFinale?() }          // confetti over the room, then the Get started card
-        if step?.id == "out.town", !replay { TipBook.shared.markSeen("town") }          // this card already says what the "Where to?" tip says
+        if step?.id == "out.town", !replay { TipBook.shared.markSeen("town") }          // this card already says what the "Where To?" tip says
         if let s = step, !replay, !isHint, s.chapter > furthestChapter { defaults.set(s.chapter, forKey: Self.chapterKey) }
     }
 

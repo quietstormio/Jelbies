@@ -67,7 +67,7 @@ struct PremiumBanner: View {
             VStack(alignment: .leading, spacing: 2 * sc) {
                 Text("Fresh fits").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Premium packs \u{00B7} Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
+                Text("Premium Packs \u{00B7} Costs Real Money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

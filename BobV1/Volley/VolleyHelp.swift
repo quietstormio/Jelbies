@@ -1,12 +1,12 @@
 //
 //  VolleyHelp.swift
-//  The five Jelly Volleyball steps, in one place: the lobby's "How to play" sheet and the first match's coach card read the same strings.
+//  The five Jelly Volleyball steps, in one place: the lobby's "How to Play" sheet and the first match's coach card read the same strings.
 //
 
 import Foundation
 
 enum VolleyHelp {
-    /// The "How to play" rows of the volleyball lobby (also the five steps of the first-match card, shown on the court right before the first serve). Every sentence is checked against the code:
+    /// The "How to Play" rows of the volleyball lobby (also the five steps of the first-match card, shown on the court right before the first serve). Every sentence is checked against the code:
     /// walking = the left-half stick (VolleyChrome.courtLayer); Hit = the bottom-right button, whose label is Bump / Set / Spike (VolleySim.hitLabel); the ring = VolleyScene.timingRing, gold in the Perfect window;
     /// aim = a slide on Hit (VolleyChrome.hit -> VolleySim.setAim); serve = Toss, then Serve! at the gold arc (VolleySim.tap, serveArc); a point = VolleySim.landed (the fourth-touch fault is left to the in-game "4 touches" call-out); pay = VolleyFlow.settle.
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [

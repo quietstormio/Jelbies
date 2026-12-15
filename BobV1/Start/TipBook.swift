@@ -56,28 +56,39 @@ final class TipBook {
     /// ADDING AN ID HERE REQUIRES adding it to `MessageStyleTests.tutorialAllowList` with a note that it is an INSTRUCTION (teaches how to use something). A reward / notification / status is a banner, never a card here.
     nonisolated static let ids = ["feed", "clean", "tricks", "book", "dress", "play", "shop", "town", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"]
     nonisolated static var allKeys: [String] { ids.map { key($0) } }
+    /// "Disable" on a tip / coach card, then Yes on "Disable Helpers?": no tip card and no coach card shows again (banners are not cards and are unaffected). "Show tips again" in Settings clears it.
+    nonisolated static let disabledKey = "Jelbies.tips.disabled.v1"
+    /// True once the player turned the helpers off. Read by the tip queue and by the race / volleyball / Show coach-card gates.
+    var isDisabled: Bool { defaults.bool(forKey: Self.disabledKey) }
+    /// Yes on "Disable Helpers?": the flag is written, the card up goes, the queue empties, and the first-day tour (if it is running) ends.
+    func disableHelpers() {
+        defaults.set(true, forKey: Self.disabledKey)
+        queue.removeAll(); suspended = nil
+        if current != nil { hide() }
+        if FirstDayTour.shared.holdsGame { FirstDayTour.shared.skip() }
+    }
     /// The coach cards that keep their flags beside the tips (Show coach + its old one-line tip, volleyball coach): "Show tips again" clears these too.
     nonisolated static var coachKeys: [String] { [ShowFlow.coachKey, ShowFlow.trickTutorialKey, key("volleycoach")] }
 
     /// The cards, word for word from the design (the Play card wording is the spec's spare line, "bump" made "bumps").
     static let cards: [TipCard] = [
         TipCard(id: "feed", symbol: "fork.knife", title: "Feeding", body: "Tap a food to put it on the tray. No food? Get some in the Shop."),
-        TipCard(id: "clean", symbol: CareMenu.cleanSymbol, title: "Bath time", body: "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility."),
+        TipCard(id: "clean", symbol: CareMenu.cleanSymbol, title: "Bath Time", body: "Scrub, rinse, then polish to shine. Need a hand? Turn on Bath helper in Accessibility."),
         TipCard(id: "tricks", symbol: HUDMenu.symbol(.tricks), title: "Tricks", body: "Tap a trick and your Jelmiko does it. Locked ones are in the Shop."),
-        TipCard(id: "book", symbol: "book.closed.fill", title: "Trick book", body: "Tap a trick to see it, or say its word. Add nicknames your Jelmiko will answer to."),
-        TipCard(id: "dress", symbol: HUDMenu.symbol(.dress), title: "Dress up", body: "Tap Wear to put clothes on. Get more clothes in the Shop."),
+        TipCard(id: "book", symbol: "book.closed.fill", title: "Trick Book", body: "Tap a trick to see it, or say its word. Add nicknames your Jelmiko will answer to."),
+        TipCard(id: "dress", symbol: HUDMenu.symbol(.dress), title: "Dress Up", body: "Tap Wear to put clothes on. Get more clothes in the Shop."),
         TipCard(id: "play", symbol: HUDMenu.symbol(.play), title: "Play", body: "Pick a toy. Flick a ball and they bump it back, or hold the bubble wand and they chase the bubbles."),
         TipCard(id: "shop", symbol: "bag.fill", title: "The Shop", body: "Spend JellyCoins on food, clothes and tricks. It all goes to your Bag."),
-        TipCard(id: "town", symbol: "door.left.hand.open", title: "Where to?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
+        TipCard(id: "town", symbol: "door.left.hand.open", title: "Where To?", body: "Race, dance and play to earn JellyCoins. Spend them in the Shop."),
         TipCard(id: "spring", symbol: "drop.fill", title: "The Jelly Spring", body: "Find a kind you love, then tap its button. Up to three can live at home."),
         TipCard(id: "park", symbol: "tree.fill", title: "The Park", body: "Tap a visitor to see their card. The more they play together, the closer friends they become."),
         TipCard(id: "trophies", symbol: "trophy.fill", title: "Trophies", body: "Win races, shows and volleyball matches. Every trophy is kept here."),
         TipCard(id: "race", symbol: "flag.checkered", title: "Jelly Race", body: RaceHelp.tip),
-        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "Match today's theme with clothes from the Shop, then dance and do a trick."),
+        TipCard(id: "show", symbol: HUDMenu.symbol(.tricks), title: "Jelly Show", body: "Dress in today\u{2019}s style. A gold edge means a match.\nPick a stage. Bigger stages pay more.\nDance to the beat, then pick three tricks."),
         TipCard(id: "volley", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", title: "Jelly Volleyball", body: "Your first match starts with a quick lesson on how to play."),
         TipCard(id: "camp", symbol: "tent.fill", title: "Jelmiko Camp", body: "When home is full, the others wait here. Tap one to bring them home."),
-        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
-        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
+        TipCard(id: "powerup", symbol: "bolt.fill", title: "Power-Up!", body: "Some foods give a boost for a while. The Shop shows which ones."),
+        TipCard(id: "styles", symbol: "flask.fill", title: "Jelly Show Styles", body: "Food fills these jars. Fuller jars in today's style score more in the Show."),
     ]
     static func card(_ id: String) -> TipCard? { cards.first { $0.id == id } }
 
@@ -110,7 +121,7 @@ final class TipBook {
     private(set) var open: Set<String> = []
     /// The card's frame in window points while it is drawn (the tap-outside check reads it).
     @ObservationIgnored var cardFrame: CGRect = .zero
-    /// Landscape "Where to?": the island fills the screen, so the card covers map buttons whatever its place; there only "Got it" takes touches and the rest of the card lets them through to the map.
+    /// Landscape "Where To?": the island fills the screen, so the card covers map buttons whatever its place; there only "Got It" takes touches and the rest of the card lets them through to the map.
     @ObservationIgnored var passThrough = false
     @ObservationIgnored var gotItFrame: CGRect = .zero
     /// Screens that hold every card while they are up (Settings, a "?" sheet, Photo mode): `hold("settings", true)`.
@@ -166,7 +177,7 @@ final class TipBook {
 
     /// A screen's trigger. Ignored when the flag is set, the id is already queued / up, or `ready` is false (the Camp card waits for somebody to be there).
     func request(_ id: String, when ready: Bool = true) {
-        guard ready, Self.card(id) != nil else { return }
+        guard ready, !isDisabled, Self.card(id) != nil else { return }
         guard forced == id || !isSeen(id) else { return }
         guard current != id, !queue.contains(id) else { return }
         queue.append(id)
@@ -223,6 +234,7 @@ final class TipBook {
     /// The pump: shows the first queued card whose screen is open (flag written now), or hides the one up when the game becomes busy.
     func tick() {
         trackCover()
+        if isDisabled, !queue.isEmpty || current != nil { queue.removeAll(); if current != nil { drop() } }
         let ctx = context()
         if let c = current {
             if coverUp() { noteCover(); return }          // under a cover: nothing changes (it comes back as it was, or is dropped below once the cover lifts and its place is not the one up)
@@ -247,7 +259,7 @@ final class TipBook {
 
     /// Settings > Show tips again: every tip flag goes, the queue empties. The first-day tour's flag stays.
     func resetFlags() {
-        for k in Self.allKeys + Self.coachKeys { defaults.removeObject(forKey: k) }
+        for k in Self.allKeys + Self.coachKeys + [Self.disabledKey] { defaults.removeObject(forKey: k) }
         queue.removeAll(); current = nil; cardFrame = .zero; lastEnd = nil
     }
 

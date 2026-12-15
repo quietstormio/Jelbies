@@ -18,7 +18,7 @@ final class CampHomeUITests: XCTestCase {
         if env["CAMP_LANDSCAPE"] == "1" { XCUIDevice.shared.orientation = .landscapeLeft }
         let shot = { (n: String) in try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(tag)_\(n).png")) }
         XCTAssertTrue(app.otherElements["camp-header"].waitForExistence(timeout: 60))
-        let got = app.buttons["Got it"]
+        let got = app.buttons["Got It"]
         if got.waitForExistence(timeout: 4) { got.tap() }
         XCTAssertTrue(app.buttons["camp-home"].waitForExistence(timeout: 10))
         let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'camp-chip-'")).firstMatch

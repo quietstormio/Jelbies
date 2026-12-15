@@ -73,7 +73,7 @@ enum TourLayout {
         return min(w, max(size.width * 0.4, 180))
     }
 
-    /// The town step on a phone held sideways: the card stands in the right pane (the first spot `SidewaysTour.place` tries: nothing on the Go out screens is an obstacle), so the "Where to?" map takes the room to the left of it:
+    /// The town step on a phone held sideways: the card stands in the right pane (the first spot `SidewaysTour.place` tries: nothing on the Go out screens is an obstacle), so the "Where To?" map takes the room to the left of it:
     /// the screen x its right edge may reach (12 pt before the card). The card itself does not move (one width, one right edge for every sideways card).
     static func townMapRight(size: CGSize, safe: UIEdgeInsets) -> CGFloat {
         let step = Tutorial.homeSteps.first { $0.id == "out.town" }!
@@ -84,7 +84,7 @@ enum TourLayout {
     /// `tilesTop` is where the tiles start with no spacer; a spacer of height h moves them down by h + 12 (one more stack gap), so h = card bottom - tilesTop.
     static func townTileClear(cardBottom: CGFloat, tilesTop: CGFloat) -> CGFloat { max(0, cardBottom - tilesTop) }
 
-    /// The "Where to?" map (the sky card) of an iPad held sideways, as `TownView` / `TownPadLayout` place it: the screen x span of the left 60 % of the page. The tile block stands right of it.
+    /// The "Where To?" map (the sky card) of an iPad held sideways, as `TownView` / `TownPadLayout` place it: the screen x span of the left 60 % of the page. The tile block stands right of it.
     static func townPadMap(size: CGSize, padScale: CGFloat) -> (minX: CGFloat, maxX: CGFloat) {
         let w = min(size.width - 2 * Space.gutter * padScale, 900 * padScale), x0 = (size.width - w) / 2
         return (x0, x0 + TownPadLayout.make(size: CGSize(width: w, height: size.height), pad: padScale, count: 10).mapW)

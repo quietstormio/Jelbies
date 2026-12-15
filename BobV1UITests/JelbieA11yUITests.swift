@@ -208,7 +208,7 @@ final class TrickBookTypingUITests: XCTestCase {
         sleep(1); shot("after_send")
     }
 
-    /// "Got it" on the tip card over the trick book sheet closes the card only: the book stays open.
+    /// "Got It" on the tip card over the trick book sheet closes the card only: the book stays open.
     @MainActor func testGotItKeepsBookOpen() {
         let app = XCUIApplication()
         app.launchArguments += ["-NewGame", "bob", "-MainMenu", "0", "-TipsReset", "1", "-VoiceFakeMic", "1", "-VoiceLearned", "1"]

@@ -40,7 +40,7 @@ final class PickersIntCaptureUITests: XCTestCase {
         let skip = app.buttons["Skip"]; if skip.waitForExistence(timeout: 2) { skip.tap() }
         XCTAssertTrue(app.buttons["Next Jelmiko"].waitForExistence(timeout: 120))
         sleep(4)
-        let tip = app.buttons["Got it"]; if tip.waitForExistence(timeout: 5) { tip.tap(); sleep(1) }
+        let tip = app.buttons["Got It"]; if tip.waitForExistence(timeout: 5) { tip.tap(); sleep(1) }
         shot("spring_tabs_a")
         for t in ["originals", "specials", "seasons", "new"] {
             let b = el(app, "spring-tab-\(t)")

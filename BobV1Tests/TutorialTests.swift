@@ -466,7 +466,7 @@ final class TutorialTests: XCTestCase {
         let closeBefore = signals.closeTown
         t.jump(toID: "out.town")
         XCTAssertEqual(confetti, 0)
-        TutorialDriver.advance(t)          // "Got it": the Go out screens are asked to close
+        TutorialDriver.advance(t)          // "Got It": the Go out screens are asked to close
         XCTAssertEqual(signals.closeTown, closeBefore + 1, "the Go out screens close before the last steps")
         XCTAssertEqual(t.step?.id, "bag.show")
         XCTAssertEqual(t.step?.target, "bag", "the bag button in the room is highlighted, no screen opens")

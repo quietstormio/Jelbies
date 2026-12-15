@@ -201,6 +201,8 @@ final class ShowFlow {
     static let performSeconds: Float = 2.6
     /// How long the judged walk-on (Look) shows before it moves on by itself.
     static let lookSeconds: Float = 3
+    /// The Look round waits for the "Start Dance Contest" tap (the owner: it must not run straight into the dance).
+    @ObservationIgnored var lookWaitsForTap = true
 
     init() {}
     nonisolated deinit {}
@@ -268,14 +270,29 @@ final class ShowFlow {
     static let trickTutorialKey = "show.hint.pickMove"          // (the old tip's flag: still read, never written)
     @ObservationIgnored var tutorialDefaults: UserDefaults = .standard
     /// Whether this show shows the coach (tests set it; the app: not a unit-test host, not the dev auto player, neither flag set).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isDisabled }
+    /// The how-to-play cards (ShowHelp.coachSteps: 0 = the Dance, 1 = the Trick) come when THAT round starts, first Show only. `coachWanted` is decided when the show begins; `coachPending` is a card being up.
     private(set) var coachPending = false
     private(set) var coachStep = 0
-    /// "Next": the following step, or (after the last) the card goes, the flag is written and the show goes on exactly as before.
+    private(set) var coachWanted = false
+    @ObservationIgnored private var coachDue: Int?
+    /// "Disable Helpers" was answered Yes (TipBook); a card never waits then, and one that is up when it flips is released by the next tick.
+    @ObservationIgnored var helpersDisabled: () -> Bool = { TipBook.shared.isDisabled }
+    /// "Got It": the card goes and the round starts; the flag is written after the Trick card (the last).
     func advanceCoach() {
         guard coachPending else { return }
-        if coachStep + 1 < ShowHelp.steps.count { coachStep += 1 } else { coachPending = false; tutorialDefaults.set(true, forKey: Self.coachKey) }
+        coachPending = false
+        if coachStep + 1 >= ShowHelp.coachSteps.count { tutorialDefaults.set(true, forKey: Self.coachKey); coachWanted = false }
         revision += 1
+    }
+    private func offerCoach(_ step: Int) {
+        guard coachWanted, !helpersDisabled() else { return }          // (a card only ever waits while it can be on screen; Disable / seen / disabled helpers: the round starts at once)
+        coachStep = step; coachPending = true
+    }
+    /// Disable > Yes on the card: the card goes, the flag is written, the show goes on.
+    func skipCoach() {
+        guard coachPending else { return }
+        coachPending = false; coachWanted = false; tutorialDefaults.set(true, forKey: Self.coachKey); revision += 1
     }
     /// The trick menu takes taps: his go, the round not over, no entrant still to go before him.
     var pickLive: Bool { trickStage == .pick && !(sim?.tricksDone ?? true) && !prePending && !trickEntering }
@@ -376,7 +393,8 @@ final class ShowFlow {
         sim = ShowSim(rank: r, theme: theme, dayKey: day, player: input, rivals: rivals, seed: seed)
         danceSong = DanceSong.pick(seed: seed)
         resetStage()
-        coachPending = !auto && coachNeeded() && !tutorialDefaults.bool(forKey: Self.coachKey) && !tutorialDefaults.bool(forKey: Self.trickTutorialKey)          // (first Show only)
+        coachPending = false
+        coachWanted = !auto && coachNeeded() && !tutorialDefaults.bool(forKey: Self.coachKey) && !tutorialDefaults.bool(forKey: Self.trickTutorialKey)          // (first Show only: the Dance and Trick cards come as those rounds start)
         phase = .fade; fadeDest = .stage; fadeStage = .out; holdT = 0; swapped = false; leaving = false
         started += 1
         JLog.show("show begin rank=\(r.rawValue) seed=\(seed) pre=\((0..<3).map { preCount(turn: $0) })")
@@ -387,7 +405,7 @@ final class ShowFlow {
         beat = .idle; countdown = 0; countdownLeft = 0; audioWait = 0; song = 0; flash = nil; flashAge = 0; dancedAge = 0; lookAge = 0; goAge = 0
         danceT = 0; danceMusicOn = false; danceHeard = false; danceAudioWait = 0; danceFallback = nil; danceNoClock = 0
         trickStage = .pick; clock = 0; lastTurn = nil; performLeft = 0; burstFlash = 0
-        coachPending = false; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
+        coachPending = false; coachWanted = false; coachDue = nil; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
         rivalTurn = nil; rivalStep = .walkIn; rivalRound = 0; rivalQueue = []; rivalT = 0; rivalPre = false; preTurnDone = -1; rivalPerformed = []
         queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
@@ -434,6 +452,7 @@ final class ShowFlow {
         A11yEvents.say("Round 2: Dance", .normal); JLog.show("round dance")
         beat = .countdown; countdown = 3; countdownLeft = Self.countdownBeat; audioWait = 0; cueSerial += 1; cue(.countdown)
         onDance(s.player.dance, true)
+        offerCoach(0)          // (the first Show: how to play the dance; the countdown waits behind the card)
         revision += 1
     }
 
@@ -563,6 +582,7 @@ final class ShowFlow {
         onDance(nil, false)
         beat = .idle
         trickStage = .pick
+        if coachWanted { coachDue = 1 }          // (the first Show: how to pick a trick; offered by `tick` once the curtain is open)
         revision += 1
     }
 
@@ -819,6 +839,8 @@ final class ShowFlow {
         case .fade: tickFade(dt: dt); return
         case .stage: break
         }
+        if coachPending, helpersDisabled() { coachPending = false; coachWanted = false }          // (never wait on a card the player has turned off)
+        if let due = coachDue, curtainMode == .none { coachDue = nil; offerCoach(due) }          // (the Trick card waits for the curtain to open: a card behind a shut curtain would hold the curtain shut)
         if coachPending { return }          // (the first Show's coach card holds everything, the way the race's card holds the countdown)
         tickCurtain(dt: dt)
         guard wipe == 0 else { return }
@@ -826,7 +848,7 @@ final class ShowFlow {
         switch s.round {
         case .look:
             lookAge += dt
-            if lookAge >= Self.lookSeconds { finishLook() }          // the judges have looked: on to the dance (or the Next button)
+            if lookAge >= Self.lookSeconds, auto || !lookWaitsForTap { finishLook() }          // the judges have looked; a player taps "Start Dance Contest" (the dev auto-player and tests that set `lookWaitsForTap = false` go on by themselves)
         case .dance:
             tickDance(dt: dt)
             if auto, beat == .danced, dancedAge > Self.autoDoneHold { finishDance() }

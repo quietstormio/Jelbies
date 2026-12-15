@@ -21,13 +21,13 @@ final class ShowFlowCaptureUITests: XCTestCase {
         if skip.waitForExistence(timeout: 20) { skip.tap() }
         XCTAssertTrue(el(app, "studio-screen").waitForExistence(timeout: 60))
         sleep(4)
-        let gotIt = app.buttons["Got it"]; if gotIt.exists { shot("0-tip"); gotIt.tap(); sleep(1) }
+        let gotIt = app.buttons["Got It"]; if gotIt.exists { shot("0-tip"); gotIt.tap(); sleep(1) }
         shot("1-lobby")
         el(app, "studio-dress").tap(); sleep(2)
         shot("2-dressup-empty")
         let go = el(app, "wardrobe-open-shop")
         XCTAssertTrue(go.waitForExistence(timeout: 5)); go.tap(); sleep(3)
-        let tip = app.buttons["Got it"]; if tip.waitForExistence(timeout: 4) { tip.tap(); sleep(1) }
+        let tip = app.buttons["Got It"]; if tip.waitForExistence(timeout: 4) { tip.tap(); sleep(1) }
         if el(app, "item-sheet").exists { app.swipeDown(velocity: .fast); sleep(1) }
         shot("3-shop-wear")
         let card = app.buttons["Mint sneakers, 30 JellyCoins"]
@@ -57,7 +57,7 @@ final class ShowFlowCaptureUITests: XCTestCase {
         app.launch()
         let skip = app.buttons["Skip"]; if skip.waitForExistence(timeout: 20) { skip.tap() }
         XCTAssertTrue(el(app, "studio-screen").waitForExistence(timeout: 60)); sleep(3)
-        let gotIt = app.buttons["Got it"]; if gotIt.exists { gotIt.tap(); sleep(1) }
+        let gotIt = app.buttons["Got It"]; if gotIt.exists { gotIt.tap(); sleep(1) }
         sleep(6)
         el(app, "studio-dress").tap(); sleep(3)
         shot("9-dressup-opened")

@@ -1,7 +1,7 @@
 //
 //  TipStrokeUITests.swift
 //  The tip card has its own window and a tap-outside recognizer; this proves a 3 s stroke on a Jelmiko still gives its haptics (the -HapticLog CSV) and hearts (frames) after the card is
-//  gone, whether it went with "Got it" or with a tap outside, and compares both with a run that never showed a card (control). Pictures and counts go to TIPS_OUT.
+//  gone, whether it went with "Got It" or with a tap outside, and compares both with a run that never showed a card (control). Pictures and counts go to TIPS_OUT.
 //
 
 import XCTest

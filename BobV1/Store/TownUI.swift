@@ -1,6 +1,6 @@
 //
 //  TownUI.swift
-//  Places to go: the "Go out" pill, the Town ("Where to?": a little map, the destinations; the player goes alone, the Jellies stay home), the Track panel (Waddle / Focus, prizes,
+//  Places to go: the "Go out" pill, the Town ("Where To?": a little map, the destinations; the player goes alone, the Jellies stay home), the Track panel (Waddle / Focus, prizes,
 //  Go race; Train comes next), the Bag sheet (snacks / wear / care with a pink action each, the room-space meter) and the HUD buttons
 //  (Drops pill, Bag, Go out, the boost badge).
 //
@@ -9,7 +9,7 @@ import SwiftUI
 
 // MARK: - HUD pieces of the living room
 
-/// The round "Go out" button (left rail, a cream 48 pt circle like the book, bag and mic): it opens the Town ("Where to?").
+/// The round "Go out" button (left rail, a cream 48 pt circle like the book, bag and mic): it opens the Town ("Where To?").
 struct GoOutButton: View {
     var action: () -> Void
     var body: some View {
@@ -321,7 +321,7 @@ struct TownView: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { coinsW = $0 })
                 }
                 // the title stands on the screen's centre line: the same room is kept free on both sides (the wider of the two pills + 10 pt); too long for it, it shrinks, never moves off centre
-                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                Text("Where To?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
                     .padding(.horizontal, max(homeW, coinsW) + 10).frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
             }

@@ -22,7 +22,7 @@ final class SpringArmUITests: XCTestCase {
             if let f = env["SPRING_FLAG"], !f.isEmpty { app.launchArguments += f.split(separator: " ").map(String.init) }
             app.launch()
             var marks = String(format: "%.3f start\n", Date().timeIntervalSince1970)
-            if mode == "park" { sleep(9); let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 5) { gotIt.tap() } }          // (the park's first-visit card)
+            if mode == "park" { sleep(9); let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 5) { gotIt.tap() } }          // (the park's first-visit card)
             sleep(UInt32(env["SPRING_WAIT"] ?? (mode == "home" ? "9" : "22")) ?? 9)
             try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(mode).png"))
             marks += String(format: "%.3f shot\n", Date().timeIntervalSince1970); try? marks.write(toFile: "\(out)/marks.txt", atomically: true, encoding: .utf8)
@@ -39,14 +39,14 @@ final class SpringArmUITests: XCTestCase {
         let next = app.buttons["Next Jelmiko"], prev = app.buttons["Previous Jelmiko"]
         XCTAssertTrue(next.waitForExistence(timeout: 60))
         if mode == "stills" {          // the Spring page: the About tab (default), then the Special Moves tab: two screenshots SPRING_OUT/about.png, moves.png
-            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             sleep(3); try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/about.png"))
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(3)
             try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/moves.png"))
             app.terminate(); return
         }
         if mode == "row" {          // Tricks tab, tap the row named SPRING_ROW (e.g. "Pearly wings") on the page SPRING_PAGE, SPRING_TAPS times (default 2, SPRING_GAP s apart, default 5); a wall-clock mark per tap in SPRING_OUT/marks.txt
-            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
             let title = env["SPRING_ROW"] ?? "Roar"
             let row = app.buttons["Play \(title)"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -60,7 +60,7 @@ final class SpringArmUITests: XCTestCase {
             app.terminate(); return
         }
         if mode == "tailwag" || mode == "tailwagspin" {          // Tricks tab, tap the first row ("Tail wag") on the page the run started on (SPRING_PAGE=1: Lemon Drop), three times
-            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
             let row = app.buttons["Play Tail wag"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
             sleep(2)
@@ -73,7 +73,7 @@ final class SpringArmUITests: XCTestCase {
             app.terminate(); return
         }
         if mode == "roar" {          // Tricks tab, tap the Roar row (the first row of Teddy / Panda: SPRING_PAGE = their page), then a burst of screenshots (SPRING_OUT/roar_N.png) so the bubble frame can be picked; twice
-            let gotIt = app.buttons["Got it"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
+            let gotIt = app.buttons["Got It"]; if gotIt.waitForExistence(timeout: 3) { gotIt.tap() }
             let tab = app.buttons["Special Moves"]; XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap(); sleep(1)
             let row = app.buttons["Play Roar"]; XCTAssertTrue(row.waitForExistence(timeout: 10))
             sleep(2)

@@ -1,6 +1,6 @@
 //
 //  AroundTownIsland.swift
-//  The "Around town" floating-island map on the Town ("Where to?") screen. Ported from the design SVG (viewBox 400x200):
+//  The "Around town" floating-island map on the Town ("Where To?") screen. Ported from the design SVG (viewBox 400x200):
 //  laid out in that design space and scaled uniformly to the card width. Place nodes are buttons (44 pt minimum hit areas).
 //
 

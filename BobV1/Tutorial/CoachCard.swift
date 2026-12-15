@@ -46,6 +46,13 @@ struct CoachCard: View {
     var onButton: () -> Void = {}
     var dots: (current: Int, count: Int)? = nil
     var onSkip: (() -> Void)? = nil
+    /// A tip / coach card: a quiet "Disable" chip next to the primary button; tapping it asks "Disable Helpers?" (Yes / No) on this same card. Yes calls this.
+    var onDisable: (() -> Void)? = nil
+    var skipLabel = "Skip"
+    var skipIcon: String? = "forward.fill"
+    var skipHint = "Skips the tutorial"
+    var skipID = "tutorial-skip"
+    var chipHeight: CGFloat? = nil
     /// An SF Symbol at the header's trailing end (Pick a move's arrow toward the trick cards).
     var trailing: String? = nil
     /// Pointer toward the ring: `up` = the tip points up (the card is below its ring); x = the pointer's centre inside the card.
@@ -66,17 +73,32 @@ struct CoachCard: View {
     /// The unseen copy the placement measures: no identifiers, hidden from VoiceOver and the UI tests.
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
+    @State private var confirming = false
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
-         onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
-         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, intro: CoachIntroStyle? = nil, compact: Bool = false) {
+         onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, onDisable: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
+         width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, intro: CoachIntroStyle? = nil, compact: Bool = false,
+         skipLabel: String = "Skip", skipIcon: String? = "forward.fill", skipHint: String = "Skips the tutorial", skipID: String = "tutorial-skip", chipHeight: CGFloat? = nil) {
+        self.skipLabel = skipLabel; self.skipIcon = skipIcon; self.skipHint = skipHint; self.skipID = skipID; self.chipHeight = chipHeight
         self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
-        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.intro = intro; self.compact = compact
+        self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.onDisable = onDisable; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.intro = intro; self.compact = compact
     }
 
-    private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil }
+    private var hasFooter: Bool { dots != nil || button != nil || onSkip != nil || onDisable != nil }
 
     var body: some View {
+        if confirming, onDisable != nil {
+            // "Disable Helpers?": the same card, same place and width, with Yes (the primary button) and No (the quiet chip). No goes back to the card; Yes turns every tip and coach card off.
+            CoachCard(symbol: "lightbulb.slash", title: "Disable Helpers?", text: "This turns off all tips and how-to cards. You can turn them back on anytime in Settings \u{203A} Show Tips Again.", button: "Yes", buttonID: "disable-yes", buttonHint: "Turns off all tips",
+                      onButton: { confirming = false; onDisable?() }, onSkip: { confirming = false }, pointer: pointer, width: width, maxHeight: maxHeight,
+                      identifier: identifier + "-disable", padScaled: padScaled, scaleOverride: scaleOverride, compact: compact,
+                      skipLabel: "No", skipIcon: nil, skipHint: "Goes back to the card", skipID: "disable-no", chipHeight: compact ? 34 : 44)
+        } else {
+            normalBody
+        }
+    }
+
+    @ViewBuilder private var normalBody: some View {
         // iPad: a card with a width (a floating tip / tutorial card) is laid out at its phone design size and drawn `Coach.padScale` times bigger; its width, room and pointer arrive in WINDOW points,
         // so every placement function keeps working in window points (UI/PadFit.swift). iPhone, and a card with no width (inside a layout): the card as it was.
         let s = !padScaled || width == nil ? 1 : (scaleOverride ?? Coach.padScale)
@@ -207,6 +229,25 @@ struct CoachCard: View {
     private var footerEstimate: CGFloat { hasFooter ? Coach.minTap + Coach.spacing : 0 }
 
     private var gap: CGFloat { intro != nil ? 0 : (compact ? 6 : Coach.spacing) }
+    /// A text with line breaks is a short list: one row per line, a number badge, the words hanging beside it (a wrapped line starts under the first word, never under the badge).
+    private var stepLines: [String] { (text ?? "").split(separator: "\n").map(String.init) }
+    private var stepsView: some View {
+        let badge: CGFloat = compact ? 20 : 24
+        return VStack(alignment: .leading, spacing: compact ? 4 : 8) {
+            ForEach(Array(stepLines.enumerated()), id: \.offset) { i, line in
+                HStack(alignment: .top, spacing: compact ? 8 : 10) {
+                    Text("\(i + 1)").font(SK.font(compact ? 12 : 14, .black)).foregroundStyle(.white)
+                        .frame(width: badge, height: badge).background(Circle().fill(Coach.accent)).accessibilityHidden(true)
+                    Text(line).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
+                        .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: badge, alignment: .leading)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(stepLines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: " "))
+        .accessibilityIdentifier(measuring ? "" : "coach-text")
+    }
+    @ViewBuilder private var textBlock: some View { if stepLines.count > 1 { stepsView } else { textView } }
     private var textView: some View {
         Text(Coach.noOrphan(text ?? "")).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
             .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text ?? "")
@@ -215,7 +256,7 @@ struct CoachCard: View {
     private var top: some View {
         VStack(alignment: .leading, spacing: gap) {
             if title != nil || symbol != nil { header }
-            if text != nil { textView }
+            if text != nil { textBlock }
             if !rows.isEmpty { rowsView }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -268,7 +309,8 @@ struct CoachCard: View {
                 dotsView
                 Spacer(minLength: 4)
                 buttonView(scaled: scaled, fontSize: compact ? 15 : nil)
-                skipView
+                disableView(scaled: scaled, height: compact ? 34 : 44)
+                skipView(scaled: scaled)
             }
             .frame(minHeight: button == nil ? 32 : (compact ? 34 : Coach.minTap))          // (a Skip-only row is as tall as the chip you see: the gap above it is the same 12 pt as above a button; the chip's 44 pt hit area overflows into the padding)
             if button != nil {          // too narrow for one row: the dots on their own line, then ONE row: the primary button fills, Skip at its natural width, both 44 pt tall with the same label size
@@ -276,13 +318,14 @@ struct CoachCard: View {
                     dotsView
                     HStack(spacing: 8) {
                         buttonView(scaled: scaled, fill: true, fontSize: 15)
-                        if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", minWidth: 44, fontSize: 15, height: 44, action: onSkip) }
+                        disableView(scaled: scaled, fontSize: 15, height: 44)
+                        if let onSkip { chipFrame(CoachSkipChip(id: measuring ? "" : skipID, minWidth: 44, fontSize: 15, height: 44, label: skipLabel, icon: skipIcon, hint: skipHint, action: onSkip), scaled: scaled) }
                     }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     dotsView
-                    skipView
+                    skipView(scaled: scaled)
                 }
             }
         }
@@ -298,17 +341,36 @@ struct CoachCard: View {
                 })
         }
     }
-    @ViewBuilder private var skipView: some View { if let onSkip { CoachSkipChip(id: measuring ? "" : "tutorial-skip", action: onSkip).padding(.vertical, button == nil ? -6 : 0) } }
+    @ViewBuilder private func skipView(scaled: Bool) -> some View {
+        if let onSkip {
+            chipFrame(CoachSkipChip(id: measuring ? "" : skipID, height: chipHeight ?? 32, label: skipLabel, icon: skipIcon, hint: skipHint, action: onSkip), scaled: scaled).padding(.vertical, button == nil ? -6 : 0)
+        }
+    }
+    /// The quiet "Disable" chip of a tip / coach card (asks "Disable Helpers?" on the card itself).
+    @ViewBuilder private func disableView(scaled: Bool, fontSize: CGFloat? = nil, height: CGFloat) -> some View {
+        if onDisable != nil {
+            chipFrame(CoachSkipChip(id: measuring ? "" : "tip-disable", minWidth: 44, fontSize: fontSize, height: height, label: "Disable", icon: nil, hint: "Turns off all tips and how-to cards", action: { confirming = true }), scaled: scaled)
+        }
+    }
+    /// A chip next to the primary button also publishes its frame with the button's (the landscape map card lets touches through everywhere but on its buttons).
+    @ViewBuilder private func chipFrame<V: View>(_ chip: V, scaled: Bool) -> some View {
+        if onDisable != nil || skipLabel == "No" {
+            chip.background(GeometryReader { g in
+                if scaled { Color.clear.preference(key: CoachLocalButtonKey.self, value: g.frame(in: .named("coach-card-local"))) }
+                else { Color.clear.preference(key: CoachButtonFrameKey.self, value: g.frame(in: .global)) }
+            })
+        } else { chip }
+    }
 }
 
 /// (iPad, scaled card only) the primary button's frame in the card's own unscaled space.
 struct CoachLocalButtonKey: PreferenceKey {
     static let defaultValue: CGRect? = nil
-    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { if let n = nextValue() { value = value.map { $0.union(n) } ?? n } }
 }
 
 /// Where the card's primary button is (window points): the tip window lets a tap through everywhere else on a landscape map.
 struct CoachButtonFrameKey: PreferenceKey {
     static let defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); value = value == .zero ? n : (n == .zero ? value : value.union(n)) }
 }

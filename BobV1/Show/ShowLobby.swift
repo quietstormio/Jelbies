@@ -19,7 +19,7 @@ extension ShowRank {
 }
 
 extension GameCare {
-    /// What the Studio's "Show ready" card says about the score: the estimate out of 300 (rounded to ten), the rivals' average, and the tip for the weakest round.
+    /// What the Studio's "Show Ready" card says about the score: the estimate out of 300 (rounded to ten), the rivals' average, and the tip for the weakest round.
     /// "Look is lowest" plus the part of the Look that really has the most points left (never "wear more" for a full outfit).
     nonisolated static func lookTip(match: Float, p: ShowPlayerInput, theme: ShowTheme) -> String {
         let parts = ShowScoring.lookParts(outfit: match, main: p.stat(theme.main), friend: p.stat(theme.friend), glow: p.glow, dirt: p.dirt)

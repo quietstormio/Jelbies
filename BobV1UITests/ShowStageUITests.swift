@@ -48,10 +48,10 @@ final class ShowStageUITests: XCTestCase {
         NSLog("[showstage] roster profile buttons: %d", profiles.count)
         XCTAssertEqual(profiles.count, 3)
         profiles.element(boundBy: 2).tap()          // the third Jelmiko (Lagoon)
-        let got = app.buttons["Got it"]; if got.waitForExistence(timeout: 3) { got.tap() }
+        let got = app.buttons["Got It"]; if got.waitForExistence(timeout: 3) { got.tap() }
         let showBtn = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'condition-show' OR label CONTAINS 'Jelly Show'")).firstMatch
         sleep(3)
-        let got2 = app.buttons["Got it"]; if got2.exists { got2.tap() }
+        let got2 = app.buttons["Got It"]; if got2.exists { got2.tap() }
         XCTAssertTrue(showBtn.waitForExistence(timeout: 20), app.debugDescription)
         shot("0_profile"); showBtn.tap()
         let stage = any("studio-action-shot")

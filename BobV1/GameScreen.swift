@@ -1441,7 +1441,7 @@ struct GameScreen: View {
         if model.care.volley.inScene { return model.care.volley.winMusic ? .results : .volley }          // a won match: the results jingle plays, the court track is out (as after a race win)
         return GameScreen.townMusic(town)
     }
-    /// What each Town screen plays: the Shop its own loop, the Studio / Show lobby the studio practice loop, the Profile (TownScreen.condition) its own profile_1 loop; every other Town screen (the "Where to?" menu, the Track lobby, Friends, the Volleyball lobby) plays nothing of its own, so the home music carries on underneath (2026-11-09: the owner found the separate menu song a jarring sudden change).
+    /// What each Town screen plays: the Shop its own loop, the Studio / Show lobby the studio practice loop, the Profile (TownScreen.condition) its own profile_1 loop; every other Town screen (the "Where To?" menu, the Track lobby, Friends, the Volleyball lobby) plays nothing of its own, so the home music carries on underneath (2026-11-09: the owner found the separate menu song a jarring sudden change).
     static func townMusic(_ t: TownScreen?) -> MusicScene {
         switch t {
         case nil: return .none

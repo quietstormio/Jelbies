@@ -41,7 +41,7 @@ final class StudioLobbyCaptureUITests: XCTestCase {
         app.terminate()
     }
 
-    /// The real way in: the Town ("Where to?"), then the Studio card. Shots every ~0.25 s after the tap (names carry the milliseconds) to time the tiles; STUDIO_OFF=1 launches with the old picture loading.
+    /// The real way in: the Town ("Where To?"), then the Studio card. Shots every ~0.25 s after the tap (names carry the milliseconds) to time the tiles; STUDIO_OFF=1 launches with the old picture loading.
     @MainActor func testOpenFromTown() throws {
         try XCTSkipIf(out.isEmpty, "STUDIO_OUT not set")
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)

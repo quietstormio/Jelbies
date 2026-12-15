@@ -141,7 +141,7 @@ final class TourLayoutTests: XCTestCase {
         }
     }
 
-    /// The town step ("Where to?") held sideways: no map label is under the card. Phone: the map's right limit is 12 pt before the card's pane and the map stays big (about 390 pt on the SE, 490 on the Pro Max); iPad: the card stands within the map's span (over the sky), never over the tile block beside it.
+    /// The town step ("Where To?") held sideways: no map label is under the card. Phone: the map's right limit is 12 pt before the card's pane and the map stays big (about 390 pt on the SE, 490 on the Pro Max); iPad: the card stands within the map's span (over the sky), never over the tile block beside it.
     func testTownMapAndCardDoNotOverlapSideways() {
         let town = Tutorial.homeSteps.first { $0.id == "out.town" }!
         var checked = 0

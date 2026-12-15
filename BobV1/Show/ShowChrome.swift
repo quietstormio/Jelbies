@@ -206,7 +206,7 @@ struct LookRound: View {
     }
 
     private var cta: some View {
-        ShowCTA(title: "Next: Dance", symbol: nil, id: "look-next", height: compact ? 50 : 60) { show.finishLook() }
+        ShowCTA(title: "Start Dance Contest", symbol: nil, id: "look-next", height: compact ? 50 : 60) { show.finishLook() }
     }
 }
 
@@ -1191,14 +1191,19 @@ private extension View {
 }
 
 
-/// What the Show teaches itself with, and the Studio lobby's "How to play" sheet shows: the same words (one list, two places). Symbols: the CoachCard draws SF Symbols, the lobby sheet its own icon set.
+/// What the Show teaches itself with, and the Studio lobby's "How to Play" sheet shows: the same words (one list, two places). Symbols: the CoachCard draws SF Symbols, the lobby sheet its own icon set.
 enum ShowHelp {
     struct Step { let icon: LobbyIcon.Kind, symbol: String, title: String, text: String }
     static let steps: [Step] = [
-        Step(icon: .hanger, symbol: HUDMenu.symbol(.dress), title: "Dress for the theme", text: "Pick the rank, then tap Dress up. Clothes in today\u{2019}s style count most. A gold edge means a match."),
-        Step(icon: .drop, symbol: "drop.fill", title: "Feed and shine", text: "Theme foods fill the jars. A Clean before the Jelly Show adds Glow."),
+        Step(icon: .hanger, symbol: HUDMenu.symbol(.dress), title: "Dress for the Theme", text: "Pick the rank, then tap Dress Up. Clothes in today\u{2019}s style count most. A gold edge means a match."),
+        Step(icon: .drop, symbol: "drop.fill", title: "Feed and Shine", text: "Theme foods fill the jars. A Clean before the Jelly Show adds Glow."),
         Step(icon: .trophy, symbol: "trophy.fill", title: "Enter the Jelly Show", text: "Look, Dance and Trick, each scored out of 100."),
-        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a move", text: "More stars, more points."),
+        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "More stars, more points."),
+    ]
+    /// The first Show's how-to-play cards, one as each round starts: the Dance (controls, timing) and the Trick (how to pick). The Look round only shows the outfit, so it has none.
+    static let coachSteps: [Step] = [
+        Step(icon: .tap, symbol: "figure.dance", title: "Dance", text: "Tap Left or Right when its chip reaches the ring.\nBlue L chips are Left, pink R chips are Right.\nRight on the beat is Perfect. A wrong foot is a Slip."),
+        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "Pick a trick for each of your three turns. More stars, more points.\nTap early and your pick waits for Your go."),
     ]
     /// The lobby sheet's rows: the first three steps (the Trick tip is the Show's own).
     static var lobbyRows: [(LobbyIcon.Kind, String, String)] { steps.prefix(3).map { ($0.icon, $0.title, $0.text) } }
@@ -1208,14 +1213,21 @@ enum ShowHelp {
 private struct ShowCoachCard: View {
     let show: ShowFlow
     var body: some View {
-        let step = ShowHelp.steps[min(show.coachStep, ShowHelp.steps.count - 1)]
+        let step = ShowHelp.coachSteps[min(show.coachStep, ShowHelp.coachSteps.count - 1)]
         PopupScrim(catchesTouches: true)
         GeometryReader { g in
             let land = g.size.width > g.size.height * 1.2
-            CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Next", buttonID: "tip-got-it", buttonHint: show.coachStep + 1 < ShowHelp.steps.count ? "Next step" : "Starts the show",
-                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, dots: (show.coachStep + 1, ShowHelp.steps.count), width: TipPlacement.width(g.size), maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: land ? .trailing : .bottom)          // (portrait: the performer fills the upper stage, so the card sits on the quiet score panel at the bottom; sideways the performer has the left, the card the right)
-                .padding(.top, land ? 24 : 0).padding(.bottom, land ? 0 : 24).padding(.trailing, land ? 24 : 0)
+            // Sideways Dance card: it stands between the two foot buttons (152 pt each) and left of the Cheer strip (312 pt wide), under the header, so it covers neither; too little room (a small phone) = the old place, top right.
+            let danceLeft = land && show.coachStep == 0
+            let leftRoom = g.size.width - 312 - 12 - 164
+            let between = danceLeft && leftRoom >= 330
+            // Upright Trick card on a phone: lower, over the empty stage floor, clear of the performers and the turn chips.
+            let lowTrick = !land && show.coachStep == 1 && g.size.width < 600 && g.size.height >= 800
+            let w = between ? leftRoom : TipPlacement.width(g.size)
+            CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Got It", buttonID: "tip-got-it", buttonHint: "Starts the round",
+                      onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, onDisable: { TipBook.shared.disableHelpers(); show.skipCoach() }, width: w, maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true, compact: land)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: between ? .topLeading : (land ? .trailing : .top))          // (portrait: the card stands up under the header, over the dimmed performer, so the lane, the count and the L / R buttons it explains stay in view)
+                .padding(.top, between ? 64 : (land ? 12 : (lowTrick ? g.size.height * 0.37 : 112))).padding(.trailing, land && !between ? 24 : 0).padding(.leading, between ? 164 : 0)
         }
     }
 }

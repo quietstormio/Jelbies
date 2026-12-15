@@ -176,7 +176,7 @@ struct ShopScreen: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 4) {          // (was 0: the subtitle sat tight under the title)
             Text("Shop").font(SK.font(28, .black)).foregroundStyle(.white)
-            Text("Spend your JellyCoins on goodies").font(SK.font(12, .bold)).foregroundStyle(.white.opacity(0.9))
+            Text("Spend Your JellyCoins on Goodies").font(SK.font(12, .bold)).foregroundStyle(.white.opacity(0.9))
         }
     }
     private var tabScroller: some View {

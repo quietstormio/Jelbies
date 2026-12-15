@@ -52,4 +52,15 @@ final class MessageStyleTests: XCTestCase {
         XCTAssertFalse(src.contains("TipBook.shared.request"))
         XCTAssertTrue(src.contains("postStreakMessage"))
     }
+
+    /// Disable Helpers stops tip and coach CARDS only: the one-line banners keep coming.
+    func testDisabledHelpersDoNotTouchBanners() {
+        let d = UserDefaults(suiteName: "MessageStyleTests.\(UUID().uuidString)")!
+        let b = TipBook(defaults: d); b.disableHelpers()
+        let c = GameMessageCenter(); c.autoSchedule = false; c.tipShowing = { false }
+        c.post("Rare thing", icon: "sparkles", identifier: "rare-spring-notice", now: Date())
+        XCTAssertNotNil(c.current, "a banner still shows with helpers disabled")
+        let src = try? String(contentsOfFile: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1/UI/GameMessageCenter.swift").path, encoding: .utf8)
+        XCTAssertFalse(src?.contains("isDisabled") == true, "the banner centre never reads the helpers flag")
+    }
 }

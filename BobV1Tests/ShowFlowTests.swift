@@ -93,7 +93,9 @@ final class ShowFlowTests: XCTestCase {
         run(f, seconds: 2) { f.phase == .stage }
         XCTAssertEqual(f.round, .look)
         run(f, seconds: ShowFlow.lookSeconds + 0.5) { f.round == .dance }
-        XCTAssertEqual(f.round, .dance, "the Look walk-on moves on by itself")
+        XCTAssertEqual(f.round, .look, "the Look round waits for the Start Dance Contest tap")
+        f.finishLook()
+        XCTAssertEqual(f.round, .dance, "the tap moves on")
         run(f, seconds: 5) { f.beat == .dancing }
         // (no taps: every prompt slips, no failing)
         run(f, seconds: 25) { f.beat == .danced }
@@ -127,7 +129,9 @@ final class ShowFlowTests: XCTestCase {
         let look = f.sim!.lookScore
         run(f, seconds: 2)
         XCTAssertEqual(f.round, .look, "still judging after 2 s")
-        run(f, seconds: 1.5) { f.round == .dance }
+        run(f, seconds: 4) { f.round == .dance }
+        XCTAssertEqual(f.round, .look, "it does not move on by itself (Start Dance Contest)")
+        f.finishLook()
         XCTAssertEqual(f.round, .dance); XCTAssertEqual(f.sim!.lookScore, look, "the outfit he walked on in is the one scored")
         let g = ShowFlow.classic(); g.songClock = { _ in nil }; g.audioReady = { _ in true }; g.cue = { _ in }
         g.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261022, bodies: 1, seed: 1)
