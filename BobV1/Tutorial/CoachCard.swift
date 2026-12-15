@@ -233,7 +233,7 @@ struct CoachCard: View {
     private var stepLines: [String] { (text ?? "").split(separator: "\n").map(String.init) }
     private var stepsView: some View {
         let badge: CGFloat = compact ? 20 : 24
-        return VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+        return VStack(alignment: .leading, spacing: compact ? 4 : 8) {
             ForEach(Array(stepLines.enumerated()), id: \.offset) { i, line in
                 HStack(alignment: .top, spacing: compact ? 8 : 10) {
                     Text("\(i + 1)").font(SK.font(compact ? 12 : 14, .black)).foregroundStyle(.white)

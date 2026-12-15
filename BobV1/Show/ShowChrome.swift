@@ -1227,7 +1227,7 @@ private struct ShowCoachCard: View {
             CoachCard(symbol: step.symbol, title: step.title, text: step.text, button: "Got It", buttonID: "tip-got-it", buttonHint: "Starts the round",
                       onButton: { AudioHub.shared.uiTap(); show.advanceCoach() }, onDisable: { TipBook.shared.disableHelpers(); show.skipCoach() }, width: w, maxHeight: max(g.size.height - 200, 160), identifier: "tip-show-coach", padScaled: true, compact: land)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: between ? .topLeading : (land ? .trailing : .top))          // (portrait: the card stands up under the header, over the dimmed performer, so the lane, the count and the L / R buttons it explains stay in view)
-                .padding(.top, between ? 66 : (land ? 12 : (lowTrick ? g.size.height * 0.37 : 112))).padding(.trailing, land && !between ? 24 : 0).padding(.leading, between ? 164 : 0)
+                .padding(.top, between ? 64 : (land ? 12 : (lowTrick ? g.size.height * 0.37 : 112))).padding(.trailing, land && !between ? 24 : 0).padding(.leading, between ? 164 : 0)
         }
     }
 }
