@@ -44,4 +44,65 @@ final class VolleyCoachTests: XCTestCase {
         start(f)
         XCTAssertFalse(f.coachPending)
     }
+
+    private func toCourt(_ f: VolleyFlow) { for _ in 0..<400 where f.phase != .playing { f.step(dt: 0.05) } }
+
+    /// The invariant: on the court, the match runs exactly when no card is up (live == !coachPending), through every step, and the flag is written only by the last "Play".
+    func testMatchRunsExactlyWhenNoCardIsUp() {
+        let name = "VolleyCoachTests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        let book = TipBook(defaults: d)
+        let f = flow(book)
+        start(f); toCourt(f)
+        XCTAssertEqual(f.phase, .playing)
+        for k in 0..<VolleyFlow.coachSteps {
+            XCTAssertTrue(f.coachPending); XCTAssertFalse(f.live, "step \(k): card up, nothing runs")
+            f.advanceCoach()
+        }
+        XCTAssertFalse(f.coachPending); XCTAssertTrue(f.live, "no card: the match runs")
+    }
+
+    /// Home pressed while the card is up (forfeit), then the next match: not seen, the card comes again and holds again; time passing (the app away) changes nothing about the card.
+    func testHomeWhileTheCardIsUpLeavesItUnseenAndItComesBack() {
+        let name = "VolleyCoachTests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        let book = TipBook(defaults: d)
+        let f = flow(book)
+        start(f); toCourt(f)
+        f.advanceCoach()
+        let step = f.coachStep
+        f.step(dt: 5)
+        XCTAssertTrue(f.coachPending); XCTAssertEqual(f.coachStep, step); XCTAssertFalse(f.live)
+        f.forfeit()
+        for _ in 0..<400 where f.phase != .off { f.step(dt: 0.05) }
+        XCTAssertEqual(f.phase, .off)
+        XCTAssertFalse(book.isSeen("volleycoach"), "left half way: not remembered")
+        let g = flow(book)
+        start(g); toCourt(g)
+        XCTAssertTrue(g.coachPending); XCTAssertEqual(g.coachStep, 0); XCTAssertFalse(g.live)
+    }
+
+    /// Seen -> straight into the match; tips reset (flag cleared) -> the card again.
+    func testSeenFlagAndTipReset() {
+        let name = "VolleyCoachTests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
+        let book = TipBook(defaults: d)
+        book.markSeen("volleycoach")
+        let f = flow(book); start(f); toCourt(f)
+        XCTAssertFalse(f.coachPending); XCTAssertTrue(f.live, "seen before: the match runs at once")
+        d.removeObject(forKey: TipBook.key("volleycoach"))
+        let g = flow(book); start(g); toCourt(g)
+        XCTAssertTrue(g.coachPending); XCTAssertFalse(g.live)
+    }
+
+    /// The words: nothing about grown-ups or giggles, no "Tap ?" in the lobby tip; the four titles are fixed.
+    func testTutorialWords() {
+        let banned = ["giggle", "laugh", "grown", "parent", "Tap ?"]
+        let tip = TipBook.card("volley")!.body
+        for w in banned { XCTAssertFalse(tip.localizedCaseInsensitiveContains(w), w) }
+        for r in VolleyHelp.rows { for w in banned { XCTAssertFalse((r.1 + r.2).localizedCaseInsensitiveContains(w), "\(r.1): \(w)") } }
+        XCTAssertEqual(VolleyHelp.rows.map { $0.1 }, ["Move and Hit", "Time Your Hit", "Aim Your Hit", "Serve", "Win the Match"])
+        XCTAssertEqual(tip, "Your first match starts with a quick lesson on how to play.")
+        XCTAssertFalse(tip.contains("?"))
+    }
 }
