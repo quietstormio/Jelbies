@@ -16,6 +16,7 @@ final class LobbyStatesUITests: XCTestCase {
     private func launch(_ lobby: String, seed: String? = nil, roster: String = "pip,moss,lavender", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-SetRoster", roster, "-MainMenu", "0", "-Intro", "0", "-BlobDrops.v1", "1024", "-LobbyAuto", lobby, "-BlobNoWander", "1", "-volley.partner", "99"]
+        if !extra.contains("-Jelbies.tip.volley.v1") { app.launchArguments += ["-Jelbies.tip.volley.v1", "1"] }          // the first-visit tip card is marked seen: it would cover the picker
         app.launchArguments += extra
         app.launchArguments += ["-LobbySeed", "reset dress" + (seed.map { " " + $0 } ?? "")]
         app.launch()
