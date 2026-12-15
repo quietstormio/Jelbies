@@ -84,8 +84,8 @@ extension InfoPage where Extra == EmptyView {
 
 enum PrivacyText {
     static let contact = "dione@mgsllc.io"
-    /// The page's sections; the "Hold button" one only while `ParentGate.required` (the gate is off by default).
-    static var sections: [InfoSection] { ParentGate.required ? allSections : allSections.filter { $0.heading != "Hold button" } }
+    /// The page's sections; the "Hold Button" one only while `ParentGate.required` (the gate is off by default).
+    static var sections: [InfoSection] { ParentGate.required ? allSections : allSections.filter { $0.heading != "Hold Button" } }
     private static let allSections: [InfoSection] = [
         InfoSection(heading: "No Data Collected", paragraphs: [
             "The game never connects to our servers or anyone else's. There are no accounts, no ads, no tracking and no analytics. We do not collect any data about you or your child."]),
