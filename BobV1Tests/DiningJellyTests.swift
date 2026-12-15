@@ -128,7 +128,7 @@ final class DiningJellyTests: XCTestCase {
             if r.care.notice != nil, label == nil { label = r.care.notice; head = r.care.noticeHeadWorld }
             return r.t > 2 && !r.care.trayOut
         }
-        XCTAssertEqual(label, "Not Hungry", "the refusal label comes up")
+        XCTAssertEqual(label, "Not hungry", "the refusal label comes up")
         let c = r.actors[2].sim.centroid()
         if let head { XCTAssertEqual(head.x, c.x, accuracy: 0.6, "the label sits over Moss, not Bob: \(head) vs \(c)") }
         XCTAssertEqual(r.level(2), 1, accuracy: 0.02, "Moss's hunger is unchanged")

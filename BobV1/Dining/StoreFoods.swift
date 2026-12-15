@@ -184,25 +184,25 @@ extension Consumables {
         ConsumablePalette(primary: srgb(a.0, a.1, a.2), secondary: srgb(b.0, b.1, b.2), accent: srgb(c.0, c.1, c.2), detail: srgb(d.0, d.1, d.2))
     }
 
-    static let nuggets = food("nuggets", "Chicken nuggets", symbol: "fork.knife", pal((0.95, 0.74, 0.34), (0.80, 0.52, 0.20), (0.99, 0.87, 0.55), (1, 1, 1)),
+    static let nuggets = food("nuggets", "Chicken Nuggets", symbol: "fork.knife", pal((0.95, 0.74, 0.34), (0.80, 0.52, 0.20), (0.99, 0.87, 0.55), (1, 1, 1)),
                               perk: .fullBelly, cond: [.sporty: 0.12], chew: .crunchNugget, piece: StoreFoodModels.nugget)
     static let fries = food("fries", "Fries", symbol: "fork.knife", pal((0.99, 0.84, 0.40), (0.98, 0.90, 0.58), (0.93, 0.40, 0.40), (1.0, 0.96, 0.82)),
                             perk: .bouncy, cond: [.cool: 0.10, .sporty: 0.05], chew: .crunchFries, piece: StoreFoodModels.fries)
-    static let sushi = food("sushi", "Sushi roll", symbol: "fork.knife", pal((0.20, 0.26, 0.24), (0.99, 0.98, 0.94), (0.98, 0.58, 0.46), (0.58, 0.82, 0.50)),
+    static let sushi = food("sushi", "Sushi Roll", symbol: "fork.knife", pal((0.20, 0.26, 0.24), (0.99, 0.98, 0.94), (0.98, 0.58, 0.46), (0.58, 0.82, 0.50)),
                             perk: .cozy, cond: [.sparkle: 0.10, .cute: 0.08], piece: StoreFoodModels.sushi)
     static let sandwich = food("sandwich", "Sandwich", symbol: "fork.knife", pal((0.96, 0.84, 0.58), (0.60, 0.82, 0.48), (0.94, 0.45, 0.42), (1.0, 0.96, 0.82)),
                                perk: .focus, cond: [.cool: 0.10, .sporty: 0.06], piece: StoreFoodModels.sandwich)
-    static let minipizza = food("minipizza", "Mini pizza", symbol: "triangle.fill", pal((0.93, 0.74, 0.50), (1.0, 0.89, 0.58), (0.50, 0.78, 0.42), (1.0, 0.96, 0.78)),
+    static let minipizza = food("minipizza", "Mini Pizza", symbol: "triangle.fill", pal((0.93, 0.74, 0.50), (1.0, 0.89, 0.58), (0.50, 0.78, 0.42), (1.0, 0.96, 0.78)),
                                 perk: .social, cond: [.sweet: 0.10, .cute: 0.06], piece: StoreFoodModels.minipizzaSlice)
     static let taco = food("taco", "Taco", symbol: "fork.knife", pal((0.99, 0.82, 0.46), (0.58, 0.82, 0.46), (0.94, 0.44, 0.40), (1.0, 0.93, 0.62)),
                            perk: .zoomies, cond: [.sporty: 0.10, .cool: 0.06], piece: StoreFoodModels.taco)
     static let donut = food("donut", "Donut", symbol: "birthday.cake.fill", pal((0.94, 0.76, 0.52), (0.98, 0.62, 0.74), (0.60, 0.78, 0.98), (1.0, 0.92, 0.50)),
                             perk: .zoomies, cond: [.sweet: 0.14, .cute: 0.06], piece: StoreFoodModels.donut)
-    static let popsicle = food("popsicle", "Ice pop", symbol: "birthday.cake.fill", pal((0.98, 0.62, 0.40), (0.96, 0.52, 0.66), (1.0, 0.90, 0.90), (0.92, 0.78, 0.56)),
+    static let popsicle = food("popsicle", "Ice Pop", symbol: "birthday.cake.fill", pal((0.98, 0.62, 0.40), (0.96, 0.52, 0.66), (1.0, 0.90, 0.90), (0.92, 0.78, 0.56)),
                                perk: .cozy, cond: [.sweet: 0.08, .cool: 0.08], piece: StoreFoodModels.popsicle)
     static let onigiri = food("onigiri", "Onigiri", symbol: "birthday.cake.fill", pal((0.18, 0.24, 0.22), (1.0, 0.99, 0.95), (0.92, 0.46, 0.50), (1, 1, 1)),
                               perk: .fullBelly, cond: [.cute: 0.10, .sparkle: 0.05], piece: StoreFoodModels.onigiri)
-    static let cookie = food("cookie", "Bedtime cookie", symbol: "moon.zzz.fill", pal((0.88, 0.67, 0.42), (0.95, 0.80, 0.58), (0.42, 0.28, 0.22), (1, 1, 1)),
+    static let cookie = food("cookie", "Bedtime Cookie", symbol: "moon.zzz.fill", pal((0.88, 0.67, 0.42), (0.95, 0.80, 0.58), (0.42, 0.28, 0.22), (1, 1, 1)),
                              perk: .bedtime, cond: [.sweet: 0.10, .cute: 0.06], piece: StoreFoodModels.cookie)
 
     static let storeFoods: [Consumable] = [nuggets, fries, sushi, sandwich, minipizza, taco, donut, popsicle, onigiri, cookie] + storeFoods4

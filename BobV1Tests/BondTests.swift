@@ -178,7 +178,7 @@ final class BondTests: XCTestCase {
         XCTAssertEqual(half.fill(0), 1); XCTAssertEqual(half.fill(1), 0.5, accuracy: 1e-9); XCTAssertEqual(half.fill(2), 0)
         let max = BondLevel(points: 5000)
         XCTAssertEqual(max.hearts, 5); XCTAssertEqual(max.partial, 0); XCTAssertEqual(max.name, "Best Friends")
-        XCTAssertEqual(BondLevel(points: 150).spoken, "Relationship: Good friends, 3 of 5 hearts")
+        XCTAssertEqual(BondLevel(points: 150).spoken, "Relationship: Good Friends, 3 of 5 hearts")
     }
 
     /// Ordinary play (20 points a day) reaches the hearts on the planned days.
