@@ -69,7 +69,7 @@ struct ContentView: View {
                     .accessibilityHidden(flow.phase == .opening)
             }
             switch flow.phase {
-            case .menu, .wiping: MainMenuView(flow: flow)          // `.wiping`: the menu stays up and fades itself to the night sky's colour (MainMenuView's veil), which the opening starts from
+            case .menu, .wiping: MainMenuView(flow: flow).transition(.identity)          // `.wiping`: the menu stays up and fades itself to the night sky's colour (MainMenuView's veil), which the opening starts from
             case .opening:
                 OpeningStoryView(replay: flow.replaying) { withAnimation(.easeInOut(duration: 1.0)) { flow.finishOpening() } }.transition(.opacity).zIndex(1)
             case .adopt(let mode):

@@ -94,7 +94,7 @@ struct MainMenuView: View {
                     Spacer(minLength: 0)
                 }
                 if confirmNew { confirmCard.transition(.opacity) }
-                Color(hex: 0x070A2B).ignoresSafeArea().opacity(flow.phase == .wiping ? 1 : 0).allowsHitTesting(false)          // New Game: the whole screen (the backdrop is a layer of its own, a view transition does not dim it) fades to the story's first colour over StartFlow.fadeOutSeconds
+                Color(hex: 0x070A2B).ignoresSafeArea().opacity(flow.phase == .wiping || flow.phase == .opening ? 1 : 0).allowsHitTesting(false)          // (stays opaque while the menu leaves at `.opening`, else the cross-fade showed logo + face as a ghost over the story; ContentView paints the same navy behind) New Game: the whole screen (the backdrop is a layer of its own, a view transition does not dim it) fades to the story's first colour over StartFlow.fadeOutSeconds
             }
             .frame(width: w, height: h)
             }
@@ -176,7 +176,7 @@ struct MainMenuView: View {
                 Button("New Game") { AudioHub.shared.uiTap(); confirmNew = true }
                     .buttonStyle(TitleButtonStyle(primary: false, k: k, palette: theme.palette)).accessibilityIdentifier("menu-new")
             } else {
-                Button("New Game") { AudioHub.shared.uiTap(); begin { flow.startOver() } }
+                Button("New Game") { AudioHub.shared.uiTap(); flow.startOver() }
                     .buttonStyle(TitleButtonStyle(primary: true, k: k, palette: theme.palette)).accessibilityIdentifier("menu-start")
             }
         }
@@ -218,7 +218,7 @@ struct MainMenuView: View {
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button("Keep playing") { confirmNew = false }
                 .buttonStyle(JellyButtonStyle(.primary, size: 20, minHeight: 48)).accessibilityIdentifier("menu-keep")
-            HoldToConfirm(title: "Hold to start over", id: "menu-start-over") { confirmNew = false; begin { flow.startOver() } }
+            HoldToConfirm(title: "Hold to start over", id: "menu-start-over") { confirmNew = false; flow.startOver() }
         }
         .padding(.horizontal, 22).padding(.vertical, 20)
         .frame(maxWidth: width == nil ? 340 : nil)
