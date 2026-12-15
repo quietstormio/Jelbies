@@ -109,6 +109,14 @@ final class FullGameTests: XCTestCase {
         XCTAssertEqual(SpeciesInfo.springTab(of: JellyRoster.berryID), .classics)
     }
 
+    func testWelcomeGiftExcludesStargazerAndRareSetIsBerryAndStargazer() {
+        let gift = AdoptionCenter.pageList(.first)
+        XCTAssertFalse(gift.contains(JellyRoster.midnightID)); XCTAssertTrue(gift.contains(JellyRoster.berryID))
+        XCTAssertEqual(JellyRoster.rareSpecies, [8, 18])
+        XCTAssertEqual(SpeciesInfo.springTab(of: 18), .classics)
+        XCTAssertTrue(SpeciesInfo.pages(includingSpecial: true).contains(18))
+    }
+
     // MARK: the locked button never dead-ends (FullGameCTA)
 
     func testLockedWithNoProductOpensThePremiumStore() {

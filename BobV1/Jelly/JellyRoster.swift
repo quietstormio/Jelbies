@@ -96,6 +96,8 @@ nonisolated enum JellyRoster {
     /// roster, the park or any generator); they only spawn through `-NewGame bob,tiger`, `-SetRoster berry` or `-ForceSpecies tiger`.
     static let tigerID = 7
     static let berryID = 8
+    /// The looks that carry the "Rare find" tag in the Spring: Berry and Stargazer (owner 12-14). Stargazer is not a welcome-gift page.
+    static let rareSpecies: Set<Int> = [8, 18]
     /// LOOK PHASE (the lineup characters, 2026-11-18): they exist and render, and are offered NOWHERE (not in the intro, the Jelly Spring, the starter roster, the park,
     /// rares / mutations or any generator); they only spawn through `-NewGame bob,sunset`, `-SetRoster ocean` or `-ForceSpecies lagoon`. The gradient family (Sunset, Cotton Candy,
     /// Ocean, Lemon-Lime, Lagoon) has its real look (GradientLook.swift, Melon/GradientMarks.h); the others are plain placeholders in their base colour (LineupLook.swift)
