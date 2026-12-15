@@ -275,6 +275,7 @@ final class ShowFlow {
     private(set) var coachPending = false
     private(set) var coachStep = 0
     private(set) var coachWanted = false
+    @ObservationIgnored private var coachDue: Int?
     /// "Disable Helpers" was answered Yes (TipBook); a card never waits then, and one that is up when it flips is released by the next tick.
     @ObservationIgnored var helpersDisabled: () -> Bool = { TipBook.shared.isDisabled }
     /// "Got it": the card goes and the round starts; the flag is written after the Trick card (the last).
@@ -404,7 +405,7 @@ final class ShowFlow {
         beat = .idle; countdown = 0; countdownLeft = 0; audioWait = 0; song = 0; flash = nil; flashAge = 0; dancedAge = 0; lookAge = 0; goAge = 0
         danceT = 0; danceMusicOn = false; danceHeard = false; danceAudioWait = 0; danceFallback = nil; danceNoClock = 0
         trickStage = .pick; clock = 0; lastTurn = nil; performLeft = 0; burstFlash = 0
-        coachPending = false; coachWanted = false; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
+        coachPending = false; coachWanted = false; coachDue = nil; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
         rivalTurn = nil; rivalStep = .walkIn; rivalRound = 0; rivalQueue = []; rivalT = 0; rivalPre = false; preTurnDone = -1; rivalPerformed = []
         queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
@@ -581,7 +582,7 @@ final class ShowFlow {
         onDance(nil, false)
         beat = .idle
         trickStage = .pick
-        offerCoach(1)          // (the first Show: how to pick a trick)
+        if coachWanted { coachDue = 1 }          // (the first Show: how to pick a trick; offered by `tick` once the curtain is open)
         revision += 1
     }
 
@@ -836,6 +837,7 @@ final class ShowFlow {
         case .stage: break
         }
         if coachPending, helpersDisabled() { coachPending = false; coachWanted = false }          // (never wait on a card the player has turned off)
+        if let due = coachDue, curtainMode == .none { coachDue = nil; offerCoach(due) }          // (the Trick card waits for the curtain to open: a card behind a shut curtain would hold the curtain shut)
         if coachPending { return }          // (the first Show's coach card holds everything, the way the race's card holds the countdown)
         tickCurtain(dt: dt)
         guard wipe == 0 else { return }
