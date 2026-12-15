@@ -185,6 +185,7 @@ final class SpringStore {
     /// Buys one pack. Never charges for one already owned.
     @discardableResult
     func buy(pack: Pack) async -> Outcome {
+        guard FullGame.unlocked else { return .unavailable }          // (premium packs are for Full Game owners only)
         if owns(pack: pack) { return .alreadyOwned }
         return await purchase(pack.productID)
     }
@@ -195,6 +196,7 @@ final class SpringStore {
     /// Buys the product of one special. Never charges for one already owned.
     @discardableResult
     func buy(species: Int) async -> Outcome {
+        guard FullGame.unlocked else { return .unavailable }          // (the $ Jelmiko are premium: Full Game owners only)
         if owns(species) { return .alreadyOwned }
         guard let id = SpringProducts.productID(for: species) else { return .unavailable }
         return await purchase(id)
@@ -202,6 +204,7 @@ final class SpringStore {
     /// Buys the bundle (all eight). Never charges once every special is owned.
     @discardableResult
     func buyBundle() async -> Outcome {
+        guard FullGame.unlocked else { return .unavailable }
         if ownsAll { return .alreadyOwned }
         return await purchase(SpringProducts.bundleID)
     }

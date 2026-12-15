@@ -181,8 +181,8 @@ struct TownView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage("townCategory") private var categoryRaw = TownCategory.all.rawValue
     private let spring = SpringStore.shared
-    @State private var premiumRequest: CGPoint?
-    @State private var premiumOpen = false
+    @State private var fullGameRequest = false
+    @State private var fullGameOpen = false
     /// The header's two ends (the Home pill and the coin pill): the title stands on the screen's centre line with room for the wider of them on both sides.
     @State private var homeW: CGFloat = 0
     @State private var coinsW: CGFloat = 0
@@ -263,8 +263,8 @@ struct TownView: View {
 
     var body: some View {
         townBody
-            .accessibilityHidden(premiumOpen)
-            .overlay { PremiumStoreHost(book: care.store, request: $premiumRequest, isOpen: $premiumOpen) }          // the premium store over the whole screen (the Shop's own host), opened by the Unlock Full Game bar
+            .accessibilityHidden(fullGameOpen)
+            .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen) }          // the Full Game page over the whole screen, opened by the Unlock Full Game bar
             .task { if !spring.hasFullGame, spring.fullGameProduct == nil { await spring.loadProducts() } }          // (offline at launch: ask again when the Town opens, so the bar can say the price)
     }
 
@@ -388,13 +388,13 @@ struct TownView: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
-    /// The persistent "Unlock Full Game" bar under the map (only while the Full Game is not owned): the premium store's gold, the price once it has loaded; it always opens the premium store at its Full Game card (which asks the App Store again when there is no price).
+    /// The persistent "Unlock Full Game" bar under the map (only while the Full Game is not owned): the gold of the Full Game page, the price once it has loaded; it always opens the Full Game page (which asks the App Store again when there is no price).
     private func unlockBar(h: CGFloat) -> some View {
         let price = spring.fullGamePrice
         let words = FullGameCTA.label(price: price, pending: false)
         return Button {
             AudioHub.shared.uiTap()
-            premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY)
+            fullGameRequest = true
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").font(.system(size: h * 0.36, weight: .black))
@@ -408,7 +408,7 @@ struct TownView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(price.map { "Unlock Full Game, \($0)." } ?? FullGameCTA.accessibilityNoPrice)
-        .accessibilityHint("Opens the premium store")
+        .accessibilityHint("Opens the Full Game page")
         .accessibilityIdentifier("town-unlock")
     }
 

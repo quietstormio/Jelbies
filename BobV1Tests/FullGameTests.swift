@@ -119,9 +119,9 @@ final class FullGameTests: XCTestCase {
 
     // MARK: the locked button never dead-ends (FullGameCTA)
 
-    func testLockedWithNoProductOpensThePremiumStore() {
-        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: false), .openStore)
-        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: true), .openStore)
+    func testLockedWithNoProductRetries() {
+        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: false), .retry)
+        XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: false, busy: true), .retry)
         XCTAssertEqual(FullGameCTA.label(price: nil, pending: false), "Unlock Full Game")
     }
 
@@ -135,5 +135,77 @@ final class FullGameTests: XCTestCase {
         XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: true, busy: false), .wait)
         XCTAssertEqual(FullGameCTA.action(hasPrice: true, pending: true, busy: false), .wait)
         XCTAssertEqual(FullGameCTA.label(price: "$3.99", pending: true), "Waiting for approval")
+    }
+
+    // MARK: the Full Game page (its own screen, not a card in the premium store)
+
+    private func source(_ f: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1")
+        return try String(contentsOf: root.appendingPathComponent(f), encoding: .utf8)
+    }
+
+    func testEveryEntryPointOpensTheFullGamePage() throws {
+        for e in FullGamePageKit.Entry.allCases {
+            for a in [FullGameCTA.retry, .buy] { XCTAssertTrue(FullGamePageKit.opensPage(entry: e, action: a), "\(e) with \(a): opens the page") }
+            XCTAssertFalse(FullGamePageKit.opensPage(entry: e, action: .wait), "\(e): a pending approval holds the button")
+        }
+        let spring = try source("Start/AdoptionCenter.swift"), town = try source("Store/TownUI.swift"), skins = try source("Start/SkinPackPage.swift"), store = try source("Start/PremiumStoreView.swift")
+        XCTAssertTrue(spring.contains("FullGameHost(") && spring.contains("onClosed: handBackCamera"), "the Spring opens the page and hands its camera back")
+        XCTAssertTrue(town.contains("FullGameHost("))
+        XCTAssertFalse(skins.contains("unlockButton") || skins.contains("Unlock Full Game"), "the pack page has no Full Game bar: free players never reach it")
+        XCTAssertTrue(try self.source("Start/PremiumEntry.swift").contains("guard FullGame.unlocked else { fullGameRequest = true; return }"), "a free player who reaches the store gets the Full Game page")
+        XCTAssertFalse(spring.contains("PremiumStoreHost"), "the Spring no longer opens the premium store"); XCTAssertFalse(town.contains("PremiumStoreHost"), "nor the Town")
+        XCTAssertFalse(store.contains("premium-fullgame") || store.contains("fullGameCard") || store.contains("buyFullGame"), "the premium store front is packs only")
+    }
+
+    func testOwnedShowsUnlockedWithNoButton() {
+        XCTAssertEqual(FullGamePageKit.state(owned: true, price: "$3.99", pending: false, busy: false), .unlocked)
+        XCTAssertEqual(FullGamePageKit.state(owned: true, price: nil, pending: false, busy: false), .unlocked)
+    }
+
+    func testNoPriceButtonRetriesAndPriceButtonBuys() {
+        XCTAssertEqual(FullGamePageKit.state(owned: false, price: nil, pending: false, busy: false), .offer(label: "Unlock Full Game", action: .retry), "no price: the button asks again")
+        XCTAssertEqual(FullGamePageKit.state(owned: false, price: "$3.99", pending: false, busy: false), .offer(label: "Unlock Full Game \u{00B7} $3.99", action: .buy))
+        XCTAssertEqual(FullGamePageKit.state(owned: false, price: "$3.99", pending: true, busy: false), .offer(label: "Waiting for approval", action: .wait))
+    }
+
+    func testPageListsOnlyWhatTheCodeGates() throws {
+        XCTAssertEqual(FullGamePageKit.perks.map(\.text), ["Adopt up to three Jelmiko", "Every colour at the Jelly Spring", "Rare colour notices"])
+        XCTAssertEqual(JellyRoster.maxCount, 3); XCTAssertEqual(FullGame.freeCap, 1)
+        XCTAssertTrue(try source("Start/AdoptionCenter.swift").contains("mode == .more && !store.hasFullGame"))
+        XCTAssertTrue(try source("GameCare+RareNotice.swift").contains("guard fullGame,"))
+        XCTAssertEqual(FullGamePageKit.heroSpecies.map { SpeciesInfo.springTab(of: $0) }, [.gems, .critters, .shinies])
+        XCTAssertEqual(Set(FullGamePageKit.heroIDs()).count, 3)
+    }
+
+    // MARK: premium packs are for Full Game owners only
+
+    func testFreePlayerHasNoPremiumEntryAndOwnerHasThemAll() throws {
+        let shop = try source("Store/ShopUI.swift")
+        XCTAssertTrue(shop.contains("if bannerShown, spring.hasFullGame"), "the Shop's big banner: owners only")
+        XCTAssertTrue(shop.contains("if spring.hasFullGame { PremiumSmallEntry"), "the Shop's small entry: owners only")
+        for f in ["Start/AdoptionCenter.swift", "Store/TownUI.swift"] { XCTAssertFalse(try source(f).contains("PremiumStoreHost"), "\(f): no premium entry (the Full Game page only)") }
+        XCTAssertFalse(try source("Start/AdoptionCenter.swift").contains("PremiumBanner") || source("Store/TownUI.swift").contains("PremiumBanner"))
+    }
+
+    func testPackAndPremiumJelmikoPurchasesAreRefusedWithoutTheFullGame() async throws {
+        FullGame.reset()
+        let store = freshStore(); await store.loadProducts()
+        let pack = try XCTUnwrap(Packs.all.first)
+        let a = await store.buy(pack: pack); let b = await store.buy(species: SpringProducts.bundleSpecies.first ?? 4); let c = await store.buyBundle()
+        XCTAssertEqual([a, b, c], [.unavailable, .unavailable, .unavailable])
+        XCTAssertEqual(session.allTransactions().count, 0, "nothing was charged")
+        FullGame.devGrant = true
+        let d = await store.buy(pack: pack)
+        XCTAssertEqual(d, .success, "an owner buys a pack as before")
+    }
+
+    // MARK: the Town's "Where to?" filter always opens on All
+
+    func testTownFilterIsNeverSavedAndResetsOnEveryEntry() throws {
+        let town = try source("Store/TownUI.swift")
+        XCTAssertFalse(town.contains("@AppStorage(\"townCategory\")"), "the filter is not persisted")
+        XCTAssertTrue(town.contains("@State private var categoryRaw = TownCategory.all.rawValue"))
+        XCTAssertEqual(town.components(separatedBy: "categoryRaw = TownCategory.all.rawValue").count - 1, 4, "initial value + appear + disappear + background")
     }
 }

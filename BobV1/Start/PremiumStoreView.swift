@@ -109,7 +109,6 @@ struct PremiumStoreView: View {
     @State private var route: String?          // nil = front page, else a pack slug
     @State private var yoursOpen = false
     @State private var gate = false
-    @State private var gateFull = false          // the open hold-check is for the Full Game, not a pack
     @State private var shown: Set<WearLook> = []
     @State private var model: MelonModel?
     @State private var restoring = false
@@ -162,7 +161,7 @@ struct PremiumStoreView: View {
             }
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
-        .parentGate(isPresented: $gate, always: true) { if gateFull { gateFull = false; Task { await buyFull() } } else if let p = pack { Task { await buy(p) } } }
+        .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)
@@ -174,7 +173,7 @@ struct PremiumStoreView: View {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "PackCaptureNoRetry") { return }          // (capture aid: keep the forced not-available state)
             #endif
-            Task { if !store.packsLoaded || store.packProducts.isEmpty || store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
+            Task { if !store.packsLoaded || store.packProducts.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
         }
         .onDisappear { camera.release(); JellyRoster.current = restoreRoster }
         .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole and the camera is handed back while it is gone
@@ -555,7 +554,7 @@ struct PremiumStoreView: View {
             case .buy(let price):
                 let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
-                    Button { AudioHub.shared.uiTap(); gateFull = false; gate = true } label: {
+                    Button { AudioHub.shared.uiTap(); gate = true } label: {
                         Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
                             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: btnH).background(Capsule().fill(Lux.goldGradient))
                     }
@@ -597,66 +596,6 @@ struct PremiumStoreView: View {
         Text(text).font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.cream.opacity(0.86))
             .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)).accessibilityIdentifier(id)
-    }
-
-    // MARK: the Full Game card (the free game keeps one Jelmiko; this is the one-time unlock, Store/FullGame.swift)
-
-    private var fullGameLabel: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
-    private var fullGameAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
-    private func openFullGameGate() {
-        AudioHub.shared.uiTap()
-        if fullGameAct == .openStore { Task { await store.loadProducts() }; return }          // (no price yet: try loading the price again; the button turns into the price when it answers)
-        gateFull = true; gate = true
-    }
-    private func buyFull() async {
-        message = nil
-        switch await store.buyFullGame() {
-        case .success: AudioHub.shared.play(.sparkle, volume: 0.7)
-        case .failed, .unavailable: message = "That did not go through. Nothing was bought. Please try again."
-        default: break
-        }
-    }
-    private func fullGameButton(ts: CGFloat = 1) -> some View {
-        Button { openFullGameGate() } label: {
-            Text(fullGameLabel).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * ts).background(Capsule().fill(Lux.goldGradient)).opacity(fullGameAct == .wait ? 0.55 : 1)
-        }
-        .buttonStyle(.plain).disabled(fullGameAct == .wait).accessibilityIdentifier("premium-fullgame-buy")
-    }
-    private func costsLine(ts: CGFloat = 1) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "creditcard").font(.system(size: 13 * ts, weight: .bold)).foregroundStyle(Lux.gold)
-            Text("Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream)
-        }
-        .frame(minHeight: 18)
-    }
-    /// The phone's card, the first thing under the title (hidden once the Full Game is owned).
-    @ViewBuilder private func fullGameCard() -> some View {
-        if !store.hasFullGame {
-            VStack(spacing: 12) {
-                VStack(spacing: 4) {
-                    Label("Full Game", systemImage: "sparkles").font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
-                    Text("Adopt up to three Jelmiko and every colour at the Jelly Spring.").font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-                fullGameButton()
-                costsLine()
-            }
-            .padding(16).frame(maxWidth: .infinity).background(glass)
-            .accessibilityIdentifier("premium-fullgame")
-        }
-    }
-    /// The iPad's banner across the content width: the words at the left, the button and the costs line at the right.
-    private func padFullGameBanner(_ f: FrontPad) -> some View {
-        HStack(spacing: 24) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Full Game", systemImage: "sparkles").font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream)
-                Text("Adopt up to three Jelmiko and every colour at the Jelly Spring.").font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: 6) { fullGameButton(ts: f.ts); costsLine(ts: f.ts) }.frame(width: min(420, f.contentW * 0.45))
-        }
-        .padding(.horizontal, 24).frame(maxHeight: .infinity).background(glass)
-        .accessibilityIdentifier("premium-fullgame")
     }
 
     // MARK: front page
@@ -720,7 +659,7 @@ struct PremiumStoreView: View {
             .frame(width: cw, height: max(size.height - 2 * v, 100), alignment: .center)
             .padding(.top, v)
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 24) { header; fullGameCard(); moreAndYours }
+                VStack(alignment: .leading, spacing: 24) { header; moreAndYours }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64).padding(.bottom, max(inset.bottom, 16) + 16)
             }
@@ -737,13 +676,12 @@ struct PremiumStoreView: View {
                 if landscape {
                     HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
-                        VStack(alignment: .leading, spacing: 24) { header; fullGameCard(); moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64)
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         header
-                        fullGameCard()
                         featured(p, width: cw)
                         moreAndYours
                     }
@@ -761,13 +699,10 @@ struct PremiumStoreView: View {
 
     struct FrontPad {
         var W: CGFloat, H: CGFloat, ml: CGFloat, mr: CGFloat, ts: CGFloat, G: CGFloat, top: CGFloat, bottom: CGFloat, sideways: Bool
-        /// The Full Game banner's height plus its gap, when it is shown (0 once owned): the body starts that much lower, so the row arithmetic below keeps filling the rest.
-        var extraTop: CGFloat = 0
-        var bannerH: CGFloat { 96 * ts }
         var contentW: CGFloat { W - ml - mr }
         var titleH: CGFloat { ceil(30 * ts * 1.22) }
         var subH: CGFloat { ceil(14 * ts * 1.3) }
-        var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 + extraTop }
+        var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 }
         var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More packs" line + the gap under it
         var nonDisc: CGFloat { 40 + 70 * ts }          // a grid card's height without the pictures: padding 32, name, count, status line and two gaps
         var floorRow: CGFloat { ceil(141 + (ts - 1.1) * 50) }          // the review's smallest row: 141 at ts 1.1, 146 at ts 1.2 (name, count, one picture of about 24 to 36 points, status line, 16-point padding all round)
@@ -781,9 +716,7 @@ struct PremiumStoreView: View {
         let sideways = W >= 900 && W > H
         guard sideways || W - 2 * M >= 640 else { return nil }
         let ts: CGFloat = short < 700 ? 1 : min(1.2, max(1.0, 1.1 + (short - 744) / 288 * 0.1))
-        var f = FrontPad(W: W, H: H, ml: M + max(inset.left, 0), mr: M + max(inset.right, 0), ts: ts, G: W >= 1000 ? 24 : 16, top: inset.top, bottom: max(inset.bottom, 24), sideways: sideways)
-        if !store.hasFullGame { f.extraTop = f.bannerH + 16 }
-        return f
+        return FrontPad(W: W, H: H, ml: M + max(inset.left, 0), mr: M + max(inset.right, 0), ts: ts, G: W >= 1000 ? 24 : 16, top: inset.top, bottom: max(inset.bottom, 24), sideways: sideways)
     }
 
     private func padHeader(_ f: FrontPad) -> some View {
@@ -856,7 +789,6 @@ struct PremiumStoreView: View {
                 .scrollBounceBehavior(.basedOnSize).scrollPosition($frontScroll)
                 .padding(.top, f.bodyTop)
             }
-            if !store.hasFullGame { padFullGameBanner(f).frame(width: f.contentW, height: f.bannerH).padding(.leading, f.ml).padding(.top, f.bodyTop - f.extraTop) }
             padHeader(f).frame(width: f.W, alignment: .topLeading)
         }
         .frame(width: f.W, height: f.H, alignment: .topLeading)

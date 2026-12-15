@@ -106,6 +106,9 @@ struct PremiumStoreHost: View {
     @State private var phase: PremiumPhase = .closed
     @State private var rosterAtOpen: [Int] = []
     @State private var homeIDs: [Int] = []
+    /// Premium packs are for Full Game owners only: a free player who gets here by any route (a saved state, a dev argument) is shown the Full Game page instead.
+    @State private var fullGameRequest = false
+    @State private var fullGameOpen = false
     static let duration: Double = 1.4
 
     private var frozen: Double? {
@@ -125,6 +128,7 @@ struct PremiumStoreHost: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(phase != .closed)
+        .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen) }
         .onChange(of: request) { _, p in
             guard let p else { return }
             request = nil
@@ -148,6 +152,7 @@ struct PremiumStoreHost: View {
     // MARK: the transition
 
     private func open(at p: CGPoint) {
+        guard FullGame.unlocked else { fullGameRequest = true; return }
         rosterAtOpen = JellyRoster.current          // (the 3D preview overwrites it: this is what goes back)
         homeIDs = JellyRoster.savedIDs()          // who is at home: the Jelmiko the store dresses (what the Spring passed)
         if TipBook.shared.current == "shop" { TipBook.shared.dismiss() }

@@ -85,12 +85,9 @@ struct AdoptionCenter: View {
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
-    /// The Full Game's press-and-hold check is up.
-    @State private var unlockGate = false
-    /// The premium store, opened from the locked button when the Full Game's price is not there (the same host the Shop uses; its own book, the Spring having no room behind it).
-    @State private var premiumBook: StoreBook?
-    @State private var premiumRequest: CGPoint?
-    @State private var premiumOpen = false
+    /// The Full Game page, opened by the locked button (its own screen: FullGamePage.swift).
+    @State private var fullGameRequest = false
+    @State private var fullGameOpen = false
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var home: [Int]
@@ -278,14 +275,13 @@ struct AdoptionCenter: View {
             }
         }
         #endif
-        .parentGate(isPresented: $unlockGate, always: true) { unlockNow() }
         .task { if mode == .more, store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the Spring opens)
-        .accessibilityHidden(premiumOpen)
-        .overlay { if let b = premiumBook { PremiumStoreHost(book: b, request: $premiumRequest, isOpen: $premiumOpen, onClosed: handBackCamera) } }
+        .accessibilityHidden(fullGameOpen)
+        .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen, onClosed: handBackCamera) }
         .accessibilityIdentifier("adoption-center")
     }
 
-    /// The premium store's host lets the shared orbit camera go (PhotoCam) a moment after it closes (PremiumStoreHost.restoreGlobals); this puts the Spring's own camera back for the step it is on, or the Jelmiko comes back too big.
+    /// The Full Game page's host lets the shared orbit camera go (PhotoCam) a moment after it closes (FullGameHost.restoreGlobals); this puts the Spring's own camera back for the step it is on, or the Jelmiko comes back too big.
     private func handBackCamera() {
         if step == .pick { camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
     }
@@ -1680,27 +1676,16 @@ struct AdoptionCenter: View {
     private var ctaID: String { step == .species ? "adopt-meet" : "adopt-pick" }
     /// The species page always opens the pick page (browsing is never blocked); the price is checked per candidate there.
     private var ctaEnabled: Bool { step == .pick ? canAdopt : true }
-    /// The locked Spring's one button: "Unlock Full Game · <App Store price>" with the real-money line under it. The press-and-hold check comes first (the same one the premium store uses).
+    /// The locked Spring's one button: "Unlock Full Game · <App Store price>". It opens the Full Game page, which holds the real-money line, the press-and-hold check and the buy.
     private var unlockText: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
     private var unlockAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
     private var unlockEnabled: Bool { unlockAct != .wait }
     private func unlockLabel(_ u: CGFloat) -> some View {
-        Text(unlockText)          // (no "Costs real money" line here: the premium store says it; the price is on the button)
+        Text(unlockText)          // (no "Costs real money" line here: the Full Game page says it; the price is on the button)
             .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? (store.isFullGamePending ? unlockText : FullGameCTA.accessibilityNoPrice))
     }
-    private func unlockNow() { Task { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) } } }
-    /// The locked button: with a price the hold check comes first; with none (not loaded, failed, offline) it opens the premium store at its Full Game card, which asks the App Store again.
-    private func unlockTapped() {
-        switch unlockAct {
-        case .buy: unlockGate = true
-        case .openStore: openPremiumStore()
-        case .wait: break
-        }
-    }
-    private func openPremiumStore() {
-        if premiumBook == nil { premiumBook = StoreBook(wallet: wallet) }
-        DispatchQueue.main.async { premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY) }
-    }
+    /// The locked button opens the Full Game page (price or not: the page buys, or asks the App Store again). Only a pending approval holds it.
+    private func unlockTapped() { if unlockAct != .wait { fullGameRequest = true } }
     private func ctaAction() {
         guard !locked else { return }
         switch step {

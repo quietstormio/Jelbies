@@ -68,6 +68,7 @@ struct ShopScreen: View {
 
     private var book: StoreBook { care.store }
     /// The premium banner's tap point (the host takes it and opens the store) and whether the store is up.
+    private let spring = SpringStore.shared
     @State private var premiumRequest: CGPoint?
     @State private var premiumOpen = false
     /// The big banner (true) or the small pill at the bottom (false): the rule is in Start/PremiumBannerDock.swift.
@@ -89,7 +90,7 @@ struct ShopScreen: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if wide { tabExtras }
-                        if bannerShown {
+                        if bannerShown, spring.hasFullGame {          // (premium packs are for Full Game owners only: a free player sees no entry)
                             PremiumBanner(sc: sc, onOpen: { premiumRequest = $0 }, onClose: closePremiumBanner)          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab, until closed
                                 .transition(.opacity)
                         }
@@ -105,7 +106,7 @@ struct ShopScreen: View {
                         } else {
                             grid(shown)
                         }
-                        PremiumSmallEntry(sc: sc) { premiumRequest = $0 }          // the small way back in, last on every tab
+                        if spring.hasFullGame { PremiumSmallEntry(sc: sc) { premiumRequest = $0 } }          // the small way back in, last on every tab (owners only)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
