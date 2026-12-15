@@ -528,7 +528,7 @@ final class ShowFlow {
         for e in events {
             switch e {
             case .hit(_, _, let g): flash = g; flashSerial += 1; flashAge = 0; cue(g == .perfect ? .perfect : .good); onHit(g); if flashSerial % 3 == 0 { A11yEvents.say(g == .perfect ? "Perfect" : "Good", .low) }
-            case .slip: flash = .miss; flashSerial += 1; flashAge = 0; cue(.slip); onHit(.miss); if flashSerial % 3 == 0 { A11yEvents.say("Miss", .low) }
+            case .slip: flash = .miss; flashSerial += 1; flashAge = 0; cue(.slip); onHit(.miss); if flashSerial % 3 == 0 { A11yEvents.say("Slip", .low) }
             case .stray, .finished: break
             }
         }
@@ -792,6 +792,9 @@ final class ShowFlow {
     // MARK: results
 
     /// The placings are in: Drops by place, the record, the trophies, once.
+    /// Places 1-3 win a cup (gold / silver / bronze) and get the win jingle; only 4th gets the lose one.
+    static func jingleWins(place: Int) -> Bool { place <= 3 }
+
     private func settle() {
         guard !settled, let s = sim, let place = s.playerPlace else { return }
         settled = true
@@ -802,7 +805,7 @@ final class ShowFlow {
                                  perfectDance: s.perfectDance, hatTrick: s.hatTrick)
         if place <= 3 { onCup(character, s.rank, place) }
         cardAge = 0
-        cue(.jingle(win: place <= 2))
+        cue(.jingle(win: Self.jingleWins(place: place)))
         A11yEvents.say("\(playerName) placed \(A11yEvents.ordinal(place)) in the Jelly Show. \(earned) JellyCoins", .high)
         onResults(place)
         revision += 1

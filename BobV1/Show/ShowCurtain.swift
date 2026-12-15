@@ -22,6 +22,9 @@ struct ShowCurtainView: View {
         .overlay(alignment: left ? .trailing : .leading) { Rectangle().fill(Color.black.opacity(0.25)).frame(width: 2) }
     }
 
+    /// True while any of the curtain is on screen (shut or moving): it then swallows touches. The timers still run, so it always opens again.
+    static func swallowsTouches(curtain: Float) -> Bool { curtain > 0 }
+
     var body: some View {
         let c = CGFloat(show.curtain)
         GeometryReader { g in
@@ -40,7 +43,8 @@ struct ShowCurtainView: View {
             }
         }
         .ignoresSafeArea()
-        .allowsHitTesting(false)
+        .overlay { if Self.swallowsTouches(curtain: show.curtain) { Color.clear.contentShape(Rectangle()).ignoresSafeArea() } }          // (the chrome underneath takes no touches while the curtain is on screen)
+        .allowsHitTesting(Self.swallowsTouches(curtain: show.curtain))
         .accessibilityHidden(true)
     }
 }

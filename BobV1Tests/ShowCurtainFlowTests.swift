@@ -66,4 +66,12 @@ final class ShowCurtainFlowTests: XCTestCase {
         }
         print("[ShowSeeds] player goes first on seeds \(first)")
     }
+
+    /// Quick fixes: the curtain swallows touches while it is on screen, 3rd place wins the win jingle, the lobby Score note is a score, not a head count.
+    func testQuickFixes() {
+        XCTAssertTrue(ShowCurtainView.swallowsTouches(curtain: 1)); XCTAssertTrue(ShowCurtainView.swallowsTouches(curtain: 0.3)); XCTAssertFalse(ShowCurtainView.swallowsTouches(curtain: 0))
+        XCTAssertEqual((1...4).map { ShowFlow.jingleWins(place: $0) }, [true, true, true, false])
+        let n = ShowUI.scoreNote(total: 180, rivals: 177)
+        XCTAssertEqual(n, "about 180 of 300\nRivals score about 177"); XCTAssertFalse(n.contains("entrants"))
+    }
 }
