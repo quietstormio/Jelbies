@@ -15,7 +15,7 @@ import Observation
 nonisolated struct GuestVisit: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
         case playDate, sleepover
-        var title: String { self == .playDate ? "Play date" : "Sleepover" }
+        var title: String { self == .playDate ? "Play Date" : "Sleepover" }
         var blurb: String { self == .playDate ? "A little while to play" : "Comes in the evening, goes home in the morning" }
         var subtitle: String { self == .playDate ? "a little while" : "evening \u{2192} morning" }
         var symbol: String { self == .playDate ? "figure.play" : "moon.zzz.fill" }

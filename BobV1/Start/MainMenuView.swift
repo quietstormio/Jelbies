@@ -213,12 +213,12 @@ struct MainMenuView: View {
     /// The card itself (`width` nil = the phone's flexible 340 pt maximum; a number = a fixed design width, for `.padCard`).
     private func confirmCardBody(width: CGFloat?) -> some View {
         VStack(spacing: 12) {
-            Text("Start over?").font(CloudTheme.font(26, .bold)).foregroundStyle(CloudTheme.ink).accessibilityAddTraits(.isHeader)
+            Text("Start Over?").font(CloudTheme.font(26, .bold)).foregroundStyle(CloudTheme.ink).accessibilityAddTraits(.isHeader)
             Text("Your Jelmiko, JellyCoins and items will be gone for good once you bring a new Jelmiko home. Press and hold the red button to confirm.").font(CloudTheme.font(16, .medium)).foregroundStyle(CloudTheme.ink.opacity(0.8))
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button("Keep playing") { confirmNew = false }
+            Button("Keep Playing") { confirmNew = false }
                 .buttonStyle(JellyButtonStyle(.primary, size: 20, minHeight: 48)).accessibilityIdentifier("menu-keep")
-            HoldToConfirm(title: "Hold to start over", id: "menu-start-over") { confirmNew = false; flow.startOver() }
+            HoldToConfirm(title: "Hold to Start Over", id: "menu-start-over") { confirmNew = false; flow.startOver() }
         }
         .padding(.horizontal, 22).padding(.vertical, 20)
         .frame(maxWidth: width == nil ? 340 : nil)

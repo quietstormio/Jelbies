@@ -15,7 +15,7 @@ struct SleepUntilMorningButton: View {
                 Button { care.startNightSkip() } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "moon.stars.fill").font(.system(size: 15, weight: .semibold))
-                        if all { Text("Sleep until morning").font(SK.font(13, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                        if all { Text("Sleep Until Morning").font(SK.font(13, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                     .foregroundStyle(Color(red: 0.36, green: 0.32, blue: 0.55))
                     .padding(.horizontal, all ? 14 : 0).frame(minWidth: 44, minHeight: 44)

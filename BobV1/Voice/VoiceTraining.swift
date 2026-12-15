@@ -32,13 +32,13 @@ nonisolated enum VoiceTrick: String, CaseIterable, Codable, Sendable {
     /// Our UI name (the trick book), never the player's word.
     var title: String {
         switch self {
-        case .sit: return "Sit"; case .jacks: return "Jumping jacks"; case .run: return "Run"
+        case .sit: return "Sit"; case .jacks: return "Jumping Jacks"; case .run: return "Run"
         case .flip: return "Flip"; case .look: return "Look"; case .come: return "Come"
         case .spin: return "Spin"; case .hop: return "Hop"
-        case .showOff: return "Show off"; case .strut: return "Strut"; case .sing: return "Sing"
-        case .hula: return "Hula"; case .superSpring: return "Super spring"; case .corkscrew: return "Corkscrew jump"; case .oneLegSpin: return "One-leg spin"
-        case .moonwalk: return "Moonwalk"; case .backBounce: return "Back bounce"; case .headstand: return "Headstand"
-        case .bow: return "Take a bow"; case .bellyDrum: return "Belly drum"; case .dizzySpin: return "Dizzy spin"
+        case .showOff: return "Show Off"; case .strut: return "Strut"; case .sing: return "Sing"
+        case .hula: return "Hula"; case .superSpring: return "Super Spring"; case .corkscrew: return "Corkscrew Jump"; case .oneLegSpin: return "One-Leg Spin"
+        case .moonwalk: return "Moonwalk"; case .backBounce: return "Back Bounce"; case .headstand: return "Headstand"
+        case .bow: return "Take a Bow"; case .bellyDrum: return "Belly Drum"; case .dizzySpin: return "Dizzy Spin"
         case .hug: return "Bond"
         }
     }

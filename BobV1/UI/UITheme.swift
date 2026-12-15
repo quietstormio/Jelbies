@@ -44,12 +44,12 @@ extension Marking {
     var displayName: String {
         switch self {
         case .none: return "Plain"
-        case .spotOnHead: return "Head spot"
+        case .spotOnHead: return "Head Spot"
         case .starOnHead: return "Star"
-        case .heartOnCheek: return "Heart cheek"
+        case .heartOnCheek: return "Heart Cheek"
         case .freckles: return "Freckles"
-        case .spotOnBack: return "Back spot"
-        case .whiteBelly: return "Pale belly"
+        case .spotOnBack: return "Back Spot"
+        case .whiteBelly: return "Pale Belly"
         }
     }
 }

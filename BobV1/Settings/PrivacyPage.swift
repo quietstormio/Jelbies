@@ -87,27 +87,27 @@ enum PrivacyText {
     /// The page's sections; the "Hold button" one only while `ParentGate.required` (the gate is off by default).
     static var sections: [InfoSection] { ParentGate.required ? allSections : allSections.filter { $0.heading != "Hold button" } }
     private static let allSections: [InfoSection] = [
-        InfoSection(heading: "No data collected", paragraphs: [
+        InfoSection(heading: "No Data Collected", paragraphs: [
             "The game never connects to our servers or anyone else's. There are no accounts, no ads, no tracking and no analytics. We do not collect any data about you or your child."]),
-        InfoSection(heading: "Microphone and voice", paragraphs: [
+        InfoSection(heading: "Microphone and Voice", paragraphs: [
             "The microphone is only used while you hold the mic button, or while the optional always-on Ears setting is on.",
             "What you say is turned into words on the device by Apple's on-device speech recognition. It is never recorded to a file or sent anywhere.",
             "Apple may download its speech model once over the internet. That download is done by iOS, not by Jelmiko, and no game data goes with it."]),
         InfoSection(heading: "Photos", paragraphs: [
             "Photos taken in Photo mode stay inside the app unless you choose to save or share them."]),
-        InfoSection(heading: "Hold button", paragraphs: [
+        InfoSection(heading: "Hold Button", paragraphs: [
             "Anything that leaves the game is behind a hold button: sharing photos, opening the device's Settings or Shortcuts, and emailing Support."]),
-        InfoSection(heading: "Names and saves", paragraphs: [
+        InfoSection(heading: "Names and Saves", paragraphs: [
             "The names you type and everything your Jelmiko have earned stay on this device."]),
         InfoSection(heading: "Purchases", paragraphs: [
             "Optional one-time purchases (extra Jelmiko, and packs of clothes) are handled by Apple through the App Store. The game never sees your card or any other payment details, and it does not collect anything about what you buy."]),
         InfoSection(heading: "Widgets and Live Activities", paragraphs: [
             "Widgets and Live Activities show the names, moods and pictures of your Jelmiko on your own Home Screen and Lock Screen. That information stays on your device."]),
-        InfoSection(heading: "Delete everything", paragraphs: [
+        InfoSection(heading: "Delete Everything", paragraphs: [
             "Open Settings and tap Reset save to erase your Jelmiko, JellyCoins, items and photos from the app. Or delete the app from your device."]),
         InfoSection(heading: "Contact", paragraphs: [
             "Questions? Email \(contact)."]),
-        InfoSection(heading: "Who we are", paragraphs: [
+        InfoSection(heading: "Who We Are", paragraphs: [
             "Jelmiko is made by MGS LLC.",
             "In short: Jelmiko works offline and never sends anything anywhere."]),
     ]

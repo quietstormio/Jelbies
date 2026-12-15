@@ -79,7 +79,7 @@ final class SoccerNetToy: PlayToy {
     nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
     static let id = "ball-soccernet"
     var toyID: String { Self.id }
-    var title: String { "Soccer net" }
+    var title: String { "Soccer Net" }
     var symbol: String { StoreCatalog.item(storeID)?.symbol ?? "sportscourt.fill" }
     var price: Int { StoreCatalog.item(storeID)?.price ?? 70 }
     /// The picture (the Mini goal's store item); the ownership test is the soccer ball's, below.

@@ -26,8 +26,8 @@ nonisolated enum PerkKind: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .cozy: return "Cosy"; case .zoomies: return "Sugar rush"; case .focus: return "Focused"; case .fullBelly: return "Full belly"
-        case .shine: return "Shiny"; case .tidy: return "Tidy"; case .bedtime: return "Deep sleep"; case .bouncy: return "Bouncy"; case .social: return "Social"
+        case .cozy: return "Cosy"; case .zoomies: return "Sugar Rush"; case .focus: return "Focused"; case .fullBelly: return "Full Belly"
+        case .shine: return "Shiny"; case .tidy: return "Tidy"; case .bedtime: return "Deep Sleep"; case .bouncy: return "Bouncy"; case .social: return "Social"
         case .fresh: return "Fresh"; case .bubbly: return "Bubbly"; case .snuggly: return "Snuggly"
         }
     }

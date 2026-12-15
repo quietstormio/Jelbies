@@ -125,13 +125,13 @@ struct VolleyLobby: View {
         return VStack(alignment: .leading, spacing: 0) {
             if compact {
                 HStack(spacing: 12) {
-                    LobbyOptionRow(icon: .autosw, title: "Auto-switch", isOn: autoOn, id: "volley-autoswitch", compact: true)
-                    LobbyOptionRow(icon: .turtle, title: "Slower ball", isOn: slowOn, id: "volley-slow", compact: true)
+                    LobbyOptionRow(icon: .autosw, title: "Auto-Switch", isOn: autoOn, id: "volley-autoswitch", compact: true)
+                    LobbyOptionRow(icon: .turtle, title: "Slower Ball", isOn: slowOn, id: "volley-slow", compact: true)
                 }
             } else {
-                LobbyOptionRow(icon: .autosw, title: "Auto-switch Jelmiko", isOn: autoOn, id: "volley-autoswitch")
+                LobbyOptionRow(icon: .autosw, title: "Auto-Switch Jelmiko", isOn: autoOn, id: "volley-autoswitch")
                 Rectangle().fill(SK.ink.opacity(0.08)).frame(height: 1)
-                LobbyOptionRow(icon: .turtle, title: "Slower ball", isOn: slowOn, id: "volley-slow")
+                LobbyOptionRow(icon: .turtle, title: "Slower Ball", isOn: slowOn, id: "volley-slow")
             }
             if assist {
                 Text("Play assist is on (Settings > Accessibility): the Jelmiko walks to the ball for you.").font(SK.font(PadLayout.min13(11), .bold)).foregroundStyle(SK.muted)
@@ -162,14 +162,14 @@ struct VolleyTeamCard: View {
         VStack(alignment: .leading, spacing: 0) {
             LobbyJelbiePicker(care: care, title: "Team", selected: [who, partner?.id].compactMap { $0 }, selectCount: 2, id: "volley-picker", tileID: { "volley-who-\($0.id)" }, friends: friend.map { [$0] } ?? [],
                               blocker: locked ? GameCare.volleyNeedsPartner : nil,
-                              footnote: friend.map { "Your Park friend \($0.name) fills in." } ?? "Short a teammate? A Park friend fills in.", footnoteButton: locked ? (title: "Go to the Park", id: "volley-go-park", action: park) : nil, lockedCount: locked ? 1 : 0, lockedText: "Needs a partner") { id in
+                              footnote: friend.map { "Your Park friend \($0.name) fills in." } ?? "Short a teammate? A Park friend fills in.", footnoteButton: locked ? (title: "Go to the Park", id: "volley-go-park", action: park) : nil, lockedCount: locked ? 1 : 0, lockedText: "Needs a Partner") { id in
                 guard care.jellies.count >= 3, id != who, id != partner?.id, let c = care.jelly(id) else { return }
                 let keep = partner?.id ?? who
                 book.partner = c.character; book.save()
                 who = keep
             }
             .padding(.bottom, 6)
-            LobbyStatsCard(title: "Team stats", groups: [group(mine, id: "volley-team-1"), partner.map { group($0, id: "volley-team-2") } ?? friendGroup(friend)].compactMap { $0 }, id: "volley-team")
+            LobbyStatsCard(title: "Team Stats", groups: [group(mine, id: "volley-team-1"), partner.map { group($0, id: "volley-team-2") } ?? friendGroup(friend)].compactMap { $0 }, id: "volley-team")
         }
     }
 
@@ -186,7 +186,7 @@ struct VolleyTeamCard: View {
         guard let friend else {
             return LobbyStatGroup(id: "volley-team-friend", custom: AnyView(
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) { Image(systemName: "lock.fill").font(.system(size: 18, weight: .heavy)).foregroundStyle(SK.muted); Text("No partner yet").font(SK.font(15.5, .black)).foregroundStyle(SK.ink) }
+                    HStack(spacing: 8) { Image(systemName: "lock.fill").font(.system(size: 18, weight: .heavy)).foregroundStyle(SK.muted); Text("No Partner Yet").font(SK.font(15.5, .black)).foregroundStyle(SK.ink) }
                     Text("Make a friend at the Park, or adopt a second Jelmiko.").font(SK.font(PadLayout.min13(12.5), .bold)).foregroundStyle(SK.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(minWidth: 0, idealWidth: 170, maxWidth: .infinity, alignment: .leading)

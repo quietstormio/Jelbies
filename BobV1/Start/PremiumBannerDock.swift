@@ -114,7 +114,7 @@ struct PremiumSmallEntry: View {
         VStack(spacing: 4 * sc) {
             HStack(spacing: 6 * sc) {
                 Image(systemName: "sparkles").font(.system(size: 14 * sc, weight: .black)).foregroundStyle(Lux.gold)
-                Text("Premium packs").font(Lux.font(14 * sc, .heavy)).foregroundStyle(Lux.cream).fixedSize(horizontal: false, vertical: true)
+                Text("Premium Packs").font(Lux.font(14 * sc, .heavy)).foregroundStyle(Lux.cream).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16 * sc)
             .frame(minHeight: 40 * sc)
@@ -125,7 +125,7 @@ struct PremiumSmallEntry: View {
             .contentShape(Rectangle())
             .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in frame = f } })
             .onTapGesture(coordinateSpace: .global) { p in onOpen(p) }
-            Text("Costs real money").font(SK.font(11 * sc, .semibold)).foregroundStyle(SK.muted)
+            Text("Costs Real Money").font(SK.font(11 * sc, .semibold)).foregroundStyle(SK.muted)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)

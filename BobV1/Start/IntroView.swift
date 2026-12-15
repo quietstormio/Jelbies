@@ -73,7 +73,7 @@ struct IntroView: View {
                         .animation(.easeInOut(duration: 0.5), value: flow.shown)
                 }
                 if A11ySettings.shared.captions, flow.stage == .playing, flow.shown {
-                    Text("Soft music and sparkles")          // caption for the intro clip's sound
+                    Text("Soft Music and Sparkles")          // caption for the intro clip's sound
                         .font(CloudTheme.font(HUDLayout.isPad ? 20 : 16, .semibold)).foregroundStyle(CloudTheme.ink)
                         .frame(maxWidth: HUDLayout.isPad ? 560 : .infinity)
                         .padding(.horizontal, 14).padding(.vertical, 6)

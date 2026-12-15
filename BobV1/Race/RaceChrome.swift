@@ -313,7 +313,7 @@ struct RacePlacingsCard: View {
                 .playFont(tight ? 26 : 30, .heavy)
                 .foregroundStyle(CareMenu.brown)
                 .resultText("title").accessibilityAddTraits(.isHeader)
-            Text("\(race.ui.course.title) course")
+            Text("\(race.ui.course.title) Course")
                 .playFont(15, .semibold)
                 .foregroundStyle(CareMenu.brown.opacity(0.92))
                 .resultText("course")
@@ -420,7 +420,7 @@ struct RacePlacingsCard: View {
 
     private var button: some View {
         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); home() } label: {
-            Text("Back home").playFont(20, .bold).foregroundStyle(.white).resultText("home")
+            Text("Back Home").playFont(20, .bold).foregroundStyle(.white).resultText("home")
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .background(Capsule().fill(SK.pinkStrong).shadow(color: FocusStyle.shadow.opacity(0.25), radius: 6, y: 3))
         }.buttonStyle(.plain).accessibilityIdentifier("race-home")

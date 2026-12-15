@@ -37,7 +37,7 @@ nonisolated struct WardrobeSection: Identifiable, Equatable, Sendable {
     var looks: [WearLook]
     var id: String { switch kind { case .today: return "today"; case .new: return "new"; case .lately: return "lately"; case .style(let t): return "style-\(t.rawValue)"; case .more: return "more" } }
     var title: String {
-        switch kind { case .today: return "For today's theme"; case .new: return "New"; case .lately: return "Worn lately"; case .style(let t): return t.title; case .more: return "More" }
+        switch kind { case .today: return "For Today's Theme"; case .new: return "New"; case .lately: return "Worn Lately"; case .style(let t): return t.title; case .more: return "More" }
     }
 }
 

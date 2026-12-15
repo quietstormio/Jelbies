@@ -14,40 +14,40 @@ struct AccessibilitySettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    toggle("Reduce motion in the game", $settings.reduceMotionInApp, "a11y-reduce-motion")
-                    toggle("Longer hints", $settings.longerHints, "a11y-longer-hints")
+                    toggle("Reduce Motion in the Game", $settings.reduceMotionInApp, "a11y-reduce-motion")
+                    toggle("Longer Hints", $settings.longerHints, "a11y-longer-hints")
                 } header: { Text("Seeing") } footer: {
                     Text("Camera moves become fades. Jelly jiggle stays. Hints stay until you use them.")
                 }
                 Section {
-                    toggle("Sound captions", $settings.captions, "a11y-captions")
-                    toggle("Announce events with VoiceOver", $settings.announcements, "a11y-announce")
+                    toggle("Sound Captions", $settings.captions, "a11y-captions")
+                    toggle("Announce Events with VoiceOver", $settings.announcements, "a11y-announce")
                 } header: { Text("Hearing") } footer: {
                     Text("Captions show sounds like \"Pip chirps\" under the top bar.")
                 }
                 if Self.partBLanded { Section {
-                    Picker("Race controls", selection: $settings.raceAssist) {
+                    Picker("Race Controls", selection: $settings.raceAssist) {
                         ForEach(RaceAssist.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .accessibilityIdentifier("a11y-race-assist")
                     .listRowBackground(SK.tile)
-                    toggle("Jump for me over hurdles", $settings.autoJump, "a11y-auto-jump")
-                    toggle("Relaxed rhythm timing", $settings.relaxedTiming, "a11y-relaxed-timing")
+                    toggle("Jump for Me Over Hurdles", $settings.autoJump, "a11y-auto-jump")
+                    toggle("Relaxed Rhythm Timing", $settings.relaxedTiming, "a11y-relaxed-timing")
                 } header: { Text("Playing") } footer: {
                     Text(Self.raceFootnote(settings.raceAssist) + " Relaxed timing widens the windows in drills, the Show dance and the trick ring.")
                 } }
                 Section {
-                    toggle("Bath helper", $settings.bathHelper, "a11y-bath-helper")
+                    toggle("Bath Helper", $settings.bathHelper, "a11y-bath-helper")
                 } header: { Text("Bathing") } footer: {
                     Text("Shows a button that scrubs for you.")
                 }
                 if Self.partBLanded { Section {
-                    toggle("Tap to talk (instead of hold)", $settings.tapToTalk, "a11y-tap-to-talk")
+                    toggle("Tap to Talk (Instead of Hold)", $settings.tapToTalk, "a11y-tap-to-talk")
                 } header: { Text("Talking") } footer: {
                     Text("Tap the mic once to start and once to stop.")
                 } }
                 Section {
-                    GatedButton(action: { ParentGateActions.openSettings() }) { Text("System accessibility settings") }
+                    GatedButton(action: { ParentGateActions.openSettings() }) { Text("System Accessibility Settings") }
                     .accessibilityIdentifier("a11y-system-settings")
                     .listRowBackground(SK.tile)
                 } footer: {

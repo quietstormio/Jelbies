@@ -70,7 +70,7 @@ struct ForfeitHomeCard: View {
     }
     private var card: some View {
                 VStack(spacing: 14) {
-                    Text("Go home?").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
+                    Text("Go Home?").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
                     Text("This counts as a forfeit.").font(SK.font(16, .semibold)).foregroundStyle(SK.ink.opacity(0.8)).multilineTextAlignment(.center)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { keep; go }
@@ -89,11 +89,11 @@ struct ForfeitHomeCard: View {
     }
     private var keep: some View {
         Button { AudioHub.shared.uiTap(); care.keepPlaying() } label: {
-            Text("Keep playing").font(SK.font(17, .heavy)).foregroundStyle(SK.ink).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            Text("Keep Playing").font(SK.font(17, .heavy)).foregroundStyle(SK.ink).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 22).frame(minHeight: 44)
                 .background(Capsule().fill(SK.honey)).contentShape(Capsule())
         }
         .buttonStyle(.plain).accessibilityIdentifier("forfeit-keep")
     }
-    private var go: some View { TourCapsuleButton(title: "Go home", hint: "Leaves with no rewards", id: "forfeit-go") { AudioHub.shared.uiTap(); care.confirmForfeit() } }
+    private var go: some View { TourCapsuleButton(title: "Go Home", hint: "Leaves with no rewards", id: "forfeit-go") { AudioHub.shared.uiTap(); care.confirmForfeit() } }
 }

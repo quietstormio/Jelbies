@@ -123,10 +123,10 @@ nonisolated enum RaceHelp {
     }
     /// The "How to Play" rows of the race lobby.
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
-        (.feet, "Pull and let go", "Pull down anywhere, then let go in the green to hop."),
-        (.bend, "Hop again at once", "Hop again as you land. Perfect hops in a row make each hop faster, up to five."),
-        (.flag, "Clear the bars", "On hurdle courses, let go in the green as a bar comes up."),
+        (.feet, "Pull and Let Go", "Pull down anywhere, then let go in the green to hop."),
+        (.bend, "Hop Again at Once", "Hop again as you land. Perfect hops in a row make each hop faster, up to five."),
+        (.flag, "Clear the Bars", "On hurdle courses, let go in the green as a bar comes up."),
         (.run, "Speed and Focus", "Speed: longer steps, quicker feet. Focus: fewer look-arounds. Spend race points in Upgrade."),
-        (.trophy, "Win to open the next course", "Win the course below to open the next."),
+        (.trophy, "Win to Open the Next Course", "Win the course below to open the next."),
     ] }
 }

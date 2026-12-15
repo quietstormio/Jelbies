@@ -176,7 +176,7 @@ struct PassBackPill: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "arrow.uturn.down").font(.system(size: 13, weight: .bold))
-                Text("Pass it back").jFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
+                Text("Pass It Back").jFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(FocusStyle.brown)
             .padding(.horizontal, 18).padding(.vertical, 10).frame(minHeight: 44)

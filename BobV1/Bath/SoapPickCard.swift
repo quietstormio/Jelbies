@@ -21,7 +21,7 @@ struct SoapPickCard: View {
             PopupScrim(catchesTouches: true).onTapGesture { care.dismissSoapCard() }
             VStack(spacing: landscape ? 4 : 10) {
                 HStack {
-                    Text("Pick a soap").playFont(landscape ? 17 : 21, .bold).foregroundStyle(CareMenu.brown)
+                    Text("Pick a Soap").playFont(landscape ? 17 : 21, .bold).foregroundStyle(CareMenu.brown)
                     Spacer()
                     Button { care.dismissSoapCard() } label: {
                         Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(CareMenu.brown).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -69,7 +69,7 @@ struct SoapPickCard: View {
     private func chip(_ soap: Soap) -> some View {
         if let k = soap.chip { PerkChip(kind: k) }
         else {
-            HStack(spacing: 4) { Image(systemName: "drop.fill").font(.system(size: 11, weight: .heavy)); Text("Plain wash").font(SK.font(11, .heavy)).lineLimit(1) }
+            HStack(spacing: 4) { Image(systemName: "drop.fill").font(.system(size: 11, weight: .heavy)); Text("Plain Wash").font(SK.font(11, .heavy)).lineLimit(1) }
                 .foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.sky.opacity(0.5)))
         }
     }

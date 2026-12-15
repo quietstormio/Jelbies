@@ -10,7 +10,7 @@ import Foundation
 nonisolated enum TrickScope: String, Codable, Sendable {
     case perJelbie, everyone
     /// The tag on the Shop card and the show's trick menu.
-    var tag: String { self == .everyone ? "For all your Jelmiko" : "Only one Jelmiko" }
+    var tag: String { self == .everyone ? "For All Your Jelmiko" : "Only One Jelmiko" }
 }
 
 nonisolated enum TrickCatalog {

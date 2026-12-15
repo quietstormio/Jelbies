@@ -13,7 +13,7 @@ struct ThemePill: View {
     var scale: CGFloat = 1
     var body: some View {
         HStack(spacing: 8 * scale) {
-            Text("Judges love").font(SK.font(14 * scale, .black)).foregroundStyle(ShowUI.brownGold)
+            Text("Judges Love").font(SK.font(14 * scale, .black)).foregroundStyle(ShowUI.brownGold)
             Text(tag.title).font(SK.font(13 * scale, .black)).foregroundStyle(SK.ink)
                 .padding(.horizontal, 10 * scale).padding(.vertical, 3 * scale).background(Capsule().fill(ShowUI.tag(tag)))
         }

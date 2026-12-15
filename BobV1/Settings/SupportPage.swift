@@ -18,10 +18,10 @@ enum SupportText {
             "Play: tap Play and pick a toy.",
             "Call by name: hold the mic button and say your Jelmiko's name. With Tap to talk on, tap the mic instead.",
             "Jelly Race, Jelly Show and Jelly Volleyball: go out to compete and earn JellyCoins."]),
-        InfoSection(heading: "The mic is not working", paragraphs: [
+        InfoSection(heading: "The Mic Is Not Working", paragraphs: [
             "Turn the microphone on in your device's Settings, under Jelmiko.",
             "The first time you use your voice, the device needs to download a small speech pack. Connect to the internet once. After that, it works offline."]),
-        InfoSection(heading: "How do I start over?", paragraphs: [
+        InfoSection(heading: "How Do I Start Over?", paragraphs: [
             "Open Settings in the game and tap Reset save, then hold the red button. This erases your Jelmiko, JellyCoins and items for good."]),
     ]
 }
@@ -33,13 +33,13 @@ struct SupportPage: View {
     var body: some View {
         InfoPage(title: "Help & Support", sections: SupportText.sections, identifier: "support-page", close: close) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Email us").font(CloudTheme.font(18, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
+                Text("Email Us").font(CloudTheme.font(18, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
                 Text(SupportText.email).font(CloudTheme.font(16, .bold)).foregroundStyle(ink).textSelection(.enabled)
                     .accessibilityIdentifier("support-email")
                 GatedButton {
                     if let url = URL(string: "mailto:\(SupportText.email)") { openURL(url) }
                 } label: {
-                    Text("Write to us").font(CloudTheme.font(16, .heavy)).foregroundStyle(Color.white)
+                    Text("Write to Us").font(CloudTheme.font(16, .heavy)).foregroundStyle(Color.white)
                         .padding(.horizontal, 20).frame(minHeight: 44)
                         .background(Capsule().fill(ink))
                 }

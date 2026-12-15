@@ -129,13 +129,13 @@ struct PhotoAlbumView: View {
                     Spacer()
                     VStack(spacing: 8) {
                         Image(systemName: "camera").font(.system(size: 40, weight: .semibold)).foregroundStyle(SK.muted).accessibilityHidden(true)
-                        Text("No photos yet").font(SK.font(20, .heavy)).foregroundStyle(SK.ink)
+                        Text("No Photos Yet").font(SK.font(20, .heavy)).foregroundStyle(SK.ink)
                         Text(PhotoAlbumView.emptyMessage(forFrame: openCamera != nil)).font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center)
                         if let openCamera {
                             Button { AudioHub.shared.uiTap(); openCamera() } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: "camera.fill").font(.system(size: 18, weight: .heavy))
-                                    Text("Open camera").font(SK.font(20, .heavy))
+                                    Text("Open Camera").font(SK.font(20, .heavy))
                                 }
                                 .foregroundStyle(.white).padding(.horizontal, 32).frame(minHeight: 52)
                                 .background(Capsule().fill(SK.pinkStrong).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
@@ -195,7 +195,7 @@ private struct PhotoViewer: View {
             }
             .padding(16)
         }
-        .alert("Delete this photo?", isPresented: $confirmDelete) {
+        .alert("Delete This Photo?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { PhotoAlbum.shared.delete(url); done() }
             Button("Keep", role: .cancel) {}
         }
@@ -205,7 +205,7 @@ private struct PhotoViewer: View {
     private func actions(_ img: UIImage?) -> some View {
         HStack(spacing: 10) {
             if let wall {          // the main (yellow) button: with no frame owned it leads to the Shop's frames
-                PhotoActionButton(title: wall.owns ? "Hang on wall" : "Get a frame", symbol: wall.owns ? "photo.artframe" : "bag.fill", prominent: true) {
+                PhotoActionButton(title: wall.owns ? "Hang on Wall" : "Get a Frame", symbol: wall.owns ? "photo.artframe" : "bag.fill", prominent: true) {
                     done()
                     if wall.owns { wall.hang(url) } else { wall.getFrame() }
                 }

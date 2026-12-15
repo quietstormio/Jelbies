@@ -115,7 +115,7 @@ struct LaunchCurtainArt: View {
                     logo(width: logoW)
                     PadScaled(scale: HUDLayout.padCardScale(size: geo.size)) { HStack(spacing: 12 * u) { ForEach(0..<3, id: \.self) { dot($0, u) } }.padding(.top, 4 * u) }          // iPad: drawn at the card scale with the logo
                     PadScaled(scale: HUDLayout.padCardScale(size: geo.size)) {
-                        Text("Loading your Jelly Pet").font(CloudTheme.font(max(13, 14 * u), .medium)).foregroundStyle(theme.palette.continueText)
+                        Text("Loading Your Jelly Pet").font(CloudTheme.font(max(13, 14 * u), .medium)).foregroundStyle(theme.palette.continueText)
                             .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white))
                     }
                 }
@@ -163,7 +163,7 @@ struct WelcomeCoverArt: View {
                         .shadow(color: theme.palette.shadow, radius: 0, x: 0, y: 7 * LaunchCurtainArt.logoWidth(geo.size) / 364)
                     PadScaled(scale: HUDLayout.padCardScale(size: geo.size)) { ThemedSpinner(palette: theme.palette).padding(.vertical, 8 * u) }          // iPad: drawn at the card scale with the logo
                     PadScaled(scale: HUDLayout.padCardScale(size: geo.size)) {
-                        Text("Loading your Jelly Pet").font(CloudTheme.font(max(13, 14 * u), .medium)).foregroundStyle(theme.palette.continueText)
+                        Text("Loading Your Jelly Pet").font(CloudTheme.font(max(13, 14 * u), .medium)).foregroundStyle(theme.palette.continueText)
                             .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white))
                     }
                 }

@@ -22,7 +22,7 @@ struct SettingsMenu: View {
             #if DEBUG
             if let openStudio { row("Studio", "slider.horizontal.3", id: "settings-studio", action: openStudio) }
             #endif
-            if let mainMenu { row("Main menu", "house", id: "settings-main-menu", action: mainMenu) }
+            if let mainMenu { row("Main Menu", "house", id: "settings-main-menu", action: mainMenu) }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(width: 260, alignment: .leading)

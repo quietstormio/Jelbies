@@ -86,7 +86,7 @@ struct ConditionJarCard: View {
                 }
                 Text(ConditionGuide.styleLine(key)).font(SK.font(15, .black)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
                 if let target { Text(ConditionGuide.rivalsLine(target.rank)).font(SK.font(12, .bold)).foregroundStyle(ShowUI.goldText).fixedSize(horizontal: false, vertical: true) }
-                Text("Fills it").font(SK.font(13, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
+                Text("Fills It").font(SK.font(13, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
                 VStack(spacing: 8) {
                     ForEach(list) { f in
                         HStack(spacing: 10) {
@@ -105,7 +105,7 @@ struct ConditionJarCard: View {
                     }
                 }
                 if !meals.isEmpty {
-                    Text("Last meals").font(SK.font(13, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
+                    Text("Last Meals").font(SK.font(13, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
                     ForEach(Array(meals.enumerated()), id: \.offset) { _, m in
                         HStack(spacing: 6) {
                             Text("\(m.food) +\(max(1, Int(((m.gains[key.rawValue] ?? 0) * 100).rounded())))").font(SK.font(12, .heavy)).foregroundStyle(SK.ink)

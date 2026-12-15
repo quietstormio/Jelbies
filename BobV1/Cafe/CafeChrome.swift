@@ -77,7 +77,7 @@ struct CafeChrome: View {
                         Text("That was yummy!").font(SK.font(15, .heavy)).foregroundStyle(SK.ink)
                             .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(SK.cream.opacity(0.92)))
                         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); cafe.goHome() } label: {
-                            HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go home") }
+                            HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go Home") }
                                 .font(SK.font(19, .black)).foregroundStyle(SK.ink)
                                 .padding(.horizontal, 26).frame(minHeight: 54)
                                 .background(Capsule().fill(SK.honey).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
@@ -108,7 +108,7 @@ struct CafeChrome: View {
         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); cafe.goHome() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.left").font(.system(size: 15, weight: .heavy))
-                Text("Go home").font(SK.font(16, .black)).lineLimit(1).fixedSize()
+                Text("Go Home").font(SK.font(16, .black)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44)
             .background(Capsule().fill(SK.honey).shadow(color: SK.shadow.opacity(0.22), radius: 5, y: 2))
@@ -257,11 +257,11 @@ struct CafeOrderCard: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(editing ? "Café menu" : "Your order").font(SK.font(compact ? 18 : 20, .black)).foregroundStyle(SK.ink)
+                Text(editing ? "Café Menu" : "Your Order").font(SK.font(compact ? 18 : 20, .black)).foregroundStyle(SK.ink)
                 if let r = refusal ?? cafe.cardRefusal {
                     Text(r).font(SK.font(12, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-refusal")
                 } else {
-                    Text(editing ? "Tap a name, then pick for them" : "Served at your table").font(SK.font(12, .bold)).foregroundStyle(SK.mutedStrong)
+                    Text(editing ? "Tap a name, then pick for them" : "Served at Your Table").font(SK.font(12, .bold)).foregroundStyle(SK.mutedStrong)
                 }
             }
             Spacer(minLength: 4)
@@ -338,7 +338,7 @@ struct CafeOrderCard: View {
                 Text(n + " \u{00B7} try a drink").font(SK.font(12 * gk, .heavy)).foregroundStyle(Color(hex: 0xB0413E)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cafe-full-note")
             } else if let sp = special {
                 Image(systemName: "sparkles").font(.system(size: 12 * gk, weight: .heavy)).foregroundStyle(SK.honeyDeep)
-                Text("Daily special: \(CafeMenu.treat(sp).name) \u{2212}20%").font(SK.font(12 * gk, .heavy)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
+                Text("Daily Special: \(CafeMenu.treat(sp).name) \u{2212}20%").font(SK.font(12 * gk, .heavy)).foregroundStyle(SK.ink).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -368,7 +368,7 @@ struct CafeOrderCard: View {
         Button { AudioHub.shared.uiTap(); table.toggle(); refusal = nil } label: {
             HStack(spacing: 5) {
                 Image(systemName: table ? "checkmark.circle.fill" : "circle").font(.system(size: 14 * gk, weight: .bold))
-                Text("All same").font(SK.font(12 * gk, .heavy)).lineLimit(1).fixedSize()
+                Text("All Same").font(SK.font(12 * gk, .heavy)).lineLimit(1).fixedSize()
                 if table || compact { Text("-15%").font(SK.font(11 * gk, .black)).foregroundStyle(SK.mutedStrong).lineLimit(1).fixedSize() }
             }
             .foregroundStyle(SK.ink).padding(.horizontal, 8 * gk).frame(minHeight: compact ? 44 * gk : 34)
@@ -474,7 +474,7 @@ struct CafeOrderCard: View {
             if free {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Total").font(SK.font(11 * gk, .heavy)).foregroundStyle(SK.mutedStrong)
-                    Text("Free \u{00B7} stamp card").font(SK.font(13 * gk, .black)).foregroundStyle(SK.pinkStrong).lineLimit(1)
+                    Text("Free \u{00B7} Stamp Card").font(SK.font(13 * gk, .black)).foregroundStyle(SK.pinkStrong).lineLimit(1)
                 }
             } else {
                 HStack(spacing: 5 * gk) {

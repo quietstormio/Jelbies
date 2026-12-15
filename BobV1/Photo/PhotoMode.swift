@@ -57,8 +57,8 @@ final class PhotoMode {
         case face, sit, hop, spin, jacks, flip, joy, giggle
         var id: Self { self }
         var title: String {
-            switch self { case .face: return "Face me"; case .sit: return "Sit"; case .hop: return "Hop"; case .spin: return "Spin"
-            case .jacks: return "Jumping jacks"; case .flip: return "Flip"; case .joy: return "Jump for joy"; case .giggle: return "Happy wiggle" }
+            switch self { case .face: return "Face Me"; case .sit: return "Sit"; case .hop: return "Hop"; case .spin: return "Spin"
+            case .jacks: return "Jumping Jacks"; case .flip: return "Flip"; case .joy: return "Jump for Joy"; case .giggle: return "Happy Wiggle" }
         }
         var symbol: String {
             switch self { case .face: return "eye"; case .sit: return "arrow.down.to.line"; case .hop: return "arrow.up"; case .spin: return "arrow.triangle.2.circlepath"

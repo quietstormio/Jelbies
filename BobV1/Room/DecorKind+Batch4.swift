@@ -54,8 +54,8 @@ extension DecorKind {
     }
     var batch4Title: String {
         switch self {
-        case .beachball: return "Beach ball"; case .playtunnel: return "Play tunnel"; case .ringstacker: return "Ring stacker"
-        case .toyrocket: return "Toy rocket"; case .plushdino: return "Plush dino"; case .kickscooter: return "Kick scooter"
+        case .beachball: return "Beach Ball"; case .playtunnel: return "Play Tunnel"; case .ringstacker: return "Ring Stacker"
+        case .toyrocket: return "Toy Rocket"; case .plushdino: return "Plush Dino"; case .kickscooter: return "Kick Scooter"
         default: return batch5Title
         }
     }

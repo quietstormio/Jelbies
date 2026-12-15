@@ -1152,14 +1152,14 @@ struct ConditionScreen: View {
                     VStack(spacing: 10) {
                         ScrollView(showsIndicators: false) { glowBlock(p).padding(12).background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(SK.cream)) }.scrollBounceBehavior(.basedOnSize)
                         rows(p)
-                        ShowCTA(title: "See today's Jelly Show", id: "condition-show", height: 54) { show() }
+                        ShowCTA(title: "See Today's Jelly Show", id: "condition-show", height: 54) { show() }
                     }
                     .frame(width: 300)
                 }
             } else {
                 ScrollView(showsIndicators: false) { jars(p) }.scrollBounceBehavior(.basedOnSize)
                 rows(p)
-                ShowCTA(title: "See today's Jelly Show", id: "condition-show", height: 56) { show() }
+                ShowCTA(title: "See Today's Jelly Show", id: "condition-show", height: 56) { show() }
             }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)

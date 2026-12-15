@@ -51,7 +51,7 @@ struct UpgradeConfig {
     var skills: [UpgradeSkillInfo]
     var tiles: [UpgradePowerTile]
     var selectedTile: String
-    var powerHeading = "Power-up for the next race"
+    var powerHeading = "Power-Up for the Next Race"
     /// The beach picture: a sand band along the bottom and a net post (nil = a plain backdrop, as the Track has).
     var sand: Color? = nil
     /// The hero picture's height in portrait; a sheet with many skills compacts it (and its rows).

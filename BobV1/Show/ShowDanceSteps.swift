@@ -25,8 +25,8 @@ nonisolated enum ShowDanceMove: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .stepTouch: return "Step-touch"; case .march: return "March"; case .twist: return "Twist step"
-        case .twirl: return "Twirl"; case .kickOut: return "Kick out"; case .hopStep: return "Hop step"
+        case .stepTouch: return "Step-touch"; case .march: return "March"; case .twist: return "Twist Step"
+        case .twirl: return "Twirl"; case .kickOut: return "Kick Out"; case .hopStep: return "Hop Step"
         }
     }
     /// The moves between the bases: gentle ones for the calm songs, the energetic ones added for the lively songs.

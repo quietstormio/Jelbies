@@ -174,14 +174,14 @@ nonisolated enum DecorKind: String, CaseIterable, Codable, Sendable {
     }
     var title: String {
         switch self {
-        case .beanbag: return "Beanbag"; case .cushion: return "Floor cushion"; case .plant: return "Potted plant"; case .ball: return "Bouncy ball"
-        case .rug: return "Small rug"; case .toybox: return "Toy box"; case .nightlight: return "Night light"; case .bouncymat: return "Trampoline pad"
-        case .loveseat: return "Loveseat"; case .petbed: return "Pet bed"; case .pouf: return "Pouf"; case .rockingchair: return "Rocking chair"
-        case .armchair: return "Armchair"; case .swing: return "Swing"; case .diningset: return "Dining set"; case .bookshelf: return "Bookshelf"
-        case .wardrobe: return "Wardrobe"; case .divider: return "Room divider"; case .floorlamp: return "Floor lamp"; case .slide: return "Slide"
-        case .monstera: return "Monstera"; case .duck: return "Rubber duck"; case .blocks: return "Block stack"; case .spintop: return "Spinning top"
-        case .toycar: return "RC car"; case .yarnball: return "Yarn ball"; case .drum: return "Drum"
-        case .soccerball: return "Soccer ball"; case .minigoal: return "Soccer net"
+        case .beanbag: return "Beanbag"; case .cushion: return "Floor Cushion"; case .plant: return "Potted Plant"; case .ball: return "Bouncy Ball"
+        case .rug: return "Small Rug"; case .toybox: return "Toy Box"; case .nightlight: return "Night Light"; case .bouncymat: return "Trampoline Pad"
+        case .loveseat: return "Loveseat"; case .petbed: return "Pet Bed"; case .pouf: return "Pouf"; case .rockingchair: return "Rocking Chair"
+        case .armchair: return "Armchair"; case .swing: return "Swing"; case .diningset: return "Dining Set"; case .bookshelf: return "Bookshelf"
+        case .wardrobe: return "Wardrobe"; case .divider: return "Room Divider"; case .floorlamp: return "Floor Lamp"; case .slide: return "Slide"
+        case .monstera: return "Monstera"; case .duck: return "Rubber Duck"; case .blocks: return "Block Stack"; case .spintop: return "Spinning Top"
+        case .toycar: return "RC Car"; case .yarnball: return "Yarn Ball"; case .drum: return "Drum"
+        case .soccerball: return "Soccer Ball"; case .minigoal: return "Soccer Net"
         default: return batch3Title
         }
     }

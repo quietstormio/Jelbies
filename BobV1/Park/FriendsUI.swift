@@ -19,7 +19,7 @@ struct InviteChooser: View {
     var body: some View {
         if !choosing {
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { choosing = true } } label: {
-                HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Invite over") }
+                HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Invite Over") }
                     .font(SK.font(16 * scale, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46 * scale)
                     .background(Capsule().fill(SK.pinkStrong))
             }
@@ -31,7 +31,7 @@ struct InviteChooser: View {
                     choice(.sleepover)
                 }
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.2)) { choosing = false } } label: {
-                    Text("Not now").font(SK.font(13 * scale, .heavy)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, minHeight: 36 * scale)
+                    Text("Not Now").font(SK.font(13 * scale, .heavy)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, minHeight: 36 * scale)
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("invite-cancel")
             }
@@ -45,7 +45,7 @@ struct InviteChooser: View {
         } label: {
             VStack(spacing: 2) {
                 HStack(spacing: 6) { Image(systemName: kind.symbol); Text(kind.title) }.font(SK.font(15 * scale, .black))
-                Text(kind == .playDate ? "10 to 15 minutes" : "Until morning").font(SK.font(11 * scale, .bold)).opacity(0.75)
+                Text(kind == .playDate ? "10 to 15 Minutes" : "Until Morning").font(SK.font(11 * scale, .bold)).opacity(0.75)
             }
             .foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52 * scale)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(SK.honey))
@@ -163,7 +163,7 @@ struct FriendsScreen: View {
                 Spacer(minLength: 4)
             }
             VStack(alignment: .leading, spacing: 5) {
-                Text("Friends with").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
+                Text("Friends With").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
                 ChipFlow(spacing: 6, lineSpacing: 6) {
                     ForEach(care.jellies, id: \.id) { j in chip(j, level: v.level(with: j.character), friend: v.name) }
                 }
@@ -199,7 +199,7 @@ struct FriendsScreen: View {
                 .overlay(Circle().strokeBorder(j.species == JellyRoster.pandaID ? SK.ink : SK.muted.opacity(0.45), lineWidth: j.species == JellyRoster.pandaID ? 3 : 1.5))
             Text(j.name).font(SK.font(13, .heavy)).foregroundStyle(SK.ink).lineLimit(1)
             if level == .stranger {
-                Text("not yet").font(SK.font(11, .bold)).foregroundStyle(SK.muted)
+                Text("Not Yet").font(SK.font(11, .bold)).foregroundStyle(SK.muted)
             } else {
                 HStack(spacing: 1) {
                     ForEach(0..<3, id: \.self) { i in

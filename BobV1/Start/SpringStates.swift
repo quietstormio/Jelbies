@@ -110,7 +110,7 @@ nonisolated enum SpringStates {
     }
     /// The small line under the bundle's price.
     static func bundleNote(total: Int, alreadyOwned: Int) -> String {
-        alreadyOwned == 0 ? "Every special, for good" : "Includes the \(alreadyOwned) you already own"
+        alreadyOwned == 0 ? "Every Special, for Good" : "Includes the \(alreadyOwned) you already own"
     }
 
     /// The naming page's button.
@@ -138,7 +138,7 @@ nonisolated enum PremiumCardState {
     static func phase(hasPrice: Bool, settled: Bool) -> Phase { hasPrice ? .loaded : (settled ? .failed : .loading) }
     /// The card's right-hand line: "Costs real money" only when a bar inside can really charge.
     static func cardText(_ p: Phase) -> String {
-        switch p { case .loading: return "Loading\u{2026}"; case .loaded: return "Costs real money"; case .failed: return "Not available right now" }
+        switch p { case .loading: return "Loading\u{2026}"; case .loaded: return "Costs real money"; case .failed: return "Not Available Right Now" }
     }
     /// The card's spoken ending.
     static func cardSpoken(_ p: Phase) -> String {
@@ -157,7 +157,7 @@ nonisolated enum PremiumCardState {
         case .buy(let price), .pending(let price): return "\(name) \u{00B7} \(price)"
         case .yours: return "Yours"
         case .loading: return "Loading\u{2026}"
-        case .unavailable: return "Not available right now"
+        case .unavailable: return "Not Available Right Now"
         }
     }
     static func barEnabled(_ b: Bar) -> Bool { if case .buy = b { return true }; return false }

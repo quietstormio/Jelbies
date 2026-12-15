@@ -399,7 +399,7 @@ struct TrophyCaseToggle: View {
     let care: GameCare
     var body: some View {
         Toggle(isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) })) {
-            Text("Show trophy shelf in the room").font(SK.font(15, .black)).foregroundStyle(SK.ink)
+            Text("Show Trophy Shelf in the Room").font(SK.font(15, .black)).foregroundStyle(SK.ink)
         }
         .tint(SK.sky)
         .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)

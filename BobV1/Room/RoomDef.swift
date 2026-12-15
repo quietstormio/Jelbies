@@ -41,7 +41,7 @@ nonisolated struct RoomDef: Equatable, Sendable {
 
 nonisolated enum RoomCatalog {
     static let home = RoomDef(
-        id: .home, title: "Living room", blurb: "The cosy room where it all began: sofa, plant and a lamp.",
+        id: .home, title: "Living Room", blurb: "The cosy room where it all began: sofa, plant and a lamp.",
         theme: RoomTheme(),
         couch: .init(centre: SIMD3(0, 0.5, -4.2), halfExtents: SIMD3(1.8, 0.5, 0.65), radius: 0.2), boxes: [],
         cylinders: [.init(centre: SIMD2(3.7, -4.0), radius: 0.5, height: 0.65), .init(centre: SIMD2(-4.2, -4.2), radius: 0.4, height: 0.5)],

@@ -13,7 +13,7 @@ import CoreGraphics
 
 nonisolated enum WallFrame: String, Codable, CaseIterable, Sendable {
     case wood, white, pastel, gold
-    var title: String { switch self { case .wood: return "Natural wood"; case .white: return "White"; case .pastel: return "Pastel"; case .gold: return "Gold" } }
+    var title: String { switch self { case .wood: return "Natural Wood"; case .white: return "White"; case .pastel: return "Pastel"; case .gold: return "Gold" } }
     /// How far the moulding (and its ornaments) reaches beyond the picture's edge, in picture heights (read off the Blender export; WallPictureTests checks it against the bundled art).
     var edge: Float { switch self { case .wood: return 0.094; case .white: return 0.100; case .pastel: return 0.095; case .gold: return 0.189 } }
     /// How far the frame stands out from the wall, in picture heights.

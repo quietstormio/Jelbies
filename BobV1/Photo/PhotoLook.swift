@@ -15,7 +15,7 @@ enum PhotoFilter: String, CaseIterable, Identifiable {
 enum PhotoFrame: String, CaseIterable, Identifiable {
     case none, polaroid, cream, hearts, stars, film
     var id: String { rawValue }
-    var title: String { self == .none ? "No frame" : rawValue.capitalized }
+    var title: String { self == .none ? "No Frame" : rawValue.capitalized }
     var symbol: String {
         switch self { case .none: return "rectangle"; case .polaroid: return "photo"; case .cream: return "rectangle.inset.filled"
         case .hearts: return "heart.fill"; case .stars: return "sparkles"; case .film: return "film" }

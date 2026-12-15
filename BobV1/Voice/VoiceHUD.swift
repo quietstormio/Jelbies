@@ -251,7 +251,7 @@ struct VoiceTrickBook: View {
 
     private var typedSection: some View {
         VStack(alignment: .leading, spacing: Self.headGap) {
-            sectionHeader("Type a command", "Type what you'd say. It works like the mic.", id: "voice-typed-header")
+            sectionHeader("Type a Command", "Type what you'd say. It works like the mic.", id: "voice-typed-header")
             card {
                 VStack(alignment: .leading, spacing: Self.tight) {
                     HStack(spacing: Self.tight) {
@@ -439,7 +439,7 @@ struct VoiceTrickBook: View {
                 }
             }
             VStack(alignment: .leading, spacing: Self.headGap) {
-                sectionHeader(favs.isEmpty ? "Tricks" : "All tricks", "Tap one to see it, or say the word. Tap the star to pin a favourite.", id: "voice-tricks-header")
+                sectionHeader(favs.isEmpty ? "Tricks" : "All Tricks", "Tap one to see it, or say the word. Tap the star to pin a favourite.", id: "voice-tricks-header")
                 VStack(spacing: Self.rowGap) { ForEach(rest, id: \.rawValue) { t in trickRow(t, tr, starred: false) } }
             }
         }

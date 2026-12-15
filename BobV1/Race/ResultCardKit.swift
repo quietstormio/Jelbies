@@ -58,7 +58,7 @@ struct ResultCardFrame<Primary: View, Secondary: View>: View {
 
     private var button: some View {
         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); home() } label: {
-            Text("Back home").playFont(20, .bold).foregroundStyle(.white).resultText("home")
+            Text("Back Home").playFont(20, .bold).foregroundStyle(.white).resultText("home")
                 .padding(.horizontal, 32).padding(.vertical, tight ? 9 : 12)
                 .background(Capsule().fill(buttonColor).shadow(color: FocusStyle.shadow.opacity(0.25), radius: 6, y: 3))
         }.buttonStyle(.plain).accessibilityIdentifier(homeID)

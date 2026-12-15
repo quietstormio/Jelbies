@@ -25,14 +25,14 @@ nonisolated struct CafeTreat: Sendable, Identifiable {
 
 nonisolated enum CafeMenu {
     static let treats: [CafeTreat] = [
-        .init(id: .swirl, name: "Cinnamon swirl", price: 14, perk: .cozy, blurb: "Warm and sticky. Stays happy longer.", condition: [.sweet: 0.10, .cute: 0.06]),
-        .init(id: .fizzmac, name: "Fizz macaron", price: 15, perk: .zoomies, blurb: "It pops! Zoomies at home, quicker next race.", condition: [.sporty: 0.08, .sparkle: 0.08]),
-        .init(id: .pancakes, name: "Pancake stack", price: 16, perk: .fullBelly, blurb: "Fluffy and filling. Hungry much later.", condition: [.sporty: 0.08, .cute: 0.06]),
-        .init(id: .sundae, name: "Ice cream cone", price: 18, perk: .bouncy, blurb: "Cold and silly. Extra bouncy for a while.", condition: [.sweet: 0.12, .cool: 0.06]),
-        .init(id: .jellycup, name: "Jelly puff", price: 8, perk: .cozy, blurb: "A fluffy cream puff with a jelly-blue glaze, just for Jelmiko.", condition: [.sweet: 0.08, .cute: 0.08]),
-        .init(id: .latte, name: "Baby latte", price: 12, perk: .zoomies, blurb: "Warm and foamy. Zoomies once you're home!", condition: [.sporty: 0.06, .cool: 0.08]),
-        .init(id: .cocoa, name: "Warm cocoa", price: 11, perk: .cozy, blurb: "Marshmallows on top. Stays happy longer.", condition: [.sweet: 0.08, .cute: 0.06]),
-        .init(id: .juice, name: "Berry juice", price: 10, perk: .bouncy, blurb: "Pink and fizzy. Extra bouncy for a while.", condition: [.sparkle: 0.10, .cute: 0.04])]
+        .init(id: .swirl, name: "Cinnamon Swirl", price: 14, perk: .cozy, blurb: "Warm and sticky. Stays happy longer.", condition: [.sweet: 0.10, .cute: 0.06]),
+        .init(id: .fizzmac, name: "Fizz Macaron", price: 15, perk: .zoomies, blurb: "It pops! Zoomies at home, quicker next race.", condition: [.sporty: 0.08, .sparkle: 0.08]),
+        .init(id: .pancakes, name: "Pancake Stack", price: 16, perk: .fullBelly, blurb: "Fluffy and filling. Hungry much later.", condition: [.sporty: 0.08, .cute: 0.06]),
+        .init(id: .sundae, name: "Ice Cream Cone", price: 18, perk: .bouncy, blurb: "Cold and silly. Extra bouncy for a while.", condition: [.sweet: 0.12, .cool: 0.06]),
+        .init(id: .jellycup, name: "Jelly Puff", price: 8, perk: .cozy, blurb: "A fluffy cream puff with a jelly-blue glaze, just for Jelmiko.", condition: [.sweet: 0.08, .cute: 0.08]),
+        .init(id: .latte, name: "Baby Latte", price: 12, perk: .zoomies, blurb: "Warm and foamy. Zoomies once you're home!", condition: [.sporty: 0.06, .cool: 0.08]),
+        .init(id: .cocoa, name: "Warm Cocoa", price: 11, perk: .cozy, blurb: "Marshmallows on top. Stays happy longer.", condition: [.sweet: 0.08, .cute: 0.06]),
+        .init(id: .juice, name: "Berry Juice", price: 10, perk: .bouncy, blurb: "Pink and fizzy. Extra bouncy for a while.", condition: [.sparkle: 0.10, .cute: 0.04])]
     static var foods: [CafeTreat] { treats.filter { $0.category == .food } }
     static var drinks: [CafeTreat] { treats.filter { $0.category == .drink } }
     static var cheapest: Int { treats.map(\.price).min() ?? 0 }

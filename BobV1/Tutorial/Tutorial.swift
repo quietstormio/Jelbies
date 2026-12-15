@@ -68,7 +68,7 @@ final class Tutorial {
     nonisolated static var allKeys: [String] { [stateKey, chapterKey, hungryKey] }
 
     /// The chapters shown as dots (Phase A: Cuddle, Care, Go out).
-    static let chapterTitles = ["Cuddle", "Care", "Go out"]
+    static let chapterTitles = ["Cuddle", "Care", "Go Out"]
     static var chapterCount: Int { chapterTitles.count }
 
     // MARK: the content
@@ -76,7 +76,7 @@ final class Tutorial {
     /// The home walkthrough. Chapter 0 is the intro; chapters 1... are the dots.
     static let homeSteps: [TutorialStep] = [
         TutorialStep(id: "arrive", chapter: 0, kind: .arrival, wait: .arrival),
-        TutorialStep(id: "intro", chapter: 0, kind: .intro, title: "This is your Jelmiko, {name}.", text: "To take care of them, you can:", button: "Show me how", target: "jelmiko", wait: .button),
+        TutorialStep(id: "intro", chapter: 0, kind: .intro, title: "This is your Jelmiko, {name}.", text: "To take care of them, you can:", button: "Show Me How", target: "jelmiko", wait: .button),
         // 1 Cuddle
         TutorialStep(id: "cuddle.tap", chapter: 1, kind: .spot, title: "Double tap {name} to pick them.", target: "jelmiko", wait: .target("come")),
         TutorialStep(id: "cuddle.come", chapter: 1, kind: .spot, title: "Tap Come here for a cuddle.", target: "come", pinned: true, wait: .focusOpen, missing: .back("cuddle.tap")),
@@ -90,7 +90,7 @@ final class Tutorial {
         TutorialStep(id: "out.town", chapter: 3, kind: .card, title: "Games earn you JellyCoins.", text: "Race, dance and play. Spend them in the Shop.", button: "Got It", place: .top, wait: .button),
         // the Go out screens close here: the walkthrough ends in the room
         TutorialStep(id: "bag.show", chapter: 3, kind: .spot, title: "This is your Bag.", text: "Your food, clothes and toys are inside.", button: "Next", target: "bag", wait: .button, missing: .advance),
-        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Have fun together.", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's go!", place: .top, wait: .button),
+        TutorialStep(id: "finale", chapter: 3, kind: .card, title: "Have fun together.", text: "{name} is so happy you're here. Take care of each other, play together, and earn JellyCoins in games along the way.", button: "Let's Go!", place: .top, wait: .button),
     ]
 
     /// The first-hungry reminder: heart, Feed, then the food (or, with an empty bag, the way to the Shop).

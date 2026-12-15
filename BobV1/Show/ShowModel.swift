@@ -409,7 +409,7 @@ nonisolated struct DanceSong: Equatable, Sendable {
 
     static let all: [DanceSong] = [
         DanceSong(song: 1, title: "Bubble Pop Stage", grid: ShowBeat(firstBeat: 0.0202, period: 0.50002), lastBeat: 24),
-        DanceSong(song: 2, title: "Groove On The One", grid: ShowBeat(firstBeat: 0.0554, period: 0.53578), lastBeat: 24),
+        DanceSong(song: 2, title: "Groove on the One", grid: ShowBeat(firstBeat: 0.0554, period: 0.53578), lastBeat: 24),
         DanceSong(song: 3, title: "Pixel Party", grid: ShowBeat(firstBeat: 0.0188, period: 0.50005), lastBeat: 24),
         DanceSong(song: 4, title: "Block Party", grid: ShowBeat(firstBeat: 0.0435, period: 0.63159), lastBeat: 16),
     ]

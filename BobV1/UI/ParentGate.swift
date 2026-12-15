@@ -50,7 +50,7 @@ struct ParentGateView: View {
         }
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         .presentationBackground(.clear)
-        .confirmationDialog("Are you sure?", isPresented: $confirmVO, titleVisibility: .visible) {
+        .confirmationDialog("Are You Sure?", isPresented: $confirmVO, titleVisibility: .visible) {
             Button("Yes") { pass() }
             Button("Cancel", role: .cancel) { }
         }
@@ -62,13 +62,13 @@ struct ParentGateView: View {
             Image(systemName: "person.2.fill")
                 .font(.system(size: 30, weight: .semibold)).foregroundStyle(FocusStyle.brown)
                 .accessibilityHidden(true)
-            Text("Press and hold")
+            Text("Press and Hold")
                 .font(SK.font(24, .heavy)).foregroundStyle(FocusStyle.brown)
                 .accessibilityAddTraits(.isHeader)
             Text(purchase ? "This costs real money. Press and hold the button for 2 seconds." : "This goes outside Jelmiko. Press and hold the button for 2 seconds.")
                 .font(SK.font(15, .medium)).foregroundStyle(FocusStyle.brown)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HoldToConfirm(title: "Hold to continue", id: "parent-gate-hold", tint: FocusStyle.brown,
+            HoldToConfirm(title: "Hold to Continue", id: "parent-gate-hold", tint: FocusStyle.brown,
                           done: pass, accessibilityActivate: { confirmVO = true })
                 .padding(.top, 4)
             Button { cancel() } label: {

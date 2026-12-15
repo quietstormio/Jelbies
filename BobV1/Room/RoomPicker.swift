@@ -87,7 +87,7 @@ struct RoomPickerSheet: View {
     @ViewBuilder
     private func action(_ d: RoomDef, owned: Bool, here: Bool) -> some View {
         if here {
-            Text("Home now").font(SK.font(14, .heavy)).foregroundStyle(SK.ink)
+            Text("Home Now").font(SK.font(14, .heavy)).foregroundStyle(SK.ink)
                 .padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(SK.mint.opacity(0.85)))
                 .accessibilityLabel("\(d.title) is your home now")
                 .accessibilityIdentifier("room-here-\(d.id.rawValue)")
@@ -96,7 +96,7 @@ struct RoomPickerSheet: View {
                 AudioHub.shared.uiTap()
                 if let why = care.switchRoom(d.id) { refusal = why.message } else { close() }
             } label: {
-                Text("Move in").font(SK.font(15, .black)).foregroundStyle(SK.cream)
+                Text("Move In").font(SK.font(15, .black)).foregroundStyle(SK.cream)
                     .padding(.horizontal, 18).frame(minHeight: 44).background(Capsule().fill(SK.ink))
             }
             .buttonStyle(.plain).accessibilityLabel("Move in to \(d.title)").accessibilityIdentifier("room-movein-\(d.id.rawValue)")

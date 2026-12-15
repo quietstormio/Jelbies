@@ -48,7 +48,7 @@ final class CampUI {
     func endDrag(id: ObjectIdentifier) -> Bool { guard let d = drag, d.id == id else { return false }; drag = nil; return true }
 
     /// The Town square's sub-line.
-    static func townSub(count: Int) -> String { count == 0 ? "Nobody here yet" : "\(count) at Camp" }
+    static func townSub(count: Int) -> String { count == 0 ? "Nobody Here Yet" : "\(count) at Camp" }
     func select(_ id: Int) { selected = id; if arrival == id { arrival = nil } }
     func reset(arrival: Int?) { drag = nil; stroke = nil; strokeWasAutonomous = [:]; selected = nil; sheet = .none; members = []; self.arrival = arrival; moving = false; leaving = nil; pendingToast = nil; entryHome = nil }
     /// A move is committed: the sheet closes, the card waits for the wipe.
@@ -176,13 +176,13 @@ struct CampChrome: View {
             }
             HStack(spacing: 10) {
                 Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); care.campBringHomeTapped(c.id) } label: {
-                    HStack(spacing: 6) { Image(systemName: "house.fill"); Text("Bring home").lineLimit(1).minimumScaleFactor(0.5) }
+                    HStack(spacing: 6) { Image(systemName: "house.fill"); Text("Bring Home").lineLimit(1).minimumScaleFactor(0.5) }
                         .font(SK.font(19, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 56)
                         .background(Capsule().fill(SK.honey))
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("camp-bring-home")
                 Button { AudioHub.shared.uiTap(); ui.sheet = .goodbye(c.id) } label: {
-                    Text("Say goodbye").font(SK.font(16, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Say Goodbye").font(SK.font(16, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 16).frame(minHeight: 56).background(Capsule().fill(Color.white.opacity(0.7)))
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("camp-goodbye")
@@ -198,7 +198,7 @@ struct CampChrome: View {
             Spacer()
             HStack(spacing: 12) {
                 Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); care.campDropOffTapped() } label: {
-                    HStack(spacing: 8) { Image(systemName: "square.and.arrow.down"); Text("Drop off") }
+                    HStack(spacing: 8) { Image(systemName: "square.and.arrow.down"); Text("Drop Off") }
                         .font(SK.font(17, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 54)
                         .background(Capsule().fill(SK.cream).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
                 }
@@ -220,7 +220,7 @@ struct CampChrome: View {
             Spacer()
             VStack(spacing: 8) {
                 Image(systemName: "tent.fill").font(.system(size: 26, weight: .heavy)).foregroundStyle(SK.ink).frame(width: 64, height: 64).background(Circle().fill(SK.mint))
-                Text("Nobody at Camp yet").font(SK.font(22, .black)).foregroundStyle(SK.ink)
+                Text("Nobody at Camp Yet").font(SK.font(22, .black)).foregroundStyle(SK.ink)
                 Text("When home is full, a new Jelmiko waits here. Find one at the Jelly Spring.").font(SK.font(15, .bold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 22).padding(.vertical, 18).frame(maxWidth: 360)
@@ -236,8 +236,8 @@ struct CampChrome: View {
     @ViewBuilder private func sheets(wide: Bool) -> some View {
         switch ui.sheet {
         case .none: EmptyView()
-        case .swap(let incoming): pickSheet(title: "Who goes to Camp?", line: "\(JellyRoster.nameOf(incoming)) is coming home", incoming: incoming, button: "Swap", wide: wide) { out in care.campSwapConfirmed(incoming: incoming, out: out) }
-        case .dropOff: pickSheet(title: "Who goes to Camp?", line: nil, incoming: nil, button: "Send to Camp", wide: wide) { id in care.campDropOffConfirmed(id) }
+        case .swap(let incoming): pickSheet(title: "Who Goes to Camp?", line: "\(JellyRoster.nameOf(incoming)) is coming home", incoming: incoming, button: "Swap", wide: wide) { out in care.campSwapConfirmed(incoming: incoming, out: out) }
+        case .dropOff: pickSheet(title: "Who Goes to Camp?", line: nil, incoming: nil, button: "Send to Camp", wide: wide) { id in care.campDropOffConfirmed(id) }
         case .goodbye(let id): goodbyeSheet(id: id)
         }
     }
@@ -276,7 +276,7 @@ struct CampChrome: View {
                     Text(button).font(SK.font(22, .black)).frame(maxWidth: .infinity, minHeight: pick.go)
                 }
                 .buttonStyle(CampGoStyle(brown: brown)).disabled(picked == nil).accessibilityIdentifier("camp-sheet-go")          // (it is `.disabled` for VoiceOver; the style draws the waiting look itself, so the words are not dimmed twice)
-                Button { AudioHub.shared.uiTap(); ui.sheet = .none } label: { Text("Not now").font(SK.font(18, .heavy)).foregroundStyle(SK.muted).frame(minHeight: 44) }
+                Button { AudioHub.shared.uiTap(); ui.sheet = .none } label: { Text("Not Now").font(SK.font(18, .heavy)).foregroundStyle(SK.muted).frame(minHeight: 44) }
                     .buttonStyle(.plain).accessibilityIdentifier("camp-sheet-cancel")
             }
             .padding(.horizontal, 18).padding(.top, pick.top).padding(.bottom, wide ? 8 : 16).frame(maxWidth: 560)
@@ -307,7 +307,7 @@ struct CampChrome: View {
                     Text("Keep \(name)").font(SK.font(22, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 58).background(Capsule().fill(brown))
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("camp-goodbye-keep")
-                HoldToConfirm(title: "Hold to say goodbye", id: "camp-goodbye-hold", tint: Color(hex: 0x8C7565)) { care.campGoodbyeConfirmed(id) }
+                HoldToConfirm(title: "Hold to Say Goodbye", id: "camp-goodbye-hold", tint: Color(hex: 0x8C7565)) { care.campGoodbyeConfirmed(id) }
                     .padding(.horizontal, 24).padding(.top, 4)
             }
             .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 18).frame(maxWidth: 560)

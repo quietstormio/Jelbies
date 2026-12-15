@@ -40,7 +40,7 @@ struct SoundSettingsPanel: View {
             }
             row("Music", symbol: "music.note", on: $hub.settings.musicOn, volume: $hub.settings.musicVolume, id: "music")
             nowPlayingRow
-            row("Sound effects", symbol: "speaker.wave.2.fill", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
+            row("Sound Effects", symbol: "speaker.wave.2.fill", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
             Divider().overlay(ink.opacity(0.2))
             EarsSettingsRow(ears: ears, tight: tight, scale: k, goShop: goShop)
             if let openExtras {
@@ -80,7 +80,7 @@ struct SoundSettingsPanel: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(np.line).jFont(13 * k, .bold, maxScale: 2).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
                 if showNote, let n = np.note {
-                    Text(hint ? "Tap to turn Music on" : n).jFont(12 * k, hint ? .semibold : .regular, maxScale: 2).foregroundStyle(hint ? tint : ink.opacity(0.8)).lineLimit(np.canSkip || tight ? 1 : 2).minimumScaleFactor(0.8)
+                    Text(hint ? "Tap to Turn Music On" : n).jFont(12 * k, hint ? .semibold : .regular, maxScale: 2).foregroundStyle(hint ? tint : ink.opacity(0.8)).lineLimit(np.canSkip || tight ? 1 : 2).minimumScaleFactor(0.8)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

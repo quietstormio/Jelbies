@@ -15,7 +15,7 @@ enum RaceAssist: String, CaseIterable, Sendable {
     case oneButton      // one big Step button; the feet alternate by themselves
     case auto           // he runs by himself at a steady pace; the player cheers (no input needed)
     var title: String {
-        switch self { case .off: return "Off"; case .forgiving: return "Forgiving"; case .oneButton: return "One button"; case .auto: return "Auto run" }
+        switch self { case .off: return "Off"; case .forgiving: return "Forgiving"; case .oneButton: return "One Button"; case .auto: return "Auto Run" }
     }
 }
 

@@ -15,13 +15,13 @@ nonisolated struct NowPlaying: Equatable, Sendable {
     static let initial = NowPlaying(state: .quiet, line: "Music", note: nil, canSkip: false)
 
     static func modeLabel(_ m: MusicMode) -> String {
-        switch m { case .day: return "Day"; case .evening: return "Evening"; case .night: return "Night"; case .nap: return "Nap time" }
+        switch m { case .day: return "Day"; case .evening: return "Evening"; case .night: return "Night"; case .nap: return "Nap Time" }
     }
 
     static func sceneLabel(_ s: MusicScene) -> String {
         switch s {
         case .race: return "Jelly Race"
-        case .raceFinal: return "Final stretch"
+        case .raceFinal: return "Final Stretch"
         case .shop: return "Shop"
         case .town: return "Town"
         case .park: return "Park"
@@ -29,7 +29,7 @@ nonisolated struct NowPlaying: Equatable, Sendable {
         case .volley: return "Jelly Volleyball"
         case .studio: return "Jelly Show"
         case .profile: return "Profile"
-        case .picker, .pickerOff: return "Pick your Jelmiko"
+        case .picker, .pickerOff: return "Pick Your Jelmiko"
         case .show, .danceSong: return "Jelly Show"
         case .results: return "Results"
         default: return "Screen"

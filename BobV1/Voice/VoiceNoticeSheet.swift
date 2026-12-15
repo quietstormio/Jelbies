@@ -10,10 +10,10 @@ import UIKit
 enum VoiceNoticeText {
     static func title(_ n: VoiceNotice) -> String {
         switch n {
-        case .explainer: return "Talk to your Jelmiko"
-        case .denied: return "The microphone is off"
+        case .explainer: return "Talk to Your Jelmiko"
+        case .denied: return "The Microphone Is Off"
         case .needsInternet: return "Voice needs the internet once to get ready"
-        case .unavailable: return "Voice isn't ready"
+        case .unavailable: return "Voice Isn't Ready"
         }
     }
     static func body(_ n: VoiceNotice) -> String {
@@ -74,11 +74,11 @@ struct VoiceNoticeSheet: View {
                 .jFont(16, .medium).foregroundStyle(FocusStyle.brown).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if notice == .explainer {
-                button("Turn on the mic", id: "voice-notice-continue", filled: true) { primary() }
-                button("Not now", id: "voice-notice-close", filled: false) { close() }
+                button("Turn on the Mic", id: "voice-notice-continue", filled: true) { primary() }
+                button("Not Now", id: "voice-notice-close", filled: false) { close() }
             } else {
                 if notice == .denied { button("Open Settings", id: "voice-notice-settings", filled: true) { gateSettings = true } }
-                button("Open tricks", id: "voice-notice-book", filled: notice != .denied) { openBook() }
+                button("Open Tricks", id: "voice-notice-book", filled: notice != .denied) { openBook() }
                 button("Close", id: "voice-notice-close", filled: false) { close() }
             }
         }

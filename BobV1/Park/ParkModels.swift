@@ -97,7 +97,7 @@ nonisolated enum ParkFriendLevel: Int, Comparable, Sendable {
     static func of(_ points: Float) -> Self {
         points >= ParkTuning.bestAt ? .best : points >= ParkTuning.friendAt ? .friend : points >= ParkTuning.palAt ? .pal : .stranger
     }
-    var title: String { switch self { case .stranger: return "Stranger"; case .pal: return "Pal"; case .friend: return "Friend"; case .best: return "Best friend" } }
+    var title: String { switch self { case .stranger: return "Stranger"; case .pal: return "Pal"; case .friend: return "Friend"; case .best: return "Best Friend" } }
     var hearts: Int { rawValue }
 }
 

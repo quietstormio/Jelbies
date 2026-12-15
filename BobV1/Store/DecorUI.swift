@@ -67,7 +67,7 @@ struct ArrangeOverlay: View {
     private var moveControls: some View {
         HStack(spacing: 8) {
             Button { AudioHub.shared.uiTap(); ArrangeAssist.next(care: care) } label: {
-                Text(selected == nil ? "Pick a piece" : "Next piece").playFont(15, .black).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 48)
+                Text(selected == nil ? "Pick a Piece" : "Next Piece").playFont(15, .black).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 48)
                     .background(Capsule().fill(SK.cream.opacity(0.96)))
             }.buttonStyle(.plain).accessibilityIdentifier("arrange-next")
             if let s = selected {
@@ -88,7 +88,7 @@ struct ArrangeOverlay: View {
         HStack(spacing: 10) {
                     if let s = selected {
                         Button { UINotificationFeedbackGenerator().notificationOccurred(.success); care.putAwayDecor(s.uid) } label: {
-                            Text("Put away").font(SK.font(16, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 52)
+                            Text("Put Away").font(SK.font(16, .black)).foregroundStyle(SK.ink).padding(.horizontal, 20).frame(minHeight: 52)
                                 .background(Capsule().fill(SK.cream.opacity(0.96)))
                         }.buttonStyle(.plain).accessibilityIdentifier("arrange-putaway")
                     }
@@ -128,7 +128,7 @@ struct ArrangeOverlay: View {
                     PadScaled(scale: ps) {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Arrange the room").font(SK.font(18, .black)).foregroundStyle(SK.ink)
+                            Text("Arrange the Room").font(SK.font(18, .black)).foregroundStyle(SK.ink)
                             Text(selected.map { "\($0.kind.title): drag to move" } ?? "Touch a piece and drag it").font(SK.font(12, .bold)).foregroundStyle(SK.muted)
                                 .accessibilityIdentifier("arrange-selected")
                                 .accessibilityAction(named: "Move left") { if let s = selected { ArrangeAssist.move(s.uid, .left, care: care) } }

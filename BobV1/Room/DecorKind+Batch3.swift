@@ -53,10 +53,10 @@ extension DecorKind {
     }
     var batch3Title: String {
         switch self {
-        case .roundtable: return "Round table"; case .cushionpile: return "Cushion pile"; case .aquarium: return "Aquarium"; case .plantstand: return "Fern stand"
-        case .easel: return "Art easel"; case .mirror: return "Standing mirror"; case .clock: return "Grandfather clock"
-        case .bubblemachine: return "Bubble machine"; case .rockinghorse: return "Rocking horse"; case .jackinbox: return "Jack-in-the-box"
-        case .plushbear: return "Plush bear"; case .toypiano: return "Toy piano"; case .pinwheel: return "Pinwheel"
+        case .roundtable: return "Round Table"; case .cushionpile: return "Cushion Pile"; case .aquarium: return "Aquarium"; case .plantstand: return "Fern Stand"
+        case .easel: return "Art Easel"; case .mirror: return "Standing Mirror"; case .clock: return "Grandfather Clock"
+        case .bubblemachine: return "Bubble Machine"; case .rockinghorse: return "Rocking Horse"; case .jackinbox: return "Jack-in-the-Box"
+        case .plushbear: return "Plush Bear"; case .toypiano: return "Toy Piano"; case .pinwheel: return "Pinwheel"
         default: return batch4Title
         }
     }

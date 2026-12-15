@@ -96,7 +96,7 @@ struct LobbyJelbiePicker: View {
     var footnoteButton: (title: String, id: String, action: () -> Void)? = nil
     /// The first this many spare slots (after the friends) are locked: a lock and `lockedText`.
     var lockedCount = 0
-    var lockedText = "Needs a partner"
+    var lockedText = "Needs a Partner"
     /// Non-nil (the Bag): spare slots are greyed placeholder tiles with a "+" and this accessibility label. Nil (the lobbies): the faint dashed inset, unchanged.
     var emptyLabel: String? = nil
     /// The largest head, in points (the lobbies keep 140; the Bag in landscape passes a small one).
@@ -394,7 +394,7 @@ struct LobbyBadgeTap: Equatable {
 
 /// The words of the two explainers (shown on the shared CoachCard).
 nonisolated enum LobbyBadgeText {
-    static func title(_ kind: LobbyBadgeKind) -> String { kind == .crown ? "Grand Champion" : "Course winner" }
+    static func title(_ kind: LobbyBadgeKind) -> String { kind == .crown ? "Grand Champion" : "Course Winner" }
     static func symbol(_ kind: LobbyBadgeKind) -> String { kind == .crown ? "crown.fill" : "trophy.fill" }
     static func body(_ kind: LobbyBadgeKind, name: String, won: Int, course: String) -> String {
         switch kind {

@@ -36,7 +36,7 @@ extension DecorKind {
     }
     var batch5Title: String {
         switch self {
-        case .footbag: return "Hacky sack"; case .frisbee: return "Frisbee"; case .skateboard: return "Mini skateboard"; case .hoop: return "Basketball hoop"
+        case .footbag: return "Hacky Sack"; case .frisbee: return "Frisbee"; case .skateboard: return "Mini Skateboard"; case .hoop: return "Basketball Hoop"
         default: return parkTitle
         }
     }

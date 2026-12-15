@@ -128,8 +128,8 @@ struct WallEditorOverlay: View {
         .ignoresSafeArea()
         }
         .transition(.opacity)
-        .alert("Take the picture down?", isPresented: $confirmTakeDown) {
-            Button("Take down", role: .destructive) { care.takeDownWallPicture() }
+        .alert("Take the Picture Down?", isPresented: $confirmTakeDown) {
+            Button("Take Down", role: .destructive) { care.takeDownWallPicture() }
             Button("Keep", role: .cancel) {}
         }
         .accessibilityIdentifier("wall-edit-overlay")
@@ -169,7 +169,7 @@ struct WallEditorOverlay: View {
     }
     private var header: some View {
         VStack(spacing: 2) {
-            Text("Hang your picture").font(SK.font(18, .black)).foregroundStyle(SK.ink)
+            Text("Hang Your Picture").font(SK.font(18, .black)).foregroundStyle(SK.ink)
             Text(hint).font(SK.font(12, .bold)).foregroundStyle(SK.muted).multilineTextAlignment(.center)
             if uprightOnly { Text(WallZone.uprightOnlyHint).font(SK.font(12, .bold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).accessibilityIdentifier("wall-edit-upright-hint") }
         }
@@ -292,7 +292,7 @@ struct WallEditorOverlay: View {
             .buttonStyle(.plain)
             .accessibilityLabel(owned ? "\(f.title) frame" : "\(f.title) frame, \(item?.price ?? 0) JellyCoins")
             .accessibilityHint(owned ? "Puts this frame on your picture." : "You do not own it yet. Opens the Shop on the picture frames.")
-            .accessibilityValue(session.draft.frame == f ? "Hanging" : owned ? "Owned" : "Not owned")
+            .accessibilityValue(session.draft.frame == f ? "Hanging" : owned ? "Owned" : "Not Owned")
             .accessibilityAddTraits(session.draft.frame == f ? .isSelected : [])
             .accessibilityIdentifier("wall-edit-frame-\(f.rawValue)")
         }
@@ -304,11 +304,11 @@ struct WallEditorOverlay: View {
 
     private var photoActions: some View {
         stack {
-            PhotoActionButton(title: "Change photo", symbol: "photo.on.rectangle", prominent: false) { care.wallAlbumOpen = true }
+            PhotoActionButton(title: "Change Photo", symbol: "photo.on.rectangle", prominent: false) { care.wallAlbumOpen = true }
                 .accessibilityHint("Opens your album to pick another photo for this picture.")
                 .accessibilityIdentifier("wall-edit-change-photo")
             if session.original != nil {
-                PhotoActionButton(title: "Take down", symbol: "trash", prominent: false) { confirmTakeDown = true }
+                PhotoActionButton(title: "Take Down", symbol: "trash", prominent: false) { confirmTakeDown = true }
                     .accessibilityHint("Takes the picture off the wall. You will be asked to confirm.")
                     .accessibilityIdentifier("wall-edit-take-down")
             }

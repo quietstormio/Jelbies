@@ -49,9 +49,9 @@ enum HUDMenu {
         var name: String?
         if case .individual(let id) = mode { name = care.jelly(id)?.name }
         switch i {
-        case .callAll: return "Come here"
+        case .callAll: return "Come Here"
         case .feed: return name.map { "Feed \($0)" } ?? "Feed"
-        case .come: return "Come here"
+        case .come: return "Come Here"
         case .drink: return name.map { "Water \($0)" } ?? "Drink"
         case .play: return "Play"
         case .bedtime: return bedtimeTitle(phase: DayClock.shared.phase)

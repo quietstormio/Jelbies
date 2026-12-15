@@ -139,10 +139,10 @@ struct SavedLooksRow: View {
         let looks = book.looks
         VStack(alignment: .leading, spacing: compactRow ? 2 : Space.rowTight) {
             if compactRow {
-                Text("Saved looks").font(SK.font(15, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
+                Text("Saved Looks").font(SK.font(15, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .center, spacing: Space.chipGap) {
-                        pill("Save look", on: false, id: "save") { save() }.disabled(!canSave).opacity(canSave ? 1 : 0.5)
+                        pill("Save Look", on: false, id: "save") { save() }.disabled(!canSave).opacity(canSave ? 1 : 0.5)
                         if !looks.isEmpty { pill(editing ? "Done" : "Edit", on: editing, id: "edit") { editing.toggle() } }
                         ForEach(looks) { tile($0) }
                     }
@@ -152,10 +152,10 @@ struct SavedLooksRow: View {
                 .accessibilityIdentifier("\(idPrefix)looks-row")
             } else {
             HStack(spacing: Space.chipGap) {
-                Text("Saved looks").font(SK.font(17, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
+                Text("Saved Looks").font(SK.font(17, .black)).foregroundStyle(headingColor).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.rowTight)
                 if !looks.isEmpty { pill(editing ? "Done" : "Edit", on: editing, id: "edit") { editing.toggle() } }
-                pill("Save look", on: false, id: "save") { save() }.disabled(!canSave).opacity(canSave ? 1 : 0.5)
+                pill("Save Look", on: false, id: "save") { save() }.disabled(!canSave).opacity(canSave ? 1 : 0.5)
             }
             if !looks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -272,8 +272,8 @@ private struct NameLookCard: View {
                 .accessibilityIdentifier("name-look-dim")
             ScrollView {
                 VStack(spacing: vsc == .compact ? 8 : 14) {
-                    Text("Name this look").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
-                    TextField("Look name", text: $name)
+                    Text("Name This Look").font(SK.font(22, .black)).foregroundStyle(SK.ink).accessibilityAddTraits(.isHeader)
+                    TextField("Look Name", text: $name)
                         .font(SK.font(18, .bold)).foregroundStyle(SK.ink)
                         .focused($focused).submitLabel(.done).onSubmit { AudioHub.shared.uiTap(); save() }
                         .padding(.horizontal, 16).frame(minHeight: 48)

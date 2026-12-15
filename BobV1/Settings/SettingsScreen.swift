@@ -146,7 +146,7 @@ struct SettingsScreen: View {
                 ThemeMiniPreview(palette: pal).frame(width: 96, height: 210).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        Text("Theme colour").font(CloudTheme.font(15, .semibold)).foregroundStyle(ink.opacity(0.8))
+                        Text("Theme Colour").font(CloudTheme.font(15, .semibold)).foregroundStyle(ink.opacity(0.8))
                         Spacer(minLength: 4)
                         ThemeIconView(preset: theme.currentPreset).frame(width: 56, height: 56)
                             .shadow(color: .black.opacity(0.18), radius: 3, y: 2)
@@ -165,7 +165,7 @@ struct SettingsScreen: View {
                     }
                     }
                     Toggle(isOn: $matchIcon) {
-                        Text("Match app icon to theme").font(CloudTheme.font(15, .semibold)).foregroundStyle(ink)
+                        Text("Match App Icon to Theme").font(CloudTheme.font(15, .semibold)).foregroundStyle(ink)
                     }
                     .tint(pal.newGame)
                     .onChange(of: matchIcon) { _, on in AppIconSwitcher.enabled = on; if on { AppIconSwitcher.apply(theme.currentPreset) } }
@@ -207,7 +207,7 @@ struct SettingsScreen: View {
                 .buttonStyle(.plain).disabled(!hub.nowPlaying.canSkip)
                 .accessibilityLabel("Skip song").accessibilityIdentifier("settings-skip")
             }
-            slider("Sound effects", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
+            slider("Sound Effects", on: $hub.settings.sfxOn, volume: $hub.settings.sfxVolume, id: "sfx")
             Text("Jelmiko voices follow the sound effects volume.").font(CloudTheme.font(12, .regular)).foregroundStyle(CloudTheme.caption)
             Toggle("Haptics", isOn: $hapticsOn)
                 .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).tint(theme.controlAccent).frame(minHeight: 44)
@@ -227,7 +227,7 @@ struct SettingsScreen: View {
     private var accessibility: some View {
         card("Accessibility", "accessibility") {
             Button { AudioHub.shared.uiTap(); showA11y = true } label: {
-                HStack { Text("Accessibility settings"); Spacer(); Image(systemName: "chevron.right") }
+                HStack { Text("Accessibility Settings"); Spacer(); Image(systemName: "chevron.right") }
                     .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityIdentifier("settings-accessibility")
@@ -235,17 +235,17 @@ struct SettingsScreen: View {
     }
 
     private var voice: some View {
-        card("Voice and listening", "ear.fill") {
+        card("Voice and Listening", "ear.fill") {
             EarsSettingsRow(ears: .shared, tight: false, goShop: openShop)
         }
     }
 
     private var game: some View {
         card("Game", "gamecontroller") {
-            actionRow("Photo mode", "camera", id: "photo-button", action: openPhoto)
-            actionRow("Main menu", "house", id: "settings-main-menu", action: mainMenu)
-            actionRow("Watch the opening", "sparkles", id: "settings-watch-opening", action: watchOpening)
-            actionRow("Replay tutorial", "graduationcap", id: "settings-replay-tutorial") {          // the home walkthrough again, over the room (nothing is written to the save)
+            actionRow("Photo Mode", "camera", id: "photo-button", action: openPhoto)
+            actionRow("Main Menu", "house", id: "settings-main-menu", action: mainMenu)
+            actionRow("Watch the Opening", "sparkles", id: "settings-watch-opening", action: watchOpening)
+            actionRow("Replay Tutorial", "graduationcap", id: "settings-replay-tutorial") {          // the home walkthrough again, over the room (nothing is written to the save)
                 let n = care?.jellies.first?.name ?? ""
                 close()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Tutorial.shared.replayFromSettings(name: n) }          // after the Settings cover is gone
@@ -258,17 +258,17 @@ struct SettingsScreen: View {
             if let openStudio { actionRow("Studio", "slider.horizontal.3", id: "settings-studio", action: openStudio) }
             #endif
             if let care {
-                Toggle("Show trophy shelf in the room", isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) }))
+                Toggle("Show Trophy Shelf in the Room", isOn: Binding(get: { care.race.trophies.caseVisible }, set: { care.setTrophyCase(visible: $0) }))
                     .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).tint(theme.controlAccent).frame(minHeight: 44)
                     .accessibilityIdentifier("settings-trophy-shelf-toggle")
             }
-            Toggle("Follow real clock", isOn: Binding(get: { followReal }, set: { followReal = $0; DayClock.shared.setFollowReal($0) }))
+            Toggle("Follow Real Clock", isOn: Binding(get: { followReal }, set: { followReal = $0; DayClock.shared.setFollowReal($0) }))
                 .font(CloudTheme.font(16, .semibold)).foregroundStyle(ink).tint(theme.controlAccent).frame(minHeight: 44)
                 .accessibilityIdentifier("settings-follow-real-clock")
             Text(followReal ? "Day and night follow your device's clock." : "One game hour is one real minute. Day \(DayClock.shared.day) so far. You can also skip the night with the moon button.")
                 .font(CloudTheme.font(13, .medium)).foregroundStyle(ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
             Button { AudioHub.shared.uiTap(); confirmReset = true } label: {
-                Label("Reset save", systemImage: "trash").font(CloudTheme.font(16, .bold)).foregroundStyle(Color(hex: 0xB3261E))
+                Label("Reset Save", systemImage: "trash").font(CloudTheme.font(16, .bold)).foregroundStyle(Color(hex: 0xB3261E))
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(Capsule().strokeBorder(Color(hex: 0xB3261E), lineWidth: 2))
                     .contentShape(Capsule())
@@ -323,12 +323,12 @@ struct SettingsScreen: View {
 
     private func resetCardBody(width: CGFloat?) -> some View {
         VStack(spacing: 12) {
-            Text("Reset your save?").font(CloudTheme.font(24, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
+            Text("Reset Your Save?").font(CloudTheme.font(24, .bold)).foregroundStyle(ink).accessibilityAddTraits(.isHeader)
             Text("Your Jelmiko, JellyCoins and items will be gone for good. Press and hold the red button to confirm.")
                 .font(CloudTheme.font(15, .medium)).foregroundStyle(ink.opacity(0.85)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            HoldToConfirm(title: "Hold to reset") { confirmReset = false; resetSave() }
-            Button("Keep my save") { confirmReset = false }
+            HoldToConfirm(title: "Hold to Reset") { confirmReset = false; resetSave() }
+            Button("Keep My Save") { confirmReset = false }
                 .buttonStyle(JellyButtonStyle(.primary, size: 18, minHeight: 48)).accessibilityIdentifier("settings-reset-cancel")
         }
         .padding(20).frame(maxWidth: width == nil ? 340 : nil).frame(width: width).cloudCard(radius: 30).popupGlow(cornerRadius: 30)

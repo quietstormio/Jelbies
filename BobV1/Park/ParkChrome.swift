@@ -75,7 +75,7 @@ struct ParkChrome: View {
                         Spacer()
                         if toysOpen { toyStrip.padding(.bottom, park.card != nil && park.gift == nil && vsc != .compact ? cardH + 4 : 0).padding(.trailing, park.card != nil && park.gift == nil && vsc == .compact ? min(320, g.size.width * 0.38) + 24 : 0).transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity)) }
                         Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap(); toysOpen = false; park.goHome() } label: {
-                            HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go home") }
+                            HStack(spacing: 8) { Image(systemName: "house.fill"); Text("Go Home") }
                                 .font(SK.font(19, .black)).foregroundStyle(SK.ink)
                                 .padding(.horizontal, 26).frame(minHeight: 54)
                                 .background(Capsule().fill(SK.honey).shadow(color: SK.shadow.opacity(0.25), radius: 6, y: 3))
@@ -223,7 +223,7 @@ struct ParkChrome: View {
             VStack(spacing: 12) {
                 HStack {
                     Image(systemName: "tree.fill").font(.system(size: 20, weight: .heavy)).foregroundStyle(SK.ink)
-                    Text("Who comes to the park?").font(SK.font(20, .black)).foregroundStyle(SK.ink)
+                    Text("Who Comes to the Park?").font(SK.font(20, .black)).foregroundStyle(SK.ink)
                     Spacer(minLength: 0)
                 }
                 Text("Pick one to three. Visitors are there to meet.").font(SK.font(13, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading)
@@ -234,12 +234,12 @@ struct ParkChrome: View {
                 }
                 HStack(spacing: 10) {
                     Button { AudioHub.shared.uiTap(); park.cancelPicker() } label: {
-                        Text("Not now").font(SK.font(16, .heavy)).foregroundStyle(SK.muted).padding(.horizontal, 18).frame(minHeight: 48)
+                        Text("Not Now").font(SK.font(16, .heavy)).foregroundStyle(SK.muted).padding(.horizontal, 18).frame(minHeight: 48)
                             .background(Capsule().fill(Color.white.opacity(0.8)))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("park-cancel")
                     Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); care.startPark() } label: {
-                        HStack(spacing: 8) { Image(systemName: "figure.walk"); Text("Go to the park") }
+                        HStack(spacing: 8) { Image(systemName: "figure.walk"); Text("Go to the Park") }
                             .font(SK.font(18, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48)
                             .background(Capsule().fill(SK.pinkStrong))
                     }
@@ -337,14 +337,14 @@ struct VisitorCard: View {
     @ViewBuilder private var footer: some View {
         if home {
             Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); care.guestSayGoodbye() } label: {
-                HStack(spacing: 8) { Image(systemName: "hand.wave.fill"); Text("Say goodbye") }
+                HStack(spacing: 8) { Image(systemName: "hand.wave.fill"); Text("Say Goodbye") }
                     .font(f(16, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 46 * scale).background(Capsule().fill(SK.honey))
             }
             .buttonStyle(.plain).accessibilityIdentifier("guest-goodbye")
         } else if isFriend, care.guestBook.visit == nil {
             InviteChooser(care: care, visitorID: visitor.id, scale: scale)
         } else if isFriend, let cur = care.guestBook.visit, cur.visitor == visitor.id {
-            Text(cur.arrived ? "Visiting now" : "Coming over when you get home").font(f(13, .heavy)).foregroundStyle(SK.muted)
+            Text(cur.arrived ? "Visiting Now" : "Coming over when you get home").font(f(13, .heavy)).foregroundStyle(SK.muted)
         }
     }
 }

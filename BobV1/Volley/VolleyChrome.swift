@@ -163,7 +163,7 @@ struct VolleyChrome: View {
         let u = volley.ui
         guard volley.live else { return nil }
         if u.humanServes { return u.serveBehind ? "Your serve. Tap to toss, tap again at the top" : "Your serve. Walking to the line" }
-        if u.waitingToServe { return doubleTapHintSeen ? "Their serve" : Self.doubleTapHint }
+        if u.waitingToServe { return doubleTapHintSeen ? "Their Serve" : Self.doubleTapHint }
         return nil
     }
 

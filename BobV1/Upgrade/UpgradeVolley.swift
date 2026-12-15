@@ -28,7 +28,7 @@ extension GameCare {
         // the team switcher: the first pick and his partner, each with his own points; none when the team is one Jelbie
         let team = [first] + [volleyPartner(for: first.id)].compactMap { $0 }
         c.chips = team.count > 1 ? team.map { UpgradeChip(id: $0.id, name: $0.name, points: book.points(.volley, character: $0.character)) } : []
-        c.powerHeading = "Power-up for the next match"
+        c.powerHeading = "Power-Up for the Next Match"
         c.sand = Color(hex: 0xF3DFA8)
         c.heroHeight = 165
         return c
@@ -41,7 +41,7 @@ extension GameCare {
         }
         let owned = StoreCatalog.items.filter { $0.food != nil && ($0.perk == .zoomies || $0.perk == .focus) && store.count($0.id) > 0 }
         let foods = owned.isEmpty ? ["donut", "sandwich"].compactMap { StoreCatalog.item($0) }.map { tile($0, 0) } : owned.map { tile($0, store.count($0.id)) }
-        return [UpgradePowerTile(id: UpgradePowerTile.noneID, name: "None", tag: "No boost", item: nil, count: 0)] + foods
+        return [UpgradePowerTile(id: UpgradePowerTile.noneID, name: "None", tag: "No Boost", item: nil, count: 0)] + foods
     }
 
     private func volleyChosenTile(_ p: JellyProfile) -> String {

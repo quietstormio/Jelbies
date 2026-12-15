@@ -19,7 +19,7 @@ nonisolated enum StoreKind: String, CaseIterable, Codable, Sendable {
     var title: String {
         switch self {
         case .food: return "Food"; case .treat: return "Treats"; case .drink: return "Drinks"; case .supply: return "Care"; case .trickPage: return "Tricks"
-        case .shoes: return "Shoes"; case .wear: return "Wear"; case .decor: return "Decor"; case .room: return "Rooms"; case .toy: return "Toys"; case .wallFrame: return "Picture frames"
+        case .shoes: return "Shoes"; case .wear: return "Wear"; case .decor: return "Decor"; case .room: return "Rooms"; case .toy: return "Toys"; case .wallFrame: return "Picture Frames"
         }
     }
     var symbol: String {
@@ -109,7 +109,7 @@ nonisolated enum StoreCatalog {
 
     /// Hand-held Play toys (Toys/PlayToy.swift lists them for the picker). The balls are the existing decor toys; the wand is its own item.
     static let playToyItems: [StoreItem] = [
-        StoreItem(id: "toy-bubbleWand", name: "Bubble wand", kind: .toy, price: 40, perk: nil, description: "Blow a stream of bubbles for the Jelmiko to pop. Pick it from Play.", symbol: "wand.and.stars"),
+        StoreItem(id: "toy-bubbleWand", name: "Bubble Wand", kind: .toy, price: 40, perk: nil, description: "Blow a stream of bubbles for the Jelmiko to pop. Pick it from Play.", symbol: "wand.and.stars"),
     ]
 
     /// The rooms for sale (home is never sold).
@@ -123,7 +123,7 @@ nonisolated enum StoreCatalog {
         StoreItem(id: "frame-wood", name: WallFrame.wood.title, kind: .wallFrame, price: 45, perk: nil, description: "A warm wooden frame for a photo from your album. Hang it on the wall above the windows.", symbol: "photo.artframe"),
         StoreItem(id: "frame-white", name: WallFrame.white.title, kind: .wallFrame, price: 45, perk: nil, description: "A clean white frame with a thin inner edge, for a photo from your album.", symbol: "photo.artframe"),
         StoreItem(id: "frame-pastel", name: WallFrame.pastel.title, kind: .wallFrame, price: 70, perk: nil, description: "A soft, rounded pastel frame, as puffy as a cushion, for a photo from your album.", symbol: "photo.artframe"),
-        StoreItem(id: "frame-gold", name: "Ornate gold", kind: .wallFrame, price: 120, perk: nil, description: "An ornate golden frame with corner rosettes: a family portrait for the wall.", symbol: "photo.artframe"),
+        StoreItem(id: "frame-gold", name: "Ornate Gold", kind: .wallFrame, price: 120, perk: nil, description: "An ornate golden frame with corner rosettes: a family portrait for the wall.", symbol: "photo.artframe"),
     ]
 
     /// The second batch of furniture and toys (prices and spots from the Blender exports' JSON).
@@ -141,33 +141,33 @@ nonisolated enum StoreCatalog {
         // food (hand-held, tossed into his mouth). Berries and pizza are the everyday basics: cheap, no perk.
         StoreItem(id: "berries", name: "Berries", kind: .food, price: 4, perk: nil, description: "Sweet and simple. Fills a Jelmiko's tummy a little.", symbol: "circle.hexagongrid.fill", food: "berries"),
         StoreItem(id: "pizza", name: "Pizza", kind: .food, price: 8, perk: nil, description: "A cheesy slice. Fills a Jelmiko's tummy and cheers them up.", symbol: "triangle.fill", food: "pizza"),
-        StoreItem(id: "nuggets", name: "Chicken nuggets", kind: .food, price: 12, perk: .fullBelly, description: "Crispy and filling. Hunger falls slower for 4 hours.", symbol: "fork.knife", food: "nuggets"),
+        StoreItem(id: "nuggets", name: "Chicken Nuggets", kind: .food, price: 12, perk: .fullBelly, description: "Crispy and filling. Hunger falls slower for 4 hours.", symbol: "fork.knife", food: "nuggets"),
         StoreItem(id: "fries", name: "Fries", kind: .food, price: 10, perk: .bouncy, description: "Salty and fun. More bouncing for an hour.", symbol: "fork.knife", food: "fries"),
-        StoreItem(id: "sushi", name: "Sushi roll", kind: .food, price: 18, perk: .cozy, description: "Calm and cosy. Stays happy longer for 4 hours.", symbol: "fork.knife", food: "sushi"),
+        StoreItem(id: "sushi", name: "Sushi Roll", kind: .food, price: 18, perk: .cozy, description: "Calm and cosy. Stays happy longer for 4 hours.", symbol: "fork.knife", food: "sushi"),
         StoreItem(id: "sandwich", name: "Sandwich", kind: .food, price: 14, perk: .focus, description: "Brain food. Fewer stumbles in the next Jelly Race.", symbol: "fork.knife", food: "sandwich"),
-        StoreItem(id: "minipizza", name: "Mini pizza", kind: .food, price: 14, perk: .social, description: "Share the slices. Plays with the others more for an hour.", symbol: "fork.knife", food: "minipizza"),
+        StoreItem(id: "minipizza", name: "Mini Pizza", kind: .food, price: 14, perk: .social, description: "Share the slices. Plays with the others more for an hour.", symbol: "fork.knife", food: "minipizza"),
         StoreItem(id: "taco", name: "Taco", kind: .food, price: 15, perk: .zoomies, description: "Spicy! Zoomies now and a quicker next Jelly Race.", symbol: "fork.knife", food: "taco"),
         // treats
         StoreItem(id: "donut", name: "Donut", kind: .treat, price: 14, perk: .zoomies, description: "Sugar rush! Zoomies now and a quicker next Jelly Race.", symbol: "birthday.cake.fill", food: "donut"),
-        StoreItem(id: "popsicle", name: "Ice pop", kind: .treat, price: 12, perk: .cozy, description: "Cool and calm. Stays happy longer for 4 hours.", symbol: "birthday.cake.fill", food: "popsicle"),
+        StoreItem(id: "popsicle", name: "Ice Pop", kind: .treat, price: 12, perk: .cozy, description: "Cool and calm. Stays happy longer for 4 hours.", symbol: "birthday.cake.fill", food: "popsicle"),
         StoreItem(id: "onigiri", name: "Onigiri", kind: .treat, price: 12, perk: .fullBelly, description: "A rice ball. Hunger falls slower for 4 hours.", symbol: "birthday.cake.fill", food: "onigiri"),
-        StoreItem(id: "cookie", name: "Bedtime cookie", kind: .treat, price: 10, perk: .bedtime, description: "Naps last longer and needs fall more slowly while asleep. Lasts 8 hours.", symbol: "moon.zzz.fill", food: "cookie"),
+        StoreItem(id: "cookie", name: "Bedtime Cookie", kind: .treat, price: 10, perk: .bedtime, description: "Naps last longer and needs fall more slowly while asleep. Lasts 8 hours.", symbol: "moon.zzz.fill", food: "cookie"),
         // care supplies: the five soaps (the Lint-guard spray was retired 2026-11-17: owned sprays became Mint soap bars, StoreBook+RetiredSupplies.swift)
-        StoreItem(id: "lavender", name: "Lavender soap", kind: .supply, price: 20, perk: .shine, description: "Lavender scent, purple foam. The shine after a bath lasts much longer (12 hours).", symbol: "sparkles"),
+        StoreItem(id: "lavender", name: "Lavender Soap", kind: .supply, price: 20, perk: .shine, description: "Lavender scent, purple foam. The shine after a bath lasts much longer (12 hours).", symbol: "sparkles"),
         // soaps (2026-11-17): picked before a bath (Bath/Soaps.swift); one bar is used up by a finished bath. The Jelly soap is free and always there.
-        StoreItem(id: "mintsoap", name: "Mint soap", kind: .supply, price: 25, perk: .fresh, description: "Mint scent, green foam. Stays clean about 50% longer after the bath.", symbol: "leaf.fill"),
-        StoreItem(id: "berrysoap", name: "Berry soap", kind: .supply, price: 18, perk: .bubbly, description: "Berry scent, pink foam. Extra bubbles, a few hearts and a little love in the bath.", symbol: "bubbles.and.sparkles.fill"),
-        StoreItem(id: "honeysoap", name: "Honey soap", kind: .supply, price: 22, perk: .snuggly, description: "Honey scent, golden foam. Love goes down half as fast for 6 hours after the bath, so less cuddling is needed.", symbol: "heart.circle.fill"),
-        StoreItem(id: "chamomilesoap", name: "Chamomile soap", kind: .supply, price: 22, perk: .cozy, description: "Chamomile scent, cream foam. Cosy for 4 hours: love goes down half as fast and hunger and thirst a little slower.", symbol: "moon.zzz.fill"),
+        StoreItem(id: "mintsoap", name: "Mint Soap", kind: .supply, price: 25, perk: .fresh, description: "Mint scent, green foam. Stays clean about 50% longer after the bath.", symbol: "leaf.fill"),
+        StoreItem(id: "berrysoap", name: "Berry Soap", kind: .supply, price: 18, perk: .bubbly, description: "Berry scent, pink foam. Extra bubbles, a few hearts and a little love in the bath.", symbol: "bubbles.and.sparkles.fill"),
+        StoreItem(id: "honeysoap", name: "Honey Soap", kind: .supply, price: 22, perk: .snuggly, description: "Honey scent, golden foam. Love goes down half as fast for 6 hours after the bath, so less cuddling is needed.", symbol: "heart.circle.fill"),
+        StoreItem(id: "chamomilesoap", name: "Chamomile Soap", kind: .supply, price: 22, perk: .cozy, description: "Chamomile scent, cream foam. Cosy for 4 hours: love goes down half as fast and hunger and thirst a little slower.", symbol: "moon.zzz.fill"),
         // decor (placed in the room; Jellies play with it; a big piece takes 2 of the 10 spots)
-        StoreItem(id: "decor-cushion", name: "Floor cushion", kind: .decor, price: 25, perk: nil, description: DecorKind.cushion.use, symbol: "square.fill", roomUnits: 1),
-        StoreItem(id: "decor-ball", name: "Bouncy ball", kind: .decor, price: 30, perk: nil, description: DecorKind.ball.use, symbol: "circle.fill", roomUnits: 1),
-        StoreItem(id: "decor-rug", name: "Small rug", kind: .decor, price: 30, perk: nil, description: DecorKind.rug.use, symbol: "oval.fill", roomUnits: 1),
-        StoreItem(id: "decor-plant", name: "Potted plant", kind: .decor, price: 35, perk: nil, description: DecorKind.plant.use, symbol: "leaf.fill", roomUnits: 1),
-        StoreItem(id: "decor-nightlight", name: "Night light", kind: .decor, price: 45, perk: nil, description: DecorKind.nightlight.use, symbol: "moon.stars.fill", roomUnits: 1),
-        StoreItem(id: "decor-toybox", name: "Toy box", kind: .decor, price: 55, perk: nil, description: DecorKind.toybox.use, symbol: "shippingbox.fill", roomUnits: 1),
+        StoreItem(id: "decor-cushion", name: "Floor Cushion", kind: .decor, price: 25, perk: nil, description: DecorKind.cushion.use, symbol: "square.fill", roomUnits: 1),
+        StoreItem(id: "decor-ball", name: "Bouncy Ball", kind: .decor, price: 30, perk: nil, description: DecorKind.ball.use, symbol: "circle.fill", roomUnits: 1),
+        StoreItem(id: "decor-rug", name: "Small Rug", kind: .decor, price: 30, perk: nil, description: DecorKind.rug.use, symbol: "oval.fill", roomUnits: 1),
+        StoreItem(id: "decor-plant", name: "Potted Plant", kind: .decor, price: 35, perk: nil, description: DecorKind.plant.use, symbol: "leaf.fill", roomUnits: 1),
+        StoreItem(id: "decor-nightlight", name: "Night Light", kind: .decor, price: 45, perk: nil, description: DecorKind.nightlight.use, symbol: "moon.stars.fill", roomUnits: 1),
+        StoreItem(id: "decor-toybox", name: "Toy Box", kind: .decor, price: 55, perk: nil, description: DecorKind.toybox.use, symbol: "shippingbox.fill", roomUnits: 1),
         StoreItem(id: "decor-beanbag", name: "Beanbag", kind: .decor, price: 70, perk: nil, description: DecorKind.beanbag.use, symbol: "chair.lounge.fill", roomUnits: 2),
-        StoreItem(id: "decor-bouncymat", name: "Trampoline pad", kind: .decor, price: 90, perk: nil, description: DecorKind.bouncymat.use, symbol: "arrow.up.circle.fill", roomUnits: 2),
+        StoreItem(id: "decor-bouncymat", name: "Trampoline Pad", kind: .decor, price: 90, perk: nil, description: DecorKind.bouncymat.use, symbol: "arrow.up.circle.fill", roomUnits: 2),
     ]
 
     static func item(_ id: String) -> StoreItem? { items.first { $0.id == id } }

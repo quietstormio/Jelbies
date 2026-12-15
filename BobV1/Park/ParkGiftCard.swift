@@ -36,7 +36,7 @@ struct ParkGiftCard: View {
                         }
                         .frame(width: art, height: art)
                         Text(item.name).font(SK.font(18, .heavy)).foregroundStyle(SK.ink)
-                        HStack(spacing: 6) { Image(systemName: "gift.fill"); Text("Added to your bag") }
+                        HStack(spacing: 6) { Image(systemName: "gift.fill"); Text("Added to Your Bag") }
                             .font(SK.font(14, .bold)).foregroundStyle(SK.ink.opacity(0.7))
                     }
                     .padding(.horizontal, 26).padding(.vertical, 18)

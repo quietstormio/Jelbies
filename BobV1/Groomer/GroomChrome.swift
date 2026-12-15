@@ -32,7 +32,7 @@ struct GroomChrome: View {
                             .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.white.opacity(0.9)))
                             .accessibilityIdentifier("groom-tier-name")
                         Spacer()
-                        Text("Tap to skip").font(SK.font(12, .heavy)).foregroundStyle(SK.mutedStrong).padding(.bottom, 26)
+                        Text("Tap to Skip").font(SK.font(12, .heavy)).foregroundStyle(SK.mutedStrong).padding(.bottom, 26)
                     }
                     .padding(.top, vsc == .compact ? 10 : 64).allowsHitTesting(false).transition(.opacity)
                 }
@@ -146,7 +146,7 @@ struct GroomChrome: View {
 
     private var cancelButton: some View {
         Button { AudioHub.shared.uiTap(); groom.cancelPicker() } label: {
-            Text("Not now").font(SK.font(16, .heavy)).foregroundStyle(SK.mutedStrong).padding(.horizontal, 22).frame(minHeight: 44)
+            Text("Not Now").font(SK.font(16, .heavy)).foregroundStyle(SK.mutedStrong).padding(.horizontal, 22).frame(minHeight: 44)
                 .background(Capsule().fill(Color.white.opacity(0.8)))
         }
         .buttonStyle(.plain).accessibilityIdentifier("groom-cancel")

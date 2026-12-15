@@ -78,13 +78,13 @@ extension Consumables {
                    stored: true, perk: perk, condition: cond, storeID: id, thinStraw: 0.4, cupSide: 0.20)
     }
 
-    static let boba = drink("boba", "Boba tea", symbol: "cup.and.saucer.fill", pal((0.86, 0.66, 0.44), (0.92, 0.74, 0.52), (1.0, 0.62, 0.76), (0.17, 0.10, 0.09)),
+    static let boba = drink("boba", "Boba Tea", symbol: "cup.and.saucer.fill", pal((0.86, 0.66, 0.44), (0.92, 0.74, 0.52), (1.0, 0.62, 0.76), (0.17, 0.10, 0.09)),
                             straw: (srgb(1.0, 0.62, 0.76), srgb(1, 1, 1)), perk: .social, cond: [.cute: 0.10, .sweet: 0.08])
-    static let smoothie = drink("smoothie", "Berry smoothie", symbol: "cup.and.saucer.fill", pal((0.92, 0.38, 0.58), (0.98, 0.52, 0.70), (0.30, 0.34, 0.74), (0.38, 0.72, 0.30)),
+    static let smoothie = drink("smoothie", "Berry Smoothie", symbol: "cup.and.saucer.fill", pal((0.92, 0.38, 0.58), (0.98, 0.52, 0.70), (0.30, 0.34, 0.74), (0.38, 0.72, 0.30)),
                                 straw: (srgb(0.60, 0.84, 0.70), srgb(1, 1, 1)), perk: .fullBelly, cond: [.sweet: 0.10, .sporty: 0.06])
-    static let lemonade = drink("lemonade", "Pink lemonade", symbol: "cup.and.saucer.fill", pal((1.0, 0.62, 0.72), (1.0, 0.76, 0.84), (1.0, 0.92, 0.35), (0.30, 0.68, 0.34)),
+    static let lemonade = drink("lemonade", "Pink Lemonade", symbol: "cup.and.saucer.fill", pal((1.0, 0.62, 0.72), (1.0, 0.76, 0.84), (1.0, 0.92, 0.35), (0.30, 0.68, 0.34)),
                                 straw: (srgb(1.0, 0.92, 0.45), srgb(1, 1, 1)), perk: .bouncy, cond: [.sparkle: 0.08, .cool: 0.08])
-    static let cocoa = drink("cocoa", "Hot cocoa", symbol: "mug.fill", pal((0.42, 0.22, 0.14), (0.52, 0.30, 0.20), (0.99, 0.80, 0.86), (1.0, 0.97, 0.96)),
+    static let cocoa = drink("cocoa", "Hot Cocoa", symbol: "mug.fill", pal((0.42, 0.22, 0.14), (0.52, 0.30, 0.20), (0.99, 0.80, 0.86), (1.0, 0.97, 0.96)),
                              straw: (srgb(0.98, 0.70, 0.78), srgb(1, 1, 1)), perk: .bedtime, cond: [.cute: 0.10, .sweet: 0.06])
 
     /// The bought drinks (kept in the bag, offered in the care menu's drink picker next to water).

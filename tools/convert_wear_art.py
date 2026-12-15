@@ -16,19 +16,19 @@ game needs (slot, price, tags, title) goes to WearGenerated.swift so the enum an
 import json, struct, sys, os, shutil
 
 TITLES = {  # store names (the art titles repeat across colourways)
-    "bandana_coral": "Coral bandana", "bandana_mint": "Mint bandana", "beanie_honey": "Honey pom-pom beanie", "beanie_pink": "Pink pom-pom beanie",
-    "bib_pink": "Pink jersey bib", "bib_sky": "Sky jersey bib", "bowtie_pink": "Pink bow tie", "bowtie_sky": "Sky bow tie",
-    "cap_team_pink": "Pink team cap", "cap_team_sky": "Sky team cap",
-    "sash_pink": "Pink racing sash", "sash_sky": "Sky racing sash", "bucket_hat": "Mint bucket hat", "bucket_hat_pink": "Pink bucket hat",
-    "scarf_cosy": "Coral cosy scarf", "scarf_sky": "Sky cosy scarf", "wristbands_sky": "Sky wristbands",
-    "beanie_stripe_navy": "Navy stripe beanie", "beanie_stripe_ice": "Ice stripe beanie", "beanie_stripe_forest": "Forest stripe beanie", "beanie_stripe_gold": "Black and gold beanie",
+    "bandana_coral": "Coral Bandana", "bandana_mint": "Mint Bandana", "beanie_honey": "Honey Pom-Pom Beanie", "beanie_pink": "Pink Pom-Pom Beanie",
+    "bib_pink": "Pink Jersey Bib", "bib_sky": "Sky Jersey Bib", "bowtie_pink": "Pink Bow Tie", "bowtie_sky": "Sky Bow Tie",
+    "cap_team_pink": "Pink Team Cap", "cap_team_sky": "Sky Team Cap",
+    "sash_pink": "Pink Racing Sash", "sash_sky": "Sky Racing Sash", "bucket_hat": "Mint Bucket Hat", "bucket_hat_pink": "Pink Bucket Hat",
+    "scarf_cosy": "Coral Cosy Scarf", "scarf_sky": "Sky Cosy Scarf", "wristbands_sky": "Sky Wristbands",
+    "beanie_stripe_navy": "Navy Stripe Beanie", "beanie_stripe_ice": "Ice Stripe Beanie", "beanie_stripe_forest": "Forest Stripe Beanie", "beanie_stripe_gold": "Black and Gold Beanie",
 }
 SHOE_OLD = [  # (case, store id, title, price, tags, paint style, batch); 2026-10-27 shoe sweep: Sun became sandals and Coral clogs (the raw case names stay for old saves)
-    ("sneakerMint", "shoe-mint", "Mint sneakers", 30, ["sporty", "cute"], "sneaker_mint", 1),
-    ("sneakerSun", "shoe-sun", "Sunny sandals", 30, ["sweet", "cute"], "sneaker_sun", 1),
-    ("sneakerCoral", "shoe-coral", "Coral clogs", 30, ["cute", "cool"], "sneaker_coral", 1),
-    ("rainBoots", "shoe-rain", "Rain boots", 45, ["cute", "cool"], "rainboot", 1),
-    ("glitterShoes", "shoe-glitter", "Glitter shoes", 60, ["sparkly", "sweet"], "glitter", 1),
+    ("sneakerMint", "shoe-mint", "Mint Sneakers", 30, ["sporty", "cute"], "sneaker_mint", 1),
+    ("sneakerSun", "shoe-sun", "Sunny Sandals", 30, ["sweet", "cute"], "sneaker_sun", 1),
+    ("sneakerCoral", "shoe-coral", "Coral Clogs", 30, ["cute", "cool"], "sneaker_coral", 1),
+    ("rainBoots", "shoe-rain", "Rain Boots", 45, ["cute", "cool"], "rainboot", 1),
+    ("glitterShoes", "shoe-glitter", "Glitter Shoes", 60, ["sparkly", "sweet"], "glitter", 1),
 ]
 SHOE_NEW = {  # catalogue key -> (case, store id, paint style)
     "shoe_hightop_red": ("hightopRed", "shoe-hightop", "hightop_red"),
@@ -73,6 +73,15 @@ def convert(src):
     return data, len(pos), len(tris) // 3, [p[0] for p in parts]
 
 def swiftstr(s): return json.dumps(s)
+
+SMALL_WORDS = {"a", "an", "the", "to", "of", "in", "on", "and", "or", "for", "at", "with", "from"}
+def title_case(s):  # shown names are Title Case: small words stay lower unless first / last, hyphenated parts are both capitalised
+    ws = s.split(" ")
+    out = []
+    for k, w in enumerate(ws):
+        if w.lower() in SMALL_WORDS and 0 < k < len(ws) - 1: out.append(w.lower())
+        else: out.append("-".join(x[:1].upper() + x[1:] for x in w.split("-")))
+    return " ".join(out)
 
 def main():
     art, out = sys.argv[1], sys.argv[2]
@@ -146,7 +155,7 @@ def main():
     for e in ordered:
         r = e["rest"]
         L.append("        Row(look: .%s, art: %s, storeID: %s, title: %s, slot: .%s, anchor: .%s, anchorRest: SIMD3(%.5f, %.5f, %.5f), price: %d, tags: [%s], batch: %d, paintStyle: %s, vertices: %d, triangles: %d),"
-                 % (e["case"], swiftstr(e["art"]), swiftstr(e["store"]), swiftstr(e["title"]), e["slot"], camel(e["anchor"]), r[0], r[1], r[2], e["price"],
+                 % (e["case"], swiftstr(e["art"]), swiftstr(e["store"]), swiftstr(title_case(e["title"])), e["slot"], camel(e["anchor"]), r[0], r[1], r[2], e["price"],
                     ", ".join("." + t for t in e["tags"]), e["batch"], swiftstr(e["style"]), e["verts"], e["tris"]))
     L.append("    ]")
     L.append("    /// The bib plate's number placement (bib_sky.json; identical for bib_pink).")

@@ -825,7 +825,7 @@ struct TrickRound: View {
                     StarRow(n: stars, size: 13 * sc)
                 }
                 Spacer(minLength: 4)
-                if queued { Text("Up next").font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.gold)) }
+                if queued { Text("Up Next").font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.gold)) }
                 else if let tag { Text(tag.title).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.tag(tag))) }
                 Text("+\(pts)").font(SK.font(24 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 52 * sc, alignment: .trailing)
             }
@@ -1070,7 +1070,7 @@ struct ResultsScreen: View {
 
     /// The cup card (`RewardsRowLayout` sizes it, and adds the 8 points above and below the words in the split and stacked rows).
     private func cupCard(_ a: ShowProgress.Awards?, _ k: CGFloat = 1) -> some View {
-        let title = a?.cup.map { $0 == 1 ? "Gold cup" : $0 == 2 ? "Silver cup" : "Bronze cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup kept" : "No cup this time")
+        let title = a?.cup.map { $0 == 1 ? "Gold Cup" : $0 == 2 ? "Silver Cup" : "Bronze Cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup Kept" : "No Cup This Time")
         let detail = a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")
         let card = HStack(spacing: (tight ? 6 : 10) * k) {
             Image(systemName: "trophy.fill").font(.system(size: (tight ? 24 : 30) * k, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))

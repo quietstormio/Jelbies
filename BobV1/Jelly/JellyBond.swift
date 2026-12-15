@@ -67,7 +67,7 @@ nonisolated enum BondTuning {
     /// The points at which heart 1...5 is full.
     static let heartFull = [20, 60, 140, 350, 840]
     static let hearts = 5
-    static let levelNames = ["Just met", "Getting to know you", "Friends", "Good friends", "Close friends", "Best friends"]
+    static let levelNames = ["Just Met", "Getting to Know You", "Friends", "Good Friends", "Close Friends", "Best Friends"]
 
     // MARK: the one-time seed for creatures that were already in the save
     static let seedMeal = 5, seedMealsMax = 8            // the diary keeps 8

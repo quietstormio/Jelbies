@@ -23,7 +23,7 @@ nonisolated enum Soap: Int, CaseIterable, Sendable {
     /// The bought soaps' store ids.
     static var boughtIDs: [String] { allCases.compactMap(\.storeID) }
 
-    var name: String { switch self { case .jelly: return "Jelly soap"; case .lavender: return "Lavender soap"; case .mint: return "Mint soap"; case .berry: return "Berry soap"; case .honey: return "Honey soap"; case .chamomile: return "Chamomile soap" } }
+    var name: String { switch self { case .jelly: return "Jelly Soap"; case .lavender: return "Lavender Soap"; case .mint: return "Mint Soap"; case .berry: return "Berry Soap"; case .honey: return "Honey Soap"; case .chamomile: return "Chamomile Soap" } }
     var scent: String { switch self { case .jelly: return "Plain"; case .lavender: return "Lavender"; case .mint: return "Mint"; case .berry: return "Berry"; case .honey: return "Honey"; case .chamomile: return "Chamomile" } }
     /// The power-up chip (nil for the plain Jelly soap).
     var chip: PerkKind? { switch self { case .jelly: return nil; case .lavender: return .shine; case .mint: return .fresh; case .berry: return .bubbly; case .honey: return .snuggly; case .chamomile: return .cozy } }

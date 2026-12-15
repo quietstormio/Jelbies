@@ -25,19 +25,19 @@ enum ProfileWords {
         switch tier {
         case .full: return Chip(title: title, value: drink ? "Quenched" : "Full", icon: icon, tone: .good)
         case .normal:
-            if level >= NeedsTuning.happy { return Chip(title: title, value: drink ? "Not thirsty" : "Not hungry", icon: icon, tone: .good) }
-            return Chip(title: title, value: drink ? "A little thirsty" : "Peckish", icon: icon, tone: .soon)
+            if level >= NeedsTuning.happy { return Chip(title: title, value: drink ? "Not Thirsty" : "Not Hungry", icon: icon, tone: .good) }
+            return Chip(title: title, value: drink ? "A Little Thirsty" : "Peckish", icon: icon, tone: .soon)
         case .hungry: return Chip(title: title, value: drink ? "Thirsty" : "Hungry", icon: icon, tone: .needs)
-        case .famished: return Chip(title: title, value: drink ? "Very thirsty" : "Very hungry", icon: icon, tone: .needs)
+        case .famished: return Chip(title: title, value: drink ? "Very Thirsty" : "Very Hungry", icon: icon, tone: .needs)
         }
     }
 
     static func clean(_ s: JellyState) -> Chip {
         switch s.coat {
-        case .beautiful: return Chip(title: "Clean", value: "Sparkling clean", icon: "bubbles.and.sparkles.fill", tone: .good)
+        case .beautiful: return Chip(title: "Clean", value: "Sparkling Clean", icon: "bubbles.and.sparkles.fill", tone: .good)
         case .clean, .normal: return Chip(title: "Clean", value: "Clean", icon: "bubbles.and.sparkles.fill", tone: .good)
-        case .dirty: return Chip(title: "Clean", value: "A bit grubby", icon: "bubbles.and.sparkles.fill", tone: .soon)
-        case .filthy: return Chip(title: "Clean", value: "Needs a bath", icon: "bubbles.and.sparkles.fill", tone: .needs)
+        case .dirty: return Chip(title: "Clean", value: "A Bit Grubby", icon: "bubbles.and.sparkles.fill", tone: .soon)
+        case .filthy: return Chip(title: "Clean", value: "Needs a Bath", icon: "bubbles.and.sparkles.fill", tone: .needs)
         }
     }
 
@@ -236,7 +236,7 @@ struct ProfileTagRow: View {
 struct ProfilePerkNames: View {
     let names: [String]
     var body: some View {
-        if names.isEmpty { Text("None right now").font(SK.font(16, .black)).foregroundStyle(SK.muted).lineLimit(1) }
+        if names.isEmpty { Text("None Right Now").font(SK.font(16, .black)).foregroundStyle(SK.muted).lineLimit(1) }
         else {
             ViewThatFits(in: .horizontal) {
                 ForEach(Array((1...names.count).reversed()), id: \.self) { n in
@@ -366,7 +366,7 @@ struct ProfileScreen: View {
                 withAnimation { proxy.scrollTo(["profile-trophies", "profile-trophies", "profile-who", "profile-favs"][min(3, max(0, UserDefaults.standard.integer(forKey: "ProfileScroll")))], anchor: .bottom) }          // `-ProfileScroll 2` scrolls the top card's bottom into view (landscape captures)
             }
             }
-            ShowCTA(title: "See today's Jelly Show", id: "condition-show", height: compact ? 54 : 56) { show() }
+            ShowCTA(title: "See Today's Jelly Show", id: "condition-show", height: compact ? 54 : 56) { show() }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)
         .background(ShowUI.sand.ignoresSafeArea())
@@ -490,9 +490,9 @@ struct ProfileScreen: View {
     /// The two long-press actions on a housemate note.
     @ViewBuilder private func storyActions(_ f: Facts, _ h: StoryFacts.Housemate) -> some View {
         if let sf = f.story {
-            Button { Task { _ = await StoryBook.shared.writeAnother(sf, with: h); storyRev += 1 } } label: { Label("Show another", systemImage: "arrow.triangle.2.circlepath") }
+            Button { Task { _ = await StoryBook.shared.writeAnother(sf, with: h); storyRev += 1 } } label: { Label("Show Another", systemImage: "arrow.triangle.2.circlepath") }
                 .disabled(StoryBook.shared.rewritesLeft(sf, h) == 0)
-            Button(role: .destructive) { StoryBook.shared.dontShow(sf, with: h); storyRev += 1 } label: { Label("Don't show this one", systemImage: "hand.raised") }
+            Button(role: .destructive) { StoryBook.shared.dontShow(sf, with: h); storyRev += 1 } label: { Label("Don't Show This One", systemImage: "hand.raised") }
         }
     }
 
@@ -507,7 +507,7 @@ struct ProfileScreen: View {
                     let h = sf.housemates[i]
                     let slot = care.jellies.first { $0.character == h.id }?.id
                     let n = StoryBook.shared.noteLine(sf, with: h)
-                    StoryFriendRow(names: h.name, note: n?.text ?? "Still finding out") {
+                    StoryFriendRow(names: h.name, note: n?.text ?? "Still Finding Out") {
                         HStack(spacing: -10) {
                             JelbiePortrait(care: care, who: who, size: 40, head: true, frameless: true).clipShape(Circle())
                             if let slot { JelbiePortrait(care: care, who: slot, size: 40, head: true, frameless: true).clipShape(Circle()) }
@@ -554,7 +554,7 @@ struct ProfileScreen: View {
         chips.append(ProfileWords.sleep(asleep: f.asleep, hour: f.hour))
         return card {
             VStack(alignment: .leading, spacing: 10) {
-                cardTitle("Right now", icon: "clock.fill", color: SK.sky)
+                cardTitle("Right Now", icon: "clock.fill", color: SK.sky)
                 LazyVGrid(columns: columns.map { n in Array(repeating: GridItem(.flexible(), spacing: 8), count: n) } ?? [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                     ForEach(chips, id: \.title) { c in ProfileChipView(chip: c) }
                 }
@@ -573,7 +573,7 @@ struct ProfileScreen: View {
         return card {
             VStack(alignment: .leading, spacing: 10) {
                 cardTitle("Favourites", icon: "heart.fill", color: SK.pink)
-                ProfileFavRow(title: "Favourite food", value: { ProfileFavText(text: item?.name ?? f.p?.traits?.snackName ?? "Still finding out") }) {
+                ProfileFavRow(title: "Favourite Food", value: { ProfileFavText(text: item?.name ?? f.p?.traits?.snackName ?? "Still Finding Out") }) {
                     if let item { ItemArt(item: item, size: 48) }
                     else { Image(systemName: "fork.knife").font(.system(size: 20, weight: .black)).foregroundStyle(SK.muted).frame(width: 48, height: 48).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.7))) }
                 }
@@ -581,12 +581,12 @@ struct ProfileScreen: View {
                 .accessibilityLabel("Favourite food: \(item?.name ?? f.p?.traits?.snackName ?? "still finding out")")
                 .accessibilityIdentifier("profile-fav-food")
                 friendsBlock(f)
-                ProfileFavRow(title: "Best friend at the Park", value: { ProfileFavText(text: friend.map { "\($0.0.name) \u{00B7} \(ParkFriendLevel.of($0.1).title)" } ?? "Still finding out", lines: 2) }) {
+                ProfileFavRow(title: "Best Friend at the Park", value: { ProfileFavText(text: friend.map { "\($0.0.name) \u{00B7} \(ParkFriendLevel.of($0.1).title)" } ?? "Still Finding Out", lines: 2) }) {
                     Image(systemName: "person.2.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white).frame(width: 48, height: 48).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(SK.mint))
                 }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("profile-fav-friend")
                 // Always there (a calm empty state), so the card below never moves when a power-up starts or ends.
-                ProfileFavRow(title: "Power-ups", value: { ProfilePerkNames(names: powerUps.sorted { (f.p?.perks.remaining($0) ?? 0) < (f.p?.perks.remaining($1) ?? 0) }.map(\.title)) }) {
+                ProfileFavRow(title: "Power-Ups", value: { ProfilePerkNames(names: powerUps.sorted { (f.p?.perks.remaining($0) ?? 0) < (f.p?.perks.remaining($1) ?? 0) }.map(\.title)) }) {
                     Image(systemName: "bolt.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white).frame(width: 48, height: 48).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(SK.honeyDeep))
                 }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("profile-fav-perk")

@@ -160,7 +160,7 @@ struct BathChrome: View {
             Button { bath.assistScrub.toggle(); AudioHub.shared.uiTap() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: bath.assistScrub ? "hand.raised.slash.fill" : "hand.point.up.left.fill")
-                    Text(bath.assistScrub ? "Stop helping" : "Help me scrub")
+                    Text(bath.assistScrub ? "Stop Helping" : "Help Me Scrub")
                 }
                 .playFont(16, .bold)
                 .foregroundStyle(CareMenu.brown)
