@@ -12,7 +12,7 @@ enum VolleyHelp {
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
         (.tap, "Move and Hit", "Drag on the left half of the screen to walk your Jelmiko. Press Hit at the bottom right to bump, set and spike."),
         (.ring, "Time Your Hit", "A ring shrinks onto the sand where the ball will land. Press Hit as it closes: gold means Perfect."),
-        (.three, "Aim and Serve", "Press Hit and slide your thumb toward where you want the ball to go. To serve, press Toss, then Serve! as the dot reaches the gold arc."),
+        (.ball, "Aim and Serve", "Press Hit and slide your thumb toward where you want the ball to go. To serve, press Toss, then Serve! as the dot reaches the gold arc."),
         (.trophy, "First to \(VolleyTuning.pointsToWin) Wins", "The ball landing on your side, going out off your hit, or a fourth hit gives them the point. Win to earn JellyCoins and open the next court."),
     ] }
 
