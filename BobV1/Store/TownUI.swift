@@ -179,7 +179,9 @@ struct TownView: View {
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @AppStorage("townCategory") private var categoryRaw = TownCategory.all.rawValue
+    @Environment(\.scenePhase) private var townScenePhase
+    /// The "Where to?" filter: never saved. Every time the Town opens (or comes back from a place, or from the background) it starts on All.
+    @State private var categoryRaw = TownCategory.all.rawValue
     private let spring = SpringStore.shared
     @State private var fullGameRequest = false
     @State private var fullGameOpen = false
@@ -263,6 +265,14 @@ struct TownView: View {
 
     var body: some View {
         townBody
+            .onAppear {
+                categoryRaw = TownCategory.all.rawValue
+                #if targetEnvironment(simulator)
+                if let c = UserDefaults.standard.string(forKey: "townCategory") { categoryRaw = c }          // capture aid: `-townCategory <tab>` seeds the filter for a picture
+                #endif
+            }
+            .onDisappear { categoryRaw = TownCategory.all.rawValue }
+            .onChange(of: townScenePhase) { _, p in if p == .background { categoryRaw = TownCategory.all.rawValue } }
             .accessibilityHidden(fullGameOpen)
             .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen) }          // the Full Game page over the whole screen, opened by the Unlock Full Game bar
             .task { if !spring.hasFullGame, spring.fullGameProduct == nil { await spring.loadProducts() } }          // (offline at launch: ask again when the Town opens, so the bar can say the price)
@@ -414,6 +424,7 @@ struct TownView: View {
             let k = reduceMotion ? 0.5 : 0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 2 * .pi / 4)
             button.shadow(color: Lux.gold.opacity(0.22 + 0.2 * k), radius: 6 + 8 * k)
         }
+    }
 
     /// iPhone: 4 columns on its side, else 2 (as before).
     private func gridColumns(compact: Bool) -> [GridItem] {
