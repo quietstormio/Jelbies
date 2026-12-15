@@ -261,6 +261,14 @@ final class TipBookTests: XCTestCase {
         XCTAssertFalse(b.isSeen("volleycoach"))
     }
 
+    func testShowTipsAgainAlsoClearsTheRaceCoachFlagAndTheDisabledFlag() {
+        let (b, d, done) = make(); defer { done() }
+        d.set(true, forKey: TipBook.key("race")); d.set(true, forKey: TipBook.disabledKey)
+        XCTAssertTrue(b.isSeen("race")); XCTAssertTrue(b.isDisabled)
+        b.resetFlags()
+        XCTAssertFalse(b.isSeen("race")); XCTAssertFalse(b.isDisabled)
+    }
+
     func testShowTipsAgainClearsTipFlagsOnly() {
         let (b, d, done) = make(); defer { done() }
         d.set(true, forKey: FirstDayTour.doneKey); d.set(3, forKey: "FocusHintSeen"); d.set(true, forKey: "IntroSeen.v1")

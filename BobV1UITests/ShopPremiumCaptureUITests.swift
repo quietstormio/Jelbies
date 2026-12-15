@@ -9,7 +9,7 @@ import XCTest
 final class ShopPremiumCaptureUITests: XCTestCase {
     static let out = ProcessInfo.processInfo.environment["SHOPPREM_OUT"] ?? "/tmp/shopprem_out"
     private let tipsSeen = ["shop", "town", "feed", "clean", "tricks", "book", "dress", "play", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"].flatMap { ["-Jelbies.tip.\($0).v1", "YES"] }
-    private var base: [String] { ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1"] }
+    private var base: [String] { ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-FullGame", "1"] }
 
     override func setUp() {
         continueAfterFailure = false

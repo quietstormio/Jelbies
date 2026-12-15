@@ -85,7 +85,7 @@ final class ShopBannerCloseCaptureUITests: XCTestCase {
     }
 
     func testIris() {
-        let app = launch(played: 0, reset: true, extra: ["-PackTransitionFreeze", "<real>0.68</real>"])
+        let app = launch(played: 0, reset: true, extra: ["-FullGame", "1", "-PackTransitionFreeze", "<real>0.68</real>"])
         bottom(app); el(app, "premium-entry-small").tap(); sleep(2); shot("06_iris_frozen_portrait")
     }
 

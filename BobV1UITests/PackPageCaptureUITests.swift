@@ -9,7 +9,7 @@ import XCTest
 final class PackPageCaptureUITests: XCTestCase {
     static let out = ProcessInfo.processInfo.environment["PACKPAGE_OUT"] ?? "/tmp/packpage_out"
     private let tipsSeen = ["shop", "town", "feed", "clean", "tricks", "book", "dress", "play", "spring", "park", "trophies", "race", "show", "volley", "camp", "powerup", "styles"].flatMap { ["-Jelbies.tip.\($0).v1", "YES"] }
-    private func base(_ roster: String) -> [String] { ["-SetRoster", roster, "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-PackCaptureNoRetry", "YES", "-WearList", "flowerCrown,glassesRound,sneakerMint,bowtieSky", "-WearWho", "0"] }
+    private func base(_ roster: String) -> [String] { ["-SetRoster", roster, "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-FullGame", "1", "-PackCaptureNoRetry", "YES", "-WearList", "flowerCrown,glassesRound,sneakerMint,bowtieSky", "-WearWho", "0"] }
 
     override func setUp() {
         continueAfterFailure = true

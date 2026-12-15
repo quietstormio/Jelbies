@@ -41,7 +41,7 @@ final class StoreSpinUITests: XCTestCase {
     }
 
     private func open(_ app: XCUIApplication, slug: String?, landscape: Bool, largest: Bool = false) {
-        app.launchArguments += ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-PackCaptureNoRetry", "YES", "-WearWho", "0", "-PackCaptureBar", "buy", "-PackCapturePrice", "$2.99", "-Jelbies.firstPlayed.v1", "1"] + tipsSeen + (largest ? big : [])
+        app.launchArguments += ["-SetRoster", "pip,moss,lavender", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-BlobDrops.v1", "5000", "-StoreSeed", "1", "-StoreOpen", "shop", "-Mute", "1", "-ClockHour", "12", "-BlobNoWander", "1", "-FullGame", "1", "-PackCaptureNoRetry", "YES", "-WearWho", "0", "-PackCaptureBar", "buy", "-PackCapturePrice", "$2.99", "-Jelbies.firstPlayed.v1", "1"] + tipsSeen + (largest ? big : [])
         app.launch()
         XCTAssertTrue(el(app, "shop-screen").waitForExistence(timeout: 180), "shop"); sleep(2)
         if landscape { XCUIDevice.shared.orientation = .landscapeLeft; sleep(3) }
