@@ -32,11 +32,12 @@ final class PackStoreTests: XCTestCase {
         session = try SKTestSession(contentsOf: Self.configURL)
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true; session.askToBuyEnabled = false
         PackAccess.reset()
+        FullGame.devGrant = true          // (packs are for Full Game owners only)
         await StoreKitTestWarmup.waitForProducts(SpringProducts.allIDs + Packs.allProductIDs)
     }
     override func tearDown() async throws {
         session.clearTransactions(); session = nil
-        PackAccess.reset()
+        PackAccess.reset(); FullGame.reset()
         for s in suites { UserDefaults().removePersistentDomain(forName: s) }
     }
     private func freshStore() -> SpringStore {
@@ -81,7 +82,7 @@ final class PackStoreTests: XCTestCase {
 
     func testNoPriceIsHardcodedInPackUI() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("BobV1")
-        for f in ["Start/PremiumStoreView.swift", "Start/PremiumEntry.swift", "Start/PackPageKit.swift", "Store/Packs.swift"] {
+        for f in ["Start/PremiumStoreView.swift", "Start/PremiumEntry.swift", "Start/PackPageKit.swift", "Store/Packs.swift", "Start/FullGamePage.swift"] {
             let text = try String(contentsOf: root.appendingPathComponent(f), encoding: .utf8)
             let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
             XCTAssertNil(code.range(of: #"\$\s?\d+\.\d"#, options: .regularExpression), "\(f) must take every price from StoreKit")

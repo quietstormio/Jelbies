@@ -2,7 +2,7 @@
 //  SkinPackPage.swift
 //  The premium store's "cash Jelly Spring" (the store's bundle card opens it). It works like a Jelly Spring species page, in the store's gold palette: the Spring's five tab pills, one dot per Jelmiko of the
 //  open tab, one Jelmiko on the pedestal (live 3D, nothing worn, drag to spin), arrows / swipe, the name, the tagline and the About card (SpeciesInfo), and a pinned bar: the gold "<Name> . price" button
-//  for THAT Jelmiko (the existing one-species product), "Costs real money", Restore purchases, the always-on grown-up gate. The eight bundle members also carry a small gold-outline "All 8" button.
+//  for THAT Jelmiko (the existing one-species product), "Costs Real Money", Restore purchases, the always-on grown-up gate. The eight bundle members also carry a small gold-outline "All 8" button.
 //  Only the 1.0 lineup (SpringLineup.onSale) is here. Only one live stage runs: the store's own hero stage is not on screen under it.
 //  Layouts (all drawn in a design space that an iPad scales up, `k`): upright = header, tabs, dots, stage, About card, pinned bar; phone / iPad sideways = the stage on the left, the words and the bar on the right.
 //
@@ -18,7 +18,7 @@ struct SkinPackPage: View {
     private let store = SpringStore.shared
     @State private var index = 0          // into SpringLineup.onSale
     @State private var gateTarget: Target = .species
-    private enum Target { case species, bundle, fullGame }
+    private enum Target { case species, bundle }
     @State private var ready = false
     @State private var camera = PickerCamera()
     @State private var lastDrag: CGSize = .zero
@@ -34,21 +34,18 @@ struct SkinPackPage: View {
     private var info: SpeciesInfo { SpeciesInfo.of(species) }
     private var look: SpeciesLook { info.look }
 
-    /// What the gold button shows for the open Jelmiko: "Loading" until a product request has finished, "Not available right now" only after one finished with no price for him.
+    /// What the gold button shows for the open Jelmiko: "Loading" until a product request has finished, "Not Available Right Now" only after one finished with no price for him.
     private var buyState: PremiumCardState.Bar {
         PremiumCardState.bar(owned: store.owns(species), pending: store.isPending(species), price: store.price(for: species), settled: store.productsSettled)
     }
     /// The bundle's small button: only the eight members' pages, while not every one is yours and the bundle has a price.
     private var bundleOffer: String? {
-        guard !locked, SpringProducts.bundleSpecies.contains(species), !store.ownsAll, store.moneyAvailable else { return nil }
+        guard SpringProducts.bundleSpecies.contains(species), !store.ownsAll, store.moneyAvailable else { return nil }
         return store.bundlePrice
     }
-    /// The Full Game is not owned: a $ Jelmiko adds a Jelmiko, so its bar and the bundle ask for the Full Game first (the free game keeps ONE Jelmiko; clothing packs are not affected).
-    private var locked: Bool { !store.hasFullGame }
     private func buyNow() {
         let t = gateTarget, sp = species
         Task {
-            if t == .fullGame { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) }; return }
             let outcome = t == .bundle ? await store.buyBundle() : await store.buy(species: sp)
             if outcome == .success { AudioHub.shared.play(.sparkle, volume: 0.7) }
         }
@@ -153,7 +150,7 @@ struct SkinPackPage: View {
             Image(systemName: "chevron.left").font(.system(size: 17, weight: .heavy)).foregroundStyle(Lux.cream)
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
         }
-        .buttonStyle(.plain).accessibilityLabel("Back to all packs").accessibilityIdentifier("premium-close")
+        .buttonStyle(.plain).accessibilityLabel("Back to All Packs").accessibilityIdentifier("premium-close")
     }
 
     private func header(size fs: CGFloat) -> some View {
@@ -299,13 +296,12 @@ struct SkinPackPage: View {
             restoring = true
             Task { _ = await store.restore(); restoring = false }
         } label: {
-            Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().lineLimit(1).minimumScaleFactor(0.75).frame(minWidth: 44, minHeight: 44)
+            Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().lineLimit(1).minimumScaleFactor(0.75).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
     }
 
-    private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) && !(locked && Self.isBuy(buyState)) }
-    private static func isBuy(_ s: PremiumCardState.Bar) -> Bool { if case .buy = s { return true }; return false }          // (the Full Game button carries its price only: the premium store has the "Costs real money" line)
+    private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) }
 
     private func bundleButton(_ price: String) -> some View {
         Button { AudioHub.shared.uiTap(); gateTarget = .bundle; gate = true } label: {
@@ -322,11 +318,9 @@ struct SkinPackPage: View {
         VStack(spacing: compact ? 6 : 4) {
             let words = Text(PremiumCardState.barText(buyState, name: info.name))
             switch buyState {
-            case .buy where locked: unlockButton(compact: compact)
             case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState), compact: compact, symbol: nil)
             case .pending: buyButton(words, enabled: false, compact: compact, symbol: "hourglass")
             case .yours: buyButton(words, enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
-            case .loading where locked, .unavailable where locked: unlockButton(compact: compact)          // (a locked page never ends in a disabled button: no price opens the premium store)
             case .loading: buyButton(words, enabled: false, compact: compact, symbol: nil, flat: true)
             case .unavailable: buyButton(words, enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
@@ -349,30 +343,9 @@ struct SkinPackPage: View {
     private var costsLine: some View {
         HStack(spacing: 6) {
             Image(systemName: "creditcard").font(.system(size: 13, weight: .bold)).foregroundStyle(Lux.gold)
-            Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Costs Real Money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(height: 18)
-    }
-
-    /// "Unlock Full Game · $3.99" on the same gold bar (the App Store's own price text; "Costs real money" sits under it like on every bar here).
-    private func unlockButton(compact: Bool) -> some View {
-        let price = store.fullGamePrice
-        let act = FullGameCTA.action(hasPrice: price != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy)
-        return Button {
-            AudioHub.shared.uiTap()
-            switch act {
-            case .openStore: back()          // (this page lives inside the premium store: its front page opens with the Full Game card at the top, which asks the App Store again)
-            case .buy: gateTarget = .fullGame; gate = true
-            case .wait: break
-            }
-        } label: {
-            Text(FullGameCTA.label(price: price, pending: store.isFullGamePending))
-                .font(Lux.font(compact ? 20 : 22, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 50 : 56)
-                .background(Capsule().fill(Lux.goldGradient)).opacity(act == .wait ? 0.55 : 1)
-        }
-        .buttonStyle(.plain).disabled(act == .wait).accessibilityIdentifier("skin-pack-unlock")
-        .accessibilityLabel(price.map { "Unlock Full Game, \($0)." } ?? FullGameCTA.accessibilityNoPrice)
     }
 
     private func buyButton(_ label: Text, enabled: Bool, compact: Bool, symbol: String?, flat: Bool = false) -> some View {

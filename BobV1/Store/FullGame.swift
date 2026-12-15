@@ -32,18 +32,21 @@ nonisolated enum FullGame {
     static func reset() { entitled = false; devGrant = false }
 }
 
-/// What the locked pages' one "Unlock Full Game" button does. No price (not loaded yet, failed, offline): it opens the premium store, whose Full Game card asks the App Store again; with a price: the hold check, then the buy.
-/// Never a disabled dead end for a locked page.
+/// What the Full Game button does. Every locked screen (the Jelly Spring, the Town bar, the Spring pack page) only OPENS the Full Game page (`FullGamePage.swift`); the page's own button is the one that buys:
+/// with a price, the hold check and then the buy; with none (not loaded yet, failed, offline) it asks the App Store again (`retry`). Never a disabled dead end except while an approval is pending.
 nonisolated enum FullGameCTA: Equatable {
-    case openStore, buy, wait
+    case retry, buy, wait
     static func action(hasPrice: Bool, pending: Bool, busy: Bool) -> FullGameCTA {
         if pending { return .wait }
-        if !hasPrice { return .openStore }
+        if !hasPrice { return .retry }
         return busy ? .wait : .buy
     }
     static func label(price: String?, pending: Bool) -> String {
-        if pending { return "Waiting for approval" }
+        if pending { return "Waiting for Approval" }
         return price.map { "Unlock Full Game \u{00B7} \($0)" } ?? "Unlock Full Game"
     }
-    static let accessibilityNoPrice = "Unlock Full Game, opens the premium store"
+    /// A locked screen's button with no price: it opens the Full Game page.
+    static let accessibilityNoPrice = "Unlock Full Game, opens the Full Game page"
+    /// The page's own button with no price: it asks the App Store again.
+    static let accessibilityRetry = "Unlock Full Game, price not loaded. Tries again."
 }

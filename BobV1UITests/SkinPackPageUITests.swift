@@ -64,7 +64,7 @@ final class SkinPackPageUITests: XCTestCase {
         }
         let window2 = window; _ = window2
         // Back returns to the store front
-        tap(app.buttons["Back to all packs"].firstMatch)
+        tap(app.buttons["Back to All Packs"].firstMatch)
         XCTAssertTrue(el(app, "premium-featured-open").waitForExistence(timeout: 15), "back at the store front")
         XCTAssertFalse(el(app, "skin-pack-page").exists)
     }

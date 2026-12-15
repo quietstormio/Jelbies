@@ -24,11 +24,11 @@ enum ShopTab: String, CaseIterable, Identifiable {
     }
     /// A tab the next Shop opening starts on (the Play picker's "no toys yet" button sets it; the Shop takes it once).
     nonisolated(unsafe) static var pending: ShopTab?
-    /// The Rooms tab opens scrolled to its "Picture frames" group (the album's "Get a frame" sets it; the Shop takes it once).
+    /// The Rooms tab opens scrolled to its "Picture Frames" group (the album's "Get a Frame" sets it; the Shop takes it once).
     nonisolated(unsafe) static var scrollToFrames = false
     /// The tab named by the `-StoreTab` capture aid ("decor" = furniture); nil for a tab the Shop does not show.
     static func named(_ s: String?) -> ShopTab? { let n = (s ?? "").capitalized; guard let t = ShopTab(rawValue: n == "Decor" ? "Furniture" : n), shown.contains(t) else { return nil }; return t }
-    /// Tabs with goods in them. 2026-11-15 (the user's ask: "Remove Furniture section"): Furniture is never shown, so no furniture can be bought; the
+    /// Tabs with goods in them. 2026-11-15 (the user's ask: "Remove Furniture Section"): Furniture is never shown, so no furniture can be bought; the
     /// furniture a player already owns stays in the Bag and in the rooms.
     static var shown: [ShopTab] { allCases.filter { $0 != .furniture && !$0.items.isEmpty } }
 }
@@ -68,6 +68,7 @@ struct ShopScreen: View {
 
     private var book: StoreBook { care.store }
     /// The premium banner's tap point (the host takes it and opens the store) and whether the store is up.
+    private let spring = SpringStore.shared
     @State private var premiumRequest: CGPoint?
     @State private var premiumOpen = false
     /// The big banner (true) or the small pill at the bottom (false): the rule is in Start/PremiumBannerDock.swift.
@@ -89,14 +90,14 @@ struct ShopScreen: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if wide { tabExtras }
-                        if bannerShown {
+                        if bannerShown, spring.hasFullGame {          // (premium packs are for Full Game owners only: a free player sees no entry)
                             PremiumBanner(sc: sc, onOpen: { premiumRequest = $0 }, onClose: closePremiumBanner)          // the way into the premium packs (Start/PremiumEntry.swift): first in the scroll, on every tab, until closed
                                 .transition(.opacity)
                         }
-                        if tab == .rooms {          // the rooms, then the "Picture frames" group (Room/WallPicture.swift)
+                        if tab == .rooms {          // the rooms, then the "Picture Frames" group (Room/WallPicture.swift)
                             VStack(alignment: .leading, spacing: 4) {
                                 grid(shown.filter { $0.kind == .room })
-                                Text("Picture frames").font(SK.font(22 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 16).padding(.top, 6)
+                                Text("Picture Frames").font(SK.font(22 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 16).padding(.top, 6)
                                     .accessibilityAddTraits(.isHeader).id("shop-frames").accessibilityIdentifier("shop-frames-header")
                                 Text("Frame a photo from your Jelmiko album and hang it on the wall.").font(SK.font(13 * sc, .semibold)).foregroundStyle(SK.muted)
                                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
@@ -105,7 +106,7 @@ struct ShopScreen: View {
                         } else {
                             grid(shown)
                         }
-                        PremiumSmallEntry(sc: sc) { premiumRequest = $0 }          // the small way back in, last on every tab
+                        if spring.hasFullGame { PremiumSmallEntry(sc: sc) { premiumRequest = $0 } }          // the small way back in, last on every tab (owners only)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -127,7 +128,7 @@ struct ShopScreen: View {
         .overlay { PremiumStoreHost(book: book, request: $premiumRequest, isOpen: $premiumOpen) }          // over the whole screen, header and safe areas included
         .sheet(item: $selected) { item in
             ItemSheet(care: care, item: item, who: who, goHome: goHome, close: { selected = nil }, onBought: { msg in
-                if selected?.kind != .wallFrame, selected?.isWearable != true { selected = ShopSelection.afterBuy(selected, bought: true) }          // (a bought frame or wearable keeps its sheet up: its next step, "Hang a picture" / "Wear it", is on it)
+                if selected?.kind != .wallFrame, selected?.isWearable != true { selected = ShopSelection.afterBuy(selected, bought: true) }          // (a bought frame or wearable keeps its sheet up: its next step, "Hang a Picture" / "Wear It", is on it)
                 GameMessageCenter.shared.post(msg, identifier: "shop-bought-toast")          // (the one message bar)
             })
                 .presentationDetents(wide || dts.isAccessibilitySize ? [.large] : [.height(560), .large])
@@ -247,9 +248,9 @@ struct ShopScreen: View {
                 ItemArt(item: item, size: pad ? 150 : (wide ? 84 : 104))
                 Text(item.name).font(SK.font(15 * sc, .heavy)).foregroundStyle(SK.ink).jLine(1, scale: 0.8)
                 if let p = item.perk { PerkChip(kind: p) }
-                else if item.kind == .room { Text("New room").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
-                else if item.kind == .wallFrame { Text("Picture frame").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
-                else if item.decor?.isPlayOnly == true { Text("Comes out in Play").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
+                else if item.kind == .room { Text("New Room").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
+                else if item.kind == .wallFrame { Text("Picture Frame").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
+                else if item.decor?.isPlayOnly == true { Text("Comes Out in Play").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
                 else if item.kind == .decor { Text(item.roomUnits == 1 ? "1 spot" : "\(item.roomUnits) spots").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(SK.mint.opacity(0.8))) }
                 else if item.kind == .trickPage {
                     VStack(spacing: 3) {
@@ -258,7 +259,7 @@ struct ShopScreen: View {
                                 ForEach(0..<3, id: \.self) { k in Image(systemName: k < ShowTrickInfo.difficulty(t) ? "star.fill" : "star").font(.system(size: 11 * sc, weight: .black)).foregroundStyle(k < ShowTrickInfo.difficulty(t) ? ShowUI.goldDeep : SK.muted.opacity(0.5)) }
                             }
                         }
-                        Text(item.scope?.tag ?? "New trick").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(item.scope?.tag ?? "New Trick").font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(SK.mint.opacity(0.8)))
                     }
                 }
@@ -274,9 +275,9 @@ struct ShopScreen: View {
                     }
                     .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
                 }
-                else if item.isWearable { Text("Just for looks").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }          // (a plain food has no chip and no empty line: the price sits right under the name)
+                else if item.isWearable { Text("Just for Looks").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }          // (a plain food has no chip and no empty line: the price sits right under the name)
                 Spacer(minLength: 0)          // (a card with a shorter body than its row neighbour keeps its price row on the same line)
-                ShopPriceRow(price: item.price, afford: afford, ownedNote: owned > 0 ? (item.unique && !item.isWearable ? "Owned" : "owned x\(owned)") : nil, sc: sc)
+                ShopPriceRow(price: item.price, afford: afford, ownedNote: owned > 0 ? (item.unique && !item.isWearable ? "Owned" : "Owned x\(owned)") : nil, sc: sc)
                     .padding(.top, -8 * sc)          // (cancels the stack gap the spacer adds: the card is as tall as before)
             }
             .padding(10)
@@ -380,7 +381,7 @@ struct ItemSheet: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : (item.wear != nil && book.owns(item) ? 180 : 230)).padding(.top, 14)          // (an owned look has the "Wear it" button too: a smaller picture keeps the sheet whole)
+                    ItemPicture(care: care, item: item, who: who, size: isTrick ? 110 : (item.wear != nil && book.owns(item) ? 180 : 230)).padding(.top, 14)          // (an owned look has the "Wear It" button too: a smaller picture keeps the sheet whole)
                     Text(item.name).font(SK.font(26, .black)).foregroundStyle(SK.ink)
                     Text(item.description).font(SK.font(15, .semibold)).foregroundStyle(SK.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
                     effectCard.padding(.horizontal, 16)
@@ -394,7 +395,7 @@ struct ItemSheet: View {
 
     private var effectCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("What it does").font(SK.font(12, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
+            Text("What It Does").font(SK.font(12, .heavy)).foregroundStyle(SK.muted).textCase(.uppercase)
             HStack(spacing: 10) {
                 Image(systemName: effectSymbol).font(.system(size: 18, weight: .heavy)).foregroundStyle(SK.ink)
                     .frame(width: 44, height: 44).background(Circle().fill(SK.honey))
@@ -428,10 +429,10 @@ struct ItemSheet: View {
                 }
             }
             if isPerJelbieTrick {
-                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: targetSlot.map { [$0] } ?? [], emptyLabel: "Empty slot", portraitCap: vsc == .compact ? 84 : 84, sideBySide: vsc == .compact, showNote: false, checked: knowers, pick: { forSlot = $0 })
+                LobbyJelbiePicker(care: care, title: "Who Is It For?", selected: targetSlot.map { [$0] } ?? [], emptyLabel: "Empty Slot", portraitCap: vsc == .compact ? 84 : 84, sideBySide: vsc == .compact, showNote: false, checked: knowers, pick: { forSlot = $0 })
                     .padding(.horizontal, vsc == .compact ? 0 : 16)
             } else if isTrick {
-                Label("For all your Jelmiko", systemImage: "person.3.fill").font(SK.font(14, .heavy)).foregroundStyle(SK.ink)
+                Label("For All Your Jelmiko", systemImage: "person.3.fill").font(SK.font(14, .heavy)).foregroundStyle(SK.ink)
                     .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(SK.mint.opacity(0.8))).accessibilityIdentifier("item-scope-everyone")
             }
             buyButton.padding(.horizontal, vsc == .compact ? 0 : 16)
@@ -440,7 +441,7 @@ struct ItemSheet: View {
                     AudioHub.shared.uiTap()
                     if let b = care.switchRoom(r) { refusal = b.message } else { close(); goHome() }
                 } label: {
-                    Text("Move in now").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
+                    Text("Move In Now").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
                         .background(Capsule().fill(SK.honey))
                 }
                 .buttonStyle(.plain).padding(.horizontal, vsc == .compact ? 0 : 16)
@@ -457,7 +458,7 @@ struct ItemSheet: View {
                         close()
                     }
                 } label: {
-                    Text(on ? "Wearing it" : "Wear it").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
+                    Text(on ? "Wearing It" : "Wear It").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52)
                         .background(Capsule().fill(on ? SK.honey.opacity(0.5) : SK.honey))
                 }
                 .buttonStyle(.plain).disabled(on).padding(.horizontal, vsc == .compact ? 0 : 16)
@@ -468,7 +469,7 @@ struct ItemSheet: View {
                 Button {
                     AudioHub.shared.uiTap(); close(); goHome(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { care.wallAlbumOpen = true }
                 } label: {
-                    Text("Hang a picture").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52).background(Capsule().fill(SK.honey))
+                    Text("Hang a Picture").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 52).background(Capsule().fill(SK.honey))
                 }
                 .buttonStyle(.plain).padding(.horizontal, vsc == .compact ? 0 : 16)
                 .accessibilityHint("Opens your album to pick a photo for this frame.")
@@ -503,10 +504,10 @@ struct ItemSheet: View {
             } else { AudioHub.shared.play(.notEnough) }
         } label: {
             HStack(spacing: 8) {
-                if owned { Text("You have it").font(SK.font(18, .black)) }
+                if owned { Text("You Have It").font(SK.font(18, .black)) }
                 else if left < 0 { Text("Need \(-left) more JellyCoins").font(SK.font(18, .black)) }
                 else {
-                    Text(book.owned(item) > 0 && item.isWearable ? "Buy another for" : "Buy for").font(SK.font(18, .black))
+                    Text(book.owned(item) > 0 && item.isWearable ? "Buy Another for" : "Buy for").font(SK.font(18, .black))
                     JellyCoinIcon(size: 22)
                     Text("\(total)").font(SK.font(18, .black))
                 }
@@ -520,17 +521,17 @@ struct ItemSheet: View {
     }
 
     private var footer: String {
-        if item.kind == .room && book.owns(item) { return "Live there from Rooms" }
-        if item.kind == .wallFrame && book.owns(item) { return "Hang it from your Bag or the album" }
+        if item.kind == .room && book.owns(item) { return "Live There from Rooms" }
+        if item.kind == .wallFrame && book.owns(item) { return "Hang It from Your Bag or the Album" }
         if item.kind == .trickPage {
-            if ownedNow { return "Yours already" }
+            if ownedNow { return "Yours Already" }
             if left < 0 { return "Win a Jelly Race to earn more JellyCoins" }
-            return "You'll have \(left) JellyCoins left \u{00B7} \(item.scope == .everyone ? "Every Jelmiko knows it at once" : "Ready at once")"
+            return "You'll have \(left) JellyCoins left \u{00B7} \(item.scope == .everyone ? "Every Jelmiko Knows It at Once" : "Ready at Once")"
         }
         if item.isWearable && book.owns(item) { return "You have \(book.owned(item)) \u{00B7} buy another so two Jelmiko can match" }
-        if item.unique && book.owns(item) { return "In your Bag" }
+        if item.unique && book.owns(item) { return "In Your Bag" }
         if left < 0 { return "Win a Jelly Race to earn more JellyCoins" }
-        let dest = item.kind == .room ? "Live there from Rooms" : item.kind == .wallFrame ? "Hang it from your Bag or the album" : item.isWearable ? "Wear it now or from your Bag" : item.decor?.isPlayOnly == true ? "Comes out in Play" : item.kind == .decor ? (item.decor.map { book.roomUnitsUsed + $0.spec.units > StoreTuning.roomCapacity } == true ? "Goes to your Bag \u{00B7} \(StoreBook.roomFullLine)" : "Place it from your Bag") : "goes to your Bag"
+        let dest = item.kind == .room ? "Live There from Rooms" : item.kind == .wallFrame ? "Hang It from Your Bag or the Album" : item.isWearable ? "Wear It Now or from Your Bag" : item.decor?.isPlayOnly == true ? "Comes Out in Play" : item.kind == .decor ? (item.decor.map { book.roomUnitsUsed + $0.spec.units > StoreTuning.roomCapacity } == true ? "Goes to your Bag \u{00B7} \(StoreBook.roomFullLine)" : "Place It from Your Bag") : "goes to your Bag"
         return "You'll have \(left) JellyCoins left \u{00B7} \(dest)"
     }
 
@@ -560,12 +561,12 @@ struct ItemSheet: View {
     private var effectTitle: String {
         if let p = item.perk { return "\(p.title) \u{00B7} \(durationText(p))" }
         if item.isWearable { return "Looks and the Jelly Show" }
-        if item.decor?.isPlayOnly == true { return "Comes out in Play" }
-        if item.kind == .decor { return item.roomUnits == 1 ? "Takes 1 spot" : "Takes \(item.roomUnits) spots" }
-        if item.kind == .room { return "A new room to live in" }
-        if item.kind == .wallFrame { return "A frame for the wall" }
-        if item.kind == .toy { return "A toy to play with" }
-        if let c = item.food.flatMap({ Consumables.with(id: $0) }) { return c.kind == .drink ? "Quenches thirst" : "Fills the tummy" }
+        if item.decor?.isPlayOnly == true { return "Comes Out in Play" }
+        if item.kind == .decor { return item.roomUnits == 1 ? "Takes 1 Spot" : "Takes \(item.roomUnits) spots" }
+        if item.kind == .room { return "A New Room to Live In" }
+        if item.kind == .wallFrame { return "A Frame for the Wall" }
+        if item.kind == .toy { return "A Toy to Play With" }
+        if let c = item.food.flatMap({ Consumables.with(id: $0) }) { return c.kind == .drink ? "Quenches Thirst" : "Fills the Tummy" }
         if item.id == TrickCatalog.earsID { return "Music Ears \u{00B7} \(TrickScope.everyone.tag)" }
         if let t = item.trick, let d = TrickCatalog.def(t) { return "\(d.name) \u{00B7} \(String(repeating: "\u{2605}", count: d.stars)) \u{00B7} \(d.scope.tag)" }
         return "Goodies"

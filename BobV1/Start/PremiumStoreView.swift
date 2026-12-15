@@ -4,8 +4,8 @@
 //  Front page: the featured pack on a lit pedestal worn by the player's own Jelmiko, dark glass cards for the other packs, "Yours" collapsed, Restore at the bottom.
 //  A pack's page (the mockup: Main.dc.html / NotAvailable.dc.html): a pinned stage (the Jelmiko on a drawn pedestal, drag to spin), the pack's name,
 //  one sideways row of picture tiles, and a pinned bottom bar with the buy buttons. Prices come ONLY from StoreKit (`SpringStore.price(for:)`); every buy goes through the
-//  grown-up gate (`always: true`). App Store rules kept: "Costs real money" beside the price, Buy and Not now the same size, Restore visible, Ask to Buy shows "Waiting for a grown-up
-//  to approve", no timers, no discounts, nothing random, and when the products did not load the bar says "Not available right now" with no price and no buy button.
+//  grown-up gate (`always: true`). App Store rules kept: "Costs Real Money" beside the price, Buy and Not now the same size, Restore visible, Ask to Buy shows "Waiting for a grown-up
+//  to approve", no timers, no discounts, nothing random, and when the products did not load the bar says "Not Available Right Now" with no price and no buy button.
 //  The pure parts (count line, tile order, bar state, pictures, camera) are in PackPageKit.swift.
 //
 
@@ -109,7 +109,6 @@ struct PremiumStoreView: View {
     @State private var route: String?          // nil = front page, else a pack slug
     @State private var yoursOpen = false
     @State private var gate = false
-    @State private var gateFull = false          // the open hold-check is for the Full Game, not a pack
     @State private var shown: Set<WearLook> = []
     @State private var model: MelonModel?
     @State private var restoring = false
@@ -162,7 +161,7 @@ struct PremiumStoreView: View {
             }
         }
         .background(LuxBackdrop(lit: lit, reduce: reduce, dust: false))
-        .parentGate(isPresented: $gate, always: true) { if gateFull { gateFull = false; Task { await buyFull() } } else if let p = pack { Task { await buy(p) } } }
+        .parentGate(isPresented: $gate, always: true) { if let p = pack { Task { await buy(p) } } }
         .onAppear {
             camera.reduceMotion = reduce
             PackCamera.startZoom = PackStageGeometry.zoom(for: pack, wearer: wearer, crowded: dts.isAccessibilitySize)
@@ -174,7 +173,7 @@ struct PremiumStoreView: View {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "PackCaptureNoRetry") { return }          // (capture aid: keep the forced not-available state)
             #endif
-            Task { if !store.packsLoaded || store.packProducts.isEmpty || store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
+            Task { if !store.packsLoaded || store.packProducts.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the store opens)
         }
         .onDisappear { camera.release(); JellyRoster.current = restoreRoster }
         .onChange(of: scenePhase) { _, p in          // the app is sent away with the store open: the room's roster is whole and the camera is handed back while it is gone
@@ -219,7 +218,7 @@ struct PremiumStoreView: View {
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Back to all packs").accessibilityIdentifier("premium-close")
+        .accessibilityLabel("Back to All Packs").accessibilityIdentifier("premium-close")
     }
 
     /// The Jelmiko chips (only when more than one lives at home): 36 high, 16 side padding, 8 gap, 44 tap area; the row scrolls sideways and never pushes Back.
@@ -296,7 +295,7 @@ struct PremiumStoreView: View {
                     .accessibilityIdentifier("premium-stage")
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.counterclockwise").font(.system(size: max(13, 11.5 / u), weight: .heavy))
-                    Text("Drag to spin").font(Lux.font(max(13, 11.5 / u), .heavy))          // (drawn size = this x u: never under 11 pt on a small phone, the pill itself keeps its place)
+                    Text("Drag to Spin").font(Lux.font(max(13, 11.5 / u), .heavy))          // (drawn size = this x u: never under 11 pt on a small phone, the pill itself keeps its place)
                 }
                 .foregroundStyle(Lux.cream).padding(.horizontal, 14).frame(height: 30)
                 .background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.35), lineWidth: 1))
@@ -555,33 +554,33 @@ struct PremiumStoreView: View {
             case .buy(let price):
                 let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
-                    Button { AudioHub.shared.uiTap(); gateFull = false; gate = true } label: {
+                    Button { AudioHub.shared.uiTap(); gate = true } label: {
                         Text("Buy for \(price)").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
                             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: btnH).background(Capsule().fill(Lux.goldGradient))
                     }
                     .buttonStyle(.plain).disabled(store.isBusy(pack: p)).accessibilityIdentifier("premium-buy")
                     Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = nil } } label: {
-                        Text("Not now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.6)
+                        Text("Not Now").font(Lux.font(18 * sc, .black)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.6)
                             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: btnH).background(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("premium-cancel")
                 }
                 HStack(spacing: 6) {
                     Image(systemName: "creditcard").font(.system(size: 13 * sc, weight: .bold)).foregroundStyle(Lux.gold)
-                    Text("Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream)
+                    Text("Costs Real Money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream)
                 }
                 .frame(minHeight: 18)
             case .loading:
                 quietCapsule("Loading\u{2026}", id: "premium-loading")
             case .unavailable:
-                quietCapsule("Not available right now", id: "premium-unavailable")
+                quietCapsule("Not Available Right Now", id: "premium-unavailable")
                 Text("Packs can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
             case .pending:
-                Label("Waiting for approval", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
+                Label("Waiting for Approval", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                     .accessibilityIdentifier("premium-pending")
             case .owned:
-                Label("You have this pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
+                Label("You Have This Pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("premium-owned")
                 Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
@@ -597,66 +596,6 @@ struct PremiumStoreView: View {
         Text(text).font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.cream.opacity(0.86))
             .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)).accessibilityIdentifier(id)
-    }
-
-    // MARK: the Full Game card (the free game keeps one Jelmiko; this is the one-time unlock, Store/FullGame.swift)
-
-    private var fullGameLabel: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
-    private var fullGameAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
-    private func openFullGameGate() {
-        AudioHub.shared.uiTap()
-        if fullGameAct == .openStore { Task { await store.loadProducts() }; return }          // (no price yet: try loading the price again; the button turns into the price when it answers)
-        gateFull = true; gate = true
-    }
-    private func buyFull() async {
-        message = nil
-        switch await store.buyFullGame() {
-        case .success: AudioHub.shared.play(.sparkle, volume: 0.7)
-        case .failed, .unavailable: message = "That did not go through. Nothing was bought. Please try again."
-        default: break
-        }
-    }
-    private func fullGameButton(ts: CGFloat = 1) -> some View {
-        Button { openFullGameGate() } label: {
-            Text(fullGameLabel).font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.ink).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 56 * ts).background(Capsule().fill(Lux.goldGradient)).opacity(fullGameAct == .wait ? 0.55 : 1)
-        }
-        .buttonStyle(.plain).disabled(fullGameAct == .wait).accessibilityIdentifier("premium-fullgame-buy")
-    }
-    private func costsLine(ts: CGFloat = 1) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "creditcard").font(.system(size: 13 * ts, weight: .bold)).foregroundStyle(Lux.gold)
-            Text("Costs real money").font(Lux.font(13 * ts, .bold)).foregroundStyle(Lux.cream)
-        }
-        .frame(minHeight: 18)
-    }
-    /// The phone's card, the first thing under the title (hidden once the Full Game is owned).
-    @ViewBuilder private func fullGameCard() -> some View {
-        if !store.hasFullGame {
-            VStack(spacing: 12) {
-                VStack(spacing: 4) {
-                    Label("Full Game", systemImage: "sparkles").font(Lux.font(24, .black)).foregroundStyle(Lux.cream)
-                    Text("Adopt up to three Jelmiko and every colour at the Jelly Spring.").font(Lux.font(15, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-                fullGameButton()
-                costsLine()
-            }
-            .padding(16).frame(maxWidth: .infinity).background(glass)
-            .accessibilityIdentifier("premium-fullgame")
-        }
-    }
-    /// The iPad's banner across the content width: the words at the left, the button and the costs line at the right.
-    private func padFullGameBanner(_ f: FrontPad) -> some View {
-        HStack(spacing: 24) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Full Game", systemImage: "sparkles").font(Lux.font(24 * f.ts, .black)).foregroundStyle(Lux.cream)
-                Text("Adopt up to three Jelmiko and every colour at the Jelly Spring.").font(Lux.font(15 * f.ts, .medium)).foregroundStyle(Lux.cream.opacity(0.8)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: 6) { fullGameButton(ts: f.ts); costsLine(ts: f.ts) }.frame(width: min(420, f.contentW * 0.45))
-        }
-        .padding(.horizontal, 24).frame(maxHeight: .infinity).background(glass)
-        .accessibilityIdentifier("premium-fullgame")
     }
 
     // MARK: front page
@@ -713,14 +652,14 @@ struct PremiumStoreView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 8).fixedSize(horizontal: false, vertical: true)
                 Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-                    Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56).background(Capsule().fill(Lux.goldGradient))
+                    Text("Look Inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56).background(Capsule().fill(Lux.goldGradient))
                 }
                 .buttonStyle(.plain).padding(.horizontal, 8).accessibilityIdentifier("premium-featured-open")
             }
             .frame(width: cw, height: max(size.height - 2 * v, 100), alignment: .center)
             .padding(.top, v)
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 24) { header; fullGameCard(); moreAndYours }
+                VStack(alignment: .leading, spacing: 24) { header; moreAndYours }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64).padding(.bottom, max(inset.bottom, 16) + 16)
             }
@@ -737,13 +676,12 @@ struct PremiumStoreView: View {
                 if landscape {
                     HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 16) { featured(p, width: cw) }.frame(width: cw)
-                        VStack(alignment: .leading, spacing: 24) { header; fullGameCard(); moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 24) { header; moreAndYours }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.leading, max(inset.left, 0) + 24).padding(.trailing, max(inset.right, 0) + 24).padding(.top, max(inset.top, 8) + 64)
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         header
-                        fullGameCard()
                         featured(p, width: cw)
                         moreAndYours
                     }
@@ -761,14 +699,11 @@ struct PremiumStoreView: View {
 
     struct FrontPad {
         var W: CGFloat, H: CGFloat, ml: CGFloat, mr: CGFloat, ts: CGFloat, G: CGFloat, top: CGFloat, bottom: CGFloat, sideways: Bool
-        /// The Full Game banner's height plus its gap, when it is shown (0 once owned): the body starts that much lower, so the row arithmetic below keeps filling the rest.
-        var extraTop: CGFloat = 0
-        var bannerH: CGFloat { 96 * ts }
         var contentW: CGFloat { W - ml - mr }
         var titleH: CGFloat { ceil(30 * ts * 1.22) }
         var subH: CGFloat { ceil(14 * ts * 1.3) }
-        var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 + extraTop }
-        var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More packs" line + the gap under it
+        var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 }
+        var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More Packs" line + the gap under it
         var nonDisc: CGFloat { 40 + 70 * ts }          // a grid card's height without the pictures: padding 32, name, count, status line and two gaps
         var floorRow: CGFloat { ceil(141 + (ts - 1.1) * 50) }          // the review's smallest row: 141 at ts 1.1, 146 at ts 1.2 (name, count, one picture of about 24 to 36 points, status line, 16-point padding all round)
     }
@@ -781,15 +716,13 @@ struct PremiumStoreView: View {
         let sideways = W >= 900 && W > H
         guard sideways || W - 2 * M >= 640 else { return nil }
         let ts: CGFloat = short < 700 ? 1 : min(1.2, max(1.0, 1.1 + (short - 744) / 288 * 0.1))
-        var f = FrontPad(W: W, H: H, ml: M + max(inset.left, 0), mr: M + max(inset.right, 0), ts: ts, G: W >= 1000 ? 24 : 16, top: inset.top, bottom: max(inset.bottom, 24), sideways: sideways)
-        if !store.hasFullGame { f.extraTop = f.bannerH + 16 }
-        return f
+        return FrontPad(W: W, H: H, ml: M + max(inset.left, 0), mr: M + max(inset.right, 0), ts: ts, G: W >= 1000 ? 24 : 16, top: inset.top, bottom: max(inset.bottom, 24), sideways: sideways)
     }
 
     private func padHeader(_ f: FrontPad) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Premium packs").font(Lux.font(30 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text("Premium Packs").font(Lux.font(30 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
                     Image(systemName: "creditcard.fill").font(.system(size: 12 * f.ts, weight: .bold))
                     Text("Packs here cost real money.").font(Lux.font(14 * f.ts, .bold))
@@ -836,7 +769,7 @@ struct PremiumStoreView: View {
                 }
                 .padding(.leading, f.ml).padding(.top, f.bodyTop)
             } else {
-                let side = 0.88 * max(0.49 * f.contentW, f.contentW - 24 - 480)          // (a little under the old square so the words column, centred against the stage, leaves no empty band over about 40 points above or below it; "Look inside" still ends on the right margin)
+                let side = 0.88 * max(0.49 * f.contentW, f.contentW - 24 - 480)          // (a little under the old square so the words column, centred against the stage, leaves no empty band over about 40 points above or below it; "Look Inside" still ends on the right margin)
                 let cardW = (f.contentW - f.G) / 2
                 let free = paneH - side - 24 - f.moreH - CGFloat(rows - 1) * f.G - (odd ? 0 : tailH)
                 let rowH = min(228, max(f.floorRow, floor(free / CGFloat(rows))))
@@ -856,7 +789,6 @@ struct PremiumStoreView: View {
                 .scrollBounceBehavior(.basedOnSize).scrollPosition($frontScroll)
                 .padding(.top, f.bodyTop)
             }
-            if !store.hasFullGame { padFullGameBanner(f).frame(width: f.contentW, height: f.bannerH).padding(.leading, f.ml).padding(.top, f.bodyTop - f.extraTop) }
             padHeader(f).frame(width: f.W, alignment: .topLeading)
         }
         .frame(width: f.W, height: f.H, alignment: .topLeading)
@@ -878,7 +810,7 @@ struct PremiumStoreView: View {
 
     private func padOpenButton(_ p: Pack, _ f: FrontPad, width: CGFloat, k: CGFloat = 1, cap: CGFloat = 480) -> some View {
         Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-            Text("Look inside").font(Lux.font(18 * f.ts * k, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56 * k).background(Capsule().fill(Lux.goldGradient))
+            Text("Look Inside").font(Lux.font(18 * f.ts * k, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56 * k).background(Capsule().fill(Lux.goldGradient))
         }
         .buttonStyle(.plain).frame(width: min(cap, width)).accessibilityIdentifier("premium-featured-open")
     }
@@ -911,11 +843,11 @@ struct PremiumStoreView: View {
         }
     }
 
-    /// "More packs" and the grid of two columns. With an odd number of cards the empty cell beside the last card holds "Yours" and "Restore purchases".
+    /// "More Packs" and the grid of two columns. With an odd number of cards the empty cell beside the last card holds "Yours" and "Restore Purchases".
     @ViewBuilder private func padMoreGrid(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat, lastCell: Bool) -> some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
-                Text("More packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                Text("More Packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
                     padBundleCard(f, rowH: rowH, cardW: cardW)
                     ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH, cardW: cardW) }
@@ -976,7 +908,7 @@ struct PremiumStoreView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Premium packs").font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+            Text("Premium Packs").font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
             moneyNote
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 56)
@@ -995,7 +927,7 @@ struct PremiumStoreView: View {
     @ViewBuilder private var moreAndYours: some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
-                Text("More packs").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                Text("More Packs").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 bundleCard
                 ForEach(Packs.all.dropFirst()) { packCard($0) }
             }
@@ -1019,13 +951,13 @@ struct PremiumStoreView: View {
             }
             .padding(.horizontal, 16)
             Button { AudioHub.shared.uiTap(); withAnimation(.easeInOut(duration: 0.3)) { route = p.slug } } label: {
-                Text("Look inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
+                Text("Look Inside").font(Lux.font(18, .heavy)).foregroundStyle(Lux.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(Lux.goldGradient))
             }
             .buttonStyle(.plain).padding(.horizontal, 16).accessibilityIdentifier("premium-featured-open")
         }
     }
 
-    /// "$2.99 · Costs real money", or "Not available right now" when StoreKit has no such product. Never a made-up price.
+    /// "$2.99 · Costs real money", or "Not Available Right Now" when StoreKit has no such product. Never a made-up price.
     @ViewBuilder private func priceLine(_ p: Pack, onDark: Bool = false, ts: CGFloat = 1, compact: Bool = false) -> some View {
         let main = onDark ? Lux.cream : Lux.ink, soft = onDark ? Lux.cream.opacity(0.72) : Lux.inkSoft
         if store.owns(pack: p) {
@@ -1039,7 +971,7 @@ struct PremiumStoreView: View {
         } else if !store.productsSettled {
             Text("Loading\u{2026}").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
         } else {
-            Text("Not available right now").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
+            Text("Not Available Right Now").font(Lux.font((compact ? 13 : 14) * ts, .bold)).foregroundStyle(soft)
         }
     }
 
@@ -1071,7 +1003,7 @@ struct PremiumStoreView: View {
         Circle().fill(SpeciesInfo.of(species).look.dot).frame(width: size, height: size).overlay(Circle().strokeBorder(Color.white, lineWidth: max(2, size / 12))).accessibilityHidden(true)
     }
     private var bundleA11y: String { "The Jelly Spring, \(SpringLineup.onSale.count) Jelmiko, \(PremiumCardState.cardSpoken(store.cardPhase))" }
-    /// Right-hand words of the card (the same words the pack cards use): "Loading" until a product request has finished, "Costs real money" once an on-sale Jelmiko has a price, "Not available right now" only after a request finished with none.
+    /// Right-hand words of the card (the same words the pack cards use): "Loading" until a product request has finished, "Costs Real Money" once an on-sale Jelmiko has a price, "Not Available Right Now" only after a request finished with none.
     @ViewBuilder private func bundleState(ts: CGFloat = 1, stacked: Bool) -> some View {
         let phase = store.cardPhase
         if phase == .loaded {
@@ -1113,12 +1045,12 @@ struct PremiumStoreView: View {
         .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(bundleA11y).accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-card-bundle")
     }
 
-    /// The card's price, stacked at the right so "Costs real money" never wraps beside it.
+    /// The card's price, stacked at the right so "Costs Real Money" never wraps beside it.
     @ViewBuilder private func cardPrice(_ p: Pack) -> some View {
         if !store.owns(pack: p), let price = store.price(for: p) {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(price).font(Lux.font(18, .black)).foregroundStyle(Lux.cream)
-                Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
+                Text("Costs Real Money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
             }
             .accessibilityElement(children: .combine).accessibilityLabel("\(price). Costs real money.")
         } else { priceLine(p, onDark: true).multilineTextAlignment(.trailing) }
@@ -1162,7 +1094,7 @@ struct PremiumStoreView: View {
                 AudioHub.shared.uiTap(); restoring = true
                 Task { let ok = await store.restore(); restoring = false; message = ok ? "Your packs are restored." : "Could not check right now. Please try again." }
             } label: {
-                Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: 44, minHeight: 44)
+                Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("premium-restore")
             if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }

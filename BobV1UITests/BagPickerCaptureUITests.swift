@@ -18,7 +18,7 @@ final class BagPickerCaptureUITests: XCTestCase {
         sleep(4)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'who-'")).count, 2)
         XCTAssertEqual(app.otherElements["bag-boosts"].exists, false)
-        XCTAssertTrue(app.otherElements["lobby-picker-empty"].exists || app.staticTexts["Empty slot"].exists)
+        XCTAssertTrue(app.otherElements["lobby-picker-empty"].exists || app.staticTexts["Empty Slot"].exists)
         try? XCUIScreen.main.screenshot().image.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
         app.terminate()
     }

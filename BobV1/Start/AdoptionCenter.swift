@@ -85,12 +85,9 @@ struct AdoptionCenter: View {
     @State private var name = ""
     @State private var celebrating = false
     @State private var wallet = DropsWallet()
-    /// The Full Game's press-and-hold check is up.
-    @State private var unlockGate = false
-    /// The premium store, opened from the locked button when the Full Game's price is not there (the same host the Shop uses; its own book, the Spring having no room behind it).
-    @State private var premiumBook: StoreBook?
-    @State private var premiumRequest: CGPoint?
-    @State private var premiumOpen = false
+    /// The Full Game page, opened by the locked button (its own screen: FullGamePage.swift).
+    @State private var fullGameRequest = false
+    @State private var fullGameOpen = false
     /// Real-money side of the specials (StoreKit 2): what is owned, the App Store's prices, pending purchases.
     private let store = SpringStore.shared
     @State private var home: [Int]
@@ -278,14 +275,13 @@ struct AdoptionCenter: View {
             }
         }
         #endif
-        .parentGate(isPresented: $unlockGate, always: true) { unlockNow() }
         .task { if mode == .more, store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the Spring opens)
-        .accessibilityHidden(premiumOpen)
-        .overlay { if let b = premiumBook { PremiumStoreHost(book: b, request: $premiumRequest, isOpen: $premiumOpen, onClosed: handBackCamera) } }
+        .accessibilityHidden(fullGameOpen)
+        .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen, onClosed: handBackCamera) }
         .accessibilityIdentifier("adoption-center")
     }
 
-    /// The premium store's host lets the shared orbit camera go (PhotoCam) a moment after it closes (PremiumStoreHost.restoreGlobals); this puts the Spring's own camera back for the step it is on, or the Jelmiko comes back too big.
+    /// The Full Game page's host lets the shared orbit camera go (PhotoCam) a moment after it closes (FullGameHost.restoreGlobals); this puts the Spring's own camera back for the step it is on, or the Jelmiko comes back too big.
     private func handBackCamera() {
         if step == .pick { camera.setRow(species: pick) } else if step == .naming { camera.setNaming() } else { camera.setSpecies(pick); camera.engage() }
     }
@@ -309,12 +305,12 @@ struct AdoptionCenter: View {
     private static func padMargin(_ size: CGSize) -> CGFloat { HUDLayout.isPad && min(size.width, size.height) > 600 ? min(40, max(24, size.width * 0.03)) : 0 }
 
     /// iPad: where the Spring's first-visit tip card may stand (window points; its bottom edge is the slot's bottom): clear of every control. Upright: over the stage, 12 above the info card.
-    /// Sideways: under the stage in the left pane, below the "Drag to spin" pill row. nil on iPhone, small windows and large text (the card keeps its own place).
+    /// Sideways: under the stage in the left pane, below the "Drag to Spin" pill row. nil on iPhone, small windows and large text (the card keeps its own place).
     static func tipSlot(_ size: CGSize, landscape: Bool, bigText: Bool) -> CGRect? {
         guard padMargin(size) > 0, !bigText else { return nil }
         if landscape {
             let L = padLand(size, landH: headerHeight(more: true, rows: 1, tabs: true), pick: false)
-            return CGRect(x: L.m, y: 0, width: L.pane, height: L.stageY + 426 * L.us - 8)          // (above the "Drag to spin" pill row: 426 design units down the stage)
+            return CGRect(x: L.m, y: 0, width: L.pane, height: L.stageY + 426 * L.us - 8)          // (above the "Drag to Spin" pill row: 426 design units down the stage)
         }
         let P = padPort(size)
         return CGRect(x: 0, y: 0, width: size.width, height: (P.cardY + P.top) * P.u - 12)
@@ -537,7 +533,7 @@ struct AdoptionCenter: View {
     static func padPort(_ size: CGSize) -> PadPort {
         let sg = padPortSG
         let hdrTop: CGFloat = 30, stageY = hdrTop + 60, ctaH: CGFloat = 75
-        let cardY = stageY + 133 + (456 - 133) * sg + 11          // (stage block local y 133 = the tallest heads' line, 456 = the "Drag to spin" pill's bottom; the card sits 11 under it)
+        let cardY = stageY + 133 + (456 - 133) * sg + 11          // (stage block local y 133 = the tallest heads' line, 456 = the "Drag to Spin" pill's bottom; the card sits 11 under it)
         let need = cardY + 252 + 13 + ctaH + 24
         let u = min((size.width - 2 * padMargin(size)) / 440, size.height / need)
         let w = size.width / u, h = size.height / u
@@ -1108,7 +1104,7 @@ struct AdoptionCenter: View {
         }
         return rows
     }
-    /// The "Rare find" tag shows for the top tier (4,000 coins), beside the subtitle.
+    /// The "Rare Find" tag shows for the top tier (4,000 coins), beside the subtitle.
     private var rareTagOn: Bool { JellyRoster.rareSpecies.contains(info.character) || mode == .more && info.isSpecial && AdoptionPrice.tierCoins(for: info.character) >= AdoptionPrice.rareSpecial }
 
     /// The still home-room status line (Jelly Spring only): how many Jelbies are home and how many more fit.
@@ -1127,7 +1123,7 @@ struct AdoptionCenter: View {
     }
 
     /// The line under the big name: the species' epithet, or the pick page's question.
-    private var epithetLine: String { step == .pick ? "Which one will it be?" : info.epithet }
+    private var epithetLine: String { step == .pick ? "Which One Will It Be?" : info.epithet }
     private var headerLabel: String {
         let lead = mode == .more ? "The Jelly Spring. \(roomText). Every Jelmiko here is happy to meet you. " : ""
         switch step {
@@ -1166,7 +1162,7 @@ struct AdoptionCenter: View {
     private func dx(_ x: Float) -> CGFloat { 10 + 420 * CGFloat(x) }
     private func dy(_ y: Float) -> CGFloat { 46 + 420 * CGFloat(y) }
 
-    /// The pedestal (one wide one under the row), the Jelbie(s) standing on it (transparent 3D, no room), the arrows and the "Drag to spin" pill, or on the pick page the
+    /// The pedestal (one wide one under the row), the Jelbie(s) standing on it (transparent 3D, no room), the arrows and the "Drag to Spin" pill, or on the pick page the
     /// tap bands with their name chips.
     /// How far the tallest head pieces stand above the feet on the species page, in canvas units (measured on all 27 pages: only Matcha's antennas, 261, reach the colour dots; the next, Teddy's ears, stop 5 units short).
     private static let headRise: [Int: CGFloat] = [2: 261]
@@ -1324,7 +1320,7 @@ struct AdoptionCenter: View {
     private var dragPill: some View {
         HStack(spacing: 7) {
             Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .heavy))
-            Text("Drag to spin").font(SK.font(15, .heavy))
+            Text("Drag to Spin").font(SK.font(15, .heavy))
         }
         .foregroundStyle(SK.ink).frame(width: 120, height: 30)
         .background(Capsule().fill(Color.white.opacity(0.58)))
@@ -1483,7 +1479,7 @@ struct AdoptionCenter: View {
         guard let v = c.variant else { return ("Shade", "Classic", look.dot) }
         let s = v.swatch
         let dot = Color(red: Double(s.x), green: Double(s.y), blue: Double(s.z))
-        return (v.title == "Soft" || v.title == "Deep" ? "Shade" : "Rare colour", v.displayTitle, dot)
+        return (v.title == "Soft" || v.title == "Deep" ? "Shade" : "Rare Colour", v.displayTitle, dot)
     }
 
     private func rareTag(id: String = "adopt-rare-tag") -> some View {
@@ -1546,17 +1542,17 @@ struct AdoptionCenter: View {
                     Text(p.blurb).font(SK.font(15, .medium)).foregroundStyle(SK.ink.opacity(0.75)).lineLimit(1).offset(x: 18, y: 60)
                     if row {
                         HStack(alignment: .top, spacing: 8) {
-                            stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
+                            stackTile("Favourite Snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
                             stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
-                            stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
+                            stackTile("Jelly Show Style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
                             stackTile("Signature", symbol: info.signatureIcon, tint: SK.ink, dot: nil, value: info.signature, u: u)
                         }
                         .frame(width: cw - 244, height: height - 24).offset(x: 230, y: 12)
                     } else {
                     HStack(alignment: .top, spacing: 8) {
-                        stackTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
+                        stackTile("Favourite Snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name, u: u)
                         stackTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value, u: u)
-                        stackTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
+                        stackTile("Jelly Show Style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle, u: u)
                     }
                     .frame(width: cw - 28, height: 96).offset(x: 14, y: 94)
                     if height > Self.pickCardH + 20 {          // the portrait card: a second row of the species' own facts
@@ -1590,9 +1586,9 @@ struct AdoptionCenter: View {
                 Text(p.blurb).font(SK.font(16, .medium)).foregroundStyle(SK.ink.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                 let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
                 layout {
-                    pickTile("Favourite snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
+                    pickTile("Favourite Snack", symbol: snack.symbol, tint: snack.tint, dot: nil, value: snack.name)
                     pickTile(shade.label, symbol: nil, tint: SK.ink, dot: shade.dot, value: shade.value)
-                    pickTile("Jelly Show style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle)
+                    pickTile("Jelly Show Style", symbol: nil, tint: SK.ink, dot: showStyleColor(p), value: p.showStyle)
                 }
             }
         }
@@ -1680,27 +1676,16 @@ struct AdoptionCenter: View {
     private var ctaID: String { step == .species ? "adopt-meet" : "adopt-pick" }
     /// The species page always opens the pick page (browsing is never blocked); the price is checked per candidate there.
     private var ctaEnabled: Bool { step == .pick ? canAdopt : true }
-    /// The locked Spring's one button: "Unlock Full Game · <App Store price>" with the real-money line under it. The press-and-hold check comes first (the same one the premium store uses).
+    /// The locked Spring's one button: "Unlock Full Game · <App Store price>". It opens the Full Game page, which holds the real-money line, the press-and-hold check and the buy.
     private var unlockText: String { FullGameCTA.label(price: store.fullGamePrice, pending: store.isFullGamePending) }
     private var unlockAct: FullGameCTA { FullGameCTA.action(hasPrice: store.fullGamePrice != nil, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
     private var unlockEnabled: Bool { unlockAct != .wait }
     private func unlockLabel(_ u: CGFloat) -> some View {
-        Text(unlockText)          // (no "Costs real money" line here: the premium store says it; the price is on the button)
+        Text(unlockText)          // (no "Costs Real Money" line here: the Full Game page says it; the price is on the button)
             .accessibilityLabel(store.fullGamePrice.map { "Unlock Full Game, \($0)." } ?? (store.isFullGamePending ? unlockText : FullGameCTA.accessibilityNoPrice))
     }
-    private func unlockNow() { Task { if await store.buyFullGame() == .success { AudioHub.shared.play(.sparkle, volume: 0.7) } } }
-    /// The locked button: with a price the hold check comes first; with none (not loaded, failed, offline) it opens the premium store at its Full Game card, which asks the App Store again.
-    private func unlockTapped() {
-        switch unlockAct {
-        case .buy: unlockGate = true
-        case .openStore: openPremiumStore()
-        case .wait: break
-        }
-    }
-    private func openPremiumStore() {
-        if premiumBook == nil { premiumBook = StoreBook(wallet: wallet) }
-        DispatchQueue.main.async { premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY) }
-    }
+    /// The locked button opens the Full Game page (price or not: the page buys, or asks the App Store again). Only a pending approval holds it.
+    private func unlockTapped() { if unlockAct != .wait { fullGameRequest = true } }
     private func ctaAction() {
         guard !locked else { return }
         switch step {
@@ -1770,7 +1755,7 @@ struct AdoptionCenter: View {
         SpringStates.pick(first: mode == .first, hasPick: pickedCand != nil, home: home.count, camp: camp.count, wallet: wallet.count, price: price)
     }
     /// "Bring <name> home", or "Send <name> to Camp" when home is full.
-    private var namingText: String { mode == .first ? "Bring \(finalName) home" : SpringStates.namingText(name: finalName, home: home.count, camp: camp.count) }
+    private var namingText: String { mode == .first ? "Bring \(finalName) Home" : SpringStates.namingText(name: finalName, home: home.count, camp: camp.count) }
 
     /// The big dark-brown pill with a darker bottom lip.
     private func ctaButton<T: View>(_ title: T, enabled: Bool, id: String, width: CGFloat = 400, big: Bool = false, _ action: @escaping () -> Void) -> some View {
@@ -1831,7 +1816,7 @@ struct AdoptionCenter: View {
     // MARK: steps (species -> pick -> naming)
 
     private var backSymbol: String { step != .species || mode == .first ? "chevron.left" : "xmark" }
-    private var backLabel: String { step != .species ? "Back" : (mode == .first ? "Back to the menu" : "Close") }
+    private var backLabel: String { step != .species ? "Back" : (mode == .first ? "Back to the Menu" : "Close") }
     /// One step back: naming -> pick (the pick is kept) -> species -> the menu / the room.
     private func goBack() {
         switch step {
