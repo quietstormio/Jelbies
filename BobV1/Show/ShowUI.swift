@@ -22,6 +22,8 @@ enum ShowUI {
     static func ordinal(_ p: Int) -> String { p == 1 ? "1st" : p == 2 ? "2nd" : p == 3 ? "3rd" : "\(p)th" }
     /// A stat 0...1 as the jar's number (0...100).
     static func pts(_ v: Float) -> Int { Int((min(max(v, 0), 1) * 100).rounded()) }
+    /// The lobby Score row's note: your forecast, and the rivals' average SCORE (it is a score out of 300, not a head count).
+    static func scoreNote(total: Int, rivals: Int) -> String { "about \(total) of 300\nRivals score about \(rivals)" }
     static func glowOf5(_ g: Float) -> Int { Int((min(max(g, 0), 1) * 5).rounded()) }
     /// The next rank's rivals reach about here in their main stat (the gold dashed line on the jars).
     static func target(after unlocked: [ShowRank]) -> (rank: ShowRank, level: Float)? {
@@ -854,7 +856,7 @@ struct StudioScreen: View {
         let main = p?.stats.condition(theme.main.condition) ?? 0, friend = p?.stats.condition(theme.friend.condition) ?? 0
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
         let card = LobbyStatsCard(title: "Show ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
-            LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: "about \(fc.total) of 300\nabout \(fc.rivals) entrants"),
+            LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: ShowUI.scoreNote(total: fc.total, rivals: fc.rivals)),
             LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
             LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
             LobbyStatRow(label: "Food", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: "\(theme.main.title) \(ShowUI.pts(main)) \u{00B7} \(theme.friend.title) \(ShowUI.pts(friend))"),
