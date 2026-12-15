@@ -89,7 +89,7 @@ struct CoachCard: View {
     var body: some View {
         if confirming, onDisable != nil {
             // "Disable Helpers?": the same card, same place and width, with Yes (the primary button) and No (the quiet chip). No goes back to the card; Yes turns every tip and coach card off.
-            CoachCard(symbol: "lightbulb.slash", title: "Disable Helpers?", button: "Yes", buttonID: "disable-yes", buttonHint: "Turns off all tips",
+            CoachCard(symbol: "lightbulb.slash", title: "Disable Helpers?", text: "This turns off all tips and how-to cards. You can turn them back on anytime in Settings \u{203A} Show Tips Again.", button: "Yes", buttonID: "disable-yes", buttonHint: "Turns off all tips",
                       onButton: { confirming = false; onDisable?() }, onSkip: { confirming = false }, pointer: pointer, width: width, maxHeight: maxHeight,
                       identifier: identifier + "-disable", padScaled: padScaled, scaleOverride: scaleOverride, compact: compact,
                       skipLabel: "No", skipIcon: nil, skipHint: "Goes back to the card", skipID: "disable-no", chipHeight: compact ? 34 : 44)

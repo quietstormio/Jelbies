@@ -250,7 +250,7 @@ struct SettingsScreen: View {
                 close()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Tutorial.shared.replayFromSettings(name: n) }          // after the Settings cover is gone
             }
-            actionRow("Show tips again", "lightbulb", id: "settings-tips-again") { TipBook.shared.resetFlags(); tipsAgainLine = true; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { tipsAgainLine = false } }
+            actionRow("Show Tips Again", "lightbulb", id: "settings-tips-again") { TipBook.shared.resetFlags(); tipsAgainLine = true; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { tipsAgainLine = false } }
             if tipsAgainLine {
                 Text("Tips will show again.").font(CloudTheme.font(13, .medium)).foregroundStyle(ink.opacity(0.75)).accessibilityIdentifier("settings-tips-again-line")
             }

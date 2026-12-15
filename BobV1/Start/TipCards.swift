@@ -167,7 +167,7 @@ struct TipOverlay: View {
             let view = TipCardView(card: card, width: w, pointerX: landscape ? nil : pointer, maxHeight: max(room, 160)) { TipBook.shared.dismiss() }
                 .background(GeometryReader { g in Color.clear.preference(key: TipFrameKey.self, value: g.frame(in: .global)) })
                 .background(TipFrameProbe())
-                .onPreferenceChange(TipFrameKey.self) { TipBook.shared.cardFrame = $0 }
+                .onPreferenceChange(TipFrameKey.self) { if $0.width > 0, $0.height > 0 { TipBook.shared.cardFrame = $0 } }          // (never a zero frame while the card is up: the swap to "Disable Helpers?" reported one, so the tip window let the next tap, on No, through to the screen behind)
                 .onPreferenceChange(CoachButtonFrameKey.self) { TipBook.shared.gotItFrame = $0 }
                 .onAppear { TipBook.shared.passThrough = landscape && card.id == "town" }
             Group {
