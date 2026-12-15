@@ -161,10 +161,12 @@ final class ParkBook {
         var day = ""; var love: [String: Float] = [:]; var giftDay = ""; var lastVisitGifted: Bool?
         /// Visits since the last gift (park-variety-r1; absent in an old save = 0). Only visits that planned for a gift count.
         var dryVisits = 0
-        init(day: String = "", love: [String: Float] = [:], giftDay: String = "", lastVisitGifted: Bool? = nil, dryVisits: Int = 0) { self.day = day; self.love = love; self.giftDay = giftDay; self.lastVisitGifted = lastVisitGifted; self.dryVisits = dryVisits }
+        /// parkfast-r1: park visits counted in this save (a gift can come on every 3rd; absent in an old save = 0).
+        var giftVisits = 0
+        init(day: String = "", love: [String: Float] = [:], giftDay: String = "", lastVisitGifted: Bool? = nil, dryVisits: Int = 0, giftVisits: Int = 0) { self.giftVisits = giftVisits; self.day = day; self.love = love; self.giftDay = giftDay; self.lastVisitGifted = lastVisitGifted; self.dryVisits = dryVisits }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            day = c.value(.day, ""); love = c.value(.love, [:]); giftDay = c.value(.giftDay, ""); lastVisitGifted = c.value(.lastVisitGifted, nil); dryVisits = c.value(.dryVisits, 0)
+            day = c.value(.day, ""); love = c.value(.love, [:]); giftDay = c.value(.giftDay, ""); lastVisitGifted = c.value(.lastVisitGifted, nil); dryVisits = c.value(.dryVisits, 0); giftVisits = c.value(.giftVisits, 0)
         }
     }
     @ObservationIgnored private var ledgerCache: Ledger?
@@ -186,6 +188,9 @@ final class ParkBook {
     /// The every-other-visit rhythm (kept across launches): did the last visit that planned for a gift give one?
     var lastVisitGifted: Bool { ledger.lastVisitGifted ?? false }
     func setLastVisitGifted(_ v: Bool) { var l = ledger; l.lastVisitGifted = v; if v { l.giftDay = Self.dayString(); l.dryVisits = 0 }; ledger = l }
+    /// Counts one more park visit (persisted) and returns its number: 1, 2, 3 ...
+    @discardableResult func countGiftVisit() -> Int { var l = ledger; l.giftVisits += 1; ledger = l; return l.giftVisits }
+    var giftVisits: Int { ledger.giftVisits }
     /// Visits that planned for a gift and had none since the last one (the guarantee counter).
     var dryVisits: Int { ledger.dryVisits }
     func setDryVisits(_ n: Int) { var l = ledger; l.dryVisits = max(0, n); ledger = l }

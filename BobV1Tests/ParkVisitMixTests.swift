@@ -161,18 +161,12 @@ final class ParkVisitMixTests: XCTestCase {
 
     // MARK: gifts and friendship rate
 
-    func testGiftRateAboutThirtyPercentAndNoLongDrought() {
-        var r = rng(6)
-        var dry = 0, gifts = 0, longest = 0
-        let visits = 20_000
-        for _ in 0..<visits {
-            if ParkGifts.isDue(dryVisits: dry, using: &r) { gifts += 1; dry = 0 } else { dry += 1; longest = max(longest, dry) }
-        }
-        let rate = Double(gifts) / Double(visits)
-        report("[variety] gift rate \(String(format: "%.1f", rate * 100)) % of visits (was ~46 %), longest drought \(longest)")
-        XCTAssertEqual(rate, 0.30, accuracy: 0.05)
-        XCTAssertLessThanOrEqual(longest, 4, "never a 5-visit drought")
-        XCTAssertTrue(ParkGifts.isDue(dryVisits: 4, using: &r))
+    func testGiftEveryThirdVisitOnly() {
+        let visits = 300
+        let gifts = (1...visits).filter { ParkGifts.isDue(visit: $0) }
+        report("[variety] gift rate \(gifts.count) of \(visits) visits (was ~30 %), every \(ParkGifts.everyNthVisit)rd")
+        XCTAssertEqual(gifts.count, visits / 3)
+        XCTAssertEqual(gifts.prefix(4).map { $0 }, [3, 6, 9, 12])
     }
 
     func testFriendshipIsAboutEightPercentFaster() {

@@ -409,13 +409,13 @@ extension GameCare {
         if let b = visitorBody.brain, b.commandedIdle == nil, b.idleState.kind == nil, case .none = b.script { b.startHopPlay(sim: visitorBody.sim, distance: 0.0001) }
     }
 
-    /// Plans the visit's gift: due on about 1 visit in 3 or 4, with one guaranteed after 4 dry visits (the count is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
+    /// Plans the visit's gift: due on every 3rd park visit (the count is saved in the ledger), the giver one of the visitors, the receiver one of the Jelbies that came.
     private func parkPlanGift() {
         let book = parkBook, work = book.work
         work.giftState = 0
-        var rng = SystemRandomNumberGenerator()
+        let visitNumber = book.countGiftVisit()          // (parkfast-r1: every park visit counts, persisted)
         guard !book.actors.isEmpty, !book.comers.isEmpty else { return }
-        guard ParkGifts.isDue(dryVisits: book.dryVisits, using: &rng) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // about 1 visit in 3 or 4, and always after 4 dry ones
+        guard ParkGifts.isDue(visit: visitNumber) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // a gift only on every 3rd visit
         work.giftState = 1; work.giftT = 0
         work.giftWait = Float.random(in: ParkTuning.giftWait)
         work.giftGiver = Int.random(in: 0..<book.actors.count)
