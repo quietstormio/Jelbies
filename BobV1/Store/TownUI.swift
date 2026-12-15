@@ -1,6 +1,6 @@
 //
 //  TownUI.swift
-//  Places to go: the "Go out" pill, the Town ("Where to?": a little map, the destinations; the player goes alone, the Jellies stay home), the Track panel (Waddle / Focus, prizes,
+//  Places to go: the "Go Out" pill, the Town ("Where To?": a little map, the destinations; the player goes alone, the Jellies stay home), the Track panel (Waddle / Focus, prizes,
 //  Go race; Train comes next), the Bag sheet (snacks / wear / care with a pink action each, the room-space meter) and the HUD buttons
 //  (Drops pill, Bag, Go out, the boost badge).
 //
@@ -9,7 +9,7 @@ import SwiftUI
 
 // MARK: - HUD pieces of the living room
 
-/// The round "Go out" button (left rail, a cream 48 pt circle like the book, bag and mic): it opens the Town ("Where to?").
+/// The round "Go Out" button (left rail, a cream 48 pt circle like the book, bag and mic): it opens the Town ("Where To?").
 struct GoOutButton: View {
     var action: () -> Void
     var body: some View {
@@ -20,9 +20,9 @@ struct GoOutButton: View {
                 .foregroundStyle(CareMenu.brown).frame(width: HUDTuning.railWidth, height: HUDTuning.railRow).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Go out").accessibilityIdentifier("go-out")
+        .accessibilityLabel("Go Out").accessibilityIdentifier("go-out")
         .accessibilityHint("Opens the Town: Jelly Race, Shop, Jelly Show, Jelly Volleyball")
-        .accessibilityShowsLargeContentViewer { Label("Go out", systemImage: "door.left.hand.open") }
+        .accessibilityShowsLargeContentViewer { Label("Go Out", systemImage: "door.left.hand.open") }
         .keyboardShortcut("o", modifiers: .command)
     }
 }
@@ -180,7 +180,7 @@ struct TownView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var townScenePhase
-    /// The "Where to?" filter: never saved. Every time the Town opens (or comes back from a place, or from the background) it starts on All.
+    /// The "Where To?" filter: never saved. Every time the Town opens (or comes back from a place, or from the background) it starts on All.
     @State private var categoryRaw = TownCategory.all.rawValue
     private let spring = SpringStore.shared
     @State private var fullGameRequest = false
@@ -204,24 +204,24 @@ struct TownView: View {
     private var category: TownCategory { TownCategory(rawValue: categoryRaw) ?? .all }
 
     private var places: [Place] {
-        let visit = care.guestStatusText() ?? "Invite a friend over"
+        let visit = care.guestStatusText() ?? "Invite a Friend Over"
         let atHome = JellyRoster.savedIDs().count
         let campCount = JellyCamp.saved().count
         let open = SpringStates.townEnabled(home: atHome, camp: campCount)          // closed only when home AND Jelmiko Camp are full
         return [
-            Place(id: "town-shop", title: "Shop", sub: "Food, shoes, tricks", symbol: "bag.fill", color: SK.pink, cats: [.shops]) { go(.shop) },
+            Place(id: "town-shop", title: "Shop", sub: "Food, Shoes, Tricks", symbol: "bag.fill", color: SK.pink, cats: [.shops]) { go(.shop) },
             Place(id: "town-track", title: "Jelly Race", sub: "Race for JellyCoins", symbol: "flag.checkered", color: SK.sky, cats: [.play]) { go(.track) },
-            Place(id: "town-studio", title: "Jelly Show", sub: "Dress up and dance", symbol: "sparkles", color: SK.honey, cats: [.play]) { go(.studio) },
-            Place(id: "town-cafe", title: "Café", sub: care.isBedtimeHours ? TownRefusals.closedSub : care.cafeNobodyHungry ? "Nobody's hungry \u{00B7} drinks only" : "Treats with the gang", symbol: "cup.and.saucer.fill", color: SK.mint, cats: [.shops]) { cafe() },
-            Place(id: "town-park", title: "Park", sub: care.isBedtimeHours ? TownRefusals.closedSub : "Play with visitors", symbol: "tree.fill", color: SK.sky, cats: [.play, .friends]) { park() },
-            Place(id: "town-groom", title: "Jelly Spa", sub: care.groomGuestBlocker ?? (care.isBedtimeHours ? TownRefusals.closedSub : "Bubbles and clean-up"), symbol: "bubbles.and.sparkles.fill", color: SK.pink, cats: [.shops], enabled: care.groomGuestBlocker == nil) {
+            Place(id: "town-studio", title: "Jelly Show", sub: "Dress Up and Dance", symbol: "sparkles", color: SK.honey, cats: [.play]) { go(.studio) },
+            Place(id: "town-cafe", title: "Café", sub: care.isBedtimeHours ? TownRefusals.closedSub : care.cafeNobodyHungry ? "Nobody's Hungry \u{00B7} Drinks Only" : "Treats with the Gang", symbol: "cup.and.saucer.fill", color: SK.mint, cats: [.shops]) { cafe() },
+            Place(id: "town-park", title: "Park", sub: care.isBedtimeHours ? TownRefusals.closedSub : "Play with Visitors", symbol: "tree.fill", color: SK.sky, cats: [.play, .friends]) { park() },
+            Place(id: "town-groom", title: "Jelly Spa", sub: care.groomGuestBlocker ?? (care.isBedtimeHours ? TownRefusals.closedSub : "Bubbles and Clean-Up"), symbol: "bubbles.and.sparkles.fill", color: SK.pink, cats: [.shops], enabled: care.groomGuestBlocker == nil) {
                 if let why = care.groomGuestBlocker { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(why) } else { groom() }          // a friend is coming or here: the Jelly Wash stays closed (the tile says why)
             },
             Place(id: "town-friends", title: "Friends", sub: visit, symbol: "person.2.fill", color: SK.mint, cats: [.friends]) { go(.friends) },
-            Place(id: "town-beach", title: "Jelly Volleyball", sub: "Bump and spike", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", color: SK.honey, cats: [.play]) { go(.volley) },
+            Place(id: "town-beach", title: "Jelly Volleyball", sub: "Bump and Spike", symbol: UIImage(systemName: "figure.volleyball") != nil ? "figure.volleyball" : "sportscourt.fill", color: SK.honey, cats: [.play]) { go(.volley) },
             Place(id: "town-camp", title: "Jelmiko Camp", sub: CampUI.townSub(count: campCount), symbol: "tent.fill", color: SK.mint, cats: [.friends]) { camp() },
             Place(id: "town-adopt", title: "Jelly Spring", sub: SpringStates.townSub(home: atHome, camp: campCount), symbol: "drop.fill", color: SK.sky, cats: [.friends], enabled: open,
-                  tag: TownTag.mutationAvailable(day: JellyVariantBook.dayKey(), home: atHome, camp: campCount, rareNow: RareOffers.anyOnOffer()) ? "Rare colour today" : nil) { if !open { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(TownRefusals.springFull) } else { adopt() } },
+                  tag: TownTag.mutationAvailable(day: JellyVariantBook.dayKey(), home: atHome, camp: campCount, rareNow: RareOffers.anyOnOffer()) ? "Rare Colour Today" : nil) { if !open { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(TownRefusals.springFull) } else { adopt() } },
         ]
     }
 
@@ -331,7 +331,7 @@ struct TownView: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { coinsW = $0 })
                 }
                 // the title stands on the screen's centre line: the same room is kept free on both sides (the wider of the two pills + 10 pt); too long for it, it shrinks, never moves off centre
-                Text("Where to?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                Text("Where To?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
                     .padding(.horizontal, max(homeW, coinsW) + 10).frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -487,7 +487,7 @@ struct TownView: View {
                 .contentShape(shape)
         }
         .buttonStyle(TownTilePress())
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(p.title), \(p.sub)").accessibilityAddTraits(.isButton).accessibilityHint(p.enabled ? "" : "Closed for now")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(p.title), \(p.sub)").accessibilityAddTraits(.isButton).accessibilityHint(p.enabled ? "" : "Closed for Now")
         .opacity(p.enabled ? 1 : 0.55)
         .accessibilityIdentifier(p.id)
     }
@@ -497,7 +497,7 @@ struct TownView: View {
 /// The Town's closed-door lines (the tile says it before the tap; the tap says why on the message bar).
 enum TownRefusals {
     /// The small line under a place's name while the game already knows it is closed (the Spa, the Café and the Park close at night).
-    static let closedSub = "Closed until morning"
+    static let closedSub = "Closed Until Morning"
     static let springFull = "The Jelly Spring has no room right now. Home and Camp are full."
 }
 
@@ -610,7 +610,7 @@ struct TrackPanel: View {
             } right: {
                 runnerCard(prof).padding(.top, compact ? 0 : 12)
             } bar: {
-                LobbyBottomBar(playID: "track-race", playTitle: "Go race", playIcon: .flag, blocked: blocker != nil, why: blocker, upgradeID: "track-upgrade",
+                LobbyBottomBar(playID: "track-race", playTitle: "Go Race", playIcon: .flag, blocked: blocker != nil, why: blocker, upgradeID: "track-upgrade",
                                upgradePoints: prof.map { care.upgrades.points(.race, character: $0.character) } ?? 0, upgrade: { setUpgrade(true) }, play: race)
             }.grid(3)          // (iPad sideways: the six courses as 3 x 2 when that fits)
             .accessibilityHidden(howOpen || upgradeOpen || badge != nil)
@@ -665,7 +665,7 @@ struct TrackPanel: View {
         }
         let owned = StoreCatalog.items.filter { $0.food != nil && ($0.perk == .zoomies || $0.perk == .focus) && care.store.count($0.id) > 0 }
         let foods = owned.isEmpty ? ["donut", "sandwich"].compactMap { StoreCatalog.item($0) }.map { tile($0, 0) } : owned.map { tile($0, care.store.count($0.id)) }
-        return [UpgradePowerTile(id: UpgradePowerTile.noneID, name: "None", tag: "No boost", item: nil, count: 0)] + foods
+        return [UpgradePowerTile(id: UpgradePowerTile.noneID, name: "None", tag: "No Boost", item: nil, count: 0)] + foods
     }
 
     private func chosenTile(_ p: JellyProfile) -> String {
@@ -695,7 +695,7 @@ struct TrackPanel: View {
                               grandChampion: { care.race.trophies.shelf(character: $0.character).wonEveryCourse },
                               onBadge: { badge = $0 }) { who = $0 }
                 .padding(.bottom, 6)
-            LobbyStatsCard(title: "Jelly Race stats", groups: [LobbyStatGroup(id: "track-stats", rows: [
+            LobbyStatsCard(title: "Jelly Race Stats", groups: [LobbyStatGroup(id: "track-stats", rows: [
                 LobbyStatRow(label: "Speed", value: prof?.stats.waddle ?? 0, color: SK.pink),
                 LobbyStatRow(label: "Focus", value: prof?.stats.focus ?? 0, color: SK.sky),
             ])], id: "track-runner", trailing: {
@@ -734,7 +734,7 @@ struct BagSheet: View {
     init(care: GameCare, who: Int, tab: BagTab? = nil, contentHeight: ((CGFloat) -> Void)? = nil, close: @escaping () -> Void) {
         self.contentHeight = contentHeight; self.care = care; self._who = State(initialValue: who); self.close = close; self.fromHUD = tab != nil
         let asked: BagTab = tab ?? BagTab(rawValue: { let n = (UserDefaults.standard.string(forKey: "StoreTab") ?? "").capitalized; return n == "Decor" ? "Furniture" : n }()) ?? .food          // (-StoreTab decor: capture aid)
-        // 2026-11-15 (the user's ask: "Remove Furniture section"): the Shop sells no furniture, so the Furniture tab exists only while the player owns a piece.
+        // 2026-11-15 (the user's ask: "Remove Furniture Section"): the Shop sells no furniture, so the Furniture tab exists only while the player owns a piece.
         // A Bag asked to open on it (the HUD's Decor button) opens on Toys when there is none.
         let ownsFurniture = StoreCatalog.decorItems(.furniture).contains { care.store.count($0.id) > 0 }
         self._tab = State(initialValue: asked == .furniture && !ownsFurniture ? .toys : asked)
@@ -746,7 +746,7 @@ struct BagSheet: View {
     /// The tabs listed: Furniture only while the player owns a piece (the Shop no longer sells any, 2026-11-15).
     private var tabs: [BagTab] { Self.visibleTabs(book: book) }
     static func visibleTabs(book: StoreBook) -> [BagTab] { BagTab.allCases.filter { $0 != .furniture || !StoreCatalog.decorItems(.furniture).filter { book.count($0.id) > 0 }.isEmpty } }
-    /// The "Arrange the room" button (move or put away placed pieces) shows on the Furniture and Toys tabs while anything is placed. Reached from the suitcase Bag, not from the paw menu.
+    /// The "Arrange the Room" button (move or put away placed pieces) shows on the Furniture and Toys tabs while anything is placed. Reached from the suitcase Bag, not from the paw menu.
     static func offersArrange(tab: BagTab, book: StoreBook) -> Bool { tab.isDecor && !book.placedDecor.isEmpty }
     private func entries(_ t: BagTab) -> [StoreItem] {
         switch t {
@@ -777,10 +777,10 @@ struct BagSheet: View {
                     DropsPill(wallet: care.bath.wallet)
                     Button { close() } label: {
                         Image(systemName: "xmark").font(.system(size: 15, weight: .black)).foregroundStyle(SK.ink).frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.85)))
-                    }.buttonStyle(.plain).accessibilityLabel("Close bag").accessibilityIdentifier("bag-close")
+                    }.buttonStyle(.plain).accessibilityLabel("Close Bag").accessibilityIdentifier("bag-close")
                 }
                 .background { if fromHUD, tab == .wear { TipAnchor("dress", delay: 0.4) } }
-                LobbyJelbiePicker(care: care, title: "Who is it for?", selected: [who], emptyLabel: "Empty slot", portraitCap: HUDLayout.isShortPhone ? 52 : vsc == .compact ? 84 : 140, sideBySide: vsc == .compact || HUDLayout.isShortPhone, showNote: false, pick: { who = $0 })
+                LobbyJelbiePicker(care: care, title: "Who Is It For?", selected: [who], emptyLabel: "Empty Slot", portraitCap: HUDLayout.isShortPhone ? 52 : vsc == .compact ? 84 : 140, sideBySide: vsc == .compact || HUDLayout.isShortPhone, showNote: false, pick: { who = $0 })
                 if HUDLayout.isPad, typeSize < .xxxLarge {          // iPad (larger type falls back to the scrolling row below so labels never truncate): all six tabs share the card's width (no clipped "Ro" at the edge); the label shrinks a touch if it must
                     HStack(spacing: 6) {
                         ForEach(tabs) { t in
@@ -804,7 +804,7 @@ struct BagSheet: View {
                 if tab == .wear { wearTab }
                 if Self.offersArrange(tab: tab, book: book) {
                     Button { AudioHub.shared.uiTap(); close(); care.beginArrange() } label: {
-                        HStack(spacing: 8) { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 15, weight: .heavy)); Text("Arrange the room").font(SK.font(15, .black)) }
+                        HStack(spacing: 8) { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 15, weight: .heavy)); Text("Arrange the Room").font(SK.font(15, .black)) }
                             .foregroundStyle(SK.ink).frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(SK.honey))
                     }.buttonStyle(.plain).accessibilityIdentifier("bag-arrange")
                 }
@@ -854,10 +854,10 @@ struct BagSheet: View {
                     }
                     Spacer(minLength: 0)
                     if here {
-                        Text("Home now").font(SK.font(14, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44)
+                        Text("Home Now").font(SK.font(14, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44)
                             .background(Capsule().fill(SK.mint.opacity(0.85))).accessibilityIdentifier("bag-room-here-\(d.id.rawValue)")
                     } else {
-                        pink("Move in", enabled: true) {
+                        pink("Move In", enabled: true) {
                             if let why = care.switchRoom(d.id) { roomRefusal = why.message } else { close() }
                         }.accessibilityLabel("Move in to \(d.title)").accessibilityIdentifier("bag-room-movein-\(d.id.rawValue)")
                     }
@@ -870,15 +870,15 @@ struct BagSheet: View {
         }
     }
 
-    /// The picture frames the player owns (bought in the Shop's Rooms tab): "Hang a picture" opens the album to pick the photo, then the wall editor.
+    /// The picture frames the player owns (bought in the Shop's Rooms tab): "Hang a Picture" opens the album to pick the photo, then the wall editor.
     @ViewBuilder private var framesList: some View {
         let owned = book.ownedWallFrames
         if !owned.isEmpty {
-            Text("Picture frames").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            Text("Picture Frames").font(SK.font(18, .black)).foregroundStyle(SK.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                 .accessibilityAddTraits(.isHeader).id("bag-frames").accessibilityIdentifier("bag-frames-header")
             ForEach(owned, id: \.self) { f in
                 if let item = StoreCatalog.item("frame-\(f.rawValue)") {
-                    let hang = pink("Hang a picture", enabled: true) {
+                    let hang = pink("Hang a Picture", enabled: true) {
                         close()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { care.wallAlbumOpen = true }
                     }.accessibilityLabel("Hang a picture in the \(item.name) frame").accessibilityHint("Opens your album to pick a photo, then the wall editor.")
@@ -887,7 +887,7 @@ struct BagSheet: View {
                         ItemArt(item: item, size: 64)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).font(SK.font(16, .black)).foregroundStyle(SK.ink)
-                            Text(book.wallPicture?.frame == f ? "On the wall" : "Owned").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
+                            Text(book.wallPicture?.frame == f ? "On the Wall" : "Owned").font(SK.font(12, .heavy)).foregroundStyle(SK.muted)
                         }
                         Spacer(minLength: 0)
                     }
@@ -992,7 +992,7 @@ struct BagSheet: View {
         case .shoes, .wear:
             let slot = item.wear?.slot ?? .feet
             let wearing = book.worn(who, slot) == item.wear
-            pink(wearing ? "Take off" : "Wear", item, enabled: true) {
+            pink(wearing ? "Take Off" : "Wear", item, enabled: true) {
                 if wearing { book.takeOff(slot, from: who); wearNote = nil }
                 else if let w = item.wear {
                     // every copy is on someone: the copy worn longest moves here, and the note says so
@@ -1015,7 +1015,7 @@ struct BagSheet: View {
                         AudioHub.shared.uiTap()
                         if let p = book.placedDecor.last(where: { $0.kind.storeID == item.id }) { care.putAwayDecor(p.uid) }
                     } label: {
-                        Text("Put away").font(SK.font(14, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minWidth: 84, minHeight: 44)
+                        Text("Put Away").font(SK.font(14, .heavy)).foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minWidth: 84, minHeight: 44)
                             .background(Capsule().fill(Color.white.opacity(0.9)))
                     }.buttonStyle(.plain).accessibilityLabel("Put away \(item.name)").accessibilityIdentifier("bag-action-put-away-\(item.id)")
                 }
@@ -1025,7 +1025,7 @@ struct BagSheet: View {
         }
     }
 
-    /// The Sell button under the row's main action ("Sell +9"), or a disabled "Worn" / "In the room".
+    /// The Sell button under the row's main action ("Sell +9"), or a disabled "Worn" / "In the Room".
     @ViewBuilder
     private func sellButton(_ item: StoreItem) -> some View {
         switch book.sellState(item) {
@@ -1037,7 +1037,7 @@ struct BagSheet: View {
         case .worn:
             disabledSell("Worn", item)
         case .inRoom:
-            disabledSell("In the room", item)
+            disabledSell("In the Room", item)
         case .no:
             EmptyView()
         }
@@ -1101,7 +1101,7 @@ struct BagSheet: View {
             switch title {
             case "Feed": return who.map { "Feed \(item.name) to \($0)" } ?? "Feed \(item.name)"
             case "Wear": return who.map { "Wear \(item.name) on \($0)" } ?? "Wear \(item.name)"
-            case "Take off": return who.map { "Take \(item.name) off \($0)" } ?? "Take off \(item.name)"
+            case "Take Off": return who.map { "Take \(item.name) off \($0)" } ?? "Take off \(item.name)"
             case "Use": return who.map { "Use \(item.name) on \($0)" } ?? "Use \(item.name)"
             default: return "\(title) \(item.name)"
             }
@@ -1116,7 +1116,7 @@ struct BagSheet: View {
     private var roomMeter: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Room space").font(SK.font(14, .black)).foregroundStyle(SK.ink)
+                Text("Room Space").font(SK.font(14, .black)).foregroundStyle(SK.ink)
                 Spacer()
                 Text("\(book.roomUnitsUsed) of \(StoreTuning.roomCapacity) spots").font(SK.font(13, .heavy)).foregroundStyle(SK.muted)
             }

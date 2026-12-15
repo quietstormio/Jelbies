@@ -2,7 +2,7 @@
 //  SkinPackPage.swift
 //  The premium store's "cash Jelly Spring" (the store's bundle card opens it). It works like a Jelly Spring species page, in the store's gold palette: the Spring's five tab pills, one dot per Jelmiko of the
 //  open tab, one Jelmiko on the pedestal (live 3D, nothing worn, drag to spin), arrows / swipe, the name, the tagline and the About card (SpeciesInfo), and a pinned bar: the gold "<Name> . price" button
-//  for THAT Jelmiko (the existing one-species product), "Costs real money", Restore purchases, the always-on grown-up gate. The eight bundle members also carry a small gold-outline "All 8" button.
+//  for THAT Jelmiko (the existing one-species product), "Costs Real Money", Restore purchases, the always-on grown-up gate. The eight bundle members also carry a small gold-outline "All 8" button.
 //  Only the 1.0 lineup (SpringLineup.onSale) is here. Only one live stage runs: the store's own hero stage is not on screen under it.
 //  Layouts (all drawn in a design space that an iPad scales up, `k`): upright = header, tabs, dots, stage, About card, pinned bar; phone / iPad sideways = the stage on the left, the words and the bar on the right.
 //
@@ -34,7 +34,7 @@ struct SkinPackPage: View {
     private var info: SpeciesInfo { SpeciesInfo.of(species) }
     private var look: SpeciesLook { info.look }
 
-    /// What the gold button shows for the open Jelmiko: "Loading" until a product request has finished, "Not available right now" only after one finished with no price for him.
+    /// What the gold button shows for the open Jelmiko: "Loading" until a product request has finished, "Not Available Right Now" only after one finished with no price for him.
     private var buyState: PremiumCardState.Bar {
         PremiumCardState.bar(owned: store.owns(species), pending: store.isPending(species), price: store.price(for: species), settled: store.productsSettled)
     }
@@ -150,7 +150,7 @@ struct SkinPackPage: View {
             Image(systemName: "chevron.left").font(.system(size: 17, weight: .heavy)).foregroundStyle(Lux.cream)
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
         }
-        .buttonStyle(.plain).accessibilityLabel("Back to all packs").accessibilityIdentifier("premium-close")
+        .buttonStyle(.plain).accessibilityLabel("Back to All Packs").accessibilityIdentifier("premium-close")
     }
 
     private func header(size fs: CGFloat) -> some View {
@@ -296,7 +296,7 @@ struct SkinPackPage: View {
             restoring = true
             Task { _ = await store.restore(); restoring = false }
         } label: {
-            Text(restoring ? "Restoring\u{2026}" : "Restore purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().lineLimit(1).minimumScaleFactor(0.75).frame(minWidth: 44, minHeight: 44)
+            Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.85)).underline().lineLimit(1).minimumScaleFactor(0.75).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("spring-restore")
     }
@@ -343,7 +343,7 @@ struct SkinPackPage: View {
     private var costsLine: some View {
         HStack(spacing: 6) {
             Image(systemName: "creditcard").font(.system(size: 13, weight: .bold)).foregroundStyle(Lux.gold)
-            Text("Costs real money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Costs Real Money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(height: 18)
     }

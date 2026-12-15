@@ -49,7 +49,7 @@ final class NoSilentRefusalTests: XCTestCase {
         XCTAssertEqual(said { r.care.requestGroom() }, "The Jelly Spa is closed at night. Come back in the morning!")
         XCTAssertEqual(said { r.care.requestCafe() }, CafeBlock.night.message)
         XCTAssertEqual(said { r.care.requestPark() }, "It's bedtime, so the park is closed. It opens in the morning!")
-        XCTAssertEqual(TownRefusals.closedSub, "Closed until morning")
+        XCTAssertEqual(TownRefusals.closedSub, "Closed Until Morning")
     }
 
     func testAMealOutStopsARaceAShowAndAMatchOutLoud() {

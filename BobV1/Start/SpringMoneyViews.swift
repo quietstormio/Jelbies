@@ -15,7 +15,7 @@ struct SpringTag: View {
 
     var body: some View {
         switch kind {
-        case .rareFind: chip("sparkles", "Rare find", fill: SK.honey, id: "spring-tag-rare", small: true)
+        case .rareFind: chip("sparkles", "Rare Find", fill: SK.honey, id: "spring-tag-rare", small: true)
         case .yours: chip("checkmark.seal.fill", "Yours", fill: SK.mint, id: "spring-tag-yours", small: true)
         }
     }

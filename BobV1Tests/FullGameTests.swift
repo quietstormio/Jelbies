@@ -134,7 +134,7 @@ final class FullGameTests: XCTestCase {
     func testPendingWaitsWhateverThePrice() {
         XCTAssertEqual(FullGameCTA.action(hasPrice: false, pending: true, busy: false), .wait)
         XCTAssertEqual(FullGameCTA.action(hasPrice: true, pending: true, busy: false), .wait)
-        XCTAssertEqual(FullGameCTA.label(price: "$3.99", pending: true), "Waiting for approval")
+        XCTAssertEqual(FullGameCTA.label(price: "$3.99", pending: true), "Waiting for Approval")
     }
 
     // MARK: the Full Game page (its own screen, not a card in the premium store)
@@ -166,7 +166,7 @@ final class FullGameTests: XCTestCase {
     func testNoPriceButtonRetriesAndPriceButtonBuys() {
         XCTAssertEqual(FullGamePageKit.state(owned: false, price: nil, pending: false, busy: false), .offer(label: "Unlock Full Game", action: .retry), "no price: the button asks again")
         XCTAssertEqual(FullGamePageKit.state(owned: false, price: "$3.99", pending: false, busy: false), .offer(label: "Unlock Full Game \u{00B7} $3.99", action: .buy))
-        XCTAssertEqual(FullGamePageKit.state(owned: false, price: "$3.99", pending: true, busy: false), .offer(label: "Waiting for approval", action: .wait))
+        XCTAssertEqual(FullGamePageKit.state(owned: false, price: "$3.99", pending: true, busy: false), .offer(label: "Waiting for Approval", action: .wait))
     }
 
     func testPageListsOnlyWhatTheCodeGates() throws {

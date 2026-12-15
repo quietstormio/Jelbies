@@ -36,7 +36,7 @@ final class PackPageGateUITests: XCTestCase {
                     for _ in 0..<8 where !(el(app, "premium-featured-open").frame.midY > 60 && el(app, "premium-featured-open").frame.midY < H - 60) { self.drag(app, from: (W * 0.25, H * 0.8), to: (W * 0.25, H * 0.6)) }
                     el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6)
                 }
-                if !el(app, "premium-buy").exists { let l = app.staticTexts["Look inside"]; if l.exists { l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6) } }
+                if !el(app, "premium-buy").exists { let l = app.staticTexts["Look Inside"]; if l.exists { l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(6) } }
                 if !el(app, "premium-buy").exists { el(app, "premium-featured-open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap(); sleep(6) }
                 sleep(3)
             }

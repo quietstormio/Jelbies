@@ -27,7 +27,7 @@ struct PremiumBanner: View {
             let pulse = reduce ? 0.6 : 0.5 + 0.5 * sin(t * 2 * .pi / 2.8)
             let sweep = reduce ? -1 : Lux.smooth(t.truncatingRemainder(dividingBy: 4) / 4, 0, 0.4)          // 0...1 across, then rests until the next one
             row
-                .padding(16 * sc)
+                .padding(16 * sc).padding(.trailing, 22 * sc)
                 .frame(maxWidth: .infinity, minHeight: 76 * sc, alignment: .leading)
                 .background(shape.fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)))
                 .overlay { sheen(sweep).clipShape(shape).allowsHitTesting(false) }
@@ -40,15 +40,15 @@ struct PremiumBanner: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits. Premium packs. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
-        .overlay(alignment: .topTrailing) { closeBadge.offset(x: 13 * sc, y: -13 * sc) }          // (the badge's centre sits 9 pt in from the corner: mostly on the card, 10+ pt from the screen edge)
+        .overlay(alignment: .topTrailing) { closeBadge.offset(x: 1 * sc, y: -1 * sc) }          // (the round badge sits wholly inside the card, 8 pt in from the top and the right edge)
         .padding(.horizontal, 16).padding(.top, 20)
     }
 
-    /// A 30 pt cream badge on the corner (centre 9 pt inside it), inside a 44 pt tap area.
+    /// A 26 pt cream badge inside the card's top-right corner (8 pt in from both edges), inside a 44 pt tap area.
     private var closeBadge: some View {
         Button(action: onClose) {
-            Image(systemName: "xmark").font(.system(size: 13 * sc, weight: .bold)).foregroundStyle(SK.ink)
-                .frame(width: 30 * sc, height: 30 * sc)
+            Image(systemName: "xmark").font(.system(size: 11 * sc, weight: .bold)).foregroundStyle(SK.ink)
+                .frame(width: 26 * sc, height: 26 * sc)
                 .background(Circle().fill(SK.cream))
                 .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
                 .frame(width: 44 * sc, height: 44 * sc)
@@ -65,9 +65,9 @@ struct PremiumBanner: View {
                 .background(Circle().fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)))
                 .overlay(Circle().strokeBorder(Lux.gold, lineWidth: 1))
             VStack(alignment: .leading, spacing: 2 * sc) {
-                Text("Fresh fits").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
+                Text("Fresh Fits").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Premium packs \u{00B7} Costs real money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
+                Text("Premium Packs \u{00B7} Costs Real Money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

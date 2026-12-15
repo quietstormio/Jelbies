@@ -118,12 +118,13 @@ struct FullGamePageView: View {
         let textW = PadLayout.isPad ? min(colW, 920) : colW
         // Fill: the hero is as wide as the screen lets it be (the stage square's edges are empty, so a phone's hero may use the full width); when that leaves the picture shorter than the space,
         // the words grow to take the rest (about 430 pt of words at scale 1, 330 compact), so no empty band is left over.
-        let avail = H - (inset.top + 48) - (max(inset.bottom, Space.gutter) + 8)
+        let avail = H - (inset.top + (PadLayout.isPad ? 40 : 48)) - (max(inset.bottom, Space.gutter) + 8)
         let heroH = extentH * (PadLayout.isPad ? colW : W)
-        let wordsH: CGFloat = compact ? 330 : 430
+        let owned = store.hasFullGame          // (the owned page has no price note or Restore: less to fill, so the words get taller instead of the bands)
+        let wordsH: CGFloat = (compact ? 330 : 430) - (owned ? (compact ? 70 : 90) : 0)
         let fit = big ? baseTs : (avail - heroH) / wordsH
-        let ts = big ? baseTs : max(baseTs, min(fit, baseTs * (PadLayout.isPad ? 1.35 : 1.2)))
-        let air = big ? 1 : max(1, min(fit / ts, 1.8))          // (what the type cannot take, the spacing does: taller rows, a taller button, roomier gaps)
+        let ts = big ? baseTs : max(baseTs, min(fit, baseTs * (PadLayout.isPad ? 1.5 : 1.2)))
+        let air = big ? 1 : max(1, min(fit / ts, 2.2))          // (what the type cannot take, the spacing does: taller rows, a taller button, roomier gaps)
         let column = VStack(spacing: 0) {
             if big { hero(side: min(W - 2 * Space.gutter, 320)).padding(.bottom, Space.row) }
             else { heroFlex(maxSide: PadLayout.isPad ? colW : W).frame(maxHeight: .infinity) }
@@ -135,7 +136,7 @@ struct FullGamePageView: View {
             .frame(width: textW)
         }
         .frame(width: colW)
-        .padding(.top, inset.top + 48).padding(.bottom, max(inset.bottom, Space.gutter) + 8)
+        .padding(.top, inset.top + (PadLayout.isPad ? 40 : 48)).padding(.bottom, max(inset.bottom, Space.gutter) + 8)
         return Group {
             if big { ScrollView(.vertical) { column.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize) }
             else { column.frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -147,21 +148,22 @@ struct FullGamePageView: View {
         let left = max(inset.left, 0), right = max(inset.right, 0)
         if PadLayout.isPad { return AnyView(padLandscape(W: W, H: H, ts: ts, left: left, right: right)) }
         let gap = Space.section
-        let rightW = min(max(W * 0.40 - right, 300), 520)
+        let rightW = min(max(W * 0.36 - right, 300), 520)
+        let lair = max(1, min((H - 40) / 330, 1.5))          // (the spare height goes into the spacing, so both halves fill the screen)
         let heroW = W - left - right - rightW - gap - 2 * Space.gutter
         return AnyView(HStack(spacing: gap) {
             GeometryReader { g in
-                hero(side: max(min(heroW, (g.size.height - 16) / extentH), 120)).frame(width: g.size.width, height: g.size.height)
+                hero(side: max(min(heroW * 1.04, (g.size.height - 16) / extentH), 120)).frame(width: g.size.width, height: g.size.height)
             }
             .frame(width: heroW, height: H)
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
                     titleBlock(ts: ts, compact: true)
-                    perksCard(ts: ts, compact: true).padding(.top, Space.row)
-                    buyBlock(ts: ts).padding(.top, Space.row)
+                    perksCard(ts: ts, compact: true, air: lair).padding(.top, Space.row * lair)
+                    buyBlock(ts: ts, air: lair).padding(.top, Space.row * lair)
                 }
                 .frame(width: rightW)
-                .padding(.top, max(inset.top, 8) + 24).padding(.bottom, 8)
+                .padding(.vertical, 8)
                 .frame(minHeight: H)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -246,15 +248,28 @@ struct FullGamePageView: View {
 
     private func perksCard(ts: CGFloat, compact: Bool, air: CGFloat = 1) -> some View {
         let icon: CGFloat = (compact ? 28 : 32) * ts
-        return VStack(alignment: .leading, spacing: (compact ? 6 : 10) * ts * air) {
-            ForEach(FullGamePageKit.perks, id: \.text) { p in
-                HStack(spacing: 12 * ts) {
-                    Image(systemName: p.symbol).font(.system(size: icon * 0.47, weight: .heavy)).foregroundStyle(Lux.gold)
-                        .frame(width: icon, height: icon).background(Circle().fill(Color.white.opacity(0.08))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.45), lineWidth: 1))
-                    Text(p.text).font(Lux.font(17 * ts, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength: 0)
+        let sizes: [CGFloat] = [17, 16, 15, 14, 13, 12]
+        // One shared type size for all four rows: the biggest size at which the longest row fits (ViewThatFits tries them in turn).
+        func rows(_ fs: CGFloat, last: Bool = false) -> some View {
+            VStack(alignment: .leading, spacing: (compact ? 6 : 10) * ts * air) {
+                ForEach(FullGamePageKit.perks, id: \.text) { p in
+                    HStack(spacing: 12 * ts) {
+                        Image(systemName: p.symbol).font(.system(size: icon * 0.47, weight: .heavy)).foregroundStyle(Lux.gold)
+                            .frame(width: icon, height: icon).background(Circle().fill(Color.white.opacity(0.08))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.45), lineWidth: 1))
+                        Text(p.text).font(Lux.font(fs * ts, .bold)).foregroundStyle(Lux.cream).lineLimit(1).fixedSize(horizontal: !last, vertical: false)
+                        if last { Spacer(minLength: 0) }
+                    }
                 }
             }
+        }
+        let fitted = ViewThatFits(in: .horizontal) {
+            rows(sizes[0]); rows(sizes[1]); rows(sizes[2]); rows(sizes[3]); rows(sizes[4]); rows(sizes[5], last: true)
+        }
+        return HStack(spacing: 0) {
+            if PadLayout.isPad { Spacer(minLength: 0) }
+            fitted
+            Spacer(minLength: 0)
+            if PadLayout.isPad { EmptyView() }
         }
         .padding(.horizontal, (compact ? 12 : Space.card) * ts).padding(.vertical, (compact ? 12 : Space.card) * ts * air).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Space.cardRadius, style: .continuous).fill(Color.white.opacity(0.07))

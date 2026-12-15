@@ -42,7 +42,7 @@ nonisolated enum FullGameCTA: Equatable {
         return busy ? .wait : .buy
     }
     static func label(price: String?, pending: Bool) -> String {
-        if pending { return "Waiting for approval" }
+        if pending { return "Waiting for Approval" }
         return price.map { "Unlock Full Game \u{00B7} \($0)" } ?? "Unlock Full Game"
     }
     /// A locked screen's button with no price: it opens the Full Game page.

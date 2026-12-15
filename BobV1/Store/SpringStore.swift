@@ -19,7 +19,7 @@ final class SpringStore {
 
     var availability: Availability = .loading
     var products: [String: Product] = [:]
-    /// The premium packs' products (Store/Packs.swift), kept apart from the specials. A pack with no entry here is "Not available right now": no price, no buy button.
+    /// The premium packs' products (Store/Packs.swift), kept apart from the specials. A pack with no entry here is "Not Available Right Now": no price, no buy button.
     var packProducts: [String: Product] = [:]
     /// Product ids of the packs the player owns by a verified, un-refunded entitlement.
     private(set) var ownedPackIDs: Set<String> = []
@@ -29,7 +29,7 @@ final class SpringStore {
     var fullGameProduct: Product?
     /// True when the Full Game is owned (a verified, un-refunded entitlement), or granted by a dev argument / a test. Views read THIS so they redraw after a purchase.
     private(set) var hasFullGame = false
-    /// True while a product request is in flight (launch, the store opening, the cash Spring opening). A screen with no price yet shows its loading state for as long as this is true, never "Not available right now".
+    /// True while a product request is in flight (launch, the store opening, the cash Spring opening). A screen with no price yet shows its loading state for as long as this is true, never "Not Available Right Now".
     private(set) var loadingProducts = false
     private var loadTask: Task<Void, Never>?
     /// Species ids unlocked by a verified, un-refunded entitlement (a species product or the bundle).
@@ -80,7 +80,7 @@ final class SpringStore {
     /// Stops the listener (tests only: a store per test).
     func stop() { listener?.cancel(); listener = nil }
 
-    /// True once a request has finished and none is running now: only then may a screen say a product is "Not available right now".
+    /// True once a request has finished and none is running now: only then may a screen say a product is "Not Available Right Now".
     var productsSettled: Bool { packsLoaded && !loadingProducts }
 
     /// Asks the App Store for every product. Safe to call twice at once (launch, the store opening and the cash Spring opening can overlap): a second caller waits for the request in flight, so a late failure never wipes an earlier success.

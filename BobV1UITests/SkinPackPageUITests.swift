@@ -44,7 +44,7 @@ final class SkinPackPageUITests: XCTestCase {
             let shown = shownName()
             XCTAssertEqual(shown?.0, names[i % names.count], "page \(i)")
             if let e = shown?.1 { XCTAssertTrue(e.frame.minX >= window.minX && e.frame.maxX <= window.maxX, "the name is inside the window") }
-            let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label BEGINSWITH %@", "\u{00B7} $", "All 8")).firstMatch, unavailable = app.buttons["Not available right now"].firstMatch
+            let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label BEGINSWITH %@", "\u{00B7} $", "All 8")).firstMatch, unavailable = app.buttons["Not Available Right Now"].firstMatch
             let control = buy.exists ? buy : unavailable
             XCTAssertTrue(control.exists, "the buy control or the unavailable label shows (\(names[i % names.count]))")
             let f = control.frame
@@ -64,7 +64,7 @@ final class SkinPackPageUITests: XCTestCase {
         }
         let window2 = window; _ = window2
         // Back returns to the store front
-        tap(app.buttons["Back to all packs"].firstMatch)
+        tap(app.buttons["Back to All Packs"].firstMatch)
         XCTAssertTrue(el(app, "premium-featured-open").waitForExistence(timeout: 15), "back at the store front")
         XCTAssertFalse(el(app, "skin-pack-page").exists)
     }
