@@ -51,12 +51,25 @@ struct TurnChip: View {
     var grow = false
     @State private var glow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The chip's words. The player's own turn always names his Jelmiko ("Turn 2 \u{00B7} Purple": up next, picking, performing, scored but still on stage);
+    /// an entrant's turn names her; a finished turn shows its points; a turn not yet come is just "Turn N".
+    static func text(turn k: Int, entrantName: String?, mineNow: Bool, points: Int?, playerName: String) -> String {
+        let tag = "Turn \(k + 1)"
+        if let e = entrantName { return "\(tag) \u{00B7} \(e)" }
+        if mineNow { return "\(tag) \u{00B7} \(ScoreStrip.shortName(playerName))" }
+        if let p = points { return "\(tag) \u{00B7} +\(p)" }
+        return tag
+    }
+
     var body: some View {
-        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12 * scale)          // (a chip that cannot grow shrinks: a long name never ends in "…" or touches the edge)
+        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(mine ? 0.5 : 0.6).allowsTightening(true)
+            .padding(.horizontal, 12 * scale)          // (a chip that cannot grow shrinks: a long name never ends in "…" or touches the edge; his own chip is served first, the others shrink before it does)
             .frame(maxWidth: grow ? nil : .infinity, minHeight: height * scale)
-            .layoutPriority(grow ? 1 : 0)
+            .layoutPriority(mine ? 3 : (grow ? 1 : 0))
             .background(Capsule().fill(now ? ShowUI.gold : SK.cream.opacity(0.95)))
             .overlay(Capsule().strokeBorder(now ? ShowUI.goldDeep : .clear, lineWidth: 3))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(mine ? (glow ? 0.95 : 0.4) : 0), lineWidth: 2).padding(-3))          // (a bright ring that breathes with the glow)
             .shadow(color: ShowUI.gold.opacity(mine ? (glow ? 0.95 : 0.35) : 0), radius: mine ? (glow ? 12 : 4) : 0)
             .onChange(of: mine, initial: true) { _, on in
                 if !on { glow = false } else if reduceMotion { glow = true } else { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glow = true } }
