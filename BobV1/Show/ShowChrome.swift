@@ -842,16 +842,10 @@ struct TrickRound: View {
                 let playerBack = stage == .rivals && show.rivalStep == .playerBack          // (the last entrant is back: his next go is next)
                 let entrantNow = stage == .rivals && show.rivalRound == k && !playerBack
                 let now: Bool = show.isTrickTurnNow(k)
-                let text: String = {
-                    let tag = "Turn \(k + 1)"
-                    if entrantNow {
-                        if let i = show.rivalTurn, let s { return "\(tag) \u{00B7} \(ScoreStrip.shortName(s.rivals[i].name))" }
-                        return "\(tag) \u{00B7} Rivals"
-                    }
-                    if let turn { return "\(tag) \u{00B7} +\(turn.points)" }
-                    return now ? "\(tag) \u{00B7} \(show.pickLive ? ScoreStrip.shortName(s?.player.name ?? "You") : "Up next")" : tag          // (show-perfect-r1: "Your go" only when the move he taps runs at once; his Jelmiko still walking back = "Up next")
-                }()
-                TurnChip(text: text, now: now, mine: now && !entrantNow, scale: sc, height: 34, font: 15, grow: sized || entrantNow || now)
+                let mineNow = now && !entrantNow
+                let text = TurnChip.text(turn: k, entrantName: entrantNow ? (show.rivalTurn.flatMap { i in s.map { ScoreStrip.shortName($0.rivals[i].name) } } ?? "Rivals") : nil,
+                                         mineNow: mineNow, points: turn?.points, playerName: s?.player.name ?? "You")
+                TurnChip(text: text, now: now, mine: mineNow, scale: sc, height: 34, font: 15, grow: sized || entrantNow || now)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(text.replacingOccurrences(of: "\u{00B7}", with: ",")) \(now ? ", now" : "")")
             }
