@@ -144,6 +144,7 @@ struct SocialBook {
     /// Seconds since this Jelly's last social (counts only while he is awake and free to join): the floor asks for one past `droughtLimit`.
     var drought: Float = 0
     var droughtLimit: Float = 43
+    var parkFirst = false          // (park-friend-r2: this body is the player's Jelmiko on a first park visit; SocialMoreTuning.swift)
     var pairRoll: Float = 0, pairRollLimit: Float = 10          // (SocialMoreTuning.swift: the extra pair roll)
     /// A wandering partner was asked to stop; the social starts when his leg is over (or is dropped after `inviteWait`).
     var invite: (kind: SocialKind, id: Int, t: Float)?
@@ -685,7 +686,7 @@ extension BlobBrain {
         if let st = ContactStance.entry(s.kind, s), st.cls != .none { for id in (s.kind.isGroup ? s.crewIDs : [pid]) where id != steerID { socialBook.glow[id] = 1.5 } }
         if s.kind == .look { socialBook.lookPair[pid] = SocialTuning.lookCooldown; socialBook.cooldown = max(socialBook.cooldown, 4) }
         else {
-            let wait = (watching && !MoveMix.on ? SocialTuning.livelyWait : 1) * (perkFlags.social ? 0.6 : 1) * parkSocialWaitMul * morePairWaitMul          // (social-more-r1: the wait after a group is the short pair wait too, so a group adds on top of pairs; SocialMoreTuning.swift)
+            let wait = (watching && !MoveMix.on ? SocialTuning.livelyWait : 1) * (perkFlags.social ? 0.6 : 1) * parkSocialWaitMul * morePairWaitMul * firstPairMul(s)          // (social-more-r1: the wait after a group is the short pair wait too, so a group adds on top of pairs; SocialMoreTuning.swift)
             socialBook.cooldown = rand(SocialTuning.brainCooldown.0, SocialTuning.brainCooldown.1) * wait
             socialBook.pair[pid] = rand(SocialTuning.pairCooldown.0, SocialTuning.pairCooldown.1) * (s.kind == .squabble ? 1.4 : 1) * wait
             if s.idC >= 0, s.idC != steerID, let c = socialBrain(s.idC) { _ = c; socialBook.pair[s.idC] = socialBook.pair[pid] }
@@ -696,7 +697,7 @@ extension BlobBrain {
             }
             if MoveMix.on {          // (MoveMix.swift: after a PAIR the same two do not pair again for 30...45 s; after a group no new group for 110...170 s at home, half at the park)
                 if !s.kind.isGroup {
-                    let again = rand(MoveMix.pairAgain.lowerBound, MoveMix.pairAgain.upperBound) * (outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairAgain : 1)          // (parkfriend-r1: the real limiter of park pairs)
+                    let again = rand(MoveMix.pairAgain.lowerBound, MoveMix.pairAgain.upperBound) * (outingPlay && ParkPlayTuning.friendlierNew ? ParkPlayTuning.pairAgain : 1) * firstPairMul(s)          // (parkfriend-r1: the real limiter of park pairs)
                     socialBook.pair[pid] = again
                     if s.idC >= 0, s.idC != steerID { socialBook.pair[s.idC] = again }
                 } else {

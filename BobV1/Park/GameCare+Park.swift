@@ -213,7 +213,7 @@ extension GameCare {
         if park.active { for a in actors { a.brain?.sleepLocked = true } }
         // the pieces and toys are open to the ones who came and the visitors while the park plays (sleep and bedtime stay locked); cleared every step otherwise, so it never leaks home
         let playing = park.active && park.inScene && park.phase == .playing
-        for (k, a) in actors.enumerated() { let was = a.brain?.outingPlay ?? false; a.brain?.outingPlay = playing && parkBook.comers.contains(k); if !was, a.brain?.outingPlay == true { a.brain?.parkVisitBegan() } }
+        for (k, a) in actors.enumerated() { let was = a.brain?.outingPlay ?? false; a.brain?.outingPlay = playing && parkBook.comers.contains(k); if !was, a.brain?.outingPlay == true { a.brain?.parkVisitBegan(); if let ch = jelly(k)?.character { a.brain?.socialBook.parkFirst = !parkBook.visitors.contains { $0.level(with: ch) >= .friend } } } }          // (park-friend-r2: first friend still to come)
         for a in parkBook.actors { let was = a.brain?.outingPlay ?? false; a.brain?.outingPlay = playing; if !was, playing { a.brain?.parkVisitBegan() } }          // (parkfast-r1: the first social comes within a few seconds)
         park.step(dt: dt, blocked: park.phase == .goOut && parkFadeBlocked)
         guard park.active else { return }
@@ -331,9 +331,11 @@ extension GameCare {
     /// Friendship and love, from who stands near whom.
     private func tickFriends(_ actors: [JellyActor], dt: Float) {
         let book = parkBook, work = book.work
-        let gain: Float = ParkPlayTuning.friendlierNew ? ParkPlayTuning.friendGain : 1          // (parkfriend-r1: friendships a little faster, park only)
+        let baseGain: Float = ParkPlayTuning.friendlierNew ? ParkPlayTuning.friendGain : 1          // (parkfriend-r1: friendships a little faster, park only)
         for k in book.comers {
             guard actors.indices.contains(k), let prof = jelly(k) else { continue }
+            let first = ParkPlayTuning.firstVisitNew && actors[k].brain?.socialBook.parkFirst == true          // (park-friend-r2: no friend yet)
+            let gain = first ? baseGain * ParkPlayTuning.firstGainMul : baseGain
             let me = actors[k]
             var nearest: ParkFriendLevel?
             for (a, vid) in zip(book.actors, book.cast) {
@@ -348,12 +350,12 @@ extension GameCare {
                         rate *= ParkTuning.friendlyMul
                         if work.friendSession[k] != ObjectIdentifier(s) {          // a new friendly social: a bonus
                             work.friendSession[k] = ObjectIdentifier(s)
-                            if let up = book.add(points: ParkTuning.friendlyStartBonus * gain, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a) }
+                            if let up = book.add(points: ParkTuning.friendlyStartBonus * gain, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a); if up >= .friend { actors[k].brain?.socialBook.parkFirst = false } }
                         }
                     } else { rate *= ParkTuning.socialMul }
                 }
                 nearest = max(nearest ?? before, before)
-                if let up = book.add(points: rate, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a) }
+                if let up = book.add(points: rate, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a); if up >= .friend { actors[k].brain?.socialBook.parkFirst = false } }
             }
             // love: twice the petting rate near a friend (less near a stranger), capped per day
             if let lvl = nearest, prof.needs.level(.attention) < 0.999 {
