@@ -651,7 +651,7 @@ struct StudioScreen: View {
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, portraitCap: compact || PadLayout.isPad ? 140 : (Self.shortPhone ? 56 : 84), padHeadingGap: Space.headerGap, noteGap: compact || PadLayout.isPad ? 28 : 8) { who = $0 }
+            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, portraitCap: compact || PadLayout.isPad ? 140 : (Self.shortPhone ? 56 : 84), padHeadingGap: Space.headerGap, noteGap: compact || PadLayout.isPad ? 28 : (Self.shortPhone ? 8 : 18)) { who = $0 }
             readyCard
         }
     }
@@ -766,7 +766,7 @@ struct StudioScreen: View {
     /// A portrait phone: 150 pt on the biggest (956 pt tall), a step shorter per 4 pt of screen below that, never under 104, so the whole lobby (tip line included) fits above the Enter bar without scrolling.
     /// A short portrait phone (under 900 pt tall: 16e, 17, 17 Pro): the gaps between the blocks tighten so the tip line clears the fade over the Enter bar.
     static var shortPhone: Bool { !PadLayout.isPad && UIScreen.main.bounds.height < 900 }
-    private static var phoneStage: CGFloat { min(150, max(134, 150 - (956 - UIScreen.main.bounds.height) * 0.3)) }
+    private static var phoneStage: CGFloat { UIScreen.main.bounds.height >= 900 ? 160 : min(150, max(134, 150 - (956 - UIScreen.main.bounds.height) * 0.3)) }
 
     /// The stage card: the Jelbie under a spotlight, the day's theme, his slot chips either side.
     private var stageCard: some View {
@@ -875,7 +875,7 @@ struct StudioScreen: View {
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("studio-tip")
         })
-        return card.padded(compact || !PadLayout.isPad ? 12 : Space.card)
+        return card.padded(compact || Self.shortPhone ? 12 : Space.card)
     }
 }
 
