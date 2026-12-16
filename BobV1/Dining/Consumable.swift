@@ -130,7 +130,7 @@ nonisolated enum Consumables {
     static func srgb(_ r: Float, _ g: Float, _ b: Float) -> SIMD3<Float> { OKLab.srgbToLinear(SIMD3(r, g, b)) }
 
     /// Berries and pizza are bought in the Shop like every other food (fed from the bag; a new player starts with none and buys them).
-    static let berries: Consumable = { var c = berriesBase; c.stored = true; c.storeID = "berries"; return c }()
+    static let berries: Consumable = { var c = berriesBase; c.stored = true; c.storeID = "berries"; c.perk = .tidy; c.condition = [.sweet: 0.08, .cute: 0.05]; return c }()
     private static let berriesBase = Consumable(
         id: "berries", name: "Berries", kind: .food, eatStyle: .finger, symbol: "circle.hexagongrid.fill",
         palette: ConsumablePalette(primary: srgb(0.96, 0.58, 0.66), secondary: srgb(0.74, 0.62, 0.92), accent: srgb(0.60, 0.74, 0.96),
@@ -138,7 +138,7 @@ nonisolated enum Consumables {
         benefits: [.hunger: 0.3, .happy: 0.1],
         serving: { b, st, pal, lay in DiningModels.berries(b, state: st, palette: pal, layout: lay) })
 
-    static let pizza: Consumable = { var c = pizzaBase; c.stored = true; c.storeID = "pizza"; return c }()
+    static let pizza: Consumable = { var c = pizzaBase; c.stored = true; c.storeID = "pizza"; c.perk = .bouncy; c.condition = [.cool: 0.08, .sporty: 0.05]; return c }()
     private static let pizzaBase = Consumable(
         id: "pizza", name: "Pizza", kind: .food, eatStyle: .finger, symbol: "triangle.fill",
         palette: ConsumablePalette(primary: srgb(0.93, 0.74, 0.50), secondary: srgb(1.0, 0.88, 0.55), accent: srgb(0.92, 0.50, 0.46),
