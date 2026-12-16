@@ -262,16 +262,16 @@ final class ShowFlowTests: XCTestCase {
         XCTAssertEqual(f.sim!.entrants.count, n + 1)
     }
 
-    /// A trick tapped during the entrants' walk-on is not lost: it runs within about a second, the walk-on is over then.
-    func testATapDuringTheWalkOnRunsTheTrickWithinASecond() {
+    /// No pre-picking: a trick tapped during the entrants' walk-on does nothing (no queue, no early run); the walk-on carries on and his go opens by itself.
+    func testATapDuringTheWalkOnDoesNothing() {
         let log = Log()
         let f = showAtTrick(log, waitWalkOn: false)
-        XCTAssertTrue(f.trickEntering)
+        XCTAssertTrue(f.trickEntering); XCTAssertFalse(f.pickLive)
         f.pick(.sit)
-        XCTAssertEqual(f.sim!.turns.count, 0, "queued, not performed yet"); XCTAssertEqual(f.trickStage, .pick)
-        run(f, seconds: 1.3) { f.trickStage == .performing }
-        XCTAssertEqual(f.trickStage, .performing); XCTAssertEqual(f.sim!.turns.count, 1); XCTAssertFalse(f.trickEntering)
-        XCTAssertEqual(log.a.filter { $0 == "snap" }.count, 0, "nobody was waiting on a walk, so nobody was snapped")
+        XCTAssertEqual(f.sim!.turns.count, 0); XCTAssertEqual(f.trickStage, .pick)
+        run(f, seconds: 1.3)
+        XCTAssertEqual(f.sim!.turns.count, 0, "the tap was not kept for later")
+        XCTAssertEqual(f.trickStage, .pick)
     }
 
     /// Skip settles the rest of the rivals (their points count), snaps the bodies and opens his next turn; a tap on the banner skips only the rival under the lights.

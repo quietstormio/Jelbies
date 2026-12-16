@@ -107,8 +107,6 @@ final class ShowFlow {
     @ObservationIgnored private var preTurnDone = -1
     @ObservationIgnored var randomTurnOrder = true
     /// show-perfect-r1: the move he tapped while it was not his go yet (the cards are always up in the Trick round). It runs the instant his go starts.
-    private(set) var queuedPick: VoiceTrick?
-    @ObservationIgnored private var queuedWait: Float = 0
     /// The turn's last entrant has been sent off and his Jelmiko has been called to the middle at the same time (the walk back starts when her trick ends).
     private(set) var playerCalled = false
     /// show-perfect-r1 (diagnostics): hand-overs the flow had to form by hand (`.formLine`), and how long the last walk back took from the call.
@@ -127,7 +125,6 @@ final class ShowFlow {
     @ObservationIgnored private var entranceDone = false
     @ObservationIgnored private var playerWalkSent = false
     @ObservationIgnored private var entranceT: Float = 0
-    @ObservationIgnored private var entranceTapT: Float = 0
     /// The entrants are walking on (the wide camera shot, the contestant's menu already usable).
     var trickEntering: Bool { sim?.round == .trick && phase == .stage && !entranceDone }
     @ObservationIgnored private var rivalT: Float = 0
@@ -299,7 +296,7 @@ final class ShowFlow {
     }
     /// The trick menu takes taps: his go, the round not over, no entrant still to go before him.
     var pickLive: Bool { trickStage == .pick && !(sim?.tricksDone ?? true) && !prePending && !trickEntering }
-    /// show-perfect-r1: the trick cards are up and take a tap from the moment the Trick round starts until his third trick is in (a tap that is not his go yet is queued).
+    /// show-perfect-r1: the trick cards are up and take a tap from the moment the Trick round starts until his third trick is in (only his go takes the tap: the rows are dim and do nothing before it).
     var cardsTappable: Bool { phase == .stage && sim?.round == .trick && !(sim?.tricksDone ?? true) && wipe == 0 && !leaving }
     /// "Your go" is on the pill: only when his move runs at once (his Jelmiko is on the middle and the line is formed); while he walks back the pill says "Up next".
     var yourGoShowing: Bool { pickLive }
@@ -408,9 +405,9 @@ final class ShowFlow {
         beat = .idle; countdown = 0; countdownLeft = 0; audioWait = 0; song = 0; flash = nil; flashAge = 0; dancedAge = 0; lookAge = 0; goAge = 0
         danceT = 0; danceMusicOn = false; danceHeard = false; danceAudioWait = 0; danceFallback = nil; danceNoClock = 0
         trickStage = .pick; clock = 0; lastTurn = nil; performLeft = 0; burstFlash = 0
-        coachPending = false; coachWanted = false; coachDue = nil; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0; entranceTapT = 0
+        coachPending = false; coachWanted = false; coachDue = nil; coachStep = 0; entranceStarted = false; entranceDone = false; playerWalkSent = false; entranceT = 0
         rivalTurn = nil; rivalStep = .walkIn; rivalRound = 0; rivalQueue = []; rivalT = 0; rivalPre = false; preTurnDone = -1; rivalPerformed = []
-        queuedPick = nil; queuedWait = 0; playerCalled = false; handoverSnaps = 0
+        playerCalled = false; handoverSnaps = 0
         earned = 0; awards = nil; settled = false; forfeited = false; cardAge = 0; againWanted = false
         autoDone = 0; autoTrickWait = 0; danceCued = 0
         curtain = 0; curtainMode = .none; curtainT = 0
@@ -425,7 +422,7 @@ final class ShowFlow {
     /// "Go home" in the middle of the show: the usual fade home with no settlement (no Drops, ribbon, trophy or stats) and no win.
     func forfeit() {
         guard canForfeit else { return }
-        forfeited = true; settled = true; leaving = true; againWanted = false; queuedPick = nil
+        forfeited = true; settled = true; leaving = true; againWanted = false
         JLog.show("forfeit (Home) round=\(round) stage=\(trickStage)")
         onDance(nil, false)
         phase = .fade; fadeDest = .room; fadeStage = .out; holdT = 0; swapped = false
@@ -434,7 +431,7 @@ final class ShowFlow {
     /// "Done" / "Show again" on the results (or the X on a drill): back to the room.
     func goHome(again: Bool = false) {
         guard phase == .stage, !leaving else { return }
-        leaving = true; againWanted = again; queuedPick = nil
+        leaving = true; againWanted = again
         JLog.show("go home again=\(again)")
         onDance(nil, false)
         phase = .fade; fadeDest = .room; fadeStage = .out; holdT = 0; swapped = false
@@ -594,13 +591,7 @@ final class ShowFlow {
     /// A menu row is tapped: he performs it at once (a slip is the cute flop).
     func pick(_ t: VoiceTrick) {
         guard var s = sim, s.round == .trick, phase == .stage, !s.tricksDone, wipe == 0, !leaving else { return }
-        guard pickLive else {          // not his go yet (the walk-on, an entrant before him, the entrants after his trick): the tap is QUEUED and runs the instant his go starts
-            if queuedPick != t { queuedPick = t; queuedWait = 0 }          // (a tap on another card swaps the move; the same card stays picked)
-            JLog.show("pick queued \(queuedPick?.rawValue ?? "none") stage=\(trickStage) turns=\(s.turns.count)")
-            revision += 1
-            return
-        }
-        queuedPick = nil
+        guard pickLive else { return }          // not his go yet (the walk-on, an entrant before him, the entrants after his trick): a tap does nothing, there is no pre-picking
         guard let turn = s.perform(t) else { return }
         JLog.show("pick \(t.rawValue) turn=\(s.turns.count) ok=\(turn.success)")
         sim = s
@@ -628,10 +619,6 @@ final class ShowFlow {
             if let s = sim, s.round == .trick, !s.tricksDone, preTurnDone != s.turns.count {          // a new turn: the entrants before him go first (when the draw puts any there)
                 preTurnDone = s.turns.count
                 if !s.rivals.isEmpty, preCount(turn: s.turns.count) > 0 { startRivals(pre: true); return }
-            }
-            if let t = queuedPick, pickLive, let s = sim {          // his go has started: the move he queued runs now (a ready Glow Burst gets 1.5 s to be armed first)
-                queuedWait += dt
-                if !s.burstReady || queuedWait >= 1.5 { queuedPick = nil; pick(t); return }
             }
             if auto, let s = sim, !s.tricksDone {
                 autoTrickWait += dt
@@ -676,17 +663,16 @@ final class ShowFlow {
     // MARK: the entrants' walk-on
 
     /// The Trick round's first seconds: the camera shows the whole stage, the entrants walk on from the wing to their rest spots (the walk they use to come to the middle),
-    /// about two seconds; then the camera moves in on the contestant. A trick tapped meanwhile ends it within a second (a walker still on the way is put at its spot).
+    /// about two seconds; then the camera moves in on the contestant. 
     private func tickEntrance(dt: Float) {
         guard let s = sim else { return }
-        if !entranceStarted { entranceStarted = true; entranceT = 0; entranceTapT = 0; onRival(.enter); revision += 1; return }
+        if !entranceStarted { entranceStarted = true; entranceT = 0; onRival(.enter); revision += 1; return }
         if curtainMode == .none { entranceT += dt }          // (the entrance's hold counts from the open curtain)
-        if queuedPick != nil, preCount(turn: 0) == 0 { entranceTapT += dt }
         let arrived = s.rivals.indices.allSatisfy { rivalReady($0, false) }
         let maxT = Self.entranceMax + (curtainEnabled && preCount(turn: 0) == 0 ? 7 : 0)          // (he goes first: his walk from the row to the middle is part of the entrance)
         guard curtainMode == .none else { return }          // (the first turn starts once the curtain is open)
         if curtainEnabled, entranceT >= Self.curtainBeat, !playerWalkSent, preCount(turn: 0) == 0 { playerWalkSent = true; onRival(.playerAside(false)) }          // (he goes first: he stands in the row through the curtain and the beat, then walks up)
-        if entranceT >= (curtainEnabled ? Self.curtainBeat : Self.entranceMin) && arrived && (lineFormed() || entranceT > maxT - 1) || entranceT > maxT || (queuedPick != nil && preCount(turn: 0) == 0 && entranceTapT >= 1.0 && (!curtainEnabled || lineFormed())) {
+        if entranceT >= (curtainEnabled ? Self.curtainBeat : Self.entranceMin) && arrived && (lineFormed() || entranceT > maxT - 1) || entranceT > maxT {
             if !arrived { onRival(.snap) }
             entranceDone = true
             revision += 1
@@ -889,7 +875,7 @@ final class ShowFlow {
         let id = playerID, again = againWanted
         phase = .off; leaving = false
         sim = nil
-        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; queuedPick = nil; playerCalled = false; rivalStep = .walkIn; rivalRound = 0          // (a forfeit leaves no stale turn state behind)
+        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false; rivalStep = .walkIn; rivalRound = 0          // (a forfeit leaves no stale turn state behind)
         JLog.show("back in the room won=\(won) forfeited=\(forfeited)")
         onReturned(id, won, again)
         revision += 1
@@ -900,7 +886,7 @@ final class ShowFlow {
         guard phase != .off else { return }
         if cameraBlend > 0 || (swapped && fadeDest == .stage) { onSwap(.room) }
         cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; coachPending = false; curtain = 0; curtainMode = .none
-        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; queuedPick = nil; playerCalled = false
+        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false
         onDance(nil, false)
         revision += 1
     }
