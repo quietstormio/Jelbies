@@ -1,6 +1,6 @@
 //
 //  ParkMusicTests.swift
-//  The park playlist (2026-11-06): six tracks, Skip cycles only park songs, "Park · title" with Skip, every file bundled and decodable.
+//  The park playlist (2026-11-06): seven tracks, Skip cycles only park songs, "Park · title" with Skip, every file bundled and decodable.
 //
 
 import XCTest
@@ -10,12 +10,12 @@ import XCTest
 final class ParkMusicTests: XCTestCase {
     private func isSceneOn(_ e: MusicEvent) -> Bool { if case .sceneOn = e { return true } else { return false } }
 
-    func testParkPlaylistHasSixTracksAndCafeIsUnchanged() {
-        XCTAssertEqual(ParkMusic.tracks.map(\.title), ["Sunny Lawn", "Picnic Hour", "Dandelion Drift", "Duck Pond", "Swing Set Breeze", "Cloud Watching"])
-        XCTAssertEqual(ParkMusic.tracks.map(\.track), [.park1, .park2, .park3, .park4, .park5, .park6])
+    func testParkPlaylistHasSevenTracksAndCafeIsUnchanged() {
+        XCTAssertEqual(ParkMusic.tracks.map(\.title), ["Sunny Lawn", "Picnic Hour", "Dandelion Drift", "Duck Pond", "Swing Set Breeze", "Cloud Watching", "Clover Stroll"])
+        XCTAssertEqual(ParkMusic.tracks.map(\.track), [.park1, .park2, .park3, .park4, .park5, .park6, .park7])
         XCTAssertTrue(MusicScene.park.isPlaylist)
         XCTAssertEqual(MusicScene.park.tracks, ParkMusic.tracks.map(\.track))
-        XCTAssertEqual(CafeMusic.tracks.count, 8)
+        XCTAssertEqual(CafeMusic.tracks.count, 9)
         XCTAssertEqual(MusicScene.cafe.tracks, CafeMusic.tracks.map(\.track))
     }
 
