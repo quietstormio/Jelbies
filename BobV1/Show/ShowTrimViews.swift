@@ -42,17 +42,25 @@ struct StarRow: View {
 struct TurnChip: View {
     var text: String
     var now: Bool
+    /// The player's own turn: the gold chip also glows and breathes (a rival's turn is plain gold).
+    var mine = false
     var scale: CGFloat = 1
     var height: CGFloat = 46
     var font: CGFloat = 17
-    /// The chip with the long words ("Turn 1 · Squeak's go") takes the width its words need (the others share the rest) so the words stay at full size instead of shrinking to 9 pt.
+    /// The chip with the long words ("Turn 1 · Squeak") takes the width its words need (the others share the rest) so the words stay at full size instead of shrinking to 9 pt.
     var grow = false
+    @State private var glow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 6)          // (a chip that cannot grow shrinks: "Turn 1 · Tumble's go" never ends in "…")
+        Text(text).font(JFont.scaled(font * scale, .black, cap: 1.3)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12 * scale)          // (a chip that cannot grow shrinks: a long name never ends in "…" or touches the edge)
             .frame(maxWidth: grow ? nil : .infinity, minHeight: height * scale)
             .layoutPriority(grow ? 1 : 0)
             .background(Capsule().fill(now ? ShowUI.gold : SK.cream.opacity(0.95)))
             .overlay(Capsule().strokeBorder(now ? ShowUI.goldDeep : .clear, lineWidth: 3))
+            .shadow(color: ShowUI.gold.opacity(mine ? (glow ? 0.95 : 0.35) : 0), radius: mine ? (glow ? 12 : 4) : 0)
+            .onChange(of: mine, initial: true) { _, on in
+                if !on { glow = false } else if reduceMotion { glow = true } else { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glow = true } }
+            }
     }
 }
 
@@ -126,7 +134,24 @@ struct SoftBottomFade: ViewModifier {
     }
 }
 
-/// "Next time: ..." on one line, from the weakest round of the player's show.
+/// Title Case for a shown line (small words stay lower unless first or last; a number or "1st" is left alone; a non-breaking space stays a non-breaking space).
+enum ShowTitle {
+    static let small: Set<String> = ["a", "an", "the", "to", "of", "in", "on", "and", "or", "for", "at"]
+    static func cased(_ s: String) -> String {
+        var out = "", word = ""
+        var words: [(String, String)] = []          // (word, separator after)
+        for ch in s { if ch == " " || ch == "\u{00A0}" { words.append((word, String(ch))); word = "" } else { word.append(ch) } }
+        words.append((word, ""))
+        for (i, w) in words.enumerated() {
+            var x = w.0
+            if !(small.contains(x.lowercased()) && i != 0 && i != words.count - 1), let f = x.first { x = f.uppercased() + x.dropFirst() }
+            out += x + w.1
+        }
+        return out
+    }
+}
+
+/// "Next Time: ..." on one line, from the weakest round of the player's show.
 enum ShowShortTip {
     /// head, whether three gold stars follow, tail.
     static func parts(_ s: ShowSim?, theme: ShowTheme) -> (head: String, stars: Bool, tail: String) {
@@ -135,20 +160,20 @@ enum ShowShortTip {
         let best = s.rivals.indices.map { s.rivalScores($0) }.reduce(ShowScores()) { ShowScores(look: max($0.look, $1.look), dance: max($0.dance, $1.dance), trick: max($0.trick, $1.trick)) }
         let gaps: [(ShowRound, Float)] = [(.look, best.look - p.look), (.dance, best.dance - p.dance), (.trick, best.trick - p.trick)]
         let worst = gaps.max { $0.1 < $1.1 }!
-        if worst.1 <= 0 { return ("Next time: try the next rank up!", false, "") }
+        if worst.1 <= 0 { return ("Next Time: Try the Next Rank Up!", false, "") }
         switch worst.0 {
         case .look:
             switch ShowScoring.weakestLookPart(s.lookParts) {
-            case .glow: return ("Next time: a Clean before the Show", false, "")
-            case .stats: return ("Next time: feed \(theme.main.title) food", false, "")
-            case .outfit: return ("Next time: wear \(theme.main.title) things", false, "")
+            case .glow: return ("Next Time: A Clean Before the Show", false, "")
+            case .stats: return ("Next Time: Feed \(theme.main.title) Food", false, "")
+            case .outfit: return ("Next Time: Wear \(theme.main.title) Things", false, "")
             }
-        case .dance: return ("Next time: tap right on the beat", false, "")
-        default: return ("Next time: try a ", true, " trick")
+        case .dance: return ("Next Time: Tap Right on the Beat", false, "")
+        default: return ("Next Time: Try a ", true, " Trick")
         }
     }
     static func text(_ s: ShowSim?, theme: ShowTheme) -> String {
         let t = parts(s, theme: theme)
-        return t.head + (t.stars ? "three-star" : "") + t.tail
+        return t.head + (t.stars ? "Three-Star" : "") + t.tail
     }
 }

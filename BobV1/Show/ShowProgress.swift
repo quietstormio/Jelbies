@@ -36,7 +36,7 @@ final class ShowProgress {
     nonisolated enum Sticker: String, CaseIterable, Sendable {
         case firstShow, perfectDance, glowBurst, hatTrick
         var title: String {
-            switch self { case .firstShow: return "First Show"; case .perfectDance: return "Perfect Dance"; case .glowBurst: return "Glow Burst"; case .hatTrick: return "Hat-trick" }
+            switch self { case .firstShow: return "First Show"; case .perfectDance: return "Perfect Dance"; case .glowBurst: return "Glow Burst"; case .hatTrick: return "Hat-Trick" }
         }
     }
 
