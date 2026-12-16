@@ -123,48 +123,35 @@ final class ShowTurnOrderTests: XCTestCase {
         XCTAssertEqual(ShowHelp.coachSteps.count, 2); XCTAssertEqual(ShowHelp.coachSteps[1].title, "Pick a Move")
         XCTAssertFalse(d.bool(forKey: ShowFlow.coachKey), "(the Trick card is still to come)")
         d.set(true, forKey: ShowFlow.coachKey)          // (the Trick card done)
-        let b = newFlow(); b.finishLook(); XCTAssertFalse(b.coachPending, "Disable / seen: never again")
+        let b = newFlow(); b.finishLook(); XCTAssertTrue(b.coachPending, "a game card shows every Show: the seen flag never hides it")
         let old = UserDefaults(suiteName: suite + ".old")!
         defer { UserDefaults.standard.removePersistentDomain(forName: suite + ".old") }
         old.set(true, forKey: ShowFlow.trickTutorialKey)
         let f = ShowFlow(); f.tutorialDefaults = old; f.coachNeeded = { true }
         f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
-        XCTAssertFalse(f.coachPending, "the old Pick a move flag counts as seen")
+        XCTAssertTrue(f.coachWanted, "the old Pick a move flag no longer hides the card")
         XCTAssertTrue(ShowHelp.coachSteps.contains { $0.title == "Pick a Move" })
         XCTAssertEqual(ShowHelp.lobbyRows.count, 3)
     }
-    /// The dance waits only while its how-to card can be on screen: disabled helpers, a seen card, or a card turned off while it is up never hold the Show.
-    func testDanceNeverWaitsOnACardThatIsNotThere() {
-        func flow(_ d: UserDefaults, disabled: Bool) -> ShowFlow {
+    /// The how-to card is offered at the start of EVERY Show (seen flag set or not, helpers off or not); Skip drops both cards and the dance goes on at once.
+    func testGameCardAlwaysShowsAndSkipReleases() {
+        func flow(_ d: UserDefaults) -> ShowFlow {
             let f = ShowFlow(); f.songClock = { _ in nil }; f.audioReady = { _ in true }; f.cue = { _ in }
-            f.randomTurnOrder = false; f.tutorialDefaults = d; f.coachNeeded = { true }; f.helpersDisabled = { disabled }
+            f.randomTurnOrder = false; f.tutorialDefaults = d; f.coachNeeded = { true }
             f.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
             run(f, seconds: 2) { f.phase == .stage }
             return f
         }
-        let n1 = "show.tests.gate1.\(UUID().uuidString)", n2 = "show.tests.gate2.\(UUID().uuidString)", n3 = "show.tests.gate3.\(UUID().uuidString)"
-        defer { for n in [n1, n2, n3] { UserDefaults.standard.removePersistentDomain(forName: n) } }
-        // 1. helpers disabled before the Show: no card, the countdown runs
-        let a = flow(UserDefaults(suiteName: n1)!, disabled: true)
-        a.finishLook(); XCTAssertEqual(a.round, .dance); XCTAssertFalse(a.coachPending)
-        let c0 = a.countdown; run(f: a, 1.5); XCTAssertNotEqual(a.countdown, c0, "the count-in runs at once")
-        // 2. the card already seen (a second Show)
-        let d2 = UserDefaults(suiteName: n2)!; d2.set(true, forKey: ShowFlow.coachKey)
-        let b = flow(d2, disabled: false); b.finishLook(); XCTAssertFalse(b.coachPending)
-        // 3. Disable > Yes on the card: skipCoach releases, the dance goes on
-        let c = flow(UserDefaults(suiteName: n3)!, disabled: false)
+        let n1 = "show.tests.gate1.\(UUID().uuidString)", n2 = "show.tests.gate2.\(UUID().uuidString)"
+        defer { for n in [n1, n2] { UserDefaults.standard.removePersistentDomain(forName: n) } }
+        let d1 = UserDefaults(suiteName: n1)!; d1.set(true, forKey: ShowFlow.coachKey); d1.set(true, forKey: ShowFlow.trickTutorialKey)
+        let a = flow(d1); a.finishLook(); XCTAssertEqual(a.round, .dance); XCTAssertTrue(a.coachPending)
+        let c0 = a.countdown; run(f: a, 1.5); XCTAssertEqual(a.countdown, c0, "the dance waits behind the card")
+        let c = flow(UserDefaults(suiteName: n2)!)
         c.finishLook(); XCTAssertTrue(c.coachPending)
-        c.skipCoach(); XCTAssertFalse(c.coachPending)
+        c.skipCoachThisShow(); XCTAssertFalse(c.coachPending); XCTAssertFalse(c.coachWanted)
+        XCTAssertFalse(UserDefaults(suiteName: n2)!.bool(forKey: ShowFlow.coachKey), "Skip writes nothing: the next Show shows the card again")
         let c1 = c.countdown; run(f: c, 1.5); XCTAssertNotEqual(c.countdown, c1)
-        // helpers turned off while the card is up (another path): the next tick releases it
-        var off = false
-        let e = ShowFlow(); e.songClock = { _ in nil }; e.audioReady = { _ in true }; e.cue = { _ in }
-        e.randomTurnOrder = false; e.tutorialDefaults = UserDefaults(suiteName: n3 + "x")!; e.coachNeeded = { true }; e.helpersDisabled = { off }
-        defer { UserDefaults.standard.removePersistentDomain(forName: n3 + "x") }
-        e.begin(playerID: 0, name: "Bob", character: 0, input: input(), rank: .puddle, dayKey: 20261021, bodies: 1, seed: 3)
-        run(e, seconds: 2) { e.phase == .stage }
-        e.finishLook(); XCTAssertTrue(e.coachPending)
-        off = true; run(f: e, 0.2); XCTAssertFalse(e.coachPending, "a card that is turned off never holds the dance")
     }
     private func run(f: ShowFlow, _ s: Float) { run(f, seconds: s) }
 

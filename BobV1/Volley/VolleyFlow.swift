@@ -109,8 +109,8 @@ final class VolleyFlow {
     /// The first-match card is up (the five steps) and holds the match until the last Next: nothing is served, no input reaches the court. Only a player who has not seen it.
     private(set) var coachPending = false
     private(set) var coachStep = 0
-    /// Whether this match shows the card (tests set it; the app: not a unit-test host, the "volleycoach" flag not set; the same TipBook flag pattern as the race's card).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("volleycoach") && !TipBook.shared.isDisabled }
+    /// Whether this match shows the card (tests set it; the app: not a unit-test host). EVERY match shows it: neither the "seen once" flag nor "Disable Helpers" hides it (it has a Skip).
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
     @ObservationIgnored var coachSeen: () -> Void = { TipBook.shared.markSeen("volleycoach") }
     static let coachSteps = 5
     /// "Next": the next rule; after the last one the card goes, the flag is written and the match starts.

@@ -410,7 +410,7 @@ final class TipBookTests: XCTestCase {
         XCTAssertEqual(b.current, "shop", "tips are back")
     }
 
-    func testDisableAlsoStopsTheRaceVolleyAndShowCoachCards() {
+    func testGameCardsIgnoreDisableAndSeenAndHaveSkip() {
         let v = VolleyFlow(); v.coachNeeded = { true }
         v.begin(mode: .match(.sandcastle), playerID: 0, character: 0, name: "Bob", sim: VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0))
         XCTAssertTrue(v.coachPending)
@@ -419,11 +419,16 @@ final class TipBookTests: XCTestCase {
         let s = ShowFlow(); let d = UserDefaults(suiteName: "TipBookTests.show.\(UUID().uuidString)")!; s.tutorialDefaults = d
         s.skipCoach()                                        // not pending: nothing happens
         XCTAssertFalse(s.coachPending)
-        // the three gates read the flag (the closures skip it under XCTest, so the source is pinned)
+        // the three game-card gates ignore BOTH the helpers-off flag and the seen flag (the closures skip it under XCTest, so the source is pinned); the cards have a Skip instead
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for f in ["BobV1/Race/RaceFlow.swift", "BobV1/Volley/VolleyFlow.swift", "BobV1/Show/ShowFlow.swift"] {
-            let src = try? String(contentsOfFile: root.appendingPathComponent(f).path, encoding: .utf8)
-            XCTAssertTrue(src?.contains("!TipBook.shared.isDisabled") == true, "\(f) gate must check the disabled flag")
+            let src = (try? String(contentsOfFile: root.appendingPathComponent(f).path, encoding: .utf8)) ?? ""
+            XCTAssertFalse(src.contains("!TipBook.shared.isDisabled"), "\(f): a game card ignores Disable Helpers")
+            XCTAssertFalse(src.contains("!TipBook.shared.isSeen(\"race\")") || src.contains("!TipBook.shared.isSeen(\"volleycoach\")"), "\(f): a game card ignores the seen flag")
+        }
+        for f in ["BobV1/Race/RaceChrome.swift", "BobV1/Volley/VolleyChrome.swift", "BobV1/Show/ShowChrome.swift"] {
+            let src = (try? String(contentsOfFile: root.appendingPathComponent(f).path, encoding: .utf8)) ?? ""
+            XCTAssertTrue(src.contains("onSkip: { AudioHub.shared.uiTap();"), "\(f): the game card has a Skip")
         }
     }
 }

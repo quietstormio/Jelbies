@@ -155,6 +155,8 @@ struct CoachSkipChip: View {
     var label = "Skip"
     var icon: String? = "forward.fill"
     var hint = "Skips the tutorial"
+    /// The "Disable Helpers?" No: as wide and tall as the Yes pill beside it (fills its half of the row).
+    var fill = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -162,7 +164,7 @@ struct CoachSkipChip: View {
                 Text(label).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip()).lineLimit(1).minimumScaleFactor(0.8)
                 if let icon { Image(systemName: icon).font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
             }
-            .foregroundStyle(Coach.ink).padding(.horizontal, 10).frame(minWidth: minWidth, minHeight: height)
+            .foregroundStyle(Coach.ink).padding(.horizontal, fill ? 18 : 10).frame(minWidth: minWidth, maxWidth: fill ? .infinity : nil, minHeight: height)
             .background(Capsule().fill(Color.white.opacity(0.95)))
             .overlay(Capsule().strokeBorder(Coach.muted.opacity(0.45), lineWidth: 1.2))
             .frame(minWidth: Coach.minTap, minHeight: Coach.minTap)

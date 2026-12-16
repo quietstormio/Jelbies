@@ -73,13 +73,18 @@ final class RaceFlow {
     private(set) var tutorialPending = false
     /// This race showed the first-time card (set at the race start, stays true after Got it, cleared by the next start): the countdown hint would repeat the card, so it stays away.
     private(set) var tutorialThisRace = false
-    /// Whether this race shows the card (tests set it; the app: not a unit-test host, the "race" tip not seen).
-    @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isSeen("race") && !TipBook.shared.isDisabled }
+    /// Whether this race shows the card (tests set it; the app: not a unit-test host). EVERY pull race shows it: neither the "seen once" flag nor "Disable Helpers" hides a game's how-to card (it has a Skip).
+    @ObservationIgnored var tutorialNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
     @ObservationIgnored var tutorialSeen: () -> Void = { TipBook.shared.markSeen("race") }
     /// "Got It": the card goes, the flag is written, the countdown starts.
     func dismissTutorial() {
         guard tutorialPending else { return }
         tutorialPending = false; tutorialSeen(); introT = 0; refreshUI()
+    }
+    /// "Skip" on the card: the card goes and the race starts like one that never had a card (the countdown hint comes back).
+    func skipTutorial() {
+        guard tutorialPending else { return }
+        tutorialThisRace = false; dismissTutorial()
     }
     @ObservationIgnored private var finishedThisStep = false
 
@@ -226,7 +231,7 @@ final class RaceFlow {
             if assist == .auto { sim?.autoHopPlayer = true }          // (he hops by himself; the Cheer button as today)
         }
         if control == .pull, autoRate != nil { sim?.autoHopPlayer = true }          // (capture aid: with -RaceAuto the model plays the pull player)
-        tutorialPending = control == .pull && tutorialNeeded()
+        tutorialPending = control == .pull && autoRate == nil && tutorialNeeded()          // (the -RaceAuto capture player never waits on a card)
         tutorialThisRace = tutorialPending
         if control == .pull { refreshUI() }          // (so the pull chrome, not the foot buttons, is up from the first frame of the fade-in)
         started += 1

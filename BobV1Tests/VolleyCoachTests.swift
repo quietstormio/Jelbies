@@ -10,7 +10,7 @@ import XCTest
 final class VolleyCoachTests: XCTestCase {
     private func flow(_ book: TipBook) -> VolleyFlow {
         let f = VolleyFlow()
-        f.coachNeeded = { !book.isSeen("volleycoach") }
+        f.coachNeeded = { true }          // (the app: every match shows the card, seen or not, helpers on or off)
         f.coachSeen = { book.markSeen("volleycoach") }
         return f
     }
@@ -18,7 +18,7 @@ final class VolleyCoachTests: XCTestCase {
         f.begin(mode: .match(.sandcastle), playerID: 0, character: 0, name: "Bob", sim: VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0))
     }
 
-    func testCardShowsOnTheFirstMatchOnlyAndHoldsItUntilTheLastNext() {
+    func testCardShowsEveryMatchAndHoldsItUntilTheLastNext() {
         let name = "VolleyCoachTests.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
         let book = TipBook(defaults: d)
@@ -36,7 +36,7 @@ final class VolleyCoachTests: XCTestCase {
         XCTAssertFalse(f.coachPending)
         let g = flow(book)
         start(g)
-        XCTAssertFalse(g.coachPending, "second match: no card")
+        XCTAssertTrue(g.coachPending, "second match: the card comes again (a game card shows every time)")
     }
 
     func testNoCardInTheUnitTestHostByDefault() {
@@ -82,17 +82,16 @@ final class VolleyCoachTests: XCTestCase {
         XCTAssertTrue(g.coachPending); XCTAssertEqual(g.coachStep, 0); XCTAssertFalse(g.live)
     }
 
-    /// Seen -> straight into the match; tips reset (flag cleared) -> the card again.
-    func testSeenFlagAndTipReset() {
+    /// Seen before, or helpers off: the card still comes; Skip closes it and the match runs at once.
+    func testSeenFlagNeverHidesTheCardAndSkipStartsTheMatch() {
         let name = "VolleyCoachTests.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!; defer { d.removePersistentDomain(forName: name) }
         let book = TipBook(defaults: d)
-        book.markSeen("volleycoach")
+        book.markSeen("volleycoach"); d.set(true, forKey: TipBook.disabledKey)
         let f = flow(book); start(f); toCourt(f)
-        XCTAssertFalse(f.coachPending); XCTAssertTrue(f.live, "seen before: the match runs at once")
-        d.removeObject(forKey: TipBook.key("volleycoach"))
-        let g = flow(book); start(g); toCourt(g)
-        XCTAssertTrue(g.coachPending); XCTAssertFalse(g.live)
+        XCTAssertTrue(f.coachPending); XCTAssertFalse(f.live, "held behind the card")
+        f.skipCoach()
+        XCTAssertFalse(f.coachPending); XCTAssertTrue(f.live, "Skip: the match runs")
     }
 
     /// The words: nothing about grown-ups or giggles, no "Tap ?" in the lobby tip; the four titles are fixed.

@@ -74,6 +74,8 @@ struct CoachCard: View {
     var measuring = false
     @AccessibilityFocusState private var textFocus: Bool
     @State private var confirming = false
+    /// The "Disable Helpers?" card: its footer is two equal pills, No then Yes.
+    private var yesNo: Bool { skipLabel == "No" }
 
     init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, onDisable: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
@@ -303,7 +305,14 @@ struct CoachCard: View {
     }
 
     /// The footer: dots at the leading end, the primary button and Skip at the trailing end, all in one row of one height; stacked when the row does not fit.
-    private func footer(scaled: Bool) -> some View {
+    @ViewBuilder private func footer(scaled: Bool) -> some View {
+        if yesNo, let onSkip {
+            HStack(spacing: 10) {          // (Yes then No: the same width, height, font and pill; No quiet, Yes red)
+                buttonView(scaled: scaled, fill: true, fontSize: compact ? 15 : 17)
+                chipFrame(CoachSkipChip(id: measuring ? "" : skipID, fontSize: compact ? 15 : 17, height: compact ? 34 : Coach.minTap, label: skipLabel, icon: skipIcon, hint: skipHint, fill: true, action: onSkip), scaled: scaled)
+            }
+            .frame(minHeight: compact ? 34 : Coach.minTap)
+        } else {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 dotsView
@@ -328,6 +337,7 @@ struct CoachCard: View {
                     skipView(scaled: scaled)
                 }
             }
+        }
         }
     }
 

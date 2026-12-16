@@ -270,14 +270,12 @@ final class ShowFlow {
     static let trickTutorialKey = "show.hint.pickMove"          // (the old tip's flag: still read, never written)
     @ObservationIgnored var tutorialDefaults: UserDefaults = .standard
     /// Whether this show shows the coach (tests set it; the app: not a unit-test host, not the dev auto player, neither flag set).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !TipBook.shared.isDisabled }
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
     /// The how-to-play cards (ShowHelp.coachSteps: 0 = the Dance, 1 = the Trick) come when THAT round starts, first Show only. `coachWanted` is decided when the show begins; `coachPending` is a card being up.
     private(set) var coachPending = false
     private(set) var coachStep = 0
     private(set) var coachWanted = false
     @ObservationIgnored private var coachDue: Int?
-    /// "Disable Helpers" was answered Yes (TipBook); a card never waits then, and one that is up when it flips is released by the next tick.
-    @ObservationIgnored var helpersDisabled: () -> Bool = { TipBook.shared.isDisabled }
     /// "Got It": the card goes and the round starts; the flag is written after the Trick card (the last).
     func advanceCoach() {
         guard coachPending else { return }
@@ -286,8 +284,13 @@ final class ShowFlow {
         revision += 1
     }
     private func offerCoach(_ step: Int) {
-        guard coachWanted, !helpersDisabled() else { return }          // (a card only ever waits while it can be on screen; Disable / seen / disabled helpers: the round starts at once)
+        guard coachWanted else { return }
         coachStep = step; coachPending = true
+    }
+    /// "Skip" on a game card: this show's cards go (neither is offered again) and the round starts; no flag is written, so the next Show shows them again.
+    func skipCoachThisShow() {
+        guard coachPending || coachWanted else { return }
+        coachPending = false; coachWanted = false; coachDue = nil; revision += 1
     }
     /// Disable > Yes on the card: the card goes, the flag is written, the show goes on.
     func skipCoach() {
@@ -394,7 +397,7 @@ final class ShowFlow {
         danceSong = DanceSong.pick(seed: seed)
         resetStage()
         coachPending = false
-        coachWanted = !auto && coachNeeded() && !tutorialDefaults.bool(forKey: Self.coachKey) && !tutorialDefaults.bool(forKey: Self.trickTutorialKey)          // (first Show only: the Dance and Trick cards come as those rounds start)
+        coachWanted = !auto && coachNeeded()          // (EVERY Show: the Dance and Trick cards come as those rounds start; no "seen once" flag, no Disable Helpers; Skip drops both)
         phase = .fade; fadeDest = .stage; fadeStage = .out; holdT = 0; swapped = false; leaving = false
         started += 1
         JLog.show("show begin rank=\(r.rawValue) seed=\(seed) pre=\((0..<3).map { preCount(turn: $0) })")
@@ -839,7 +842,6 @@ final class ShowFlow {
         case .fade: tickFade(dt: dt); return
         case .stage: break
         }
-        if coachPending, helpersDisabled() { coachPending = false; coachWanted = false }          // (never wait on a card the player has turned off)
         if let due = coachDue, curtainMode == .none { coachDue = nil; offerCoach(due) }          // (the Trick card waits for the curtain to open: a card behind a shut curtain would hold the curtain shut)
         if coachPending { return }          // (the first Show's coach card holds everything, the way the race's card holds the countdown)
         tickCurtain(dt: dt)

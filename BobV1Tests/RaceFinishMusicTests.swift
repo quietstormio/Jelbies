@@ -166,6 +166,18 @@ final class RaceFinishMusicTests: XCTestCase {
         XCTAssertEqual(seen, 1, "once")
     }
 
+    /// Skip: the card goes, the countdown runs, and the countdown hint is back (like a race that never had a card).
+    func testSkipOnTheTipCardStartsTheRaceLikeNoCard() {
+        let f = RaceFlow(); f.rivalSource = Rivals(strong: 0); f.cue = { _ in }; f.jingle = { _, _ in }; f.recentRivals = nil
+        f.control = .pull; f.tutorialNeeded = { true }
+        f.begin(playerID: 0, name: "Bob", player: RacerStats(waddle: 0.9, focus: 1), playerTint: JellyRoster.tint(0), rivalCount: 2, seed: 5, course: .puddle)
+        XCTAssertTrue(f.tutorialPending); XCTAssertTrue(f.tutorialThisRace)
+        f.skipTutorial()
+        XCTAssertFalse(f.tutorialPending); XCTAssertFalse(f.tutorialThisRace)
+        for _ in 0..<(60 * 8) { _ = f.tick(dt: 1 / 60, bodyFree: { _ in true }, bodyReady: { _ in true }) }
+        XCTAssertNotEqual(f.ui.phase, .countdown, "after Skip the countdown ran")
+    }
+
     func testNoTipCardWhenSeenOrTapsControl() {
         let f = RaceFlow(); f.cue = { _ in }; f.jingle = { _, _ in }; f.recentRivals = nil
         f.tutorialNeeded = { false }; f.control = .pull
