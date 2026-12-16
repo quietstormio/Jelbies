@@ -22,8 +22,9 @@ enum ShowUI {
     static func ordinal(_ p: Int) -> String { p == 1 ? "1st" : p == 2 ? "2nd" : p == 3 ? "3rd" : "\(p)th" }
     /// A stat 0...1 as the jar's number (0...100).
     static func pts(_ v: Float) -> Int { Int((min(max(v, 0), 1) * 100).rounded()) }
-    /// The lobby Score row's note: your forecast, and the rivals' average SCORE (it is a score out of 300, not a head count).
-    static func scoreNote(total: Int, rivals: Int) -> String { "about \(total) of 300\nRivals score about \(rivals)" }
+    /// The lobby Score row's note: where the forecast stands against the rivals' average score (the numbers are not shown; "190 of 300" meant nothing to a player).
+    /// `total` is rounded to ten: 10 or more above the rivals is ahead, within 10 is neck and neck, else behind.
+    static func scoreNote(total: Int, rivals: Int) -> String { total >= rivals + 10 ? "Ahead of Rivals" : total > rivals - 10 ? "Neck and Neck" : "Behind Rivals" }
     static func glowOf5(_ g: Float) -> Int { Int((min(max(g, 0), 1) * 5).rounded()) }
     /// The next rank's rivals reach about here in their main stat (the gold dashed line on the jars).
     static func target(after unlocked: [ShowRank]) -> (rank: ShowRank, level: Float)? {
@@ -628,16 +629,16 @@ struct StudioScreen: View {
     private var lobbyHeader: AnyView { AnyView(LobbyHeader(title: "Jelly Show", wallet: care.bath.wallet, backID: "studio-back", helpID: "studio-help", back: back, help: { setHow(true) })) }
     private var leftColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Stage", trailing: "\(ShowUI.dayName(day))'s theme: \(theme.title)").accessibilityIdentifier("studio-theme")
+            SectionHeader(title: "Stage", trailing: ShowTitle.cased("\(ShowUI.dayName(day))'s theme: \(theme.title)")).accessibilityIdentifier("studio-theme")
             stageCard
-            rankRow.padding(.top, Space.groupTight)
-            placeInfo.padding(.top, Space.rowTight).padding(.horizontal, 2)
+            rankRow.padding(.top, Self.shortPhone && !compact ? 8 : Space.groupTight)
+            placeInfo.padding(.top, Self.shortPhone && !compact ? 4 : Space.rowTight).padding(.horizontal, 2)
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-stage-column")
     }
     /// The rank's one-line blurb (8 under the chips, its natural height) and, 12 under it, the prize pills.
     private var placeInfo: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : Space.row) {
+        VStack(alignment: .leading, spacing: compact || (Self.shortPhone && !PadLayout.isPad) ? 6 : Space.row) {
             Text(rank.lobbyBlurb).accessibilityIdentifier("studio-blurb")
                 .font(SK.font(13, .bold)).foregroundStyle(LobbyTheme.studio.subheading).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -650,7 +651,7 @@ struct StudioScreen: View {
     }
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, padHeadingGap: Space.headerGap) { who = $0 }
+            LobbyJelbiePicker(care: care, title: "Contestant", selected: [who], selectCount: 1, id: "studio-picker", tileID: { "studio-who-\($0.id)" }, portraitCap: compact || PadLayout.isPad ? 140 : (Self.shortPhone ? 56 : 84), padHeadingGap: Space.headerGap, noteGap: compact || PadLayout.isPad ? 28 : 8) { who = $0 }
             readyCard
         }
     }
@@ -722,7 +723,7 @@ struct StudioScreen: View {
         } bar: {
             enterBar
         }
-        .spaced(bottom: Space.gutter + 18, gap: Space.groupTight, landscapeInset: Space.gutter)          // (the last card clears the 18 pt fade over the pinned bar; pills -> Contestant 16)
+        .spaced(bottom: PadLayout.isPad ? Space.gutter + 18 : 10, gap: Self.shortPhone ? 4 : Space.groupTight, landscapeInset: Space.gutter)          // (the last card clears the 18 pt fade over the pinned bar; pills -> Contestant 16)
     }
 
     var body: some View {
@@ -761,7 +762,11 @@ struct StudioScreen: View {
     private func setHow(_ on: Bool) { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { howOpen = on } }
 
     /// A phone on its side is 160 tall; the smallest phones (375 pt) get a shorter stage so the ranks and prizes under it show.
-    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? (min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 ? 128 : 132) : (PadLayout.isPad ? 192 : 168) }
+    static func stageHeight(_ compact: Bool) -> CGFloat { compact ? (min(UIScreen.main.bounds.width, UIScreen.main.bounds.height) < 400 ? 128 : 132) : (PadLayout.isPad ? 192 : phoneStage) }
+    /// A portrait phone: 150 pt on the biggest (956 pt tall), a step shorter per 4 pt of screen below that, never under 104, so the whole lobby (tip line included) fits above the Enter bar without scrolling.
+    /// A short portrait phone (under 900 pt tall: 16e, 17, 17 Pro): the gaps between the blocks tighten so the tip line clears the fade over the Enter bar.
+    static var shortPhone: Bool { !PadLayout.isPad && UIScreen.main.bounds.height < 900 }
+    private static var phoneStage: CGFloat { min(150, max(134, 150 - (956 - UIScreen.main.bounds.height) * 0.3)) }
 
     /// The stage card: the Jelbie under a spotlight, the day's theme, his slot chips either side.
     private var stageCard: some View {
@@ -857,11 +862,11 @@ struct StudioScreen: View {
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
         let card = LobbyStatsCard(title: "Show Ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
             LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: ShowUI.scoreNote(total: fc.total, rivals: fc.rivals)),
-            LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
-            LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
+            LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: ShowTitle.cased("\(match) of \(rank.slots) match theme")),
+            LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: ShowTitle.cased(glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help")),
             LobbyStatRow(label: "Food", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: "\(theme.main.title) \(ShowUI.pts(main)) \u{00B7} \(theme.friend.title) \(ShowUI.pts(friend))"),
         ])], id: "studio-ready", trailing: {
-            Button { AudioHub.shared.uiTap(); card() } label: { Text("\(care.rosterName(who))'s profile \u{203A}").font(SK.font(14, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44) }
+            Button { AudioHub.shared.uiTap(); card() } label: { Text(ShowTitle.cased("\(care.rosterName(who))'s profile") + " \u{203A}").font(SK.font(14, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44) }
                 .buttonStyle(.plain).padding(.vertical, -10).accessibilityIdentifier("studio-card")
         }, footer: {
             HStack(spacing: 7) {
@@ -870,7 +875,7 @@ struct StudioScreen: View {
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("studio-tip")
         })
-        return card.padded(compact ? 12 : Space.card)
+        return card.padded(compact || !PadLayout.isPad ? 12 : Space.card)
     }
 }
 

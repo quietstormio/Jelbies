@@ -28,7 +28,7 @@ extension GameCare {
         // gets his own): a heart over his head, a burst of floating hearts and an excited face, and love (attention) goes up (FavouriteFood.loveGain)
         if !isPreview, prof.traits?.snack == c.id, favouriteCheered.insert(jelly).inserted { favouriteCheer(jelly) }
         let share = Float(pieces) / Float(DiningTiming.bitesPerServing)
-        if !c.condition.isEmpty { prof.stats.nudge(c.condition.mapValues { $0 * share }, food: c.name) }
+        if !c.condition.isEmpty { prof.stats.nudge(c.condition.mapValues { $0 * ConditionTuning.mealScale * share }, food: c.name) }
         if let perk = c.perk {
             let fresh = !prof.perks.isActive(perk)
             // his favourite food (the snack on his card): its power-up lasts twice as long; no serving cuts a longer time short (Store/FavouriteFood.swift)

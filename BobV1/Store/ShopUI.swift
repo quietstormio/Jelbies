@@ -546,7 +546,7 @@ struct ItemSheet: View {
 
     private var conditions: [(ConditionKey, Float)] {
         guard let f = item.food, let c = Consumables.with(id: f) else { return [] }
-        return c.condition.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+        return c.condition.sorted { $0.value > $1.value }.map { ($0.key, $0.value * ConditionTuning.mealScale) }
     }
     private var effectSymbol: String {
         if let p = item.perk { return p.symbol }

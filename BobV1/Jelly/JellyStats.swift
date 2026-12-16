@@ -29,6 +29,9 @@ nonisolated enum ConditionTuning {
     /// Lost per real hour (0.01 = a full bar takes 4 days to fade).
     static let decayPerHour: Float = 0.01
     static let cap: Float = 1
+    /// show-ready-r1: what one serving adds to a jar is the food's listed number times this (fries: Cool +10 -> +25 shown). The listed numbers
+    /// (0.05...0.14) read as +5...+14 on a 0...100 jar, so a meal barely moved the Food bar; now a matching serving is about +25 and about four fill a jar.
+    static let mealScale: Float = 2.5
 }
 
 nonisolated enum StatTuning {

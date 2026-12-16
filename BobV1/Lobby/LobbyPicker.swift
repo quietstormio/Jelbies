@@ -115,6 +115,8 @@ struct LobbyJelbiePicker: View {
     var onBadge: ((LobbyBadgeTap) -> Void)? = nil
     /// The two-column page: the gap under the heading (the place picker's heading under-gap on this lobby: 8, the Jelly Show's 12), so the two cards start level.
     var padHeadingGap: CGFloat = 8
+    /// The blank slot under the row when there is no footnote / blocker (28 on every lobby; the Jelly Show on a phone asks for less so its whole page fits).
+    var noteGap: CGFloat = 28
     var pick: (Int) -> Void
     @Environment(\.lobbyTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -197,7 +199,7 @@ struct LobbyJelbiePicker: View {
                     .padding(.horizontal, 2).padding(.top, 12).padding(.bottom, 8)
                 } else {
                     noteText.lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("\(id)-note")
-                        .padding(.horizontal, 2).frame(height: (fillH && blocker == nil && footnote == nil) ? 8 : (vscCompact && blocker == nil && footnote == nil) ? 6 : 28)          // (a phone on its side: no blank 28 pt slot when there is nothing to say)
+                        .padding(.horizontal, 2).frame(height: (fillH && blocker == nil && footnote == nil) ? 8 : (vscCompact && blocker == nil && footnote == nil) ? 6 : (blocker == nil && footnote == nil ? noteGap : 28))          // (a phone on its side: no blank 28 pt slot when there is nothing to say)
                 }
             }
         }
@@ -517,7 +519,7 @@ extension EnvironmentValues {
 }
 
 struct LobbyStatRowView: View {
-    /// iPad: the width of the one-line label column (the longest label, "about 150 of 300 entrants about 177", is about 232 pt at 13 pt heavy).
+    /// iPad: the width of the one-line label column (the longest label, "Neck And Neck" / "Behind Rivals" notes are short; the old two-line score note was about 232 pt at 13 pt heavy).
     static let padNoteWidth: CGFloat = 238
     let row: LobbyStatRow
     /// Name and number on one line, the bar under them: for three columns.
