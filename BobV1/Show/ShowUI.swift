@@ -782,7 +782,7 @@ struct StudioScreen: View {
                 Spacer()
                 HStack(alignment: .bottom) {
                     if dressed {
-                        Text("Gold edge =\nmatches \(theme.main.title)").font(SK.font(PadLayout.min13(12.5), .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
+                        Text("Gold Edge =\nMatches \(theme.main.title)").font(SK.font(PadLayout.min13(12.5), .heavy)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 104, alignment: .leading)
                     } else {
                         Text("Dress for \(theme.main.title) + \(theme.friend.title)").font(SK.font(PadLayout.min13(12.5), .black)).foregroundStyle(ShowUI.gold).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: 124, alignment: .leading)
                             .accessibilityIdentifier("studio-dress-hint")
@@ -1290,7 +1290,7 @@ struct ConditionScreen: View {
     }
 
     private func fedChip(_ meal: MealEntry) -> some View {
-        Text("Just fed: \(meal.food)").font(SK.font(13, .black)).foregroundStyle(ShowUI.brownGold).padding(.horizontal, 12).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0xFFE7A8))).accessibilityIdentifier("condition-fed")
+        Text("Just Fed: \(meal.food)").font(SK.font(13, .black)).foregroundStyle(ShowUI.brownGold).padding(.horizontal, 12).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0xFFE7A8))).accessibilityIdentifier("condition-fed")
     }
     /// The Glow row (plain words and the Bath button), its caption and the drain line. Under the jars in portrait; in the right column in landscape.
     private func glowBlock(_ p: JellyProfile?, spacing: CGFloat = 8, note: CGFloat = 11) -> some View {
@@ -1298,7 +1298,7 @@ struct ConditionScreen: View {
         return VStack(spacing: spacing) {
             HStack(spacing: 8) {
                 Image(systemName: "drop.fill").font(.system(size: 14, weight: .black)).foregroundStyle(SK.skyDeep).accessibilityHidden(true)
-                Text("Fresh bath sparkle: \(ConditionGuide.glowWord(glow))").font(SK.font(14, .black)).foregroundStyle(Color(hex: 0x2F6F8C)).fixedSize(horizontal: false, vertical: true)
+                Text("Fresh Bath Sparkle: \(ConditionGuide.glowWord(glow))").font(SK.font(14, .black)).foregroundStyle(Color(hex: 0x2F6F8C)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("condition-glow-word")
                 Spacer(minLength: 4)
                 Button { AudioHub.shared.uiTap(); bath?() } label: {
@@ -1491,7 +1491,7 @@ struct TrophiesSheet: View {
         case .firstShow: return (Color(hex: 0xF5B82E), "star.fill", "First")
         case .perfectDance: return (Color(hex: 0xEE5FA0), "music.note", "Dance")
         case .glowBurst: return (Color(hex: 0x2FB6C8), "sparkles", "Glow")
-        case .hatTrick: return (Color(hex: 0x8B5CD6), "medal.fill", "Hat-trick")
+        case .hatTrick: return (Color(hex: 0x8B5CD6), "medal.fill", "Hat-Trick")
         }
     }
 }

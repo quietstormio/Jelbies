@@ -34,6 +34,8 @@ final class ShowBook {
     var flopT: Float?
     /// Bodies that have turned to the crowd.
     var turned: Set<Int> = []
+    /// The Look round's bow (the existing polite bow, eyes lowered: he looks his outfit over) has been asked for this show.
+    var lookBowed = false
     /// Borrowed rival bodies (the park's visitor bodies, ids after the roster's) for the rivals the roster has no spare Jelbie for; gone when the trip is over.
     var extra: [JellyActor] = []
     var extraSpecs: [ParkVisitor] = []
@@ -271,7 +273,7 @@ extension GameCare {
             book.performers = book.actors.indices.contains(player) ? [player] : []          // the one roster body on the stage: the contestant
             book.parked = book.actors.indices.filter { !book.performers.contains($0) }          // every other home Jelmiko stays home: hidden, not stepped, not ticked, never moved (show-stayhome-r1)
             book.roomAway = true
-            book.palettes = [:]; book.homes = [:]; book.autonomy = [:]; book.arena = [:]; book.danceRun = nil; book.flopT = nil; book.turned = []
+            book.palettes = [:]; book.homes = [:]; book.autonomy = [:]; book.arena = [:]; book.danceRun = nil; book.flopT = nil; book.turned = []; book.lookBowed = false
             book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.winPending = false; book.enterDelay = nil; book.enterLate = nil
             book.heading = [:]; book.via = [:]; book.pendingWalks = []; book.keep = [:]; book.touchT = [:]; book.retryAt = [:]          // (show-perfect-r1: a forfeited Show's walks never carry into the next one)
             let spots = ShowStage.spots(bodies: book.performers.count)
@@ -324,7 +326,7 @@ extension GameCare {
             book.performers = []; book.parked = []; book.palettes = [:]; book.danceRun = nil
             showRemoveExtras()
             book.flops = [:]; book.goals = [:]; book.rivalBody = [:]; book.trickSet = false; book.enterDelay = nil; book.enterLate = nil
-            book.heading = [:]; book.via = [:]; book.pendingWalks = []; book.keep = [:]; book.touchT = [:]; book.turned = []; book.flopT = nil
+            book.heading = [:]; book.via = [:]; book.pendingWalks = []; book.keep = [:]; book.touchT = [:]; book.turned = []; book.lookBowed = false; book.flopT = nil
         }
     }
 
@@ -884,6 +886,9 @@ extension GameCare {
                 book.turned.insert(aid)
                 if abs(b.yaw) > 0.25 { b.startTurn(to: 0, sim: a.sim) }
                 if k == 0, show.round == .look { b.face(.happy, hold: 2.5) }          // the walk-on: a pleased pose for the judges
+            }
+            if k == 0, show.round == .look, show.phase == .stage, show.wipe == 0, !show.coachPending, !book.lookBowed, book.turned.contains(aid), b.idleState.kind == nil, case .none = b.script {
+                book.lookBowed = true; b.commandedIdle = .politeBow          // (a short "look me over" moment from the existing polite bow: head dip, eyes lowered; the button works throughout)
             }
             if k == 0 { showDanceStep(a, b) }          // the Dance round: a step on every beat
             if k == 0, var f = book.flopT {               // the cute flop: the move is cut short after a beat and he wobbles

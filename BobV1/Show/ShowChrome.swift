@@ -63,6 +63,8 @@ struct RoundHeader: View {
     var kicker: String? = nil
     /// The Trick round counts TURNS, not rounds: how many are used and which one is up (nil = the pips count rounds).
     var turns: TurnPips? = nil
+    /// A round's "?" beside its title (the Look round: how the judges score); nil = none.
+    var help: (() -> Void)? = nil
     var body: some View {
         let show = care.show
         HStack(spacing: 10) {
@@ -72,6 +74,14 @@ struct RoundHeader: View {
                 Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("show-round")
+            if let help {
+                Button { AudioHub.shared.uiTap(); help() } label: {
+                    Image(systemName: "questionmark").font(.system(size: 16, weight: .black)).foregroundStyle(ShowUI.brownGold)
+                        .frame(width: 30, height: 30).background(Circle().fill(ShowUI.light.opacity(0.95)))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("How judging works").accessibilityIdentifier("look-help")
+            }
             Spacer()
             HStack(spacing: 6) {
                 if let t = turns { TurnPipRow(pips: t) }
@@ -152,6 +162,15 @@ struct LookRound: View {
     @Environment(\.verticalSizeClass) private var vsc
     private var compact: Bool { vsc == .compact }
     private var show: ShowFlow { care.show }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotionEnv
+    /// The "?" card is up.
+    @State private var helpOpen = false
+    /// The reveal: each bar's fill (0...1), the number shown in the circle and the outfit pulse; all start empty and the task below fills them one after another.
+    @State private var fills: [CGFloat] = [0, 0, 0]
+    @State private var shownTotal = 0
+    @State private var pulse = false
+    @State private var revealed = false
+    private var still: Bool { reduceMotionEnv || A11ySettings.shared.reduceMotion }
 
     /// A judged walk-on: he stands in the spotlight in what he wore into the Studio, the judges score it, and the show moves on by itself.
     var body: some View {
@@ -159,7 +178,7 @@ struct LookRound: View {
         return GeometryReader { g in
             let size = g.size
             VStack(spacing: 0) {
-                RoundHeader(care: care, round: 1, title: "Look", kicker: "ROUND 1 OF 3")
+                RoundHeader(care: care, round: 1, title: "Look", kicker: "ROUND 1 OF 3", help: { helpOpen = true })
                 HStack { if !compact { Spacer() }; ThemePill(tag: show.theme.main, scale: PadLayout.isPad ? 1.2 : 1); Spacer() }.padding(.top, compact ? 10 : 20)
                 Spacer(minLength: 0)
                 if compact {
@@ -172,7 +191,52 @@ struct LookRound: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 0).padding(.bottom, PadLayout.isPad ? 14 : 4)
+            .background(alignment: .topLeading) { outfitGlow(size) }
+            .overlay { if helpOpen && !show.coachPending { lookHelpCard(size) } }
         }
+        .task(id: show.coachPending || show.wipe != 0) { await reveal() }
+    }
+
+    /// A soft gold halo round the Jelmiko while the Outfit bar fills (only when he wears something in the scored slots).
+    @ViewBuilder private func outfitGlow(_ size: CGSize) -> some View {
+        if pulse, show.sim?.outfitItems.isEmpty == false {
+            let b = StageProject.body(ShowStage.playerSpot, frame: show.frame, size: size)
+            Circle().fill(RadialGradient(colors: [ShowUI.gold.opacity(0.0), ShowUI.gold.opacity(0.45)], center: .center, startRadius: b.radius * 0.7, endRadius: b.radius * 1.25))
+                .frame(width: b.radius * 2.5, height: b.radius * 2.5)
+                .position(b.centre).allowsHitTesting(false).accessibilityHidden(true)
+                .transition(.opacity)
+        }
+    }
+
+    /// The reveal, one step after another: a beat for the bow, then Outfit (with the halo), the theme bar, Glow, and the number counts up in the circle. Nothing blocks the button.
+    private func reveal() async {
+        guard !show.coachPending, show.wipe == 0, !revealed else { return }
+        revealed = true
+        let p = show.sim?.lookParts ?? (outfit: 0, stats: 0, glow: 0)
+        let target = [p.outfit / ShowTuning.lookOutfit, p.stats / ShowTuning.lookStats, p.glow / ShowTuning.lookGlow].map { CGFloat(min(max($0, 0), 1)) }
+        let total = Int((show.sim?.lookScore ?? 0).rounded())
+        if still { fills = target; shownTotal = total; return }
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        for i in 0..<3 {
+            if i == 0 { withAnimation(.easeInOut(duration: 0.4)) { pulse = true } }
+            withAnimation(.easeOut(duration: 0.55)) { fills[i] = target[i] }
+            try? await Task.sleep(nanoseconds: i == 0 ? 900_000_000 : 600_000_000)
+            if i == 0 { withAnimation(.easeOut(duration: 0.4)) { pulse = false } }
+        }
+        let steps = 16
+        for k in 1...steps { shownTotal = total * k / steps; try? await Task.sleep(nanoseconds: 30_000_000) }
+        shownTotal = total
+    }
+
+    /// The "?" card: the game's one CoachCard, over the same dim as the other coach cards.
+    private func lookHelpCard(_ size: CGSize) -> some View {
+        ZStack(alignment: .top) {
+            PopupScrim(catchesTouches: true).onTapGesture { helpOpen = false }
+            CoachCard(symbol: "eye.fill", title: "How Judges Score", text: ShowHelp.lookText(theme: show.theme.main.title), button: "Got It", buttonID: "tip-got-it", buttonHint: "Closes this card",
+                      onButton: { AudioHub.shared.uiTap(); helpOpen = false }, width: TipPlacement.width(size), maxHeight: max(size.height - 200, 160), identifier: "tip-show-look", padScaled: true, compact: size.width > size.height * 1.2)
+                .padding(.top, size.width > size.height * 1.2 ? 12 : 112)
+        }
+        .ignoresSafeArea()
     }
 
     private var score: some View {
@@ -183,24 +247,28 @@ struct LookRound: View {
         return ShowCard(padding: compact ? 12 : 16) {
             HStack(spacing: compact ? 14 : 16) {
                 VStack(spacing: 0) {
-                    Text("\(total)").font(SK.font(compact ? 32 : 40, .black)).foregroundStyle(SK.ink).monospacedDigit().contentTransition(.numericText())
+                    Text("\(shownTotal)").font(SK.font(compact ? 32 : 40, .black)).foregroundStyle(SK.ink).monospacedDigit().contentTransition(.numericText())
                     Text("Look").font(SK.font(12, .black)).foregroundStyle(ShowUI.brownGold)
                 }
                 .frame(width: d, height: d).background(Circle().fill(ShowUI.gold)).overlay(Circle().strokeBorder(ShowUI.goldDeep, lineWidth: 4))
                 .accessibilityElement(children: .combine).accessibilityLabel("Look \(total)").accessibilityIdentifier("look-score")
                 VStack(spacing: compact ? 8 : 13) {
-                    part("Outfit", parts.outfit, ShowTuning.lookOutfit, SK.honeyDeep)
-                    part(show.theme.main.title, parts.stats, ShowTuning.lookStats, ShowUI.tag(show.theme.main))
-                    part("Glow", parts.glow, ShowTuning.lookGlow, SK.sky)
+                    part("Outfit", parts.outfit, ShowTuning.lookOutfit, SK.honeyDeep, fill: fills[0])
+                    part(show.theme.main.title, parts.stats, ShowTuning.lookStats, ShowUI.tag(show.theme.main), fill: fills[1])
+                    part("Glow", parts.glow, ShowTuning.lookGlow, SK.sky, fill: fills[2])
                 }
             }
         }
-        .animation(.easeOut(duration: 0.3), value: total)
+        .animation(.easeOut(duration: 0.3), value: shownTotal)
     }
-    private func part(_ name: String, _ v: Float, _ max: Float, _ c: Color) -> some View {
+    private func part(_ name: String, _ v: Float, _ max: Float, _ c: Color, fill: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(name).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(1)
-            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(ShowUI.bar); Capsule().fill(c).frame(width: Swift.max(4, g.size.width * CGFloat(Swift.min(v / max, 1)))) } }.frame(height: 12)
+            HStack(spacing: 6) {
+                Text(name).font(SK.font(16, .black)).foregroundStyle(SK.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("\(Int((fill * CGFloat(max)).rounded())) / \(Int(max))").font(SK.font(14, .black)).foregroundStyle(ShowUI.brownGold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            }
+            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(ShowUI.bar); Capsule().fill(c).frame(width: Swift.max(4, g.size.width * fill)) } }.frame(height: 12)
         }
         .accessibilityElement(children: .combine).accessibilityLabel("\(name) \(Int(v.rounded())) of \(Int(max))")
     }
@@ -757,13 +825,13 @@ struct TrickRound: View {
                 let text: String = {
                     let tag = "Turn \(k + 1)"
                     if entrantNow {
-                        if let i = show.rivalTurn, let s { return "\(tag) \u{00B7} \(ScoreStrip.shortName(s.rivals[i].name))'s go" }
+                        if let i = show.rivalTurn, let s { return "\(tag) \u{00B7} \(ScoreStrip.shortName(s.rivals[i].name))" }
                         return "\(tag) \u{00B7} Rivals"
                     }
                     if let turn { return "\(tag) \u{00B7} +\(turn.points)" }
-                    return now ? "\(tag) \u{00B7} \(show.pickLive ? "Your go" : "Up next")" : tag          // (show-perfect-r1: "Your go" only when the move he taps runs at once; his Jelmiko still walking back = "Up next")
+                    return now ? "\(tag) \u{00B7} \(show.pickLive ? ScoreStrip.shortName(s?.player.name ?? "You") : "Up next")" : tag          // (show-perfect-r1: "Your go" only when the move he taps runs at once; his Jelmiko still walking back = "Up next")
                 }()
-                TurnChip(text: text, now: now, scale: sc, height: 34, font: 15, grow: sized || entrantNow || now)
+                TurnChip(text: text, now: now, mine: now && !entrantNow, scale: sc, height: 34, font: 15, grow: sized || entrantNow || now)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(text.replacingOccurrences(of: "\u{00B7}", with: ",")) \(now ? ", now" : "")")
             }
@@ -994,7 +1062,7 @@ struct ResultsScreen: View {
 
     /// The place, said once, as a ribbon under the creature.
     private func ribbonView(_ place: Int, k: CGFloat = 1) -> some View {
-        Text(place == 1 ? "\(show.playerName) wins!" : "\(show.playerName) comes \(ShowUI.ordinal(place))")
+        Text(place == 1 ? "\(show.playerName) Wins!" : "\(show.playerName) Comes \(ShowUI.ordinal(place))")
             .font(SK.font(24 * k, .black)).resultProbe("place").foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)
             .padding(.horizontal, 26 * k).padding(.vertical, 8 * k)
             .background(Capsule().fill(ShowUI.gold)).overlay(Capsule().strokeBorder(ShowUI.goldDeep, lineWidth: 3))
@@ -1046,7 +1114,7 @@ struct ResultsScreen: View {
                 ForEach(show.rank.slotOrder.compactMap { w.outfit[$0] }, id: \.rawValue) { l in
                     if let item = StoreCatalog.item(wearing: l) { ItemArt(item: item, size: (tight ? 18 : 22) * k) }
                 }
-                Text("\(ScoreStrip.shortName(w.name))'s Look \(w.look) beat \(w.mine): dressed for the theme").font(SK.font((tight ? 12 : 13) * k, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(2).minimumScaleFactor(tight ? 0.92 : 0.85).multilineTextAlignment(.center)          // (two lines at 11 pt or more, never one line squeezed to 8 pt)
+                Text("\(ScoreStrip.shortName(w.name))\u{2019}s Look \(w.look) Beat \(w.mine): Dressed for the Theme").font(SK.font((tight ? 12 : 13) * k, .heavy)).foregroundStyle(ShowUI.mist).lineLimit(2).minimumScaleFactor(tight ? 0.92 : 0.85).multilineTextAlignment(.center)          // (two lines at 11 pt or more, never one line squeezed to 8 pt)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("results-dressed")
         }
@@ -1071,7 +1139,7 @@ struct ResultsScreen: View {
     /// The cup card (`RewardsRowLayout` sizes it, and adds the 8 points above and below the words in the split and stacked rows).
     private func cupCard(_ a: ShowProgress.Awards?, _ k: CGFloat = 1) -> some View {
         let title = a?.cup.map { $0 == 1 ? "Gold Cup" : $0 == 2 ? "Silver Cup" : "Bronze Cup" } ?? (show.sim?.playerPlace ?? 4 <= 3 ? "Cup Kept" : "No Cup This Time")
-        let detail = a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!")
+        let detail = ShowTitle.cased(a?.unlocked.map { "\($0.title) is open!" } ?? (show.rank.above.map { show.progress.requirement($0) ?? "\($0.title) is open" } ?? "Top rank!"))
         let card = HStack(spacing: (tight ? 6 : 10) * k) {
             Image(systemName: "trophy.fill").font(.system(size: (tight ? 24 : 30) * k, weight: .black)).foregroundStyle(a?.cup == 1 ? ShowUI.goldDeep : a?.cup == 2 ? Color(hex: 0x9AA3B2) : a?.cup == 3 ? Color(hex: 0xC98B55) : SK.muted.opacity(0.35))
             VStack(alignment: .leading, spacing: 1) {
@@ -1097,7 +1165,7 @@ struct ResultsScreen: View {
                     HStack(spacing: 4) { chips }
                     FlowLayout(spacing: 6) { chips }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)          // (the badge chips keep their whole height and a little air above and below: they were squeezed between the cards and the tip)
                 .accessibilityIdentifier("results-stickers")
             }
         }
@@ -1205,6 +1273,11 @@ enum ShowHelp {
         Step(icon: .tap, symbol: "figure.dance", title: "Dance", text: "Tap Left or Right when its chip reaches the ring.\nBlue L chips are Left, pink R chips are Right.\nRight on the beat is Perfect. A wrong foot is a Slip."),
         Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "Pick a trick for each of your three turns. More stars, more points.\nTap early and your pick waits for Your go."),
     ]
+    /// The Look round's "?" card (true to ShowScoring.lookParts: Outfit 45, the theme's stat 35, Glow 20 of the 100).
+    static func lookText(theme: String) -> String {
+        let o = Int(ShowTuning.lookOutfit), t = Int(ShowTuning.lookStats), g = Int(ShowTuning.lookGlow)
+        return "Outfit (\(o) of \(o + t + g)): wear clothes with the judges\u{2019} style. The main style counts in full, the second style half.\n\(theme) (\(t)): your Jelmiko\u{2019}s own \(theme) stat. Feed theme foods to raise it.\nGlow (\(g)): a bath adds sparkle. A very dirty Jelmiko loses half of it."
+    }
     /// The lobby sheet's rows: the first three steps (the Trick tip is the Show's own).
     static var lobbyRows: [(LobbyIcon.Kind, String, String)] { steps.prefix(3).map { ($0.icon, $0.title, $0.text) } }
 }
