@@ -1,6 +1,6 @@
 //
 //  PickersIntCaptureUITests.swift
-//  pickers-int-r1 capture aid, not a regression test (skips without INT_OUT / TEST_RUNNER_INT_OUT): the Trick book with starred favorites, the Spring tabs and the Spring Special Moves tab.
+//  pickers-int-r1 capture aid, not a regression test (skips without INT_OUT / TEST_RUNNER_INT_OUT): the Trick book, the Spring tabs and the Spring Special Moves tab.
 //  (The Bag Wear tab and Dress up come from WardrobeRedesignCaptureUITests.)
 //
 
@@ -14,7 +14,7 @@ final class PickersIntCaptureUITests: XCTestCase {
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    @MainActor func testTrickBookFavorites() throws {
+    @MainActor func testTrickBook() throws {
         try XCTSkipIf(out.isEmpty, "INT_OUT not set")
         let app = XCUIApplication()
         app.launchArguments += ["-SetRoster", "pip,moss,lavender", "-Jelbies.started.v1", "YES", "-MainMenu", "0", "-Intro", "0", "-ClockHour", "12", "-Mute", "1", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-VoiceFakeMic", "1", "-VoiceReset", "1", "-VoiceLearned", "1", "-StoreSeed", "1", "-WearSeed", "2"]
@@ -24,11 +24,13 @@ final class PickersIntCaptureUITests: XCTestCase {
         sleep(3); book.tap()
         let gotIt = app.buttons["tip-got-it"]; if gotIt.waitForExistence(timeout: 4) { gotIt.tap(); sleep(1) }
         XCTAssertTrue(el(app, "voice-trickbook").waitForExistence(timeout: 20))
-        let stars = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'voice-fav-'"))
-        for _ in 0..<3 { if stars.count > 0 { stars.element(boundBy: 0).tap(); sleep(1) } }
-        for i in 0..<2 where stars.count > 3 { stars.element(boundBy: 3 + i).tap(); sleep(1) }
         sleep(4)
-        shot("trickbook_favorites")
+        shot("trickbook")
+        func drag() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.88)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))) }
+        for _ in 0..<2 { drag(); sleep(1) }
+        shot("trickbook_tricks")
+        for _ in 0..<2 { drag(); sleep(1) }
+        shot("trickbook_bottom")
         app.terminate()
     }
 

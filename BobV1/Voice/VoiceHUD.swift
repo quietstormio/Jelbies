@@ -202,9 +202,6 @@ struct VoiceTrickBook: View {
     @State private var sentLine: (text: String, ran: Bool)?
     @State private var awaitingResult = false
     @State private var sentTask: Task<Void, Never>?
-    /// The short "six favourites already" line under the Favourites header, shown for a couple of seconds.
-    @State private var favNote: String?
-    @State private var favNoteTask: Task<Void, Never>?
 
     static func symbol(_ t: VoiceTrick) -> String {
         let s: String
@@ -255,7 +252,7 @@ struct VoiceTrickBook: View {
             card {
                 VStack(alignment: .leading, spacing: Self.tight) {
                     HStack(spacing: Self.tight) {
-                        field("Type a command, like sit or spin", text: $typedWord, focus: .typed, submit: .send, id: "voice-typed-field") { sendTyped() }
+                        field("Type a Command, Like Sit or Spin", text: $typedWord, focus: .typed, submit: .send, id: "voice-typed-field") { sendTyped() }
                         Button { sendTyped() } label: {
                             Image(systemName: "paperplane.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                                 .frame(width: Self.tap, height: Self.tap).background(Circle().fill(SK.pinkStrong))
@@ -302,7 +299,7 @@ struct VoiceTrickBook: View {
         let nameIDs = voice.care?.focus.isActive == true ? [subject] : voice.presentIDs
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("\(who)'s tricks")
+                Text("\(who)'s Tricks")
                     .font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
                 Spacer()
                 Button { close() } label: {
@@ -347,7 +344,7 @@ struct VoiceTrickBook: View {
         .tipScreen("book", delay: 0.6)          // the first-time tip: the first time the book opens (book button or the mic's fallback)
     }
 
-    /// Settings: "Smart voice: On (Apple Intelligence)" when the phone understands free phrasing on device, else "Basic" (the rule parser), with why.
+    /// Settings: "Smart Voice: On (Apple Intelligence)" when the phone understands free phrasing on device, else "Basic" (the rule parser), with why.
     private var smartVoiceRow: some View {
         let state = voice.ai.router.state
         let on = voice.ai.router.smartVoiceOn
@@ -356,7 +353,7 @@ struct VoiceTrickBook: View {
                 Image(systemName: on ? "sparkles" : "waveform").font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(on ? FocusStyle.pink : FocusStyle.brown).frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Smart voice: \(on ? "On (Apple Intelligence)" : "Basic")")
+                    Text("Smart Voice: \(on ? "On (Apple Intelligence)" : "Basic")")
                         .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(FocusStyle.brown)
                     Text(state.detail)
                         .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.85))
@@ -409,7 +406,7 @@ struct VoiceTrickBook: View {
                     }
                 }
                 HStack(spacing: Self.tight) {
-                    field("Add nickname", text: Binding(get: { drafts[id] ?? "" }, set: { drafts[id] = $0 }), focus: .nick(id), submit: .done, id: "voice-nickname-field") { addDraft(tr, id) }
+                    field("Add Nickname", text: Binding(get: { drafts[id] ?? "" }, set: { drafts[id] = $0 }), focus: .nick(id), submit: .done, id: "voice-nickname-field") { addDraft(tr, id) }
                     Button { addDraft(tr, id) } label: {
                         Image(systemName: "plus.circle.fill").font(.system(size: 28)).foregroundStyle(SK.pinkStrong)
                             .frame(width: Self.tap, height: Self.tap)
@@ -426,52 +423,23 @@ struct VoiceTrickBook: View {
     }
 
 
-    // MARK: favourites (Store/TrickFavourites.swift)
+    // MARK: tricks
 
     private func tricksSections(_ tr: VoiceTraining) -> some View {
-        let store = voice.care?.store
-        let (favs, rest) = TrickFavourites.sections(known: VoiceTrick.allCases.filter { tr.knows($0) }, favourites: store?.favouriteTricks ?? [])
+        // every known trick, by star level (fewest first), ties in the book's usual order
+        let rest = VoiceTrick.allCases.filter { tr.knows($0) }.enumerated().sorted { a, b in
+            let sa = ShowTrickInfo.difficulty(a.element), sb = ShowTrickInfo.difficulty(b.element)
+            return sa != sb ? sa < sb : a.offset < b.offset
+        }.map(\.element)
         return VStack(alignment: .leading, spacing: Self.sectionGap) {
-            if !favs.isEmpty || favNote != nil {
-                VStack(alignment: .leading, spacing: Self.headGap) {
-                    sectionHeader("Favourites", favNote ?? "Your starred tricks, up to \(TrickFavourites.cap).", id: "voice-favourites-header")
-                    VStack(spacing: Self.rowGap) { ForEach(favs, id: \.rawValue) { t in trickRow(t, tr, starred: true) } }
-                }
-            }
             VStack(alignment: .leading, spacing: Self.headGap) {
-                sectionHeader(favs.isEmpty ? "Tricks" : "All Tricks", "Tap one to see it, or say the word. Tap the star to pin a favourite.", id: "voice-tricks-header")
-                VStack(spacing: Self.rowGap) { ForEach(rest, id: \.rawValue) { t in trickRow(t, tr, starred: false) } }
+                sectionHeader("All Tricks", "Tap one to see it, or say the word.", id: "voice-tricks-header")
+                VStack(spacing: Self.rowGap) { ForEach(rest, id: \.rawValue) { t in trickRow(t, tr) } }
             }
         }
     }
 
-    private func toggleStar(_ t: VoiceTrick) {
-        guard let store = voice.care?.store else { return }
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred(); AudioHub.shared.uiTap()
-        let r = store.toggleFavourite(t)
-        favNoteTask?.cancel()
-        if r == .full {
-            withAnimation(.easeOut(duration: 0.2)) { favNote = TrickFavourites.fullMessage }
-            favNoteTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.3)) { favNote = nil } }
-            }
-        } else { favNote = nil }
-    }
-
-    private func starButton(_ t: VoiceTrick, on: Bool) -> some View {
-        Button { toggleStar(t) } label: {
-            Image(systemName: on ? "star.fill" : "star").font(.system(size: 20, weight: .bold))
-                .foregroundStyle(on ? ShowUI.goldDeep : FocusStyle.brown.opacity(0.45))
-                .frame(width: Self.tap, height: Self.tap).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("voice-fav-\(t.rawValue)")
-        .accessibilityLabel(on ? "Unstar \(t.title)" : "Star \(t.title)")
-        .accessibilityHint(on ? "Removes it from Favourites" : "Pins it to Favourites, up to \(TrickFavourites.cap)")
-    }
-
-    private func trickRow(_ t: VoiceTrick, _ tr: VoiceTraining, starred: Bool) -> some View {
+    private func trickRow(_ t: VoiceTrick, _ tr: VoiceTraining) -> some View {
         let word = tr.word(for: t) ?? t.suggestion
         let stars = ShowTrickInfo.difficulty(t)
         let scope = voice.care.flatMap { c in c.jelly(voice.subjectID).flatMap { c.store.trickScope(t, character: $0.character) } }
@@ -492,7 +460,7 @@ struct VoiceTrickBook: View {
                                 ForEach(0..<3, id: \.self) { k in Image(systemName: k < stars ? "star.fill" : "star").font(.system(size: 10, weight: .black)).foregroundStyle(k < stars ? ShowUI.goldDeep : FocusStyle.brown.opacity(0.25)) }
                             }
                         }
-                        if let scope { Text(scope == .everyone ? "Everyone" : "\(who)'s own").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.8)) }
+                        if let scope { Text(scope == .everyone ? "Everyone" : "\(who)'s Own").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(FocusStyle.brown.opacity(0.8)) }
                     }
                 }
                 Spacer(minLength: 8)
@@ -509,10 +477,7 @@ struct VoiceTrickBook: View {
         .accessibilityIdentifier("voice-trick-\(t.rawValue)")
         .accessibilityLabel("\(t.title). Say \(word).\(scope.map { $0 == .everyone ? " A trick for everyone." : " \(who)'s own trick." } ?? "")")
         .accessibilityHint("\(who) does it now.")
-        return HStack(spacing: Self.tight) {
-            rowButton
-            if voice.care?.store != nil { starButton(t, on: starred) }
-        }
+        return rowButton
     }
 }
 
