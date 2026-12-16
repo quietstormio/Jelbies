@@ -88,6 +88,8 @@ nonisolated enum PerkTuning {
     /// Weight multiplier for the antic kinds / social play while bouncy / social is on.
     static let anticBoost: Float = 2.2
     static let socialBoost: Float = 2.0
+    /// Extra shuffle-bag tokens of the antic ("spot") family while bouncy is on (the normal bag has 3 of them).
+    static let bouncyBagExtra = 8
 
     /// The persisted key of the perks that belong to a needs / grime key (nil = no perks for that Jelly).
     static func key(forNeeds k: String) -> String? { k.contains(NeedsTuning.defaultsKey) ? k.replacingOccurrences(of: NeedsTuning.defaultsKey, with: defaultsKey) : nil }

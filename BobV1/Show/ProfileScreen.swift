@@ -586,7 +586,7 @@ struct ProfileScreen: View {
                 }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("profile-fav-friend")
                 // Always there (a calm empty state), so the card below never moves when a power-up starts or ends.
-                ProfileFavRow(title: "Power-Ups", value: { ProfilePerkNames(names: powerUps.sorted { (f.p?.perks.remaining($0) ?? 0) < (f.p?.perks.remaining($1) ?? 0) }.map(\.title)) }) {
+                ProfileFavRow(title: "Power-Ups", value: { ProfilePerkNames(names: powerUps.sorted { (f.p?.perks.remaining($0) ?? 0) < (f.p?.perks.remaining($1) ?? 0) }.map { k in "\(k.title) \(SK.timeLeft(f.p?.perks.remaining(k) ?? 0))" }) }) {
                     Image(systemName: "bolt.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white).frame(width: 48, height: 48).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(SK.honeyDeep))
                 }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("profile-fav-perk")

@@ -147,6 +147,7 @@ extension BlobBrain {
                 if f == .social, variedPeers.isEmpty || !socialBook.enabled { continue }
                 if f == .decor, !decorOffered { continue }
                 if f == .rest { n += Int((2 * idleNight).rounded()) }
+                if f == .spot, perkFlags.bouncy { n += PerkTuning.bouncyBagExtra }          // (the Bouncy power-up: the bag deals the bounce / hop / flourish family more often - the x2.2 weight alone only re-weighs inside the family the bag already chose, which measured as no change)
                 if f == .decor { n += toyBagBonus() + (DecorField.shared.feet.filter { $0.kind.activeInteraction != nil }.count >= 2 ? 1 : 0) }
                 variety.bag += Array(repeating: f, count: n)
             }

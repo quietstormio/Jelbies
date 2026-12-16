@@ -138,9 +138,9 @@ nonisolated enum StoreCatalog {
     ].map { StoreItem(id: $0.0.storeID, name: $0.0.title, kind: .decor, price: $0.1, perk: nil, description: $0.0.use, symbol: $0.2, roomUnits: $0.0.spec.units) }
 
     private static let base: [StoreItem] = [
-        // food (hand-held, tossed into his mouth). Berries and pizza are the everyday basics: cheap, no perk.
-        StoreItem(id: "berries", name: "Berries", kind: .food, price: 4, perk: nil, description: "Sweet and simple. Fills a Jelmiko's tummy a little.", symbol: "circle.hexagongrid.fill", food: "berries"),
-        StoreItem(id: "pizza", name: "Pizza", kind: .food, price: 8, perk: nil, description: "A cheesy slice. Fills a Jelmiko's tummy and cheers them up.", symbol: "triangle.fill", food: "pizza"),
+        // food (hand-held, tossed into his mouth). Berries and pizza are the everyday basics: cheap, with a small perk and small condition gains (berries Tidy, pizza Bouncy).
+        StoreItem(id: "berries", name: "Berries", kind: .food, price: 4, perk: .tidy, description: "Sweet and simple. Lint comes back slower for 6 hours.", symbol: "circle.hexagongrid.fill", food: "berries"),
+        StoreItem(id: "pizza", name: "Pizza", kind: .food, price: 8, perk: .bouncy, description: "A cheesy slice. More bouncing for an hour.", symbol: "triangle.fill", food: "pizza"),
         StoreItem(id: "nuggets", name: "Chicken Nuggets", kind: .food, price: 12, perk: .fullBelly, description: "Crispy and filling. Hunger falls slower for 4 hours.", symbol: "fork.knife", food: "nuggets"),
         StoreItem(id: "fries", name: "Fries", kind: .food, price: 10, perk: .bouncy, description: "Salty and fun. More bouncing for an hour.", symbol: "fork.knife", food: "fries"),
         StoreItem(id: "sushi", name: "Sushi Roll", kind: .food, price: 18, perk: .cozy, description: "Calm and cosy. Stays happy longer for 4 hours.", symbol: "fork.knife", food: "sushi"),

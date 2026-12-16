@@ -100,11 +100,14 @@ final class PerkTests: XCTestCase {
         for (name, drain) in [("plain", [1.0, 1, 1]), ("cozy", PerkTuning.cozyDrain), ("belly", [PerkTuning.fullBellyHunger, 1, 1])] {
             let n = BlobNeeds(persists: false)
             for k in NeedKind.allCases { n.set(k, 1) }
-            for _ in 0..<(3 * 3600) { n.step(dt: 1, perkDrain: drain) }
+            for _ in 0..<(5 * 60) { n.step(dt: 1, perkDrain: drain) }          // (hunger empties in 18 min and thirst in 12: 3 h pinned every level at 0; the test failed for that, not because the perk was broken)
             out[name] = NeedKind.allCases.map { n.level($0) }
         }
-        XCTAssertGreaterThan(out["cozy"]![2], out["plain"]![2] + 0.1, "attention holds up longer")
-        XCTAssertGreaterThan(out["belly"]![0], out["plain"]![0] + 0.1, "hunger falls slower")
+        func drop(_ n: String, _ i: Int) -> Float { 1 - out[n]![i] }
+        XCTAssertEqual(drop("cozy", 2), drop("plain", 2) * Float(PerkTuning.cozyDrain[2]), accuracy: 1e-4, "attention falls at half the rate")
+        XCTAssertEqual(drop("cozy", 0), drop("plain", 0) * Float(PerkTuning.cozyDrain[0]), accuracy: 1e-4, "hunger x0.8 under cozy")
+        XCTAssertEqual(drop("belly", 0), drop("plain", 0) * 0.5, accuracy: 1e-4, "hunger falls at half the rate")
+        XCTAssertGreaterThan(drop("plain", 0), 0.2, "(a drop big enough to mean something)")
         XCTAssertEqual(out["belly"]![1], out["plain"]![1], accuracy: 1e-4, "thirst is not touched by a full belly")
     }
 
