@@ -64,6 +64,14 @@ nonisolated enum ParkPlayTuning {
     static var quiet: Float { fasterNew ? fastQuietMul : quietMul }
     static var pairAgain: Float { fasterNew ? fastPairAgainMul : pairAgainMul }
     static var friendGain: Float { fasterNew ? fastFriendGainMul : friendGainMul }
+    // MARK: park-friend-r2
+    /// owner 12-15: "make friends easier ... first time I went took 3 minutes to make a friend and it was 4 other Jelmiko there". `-ParkFirstVisit old` = off. Park only; applies to a player's Jelmiko who has NO friend yet (SocialBook.parkFirst):
+    /// a visitor picking a partner counts that Jelmiko `firstPlayerPickMul` times, the Jelmiko itself favours a partner it has already met (+`firstRepeatBoost` per recent session with him, so one friendship builds up instead of
+    /// four half ones), and friendship points of the park (passive, social, lump) are x`firstGainMul` until the first friend. Nothing about walking, food or gifts.
+    nonisolated(unsafe) static var firstVisitNew: Bool = flag("ParkFirstVisit")
+    static let firstPlayerPickMul: Float = 3, firstRepeatBoost: Float = 1.5, firstGainMul: Float = 1.5
+    /// After a PAIR session in which one of the two is a first-visit player's Jelmiko, both bodies' quiet time, the pair waits and the same-pair wait are multiplied by this (a lone visitor must not be slower than a crowd).
+    static let firstWaitMul: Float = 0.6
     // MARK: a mixed park (`-ParkSpread old` = off)
     nonisolated(unsafe) static var spreadNew: Bool = flag("ParkSpread")
     /// A stranger whose body kind is already in this visit (while another kind is still available) is not picked; a friend of such a kind keeps this share of his weight. A stranger of one of the household's own kinds keeps this

@@ -22,6 +22,10 @@ nonisolated enum BondPairing {
     /// 1 for everybody, `multiplier` for the chooser's best friend (either direction).
     @MainActor static func weight(chooser: BlobBrain, candidate: BlobBrain) -> Float {
         var w: Float = isBest(chooser, candidate) ? multiplier : 1
+        if ParkPlayTuning.firstVisitNew, chooser.outingPlay {          // (park-friend-r2: a first-visit player's Jelmiko gets its share of the meetings and builds on the partner it has met)
+            if candidate.socialBook.parkFirst { if !chooser.socialBook.parkFirst { w *= ParkPlayTuning.firstPlayerPickMul } }          // (a housemate chooser does not pull toward the other housemate)
+            else if chooser.socialBook.parkFirst, !chooser.socialBook.housemates.contains(candidate.steerID) { w *= 1 + ParkPlayTuning.firstRepeatBoost * Float((chooser.socialBook.recentWith[candidate.steerID] ?? []).count) }
+        }
         if chooser.socialBook.housemateBoost, chooser.socialBook.housemates.contains(candidate.steerID) { w *= 2 }          // (round 4: after a buddy block the next pair start prefers a housemate)
         return w
     }

@@ -49,3 +49,12 @@ extension BlobBrain {
         _ = socialMaybeStart(sim)
     }
 }
+
+extension BlobBrain {
+    /// park-friend-r2: the wait multiplier of a pair session that ends with a first-visit player's Jelmiko in it (either body); 1 everywhere else.
+    func firstPairMul(_ s: SocialSession) -> Float {
+        guard ParkPlayTuning.firstVisitNew, outingPlay, !s.kind.isGroup else { return 1 }
+        let pid = s.idA == steerID ? s.idB : s.idA
+        return socialBook.parkFirst || socialBrain(pid)?.socialBook.parkFirst == true ? ParkPlayTuning.firstWaitMul : 1
+    }
+}
