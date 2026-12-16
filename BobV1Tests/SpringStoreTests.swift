@@ -47,9 +47,9 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.berryID), "io.mgsllc.BobV1.special.berry")
         XCTAssertEqual(SpringProducts.ownedSpecies(entitled: [SpringProducts.bundleID]), Set(SpringProducts.bundleSpecies))
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.teddyID), "io.mgsllc.BobV1.special.teddy")
-        XCTAssertEqual(SpringProducts.productID(for: JellyRoster.cottonCandyID), "io.mgsllc.BobV1.special.cotton-candy")
+        XCTAssertEqual(SpringProducts.productID(for: JellyRoster.cottonCandyID), "io.mgsllc.BobV1.special.cotton_candy")
         XCTAssertEqual(SpringProducts.productID(for: 0), "io.mgsllc.BobV1.special.blue", "an original sold singly in the cash Spring")
-        XCTAssertEqual(SpringProducts.ownedSpecies(entitled: ["io.mgsllc.BobV1.special.lemon-drop"]), [1], "an original's product unlocks just that kind")
+        XCTAssertEqual(SpringProducts.ownedSpecies(entitled: ["io.mgsllc.BobV1.special.lemon_drop"]), [1], "an original's product unlocks just that kind")
     }
 
     func testAllProductsLoadWithTheStoreKitPrices() async {

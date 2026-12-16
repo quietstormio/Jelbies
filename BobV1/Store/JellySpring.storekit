@@ -133,7 +133,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "io.mgsllc.BobV1.special.cotton-candy",
+      "productID": "io.mgsllc.BobV1.special.cotton_candy",
       "referenceName": "Sugar Cloud",
       "type": "NonConsumable"
     },
@@ -283,7 +283,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "io.mgsllc.BobV1.special.lemon-lime",
+      "productID": "io.mgsllc.BobV1.special.lemon_lime",
       "referenceName": "Fizzy Pop",
       "type": "NonConsumable"
     },
@@ -358,7 +358,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "io.mgsllc.BobV1.special.rose-gold",
+      "productID": "io.mgsllc.BobV1.special.rose_gold",
       "referenceName": "Rose Gold",
       "type": "NonConsumable"
     },
@@ -403,7 +403,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "io.mgsllc.BobV1.special.lemon-drop",
+      "productID": "io.mgsllc.BobV1.special.lemon_drop",
       "referenceName": "Lemon Drop",
       "type": "NonConsumable"
     },

@@ -41,7 +41,7 @@ final class EverySpeciesCompleteTests: XCTestCase {
         XCTAssertEqual(AdoptionPrice.special(for: JellyRoster.roseGoldID), 4000)
         XCTAssertEqual(AdoptionPrice.tierCoins(for: JellyRoster.roseGoldID), 4000)
         for id in [JellyRoster.roseGoldID, JellyRoster.titaniumID] {
-            XCTAssertEqual(SpringProducts.productID(for: id), "io.mgsllc.BobV1.special." + (id == 27 ? "rose-gold" : "titanium"))
+            XCTAssertEqual(SpringProducts.productID(for: id), "io.mgsllc.BobV1.special." + (id == 27 ? "rose_gold" : "titanium"))
             XCTAssertFalse(SpringProducts.bundleSpecies.contains(id), "the bundle stays the same eight")
         }
         XCTAssertFalse(SpeciesInfo.special.contains(JellyRoster.titaniumID))
