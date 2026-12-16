@@ -375,7 +375,7 @@ extension GameCare {
             if t.category == .food { needs(for: id).fill(.thirst, pieces: 1, remaining: 1) }          // (a finished food order also had the table's cup, so he is not thirsty at home: once per treat, the same full amount as a home drink)
         }
         let share = Float(pieces) / Float(CafeTuning.piecesPerTreat)
-        prof.stats.nudge(t.condition.mapValues { $0 * share }, food: t.name)
+        prof.stats.nudge(t.condition.mapValues { $0 * ConditionTuning.mealScale * share }, food: t.name)
         if first {
             bondEarn(.meal, slot: id, story: ["where": "cafe"])          // (the relationship: a café treat is a meal, once per treat)
             let fresh = !prof.perks.isActive(t.perk)

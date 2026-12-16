@@ -42,7 +42,7 @@ enum ConditionGuide {
     static func allFoods(raising key: ConditionKey) -> [(item: StoreItem, gain: Float)] {
         StoreCatalog.items.compactMap { it in
             guard let f = it.food, let c = Consumables.with(id: f), let g = c.condition[key], g > 0 else { return nil }
-            return (it, g)
+            return (it, g * ConditionTuning.mealScale)
         }
         .sorted { $0.gain != $1.gain ? $0.gain > $1.gain : $0.item.name < $1.item.name }
     }

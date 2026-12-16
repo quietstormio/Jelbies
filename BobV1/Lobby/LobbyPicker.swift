@@ -517,7 +517,7 @@ extension EnvironmentValues {
 }
 
 struct LobbyStatRowView: View {
-    /// iPad: the width of the one-line label column (the longest label, "about 150 of 300 entrants about 177", is about 232 pt at 13 pt heavy).
+    /// iPad: the width of the one-line label column (the longest label, "Neck And Neck" / "Behind Rivals" notes are short; the old two-line score note was about 232 pt at 13 pt heavy).
     static let padNoteWidth: CGFloat = 238
     let row: LobbyStatRow
     /// Name and number on one line, the bar under them: for three columns.

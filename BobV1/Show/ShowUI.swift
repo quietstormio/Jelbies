@@ -22,8 +22,9 @@ enum ShowUI {
     static func ordinal(_ p: Int) -> String { p == 1 ? "1st" : p == 2 ? "2nd" : p == 3 ? "3rd" : "\(p)th" }
     /// A stat 0...1 as the jar's number (0...100).
     static func pts(_ v: Float) -> Int { Int((min(max(v, 0), 1) * 100).rounded()) }
-    /// The lobby Score row's note: your forecast, and the rivals' average SCORE (it is a score out of 300, not a head count).
-    static func scoreNote(total: Int, rivals: Int) -> String { "about \(total) of 300\nRivals score about \(rivals)" }
+    /// The lobby Score row's note: where the forecast stands against the rivals' average score (the numbers are not shown; "190 of 300" meant nothing to a player).
+    /// `total` is rounded to ten: 10 or more above the rivals is ahead, within 10 is neck and neck, else behind.
+    static func scoreNote(total: Int, rivals: Int) -> String { total >= rivals + 10 ? "Ahead Of Rivals" : total > rivals - 10 ? "Neck And Neck" : "Behind Rivals" }
     static func glowOf5(_ g: Float) -> Int { Int((min(max(g, 0), 1) * 5).rounded()) }
     /// The next rank's rivals reach about here in their main stat (the gold dashed line on the jars).
     static func target(after unlocked: [ShowRank]) -> (rank: ShowRank, level: Float)? {
@@ -857,8 +858,8 @@ struct StudioScreen: View {
         let fc = care.showForecast(jelly: who, rank: rank, theme: theme)
         let card = LobbyStatsCard(title: "Show Ready", groups: [LobbyStatGroup(id: "studio-stats", rows: [
             LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: ShowUI.scoreNote(total: fc.total, rivals: fc.rivals)),
-            LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: "\(match) of \(rank.slots) match theme"),
-            LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help"),
+            LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: ShowTitle.cased("\(match) of \(rank.slots) match theme")),
+            LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: ShowTitle.cased(glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help")),
             LobbyStatRow(label: "Food", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: "\(theme.main.title) \(ShowUI.pts(main)) \u{00B7} \(theme.friend.title) \(ShowUI.pts(friend))"),
         ])], id: "studio-ready", trailing: {
             Button { AudioHub.shared.uiTap(); card() } label: { Text("\(care.rosterName(who))'s profile \u{203A}").font(SK.font(14, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44) }

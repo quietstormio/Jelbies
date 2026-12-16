@@ -79,3 +79,33 @@ final class ConditionGuideTests: XCTestCase {
         XCTAssertEqual(ConditionGuide.rivalsLine(.lagoon), "Fill past the gold line to keep up with the Lagoon rivals.")
     }
 }
+
+/// show-ready-r1: one serving moves the Food bar visibly (the listed gains are scaled by `ConditionTuning.mealScale`).
+@MainActor
+final class MealGainScaleTests: XCTestCase {
+    private func shown(_ food: Consumable, key: ConditionKey) -> (before: Int, after: Int) {
+        let r = DiningJellyTests.Room(count: 1)
+        DiningJellyTests.keep.append(r.care); DiningJellyTests.keep.append(contentsOf: r.actors)
+        let id = r.care.jellies[0].id
+        let st = r.care.jelly(id)!.stats
+        st.setCondition(key, 0.30)
+        let before = ShowUI.pts(st.condition(key))
+        r.care.ate(jelly: id, food, pieces: DiningTiming.bitesPerServing)
+        return (before, ShowUI.pts(st.condition(key)))
+    }
+    func testFriesAndMatchingFoodMoveTheBar() {
+        let fries = shown(Consumables.fries, key: .cool), friesSporty = shown(Consumables.fries, key: .sporty)
+        let nuggets = shown(Consumables.nuggets, key: .sporty), taco = shown(Consumables.taco, key: .sporty)
+        Swift.print("[MealGain] fries cool \(fries.before)->\(fries.after), fries sporty \(friesSporty.before)->\(friesSporty.after), nuggets sporty \(nuggets.before)->\(nuggets.after), taco sporty \(taco.before)->\(taco.after)")
+        XCTAssertEqual(fries.after - fries.before, 25)
+        XCTAssertEqual(friesSporty.after - friesSporty.before, 13, accuracy: 1)
+        XCTAssertEqual(nuggets.after - nuggets.before, 30)
+        XCTAssertEqual(taco.after - taco.before, 25)
+        // a matching serving is ~+25..30: four of them fill a jar from 0.3
+        XCTAssertGreaterThanOrEqual(0.3 + 3 * 0.12 * ConditionTuning.mealScale, 1)
+    }
+    func testListedGainsShowTheScaledNumbers() {
+        let top = ConditionGuide.allFoods(raising: .sporty).first
+        XCTAssertEqual(top?.gain ?? 0, 0.12 * ConditionTuning.mealScale, accuracy: 0.001)
+    }
+}

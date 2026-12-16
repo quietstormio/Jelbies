@@ -252,12 +252,12 @@ final class ShowStressTests: XCTestCase {
         var p = ShowPlayerInput(name: "T")
         for t in WearTag.allCases { p.condition[t] = 0.25 }
         p.glow = 1; p.dirt = 0
-        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look is lowest. \(theme.main.title) food helps.", "full outfit + clean + empty jars: the jar is what is left")
+        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look Is Lowest. \(theme.main.title) Food Helps.", "full outfit + clean + empty jars: the jar is what is left")
         for t in WearTag.allCases { p.condition[t] = 0.9 }
         p.glow = 0.2; p.dirt = 0.8
-        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look is lowest. A Clean adds Glow.")
+        XCTAssertEqual(GameCare.lookTip(match: 1, p: p, theme: theme), "Look Is Lowest. A Clean Adds Glow.")
         p.glow = 1; p.dirt = 0
-        XCTAssertEqual(GameCare.lookTip(match: 0, p: p, theme: theme), "Look is lowest. Wear \(theme.main.title) things.")
+        XCTAssertEqual(GameCare.lookTip(match: 0, p: p, theme: theme), "Look Is Lowest. Wear \(theme.main.title) Things.")
         XCTAssertEqual(ShowScoring.weakestLookPart((outfit: ShowTuning.lookOutfit, stats: 10, glow: ShowTuning.lookGlow)), .stats)
         XCTAssertEqual(ShowTuning.lookOutfit + ShowTuning.lookStats + ShowTuning.lookGlow, 100)
     }
