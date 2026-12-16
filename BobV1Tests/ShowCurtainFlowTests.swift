@@ -69,8 +69,8 @@ final class ShowCurtainFlowTests: XCTestCase {
 
     func testFoodNoteIsPlainWords() {
         func note(_ m: Float, _ f: Float) -> String { ShowUI.foodNote(main: m, friend: f, mainTitle: "Sporty", friendTitle: "Cute") }
-        XCTAssertEqual(note(0.85, 0.6), "Well Fed for the Theme")
-        XCTAssertEqual(note(0.8, 0.7), "Well Fed for the Theme")     // 0.77
+        XCTAssertEqual(note(0.85, 0.6), "Well Fed for Theme")
+        XCTAssertEqual(note(0.8, 0.7), "Well Fed for Theme")     // 0.77
         XCTAssertEqual(note(0.5, 0.9), "Eat More Sporty Food")       // 0.62, main low
         XCTAssertEqual(note(0.8, 0.5), "Eat More Cute Food")         // 0.71, main fine so the friend jar
         XCTAssertEqual(note(0.2, 0.2), "Needs Sporty Food")          // 0.2

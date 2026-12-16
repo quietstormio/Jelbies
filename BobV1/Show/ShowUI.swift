@@ -29,7 +29,7 @@ enum ShowUI {
     /// Well fed at 0.75 or more; below 0.3 it is "Needs"; otherwise it names the jar that needs food most (main first, unless main is already fine).
     static func foodNote(main: Float, friend: Float, mainTitle: String, friendTitle: String) -> String {
         let value = 0.7 * main + 0.3 * friend
-        if value >= 0.75 { return "Well Fed for the Theme" }
+        if value >= 0.75 { return "Well Fed for Theme" }
         let title = main < 0.75 ? mainTitle : friendTitle
         return value < 0.3 ? "Needs \(title) Food" : "Eat More \(title) Food"
     }
