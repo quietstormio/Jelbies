@@ -41,8 +41,13 @@ enum SK {
         let h = m / 60, r = m % 60
         return r == 0 ? "\(h)h" : "\(h)h \(r)m"
     }
-    /// Condition points shown on a card: a nudge of 0.10 reads "+2".
-    static func points(_ v: Float) -> Int { max(1, Int((v * 20).rounded())) }
+    /// Condition points shown on a card: the same 0-100 points as the jars and the Show Food bar (`ShowUI.pts`); a 0.25 gain reads "+25".
+    static func points(_ v: Float) -> Int { max(1, Int((v * 100).rounded())) }
+    /// A food's or drink's per-serving gains (already scaled by `ConditionTuning.mealScale`), biggest first.
+    static func foodGains(_ item: StoreItem) -> [(key: ConditionKey, gain: Float)] {
+        guard let f = item.food, let c = Consumables.with(id: f) else { return [] }
+        return c.condition.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }.map { ($0.key, $0.value * ConditionTuning.mealScale) }
+    }
 }
 
 /// The Drops balance: a drop icon and the count.
