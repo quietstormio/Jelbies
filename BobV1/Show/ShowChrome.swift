@@ -40,6 +40,25 @@ struct ShowChrome: View {
 
 // MARK: - shared
 
+/// iPad only: draws its content `k` times bigger and reports the bigger size, so the layout around it makes room (phone: k = 1, nothing changes).
+private struct PadScaleLayout: Layout {
+    var k: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let v = subviews.first else { return .zero }
+        let s = v.sizeThatFits(ProposedViewSize(width: proposal.width.map { $0 / k }, height: nil))
+        return CGSize(width: (proposal.width ?? s.width * k), height: s.height * k)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width / k, height: nil))
+    }
+}
+extension View {
+    /// The Show's header and score card on an iPad: the same layout at `k` times the size (phone unchanged).
+    @ViewBuilder func showPadScaled(_ k: CGFloat = 1.5) -> some View {
+        if PadLayout.isPad { PadScaleLayout(k: k) { self.scaleEffect(k, anchor: .topLeading) } } else { self }
+    }
+}
+
 /// Where a stage spot lands on the screen (the show camera's projection), for the ring and the chips round the Jelbie.
 enum StageProject {
     static func point(_ spot: SIMD2<Float>, y: Float, frame: ShowFrame, size: CGSize) -> CGPoint {
@@ -89,6 +108,7 @@ struct RoundHeader: View {
             }
             .accessibilityLabel(turns.map { "Round \(round) of 3, turn \(min($0.current, 2) + 1) of 3" } ?? "Round \(round) of 3")
         }
+        .showPadScaled()
     }
 }
 
@@ -187,7 +207,7 @@ struct LookRound: View {
                         VStack(spacing: 8) { score; cta }.frame(width: min(size.width * 0.52, 520)).opacity(show.coachPending ? 0 : 1)          // (the first Show's coach card sits over this corner: hide, keep the layout)
                     }
                 } else {
-                    VStack(spacing: 0) { score; cta.padding(.top, 20) }.opacity(show.coachPending ? 0 : 1)          // (the first Show's coach card sits over this: hide the panel and button, keep the layout)
+                    VStack(spacing: 0) { score.showPadScaled(); cta.padding(.top, 20) }.opacity(show.coachPending ? 0 : 1)          // (the first Show's coach card sits over this: hide the panel and button, keep the layout)
                 }
             }
             .padding(.horizontal, 16).padding(.top, 0).padding(.bottom, PadLayout.isPad ? 14 : 4)
