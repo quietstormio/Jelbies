@@ -104,6 +104,29 @@ final class MealGainScaleTests: XCTestCase {
         // a matching serving is ~+25..30: four of them fill a jar from 0.3
         XCTAssertGreaterThanOrEqual(0.3 + 3 * 0.12 * ConditionTuning.mealScale, 1)
     }
+    /// shop-chips-r1: the number on a Shop chip is the number the jar gains from one serving (fries, nuggets, taco and a drink), and equals the Show bar's `ShowUI.pts`.
+    func testShopChipNumbersEqualMeasuredJarGain() {
+        XCTAssertEqual(SK.points(0.10 * ConditionTuning.mealScale), 25)
+        for item in StoreCatalog.items where item.food != nil {
+            for g in SK.foodGains(item) { XCTAssertEqual(SK.points(g.gain), max(1, ShowUI.pts(g.gain)), item.id) }
+        }
+        let drinks = StoreCatalog.items.filter { $0.kind == .drink && !SK.foodGains($0).isEmpty }
+        XCTAssertFalse(drinks.isEmpty, "a drink with gains is covered")
+        var items = ["fries", "nuggets", "taco"].compactMap { id in StoreCatalog.items.first { $0.food == id } }
+        items.append(contentsOf: drinks.prefix(2))
+        XCTAssertGreaterThanOrEqual(items.count, 4)
+        var checked = 0
+        for item in items {
+            guard let food = item.food.flatMap({ Consumables.with(id: $0) }) else { XCTFail("no consumable for \(item.id)"); continue }
+            for g in SK.foodGains(item) {
+                let m = shown(food, key: g.key)
+                Swift.print("[ShopChip] \(item.id) \(g.key.title) chip +\(SK.points(g.gain)) jar \(m.before)->\(m.after)")
+                XCTAssertEqual(m.after - m.before, SK.points(g.gain), "\(item.id) \(g.key.title)")
+                checked += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(checked, 6)
+    }
     func testListedGainsShowTheScaledNumbers() {
         let top = ConditionGuide.allFoods(raising: .sporty).first
         XCTAssertEqual(top?.gain ?? 0, 0.12 * ConditionTuning.mealScale, accuracy: 0.001)

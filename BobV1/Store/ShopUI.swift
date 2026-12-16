@@ -275,7 +275,13 @@ struct ShopScreen: View {
                     }
                     .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
                 }
-                else if item.isWearable { Text("Just for Looks").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }          // (a plain food has no chip and no empty line: the price sits right under the name)
+                else if item.isWearable { Text("Just for Looks").font(SK.font(11 * sc, .bold)).foregroundStyle(SK.muted).padding(.vertical, 4) }
+                if item.food != nil, !SK.foodGains(item).isEmpty {          // shop-chips-r1: a food or drink's front page shows what a serving does (top two gains, 0-100 points like the jars), under any perk chip
+                    HStack(spacing: 4 * sc) {
+                        ForEach(Array(SK.foodGains(item).prefix(2)), id: \.key.rawValue) { g in FoodGainChip(key: g.key, gain: g.gain, size: 11 * sc, compact: true) }
+                    }
+                    .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 0)          // (a card with a shorter body than its row neighbour keeps its price row on the same line)
                 ShopPriceRow(price: item.price, afford: afford, ownedNote: owned > 0 ? (item.unique && !item.isWearable ? "Owned" : "Owned x\(owned)") : nil, sc: sc)
                     .padding(.top, -8 * sc)          // (cancels the stack gap the spacer adds: the card is as tall as before)
@@ -407,10 +413,7 @@ struct ItemSheet: View {
             }
             if !conditions.isEmpty {
                 HStack(spacing: 6) {
-                    ForEach(conditions, id: \.0.rawValue) { k, v in
-                        Text("\(k.title) +\(SK.points(v))").font(SK.font(12, .heavy)).foregroundStyle(SK.ink)
-                            .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(SK.mint.opacity(0.75)))
-                    }
+                    ForEach(conditions, id: \.0.rawValue) { k, v in FoodGainChip(key: k, gain: v, size: 12, compact: false) }
                     Spacer(minLength: 0)
                 }
             }
@@ -545,8 +548,7 @@ struct ItemSheet: View {
     } }
 
     private var conditions: [(ConditionKey, Float)] {
-        guard let f = item.food, let c = Consumables.with(id: f) else { return [] }
-        return c.condition.sorted { $0.value > $1.value }.map { ($0.key, $0.value * ConditionTuning.mealScale) }
+        SK.foodGains(item).map { ($0.key, $0.gain) }
     }
     private var effectSymbol: String {
         if let p = item.perk { return p.symbol }
@@ -703,5 +705,20 @@ struct ShopPriceRow: View {
                 Text(note).font(SK.font(11 * sc, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
+    }
+}
+
+
+/// One condition gain ("Cool +25") in the detail card's mint chip: the Shop tile (compact) and the item sheet use the same chip and the same 0-100 points as the jars.
+struct FoodGainChip: View {
+    let key: ConditionKey
+    let gain: Float
+    var size: CGFloat
+    var compact: Bool
+    var body: some View {
+        Text("\(key.title) +\(SK.points(gain))").font(SK.font(size, .heavy)).lineLimit(1).minimumScaleFactor(compact ? 0.6 : 0.8).foregroundStyle(SK.ink)
+            .padding(.horizontal, compact ? size * 0.64 : 10).padding(.vertical, compact ? size * 0.27 : 5)
+            .background(Capsule().fill(SK.mint.opacity(0.75)))
+            .accessibilityIdentifier("food-chip-\(key.title)")
     }
 }
