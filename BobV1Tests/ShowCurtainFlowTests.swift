@@ -71,9 +71,9 @@ final class ShowCurtainFlowTests: XCTestCase {
     func testQuickFixes() {
         XCTAssertTrue(ShowCurtainView.swallowsTouches(curtain: 1)); XCTAssertTrue(ShowCurtainView.swallowsTouches(curtain: 0.3)); XCTAssertFalse(ShowCurtainView.swallowsTouches(curtain: 0))
         XCTAssertEqual((1...4).map { ShowFlow.jingleWins(place: $0) }, [true, true, true, false])
-        XCTAssertEqual(ShowUI.scoreNote(total: 190, rivals: 177), "Ahead Of Rivals")
-        XCTAssertEqual(ShowUI.scoreNote(total: 180, rivals: 177), "Neck And Neck")
-        XCTAssertEqual(ShowUI.scoreNote(total: 170, rivals: 177), "Neck And Neck")
+        XCTAssertEqual(ShowUI.scoreNote(total: 190, rivals: 177), "Ahead of Rivals")
+        XCTAssertEqual(ShowUI.scoreNote(total: 180, rivals: 177), "Neck and Neck")
+        XCTAssertEqual(ShowUI.scoreNote(total: 170, rivals: 177), "Neck and Neck")
         XCTAssertEqual(ShowUI.scoreNote(total: 160, rivals: 177), "Behind Rivals")
         XCTAssertFalse(ShowUI.scoreNote(total: 190, rivals: 177).contains("300"))
     }
