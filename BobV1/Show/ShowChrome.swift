@@ -730,7 +730,7 @@ struct TrickRound: View {
                 if rivalsOn { skipButton }          // (show-perfect-r1: Skip is a small chip beside the entrant's banner; the trick cards stay up below)
             }
             ScoreStrip(care: care, scale: sc, compact: compact)
-            if show.cardsTappable || picking { menuBox(rowCap: rowCap) }          // (show-perfect-r1: the cards are up from the first second of the round; before his go they are dim and a tap queues the move: "Up next")
+            if show.cardsTappable || picking { menuBox(rowCap: rowCap) }          // (show-perfect-r1: the cards are up from the first second of the round; before his go they are dim and disabled)
             else { Color.clear.frame(height: (compact ? 46 : 50) * sc) }          // (the action slot: kept so the strip stays where it is while nothing is asked of him)
         }
     }
@@ -875,7 +875,7 @@ struct TrickRound: View {
     private func menuBox(rowCap: Int?) -> some View {
         let s = show.sim
         let known = s?.knownTricks ?? []
-        let live = show.pickLive          // (his go: full colour; before it the cards are dim and a tap queues the move)
+        let live = show.pickLive          // (his go: full colour; before it the cards are dim and disabled)
         let cap = rowCap ?? 4
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: compact ? (Self.compactRowH < 48 ? 4 : 5) : 6) { ForEach(known, id: \.rawValue) { t in row(t, live: live) } }.padding(.vertical, 2)
@@ -895,8 +895,7 @@ struct TrickRound: View {
         let s = show.sim!
         let used = s.usedTricks.contains(t), pts = s.points(t), stars = ShowTrickInfo.difficulty(t)
         let tag = ShowTrickInfo.tags(t).first { $0 == show.theme.main } ?? ShowTrickInfo.tags(t).first { $0 == show.theme.friend }
-        let queued = show.queuedPick == t && !live
-        return Button { if show.cardsTappable { AudioHub.shared.uiTap(); show.pick(t) } } label: {
+        return Button { if live { AudioHub.shared.uiTap(); show.pick(t) } } label: {
             HStack(spacing: 12 * sc) {
                 Image(systemName: ShowTrickInfo.symbol(t)).font(.system(size: 22 * sc, weight: .heavy)).foregroundStyle(SK.ink).frame(width: 30 * sc)
                 VStack(alignment: .leading, spacing: 2) {
@@ -907,18 +906,16 @@ struct TrickRound: View {
                     StarRow(n: stars, size: 13 * sc)
                 }
                 Spacer(minLength: 4)
-                if queued { Text("Up Next").font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.gold)) }
-                else if let tag { Text(tag.title).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.tag(tag))) }
+                if let tag { Text(tag.title).font(SK.font(13 * sc, .black)).foregroundStyle(SK.ink).padding(.horizontal, 10 * sc).padding(.vertical, 3 * sc).background(Capsule().fill(ShowUI.tag(tag))) }
                 Text("+\(pts)").font(SK.font(24 * sc, .black)).foregroundStyle(SK.ink).monospacedDigit().frame(minWidth: 52 * sc, alignment: .trailing)
             }
             .padding(.horizontal, 16 * sc).frame(maxWidth: .infinity, minHeight: (compact ? Self.compactRowH : 54) * sc)
-            .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(queued ? 0.97 : (!live ? 0.8 : (used ? 0.84 : 0.97)))))          // (a card he cannot play yet or has played is paler, but its words stay full ink: they were drawn at 55 % and the stars vanished)
-            .overlay { if queued { RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).strokeBorder(ShowUI.gold, lineWidth: 3) } }
+            .background(RoundedRectangle(cornerRadius: 20 * sc, style: .continuous).fill(SK.cream.opacity(!live ? 0.8 : (used ? 0.84 : 0.97))))          // (a card he cannot play yet or has played is paler, but its words stay full ink: they were drawn at 55 % and the stars vanished)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!show.cardsTappable)
+        .buttonStyle(.plain).disabled(!live)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(t.title), \(stars) star\(stars == 1 ? "" : "s"), \(pts) points\(tag.map { ", matches \($0.title)" } ?? "")\(used ? ", shown already" : "")\(queued ? ", picked, up next" : "")")
+        .accessibilityLabel("\(t.title), \(stars) star\(stars == 1 ? "" : "s"), \(pts) points\(tag.map { ", matches \($0.title)" } ?? "")\(used ? ", shown already" : "")")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("trick-\(t.rawValue)")
     }
@@ -1285,7 +1282,7 @@ enum ShowHelp {
     /// The first Show's how-to-play cards, one as each round starts: the Dance (controls, timing) and the Trick (how to pick). The Look round only shows the outfit, so it has none.
     static let coachSteps: [Step] = [
         Step(icon: .tap, symbol: "figure.dance", title: "Dance", text: "Tap Left or Right when its chip reaches the ring.\nBlue L chips are Left, pink R chips are Right.\nRight on the beat is Perfect. A wrong foot is a Slip."),
-        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "Pick a trick for each of your three turns. More stars, more points.\nTap early and your pick waits for Your go."),
+        Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "Pick a trick for each of your three turns. More stars, more points.\nPick when your Jelmiko is in the spotlight."),
     ]
     /// The "?" card's three rows, mirroring the score card's bars (colours as in LookRound.score; true to ShowScoring.lookParts).
     static func lookParts(theme: WearTag) -> [CoachScorePart] {

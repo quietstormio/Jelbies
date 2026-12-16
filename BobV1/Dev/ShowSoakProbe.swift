@@ -153,7 +153,7 @@ final class ShowSoakProbe {
         }
         o["trickStage"] = String(describing: show.trickStage); o["rivalStep"] = String(describing: show.rivalStep); o["rivalRound"] = show.rivalRound
         o["rivalTurn"] = show.rivalTurn ?? -1; o["pickLive"] = show.pickLive; o["entering"] = show.trickEntering
-        o["cards"] = show.cardsTappable; o["queued"] = show.queuedPick?.rawValue ?? "-"; o["yourGo"] = show.yourGoShowing
+        o["cards"] = show.cardsTappable; o["yourGo"] = show.yourGoShowing
         o["musicScene"] = String(describing: show.musicScene)
         o += newFields(show)
         if show.active {
@@ -174,7 +174,7 @@ final class ShowSoakProbe {
          "hintStored": UserDefaults.standard.bool(forKey: ShowFlow.trickTutorialKey)]
     }
     private func flowSig(_ o: [String: Any]) -> String {
-        ["active", "phase", "round", "turns", "beat", "trickStage", "rivalStep", "rivalRound", "rivalTurn", "pickLive", "entering", "musicScene", "rivalPre", "prePending", "tutorialUp", "forfeitAsk", "tricksDone", "cards", "queued"]
+        ["active", "phase", "round", "turns", "beat", "trickStage", "rivalStep", "rivalRound", "rivalTurn", "pickLive", "entering", "musicScene", "rivalPre", "prePending", "tutorialUp", "forfeitAsk", "tricksDone", "cards"]
             .map { "\(o[$0] ?? "-")" }.joined(separator: "|")
     }
 
@@ -254,7 +254,7 @@ final class ShowSoakProbe {
         for (k, v) in care.soakRoomBodies() { d[k] = v }
         d["flow.phase"] = "\(show.phase)"; d["flow.sim"] = show.sim == nil ? "nil" : "some"; d["flow.beat"] = "\(show.beat)"; d["flow.trickStage"] = "\(show.trickStage)"
         d["flow.rivalTurn"] = "\(show.rivalTurn ?? -1)"; d["flow.rivalPre"] = "\(show.rivalPre)"; d["flow.leaving"] = "\(show.leaving)"; d["flow.performed"] = "\(show.rivalPerformed.count)"
-        d["flow.queued"] = show.queuedPick?.rawValue ?? "-"; d["flow.preTurnDone"] = "\(show.soakPreTurnDone)"; d["flow.rivalStep"] = "\(show.rivalStep)"; d["flow.rivalRound"] = "\(show.rivalRound)"
+        d["flow.preTurnDone"] = "\(show.soakPreTurnDone)"; d["flow.rivalStep"] = "\(show.rivalStep)"; d["flow.rivalRound"] = "\(show.rivalRound)"
         d["flow.wipe"] = "\(show.wipe)"; d["flow.blend"] = "\(show.cameraBlend)"; d["care.forfeitAsk"] = "\(care.forfeitAsk)"; d["care.tripActive"] = "\(care.tripActive)"
         d["care.wardrobeHeld"] = "\(care.soakWardrobeHeld)"
         return d

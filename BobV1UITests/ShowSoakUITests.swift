@@ -154,7 +154,7 @@ final class ShowSoakUITests: XCTestCase {
         var fired = Set<String>()
         var coachTaps = 0
         let bgPhases = ["walkout", "rival-go", "player-go", "results"]
-        var cardsSeenAt = Date(), cardsCheckedAt = Date.distantPast, queuedTurns = Set<Int>(), yourGoSince: Date?
+        var cardsSeenAt = Date(), cardsCheckedAt = Date.distantPast, yourGoSince: Date?
         let homeAt = ["walkout", "rival-go", "player-go", "player-trick", "player-back"][rand(5)]          // (no Home pill on the results card: Done is the way home there)
         while Date().timeIntervalSince(t0) < 480 {
             guard app.state == .runningForeground else { XCTFail("[\(tag)] the app is not in the foreground (crashed?): \(app.state.rawValue)"); shot("\(tag)_gone"); return false }
@@ -213,7 +213,7 @@ final class ShowSoakUITests: XCTestCase {
                 if f["tutorialUp"] as? Bool == true, fired.insert("shot-hint").inserted { usleep(1_200_000); shot("\(tag)_hintcard"); usleep(2_500_000); shot("\(tag)_hintcard_later") }
                 if round == "trick", phase == "rival-go", turns >= 1, fired.insert("shot-cards").inserted { usleep(900_000); shot("\(tag)_cards_while_rivals_go") }
             }
-            // show-perfect-r1: the cards are up and enabled from the first second of the Trick round (every 3 s the screen is asked); not his go yet = a tap QUEUES the move ("Up next"), once per turn at random
+            // show-perfect-r1: the cards are up and enabled from the first second of the Trick round (every 3 s the screen is asked); before his go the rows are disabled (no pre-picking)
             if round != "trick" { cardsSeenAt = Date(); yourGoSince = nil }
             // "Your go" on the pill without a live pick for over 1.5 s is a FAIL (the screen's own label, asked on every poll while the probe says it is not his go)
             if round == "trick", !live, !entering, f["tricksDone"] as? Bool != true, f["wipe"] as? Double == 0 {
@@ -222,19 +222,9 @@ final class ShowSoakUITests: XCTestCase {
             if round == "trick", f["tricksDone"] as? Bool != true, f["wipe"] as? Double == 0, Date().timeIntervalSince(cardsCheckedAt) > 3 {
                 cardsCheckedAt = Date()
                 let ok = trickRows(app).filter { $0.enabled && !$0.frame.isEmpty }
-                if !ok.isEmpty { cardsSeenAt = Date() }
+                if !ok.isEmpty || !live { cardsSeenAt = Date() }          // (rows are enabled only on his live go; before it a disabled row is right)
                 else if Date().timeIntervalSince(cardsSeenAt) > 20 { XCTFail("[\(tag)] no enabled trick card for over 20 s (phase \(phase), turns \(turns))"); shot("\(tag)_nocards20"); cardsSeenAt = Date() }
-                if !live, scenario != "skip", env["SOAK_NOQUEUE"] != "1" || index > 1, !queuedTurns.contains(turns), phase == "rival-go" || phase == "walkout" || phase == "pre-wait" || phase == "player-back", rand(2) == 0, let r = ok.randomElement(using: &rngBox) {
-                    queuedTurns.insert(turns)
-                    log("[\(tag)] turn \(turns + 1): QUEUE \(r.label.prefix(40)) at \(phase)")
-                    tapRow(app, r)
-                    var queued = false
-                    for _ in 0..<8 { usleep(400_000); let q = lastFlow()?["queued"] as? String ?? "-"; if q != "-" || (lastFlow()?["pickLive"] as? Bool ?? false) || (lastFlow()?["turns"] as? Int ?? 0) > turns { queued = true; break } }
-                    if !queued, el(app, "tip-got-it").exists { log("[\(tag)] queue tap met the Pick a Move card (not a failure)") } else if !queued { XCTFail("[\(tag)] a tap on a dim trick card was NOT queued (turn \(turns + 1), \(phase))"); shot("\(tag)_notqueued") }
-                    continue
-                }
             }
-            if round == "trick", stage == "pick", live, !entering, (f["queued"] as? String ?? "-") != "-" { usleep(300_000); continue }          // (the queued move runs by itself)
             if round == "trick", stage == "pick", live, !entering {
                 let rows = trickRows(app)
                 let ok = rows.filter { $0.enabled && !$0.frame.isEmpty }

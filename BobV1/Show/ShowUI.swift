@@ -25,6 +25,14 @@ enum ShowUI {
     /// The lobby Score row's note: where the forecast stands against the rivals' average score (the numbers are not shown; "190 of 300" meant nothing to a player).
     /// `total` is rounded to ten: 10 or more above the rivals is ahead, within 10 is neck and neck, else behind.
     static func scoreNote(total: Int, rivals: Int) -> String { total >= rivals + 10 ? "Ahead of Rivals" : total > rivals - 10 ? "Neck and Neck" : "Behind Rivals" }
+    /// The lobby Food row's note, in plain words. `main` / `friend` are the two theme jars (0...1); the bar is 0.7 main + 0.3 friend.
+    /// Well fed at 0.75 or more; below 0.3 it is "Needs"; otherwise it names the jar that needs food most (main first, unless main is already fine).
+    static func foodNote(main: Float, friend: Float, mainTitle: String, friendTitle: String) -> String {
+        let value = 0.7 * main + 0.3 * friend
+        if value >= 0.75 { return "Well Fed for the Theme" }
+        let title = main < 0.75 ? mainTitle : friendTitle
+        return value < 0.3 ? "Needs \(title) Food" : "Eat More \(title) Food"
+    }
     static func glowOf5(_ g: Float) -> Int { Int((min(max(g, 0), 1) * 5).rounded()) }
     /// The next rank's rivals reach about here in their main stat (the gold dashed line on the jars).
     static func target(after unlocked: [ShowRank]) -> (rank: ShowRank, level: Float)? {
@@ -864,7 +872,7 @@ struct StudioScreen: View {
             LobbyStatRow(label: "Score", value: Float(fc.total) / 300, color: SK.pinkStrong, note: ShowUI.scoreNote(total: fc.total, rivals: fc.rivals)),
             LobbyStatRow(label: "Look", value: min(1, sum / Float(rank.slots)), color: SK.pink, note: ShowTitle.cased("\(match) of \(rank.slots) match theme")),
             LobbyStatRow(label: "Shine", value: glow, color: SK.sky, note: ShowTitle.cased(glow > 0.8 ? "Bathed recently" : glow > 0.3 ? "Glow \(ShowUI.glowOf5(glow)) of 5" : "A Clean would help")),
-            LobbyStatRow(label: "Food", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: "\(theme.main.title) \(ShowUI.pts(main)) \u{00B7} \(theme.friend.title) \(ShowUI.pts(friend))"),
+            LobbyStatRow(label: "Food", value: 0.7 * main + 0.3 * friend, color: SK.mint, note: ShowUI.foodNote(main: main, friend: friend, mainTitle: theme.main.title, friendTitle: theme.friend.title)),
         ])], id: "studio-ready", trailing: {
             Button { AudioHub.shared.uiTap(); card() } label: { Text(ShowTitle.cased("\(care.rosterName(who))'s profile") + " \u{203A}").font(SK.font(14, .heavy)).foregroundStyle(SK.muted).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44) }
                 .buttonStyle(.plain).padding(.vertical, -10).accessibilityIdentifier("studio-card")

@@ -440,36 +440,35 @@ final class ShowPerfectTests: XCTestCase {
         XCTAssertGreaterThan(firsts.count, 2, "the slot still varies")
     }
 
-    /// The cards take a tap from the first second of the round: before his go it QUEUES (another card swaps it), the move runs the instant his go starts, "Your go" shows only with a live pick,
-    /// and the walk back never waits past the cap.
-    func testTapBeforeHisGoIsQueuedAndRunsAtOnce() {
+    /// No pre-picking: a tap before his go (walk-on, entrants before him, the round over) does nothing; the same tap when his go is live runs the trick; "Your go" shows only with a live pick.
+    func testTapBeforeHisGoDoesNothingAndLiveTapRuns() {
         for seed in UInt64(1)...6 {
             let f = flowAtTrick(seed: seed)
-            XCTAssertTrue(f.trickEntering); XCTAssertTrue(f.cardsTappable, "seed \(seed): the cards are up while the entrants walk on")
+            XCTAssertTrue(f.trickEntering)
             XCTAssertFalse(f.pickLive)
-            f.pick(.jacks); XCTAssertEqual(f.queuedPick, .jacks)
-            f.pick(.jacks); XCTAssertEqual(f.queuedPick, .jacks, "a second tap on the same card keeps it picked")
-            f.pick(.flip); XCTAssertEqual(f.queuedPick, .flip, "another card swaps the move")
-            var sawUpNext = false
+            f.pick(.jacks); f.pick(.flip)
+            XCTAssertEqual(f.sim?.turns.count, 0, "seed \(seed): a tap during the walk-on does nothing")
+            var guardTurns = 0
             for _ in 0..<(60 * 60) {
                 f.tick(dt: 1 / 60)
-                if f.trickStage == .rivals { XCTAssertTrue(f.cardsTappable, "seed \(seed): cards stay up while the entrants go"); sawUpNext = true }
                 XCTAssertFalse(f.yourGoShowing && !f.pickLive)
-                if f.sim?.turns.count == 1 { break }
+                if !f.pickLive { f.pick(.sit); guardTurns += 1 }
+                XCTAssertEqual(f.sim?.turns.count, 0, "seed \(seed): no early pick ever runs")
+                if f.pickLive { break }
             }
-            XCTAssertEqual(f.sim?.turns.first?.trick, .flip, "seed \(seed): the queued move ran when his go began")
-            XCTAssertNil(f.queuedPick)
-            _ = sawUpNext
-            // a tap while his own trick shows queues the NEXT turn's move
-            f.pick(.sit); XCTAssertEqual(f.queuedPick, .sit)
-            run(f, seconds: 120) { f.sim?.turns.count == 2 }
-            XCTAssertEqual(f.sim?.turns.count, 2, "seed \(seed): the second queued move ran")
-            run(f, seconds: 120) { f.pickLive }
+            XCTAssertTrue(f.pickLive, "seed \(seed): his go opens")
+            f.pick(.flip)
+            XCTAssertEqual(f.sim?.turns.first?.trick, .flip, "seed \(seed): the live tap runs the trick")
+            // while his own trick shows (not live) a tap does not pre-pick the next turn
+            f.pick(.sit); XCTAssertEqual(f.sim?.turns.count, 1)
+            run(f, seconds: 120) { f.pickLive && f.sim?.turns.count == 1 }
+            XCTAssertEqual(f.sim?.turns.count, 1, "seed \(seed): nothing ran on its own")
+            f.pick(.sit)
+            run(f, seconds: 120) { f.sim?.turns.count == 2 && f.pickLive }
             f.pick(.jacks)
             run(f, seconds: 120) { f.hasResults }
             XCTAssertTrue(f.hasResults)
             XCTAssertTrue(f.cardsTappable == false)
-            f.pick(.sit); XCTAssertNil(f.queuedPick, "nothing to queue after the third trick")
         }
     }
 
@@ -500,6 +499,6 @@ final class ShowPerfectTests: XCTestCase {
         f.forfeit()
         run(f, seconds: 5) { !f.active }
         XCTAssertFalse(f.active)
-        XCTAssertEqual(f.trickStage, .pick); XCTAssertNil(f.rivalTurn); XCTAssertTrue(f.rivalPerformed.isEmpty); XCTAssertNil(f.queuedPick); XCTAssertEqual(f.soakPreTurnDone, -1)
+        XCTAssertEqual(f.trickStage, .pick); XCTAssertNil(f.rivalTurn); XCTAssertTrue(f.rivalPerformed.isEmpty); XCTAssertEqual(f.soakPreTurnDone, -1)
     }
 }
