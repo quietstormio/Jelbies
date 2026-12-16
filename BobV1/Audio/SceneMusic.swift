@@ -30,6 +30,9 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
     /// The park playlist's other tracks (2026-11-06): the whole file loops like the others.
     case park3 = "park_3", park4 = "park_4", park5 = "park_5", park6 = "park_6"
 
+    /// 2026-12-15 owner picks ("Those are all excellent add them"): Clover Stroll (park) and Latte Foam (café); the whole file loops like the others.
+    case park7 = "park_7", cafe9 = "cafe_9"
+
     /// The Jelly Show's dance songs (2026-11-08): played ONCE from their first frame (no loop, no intro split) under the dance round; Show/DanceSongs.swift has each song's measured beat grid.
     case dance1 = "show_dance_1", dance2 = "show_dance_2", dance3 = "show_dance_3", dance4 = "show_dance_4"
     static let danceSongs: [SceneTrack] = [.dance1, .dance2, .dance3, .dance4]
@@ -45,7 +48,7 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
         case .town: return 655_869
         case .studioPractice: return 1_235_736
         case .contestStage: return 1_511_597
-        case .park1, .park2, .park3, .park4, .park5, .park6, .cafe1, .cafe2, .cafe3, .cafe4, .cafe5, .cafe6, .cafe7, .cafe8, .volley1, .volley2, .profile1, .picker1: return 2_000
+        case .park1, .park2, .park3, .park4, .park5, .park6, .park7, .cafe1, .cafe2, .cafe3, .cafe4, .cafe5, .cafe6, .cafe7, .cafe8, .cafe9, .volley1, .volley2, .profile1, .picker1: return 2_000
         }
     }
     var loopEndFrame: Int {
@@ -61,6 +64,7 @@ nonisolated enum SceneTrack: String, CaseIterable, Sendable {
         case .park4: return 4_632_576
         case .park5: return 4_632_576
         case .park6: return 4_632_576
+        case .park7, .cafe9: return 4_411_412
         case .cafe1, .cafe2: return 4_411_412
         case .cafe3, .cafe7: return 4_634_469
         case .cafe4, .cafe5: return 4_632_175
@@ -140,14 +144,14 @@ nonisolated enum MusicScene: Equatable, Sendable {
 /// The café's playlist, data-driven: a file (a SceneTrack case; its loop points are in SceneTrack) and the title the Sound panel shows. New tracks are added here.
 nonisolated enum CafeMusic {
     static let tracks: [(track: SceneTrack, title: String)] = [(.cafe1, "Morning Latte"), (.cafe2, "Rainy Window"), (.cafe3, "Window Seat"), (.cafe4, "Sunny Bossa"),
-                                                                (.cafe5, "Dusty Rhodes"), (.cafe6, "Steamed Milk"), (.cafe7, "Late Library"), (.cafe8, "Golden Hour Café")]
+                                                                (.cafe5, "Dusty Rhodes"), (.cafe6, "Steamed Milk"), (.cafe7, "Late Library"), (.cafe8, "Golden Hour Café"), (.cafe9, "Latte Foam")]
     static func title(_ t: SceneTrack) -> String? { tracks.first { $0.track == t }?.title }
 }
 
 /// The park's playlist (2026-11-06), data-driven like the café's: a file (a SceneTrack case) and the title the Sound panel shows.
 nonisolated enum ParkMusic {
     static let tracks: [(track: SceneTrack, title: String)] = [(.park1, "Sunny Lawn"), (.park2, "Picnic Hour"), (.park3, "Dandelion Drift"),
-                                                                (.park4, "Duck Pond"), (.park5, "Swing Set Breeze"), (.park6, "Cloud Watching")]
+                                                                (.park4, "Duck Pond"), (.park5, "Swing Set Breeze"), (.park6, "Cloud Watching"), (.park7, "Clover Stroll")]
     static func title(_ t: SceneTrack) -> String? { tracks.first { $0.track == t }?.title }
 }
 

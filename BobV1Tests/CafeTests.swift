@@ -564,7 +564,7 @@ final class CafeTests: XCTestCase {
             let m = DiningModels.heldPiece(Consumables.cafeFood(t), index: 0, scale: 1)
             XCTAssertFalse(m.vertices.isEmpty, "\(t)")
         }
-        XCTAssertEqual(CafeMusic.tracks.count, 8)
+        XCTAssertEqual(CafeMusic.tracks.count, 9)
         for t in CafeMusic.tracks {
             guard let len = SceneRender.fileLength(t.track) else { XCTFail("\(t.track) is not bundled"); continue }
             XCTAssertGreaterThan(t.track.loopEndFrame, t.track.loopStartFrame, "\(t.track) loops a real span")
