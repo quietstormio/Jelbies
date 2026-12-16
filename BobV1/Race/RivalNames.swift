@@ -13,7 +13,8 @@ nonisolated enum RivalNames {
                       "Pippin", "Rascal", "Tumble", "Nugget", "Quincy", "Rocket", "Scout", "Tater", "Waddles", "Zephyr", "Biscotti", "Churro", "Cookie",
                       "Crumpet", "Dizzy", "Flapjack", "Fuzzy", "Wiggles", "Hopper", "Mitten", "Nibbles", "Puddles", "Pogo", "Quackers", "Ravioli",
                       "Scooter", "Sundae", "Taco", "Wishbone", "Yoyo", "Zigzag", "Bonbon", "Cobbler", "Bloop", "Sherbet", "Jolly", "Squeak", "Marbles",
-                      "Dandy", "Cuddles"]
+                      "Dandy", "Cuddles",
+                      "Bitsy", "Binky", "Bingo", "Bonnie", "Bruno", "Cleo", "Dash", "Dixie", "Duffy", "Frankie", "Freddie", "Fuzzball", "Gigi", "Ginny", "Honeybun", "Jojo", "Kiki", "Lucky", "Maisie", "Milo", "Mimi", "Muffy", "Ollie", "Otis", "Paddy", "Pepper"]
     /// Pastel hues (0...1), each clearly inside one band of LocalRivalSource.signature(forTint:) (wings 0.60-0.85, spikes 0.10-0.17, daisy 0.17-0.45, else none):
     /// 5 plain (peach, pink, aqua, sky, rose), 3 wings, 1 spikes, 3 daisy.
     static let hues: [Float] = [0.05, 0.93, 0.50, 0.55, 0.97, 0.66, 0.72, 0.78, 0.13, 0.24, 0.31, 0.40]

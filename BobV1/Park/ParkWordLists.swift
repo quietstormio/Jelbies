@@ -50,7 +50,10 @@ nonisolated extension ParkWords {
         // cute extras
         "Dinky", "Dotty", "Fidget", "Flicker", "Frolic", "Gleam", "Jumble", "Kettle", "Lolly", "Nubby", "Pipsqueak", "Puddle Pup",
         "Sunny Bun", "Tumbles", "Wonky", "Bobbin", "Cuddlebug", "Fluffin", "Gumboot", "Humbug", 
-        "Pompom", "Tiptoe", 
+        "Pompom", "Tiptoe",
+        // more cute pet names (npc-names-r1)
+        "Bibi", "Blinky", "Bobo", "Boppy", "Buddy", "Happy", "Hoppy", "Lollo", "Squirt", "Twiggy", "Wobble", "Yippy", "Dottie", "Fifi", "Gracie", "Hattie", "Lottie", "Millie", "Nellie", "Sadie", "Bumpkin", "Cheeky", "Cubby", "Flopsy", "Mopsy", "Snuggles", "Snuggy", "Zoomy", "Pipkin", "Bobbles", "Beanie", "Bounce", "Crumbs", "Dimples", "Hugsy", "Jiggly", "Nuzzle", "Pillow", "Pipper", "Plumpy", "Puffball", "Scamp", "Snuffles", "Sniffy", "Sugarpuff", "Wigglet", "Yummy", "Teacup", "Cuddlepie", "Hopscotch", "Lambchop", "Bumblebee", "Bobbie", "Mollie", "Ducky", "Tumtum", "Fudgie", "Jumpy", "Flippy", "Skippy",
+        "Betsy", "Boomer", "Buster", "Charlie", "Chester", "Chloe", "Dasher", "Dewey", "Eddie", "Fergus", "Gertie", "Gilly", "Hugo", "Itsy", "Izzy", "Jessie", "Lenny", "Lola", "Louie", "Maggie", "Marty", "Mitzi", "Moxie", "Nelly", "Nibs", "Oakley", "Poppet", "Rosco", "Ruffles", "Sasha", "Timmy", "Tommy", "Winks", "Tiggy", "Binkie", "Opie", "Pansy", "Elsie", "Ernie", "Stella", "Vinnie", "Alfie", "Archie", "Benny", "Bertie",
     ]
 
     /// One-line personalities. Most of the first three of each style are the original hand-written ones, so old saves keep them.
