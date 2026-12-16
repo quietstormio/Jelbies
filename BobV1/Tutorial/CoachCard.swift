@@ -18,6 +18,16 @@ struct CoachRow: Equatable, Identifiable {
     let text: String
 }
 
+/// One line of a score-parts list (the Show's "How Judges Score" card): a round icon badge in the bar's colour, the name, a points pill and one short line.
+struct CoachScorePart: Equatable, Identifiable {
+    var id: String { name }
+    let symbol: String
+    let color: Color
+    let name: String
+    let points: String
+    let line: String
+}
+
 /// The intro card's numbers (one structure, three sizes): tall = an iPhone held sideways in a side pane (one column); regular / small = upright phone and iPad (two columns).
 struct CoachIntroStyle: Equatable {
     var title: CGFloat, sub: CGFloat, label: CGFloat, disc: CGFloat, rowGap: CGFloat, pad: CGFloat, gap: CGFloat
@@ -40,6 +50,9 @@ struct CoachCard: View {
     var text: String? = nil
     var rows: [CoachRow] = []
     var columns = 1
+    /// A list of score parts (icon badge, name + points pill, one line) with a quiet total line under it; replaces the numbered-steps body.
+    var parts: [CoachScorePart] = []
+    var partsTotal: String? = nil
     var button: String? = nil
     var buttonID = "coach-button"
     var buttonHint: String? = nil
@@ -77,12 +90,12 @@ struct CoachCard: View {
     /// The "Disable Helpers?" card: its footer is two equal pills, No then Yes.
     private var yesNo: Bool { skipLabel == "No" }
 
-    init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
+    init(symbol: String? = nil, title: String? = nil, text: String? = nil, rows: [CoachRow] = [], columns: Int = 1, parts: [CoachScorePart] = [], partsTotal: String? = nil, button: String? = nil, buttonID: String = "coach-button", buttonHint: String? = nil,
          onButton: @escaping () -> Void = {}, dots: (current: Int, count: Int)? = nil, onSkip: (() -> Void)? = nil, onDisable: (() -> Void)? = nil, trailing: String? = nil, pointer: (up: Bool, x: CGFloat)? = nil,
          width: CGFloat? = nil, maxHeight: CGFloat? = nil, identifier: String = "coach-card", measuring: Bool = false, padScaled: Bool = false, scaleOverride: CGFloat? = nil, intro: CoachIntroStyle? = nil, compact: Bool = false,
          skipLabel: String = "Skip", skipIcon: String? = "forward.fill", skipHint: String = "Skips the tutorial", skipID: String = "tutorial-skip", chipHeight: CGFloat? = nil) {
         self.skipLabel = skipLabel; self.skipIcon = skipIcon; self.skipHint = skipHint; self.skipID = skipID; self.chipHeight = chipHeight
-        self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
+        self.symbol = symbol; self.title = title; self.text = text; self.rows = rows; self.columns = columns; self.parts = parts; self.partsTotal = partsTotal; self.button = button; self.buttonID = buttonID; self.buttonHint = buttonHint
         self.onButton = onButton; self.dots = dots; self.onSkip = onSkip; self.onDisable = onDisable; self.trailing = trailing; self.pointer = pointer; self.width = width; self.maxHeight = maxHeight; self.identifier = identifier; self.measuring = measuring; self.padScaled = padScaled; self.scaleOverride = scaleOverride; self.intro = intro; self.compact = compact
     }
 
@@ -260,6 +273,7 @@ struct CoachCard: View {
             if title != nil || symbol != nil { header }
             if text != nil { textBlock }
             if !rows.isEmpty { rowsView }
+            if !parts.isEmpty { partsView }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -280,6 +294,34 @@ struct CoachCard: View {
                 Image(systemName: trailing).font(.system(size: 22, weight: .black)).foregroundStyle(Coach.accent).accessibilityHidden(true)
             }
         }
+    }
+
+    private var partsView: some View {
+        let badge: CGFloat = compact ? 34 : 42
+        return VStack(alignment: .leading, spacing: compact ? 12 : 16) {
+            ForEach(parts) { p in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: p.symbol).font(.system(size: compact ? 16 : 19, weight: .heavy)).foregroundStyle(.white)
+                        .frame(width: badge, height: badge).background(Circle().fill(p.color)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(p.name).font(SK.font(compact ? 16 : 18, .black)).foregroundStyle(Coach.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Text(p.points).font(SK.font(13, .black)).foregroundStyle(Coach.ink).monospacedDigit().lineLimit(1).fixedSize()
+                                .padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(p.color.opacity(0.28)))
+                        }
+                        Text(p.line).font(compact ? SK.font(13, .bold) : Coach.body()).foregroundStyle(Coach.muted)
+                            .lineSpacing(compact ? 1 : 2).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(p.name), \(p.points). \(p.line)")
+            }
+            if let partsTotal {
+                Text(partsTotal).font(SK.font(13, .black)).foregroundStyle(Coach.muted).frame(maxWidth: .infinity, alignment: .trailing).accessibilityIdentifier(measuring ? "" : "coach-parts-total")
+            }
+        }
+        .padding(.top, compact ? 2 : 6)          // (a little more air under the header than between the rows)
+        .accessibilityIdentifier(measuring ? "" : "coach-text")
     }
 
     private var rowsView: some View {

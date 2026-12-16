@@ -12,7 +12,7 @@ final class ShowLookCaptureUITests: XCTestCase {
     private func launch(auto: Bool) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments += ["-Mute", "1", "-SkipIntro", "1", "-AutoContinue", "1", "-ShowStart", "1", "-ShowDress", "partyHat,glitterShoes", "-ShowRank", "puddle"]
+        app.launchArguments += ["-SetRoster", "bob,pip,moss", "-MainMenu", "0", "-Intro", "0", "-Jelbies.started.v1", "YES", "-Jelbies.tutorial.state.v1", "done", "-Jelbies.tutorial.hungry.v1", "YES", "-BlobDrops.v1", "1024", "-BlobNoWander", "1", "-ClockHour", "12", "-TestAllSpeciesOff", "1", "-TestOpenCourseOff", "1", "-Jelbies.tip.show.v1", "YES", "-Mute", "1", "-SkipIntro", "1", "-AutoContinue", "1", "-ShowStart", "1", "-ShowDress", "partyHat,glitterShoes", "-ShowRank", "puddle"]
         if auto { app.launchArguments += ["-ShowAuto", "1"] }
         app.launch()
         return app
@@ -30,6 +30,19 @@ final class ShowLookCaptureUITests: XCTestCase {
         shot("help-closed")
         el(app, "look-next").tap(); sleep(2)
         shot("after-start")
+        app.terminate()
+    }
+
+    /// The "?" card and the header's "?" sideways.
+    @MainActor func testLookLandscape() throws {
+        try XCTSkipIf(out.isEmpty, "SHOWLOOK_OUT not set")
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        let app = launch(auto: false)
+        XCTAssertTrue(el(app, "look-next").waitForExistence(timeout: 90))
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3)
+        shot("land-look")
+        el(app, "look-help").tap(); sleep(1)
+        shot("land-help-card")
         app.terminate()
     }
 

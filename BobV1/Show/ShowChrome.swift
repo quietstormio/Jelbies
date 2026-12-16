@@ -74,15 +74,15 @@ struct RoundHeader: View {
                 Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("show-round")
+            Spacer()
             if let help {
                 Button { AudioHub.shared.uiTap(); help() } label: {
-                    Image(systemName: "questionmark").font(.system(size: 16, weight: .black)).foregroundStyle(ShowUI.brownGold)
-                        .frame(width: 30, height: 30).background(Circle().fill(ShowUI.light.opacity(0.95)))
+                    Image(systemName: "questionmark").font(.system(size: 13, weight: .black)).foregroundStyle(ShowUI.brownGold)
+                        .frame(width: 25, height: 25).background(Circle().fill(ShowUI.light.opacity(0.95)))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel("How judging works").accessibilityIdentifier("look-help")
             }
-            Spacer()
             HStack(spacing: 6) {
                 if let t = turns { TurnPipRow(pips: t) }
                 else { ForEach(1...3, id: \.self) { k in Capsule().fill(k <= round ? ShowUI.gold : ShowUI.platform).frame(width: 26, height: 8) } }
@@ -232,7 +232,7 @@ struct LookRound: View {
     private func lookHelpCard(_ size: CGSize) -> some View {
         ZStack(alignment: .top) {
             PopupScrim(catchesTouches: true).onTapGesture { helpOpen = false }
-            CoachCard(symbol: "eye.fill", title: "How Judges Score", text: ShowHelp.lookText(theme: show.theme.main.title), button: "Got It", buttonID: "tip-got-it", buttonHint: "Closes this card",
+            CoachCard(symbol: "eye.fill", title: "How Judges Score", parts: ShowHelp.lookParts(theme: show.theme.main), partsTotal: ShowHelp.lookTotal, button: "Got It", buttonID: "tip-got-it", buttonHint: "Closes this card",
                       onButton: { AudioHub.shared.uiTap(); helpOpen = false }, width: TipPlacement.width(size), maxHeight: max(size.height - 200, 160), identifier: "tip-show-look", padScaled: true, compact: size.width > size.height * 1.2)
                 .padding(.top, size.width > size.height * 1.2 ? 12 : 112)
         }
@@ -1273,10 +1273,18 @@ enum ShowHelp {
         Step(icon: .tap, symbol: "figure.dance", title: "Dance", text: "Tap Left or Right when its chip reaches the ring.\nBlue L chips are Left, pink R chips are Right.\nRight on the beat is Perfect. A wrong foot is a Slip."),
         Step(icon: .tap, symbol: "hand.tap.fill", title: "Pick a Move", text: "Pick a trick for each of your three turns. More stars, more points.\nTap early and your pick waits for Your go."),
     ]
-    /// The Look round's "?" card (true to ShowScoring.lookParts: Outfit 45, the theme's stat 35, Glow 20 of the 100).
-    static func lookText(theme: String) -> String {
-        let o = Int(ShowTuning.lookOutfit), t = Int(ShowTuning.lookStats), g = Int(ShowTuning.lookGlow)
-        return "Outfit (\(o) of \(o + t + g)): wear clothes with the judges\u{2019} style. The main style counts in full, the second style half.\n\(theme) (\(t)): your Jelmiko\u{2019}s own \(theme) stat. Feed theme foods to raise it.\nGlow (\(g)): a bath adds sparkle. A very dirty Jelmiko loses half of it."
+    /// The "?" card's three rows, mirroring the score card's bars (colours as in LookRound.score; true to ShowScoring.lookParts).
+    static func lookParts(theme: WearTag) -> [CoachScorePart] {
+        let name = theme.title
+        return [
+            CoachScorePart(symbol: "tshirt.fill", color: SK.honeyDeep, name: "Outfit", points: "\(Int(ShowTuning.lookOutfit)) Pts", line: "Wear \(name) clothes. Second-style pieces count half."),
+            CoachScorePart(symbol: statSymbol(theme), color: ShowUI.tag(theme), name: name, points: "\(Int(ShowTuning.lookStats)) Pts", line: "Your Jelmiko\u{2019}s own \(name) stat. Theme foods raise it."),
+            CoachScorePart(symbol: "sparkles", color: SK.sky, name: "Glow", points: "\(Int(ShowTuning.lookGlow)) Pts", line: "A fresh bath adds sparkle. Dirt halves it."),
+        ]
+    }
+    static var lookTotal: String { "Out of \(Int(ShowTuning.lookOutfit + ShowTuning.lookStats + ShowTuning.lookGlow)) Points" }
+    private static func statSymbol(_ t: WearTag) -> String {
+        switch t { case .cute: "heart.fill"; case .cool: "snowflake"; case .sparkly: "diamond.fill"; case .sporty: "figure.run"; case .sweet: "birthday.cake.fill" }
     }
     /// The lobby sheet's rows: the first three steps (the Trick tip is the Show's own).
     static var lobbyRows: [(LobbyIcon.Kind, String, String)] { steps.prefix(3).map { ($0.icon, $0.title, $0.text) } }
