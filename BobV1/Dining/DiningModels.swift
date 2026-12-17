@@ -319,11 +319,10 @@ nonisolated enum DiningModels {
     // MARK: Foods (tray-local; shared serving scaled for N)
 
     static func berries(_ b: RoomMeshBuilder, state st: ServingState, palette p: ConsumablePalette, layout L: TrayLayout) {
-        let cols = [p.primary, p.secondary, p.accent]
         for i in 0..<L.n {
             let eaten = DiningTiming.bitesPerServing - st.bitesLeft[i]
             for j in 0..<3 where j >= eaten && !st.skipped.contains(i * 3 + j) {
-                berry(b, centre: berryAnchor(layout: L, place: i, index: j), color: cols[(j + i) % 3], leaf: p.detail, scale: L.scale)
+                berry(b, centre: berryAnchor(layout: L, place: i, index: j), kind: (j + i) % 3, leaf: p.detail, scale: L.scale)
             }
         }
     }
@@ -344,29 +343,76 @@ nonisolated enum DiningModels {
         return b.mesh
     }
 
-    /// One berry centred on `c` with a little leaf cap.
-    static func berry(_ b: RoomMeshBuilder, centre c: SIMD3<Float>, color: SIMD3<Float>, leaf: SIMD3<Float>, scale s: Float = 1) {
-        ellipsoid(b, centre: c, rx: 0.065 * s, ry: 0.06 * s, color: color, rings: 6, segments: 12, ao: 1)
-        ellipsoid(b, centre: c + SIMD3(0, 0.054 * s, 0), rx: 0.032 * s, ry: 0.013 * s, color: leaf, rings: 3, segments: 8)
+    /// The three berry kinds (index % 3 of the serving: 0 strawberry, 1 raspberry, 2 blueberry): soft, slightly sweet colours for the tray.
+    static let berryKinds: [(body: SIMD3<Float>, accent: SIMD3<Float>)] = [
+        (Consumables.srgb(0.96, 0.40, 0.45), Consumables.srgb(1.0, 0.90, 0.62)),
+        (Consumables.srgb(0.90, 0.36, 0.60), Consumables.srgb(1.0, 0.62, 0.74)),
+        (Consumables.srgb(0.42, 0.52, 0.88), Consumables.srgb(0.26, 0.32, 0.62))]
+    /// A richer pair for the Shop thumbnail, which is seen large.
+    static let berryKindsRich: [(body: SIMD3<Float>, accent: SIMD3<Float>)] = [
+        (Consumables.srgb(0.93, 0.20, 0.24), Consumables.srgb(1.0, 0.88, 0.52)),
+        (Consumables.srgb(0.84, 0.18, 0.46), Consumables.srgb(0.98, 0.46, 0.62)),
+        (Consumables.srgb(0.30, 0.38, 0.80), Consumables.srgb(0.18, 0.22, 0.52))]
+
+    /// One berry centred on `c` (same footprint as before: <= 0.065 wide, -0.06...+0.067 tall, times `s`). `kind` picks strawberry / raspberry / blueberry.
+    static func berry(_ b: RoomMeshBuilder, centre c: SIMD3<Float>, kind: Int, leaf: SIMD3<Float>, scale s: Float = 1, rich: Bool = false) {
+        let k = (rich ? berryKindsRich : berryKinds)[((kind % 3) + 3) % 3]
+        let leafD = simd_mix(leaf, SIMD3(0.10, 0.30, 0.12), SIMD3(repeating: 0.35))
+        func cap(_ y: Float, _ r: Float, leaves n: Int, len: Float, wid: Float) {
+            ellipsoid(b, centre: c + SIMD3(0, y, 0) * s, rx: r * s, ry: 0.006 * s, color: leafD, rings: 2, segments: 8)
+            for q in 0..<n {
+                b.leaf(base: c + SIMD3(0, y, 0) * s, azimuth: Float(q) / Float(n) * 2 * .pi + 0.3, length: len * s, width: wid * s, lean: 1.15, colorBase: leafD, colorTip: leaf)
+            }
+        }
+        switch ((kind % 3) + 3) % 3 {
+        case 0:   // strawberry: heart-ish cone, wide shoulders, rounded tip, seeds, leafy calyx
+            let pts: [(r: Float, y: Float, ao: Float)] = [(0, -0.060, 0.8), (0.016, -0.056, 0.85), (0.033, -0.042, 0.9), (0.049, -0.020, 1), (0.060, 0.008, 1),
+                                                          (0.063, 0.028, 1), (0.052, 0.045, 0.95), (0.024, 0.052, 0.9), (0, 0.052, 0.9)]
+            b.lathe(cx: c.x, cz: c.z, profile: profile(pts.map { (r: $0.r * s, y: c.y + $0.y * s, ao: $0.ao) }), segments: 12, color: k.body)
+            func rad(_ y: Float) -> Float {
+                for i in 0..<(pts.count - 1) where y >= pts[i].y && y <= pts[i + 1].y { let t = (y - pts[i].y) / max(pts[i + 1].y - pts[i].y, 1e-5); return pts[i].r + (pts[i + 1].r - pts[i].r) * t }
+                return 0
+            }
+            for (ri, y) in [Float(-0.036), -0.014, 0.010, 0.032].enumerated() {
+                let n = ri == 0 ? 3 : 5
+                for q in 0..<n {
+                    let a = (Float(q) + (ri % 2 == 0 ? 0 : 0.5)) / Float(n) * 2 * .pi + 0.5
+                    let r = rad(y) * 0.97
+                    ellipsoid(b, centre: c + SIMD3(cosf(a) * r, y, sinf(a) * r) * s, rx: 0.0055 * s, ry: 0.0075 * s, color: k.accent, rings: 2, segments: 5)
+                }
+            }
+            cap(0.050, 0.030, leaves: 5, len: 0.036, wid: 0.026)
+            ellipsoid(b, centre: c + SIMD3(0, 0.062, 0) * s, rx: 0.005 * s, ry: 0.012 * s, color: leafD, rings: 2, segments: 5)
+        case 1:   // raspberry: slightly tall dome made of round drupelets, tiny cap
+            ellipsoid(b, centre: c + SIMD3(0, -0.002, 0) * s, rx: 0.046 * s, ry: 0.050 * s, color: simd_mix(k.body, SIMD3(0, 0, 0), SIMD3(repeating: 0.18)), rings: 5, segments: 10, ao: 0.9)
+            let ringsY: [(y: Float, r: Float, n: Int)] = [(-0.040, 0.020, 4), (-0.018, 0.038, 6), (0.008, 0.046, 7), (0.032, 0.038, 6), (0.050, 0.014, 3)]
+            for (ri, ring) in ringsY.enumerated() {
+                for q in 0..<ring.n {
+                    let a = (Float(q) + (ri % 2 == 0 ? 0 : 0.5)) / Float(ring.n) * 2 * .pi + 0.2
+                    ellipsoid(b, centre: c + SIMD3(cosf(a) * ring.r, ring.y, sinf(a) * ring.r) * s, rx: 0.0185 * s, ry: 0.0185 * s, color: k.body, rings: 4, segments: 8, ao: ri == 0 ? 0.85 : 1)
+                }
+            }
+            cap(0.056, 0.016, leaves: 4, len: 0.02, wid: 0.016)
+        default:  // blueberry: round, dusty blue, five-point crown on top
+            ellipsoid(b, centre: c, rx: 0.062 * s, ry: 0.056 * s, color: k.body, rings: 6, segments: 12, ao: 1)
+            ellipsoid(b, centre: c + SIMD3(-0.012, 0.022, 0.014) * s, rx: 0.040 * s, ry: 0.030 * s, color: simd_mix(k.body, SIMD3(0.85, 0.9, 1), SIMD3(repeating: 0.12)), rings: 3, segments: 8)   // the dusty bloom, a very soft lighter patch
+            ellipsoid(b, centre: c + SIMD3(0, 0.050, 0) * s, rx: 0.020 * s, ry: 0.012 * s, color: k.accent, rings: 3, segments: 8, ao: 0.8)
+            for q in 0..<5 {
+                let a = Float(q) / 5 * 2 * .pi + 0.4
+                ellipsoid(b, centre: c + SIMD3(cosf(a) * 0.017, 0.058, sinf(a) * 0.017) * s, rx: 0.0065 * s, ry: 0.009 * s, color: k.accent, rings: 2, segments: 5)
+            }
+        }
     }
 
-    /// A glossy heap of six berries (raspberry, strawberry and deep blueberry reds / blues) with green caps: the Shop / Feed thumbnail. The in-game berries are
-    /// pastel on purpose (they are tiny on a plate); at card size they need real colour to read as berries at once.
+    /// A heap of six soft berries (strawberries, raspberries, blueberries): the Shop / Feed thumbnail. Colours are richer than the tray's so the card reads at a glance.
     static func berryCluster(palette p: ConsumablePalette, scale s: Float) -> RoomMesh {
         let b = RoomMeshBuilder(); b.material = .plain
-        let rasp = Consumables.srgb(0.86, 0.13, 0.27), straw = Consumables.srgb(0.93, 0.22, 0.18), blue = Consumables.srgb(0.24, 0.30, 0.72), deep = Consumables.srgb(0.17, 0.20, 0.52)
         let leaf = Consumables.srgb(0.28, 0.66, 0.28)
-        let shine = Consumables.srgb(1.0, 0.93, 0.93)
-        // (x, y, z, colour): three on the bottom, two above them, one on top
-        let spots: [(Float, Float, Float, SIMD3<Float>)] = [
-            (-0.075, 0.0, 0.035, rasp), (0.075, 0.0, 0.03, blue), (0.0, 0.0, -0.075, straw),
-            (-0.04, 0.085, -0.02, deep), (0.045, 0.085, 0.0, rasp), (0.0, 0.17, 0.0, straw)]
-        for q in spots {
-            let c = SIMD3(q.0, q.1, q.2) * s
-            berry(b, centre: c, color: q.3, leaf: leaf, scale: s * 1.1)
-            // the glossy highlight: a small bright bead on the lit side
-            ellipsoid(b, centre: c + SIMD3(-0.02, 0.03, 0.045) * s, rx: 0.016 * s, ry: 0.011 * s, color: shine, rings: 3, segments: 8)
-        }
+        // (x, y, z, kind): three on the bottom, two above them, one on top
+        let spots: [(Float, Float, Float, Int)] = [
+            (-0.075, 0.0, 0.035, 1), (0.075, 0.0, 0.03, 2), (0.0, 0.0, -0.075, 0),
+            (-0.04, 0.085, -0.02, 2), (0.045, 0.085, 0.0, 1), (0.0, 0.17, 0.0, 0)]
+        for q in spots { berry(b, centre: SIMD3(q.0, q.1, q.2) * s, kind: q.3, leaf: leaf, scale: s * 1.1, rich: true) }
         return b.mesh
     }
 
@@ -374,7 +420,7 @@ nonisolated enum DiningModels {
     static func heldBerry(color i: Int, scale s: Float) -> RoomMesh {
         let b = RoomMeshBuilder(); b.material = .plain
         let p = Consumables.berries.palette
-        berry(b, centre: .zero, color: [p.primary, p.secondary, p.accent][i % 3], leaf: p.detail, scale: s)
+        berry(b, centre: .zero, kind: i % 3, leaf: p.detail, scale: s)
         return b.mesh
     }
 
