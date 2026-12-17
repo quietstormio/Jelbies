@@ -100,9 +100,9 @@ final class ShowSoakUITests: XCTestCase {
         if scenario == "menu" { let m = app.buttons["care-menu"]; if m.exists { m.tap(); sleep(1); m.tap() } }
         if el(app, "forfeit-card").exists { el(app, "forfeit-keep").tap() }
         let out = app.buttons["go-out"]
-        if out.waitForExistence(timeout: 40) { out.tap() }
+        if out.waitForExistence(timeout: 40) { press(out) }
         let st = app.buttons["town-studio"]
-        if st.waitForExistence(timeout: 10) { st.tap() }
+        if st.waitForExistence(timeout: 10) { press(st) }
         return el(app, "studio-show").waitForExistence(timeout: 20)
     }
 
@@ -197,6 +197,13 @@ final class ShowSoakUITests: XCTestCase {
                 for _ in 0..<30 where count("end") < count("begin") { sleep(1) }
                 reportFails(tag)
                 return true
+            }
+            // show-skip-r1: Skip on EVERY rivals' turn (the last included), at a chosen step of it (SOAK_SKIPSTEP, else a cycle over the shows and turns); the probe samples his floor point every tick for 4 s after (pos records)
+            if scenario == "skipall", phase == "rival-go" || phase == "player-back" {
+                let steps = ["playerAway", "walkIn", "perform", "walkOut", "playerBack"]
+                let want = env["SOAK_SKIPSTEP"] ?? steps[(index + turns + (pre ? 1 : 0)) % steps.count]
+                let sk = el(app, "rivals-skip")
+                if step == want, sk.exists, !sk.frame.isEmpty, fired.insert("skipall-\(turns)-\(pre)").inserted { log("[\(tag)] SKIPALL at \(phase) step=\(step) turns=\(turns) pre=\(pre)"); press(sk); sleep(5); continue }
             }
             if scenario == "skip", phase == "rival-go" || phase == "player-back" || phase == "walkout" || phase == "pre-wait" {
                 let sk = el(app, "rivals-skip")

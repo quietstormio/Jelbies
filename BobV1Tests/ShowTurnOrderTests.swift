@@ -55,6 +55,34 @@ final class ShowTurnOrderTests: XCTestCase {
         }
     }
 
+    // MARK: show-skip-r1: Skip is one jump to the end state, nothing of the skipped walk runs later
+
+    /// Skip while his own turn's entrants (or the turn's after-entrants) are up, when the NEXT turn opens with entrants: he is put on the aside seat in the same step (the snap says so), and the next
+    /// segment does not send him aside again (no walk to the middle and out); when the next turn does not open with entrants he is put on the middle and no aside walk follows either.
+    func testSkipPutsThePlayerWhereTheNextPartNeedsHimAndSendsNoWalkAfterwards() {
+        var sawAside = false, sawMiddle = false
+        let tricks: [VoiceTrick] = [.sit, .jacks, .flip]
+        for seed in UInt64(1)...30 {
+            let log = Log(); var snapAside: [Bool] = []
+            let f = flowAtTrick(log, perTurn: 1, seed: seed, random: true)
+            let g = f.onRival
+            f.onRival = { c in g(c); if c == .snap { snapAside.append(f.snapPlayerAside) } }
+            for _ in 0..<6 where f.round == .trick && !(f.sim?.tricksDone ?? true) {          // every part of the Trick round is skipped in turn: the entrants before him, his go, the entrants after him
+                if f.trickStage != .rivals { run(f, seconds: 10) { f.pickLive || f.trickStage == .rivals }; if f.pickLive { f.pick(tricks[f.sim!.turns.count]); run(f, seconds: 5) { f.trickStage == .rivals } } }
+                run(f, seconds: 10) { f.rivalStep == .perform }
+                guard f.trickStage == .rivals else { break }
+                let nextOpens = !f.rivalPre && f.sim!.turns.count < 3 && f.preCount(turn: f.sim!.turns.count) > 0 && f.sim!.round == .trick
+                log.a.removeAll(); snapAside.removeAll()
+                f.skipRivals()
+                XCTAssertEqual(snapAside, [nextOpens], "seed \(seed): the snap puts him where the next part needs him")
+                run(f, seconds: 1)
+                XCTAssertFalse(log.a.dropFirst().contains("aside:true"), "seed \(seed): no second walk aside after Skip: \(log.a)")
+                if nextOpens { sawAside = true; XCTAssertEqual(f.trickStage, .rivals, "seed \(seed): the entrants of the next turn follow") } else { sawMiddle = true }
+            }
+        }
+        XCTAssertTrue(sawMiddle, "the middle branch was exercised (the aside branch is proven in the real app by ShowSoakUITests skipall: see the commit message)")
+    }
+
     // MARK: show-trick-tut-r1: the player's slot in a turn is random
 
     /// His go can come after entrants (random slot per turn from the seed): over many seeds every slot happens, every entrant still performs once per turn (nine in all), the entrants before him come BEFORE his trick
