@@ -187,6 +187,8 @@ final class ShowFlow {
     @ObservationIgnored var soakAutoDance = false
     @ObservationIgnored var soakFastDance: Double?
     var soakPreTurnDone: Int { preTurnDone }
+    /// How many times Skip has been taken (the soak probe's position sampler starts on a change).
+    private(set) var soakSkips = 0
     @ObservationIgnored private var autoDone = 0
     /// Dance prompts whose left / right audio cue has played (accessibility; PlayAssist.swift).
     @ObservationIgnored var danceCued = 0
@@ -695,7 +697,7 @@ final class ShowFlow {
         trickStage = .rivals
         rivalTurn = nil; rivalStep = .playerAway; rivalT = 0; playerCalled = false
         JLog.show("rivals start pre=\(pre) turn=\(rivalRound) entrants=\(rivalQueue.count)")
-        onRival(.playerAside(true))          // (he steps back first; the first entrant sets off once he is clear of the middle)
+        if playerAlreadyAside { playerAlreadyAside = false } else { onRival(.playerAside(true)) }          // (he steps back first; the first entrant sets off once he is clear of the middle; after a Skip he already stands on the aside seat)
         revision += 1
     }
     private func nextRival() {
@@ -786,12 +788,21 @@ final class ShowFlow {
     /// "Skip": the rest of the rivals' tricks of this turn are settled (their points already count), the bodies snap to their spots and it is his turn.
     func skipRivals() {
         guard trickStage == .rivals else { return }
-        onRival(.snap)
+        soakSkips += 1
         JLog.show("Skip pre=\(rivalPre) turn=\(rivalRound)")
         A11yEvents.say("Skipped", .normal)
         if rivalPre { rivalPerformed.formUnion(turnQueue(rivalRound).prefix(preCount(turn: rivalRound))) }          // (the entrants before him are settled by Skip: their points count)
         endRivals()
+        // show-skip-r1: Skip is a jump to the END STATE of the skipped part, in one step: the bodies are put where the next part needs them and nothing of the skipped walk is left to run later.
+        // When the next turn opens with entrants (they start on the next tick) he is put on the aside seat at once: no walk to the middle and out again.
+        let nextOpensWithEntrants = trickStage == .pick && sim?.round == .trick && !(sim?.tricksDone ?? true) && !(sim?.rivals.isEmpty ?? true) && preTurnDone != (sim?.turns.count ?? 0) && preCount(turn: sim?.turns.count ?? 0) > 0
+        snapPlayerAside = nextOpensWithEntrants; playerAlreadyAside = nextOpensWithEntrants
+        onRival(.snap)
+        snapPlayerAside = false
     }
+    /// show-skip-r1: read by the bodies' `.snap` cue (Skip puts the player on the aside seat when entrants open the next turn), and by `startRivals` (he is already there: no walk).
+    private(set) var snapPlayerAside = false
+    private var playerAlreadyAside = false
     /// A tap on the banner: only the rival under the lights is skipped (she steps back at once).
     func skipCurrentRival() {
         guard trickStage == .rivals, let i = rivalTurn, rivalStep == .walkIn || rivalStep == .perform else { return }
@@ -875,7 +886,7 @@ final class ShowFlow {
         let id = playerID, again = againWanted
         phase = .off; leaving = false
         sim = nil
-        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false; rivalStep = .walkIn; rivalRound = 0          // (a forfeit leaves no stale turn state behind)
+        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false; playerAlreadyAside = false; rivalStep = .walkIn; rivalRound = 0          // (a forfeit leaves no stale turn state behind)
         JLog.show("back in the room won=\(won) forfeited=\(forfeited)")
         onReturned(id, won, again)
         revision += 1
@@ -886,7 +897,7 @@ final class ShowFlow {
         guard phase != .off else { return }
         if cameraBlend > 0 || (swapped && fadeDest == .stage) { onSwap(.room) }
         cameraBlend = 0; wipe = 0; phase = .off; sim = nil; leaving = false; coachPending = false; curtain = 0; curtainMode = .none
-        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false
+        trickStage = .pick; rivalTurn = nil; rivalQueue = []; rivalPerformed = []; rivalPre = false; preTurnDone = -1; playerCalled = false; playerAlreadyAside = false
         onDance(nil, false)
         revision += 1
     }

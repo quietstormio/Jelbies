@@ -48,6 +48,9 @@ final class ShowSoakProbe {
     private var turn0Gap = false
     private var jingleSeen = false
     private var guardSeen = 0
+    private var skipsSeen = 0
+    private var posUntil: Double = 0
+    private var posSkipN = 0
 
     func configure(show: ShowFlow) {
         guard Self.path != nil else { return }
@@ -130,6 +133,12 @@ final class ShowSoakProbe {
         let st = state(care)
         let sig = flowSig(st)
         if sig != lastSig { lastSig = sig; var o = st; o["k"] = "flow"; emit(o) }
+        // skip-r1: Skip taken -> the player's floor point every tick for 4 game seconds ("skip" marks the tap, "pos" is the sample)
+        if show.soakSkips != skipsSeen { skipsSeen = show.soakSkips; posSkipN = skipsSeen; posUntil = gameT + 4; var o = st; o["k"] = "skip"; o["n"] = skipsSeen; emit(o) }
+        if active, gameT <= posUntil, let f = care.soakPlayerFloor() {
+            emit(["k": "pos", "n": posSkipN, "x": Double(f.x), "z": Double(f.y), "dist": Double(simd_distance(f, ShowStage.playerSpot)), "stage": String(describing: show.trickStage), "step": String(describing: show.rivalStep),
+                  "round": show.sim.map { String(describing: $0.round) } ?? "-", "turns": show.sim?.turns.count ?? 0, "gates": care.soakWalkGates(nil)])
+        }
         if active { checkShow(care, show, dtd, st) } else { checkHome(care, show, dtd, st) }
     }
 

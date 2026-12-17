@@ -384,7 +384,9 @@ extension GameCare {
     private func showSnap(_ a: JellyActor, to p: SIMD2<Float>) {
         guard let b = a.brain else { return }
         b.abortAll(a.sim, a.skinner)
+        b.pending = nil; b.interruptScript = false          // (show-skip-r1: `abortAll` leaves a walk that was asked but not yet started: it started after the snap and walked him off the spot. A snap cancels every walk of the body)
         b.commandedIdle = nil; b.commandedFlip = false
+        showBook.keep[a.id] = nil
         a.sim.teleport(toXZ: p)
         b.currentPose(a.sim)
         a.skinner.jelly.reset()
@@ -654,8 +656,8 @@ extension GameCare {
             guard let s = show.sim else { return }
             book.enterDelay = nil; book.enterLate = nil
             for k in s.rivals.indices { if let a = rivalActor(k) { showSnap(a, to: ShowStage.rivalRest(k, sideways: GameCamera.aspect > 1)) } }
-            if let p = stageActor(0) { showSnap(p, to: ShowStage.playerSpot) }
-            book.goals = [:]; book.flops = [:]; book.pendingWalks = []; book.heading = [:]; book.via = [:]
+            if let p = stageActor(0) { showSnap(p, to: show.snapPlayerAside ? ShowStage.playerAside(sideways: GameCamera.aspect > 1) : ShowStage.playerSpot) }          // (show-skip-r1: Skip puts him where the next part needs him)
+            book.goals = [:]; book.flops = [:]; book.pendingWalks = []; book.heading = [:]; book.via = [:]; book.retryAt = [:]
         }
     }
     /// Has the body got where it was sent (nil = the player's Jelbie; `atCentre` is only the flow's wording)? A body with no walk under way is there.
