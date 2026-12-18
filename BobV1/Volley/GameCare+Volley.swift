@@ -251,6 +251,7 @@ extension GameCare {
             }
             RoomLayout.apply(RoomCatalog.beach)
             GameCamera.configureBeach()
+            VolleyDrive.viewAzimuth = GameCamera.beachViewAzimuth          // (the camera in use is the beach's from this step on: the bodies stand at its heading through the arrive fade and the coach card, not at the side view's)
             syncDecor()
             // the visitors: the opponents (and a partner when the Jelbie plays alone)
             var bodies: [JellyActor] = [w.roster[pid]]
@@ -321,6 +322,7 @@ extension GameCare {
 
     func tickVolley(_ actors: [JellyActor], dt: Float) {
         let w = volleyWork
+        if volley.active { VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth }          // (before every early return below: the arrive fade, the coach card and "Go home?" stand at the heading of the camera in use)
         #if targetEnvironment(simulator)
         if Self.startVolleyPending, !volley.active, w.wait == nil {          // capture aid: `-StartVolley 1` match
             Self.startVolleyFrames += 1
@@ -418,7 +420,6 @@ extension GameCare {
         w.nudge += (want - w.nudge) * min(1, dt * 1.5)
         w.switchPop = max(0, w.switchPop - dt * 3)
         GameCamera.beachNudge = w.nudge
-        VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth          // (the players' rest heading follows the camera in use: set every step, so a turned phone / a new pose is picked up the same step)
         if s.phase == .over { volley.settle() }
         volley.refreshUI()
     }
