@@ -321,7 +321,12 @@ nonisolated struct VolleySim: Sendable {
             default:
                 if zone { s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78 } else { s = SIMD2(p.x, top - 0.1); r = T.ballR + T.contactPad(timing: p.stats.timing) + 0.1 }
             }
-            let d = simd_length(b.pos - s)
+            var d = simd_length(b.pos - s)
+            if zone {          // (a ball over the crown meets the head's own samples as soon as it is in their reach, no later than the zone: the first of the two is the contact)
+                let crown = SIMD2(p.x, top - 0.05)
+                let dc = simd_length(b.pos - crown) - (T.ballR + T.contactPad(timing: p.stats.timing) - 0.78)
+                d = min(d, dc)
+            }
             if d < best.d { best = (d, t, b) }
             if d < r, abs(b.z - p.z) < T.zReach { return VolleyContactPlan(kind: p.act, eta: t, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz), predicted: true, zone: zone, eta0: t) }
             b.vel.y -= T.gravity * h
