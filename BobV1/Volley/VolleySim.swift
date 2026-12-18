@@ -59,6 +59,8 @@ nonisolated enum VolleyPlan: Equatable, Sendable { case auto, free, tip }
 /// (`VolleySim.predictContact`), handed to the body by the glue, counted down by the body every step. Nothing in the sim's rules reads it.
 nonisolated struct VolleyContactPlan: Equatable, Sendable {
     var kind: VolleyAct
+    /// What `contact` will call the hit (bump / set / dig / free ...), filled for a standing body's plan; nil for the moves that carry their own name (spike, block, dive).
+    var hit: VolleyHit? = nil
     /// Court seconds until the contact (counted down every step; 0 = now).
     var eta: Float
     /// The ball's centre (x, y, z) at the contact, and its velocity then (x, y, vz).
@@ -310,29 +312,86 @@ nonisolated struct VolleySim: Sendable {
     private(set) var turnedAway = 0
     /// Measuring aid: smashes played and how many fell back to a lob, per team.
     private(set) var smashCount = [0, 0], smashLobbed = [0, 0]
-    private(set) var contactBall = SIMD3<Float>.zero
+    private(set) var contactBall = SIMD3<Float>.zero, contactVel = SIMD3<Float>.zero          // (the ball's position and velocity at the touch, before it is struck: measuring aid)
     /// Measuring aid (`-VolleyHitLog`): the last hit was resolved by the spike reach zone, not by a body sample.
     private(set) var lastHitZone = false
+    /// Measuring aid: `-VolleyZoneOld 1` (simulator only) restores the zone's old rule (fire the step the ball enters it, place from the zone centre) for before / after runs in one build.
+    #if targetEnvironment(simulator)
+    nonisolated(unsafe) static let zoneMode: Int = { if UserDefaults.standard.bool(forKey: "VolleyZoneOld") { return 1 }; return Int(ProcessInfo.processInfo.environment["VOLLEY_ZONE_MODE"] ?? "") ?? 0 }()          // 0 new, 1 all old, 2 old timing + new placing, 3 new timing + old placing
+    #else
+    static let zoneMode = 0
+    #endif
+    static var zoneOld: Bool { zoneMode == 1 }
+    static var zoneOldTiming: Bool { zoneMode == 1 || zoneMode == 2 }
+    static var zoneOldPlacing: Bool { zoneMode == 1 || zoneMode == 3 }
+    /// The last ball step's length (ball time) and court time: `contact` looks one step ahead for a spike's closest approach.
+    /// Where each body's spike zone first caught the ball (the zone's centre and the ball, x / y): the launch of a spike is solved from this, as when the zone fired on entry.
+    private var zoneEntry: [SIMD4<Float>?] = [nil, nil, nil, nil]
+    private var stepH: Float = 1.0 / 60, stepDt: Float = 1.0 / 60
 
-    /// The contact plan of player `i`: step the ball forward (the same gravity and drag as `stepBall`, the Slow Ball scale included, no net / walls) until it meets the part of the body that
-    /// will take it, up to `horizon` seconds. The head's path is the jump's parabola (apex / air time from his stats) over his own side; a spike's reach is the generous zone of `contact`.
-    /// With no meeting inside the horizon the plan carries the closest approach and `predicted == false`.
-    func predictContact(_ i: Int, horizon: Float = 0.6) -> VolleyContactPlan? {
-        guard phase == .rally, players.indices.contains(i), players[i].act != .stand else { return nil }
+    /// Measuring aid for the plan's cost: how many point-to-point distance tests the planners made (`planTests`), and `-` simulator only - `planPrune = false` restores the unpruned scan for a before / after.
+    nonisolated(unsafe) static var planPrune = true
+    nonisolated(unsafe) static var planTests = 0
+
+    /// One ball flight, in court steps of 1/60 s, shared by every body's plan of a sim step: `states[k]` is the ball `k` steps from now, moved exactly as `stepBall` moves it (gravity, drag, the
+    /// Slow Ball scale). It ends at the first state at or below the sand (that state is included: `stepBall` runs `contact` on it first) or the first one inside the net (a ball that meets the net
+    /// is thrown back by `stepBall`; nothing after it is predicted).
+    struct BallFlight {
+        var states: [VolleyBall] = []
+        /// The ball's real speed per court second is `vel * speedScale` (the stored velocities are per ball-time second).
+        var speedScale: Float = 1
+    }
+    func ballFlight(horizon: Float = 0.6) -> BallFlight {
+        let dt: Float = 1.0 / 60, h = dt * ballSpeedScale
+        var f = BallFlight(speedScale: ballSpeedScale)
+        var b = ball
+        f.states.reserveCapacity(Int(horizon / dt) + 2)
+        var t: Float = 0
+        while t <= horizon {
+            f.states.append(b)
+            if b.pos.y <= T.ballR { break }
+            if abs(b.pos.x) < T.ballR, abs(b.z) < T.netDepth, b.pos.y < T.netTop + T.ballR * 0.5, t > 0 { break }
+            b.vel.y -= T.gravity * h
+            b.vel.x *= max(0, 1 - T.drag * h)
+            b.vz *= max(0, 1 - T.drag * h)
+            b.vel.y *= max(0, 1 - 0.5 * T.drag * h)
+            b.pos += b.vel * h
+            b.z += b.vz * h
+            t += dt
+        }
+        return f
+    }
+
+    /// The contact plan of player `i`: the flight (the ball's path, `ballFlight()`, built once a step for every body; nil builds its own) tested against the part of the body that will take the ball,
+    /// up to `horizon` seconds. The head's path is the jump's parabola (apex / air time from his stats) over his own side; a spike's reach is the generous zone of `contact`, and a spike FIRES where
+    /// `contact` fires it: at the ball's closest approach to the body (or on surface contact), not when the ball enters the zone. A body standing still has a plan only if a hit is coming.
+    /// With no meeting inside the horizon a moving body's plan carries the closest approach and `predicted == false`. `ballVel` is in real metres per second.
+    func predictContact(_ i: Int, horizon: Float = 0.6, flight: BallFlight? = nil) -> VolleyContactPlan? {
+        guard phase == .rally, players.indices.contains(i) else { return nil }
+        let fl = flight ?? ballFlight(horizon: horizon)
+        if players[i].act == .stand { return predictStandingContact(i, horizon: horizon, flight: fl) }
         let p = players[i]
         let side = Self.side(p.team), net = -side
         let dt: Float = 1.0 / 60
-        let h = dt * ballSpeedScale
         let apex = T.apex(hops: p.stats.hops) * (p.act == .block ? 1.05 : 1), air = T.airTime(apex: apex)
         let zone = p.act == .spike || p.spikePlanned
-        var b = ball
-        var best: (d: Float, t: Float, b: VolleyBall) = (.infinity, 0, b)
-        var t: Float = 0
-        while t <= horizon {
+        var best: (d: Float, k: Int)? = nil
+        let pad = T.ballR + T.contactPad(timing: p.stats.timing)
+        func topAt(_ t: Float) -> Float {
             let age = p.moveT + t - T.crouch
             let u = min(1, max(0, age / air))
-            let lift = age > 0 && age < air ? apex * 4 * u * (1 - u) : 0
-            let top = T.bodyTop + lift
+            return T.bodyTop + (age > 0 && age < air ? apex * 4 * u * (1 - u) : 0)
+        }
+        // (a spike's hit counts as a spike only after 0.06 s of the lean, and the zone ends at 0.55 s; a planned spike's lean starts at crouch + 0.10 s)
+        func liveAt(_ t: Float) -> Bool { p.act == .spike ? (p.actT + t > 0.06 && p.actT + t < 0.55) : (p.spikePlanned ? p.moveT + t > T.crouch + 0.16 : true) }
+        func plan(_ k: Int, predicted: Bool) -> VolleyContactPlan {
+            let b = fl.states[k]
+            return VolleyContactPlan(kind: p.act, eta: Float(k) * dt, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz) * fl.speedScale, predicted: predicted, zone: zone, eta0: Float(k) * dt)
+        }
+        let last = min(fl.states.count - 1, Int(horizon / dt))
+        for k in 0...max(0, last) {
+            let t = Float(k) * dt, b = fl.states[k]
+            let top = topAt(t)
             let s: SIMD2<Float>, r: Float
             switch p.act {
             case .dive: s = SIMD2(p.x, 0.45); r = 1.1
@@ -340,26 +399,60 @@ nonisolated struct VolleySim: Sendable {
             default:
                 if zone { s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78 } else { s = SIMD2(p.x, top - 0.1); r = T.ballR + T.contactPad(timing: p.stats.timing) + 0.1 }
             }
+            let live = liveAt(t), zOK = abs(b.z - p.z) < T.zReach
             var d = simd_length(b.pos - s)
+            let crown = SIMD2(p.x, top - 0.05)
             if zone {          // (a ball over the crown meets the head's own samples as soon as it is in their reach, no later than the zone: the first of the two is the contact)
-                let crown = SIMD2(p.x, top - 0.05)
-                let dc = simd_length(b.pos - crown) - (T.ballR + T.contactPad(timing: p.stats.timing) - 0.78)
-                d = min(d, dc)
+                d = min(d, simd_length(b.pos - crown) - (pad - 0.78))
             }
-            // (a spike's hit counts as a spike only after 0.06 s of the lean, and the zone ends at 0.55 s; a planned spike's lean starts at crouch + 0.10 s)
-            let live = p.act == .spike ? (p.actT + t > 0.06 && p.actT + t < 0.55) : (p.spikePlanned ? p.moveT + t > T.crouch + 0.16 : true)
-            if live, d < best.d { best = (d, t, b) }
-            if live, d < r, abs(b.z - p.z) < T.zReach { return VolleyContactPlan(kind: p.act, eta: t, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz), predicted: true, zone: zone, eta0: t) }
-            b.vel.y -= T.gravity * h
-            b.vel.x *= max(0, 1 - T.drag * h)
-            b.vz *= max(0, 1 - T.drag * h)
-            b.vel.y *= max(0, 1 - 0.5 * T.drag * h)
-            b.pos += b.vel * h
-            b.z += b.vz * h
-            if b.pos.y < T.ballR { break }
-            t += dt
+            if live, d < (best?.d ?? .infinity) { best = (d, k) }
+            if live, zOK, d < r {
+                var fire = true
+                if zone, !Self.zoneOldTiming, simd_length(b.pos - crown) >= pad, k < fl.states.count - 1 {
+                    // in the zone, not yet touching: the sim fires at the closest approach to the body (see `contact`), a step before the ball leaves the zone, or at the window's end
+                    let nb = fl.states[k + 1], tn = t + dt, topN = topAt(tn)
+                    let sN = SIMD2(p.x + net * 0.5, topN - 0.15)
+                    fire = (simd_length(nb.pos - sN) >= r - Self.zoneEdge && simd_length(nb.pos - sN) > simd_length(b.pos - s)) || !liveAt(tn) || simd_length(nb.pos - SIMD2(p.x, topN - 0.05)) >= simd_length(b.pos - crown)
+                }
+                if fire { return plan(k, predicted: true) }
+            }
         }
-        return VolleyContactPlan(kind: p.act, eta: best.t, point: SIMD3(best.b.pos.x, best.b.pos.y, best.b.z), ballVel: SIMD3(best.b.vel.x, best.b.vel.y, best.b.vz), predicted: false, zone: zone, eta0: best.t)
+        guard let bk = best?.k else { return plan(0, predicted: false) }
+        return plan(bk, predicted: false)
+    }
+
+    /// How far inside the zone's edge the delayed zone hit is forced (m): the body moves a little between a step and the next, so a ball this close to leaving is hit now (see `contact`).
+    static let zoneEdge: Float = 0.08
+
+    /// A body that stands still gets a plan only when the ball, on its current flight, WILL be counted as a hit on it by `contact` (the same sample reach, depth, facing and cooldown tests, the kind
+    /// `contact` will give it); nil when none is coming inside `horizon`. Nothing here changes whether or when the sim counts that hit. The body is taken as it stands now (a body walking to a spot
+    /// moves under the plan: it is re-made every step). A cheap box around the body is tested first, so the samples are scanned only for the few steps the ball is near him.
+    private func predictStandingContact(_ i: Int, horizon: Float, flight: BallFlight) -> VolleyContactPlan? {
+        let p = players[i]
+        guard p.cooldown <= 0, !p.samples.isEmpty, !(i == guardPlayer && lastKind != .block) else { return nil }
+        let dt: Float = 1.0 / 60
+        let R = T.ballR + T.contactPad(timing: p.stats.timing) * (isHuman(i) ? 1 : 0.6)
+        var lo = SIMD2<Float>(repeating: .infinity), hi = SIMD2<Float>(repeating: -.infinity)
+        if Self.planPrune { for s in p.samples { lo = simd_min(lo, s); hi = simd_max(hi, s) } } else { lo = SIMD2(-1e9, -1e9); hi = SIMD2(1e9, 1e9) }
+        let last = min(flight.states.count - 1, Int(horizon / dt))
+        for k in 0...max(0, last) {
+            let b = flight.states[k]
+            if lastHit < 0, i == serverIndex, phaseT + Float(k) * dt < 0.3 { continue }          // (the toss pops off the server's own crown: no touch, see `contact`)
+            guard abs(b.z - p.z) < T.zReach, b.pos.x > lo.x - R, b.pos.x < hi.x + R, b.pos.y > lo.y - R, b.pos.y < hi.y + R else { continue }
+            var sum = SIMD2<Float>.zero, n: Float = 0
+            let r2 = R * R
+            for s in p.samples { let d = s - b.pos; Self.planTests += 1; if d.x * d.x + d.y * d.y < r2 { sum += s; n += 1 } }
+            if n > 0 {
+                if T.facing, !ballInFront(i, at: SIMD2(b.pos.x, b.z)) { return nil }          // (behind his back: it rolls off him, no touch)
+                let c = sum / n
+                let rel = c.y - (T.bodyTop * 0.5 + p.lift)
+                var kind: VolleyHit = rel > -0.1 ? contextual(i, before: touches[p.team], human: isHuman(i)) : .dig
+                if kind == .dig, touches[p.team] >= T.maxTouches - 1 { kind = .free }
+                if lastHit < 0 && i == serverIndex { kind = .serve }
+                return VolleyContactPlan(kind: .stand, hit: kind, eta: Float(k) * dt, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz) * flight.speedScale, predicted: true, zone: false, eta0: Float(k) * dt)
+            }
+        }
+        return nil
     }
     /// The ninths of the computer's court the human team's last shots were sent to (see `VolleyAIParams.adapt`), and the last outgoing target.
     private var humanCells: [Int] = []
@@ -841,6 +934,7 @@ nonisolated struct VolleySim: Sendable {
 
     private mutating func stepBall(dt: Float) {
         let h = dt * ballSpeedScale
+        stepH = h; stepDt = dt
         let sideBefore = ball.pos.x
         ball.vel.y -= T.gravity * h
         ball.vel.x *= max(0, 1 - T.drag * h)
@@ -935,15 +1029,33 @@ nonisolated struct VolleySim: Sendable {
         var sum = SIMD2<Float>.zero, n: Float = 0
         for s in p.samples where simd_length(s - ball.pos) < R { sum += s; n += 1 }
         var zoneHit = false
-        if n == 0, p.act == .spike, p.actT > 0.06, p.actT < 0.55 {
+        let spikeWindow = p.act == .spike && p.actT > 0.06 && p.actT < 0.55
+        if spikeWindow, simd_length(SIMD2<Float>(p.x - Self.side(p.team) * 0.5, p.top - 0.15) - ball.pos) < 0.78 {
+            if zoneEntry[i] == nil { zoneEntry[i] = SIMD4(p.x - Self.side(p.team) * 0.5, p.top - 0.15, ball.pos.x, ball.pos.y) }
+        } else { zoneEntry[i] = nil }
+        if n == 0, spikeWindow {
             // the leaning body's round front reaches a little further than its sampled surface: a generous zone in front of the belly
             let front = SIMD2<Float>(p.x - Self.side(p.team) * 0.5, p.top - 0.15)
-            if simd_length(front - ball.pos) < 0.78 { sum = front; n = 1; zoneHit = true }
+            if simd_length(front - ball.pos) < 0.78 {
+                // The zone only says the spike CONNECTS (the same balls as before connect: the test is unchanged). It FIRES at the ball's closest approach to the body, or at true surface contact (the samples
+                // above, whichever comes first), and never later than the step before the ball would leave the zone (a margin `zoneEdge` for the body's own move) or the move's window closes. The body is
+                // then at the ball when the hit is placed. The contact point is the body's own nearest surface point (where the ball is put); the launch is still solved from the zone's old start point, `launchC`.
+                let h = stepH
+                var nv = ball.vel
+                nv.y -= T.gravity * h; nv.x *= max(0, 1 - T.drag * h); nv.y *= max(0, 1 - 0.5 * T.drag * h)          // (the ball's next step, as `stepBall` makes it)
+                let next = ball.pos + nv * h
+                func nearest(_ q: SIMD2<Float>) -> Float { p.samples.reduce(Float.infinity) { min($0, simd_length_squared($1 - q)) } }
+                let leaving = (simd_length(front - next) >= 0.78 - Self.zoneEdge && simd_length(front - next) > simd_length(front - ball.pos)) || p.actT + stepDt >= 0.55          // (receding and within a step of the edge)
+                if Self.zoneOldTiming || leaving || nearest(next) >= nearest(ball.pos) {
+                    zoneHit = true; n = 1
+                    sum = Self.zoneOldPlacing ? front : (p.samples.min(by: { simd_length_squared($0 - ball.pos) < simd_length_squared($1 - ball.pos) }) ?? front)          // (the body's own nearest surface point is the contact; see `launchC` below)
+                }
+            }
         }
         guard n > 0 else { return }
         lastHitZone = zoneHit
         let c = sum / n
-        contactBall = SIMD3(ball.pos.x, ball.pos.y, ball.z)
+        contactBall = SIMD3(ball.pos.x, ball.pos.y, ball.z); contactVel = SIMD3(ball.vel.x, ball.vel.y, ball.vz)
         if T.facing, !(lastHit < 0 && i == serverIndex), !ballInFront(i, at: SIMD2(ball.pos.x, ball.z)) {          // (the server's own toss is always over his head)
             // behind his back: he has not turned to it, so it is not his ball. It rolls off him (no touch)
             turnedAway += 1
@@ -982,7 +1094,14 @@ nonisolated struct VolleySim: Sendable {
         else if q == .perfect, kind == .set, chain[team] == 1 { chain[team] = 2 }
         else if q == .perfect, kind == .spike, chain[team] == 2 { combo = true; chain[team] = 0 }
         else if kind != .block { chain[team] = 0 }
-        let v = outgoing(i, kind: kind, quality: q, combo: combo, at: c, normal: nrm)
+        // A zone hit's launch is solved from where the old rule started the ball (out from the zone's centre toward the ball, as when the zone fired on entry): the shot goes where it always did. The
+        // ball itself is then put out from the body (above), so the placing step is the few centimetres the body is from the ball, not the 0.3 m the zone centre was from the head.
+        var launchC = c, launchN = nrm
+        if spikeWindow, !Self.zoneOldPlacing, let e = zoneEntry[i] {
+            let front = SIMD2(e.x, e.y), d = SIMD2(e.z, e.w) - front, l = simd_length(d)
+            launchC = front; launchN = l > 1e-4 ? d / l : nrm
+        }
+        let v = outgoing(i, kind: kind, quality: q, combo: combo, at: launchC, normal: launchN)
         ball.vel = SIMD2(v.x, v.y); ball.vz = v.z
         if T.hard, team == 0, kind == .spike, unit(touchSerial, 55) < Self.digMiss(tier) { blindUntil = clock + 2.2 }
         if T.hard, team == 0, kind == .free || kind == .serve, abs(lastTgt.x) < 1.5, lastTgt.x * Self.side(1) > 0, unit(touchSerial, 33) < (params[1].read) { shortRead = (lastTgt, clock + 2.4) } else if T.hard, team == 0 { shortRead = nil }
@@ -990,6 +1109,7 @@ nonisolated struct VolleySim: Sendable {
         ball.pos = c + nrm * (T.ballR + 0.02)
         if ball.pos.y < T.ballR { ball.pos.y = T.ballR }
         players[i].cooldown = 0.35
+        zoneEntry[i] = nil
         players[i].hits += 1
         players[i].aim = nil
         players[i].tapT = -9
