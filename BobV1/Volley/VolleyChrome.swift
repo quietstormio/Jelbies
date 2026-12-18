@@ -237,7 +237,7 @@ struct VolleyChrome: View {
             }
             #if targetEnvironment(simulator)
             .task {          // capture aid: `-VolleyAutoDoubleTap 1` double-taps your teammate (the same lift / pick path as a finger) 6 s into the match, then once more 4 s later
-                guard UserDefaults.standard.bool(forKey: "VolleyAutoDoubleTap") else { return }
+                guard VolleyDev.bool(forKey: "VolleyAutoDoubleTap") else { return }
                 for _ in 0..<2 {
                     try? await Task.sleep(nanoseconds: 6_000_000_000)
                     let mate = 1 - min(max(volley.ui.controlled, 0), 1)

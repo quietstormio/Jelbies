@@ -160,8 +160,8 @@ enum RaceModels {
             b.roundedBox(centre: SIMD3(x, 0.9, -50 - rng.range(0, 5)), half: SIMD3(rng.range(6, 9), rng.range(1.6, 2.6), rng.range(3, 5)), radius: 1.6, color: greens[i % 4])
         }
         for side in [Float(-1), 1] {
-            for j in 0..<3 {                                   // round trees beside the track
-                let q = c.pose(at: 2 + Float(j) * 4.5)
+            for j in 0..<3 {                                   // round trees beside the track (on the straight they spread over its length: 4.5 u apart at 12.5 u)
+                let q = c.pose(at: (2 + Float(j) * 4.5) * (c.isStraight ? c.length / 12.5 : 1))
                 let p = q.pos + RaceCourse.right(q.heading) * (side * (6.8 + Float(j) * 3.2))
                 guard c.isStraight || offTrack(p, clear: 1.4) else { continue }
                 b.roundedBox(centre: SIMD3(p.x, 0.9, p.y), half: SIMD3(0.18, 0.9, 0.18), radius: 0.12, color: srgb(0.72, 0.55, 0.45))

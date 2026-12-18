@@ -10,6 +10,21 @@ import Foundation
 import simd
 import Observation
 
+/// Every volleyball launch argument (`-VolleyDemo`, `-VolleyHitLog`, `-VolleyAidLog`, `-VolleyTier`, `-VolleySlow`, the A / B switches ...) is read through here: compiled in only for a Debug build, the simulator
+/// (the Release build the capture scripts and tests use) and the standalone rig. A device Release build reads none of them: every read answers "not set", so the shipping rules and no log file are all it has.
+nonisolated enum VolleyDev {
+    #if DEBUG || STANDALONE || targetEnvironment(simulator)
+    static let on = true
+    #else
+    static let on = false
+    #endif
+    static func object(forKey k: String) -> Any? { on ? UserDefaults.standard.object(forKey: k) : nil }
+    static func bool(forKey k: String) -> Bool { on ? UserDefaults.standard.bool(forKey: k) : false }
+    static func string(forKey k: String) -> String? { on ? UserDefaults.standard.string(forKey: k) : nil }
+    static func double(forKey k: String) -> Double { on ? UserDefaults.standard.double(forKey: k) : 0 }
+    static func integer(forKey k: String) -> Int { on ? UserDefaults.standard.integer(forKey: k) : 0 }
+}
+
 nonisolated enum VolleyTier: String, CaseIterable, Codable, Sendable {
     case sandcastle, shore, reef, tidal
     var title: String { switch self { case .sandcastle: return "Sandcastle"; case .shore: return "Shore"; case .reef: return "Reef"; case .tidal: return "Tidal" } }
@@ -54,13 +69,13 @@ nonisolated enum VolleyTuning {
     static let ballZ: Float = 0.06
     static let bodyTop: Float = 1.35             // a resting Jelbie's crown
     /// `-VolleyOld 1`: the play and the serve ball as they were before 2026-11-17 (the "before" numbers of the win-rate table and the serve-timing pin).
-    nonisolated(unsafe) static var old: Bool = UserDefaults.standard.bool(forKey: "VolleyOld")
+    nonisolated(unsafe) static var old: Bool = VolleyDev.bool(forKey: "VolleyOld")
     /// `-VolleyHard 1`: the harder-opponent tuning of 2026-11-24 (parked: off by default; the facing rule below is separate and on). With it off the play and the computer are as at install 10t.
     nonisolated(unsafe) static var hard: Bool = {
         #if STANDALONE
         if let v = ProcessInfo.processInfo.environment["HARD"] { return v != "0" }
         #endif
-        return UserDefaults.standard.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
+        return VolleyDev.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
     }()
     /// 2026-12-18: the bug-fix half of the parked harder tuning, on by default and independent of `hard` (which keeps only the difficulty half): `guardFix` the ball that has just left a body is not hit by it again
     /// (the double hit that ended in a fourth-touch fault); `netFix` a shot is solved to clear the net with the ball's real drag and lands on the court (a smash is never pushed into the tape)(the third part of `hard`'s bug-fix half, the busy handover, is not shipped: the harness shows no fault it fixes, and it doubles the two-players-for-one-ball mix-ups).
@@ -71,14 +86,14 @@ nonisolated enum VolleyTuning {
         #if STANDALONE
         if let v = ProcessInfo.processInfo.environment[env] { return v != "0" }
         #endif
-        return UserDefaults.standard.object(forKey: key) == nil ? true : UserDefaults.standard.bool(forKey: key)
+        return VolleyDev.object(forKey: key) == nil ? true : VolleyDev.bool(forKey: key)
     }
     /// `-VolleyFacing 0`: bodies do not turn to the ball and a touch may begin with the ball behind the hitter (as before 2026-11-24). Independent of `hard`: `-VolleyHard 0 -VolleyFacing 1` is the old play with only the facing rule.
     nonisolated(unsafe) static var facing: Bool = {
         #if STANDALONE
         if let v = ProcessInfo.processInfo.environment["FACING"] { return v != "0" }
         #endif
-        return UserDefaults.standard.object(forKey: "VolleyFacing") == nil ? true : UserDefaults.standard.bool(forKey: "VolleyFacing")
+        return VolleyDev.object(forKey: "VolleyFacing") == nil ? true : VolleyDev.bool(forKey: "VolleyFacing")
     }()
     // match
     static let pointsToWin = 3               // rally scoring: first to 3, no win-by-2, no cap
@@ -98,7 +113,7 @@ nonisolated enum VolleyTuning {
     static let minGap: Float = 1.3              // teammates keep this far apart (the old wish-to-wish gap)
     /// A hook for the before / after measurements and captures: `-VolleyKeepApart 0` plays with the old rules (only the wishes of two computer teammates are pushed apart,
     /// and the bodies walk, jump and dive straight through each other).
-    nonisolated(unsafe) static var keepApart: Bool = UserDefaults.standard.object(forKey: "VolleyKeepApart") == nil ? true : UserDefaults.standard.bool(forKey: "VolleyKeepApart")
+    nonisolated(unsafe) static var keepApart: Bool = VolleyDev.object(forKey: "VolleyKeepApart") == nil ? true : VolleyDev.bool(forKey: "VolleyKeepApart")
     /// `q` (where a body is heading, from `p`) moved out to the circle of radius `brainGap` round the partner `m` when it is inside it (or a little more than his distance now, when
     /// he is closer already): the partner's body is a wall to walk, jump and dive round. `lane` (an x direction, away from the net) picks the way when everything is dead centre.
     static func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>, mate m: SIMD2<Float>, lane: Float = 1) -> SIMD2<Float> {

@@ -145,9 +145,9 @@ final class RaceModelTests: XCTestCase {
         // stays inside the gait envelope the feet and arms were tuned for (the run: stride 0.366 at 4.2 steps/s)
         XCTAssertLessThanOrEqual(RaceTuning.stride(waddle: 1), 0.32 + 1e-6, "the longest stride that keeps the feet attached at every step rate")
         XCTAssertLessThanOrEqual(RaceTuning.maxRate(waddle: 1), 4.2 + 1e-6)
-        // an average waddle finishes the track in about 12 s
-        let t = RaceTuning.length / RaceTuning.speed(waddle: 0.5)
-        XCTAssertTrue((10.0...14.0).contains(t), "an average Jelly's sprint is \(t) s")
+        // an average waddle finishes the (first, 16 u) track in about 15 s (12.5 u and 10...14 s before the Puddle was lengthened)
+        let t = RaceTuning.puddleLength / RaceTuning.speed(waddle: 0.5)
+        XCTAssertTrue((13.0...17.0).contains(t), "an average Jelly's sprint is \(t) s")
     }
 
     func testRaceSpeedDoesNotUseTheRoamingPath() {
@@ -739,7 +739,7 @@ final class RaceTripTests: XCTestCase {
         for (k, aid) in care.raceBook.racers.enumerated() {
             let c = all[aid].sim.centroid()
             XCTAssertEqual(c.x, RaceTuning.laneX(care.race.sim!.racers[k].lane), accuracy: 0.35, "racer \(k) on his lane")
-            XCTAssertEqual(c.z, RaceTuning.startZ, accuracy: 0.4, "on the start line")
+            XCTAssertEqual(c.z, RaceTuning.puddleStartZ, accuracy: 0.4, "on the start line")
             XCTAssertTrue(all[aid].brain!.race.active)
             XCTAssertEqual(all[aid].sim.arenaRadius, .infinity, "no room fence out there")
         }

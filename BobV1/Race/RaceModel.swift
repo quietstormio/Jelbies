@@ -19,6 +19,10 @@ nonisolated enum RaceTuning {
     static let startZ: Float = -7.0
     static let finishZ: Float = 5.5
     static var length: Float { finishZ - startZ }
+    /// The Puddle (the first, straight course) starts further back than the other courses' `startZ`, so it lasts a little longer: 16 u, about 14.5 s for a
+    /// steady first-timer (it was 12.5 u, about 11-12 s). Same finish line; only the start line moved back. Every speed, stamina and rival rule is untouched.
+    static let puddleStartZ: Float = -10.5
+    static var puddleLength: Float { finishZ - puddleStartZ }
     static let laneSpacing: Float = 1.6
     /// Lane x for lane `i` of `n` (centred).
     static func laneX(_ i: Int, of n: Int = 3) -> Float { (Float(i) - Float(n - 1) / 2) * laneSpacing }
