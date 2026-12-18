@@ -1,12 +1,12 @@
 //
 //  RaceModels.swift
 //  The Waddle Sprint track as a RoomMesh (the room renderer draws it instead of the living room while `raceVisible`): grass in mown stripes, a clay
-//  running track with three lanes (white lane lines, a start line, a checkered finish line), a finish gantry with a checkered banner, bushes along
+//  running track with three lanes (white lane lines, a start line, a checkered finish line), two short finish posts (the ribbon between them is drawn per frame: Race/RaceRibbon.swift), bushes along
 //  the sides, far hills and a sky wall. Materials: plain for everything lit; "glow" (the window pane) for the sky, so the day / night sky colours
 //  of DayLight reach it for free. All colours are pastel and linear.
 //
 //  The track follows a RaceCourse (Race/RaceCourse.swift): the clay, the lane bands, the lines and the curbs are ribbons sampled along the
-//  centreline; the start line is at arc length 0, the finish checkers and the gantry at the end (every course finishes facing +z, so the gantry's
+//  centreline; the start line is at arc length 0, the finish checkers and the posts at the end (every course finishes facing +z, so the posts'
 //  boxes stay axis-aligned). The Puddle is the straight along z from RaceTuning.startZ to finishZ, as it always was. Scenery is kept off the clay:
 //  a bush or a tree that would land on another part of a winding course is left out.
 //
@@ -17,8 +17,6 @@ import Foundation
 enum RaceModels {
     /// Half width of the clay strip (three lanes + a margin).
     static let trackHalfW: Float = 2.7
-    static let gantryX: Float = 2.95
-    static let gantryHeight: Float = 3.5
     /// Sampling step (arc length) of the ribbons.
     static let ribbonStep: Float = 0.25
     /// The clay runs this far before the start line and past the finish.
@@ -117,25 +115,15 @@ enum RaceModels {
             }
         }
 
-        // ---- the finish gantry: two posts and a checkered banner (the finish faces +z on every course, so the boxes are axis-aligned) ----
+        // ---- the finish posts: two short posts at the edges of the clay for the finish ribbon (Race/RaceRibbon.swift, drawn per frame). Nothing hangs over the track:
+        // the old overhead banner stood between the camera and the runners. (The finish faces +z on every course, so the boxes are axis-aligned.) ----
         let fp = c.pose(at: fs).pos
         let fx = fp.x, fz = fp.y
-        b.color = post
         for s in [Float(-1), 1] {
-            b.roundedBox(centre: SIMD3(fx + s * gantryX, gantryHeight / 2, fz), half: SIMD3(0.13, gantryHeight / 2, 0.13), radius: 0.1, color: post)
-            b.roundedBox(centre: SIMD3(fx + s * gantryX, 0.12, fz), half: SIMD3(0.32, 0.12, 0.32), radius: 0.1, color: banner)
-        }
-        b.roundedBox(centre: SIMD3(fx, gantryHeight + 0.05, fz), half: SIMD3(gantryX + 0.2, 0.34, 0.1), radius: 0.12, color: banner)
-        // checkers on the banner's near face
-        let bcell: Float = 0.2, bcols = Int(((gantryX + 0.12) * 2 / bcell).rounded())
-        let bn = SIMD3<Float>(0, 0, 1)
-        for row in 0..<3 {
-            for col in 0..<bcols where (col + row) % 2 == 0 {
-                b.color = white
-                let x0 = fx - (gantryX + 0.12) + Float(col) * bcell, y0 = gantryHeight - 0.2 + Float(row) * bcell
-                let zf = fz + 0.105
-                b.flatQuad(SIMD3(x0, y0, zf), SIMD3(x0 + bcell, y0, zf), SIMD3(x0 + bcell, y0 + bcell, zf), SIMD3(x0, y0 + bcell, zf), normal: bn)
-            }
+            let px = fx + s * RaceRibbon.postX
+            b.roundedBox(centre: SIMD3(px, RaceRibbon.postHeight / 2, fz), half: SIMD3(RaceRibbon.postHalf, RaceRibbon.postHeight / 2, RaceRibbon.postHalf), radius: 0.05, color: post)
+            b.roundedBox(centre: SIMD3(px, RaceRibbon.postHeight + 0.02, fz), half: SIMD3(RaceRibbon.postHalf + 0.025, 0.045, RaceRibbon.postHalf + 0.025), radius: 0.04, color: banner)
+            b.roundedBox(centre: SIMD3(px, 0.05, fz), half: SIMD3(0.16, 0.05, 0.16), radius: 0.04, color: banner)
         }
 
         // ---- the low hurdles of the advanced courses (Race/Hurdles.swift) ----

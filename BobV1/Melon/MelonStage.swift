@@ -1402,6 +1402,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             renderer.room?.shoesInCutout = model.shoesInCutout
             renderer.dayHourOverride = model.preview ? 12 : nil          // a showcase is always noon (the portrait path does the same, below)
             renderer.raceVisible = model.care.race.trackVisible
+            renderer.room?.setRaceRibbon(model.care.raceRibbonFrame(reduceMotion: m.reduceMotion))          // (the finish ribbon: whole, then broken by the first racer over the line)
             renderer.showVisible = model.care.show.onStage
             renderer.parkVisible = model.care.park.inScene || model.care.volley.inScene || model.care.groom.inScene
             let weather = weatherFrame(reduce: m.reduceMotion)

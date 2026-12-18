@@ -495,3 +495,23 @@ extension GameCare {
         if (arrived && (book.celebrated || !book.won) && book.homeAge > 2) || book.homeAge > 25 { book.returner = nil }
     }
 }
+
+extension GameCare {
+    /// The finish ribbon for this frame (Race/RaceRibbon.swift): whole until the first racer (the player or a rival) is over the line, then parted at that racer's
+    /// lane and falling / fluttering for `RaceRibbon.settle` seconds of the race clock; Reduce Motion drops it at once. Empty when the track is not up.
+    func raceRibbonFrame(reduceMotion: Bool) -> RoomMesh {
+        guard race.trackVisible else { race.ribbonBreak = nil; return RoomMesh() }
+        let course = race.sim?.course ?? RaceCourse.course(race.course.tier)
+        let fin = course.pose(at: course.length).pos
+        var t: Float = 0
+        if let sim = race.sim {
+            if let b = race.ribbonBreak, sim.clock < b.clock { race.ribbonBreak = nil }          // (a new race)
+            // the tape parts in the first frame a racer's FRONT touches it (his centre is `reach` short of the line), at his lane
+            if race.ribbonBreak == nil, let lead = sim.racers.filter({ $0.dist >= course.length - RaceRibbon.reach }).max(by: { $0.dist < $1.dist }) {
+                race.ribbonBreak = (sim.clock, course.lanePoint(lead.lane, at: course.length).x - fin.x)
+            }
+            if let b = race.ribbonBreak { t = reduceMotion ? 99 : max(0, sim.clock - b.clock) }
+        } else { race.ribbonBreak = nil }
+        return RaceRibbon.mesh(finishX: fin.x, finishZ: fin.y, breakX: race.ribbonBreak?.x, t: t, wave: reduceMotion ? nil : Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 600)))
+    }
+}

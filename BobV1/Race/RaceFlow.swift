@@ -119,6 +119,8 @@ final class RaceFlow {
     // capture / test aids
     /// -RaceAuto <taps per second>: the player's two buttons are tapped for him, alternately, at that rate.
     @ObservationIgnored var autoRate: Float?
+    /// The finish ribbon's break (Race/RaceRibbon.swift): the sim clock when the first racer's front reached the tape, and the x of his lane. Render-only; cleared with each race.
+    @ObservationIgnored var ribbonBreak: (clock: Float, x: Float)?
     @ObservationIgnored var autoT: Float = 0
     @ObservationIgnored var jumpAidT: Float = 0          // (-RaceJumpEvery capture aid)
     @ObservationIgnored private var autoFoot = 0

@@ -528,7 +528,7 @@ final class RaceFollowCameraTests: XCTestCase {
                 if abs(curv) > 0.05, abs(f.bank) > 0.01 { if (f.bank > 0) == (curv > 0) { bankSigns += 1 } else { bankSigns -= 1 } }
                 for (name, a) in aspects {
                     let cam = GameCamera.camera(aspect: a, race: 1, raceFollow: f)
-                    XCTAssertGreaterThan(cam.pos.y, RaceModels.gantryHeight + 0.6, "\(t) \(name): the eye clears the gantry and the trees (s \(s))")
+                    XCTAssertGreaterThan(cam.pos.y, 4.1 /* the old banner's 3.5 + 0.6: unchanged, the follow camera is untouched */, "\(t) \(name): the eye clears the trees (s \(s))")
                     for who in [player.pos, lead.pos] { for y in [Float(0), 1.4] {
                         guard let n = ndc(cam, SIMD3(who.x, y, who.y)) else { XCTFail("\(t) \(name): a racer behind the camera at s \(s)"); continue }
                         XCTAssertLessThanOrEqual(abs(n.x), 0.95, "\(t) \(name): racer on screen x (s \(s))"); XCTAssertLessThanOrEqual(abs(n.y), 0.95, "\(t) \(name): racer on screen y (s \(s))")
@@ -568,5 +568,58 @@ final class RaceFollowCameraTests: XCTestCase {
         XCTAssertEqual(care.race.sim?.course.tier, .ripple)
         XCTAssertNil(care.raceFollow([], dt: 1 / 60), "no bodies listed yet: nothing to aim at")
         care.race.abort()
+    }
+}
+
+/// The finish dressing (Race/RaceRibbon.swift): a thin tape between two posts at the edges, a flag on each post flying outward, nothing over a lane, the tape
+/// parting cleanly at the first finisher's body.
+final class RaceRibbonTests: XCTestCase {
+    func xyz(_ m: RoomMesh) -> [SIMD3<Float>] { m.vertices.map { SIMD3($0.pos.x, $0.pos.y, $0.pos.z) } }
+
+    func testTheWholeTapeSpansTheTrackAtBellyHeightAndNothingHangsOverTheLanes() {
+        for t in CourseTier.allCases {
+            let c = RaceCourse.course(t), f = c.pose(at: c.length).pos
+            let pts = xyz(RaceRibbon.mesh(finishX: f.x, finishZ: f.y, breakX: nil, t: 0, wave: 0.7))
+            let tape = pts.filter { abs($0.x - f.x) < RaceRibbon.postX - 1e-3 }
+            XCTAssertEqual(tape.map(\.x).min()!, f.x - RaceRibbon.postX + RaceRibbon.postHalf, accuracy: 0.01, "\(t): from the left post")
+            XCTAssertEqual(tape.map(\.x).max()!, f.x + RaceRibbon.postX - RaceRibbon.postHalf, accuracy: 0.01, "\(t): to the right post")
+            XCTAssertLessThan(tape.map(\.y).max()!, 0.6, "\(t): at a belly, never at a face"); XCTAssertGreaterThan(tape.map(\.y).min()!, 0.3)
+            // the flags fly outward: every flag vertex is outside the posts' inner faces, so nothing is over a lane
+            let flags = pts.filter { abs($0.x - f.x) >= RaceRibbon.postX - 1e-3 }
+            XCTAssertFalse(flags.isEmpty)
+            XCTAssertTrue(flags.allSatisfy { abs($0.x - f.x) >= RaceRibbon.postX - 1e-3 }, "\(t): the flags fly away from the track")
+            // the static track: the posts at the edges, and nothing over a lane higher than a belly
+            let track = xyz(RaceModels.build(course: c))
+            XCTAssertTrue(track.filter { abs($0.x - f.x) < RaceRibbon.postX - 0.3 && abs($0.z - f.y) < 0.3 && $0.y > 0.3 }.isEmpty, "\(t): no banner over the finish line")
+        }
+        XCTAssertLessThan(RaceRibbon.postX, RaceModels.trackHalfW); XCTAssertGreaterThan(RaceRibbon.postX, RaceTuning.laneX(2) + RaceTuning.laneSpacing / 2, "the posts stand outside the outer lane")
+    }
+
+    func testItPartsAroundTheBreakingBodyInOneFrameAndRewindsToItsPostsWithoutStretchingOrTouchingTheGround() {
+        let pin = RaceRibbon.postX - RaceRibbon.postHalf
+        for lane in 0..<3 {
+            let bx = RaceTuning.laneX(lane)
+            for (pinX, freeX) in [(-pin, bx - RaceRibbon.gap), (pin, bx + RaceRibbon.gap)] {
+                let len = abs(freeX - pinX), d: Float = freeX > pinX ? 1 : -1
+                var prevLen = len + 1e-3, prevEnd = d * (freeX - pinX) + 1e-3
+                for t in stride(from: Float(0), through: 3, by: 0.02) {
+                    let r = RaceRibbon.half(pinX: pinX, freeX: freeX, t: t)
+                    XCTAssertEqual(r[0].x, pinX, accuracy: 1e-4); XCTAssertEqual(r[0].y, RaceRibbon.height, accuracy: 1e-4, "lane \(lane): pinned to its post")
+                    var total: Float = 0
+                    for k in 1..<r.count { total += simd_length(r[k] - r[k - 1]) }
+                    XCTAssertLessThanOrEqual(total, prevLen + 0.01, "lane \(lane) t \(t): the tape only ever gets shorter, it never stretches")
+                    prevLen = total
+                    let end = d * (r.last!.x - pinX)
+                    XCTAssertLessThanOrEqual(end, prevEnd + 0.01, "lane \(lane) t \(t): the free end only moves toward its post, away from the racer"); prevEnd = end
+                    XCTAssertGreaterThanOrEqual(r.map(\.y).min()!, 0.1, "lane \(lane) t \(t): never near the ground")
+                    XCTAssertLessThanOrEqual(r.map(\.y).max()!, RaceRibbon.height + 1e-3, "lane \(lane) t \(t): never above its post")
+                    if t == 0 { XCTAssertEqual(r.last!.x, freeX, accuracy: 1e-3, "lane \(lane): at the instant it parts the free end is at the body's edge"); XCTAssertEqual(total, len, accuracy: 1e-3) }
+                    // the gap round the breaking body stays open
+                    XCTAssertTrue(r.allSatisfy { d * ($0.x - pinX) <= len + 1e-3 })
+                }
+                let rest = RaceRibbon.half(pinX: pinX, freeX: freeX, t: 3)
+                XCTAssertLessThan(rest.map { abs($0.x - pinX) }.max()!, 0.4, "lane \(lane): at rest a short streamer hangs from its own post")
+            }
+        }
     }
 }

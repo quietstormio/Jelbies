@@ -301,7 +301,7 @@ nonisolated final class RoomRenderer {
     /// World AABB of the dining meshes (opaque + translucent), nil when there are none. The room cache re-shades this area every frame.
     var diningBounds: (lo: SIMD3<Float>, hi: SIMD3<Float>)? {
         var out: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
-        for b in [trayBounds, maskBounds, decorBounds] {
+        for b in [trayBounds, maskBounds, decorBounds, ribbonBounds] {
             guard let b else { continue }
             out = out.map { (simd_min($0.lo, b.lo), simd_max($0.hi, b.hi)) } ?? b
         }
@@ -310,7 +310,7 @@ nonisolated final class RoomRenderer {
     /// The same areas as separate boxes (kept as local boxes rather than one screen-sized footprint that would make the room cache bypass).
     var diningBoxes: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] {
         var out: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []
-        for b in [trayBounds, maskBounds, decorBounds] { if let b { out.append(b) } }
+        for b in [trayBounds, maskBounds, decorBounds, ribbonBounds] { if let b { out.append(b) } }
         return out
     }
     private var trayBounds: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
@@ -328,6 +328,10 @@ nonisolated final class RoomRenderer {
     private(set) var wearBounds: [(lo: SIMD3<Float>, hi: SIMD3<Float>)] = []
     /// Worn shoes (opaque, world space, rebuilt every frame while any is worn; ShoeModel.swift). Drawn in the room, on the track and in the bath's absence.
     private var shoeMesh = DynMesh()
+    /// The race's finish ribbon (Race/RaceRibbon.swift): world space, rebuilt every frame while the track is up.
+    private var ribbonMesh = DynMesh()
+    /// Its world box: the room cache re-shades it every frame (a dynamic piece outside every footprint would not show in the cached track).
+    private var ribbonBounds: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
 
     private func upload(_ m: RoomMesh, into d: inout DynMesh) {
         d.slot = (d.slot + 1) % 3
@@ -501,6 +505,12 @@ nonisolated final class RoomRenderer {
 
     /// Replaces the worn shoes (world space). An empty mesh clears them.
     func setShoes(_ m: RoomMesh) { upload(m, into: &shoeMesh) }
+    func setRaceRibbon(_ m: RoomMesh) {
+        upload(m, into: &ribbonMesh)
+        var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+        for v in m.vertices { let p = SIMD3(v.pos.x, v.pos.y, v.pos.z); lo = simd_min(lo, p); hi = simd_max(hi, p) }
+        ribbonBounds = m.vertices.isEmpty ? nil : (lo, hi)
+    }
 
     /// Replaces the sleep masks / puffs (world space). An empty frame clears them.
     func setMasks(opaque: RoomMesh, translucent: RoomMesh) {
@@ -603,7 +613,7 @@ nonisolated final class RoomRenderer {
                 enc.drawIndexedPrimitives(type: .triangle, indexCount: indexCount, indexType: .uint32, indexBuffer: ib, indexBufferOffset: 0)
             }
             if parts != .staticOnly {          // the racers' shoes and numbered bibs, hats and the rest of what they wear stand on the track too
-                for (label, d) in [("shoes", shoeMesh), ("wardrobe", wearOpaque)] where d.indexCount > 0 {
+                for (label, d) in [("shoes", shoeMesh), ("wardrobe", wearOpaque), ("ribbon", ribbonMesh)] where d.indexCount > 0 {
                     guard let dv = d.vb[d.slot], let di = d.ib[d.slot] else { continue }
                     enc.pushDebugGroup(label)
                     enc.setVertexBuffer(dv, offset: 0, index: 1)
