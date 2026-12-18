@@ -652,7 +652,7 @@ final class RaceRibbonTests: XCTestCase {
         // nothing lies over the second body's lane
         for t in stride(from: Float(0), through: 0.6, by: 0.05) {
             let pts = xyz(RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: r, t: t, others: [(r, t), (l, max(0, t - 0.1))]))
-            XCTAssertTrue(pts.filter { $0.y < 0.6 && abs($0.x - l) < RaceRibbon.gap - RaceRibbon.width - 0.01 }.isEmpty, "t \(t): clear air in front of the second racer")
+            XCTAssertTrue(pts.filter { $0.y < 0.6 && abs($0.x - l) < RaceRibbon.gap - 0.01 }.isEmpty, "t \(t): clear air in front of the second racer")
         }
     }
 }

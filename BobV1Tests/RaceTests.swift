@@ -485,6 +485,10 @@ final class RaceGaitTests: XCTestCase {
         XCTAssertGreaterThan(quick, slow * 1.3)
     }
 
+    /// Seconds after GO a tap-stepping runner is given to cross the line. It was 21 s on the 12.5 u first course (the slowest runner, waddle 0, needs 12.5 / 0.81 = 15.4 s there);
+    /// it scales with the course, so the same speed assumption holds on the longer first course (16 u).
+    static let finishAllowance: Float = 21 * RaceTuning.puddleLength / 12.5
+
     /// Feet attached and arms stubby while tap-stepping at the slowest, trained and fastest cadence (with stumbles and a finish).
     func testFeetAttachedAndArmsStubbyAtEveryCadence() {
         struct Case { let name: String; let waddle: Float; let taps: Float; let stumbleEvery: Float? }
@@ -501,7 +505,7 @@ final class RaceGaitTests: XCTestCase {
             var feet = FeetAttachTests.FootFrame(soleRise: -.infinity, centreHeight: -.infinity, radius: 0, overlap: -.infinity), frames = 0
             var arms = ArmCapTests.Stat()
             var armFrames = 0
-            r.run(2.6 + (c.taps < 2 ? 12 : 21)) {
+            r.run(2.6 + (c.taps < 2 ? 12 : Self.finishAllowance)) {
                 if let f = FeetAttachTests.footFrame(r.rig) { FeetAttachTests.accumulate(&feet, f); frames += 1 }
                 guard r.rig.brain.armG > 0.5 else { return }
                 for si in 0..<2 {

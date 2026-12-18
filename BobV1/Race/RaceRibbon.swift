@@ -63,12 +63,12 @@ nonisolated enum RaceRibbon {
         let pink = RaceModels.banner, cream = RaceModels.white
         let pinInner = postX - postHalf
         let cells = Int((2 * pinInner / cell).rounded())
-        /// A strip along `pts` (cell `i` between `pts[i]` and `pts[i + 1]` is pink or cream by `col(i)`), double-sided; its width runs "down" from the tape within the plane of the posts.
-        func strip(_ pts: [SIMD3<Float>], left: Bool, col: (Int) -> Int) {
+        /// A strip along `pts` (`vertical`: its width hangs straight down, so a falling piece never reaches sideways past its own ends) (cell `i` between `pts[i]` and `pts[i + 1]` is pink or cream by `col(i)`), double-sided; its width runs "down" from the tape within the plane of the posts.
+        func strip(_ pts: [SIMD3<Float>], left: Bool, vertical: Bool = false, col: (Int) -> Int) {
             for k in 1..<pts.count {
                 let a = pts[k - 1], c = pts[k]
                 let tg = simd_normalize(c - a)
-                let w = (left ? SIMD3<Float>(tg.y, -tg.x, 0) : SIMD3<Float>(-tg.y, tg.x, 0)) * width
+                let w = vertical ? SIMD3<Float>(0, -width, 0) : (left ? SIMD3<Float>(tg.y, -tg.x, 0) : SIMD3<Float>(-tg.y, tg.x, 0)) * width
                 b.color = col(k - 1) % 2 == 0 ? pink : cream
                 b.flatQuad(a, c, c + w, a + w, normal: SIMD3(0, 0, 1))
                 b.flatQuad(a, a + w, c + w, c, normal: SIMD3(0, 0, -1))
@@ -103,7 +103,7 @@ nonisolated enum RaceRibbon {
                     let fall = (height - 0.1) * ease(max(0, min(1, tc / 0.22)))
                     let low = piece.map { SIMD3(fx + $0.x, max(0.06 + width, $0.y - fall), fz) }
                     if low.count > 1, simd_length(low.last! - low.first!) > 1e-3 {
-                        strip(low, left: left, col: { i in Int(((pm[i] + pm[i + 1]) / 2 / cell).rounded(.down)) + (left ? 0 : cells - 1) })
+                        strip(low, left: left, vertical: true, col: { i in Int(((pm[i] + pm[i + 1]) / 2 / cell).rounded(.down)) + (left ? 0 : cells - 1) })
                     }
                 }
             }
