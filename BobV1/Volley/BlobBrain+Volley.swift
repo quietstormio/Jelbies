@@ -868,10 +868,10 @@ extension BlobBrain {
 
 #if targetEnvironment(simulator)
 extension BlobBrain {
-    nonisolated(unsafe) static let spikeLogOn = UserDefaults.standard.bool(forKey: "VolleyHitLog")
+    nonisolated(unsafe) static let spikeLogOn = VolleyDev.bool(forKey: "VolleyHitLog")
     /// Appends a line to the file named by `-VolleyAidLog <path>` (the simulator's stdout is not captured by `simctl launch`), else nothing.
     static func aidFile(_ line: String) {
-        guard let path = UserDefaults.standard.string(forKey: "VolleyAidLog") else { return }
+        guard let path = VolleyDev.string(forKey: "VolleyAidLog") else { return }
         if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
     }

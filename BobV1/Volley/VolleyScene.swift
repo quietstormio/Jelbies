@@ -28,7 +28,7 @@ extension GameCamera {
     /// Simulator-only comparison aid: `-VolleyCam a|b1|b2|c` (never read on a device).
     static var beachStudy: String {
         #if targetEnvironment(simulator)
-        return UserDefaults.standard.string(forKey: "VolleyCam") ?? ""
+        return VolleyDev.string(forKey: "VolleyCam") ?? ""
         #else
         return ""
         #endif
