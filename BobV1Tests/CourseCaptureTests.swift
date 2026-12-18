@@ -105,7 +105,7 @@ final class CourseCaptureTests: XCTestCase {
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
         let sheet = UIGraphicsImageRenderer(size: CGSize(width: cw * cols, height: head + rows * (ch + bar)), format: fmt).image { _ in
             UIColor(white: 0.08, alpha: 1).setFill(); UIRectFill(CGRect(x: 0, y: 0, width: cw * cols, height: head + rows * (ch + bar)))
-            ("Jelly Circuit courses from above (start at the top, finish gantry at the bottom, as the race camera sees them); picker mini map inset top right" as NSString).draw(at: CGPoint(x: 12, y: 12), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.white])
+            ("Jelly Circuit courses from above (start at the top, finish line at the bottom, as the race camera sees them); picker mini map inset top right" as NSString).draw(at: CGPoint(x: 12, y: 12), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.white])
             for (i, c) in cells.enumerated() {
                 let x = (i % cols) * cw, y = head + (i / cols) * (ch + bar)
                 (c.1 as NSString).draw(at: CGPoint(x: x + 10, y: y + 7), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 17), .foregroundColor: UIColor.white])

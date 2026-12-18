@@ -127,7 +127,7 @@ final class PuddleGoldenTests: XCTestCase {
 final class CourseModelTests: XCTestCase {
     static let tiers = CourseTier.allCases
 
-    /// Every course: starts on the start line facing +z, ends facing +z (so the gantry is square), turns as much left as right (every lane the same
+    /// Every course: starts on the start line facing +z, ends facing +z (so the finish posts are square), turns as much left as right (every lane the same
     /// length), lanes stay apart (no turn tighter than the lane spacing), position and heading are continuous along it, and the clay never crosses itself.
     func testEveryCourseIsTraversableContinuousAndTheLanesStayApart() {
         for t in Self.tiers {
@@ -217,7 +217,7 @@ final class CourseModelTests: XCTestCase {
         }
         XCTAssertEqual(onX, 4, "four bars on the two x-straights")
         XCTAssertTrue(c.hasBumps)
-        // the finish is farther from the start than any other course (z = 22.3), still facing +z with the gantry square
+        // the finish is farther from the start than any other course (z = 22.3), still facing +z with the posts square
         for t in CourseTier.allCases { print("[course6] \(t) finishes at z \(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y)") }
         for t in CourseTier.allCases where t != .whirlpool { XCTAssertLessThanOrEqual(RaceCourse.course(t).pose(at: RaceCourse.course(t).length).pos.y, c.pose(at: c.length).pos.y, "\(t): no course finishes farther down the field than the Whirlpool") }
         XCTAssertGreaterThan(c.length, RaceCourse.tsunami.length)
@@ -507,7 +507,7 @@ final class RaceFollowCameraTests: XCTestCase {
         return SIMD3(c.x / c.w, c.y / c.w, c.z / c.w)
     }
 
-    /// Portrait and landscape: along every curved course the player and the leader (a body high) stay on screen, the eye rides above the gantry and
+    /// Portrait and landscape: along every curved course the player and the leader (a body high) stay on screen, the eye rides above the posts and
     /// the trees, the bank is small and into the turn, and the Puddle keeps its fixed frame.
     func testFollowFramesTheRacersInPortraitAndLandscapeAndClearsTheScenery() {
         let aspects: [(String, Float)] = [("portrait", 440.0 / 956.0), ("landscape", 956.0 / 440.0), ("ipad", 1194.0 / 834.0)]
@@ -595,15 +595,16 @@ final class RaceRibbonTests: XCTestCase {
         XCTAssertLessThan(RaceRibbon.postX, RaceModels.trackHalfW); XCTAssertGreaterThan(RaceRibbon.postX, RaceTuning.laneX(2) + RaceTuning.laneSpacing / 2, "the posts stand outside the outer lane")
     }
 
-    func testItPartsAroundTheBreakingBodyInOneFrameAndRewindsToItsPostsWithoutStretchingOrTouchingTheGround() {
+    func testItPartsAroundTheBreakingBodyInOneFrameAndWindsBackIntoItsPostsWithoutStretchingOrTouchingTheGround() {
         let pin = RaceRibbon.postX - RaceRibbon.postHalf
         for lane in 0..<3 {
             let bx = RaceTuning.laneX(lane)
             for (pinX, freeX) in [(-pin, bx - RaceRibbon.gap), (pin, bx + RaceRibbon.gap)] {
                 let len = abs(freeX - pinX), d: Float = freeX > pinX ? 1 : -1
                 var prevLen = len + 1e-3, prevEnd = d * (freeX - pinX) + 1e-3
-                for t in stride(from: Float(0), through: 3, by: 0.02) {
+                for t in stride(from: Float(0), through: 1, by: 0.01) {
                     let r = RaceRibbon.half(pinX: pinX, freeX: freeX, t: t)
+                    if r.isEmpty { XCTAssertGreaterThanOrEqual(t, RaceRibbon.settle - 0.05, "lane \(lane) t \(t): wound in only at the end"); continue }
                     XCTAssertEqual(r[0].x, pinX, accuracy: 1e-4); XCTAssertEqual(r[0].y, RaceRibbon.height, accuracy: 1e-4, "lane \(lane): pinned to its post")
                     var total: Float = 0
                     for k in 1..<r.count { total += simd_length(r[k] - r[k - 1]) }
@@ -611,15 +612,45 @@ final class RaceRibbonTests: XCTestCase {
                     prevLen = total
                     let end = d * (r.last!.x - pinX)
                     XCTAssertLessThanOrEqual(end, prevEnd + 0.01, "lane \(lane) t \(t): the free end only moves toward its post, away from the racer"); prevEnd = end
-                    XCTAssertGreaterThanOrEqual(r.map(\.y).min()!, 0.1, "lane \(lane) t \(t): never near the ground")
+                    XCTAssertGreaterThanOrEqual(r.map(\.y).min()!, 0.2, "lane \(lane) t \(t): never near the ground")
                     XCTAssertLessThanOrEqual(r.map(\.y).max()!, RaceRibbon.height + 1e-3, "lane \(lane) t \(t): never above its post")
-                    if t == 0 { XCTAssertEqual(r.last!.x, freeX, accuracy: 1e-3, "lane \(lane): at the instant it parts the free end is at the body's edge"); XCTAssertEqual(total, len, accuracy: 1e-3) }
-                    // the gap round the breaking body stays open
-                    XCTAssertTrue(r.allSatisfy { d * ($0.x - pinX) <= len + 1e-3 })
+                    if t == 0 { XCTAssertEqual(r.last!.x, freeX, accuracy: 1e-3, "lane \(lane): at the instant it parts the free end is at the lane's edge"); XCTAssertEqual(total, len, accuracy: 1e-3) }
+                    XCTAssertTrue(r.allSatisfy { d * ($0.x - pinX) <= len + 1e-3 }, "the gap round the breaking body stays open")
                 }
-                let rest = RaceRibbon.half(pinX: pinX, freeX: freeX, t: 3)
-                XCTAssertLessThan(rest.map { abs($0.x - pinX) }.max()!, 0.4, "lane \(lane): at rest a short streamer hangs from its own post")
+                XCTAssertTrue(RaceRibbon.half(pinX: pinX, freeX: freeX, t: RaceRibbon.settle).isEmpty, "lane \(lane): nothing is left on the track")
+                // a racer in the way (a near tie): the half never reaches past him
+                for other in 0..<3 where other != lane {
+                    let ox = RaceTuning.laneX(other)
+                    let clip = d * (ox - pinX) - RaceRibbon.gap
+                    for t in stride(from: Float(0), through: 0.5, by: 0.05) {
+                        let r = RaceRibbon.half(pinX: pinX, freeX: freeX, t: t, clip: clip)
+                        XCTAssertTrue(r.allSatisfy { d * ($0.x - pinX) <= max(clip, 0) + 1e-3 }, "lane \(lane) then \(other) t \(t): the second racer runs through clear air")
+                    }
+                }
             }
+        }
+    }
+
+    func testTheTapeIsOneMeshWholeAndParted() {
+        let whole = RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: nil, t: 0)
+        let parted = RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: 0, t: 0)
+        let wx = xyz(whole).filter { $0.y > 0.3 && $0.y < 0.6 }.map(\.x), px = xyz(parted).filter { $0.y > 0.3 && $0.y < 0.6 }.map(\.x)
+        XCTAssertFalse(wx.isEmpty); XCTAssertTrue(px.allSatisfy { abs($0) >= RaceRibbon.gap - 1e-3 }, "no tape inside the gap")
+        XCTAssertTrue(xyz(RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: 0, t: RaceRibbon.settle)).allSatisfy { $0.y > 0.5 || abs($0.x) > RaceRibbon.postX - 1e-3 }, "after it is wound in only the flags remain")
+    }
+
+    func testANearTieInTwoLanesCutsTheTapeAtBothBodiesAndTheMiddleDropsAndIsGone() {
+        let r = RaceTuning.laneX(2), l = RaceTuning.laneX(0)
+        func mid(_ t: Float, _ tc: Float) -> [SIMD3<Float>] { xyz(RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: r, t: t, others: [(r, t), (l, tc)])).filter { $0.y < 0.6 && abs($0.x) < 0.7 } }
+        XCTAssertFalse(mid(0.1, 0.0).isEmpty, "the tape between the two bodies is still there the frame the second one cuts it")
+        let falling = mid(0.2, 0.15)
+        XCTAssertFalse(falling.isEmpty); XCTAssertLessThan(falling.map(\.y).max()!, RaceRibbon.height - 0.05, "the middle piece is dropping")
+        XCTAssertGreaterThanOrEqual(falling.map(\.y).min()!, 0.05, "never through the ground")
+        XCTAssertTrue(mid(0.5, 0.3).isEmpty, "gone")
+        // nothing lies over the second body's lane
+        for t in stride(from: Float(0), through: 0.6, by: 0.05) {
+            let pts = xyz(RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: r, t: t, others: [(r, t), (l, max(0, t - 0.1))]))
+            XCTAssertTrue(pts.filter { $0.y < 0.6 && abs($0.x - l) < RaceRibbon.gap - 0.01 }.isEmpty, "t \(t): clear air in front of the second racer")
         }
     }
 }

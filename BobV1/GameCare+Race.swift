@@ -498,20 +498,29 @@ extension GameCare {
 
 extension GameCare {
     /// The finish ribbon for this frame (Race/RaceRibbon.swift): whole until the first racer (the player or a rival) is over the line, then parted at that racer's
-    /// lane and falling / fluttering for `RaceRibbon.settle` seconds of the race clock; Reduce Motion drops it at once. Empty when the track is not up.
+    /// lane and wound back into its posts over `RaceRibbon.settle` seconds of the race clock; Reduce Motion: it is gone at once. Empty when the track is not up.
     func raceRibbonFrame(reduceMotion: Bool) -> RoomMesh {
-        guard race.trackVisible else { race.ribbonBreak = nil; return RoomMesh() }
+        guard race.trackVisible else { race.ribbonBreak = nil; race.ribbonTouch = [:]; return RoomMesh() }
         let course = race.sim?.course ?? RaceCourse.course(race.course.tier)
         let fin = course.pose(at: course.length).pos
         var t: Float = 0
         if let sim = race.sim {
-            if let b = race.ribbonBreak, sim.clock < b.clock { race.ribbonBreak = nil }          // (a new race)
+            if let b = race.ribbonBreak, sim.clock < b.clock { race.ribbonBreak = nil; race.ribbonTouch = [:] }          // (a new race)
             // the tape parts in the first frame a racer's FRONT touches it (his centre is `reach` short of the line), at his lane
             if race.ribbonBreak == nil, let lead = sim.racers.filter({ $0.dist >= course.length - RaceRibbon.reach }).max(by: { $0.dist < $1.dist }) {
                 race.ribbonBreak = (sim.clock, course.lanePoint(lead.lane, at: course.length).x - fin.x)
             }
             if let b = race.ribbonBreak { t = reduceMotion ? 99 : max(0, sim.clock - b.clock) }
-        } else { race.ribbonBreak = nil }
-        return RaceRibbon.mesh(finishX: fin.x, finishZ: fin.y, breakX: race.ribbonBreak?.x, t: t, wave: reduceMotion ? nil : Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 600)))
+        } else { race.ribbonBreak = nil; race.ribbonTouch = [:] }
+        // every racer whose front has touched the tape cuts it at his body too (x in his lane, seconds since)
+        var touched: [(x: Float, t: Float)] = []
+        if let sim = race.sim, race.ribbonBreak != nil {
+            for r in sim.racers where r.dist >= course.length - RaceRibbon.reach - 0.3 {          // (a little before his front touches: the tape is out of his way in time)
+                let c = race.ribbonTouch[r.lane] ?? sim.clock
+                race.ribbonTouch[r.lane] = c
+                touched.append((course.lanePoint(r.lane, at: course.length).x - fin.x, reduceMotion ? 99 : max(0, sim.clock - c)))
+            }
+        }
+        return RaceRibbon.mesh(finishX: fin.x, finishZ: fin.y, breakX: race.ribbonBreak?.x, t: t, others: touched, wave: reduceMotion ? nil : Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 600)))
     }
 }

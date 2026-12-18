@@ -89,8 +89,8 @@ enum GameCamera {
     /// The Waddle Sprint's framing aspect: `framingAspect`, and on a tablet's landscape the track gets its own width (0.96) instead of the phone's 0.56, so it is not a narrow
     /// corridor in the middle of a 4:3 screen. Phones (>= 2.0) and every aspect <= 1.0 are `framingAspect` exactly.
     static func raceFramingAspect(_ a: Float) -> Float { framingAspect(a) + 0.4 * poseBlend(a) * tabletBand(a) }
-    /// Camera elevation of the straight track: 19 deg on a phone; 3 deg higher on a tablet so the finish gantry's banner (3.9 u up, between the eye and the starting
-    /// racers) passes above their feet, not across them.
+    /// Camera elevation of the straight track: 19 deg on a phone; 3 deg higher on a tablet (set when the finish carried an overhead banner between the eye and the starting
+    /// racers; the finish has no banner now and the value is kept as it was framed).
     static func raceElevation(aspect a: Float) -> Float { raceElevation + 3 * .pi / 180 * tabletBand(a) }
     // MARK: Bath close-up
 
@@ -223,7 +223,7 @@ enum GameCamera {
     static let raceElevation: Float = 19 * .pi / 180
     /// (Kept at the 12.5 u track's value, -2.0: the finish line keeps its place on every screen; the start line is 3.5 u further back and still in frame.)
     static let raceTargetZ: Float = RaceTuning.startZ + RaceTuning.length * 0.40
-    /// Half the width (world units) the frame must hold at the finish line, which is the nearest thing: three lanes, a body either side and the gantry;
+    /// Half the width (world units) the frame must hold at the finish line, which is the nearest thing: three lanes, a body either side and the finish posts and flags;
     /// it fills `raceFill` of the screen's half width there.
     static let raceHalfWidth: Float = 3.5, raceFill: Float = 0.94
     /// One static frame for the whole sprint: behind the finish line, looking back down the track (the Jellies run toward the camera, faces to the viewer).

@@ -2,7 +2,7 @@
 //  RaceCamera.swift
 //  The follow camera of a curved course. The Puddle keeps its one fixed frame (GameCamera.racePose); Ripple, Splash and Wave are followed:
 //  the eye glides a little way DOWN the course ahead of the leader and looks back at the racers (faces to the viewer, as on the straight),
-//  framing the player and the leader together, and banks a few degrees into the bend. The eye rides high over the track, above the gantry and
+//  framing the player and the leader together, and banks a few degrees into the bend. The eye rides high over the track, above the finish posts and
 //  the trees, so nothing of the scenery is ever clipped. Portrait and landscape share the framing height (GameCamera.framingAspect).
 //
 
@@ -26,10 +26,9 @@ struct RaceFollowPose: Equatable {
     /// The target sits this share of the way from the player toward the leader, but never more than `maxGap` from the player.
     static let leaderShare: Float = 0.4, maxGap: Float = 4.5
     static let targetHeight: Float = 0.45
-    /// The final stretch: over the last `finishEase` u the target slides up to `finishPush` u past the line, so the racers ride up the frame and
-    /// the finish banner (3.5 u up, between the eye and them) passes ABOVE their heads instead of across them (measured: heads 0.22-0.28 ndc, the
-    /// banner 0.31-0.49 in portrait at full push; without it the banner crossed at head height for the last 3-4 s). The ease starts 10 u out so
-    /// the push is well in by the time the gantry is close.
+    /// The final stretch: over the last `finishEase` u the target slides up to `finishPush` u past the line, so the racers ride up the frame (framed when an overhead banner crossed
+    /// at head height; the banner is gone, the framing is kept as it was). The ease starts 10 u out so
+    /// the push is well in by the time the finish is close.
     static let finishEase: Float = 10, finishPush: Float = 6
     /// Bank per unit of curvature (1 / radius) at the target, capped.
     static let bankGain: Float = 0.11, bankMax: Float = 4.5 * .pi / 180

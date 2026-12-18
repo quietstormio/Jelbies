@@ -122,7 +122,7 @@ final class LandscapeTests: XCTestCase {
                 guard let n = ndc(f, SIMD3(GameCamera.callSpot.x + dx, y, GameCamera.callSpot.y)) else { XCTFail("\(name) focus behind"); continue }
                 XCTAssertLessThanOrEqual(abs(n.x), 0.95, "\(name) focus x"); XCTAssertLessThanOrEqual(abs(n.y), 0.95, "\(name) focus y")
             } }
-            // the race frame: every lane from the start line to the finish gantry, a body high
+            // the race frame: every lane from the start line to the finish line, a body high
             let r = GameCamera.camera(aspect: aspect, race: 1)
             for lane in 0..<3 { for z in [RaceTuning.puddleStartZ, RaceTuning.finishZ] { for y in [Float(0), Float(1.4)] {
                 guard let n = ndc(r, SIMD3(RaceTuning.laneX(lane), y, z)) else { XCTFail("\(name) race behind"); continue }
