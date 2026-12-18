@@ -86,6 +86,8 @@ extension GameCamera {
     /// Convention: the eye sits at target + (sin az, ., cos az) * distance, so 0 = looking straight along -z (the net seen side-on, the player's team at screen left),
     /// negative = the eye is toward -x (the player's own side) and looks toward +x / -z (the net crosses the middle, the player's team is nearest).
     static var beachViewAzimuth: Float { beachOn ? beachAngles(aspect: aspect).az : 0 }
+    /// READ-ONLY: the camera elevation (radians) in use, pi / 2 when not on the beach (the stick / aim mapping then keeps its plain rotation).
+    static var beachViewElevation: Float { beachOn ? beachAngles(aspect: aspect).el : .pi / 2 }
 
     /// Fits the court (its corners, the players' heads and the ball's highest points) into the screen band [yBottom, yTop] (NDC, up positive) at the width `xHalf`: the camera
     /// direction is given, the distance is the smallest that fits and the target is moved so the fitted block's bottom sits on `yBottom` and it is centred sideways.
