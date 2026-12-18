@@ -372,6 +372,9 @@ extension GameCare {
             }
             s.setBody(i, x: c.x, z: c.z, lift: max(0, c.y - sb.restCentroid.y), top: top, grounded: b.volley.phase != .air, yaw: b.yaw)
             s.setCrown(i, volleyCrown(a))
+            #if targetEnvironment(simulator)
+            if b.volley.finished, BlobBrain.spikeLogOn { print(String(format: "MOVEEND p%d team%d act %@ block %d hit %d wallclock %.3f", i, s.players[i].team, "\(s.players[i].act)", b.volley.block ? 1 : 0, b.volley.hit ? 1 : 0, Date().timeIntervalSince1970)) }          // (measuring aid with -VolleyHitLog: every jump / dive that ends, and whether the ball was touched in it; the misses)
+            #endif
             if b.volley.finished { s.bodyDone(i) }
             else if b.volley.phase == .ground, s.players[i].act != .stand, s.players[i].actT > 0.3 { s.bodyDone(i) }
         }
