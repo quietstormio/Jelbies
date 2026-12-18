@@ -145,7 +145,7 @@ private struct RaceChromeLayout: View {
             .transition(A11ySettings.shared.reduceMotion ? .opacity : .scale(scale: 1.6).combined(with: .opacity))
             .allowsHitTesting(false)
             .accessibilityIdentifier("race-count")
-            .offset(y: compact ? 16 : (PadLayout.isPad ? -60 : 25))          // (landscape: the big numeral sits below the header and the hint, never on them; a portrait phone: low on the track, between the start grid and the finish line, clear of the runners' feet)
+            .offset(y: compact ? 30 : (PadLayout.isPad ? -60 : 25))          // (landscape: the big numeral sits below the header and the hint, never on them, and 14 pt lower than before so it clears the runners' feet; a portrait phone: low on the track, between the start grid and the finish line, clear of the runners' feet)
     }
 
     private var footButtons: some View {
