@@ -69,7 +69,7 @@ final class VolleyPlayTests: XCTestCase {
         XCTAssertEqual(allAhead, 0, "any server (computer, teammate): \(allAhead) of \(allToss) tosses / strikes ahead of the line")
     }
 
-    /// The button reads "Toss" only once the whole body is behind the line (it is dimmed and says "Hit" before), and a tap before that does nothing.
+    /// The button reads "Toss" all through the walk and is dimmed until the whole body is behind the line (or the stall guard has run out), and a tap before that does nothing.
     func testButtonSaysTossOnlyBehindTheLine() {
         let T = VolleyTuning.self
         var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 5, firstServe: 0)
@@ -77,10 +77,10 @@ final class VolleyPlayTests: XCTestCase {
         XCTAssertEqual(s.phase, .serveWait)
         let i = s.servingPlayer
         s.setBody(i, x: -(T.drawnLine + T.bodyHalf - 0.05), z: 0, lift: 0, top: 1.35, grounded: true)          // (the body still overlaps the line)
-        XCTAssertFalse(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Hit")
+        XCTAssertFalse(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Toss", "the serve label all through the walk, never Hit"); XCTAssertTrue(s.hitDimmed)
         s.tap(); XCTAssertEqual(s.phase, .serveWait, "a tap in front of the line does nothing")
         s.setBody(i, x: -(T.drawnLine + T.bodyHalf + 0.01), z: 0, lift: 0, top: 1.35, grounded: true)
-        XCTAssertTrue(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Toss")
+        XCTAssertTrue(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Toss"); XCTAssertFalse(s.hitDimmed)
     }
 
     // MARK: 5 · teaching the controls

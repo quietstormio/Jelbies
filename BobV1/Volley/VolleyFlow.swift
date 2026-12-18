@@ -24,6 +24,8 @@ struct VolleyUI: Equatable {
     var touchDots: [Int] = []
     var controlled = 0
     var hitLabel = "Hit"
+    /// The button is dimmed: a tap now would do nothing (VolleySim.hitDimmed).
+    var hitDim = false
     var fxSerial = 0, fxText = "", fxTone = 0
     var serveMeter: Float = -1
     var serveSweet: Float = 0.8, serveHalf: Float = 0.05
@@ -190,11 +192,11 @@ final class VolleyFlow {
         var u = VolleyUI()
         u.phase = s.phase; u.score = s.score; u.serveTeam = s.server
         u.waitingToServe = s.waitingToServe; u.humanServes = s.waitingToServe && s.servingPlayer == s.controlled
-        u.serveBehind = s.serverBehindLine
+        u.serveBehind = s.tapTosses          // (the same condition the tap uses: after the stall guard a tap tosses, so the button is lit and the prompt is the serve line)
         u.rally = s.rallyHits
         u.airborne = s.players.indices.contains(s.controlled) ? !s.players[s.controlled].grounded : false
         u.controlled = s.controlled
-        u.hitLabel = s.hitLabel
+        u.hitLabel = s.hitLabel; u.hitDim = s.hitDimmed
         if s.possession == 0 { u.touchDots = (0..<VolleyTuning.maxTouches).map { $0 < s.touchLog.count ? (s.touchLog[$0] == .perfect ? 2 : 1) : 0 } }
         else { u.touchDots = [] }
         u.fxSerial = s.fxSerial; u.fxText = s.fxText; u.fxTone = s.fxTone

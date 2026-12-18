@@ -364,6 +364,8 @@ nonisolated struct VolleySim: Sendable {
     /// The ninths of the computer's court the human team's last shots were sent to (see `VolleyAIParams.adapt`), and the last outgoing target.
     private var humanCells: [Int] = []
     private var lastTgt = SIMD2<Float>.zero
+    /// Where the last shot was finally aimed (after the aim scatter and the net clearance): a test aid.
+    private(set) var solvedTarget = SIMD2<Float>.zero
     private var lastKind: VolleyHit = .bump
     private(set) var comboFlash: Float = 0
     /// Measuring aid (VolleyLedger.swift): how the points end. Only filled while `VolleyLedger.on`; reads the sim, never changes it.
@@ -409,6 +411,8 @@ nonisolated struct VolleySim: Sendable {
     var serverBehindLine: Bool { players.indices.contains(serverIndex) && abs(players[serverIndex].x) >= T.serveBehind }
     /// The serve may start: the whole body is behind the line, or he has not got there in `serveStallSeconds` (blocked, clamped by something): then it starts at once and the ball is struck from the nearest legal spot behind the line.
     var serverMayToss: Bool { serverBehindLine || (phase == .serveWait && phaseT > (T.old ? 8 : T.serveStallSeconds)) }
+    /// A tap by the human server tosses now (what the tap, the button's dimming and the prompt all go by). The old play (`-VolleyOld 1`) is the shipped rule: only from behind the line.
+    var tapTosses: Bool { T.old ? serverBehindLine : serverMayToss }
     var humanTeamWon: Bool { winner == 0 }
     /// Enough real input that the match counts as played (an idle loss pays nothing, gives no points and no close-loss credit).
     static let minInputsToCount = 3
@@ -455,7 +459,7 @@ nonisolated struct VolleySim: Sendable {
         humanInputs += 1
         tapLag = max(-0.1, min(0.1, lag)); defer { tapLag = 0 }
         if phase == .serveWait {
-            if serverIndex == controlled, carry == nil, serverMayToss { toss(controlled) }
+            if serverIndex == controlled, carry == nil, tapTosses { toss(controlled) }
             return
         }
         if phase == .rally, lastHit < 0, serverIndex == controlled, !T.old || servePending {
@@ -464,16 +468,27 @@ nonisolated struct VolleySim: Sendable {
             return
         }
         guard phase == .rally else { return }
-        if !T.old, lastHit >= 0, let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR), xAfter(tH) * Self.side(players[controlled].team) > -0.35 {
-            // his partner is already up for this ball and is the one under it: the tap leaves it to him (no two players on one ball)
-            let m = controlled ^ 1
-            if players.indices.contains(m), players[m].team == players[controlled].team, !players[m].grounded || players[m].act == .jump || players[m].act == .dive, players[m].act != .stand {
-                let land = SIMD2(xAfter(tH), zAfter(tH))
-                let dm = simd_distance(land, SIMD2(players[m].x, players[m].z)), dh = simd_distance(land, SIMD2(players[controlled].x, players[controlled].z))
-                if dm < 1.6, dm <= dh + 0.5 { return }
-            }
-        }
+        if tapDeferred { return }          // (his partner is already up for this ball: the tap leaves it to him, and the button is dimmed meanwhile, see `hitDimmed`)
         action(controlled, ai: false)
+    }
+
+    /// His partner is already up for this ball and is the one under it: a tap now would put two players on one ball, so it is left to him. Only a partner who is NOT the last to touch it, is in a real
+    /// jump (not a block, not a dive), is still rising and has the ball within that jump's true reach (0.6) counts; in every other case the tap acts.
+    var tapDeferred: Bool {
+        guard !T.old, phase == .rally, lastHit >= 0, players.indices.contains(controlled), players[controlled].act == .stand,
+              let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR), xAfter(tH) * Self.side(players[controlled].team) > -0.35 else { return false }
+        let m = controlled ^ 1
+        guard players.indices.contains(m), m != lastHit, players[m].team == players[controlled].team, players[m].act == .jump else { return false }
+        let pm = players[m]
+        guard pm.actT < T.crouch + 0.5 * T.airTime(apex: T.apex(hops: pm.stats.hops)) else { return false }          // (still rising: after the top he is coming down and the ball is not his any more)
+        return simd_distance(SIMD2(xAfter(tH), zAfter(tH)), SIMD2(pm.x, pm.z)) < 0.6
+    }
+
+    /// The button is dimmed when a tap now would do nothing: the serve button until a tap will toss (`serverMayToss`, the condition the tap uses), and a tap left to his partner.
+    var hitDimmed: Bool {
+        guard players.indices.contains(controlled) else { return false }
+        if phase == .serveWait, serverIndex == controlled { return !tapTosses }
+        return tapDeferred
     }
 
     // MARK: the action: what a tap (or a computer player's decision) does
@@ -503,12 +518,27 @@ nonisolated struct VolleySim: Sendable {
     /// What the next tap would do, for the button label.
     var hitLabel: String {
         guard players.indices.contains(controlled) else { return "Hit" }
-        if phase == .serveWait, serverIndex == controlled { return serverMayToss ? "Toss" : "Hit" }          // (not "Toss" until the whole body is behind the line: the button is dimmed and does nothing yet)
+        if T.old {
+            // the shipped labels, exactly (the old play is the frozen reference)
+            if phase == .serveWait, serverIndex == controlled { return "Toss" }
+            if servePending, serverIndex == controlled { return "Serve!" }
+            guard phase == .rally else { return "Hit" }
+            let p = players[controlled]
+            if p.act == .jump, !p.grounded { return "Spike" }
+            if blockSituation(controlled) { return "Block" }
+            if let tm = timing(for: controlled) {
+                if tm.dig, ball.pos.y < 1.4 { return "Dig" }
+                if spikeIntent(controlled, timing: tm) { return "Spike" }
+                return touches[p.team] == 1 ? "Set" : touches[p.team] >= 2 ? "Send" : "Bump"
+            }
+            return "Jump"
+        }
+        if phase == .serveWait, serverIndex == controlled { return "Toss" }          // (the serve label all through the walk to the line: the button is dimmed until a tap will toss, `hitDimmed`)
         if servePending, serverIndex == controlled { return "Serve!" }
         guard phase == .rally else { return "Hit" }
         let p = players[controlled]
+        if lastHit < 0, serverIndex == controlled, phase == .rally { return "Hit" }          // (his own serve is on its way: nothing more to press; first, so his serve jump never reads "Spike")
         if p.act == .jump, !p.grounded { return !p.spikePlanned && p.actT > T.crouch + 0.02 ? "Spike" : "Hit" }          // ("Spike" in the air only when a second tap really leans him into one: see `action`)
-        if lastHit < 0, serverIndex == controlled, phase == .rally { return "Hit" }          // (his own serve is on its way: nothing more to press)
         if blockSituation(controlled) { return "Block" }
         if let tm = timing(for: controlled) {
             if tm.dig, ball.pos.y < 1.4 { return "Dig" }
@@ -1071,8 +1101,7 @@ nonisolated struct VolleySim: Sendable {
         let p = players[i]
         shotMishit = false
         let s = Self.side(p.team), opp = -s
-        var c = c
-        if kind == .serve, !T.old, abs(c.x) < T.serveBehind { c.x = s * T.serveBehind }          // (a server who never got behind the line: it is struck from the nearest legal spot)
+        // (a server who never got behind the line, `serveStallSeconds`: the serve is solved from the point the ball really leaves from, so it lands where it is aimed)
         let g = T.gravity
         let qf: Float = q == .perfect ? 0.25 : q == .good ? 1 : 1.8
         var err = (isHuman(i) ? T.aimError(timing: p.stats.timing) : (1 - p.skill) * 0.9 + 0.08) * qf
@@ -1227,6 +1256,7 @@ nonisolated struct VolleySim: Sendable {
                 }
             }
         }
+        solvedTarget = tgt
         if T.hard || (T.netFix && !T.old), over, kind != .block {
             vx = (tgt.x - lp.x) / (tf * (1 - 0.5 * T.drag * tf))
             vy = (T.ballR - lp.y) / tf + 0.5 * g * tf
@@ -1410,8 +1440,12 @@ nonisolated struct VolleySim: Sendable {
         for i in players.indices {
             let p = players[i]
             let human = isHuman(i)
-            let helped = human && (autoMove || autoJump)
+            // movement help depends on the movement assist only: with it off the stick always drives him and he walks to the serve line himself, whatever "Jump for me over hurdles" says
+            // (`autoJump` only decides whether the jump is taken for him). The old play keeps the shipped rule.
+            let helped = human && (T.old ? (autoMove || autoJump) : autoMove)
             if human && !helped {
+                if !T.old, autoJump { ai(i, dt: dt, moveToo: false, hitToo: true) }          // (the jump is taken for him; his feet stay his own: the stick below overrides any wish the call made)
+                let p = players[i]
                 let m = simd_length(stick)
                 if !T.old, phase == .rally, lastHit < 0, i == serverIndex { players[i].wantX = p.x; players[i].wantZ = p.z }          // (from the toss until the ball is struck the server stays under it: the stick cannot walk him out from under his own serve or over the line)
                 else if !T.old, walksToServeLine(i), phaseT > Self.lineWalkGrace { players[i].wantX = Self.side(p.team) * T.serveX; players[i].wantZ = p.z }          // (he has had a moment to walk himself there: now the stick no longer keeps him in front of the line)
@@ -1448,7 +1482,7 @@ nonisolated struct VolleySim: Sendable {
             var ballP = SIMD2(ball.pos.x, ball.z)
             if phase == .rally, let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR) { ballP = SIMD2(xAfter(tH), zAfter(tH)) }          // (where it will be at head height: whoever is going for it keeps his spot)
             let da = simd_distance(SIMD2(players[a].wantX, players[a].wantZ), ballP), db = simd_distance(SIMD2(players[b].wantX, players[b].wantZ), ballP)
-            let assisted = autoMove || autoJump          // (a thumb on the stick keeps his spot; with the move assist he is a computer player)
+            let assisted = T.old ? (autoMove || autoJump) : autoMove          // (a thumb on the stick keeps his spot; with the move assist he is a computer player)
             let busyA = T.hard && (players[a].act != .stand || !players[a].grounded), busyB = T.hard && (players[b].act != .stand || !players[b].grounded)          // (a body off the ground keeps nothing: his partner on his feet keeps his spot)
             let keeper = isHuman(a) && !assisted ? a : isHuman(b) && !assisted ? b : busyA != busyB ? (busyA ? b : a) : (da <= db ? a : b), mover = keeper == a ? b : a
             var w = SIMD2(players[mover].wantX, players[mover].wantZ)
@@ -1724,6 +1758,8 @@ nonisolated struct VolleySim: Sendable {
     mutating func forcePoint(team: Int) { awardPoint(team, out: false) }
     mutating func debugBall(pos: SIMD2<Float>, vel: SIMD2<Float>, z: Float = 0) { ball.pos = pos; ball.vel = vel; ball.z = z; ball.vz = 0 }
     mutating func debugTouches(_ t: [Int], last: Int) { touches = t; lastHit = last }
+    /// Test aid: what a body is doing right now.
+    mutating func debugAct(_ i: Int, _ act: VolleyAct, t: Float) { if players.indices.contains(i) { players[i].act = act; players[i].actT = t } }
     /// Capture aid: a rally in progress, with a few touches already in.
     mutating func debugRally(possession team: Int, touches count: Int) {
         phase = .rally; phaseT = 0; touches = [0, 0]; touches[team] = count; self.possession = team

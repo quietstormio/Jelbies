@@ -211,7 +211,7 @@ struct VolleyScript {
         if p.aimCycle, cycle % p.aimEvery == 0, !p.aimSpikeOnly || s.touches[0] >= 2 { let ang = Float(cycle) * 2.399963; s.setAim(SIMD2(cosf(ang), sinf(ang)) * 0.95) }
         if p.alwaysSpike, me.act == .jump, !me.grounded, !spikeSent, me.actT > VolleyTuning.crouch + 0.04 { s.tap(); spikeSent = true; taps += 1 }
         if p.spam, now - lastSpam >= 0.25 { lastSpam = now; s.tap(); taps += 1 }
-        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, s.hitLabel != "Toss" {
+        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, !VolleyHarness.mayToss(s) {
             if s.phaseT < 0.02 { chaosTaps = [rng.range(0, 2.4), rng.range(0, 2.4)].sorted(); serveWalkDir = SIMD2(rng.next() < 0.5 ? -1 : 1, rng.next() < 0.5 ? -1 : 1) }
             s.setStick(serveWalkDir)
             while let t = chaosTaps.first, s.phaseT >= t { chaosTaps.removeFirst(); s.tap(); taps += 1 }
@@ -279,9 +279,9 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var spikeLand: [SIMD3<Float>] = [] }
 
 enum VolleyHarness {
-    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
+    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, autoMove: Bool = false, autoJump: Bool = false, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
         var s = VolleySim(mode: .match(tier), mine: mine, seed: seed, firstServe: 0)
-        s.autoSwitch = autoSwitch
+        s.autoSwitch = autoSwitch; s.autoMove = autoMove; s.autoJump = autoJump
         if let v = ProcessInfo.processInfo.environment["BALLSCALE"], let f = Float(v) { s.ballSpeedScale = f }          // (the measuring loop: how a quicker ball would play)
         var bodies = (0..<4).map { VolleyKBody(x: VolleyTuning.startX[$0], z: VolleyTuning.startZ[$0], side: $0 < 2 ? 1 : -1) }
         for i in 0..<4 { bodies[i].speed = s.players[i].stats.speed }
@@ -420,7 +420,19 @@ enum VolleyHarness {
     }
 
     /// Where the ball would come down if nobody touched it, flown on from now with the sim's own step (no bodies): `in` (the far side's court), `out`, `net` (into the net body), `tape` (over the top tape), `own side` (the server's own court).
-    static func untouchedLanding(_ s: VolleySim, serverTeam: Int) -> String {
+    /// A tap by the server would toss now (the base sim of the old-play comparison only knows the line).
+    static func mayToss(_ s: VolleySim) -> Bool {
+        #if BASESIM
+        return s.serverBehindLine
+        #else
+        return s.serverMayToss
+        #endif
+    }
+
+    static func untouchedLanding(_ s: VolleySim, serverTeam: Int) -> String { untouchedLandingPoint(s, serverTeam: serverTeam).kind }
+
+    /// The same flight, with the spot where the ball first reaches the sand (x, z); nil when it never lands, or went into the net.
+    static func untouchedLandingPoint(_ s: VolleySim, serverTeam: Int) -> (kind: String, at: SIMD2<Float>?) {
         let T = VolleyTuning.self
         var x = s.ball.pos.x, y = s.ball.pos.y, z = s.ball.z, vx = s.ball.vel.x, vy = s.ball.vel.y, vz = s.ball.vz
         let h = (1.0 / 60) * s.ballSpeedScale, R = T.ballR
@@ -429,17 +441,17 @@ enum VolleyHarness {
             vy -= T.gravity * h; vx *= max(0, 1 - T.drag * h); vz *= max(0, 1 - T.drag * h); vy *= max(0, 1 - 0.5 * T.drag * h)
             let xb = x
             x += vx * h; y += vy * h; z += vz * h
-            if abs(x) < R, abs(z) < T.netDepth, y < T.netTop + R * 0.5 { if y > T.netTop - 0.05 { tape = true; vy = max(vy, 0.8 * abs(vx) + 0.8) } else { return "net" } }
+            if abs(x) < R, abs(z) < T.netDepth, y < T.netTop + R * 0.5 { if y > T.netTop - 0.05 { tape = true; vy = max(vy, 0.8 * abs(vx) + 0.8) } else { return ("net", nil) } }
             if (xb < 0) != (x < 0), tape { }
             if abs(x) > 4.2 { x = 4.2 * (x > 0 ? 1 : -1); vx *= -0.5 }
             if y <= R {
-                if abs(x) > T.outLine || abs(z) > T.outZ { return "out" }
+                if abs(x) > T.outLine || abs(z) > T.outZ { return ("out", SIMD2(x, z)) }
                 let ownSide: Float = serverTeam == 0 ? -1 : 1
-                if x * ownSide > 0 { return "own side" }
-                return tape ? "tape" : "in"
+                if x * ownSide > 0 { return ("own side", SIMD2(x, z)) }
+                return (tape ? "tape" : "in", SIMD2(x, z))
             }
         }
-        return "never"
+        return ("never", nil)
     }
 
     /// Win rate of `profile` against every tier over `n` matches each (seeds `seed0 ..< seed0 + n`).
