@@ -388,14 +388,22 @@ final class VolleyFixesTests: XCTestCase {
         }
     }
 
+    /// 2026-12-18: was one seed (12), which is now a 3:0 shutout in which the rivals' ball never crosses, so no automatic switch could happen. Same intent over a fixed list of 12 seeds, in total:
+    /// every match still has its one hand switch, auto on switches control far more often than auto off (which only has the serve's hand-over), and every match is counted (nothing skipped).
     func testAutoSwitchStillWorksAfterADoubleTap() {
-        let r = VolleyHarness.play(tier: .sandcastle, seed: 12, profile: .ordinary, autoSwitch: true, manualSwitchAt: 3)
-        XCTAssertEqual(r.manualSwitches, 1)
-        XCTAssertGreaterThan(r.autoSwitches, 2, "control still follows the ball after the manual switch (\(r.autoSwitches) automatic switches)")
-        let off = VolleyHarness.play(tier: .sandcastle, seed: 12, profile: .ordinary, autoSwitch: false, manualSwitchAt: 3)
-        XCTAssertEqual(off.manualSwitches, 1)
-        XCTAssertLessThanOrEqual(off.autoSwitches, 12, "auto switch off: only the serve hands control to the server (\(off.autoSwitches))")
-        XCTAssertLessThan(off.autoSwitches, r.autoSwitches)
+        let seeds: [UInt64] = Array(1...12)
+        var on = 0, off = 0
+        for seed in seeds {
+            let a = VolleyHarness.play(tier: .sandcastle, seed: seed, profile: .ordinary, autoSwitch: true, manualSwitchAt: 3)
+            XCTAssertEqual(a.manualSwitches, 1, "seed \(seed): the double tap switches once")
+            let b = VolleyHarness.play(tier: .sandcastle, seed: seed, profile: .ordinary, autoSwitch: false, manualSwitchAt: 3)
+            XCTAssertEqual(b.manualSwitches, 1, "seed \(seed): the double tap switches once (auto off)")
+            let serves = b.score.reduce(0, +) + 1          // (a serve starts the match and each point: at most one hand-over to the server each)
+            XCTAssertLessThanOrEqual(b.autoSwitches, serves, "seed \(seed) auto switch off: only the serve hands control to the server (\(b.autoSwitches) switches, \(serves) serves)")
+            on += a.autoSwitches; off += b.autoSwitches
+        }
+        XCTAssertGreaterThan(on, 2 * seeds.count, "control still follows the ball after the manual switch (\(on) automatic switches over \(seeds.count) matches)")
+        XCTAssertGreaterThan(on, 3 * off, "auto on switches clearly more than auto off (\(on) against \(off))")
     }
 
     func testPickAreaIsGenerousAndSizeFollowsTheCamera() {
