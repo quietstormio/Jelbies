@@ -29,6 +29,7 @@ final class MelonModel {
     /// The Full Game page's celebration (bought while it is open): the stage stops the two-step and gives every Jelmiko the win move (BlobBrain+Win.swift: bounces, arms up, a cheer in his own voice). `heroWon` = the slots already started.
     var heroCelebrate = false
     var heroWon: Set<Int> = []
+    var heroStopSent = false
     /// The premium store's two stages: he is a model on a pedestal there, so the phone's tilt and shake never reach him (MelonStage.touchTick).
     var phoneMotionOff: Bool = false
     /// A showcase stand-in (Start/ShowcaseStage.swift): the Jelbie starts at the close-up spot, always awake, noon light, no weather, and nothing of the real save is read or written.

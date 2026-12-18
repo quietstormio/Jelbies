@@ -62,6 +62,7 @@ struct FullGamePageView: View {
     @State private var gate = false
     @State private var message: String?
     @State private var restoring = false
+    @State private var restoreAsked = false          // (set when Restore Purchases is tapped; kept past the end of the restore, because the owned flag reaches the screen a moment after it)
     @State private var camera = PickerCamera()
     @State private var ready = false
     @State private var openedOwned = false
@@ -85,7 +86,7 @@ struct FullGamePageView: View {
             ZStack(alignment: .topTrailing) {
                 if W > H { landscape(W: W, H: H, ts: ts) } else { portrait(W: W, H: H, ts: ts) }
                 closeButton
-                if celebrating { PartyConfetti(start: partyStart, reduce: reduce, size: CGSize(width: W, height: H)).allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+                if celebrating { PartyConfetti(start: partyStart, reduce: reduce || A11ySettings.shared.reduceMotion, size: CGSize(width: W, height: H)).allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
                 if celebrating { Color.clear.contentShape(Rectangle()).onTapGesture { endParty() }.accessibilityHidden(true) }          // (a tap anywhere skips to the fade)
             }
             .frame(width: W, height: H)
@@ -102,7 +103,7 @@ struct FullGamePageView: View {
         .onDisappear { camera.release(); heroModel = nil }
         .onChange(of: store.hasFullGame) { _, owned in
             guard owned, !openedOwned else { return }
-            if restoring {          // Restore Purchases is not a buy: no party, "Unlocked" shows for a moment, then the player is back where he was
+            if restoreAsked {          // Restore Purchases is not a buy: no party, "Unlocked" shows for a moment, then the player is back where he was
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 1_600_000_000)
                     close()
@@ -237,7 +238,7 @@ struct FullGamePageView: View {
                 .overlay(Ellipse().strokeBorder(Lux.gold, lineWidth: 1.5))
                 .shadow(color: Lux.gold.opacity(0.45), radius: 13)
                 .frame(width: ringW, height: ringH).offset(x: xc - ringW / 2, y: yc - ringH / 2)
-            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true; heroModel = m; if !reduce { m.heroDancer = FullGamePageKit.makeDancer() } }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
+            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true; heroModel = m; if !(reduce || A11ySettings.shared.reduceMotion) { m.heroDancer = FullGamePageKit.makeDancer() } }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
                 .frame(width: side, height: side)
                 .opacity(ready ? 1 : 0).animation(reduce ? nil : .easeInOut(duration: 0.3), value: ready)
                 .allowsHitTesting(false)
@@ -295,7 +296,7 @@ struct FullGamePageView: View {
         VStack(spacing: 6 * ts * air) {
             switch state {
             case .unlocked:
-                Label(celebrating ? FullGamePageKit.partyLabel : "Unlocked", systemImage: "checkmark.seal.fill").font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.gold)
+                Label(celebrating ? FullGamePageKit.partyLabel : "Unlocked", systemImage: "checkmark.seal.fill").font(Lux.font(18 * ts, .black)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: Space.buttonH * ts * sqrt(air)).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("fullgame-unlocked")
             case .offer(let label, let action):
@@ -311,8 +312,8 @@ struct FullGamePageView: View {
                 }
                 .frame(minHeight: 18)
                 Button {
-                    AudioHub.shared.uiTap(); restoring = true; message = nil
-                    Task { let ok = await store.restore(); restoring = false; message = ok ? nil : "Could not check right now. Please try again." }
+                    AudioHub.shared.uiTap(); restoring = true; restoreAsked = true; message = nil
+                    Task { let ok = await store.restore(); restoring = false; if !store.hasFullGame { restoreAsked = false }; message = ok ? nil : "Could not check right now. Please try again." }
                 } label: {
                     Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: Space.tapMin, minHeight: Space.tapMin)
                 }
@@ -477,7 +478,7 @@ private struct PartyConfetti: View {
                         let t = age - delay
                         guard t > 0 else { continue }
                         let x0 = sz.width * (0.02 + 0.96 * (f * 0.7548776).truncatingRemainder(dividingBy: 1))
-                        let fall = 340 + 160 * abs(sin(f * 2.1))
+                        let fall = (340 + 160 * abs(sin(f * 2.1))) * Double(max(1, sz.height / 800))
                         let x = x0 + CGFloat(sin(t * 3 + f) * 22), y = -20 + CGFloat(fall * t)
                         guard y < sz.height + 20 else { continue }
                         piece(&g, x: x, y: y, rot: f + t * (2 + f.truncatingRemainder(dividingBy: 3)), color: Self.palette[(k + 2) % 5])

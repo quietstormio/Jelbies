@@ -410,6 +410,9 @@ final class EarsReactor {
     /// Tests / the log: what was done.
     private(set) var log: [String] = []
     var isDancing: Bool { dance != nil }
+    /// The Full Game page's party: the dance ends at the next tick (no tail), and `isSettled` is true once the feet have closed up and nobody steps any more.
+    func endDanceNow(now: Double) { if dance != nil { dance?.endAt = now } }
+    var isSettled: Bool { dance == nil && closing.isEmpty }
     func anim(of id: Int) -> Anim? { anims[id]?.anim }
 
     init() {}
