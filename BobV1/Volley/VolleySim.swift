@@ -386,17 +386,24 @@ nonisolated struct VolleySim: Sendable {
             return
         }
         guard phase == .rally else { return }
-        if !T.old, lastHit >= 0, let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR), xAfter(tH) * Self.side(players[controlled].team) > -0.35 {
-            // his partner is already up for this ball and is the one under it: the tap leaves it to him (no two players on one ball)
-            let m = controlled ^ 1
-            if players.indices.contains(m), players[m].team == players[controlled].team, !players[m].grounded || players[m].act == .jump || players[m].act == .dive, players[m].act != .stand {
-                let land = SIMD2(xAfter(tH), zAfter(tH))
-                let dm = simd_distance(land, SIMD2(players[m].x, players[m].z)), dh = simd_distance(land, SIMD2(players[controlled].x, players[controlled].z))
-                if dm < 1.6, dm <= dh + 0.5 { return }
-            }
-        }
+        if tapDeferred { return }          // (his partner is already up for this ball: the tap leaves it to him, and the button is dimmed meanwhile, see `hitDimmed`)
         action(controlled, ai: false)
     }
+
+    /// His partner is already up for this ball and is the one under it: a tap now would put two players on one ball, so it is left to him. Only a partner who is NOT the last to touch it, is in a real
+    /// jump (not a block, not a dive), is still rising and has the ball within that jump's true reach (0.6) counts; in every other case the tap acts.
+    var tapDeferred: Bool {
+        guard !T.old, phase == .rally, lastHit >= 0, players.indices.contains(controlled), players[controlled].act == .stand,
+              let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR), xAfter(tH) * Self.side(players[controlled].team) > -0.35 else { return false }
+        let m = controlled ^ 1
+        guard players.indices.contains(m), m != lastHit, players[m].team == players[controlled].team, players[m].act == .jump else { return false }
+        let pm = players[m]
+        guard pm.actT < T.crouch + 0.5 * T.airTime(apex: T.apex(hops: pm.stats.hops)) else { return false }          // (still rising: after the top he is coming down and the ball is not his any more)
+        return simd_distance(SIMD2(xAfter(tH), zAfter(tH)), SIMD2(pm.x, pm.z)) < 0.6
+    }
+
+    /// The button is dimmed when a tap now would do nothing: a tap left to his partner.
+    var hitDimmed: Bool { tapDeferred }
 
     // MARK: the action: what a tap (or a computer player's decision) does
 
@@ -1627,6 +1634,8 @@ nonisolated struct VolleySim: Sendable {
     mutating func forcePoint(team: Int) { awardPoint(team, out: false) }
     mutating func debugBall(pos: SIMD2<Float>, vel: SIMD2<Float>, z: Float = 0) { ball.pos = pos; ball.vel = vel; ball.z = z; ball.vz = 0 }
     mutating func debugTouches(_ t: [Int], last: Int) { touches = t; lastHit = last }
+    /// Test aid: what a body is doing right now.
+    mutating func debugAct(_ i: Int, _ act: VolleyAct, t: Float) { if players.indices.contains(i) { players[i].act = act; players[i].actT = t } }
     /// Capture aid: a rally in progress, with a few touches already in.
     mutating func debugRally(possession team: Int, touches count: Int) {
         phase = .rally; phaseT = 0; touches = [0, 0]; touches[team] = count; self.possession = team

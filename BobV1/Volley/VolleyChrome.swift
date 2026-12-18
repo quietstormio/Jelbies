@@ -336,7 +336,7 @@ struct VolleyChrome: View {
             }
             .frame(width: size, height: size)
             .scaleEffect(hitDown ? 0.96 : 1)
-            .opacity(!volley.live ? 0.55 : (volley.ui.humanServes && !volley.ui.serveBehind) ? 0.45 : 1)
+            .opacity(!volley.live ? 0.55 : (volley.ui.hitDim || (volley.ui.humanServes && !volley.ui.serveBehind)) ? 0.45 : 1)
             .animation(.easeOut(duration: 0.08), value: hitDown)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0)
