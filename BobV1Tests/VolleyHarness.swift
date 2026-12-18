@@ -263,9 +263,9 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var spikeLand: [SIMD3<Float>] = [] }
 
 enum VolleyHarness {
-    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
+    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, autoMove: Bool = false, autoJump: Bool = false, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
         var s = VolleySim(mode: .match(tier), mine: mine, seed: seed, firstServe: 0)
-        s.autoSwitch = autoSwitch
+        s.autoSwitch = autoSwitch; s.autoMove = autoMove; s.autoJump = autoJump
         if let v = ProcessInfo.processInfo.environment["BALLSCALE"], let f = Float(v) { s.ballSpeedScale = f }          // (the measuring loop: how a quicker ball would play)
         var bodies = (0..<4).map { VolleyKBody(x: VolleyTuning.startX[$0], z: VolleyTuning.startZ[$0], side: $0 < 2 ? 1 : -1) }
         for i in 0..<4 { bodies[i].speed = s.players[i].stats.speed }

@@ -1322,8 +1322,12 @@ nonisolated struct VolleySim: Sendable {
         for i in players.indices {
             let p = players[i]
             let human = isHuman(i)
-            let helped = human && (autoMove || autoJump)
+            // movement help depends on the movement assist only: with it off the stick always drives him and he walks to the serve line himself, whatever "Jump for me over hurdles" says
+            // (`autoJump` only decides whether the jump is taken for him). The old play keeps the shipped rule.
+            let helped = human && (T.old ? (autoMove || autoJump) : autoMove)
             if human && !helped {
+                if !T.old, autoJump { ai(i, dt: dt, moveToo: false, hitToo: true) }          // (the jump is taken for him; his feet stay his own: the stick below overrides any wish the call made)
+                let p = players[i]
                 let m = simd_length(stick)
                 if !T.old, phase == .rally, lastHit < 0, i == serverIndex { players[i].wantX = p.x; players[i].wantZ = p.z }          // (from the toss until the ball is struck the server stays under it: the stick cannot walk him out from under his own serve or over the line)
                 else if !T.old, walksToServeLine(i), phaseT > Self.lineWalkGrace { players[i].wantX = Self.side(p.team) * T.serveX; players[i].wantZ = p.z }          // (he has had a moment to walk himself there: now the stick no longer keeps him in front of the line)
@@ -1360,7 +1364,7 @@ nonisolated struct VolleySim: Sendable {
             var ballP = SIMD2(ball.pos.x, ball.z)
             if phase == .rally, let tH = timeToHeight(1.55) ?? timeToHeight(T.ballR) { ballP = SIMD2(xAfter(tH), zAfter(tH)) }          // (where it will be at head height: whoever is going for it keeps his spot)
             let da = simd_distance(SIMD2(players[a].wantX, players[a].wantZ), ballP), db = simd_distance(SIMD2(players[b].wantX, players[b].wantZ), ballP)
-            let assisted = autoMove || autoJump          // (a thumb on the stick keeps his spot; with the move assist he is a computer player)
+            let assisted = T.old ? (autoMove || autoJump) : autoMove          // (a thumb on the stick keeps his spot; with the move assist he is a computer player)
             let busyA = T.hard && (players[a].act != .stand || !players[a].grounded), busyB = T.hard && (players[b].act != .stand || !players[b].grounded)          // (a body off the ground keeps nothing: his partner on his feet keeps his spot)
             let keeper = isHuman(a) && !assisted ? a : isHuman(b) && !assisted ? b : busyA != busyB ? (busyA ? b : a) : (da <= db ? a : b), mover = keeper == a ? b : a
             var w = SIMD2(players[mover].wantX, players[mover].wantZ)

@@ -136,4 +136,60 @@ final class VolleyFix6Tests: XCTestCase {
         }
         for x: Float in [3.2, 2.6, 2.0] { XCTAssertEqual(shares[x]!, shares[3.65]!, accuracy: 0.04, "x=\(x): the share of serves that land in differs from a serve from behind the line") }
     }
+
+    // MARK: 4 · "Jump for me over hurdles" does not take the walking away
+
+    /// The four combinations of the movement assist and the jump assist.
+    private let combos: [(move: Bool, jump: Bool)] = [(false, false), (false, true), (true, false), (true, true)]
+
+    func testStickDrivesThePlayerWheneverMovementAssistIsOff() {
+        for c in combos {
+            var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 9, firstServe: 1)
+            s.autoMove = c.move; s.autoJump = c.jump
+            s.debugRally(possession: 1, touches: 0)
+            s.debugBall(pos: SIMD2(2.5, 3.0), vel: SIMD2(0.3, 1.0), z: 0)          // (a ball high over the other court: nothing to do but walk)
+            s.setBody(0, x: -2.0, z: 0, lift: 0, top: 1.35, grounded: true)
+            s.setStick(SIMD2(0, 1))
+            for _ in 0..<3 { s.tick(dt: 1.0 / 60); _ = s.takeEvents() }
+            let pushed = s.players[0].wantZ - s.players[0].z
+            if !c.move { XCTAssertGreaterThan(pushed, 0.5, "movement assist off, jump assist \(c.jump): the stick must drive him (wish moved \(pushed) m)") }
+        }
+    }
+
+    /// Kinematic stand-in body: steps `i` toward its wish at a walking pace.
+    private func walk(_ s: inout VolleySim, _ i: Int, speed: Float = 1.2) {
+        let p = s.players[i]
+        let dx = p.wantX - p.x, dz = p.wantZ - p.z, d = simd_length(SIMD2(dx, dz))
+        let l = min(d, speed / 60), k: Float = d > 1e-4 ? l / d : 0
+        s.setBody(i, x: p.x + dx * k, z: p.z + dz * k, lift: 0, top: 1.35, grounded: true); s.setCrown(i, SIMD3(p.x + dx * k, 1.35, p.z + dz * k))
+    }
+
+    func testServeLineIsReachedByWalkingInEveryCombination() {
+        for c in combos {
+            var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 1, firstServe: 0)
+            s.autoMove = c.move; s.autoJump = c.jump
+            var k = 0, reached: Float?, waitStart: Float?
+            while k < 60 * 12 {
+                for i in 0..<4 { walk(&s, i) }
+                if s.phase == .serveWait, waitStart == nil { waitStart = s.clock }
+                if s.phase == .serveWait || s.phase == .rally, reached == nil, s.serverBehindLine { reached = s.clock }
+                if s.phase == .serveWait, s.serverMayToss, s.serverBehindLine { s.tap() }
+                if s.phase == .rally { break }
+                s.tick(dt: 1.0 / 60); _ = s.takeEvents(); k += 1
+            }
+            XCTAssertEqual(s.phase, .rally, "move \(c.move) jump \(c.jump): the serve never started")
+            XCTAssertNotNil(reached, "move \(c.move) jump \(c.jump): he never got behind the line")
+            XCTAssertLessThan((reached ?? 99) - (waitStart ?? 0), T.serveStallSeconds - 1, "move \(c.move) jump \(c.jump): he walked to the line by himself, not by the stall guard (reached \(reached ?? -1), wait began \(waitStart ?? -1))")
+        }
+    }
+
+    func testAFullMatchCanBePlayedInEveryCombination() {
+        for c in combos {
+            let m = VolleyHarness.play(tier: .sandcastle, seed: 61, profile: .ordinary, autoMove: c.move, autoJump: c.jump)
+            XCTAssertLessThan(m.seconds, 390, "move \(c.move) jump \(c.jump): the match did not finish")
+            XCTAssertGreaterThanOrEqual(max(m.score[0], m.score[1]), T.pointsToWin, "move \(c.move) jump \(c.jump): score \(m.score)")
+            XCTAssertGreaterThan(m.hServes, 0, "move \(c.move) jump \(c.jump): the player never served")
+            XCTAssertEqual(m.hServeWhiffs, 0, "move \(c.move) jump \(c.jump)")
+        }
+    }
 }
