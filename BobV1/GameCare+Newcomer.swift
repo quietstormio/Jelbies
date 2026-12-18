@@ -324,14 +324,16 @@ extension GameCare {
     private func tickNewcomerCheer(_ w: NewcomerWelcome, _ actors: [JellyActor], _ na: JellyActor, _ nb: BlobBrain) {
         let cast = actors.filter { $0.brain != nil && $0.brain?.isSleeping == false }
         if !w.cheerStarted {
-            w.cheerStarted = true
+            // welcome-hug-r1: the residents may still be running about after the run-in (a hop is refused mid-idle): they settle first (1.5 s at most), then they all jump
+            if w.stageT < 1.5, !calmUp(w, actors, ids: cast.map(\.id)) { return }
+            w.cheerStarted = true; w.cheerT0 = w.stageT
             for a in cast {
                 guard let b = a.brain else { continue }
                 b.face(.excited, hold: 3)
                 if a.id != w.id, b.fxFree, !b.held, b.social == nil, !b.commanded { b.startTurn(to: b.yawTo(nb.position), sim: a.sim) }          // (they turn to him)
             }
         }
-        while w.hopIndex < NewcomerCheer.hopTimes.count, w.stageT >= NewcomerCheer.hopTimes[w.hopIndex] {
+        while w.hopIndex < NewcomerCheer.hopTimes.count, w.stageT - w.cheerT0 >= NewcomerCheer.hopTimes[w.hopIndex] {
             let k = w.hopIndex; w.hopIndex += 1
             NSLog("[newcomer] cheer hop %d t=%.1f cast=%d", k + 1, w.t, cast.count)
             touchPlay?.haptics.transient(now: CACurrentMediaTime(), intensity: 0.35, sharpness: 0.2)          // one soft pulse per hop through the one haptic engine
@@ -351,7 +353,7 @@ extension GameCare {
                 announceWelcoming(w)
             }
         }
-        if w.stageT >= NewcomerCheer.endAt {
+        if w.stageT - w.cheerT0 >= NewcomerCheer.endAt {
             nb.hurry = false; nb.autonomy = true          // he is a housemate again from here
             w.greeters = actors.filter { $0.id != w.id && $0.brain != nil && $0.brain?.isSleeping == false }
                 .sorted { simd_distance($0.floor, na.floor) < simd_distance($1.floor, na.floor) }.map(\.id)
@@ -375,7 +377,7 @@ extension GameCare {
         // round 2 (a house of two: its "everyone" moment) is the body hug, whichever of the two round 1 did not use; the old second emotes stay as the fallbacks
         if round2 { return ([.swayHug, .spinHug].filter { $0 != used } + [.swayHug, .spinHug].filter { $0 == used } + [.hopAlong, .twirl, .danceOff]).prefix(5).map { $0 } }
         switch i % 3 {
-        case 0: return [.shyWave, .swayHug, .cuddleLean, .cheekSquish]          // (the shy wave from afar then the run to each other, when the two stand far enough apart)
+        case 0: return [.swayHug, .shyWave, .cuddleLean, .cheekSquish]          // (the face-to-face sway hug first, the owner's "face to face with the hearts"; the shy wave is the fallback)
         case 1: return [.spinHug, .highFive, .cheekSquish, .swayHug]
         default: return [.cuddleLean, .swayHug, .highFive, .spinHug]
         }
@@ -406,16 +408,18 @@ extension GameCare {
                 w.attemptT = 0.2
                 let kinds = Self.newcomerKinds(place: w.greetIndex, round2: w.round2, avoiding: w.lastKind)
                 let k = kinds[w.attempt % kinds.count]; w.attempt += 1
-                if gb.socialFree, nb.socialFree, gb.socialStart(k, with: nb, actors[gid].sim) {
+                let calm = calmUp(w, actors, ids: [gid, w.id])          // (welcome-hug-r1: both stand still first, the run-in leaves them in a run / zoomies)
+                if calm, gb.socialFree, nb.socialFree, gb.socialStart(k, with: nb, actors[gid].sim) {
                     w.greetPhase = .running; w.phaseT = 0; if !w.round2 { w.lastKind = k }
                     NSLog("[newcomer] greet %d -> %@", gid, k.rawValue)
                     return
                 }
             }
-            if w.phaseT > 2 { quickHello(w, actors, gid, gb, nb) }          // no pair emote fits right now: a little welcome of their own
+            if w.phaseT > Self.newcomerPairPatience { quickHello(w, actors, gid, gb, nb) }          // no pair emote fits right now: a little welcome of their own
         case .running:
             let over = gb.social == nil && nb.social == nil && w.phaseT > 0.4
-            if over || w.phaseT > Self.newcomerPairCap {          // (a pair emote that runs past the cap is wound down)
+            if over || w.phaseT > Self.newcomerPairCap {
+                releaseCalm(w, actors)          // (a pair emote that runs past the cap is wound down)
                 if !over { gb.stop(); nb.stop() }
                 // the pair is done: hearts over both, a happy voice each, a small love bump
                 w.beatHearts(gid, w.id, at: w.t)
@@ -426,8 +430,29 @@ extension GameCare {
         }
     }
 
+    /// welcome-hug-r1: after the run-in and the cheer the housemates are in a run / zoomies / a wander for several seconds, and a pair (or group) emote needs everybody free at once, so the hug never
+    /// came (the real room fell back to the hop + heart). The ones still busy have their autonomy taken for a moment (their idle yields by itself, nothing is cut); the moment all are standing
+    /// calm it is given back and the emote starts in the same step. `w.calmed` remembers whose it was (`endNewcomerWelcome` gives it back whatever happens).
+    private func releaseCalm(_ w: NewcomerWelcome, _ actors: [JellyActor]) {
+        for id in w.calmed where actors.indices.contains(id) { actors[id].brain?.autonomy = true }
+        w.calmed.removeAll()
+    }
+    private func calmUp(_ w: NewcomerWelcome, _ actors: [JellyActor], ids: [Int]) -> Bool {
+        var ok = true
+        for id in ids where actors.indices.contains(id) {
+            guard let b = actors[id].brain, !b.isSleeping, !b.held, !b.commanded else { continue }
+            if b.idleState.kind != nil || !b.scriptIsNone || b.activity == .walking {
+                if b.autonomy { b.autonomy = false; w.calmed.insert(id) }
+                ok = false
+            }
+        }
+        if ok { for id in ids where w.calmed.remove(id) != nil { if actors.indices.contains(id) { actors[id].brain?.autonomy = true } } }
+        return ok
+    }
+
     /// The short hello: both look happy, the housemate hops once, a chirp, hearts over the pair.
     private func quickHello(_ w: NewcomerWelcome, _ actors: [JellyActor], _ gid: Int, _ gb: BlobBrain, _ nb: BlobBrain) {
+        releaseCalm(w, actors)
         gb.face(.excited, hold: 2); nb.face(.excited, hold: 2)
         if gb.fxFree, gb.social == nil, !gb.held { gb.startHopPlay(sim: actors[gid].sim, distance: 0.0001) }
         AudioHub.shared.chirp(jelly: gid, .happy)
@@ -447,13 +472,14 @@ extension GameCare {
         if w.attemptT <= 0 {
             w.attemptT = 0.3
             // he is the one the ring forms round: the starter, the housemates join
-            if nb.socialFree, nb.socialStartGroup(.groupHug, with: awake.map(\.1).filter { $0 !== nb }, na.sim) {
+            let calm = calmUp(w, actors, ids: awake.map { $0.0.id })
+            if calm, nb.socialFree, nb.socialStartGroup(.groupHug, with: awake.map(\.1).filter { $0 !== nb }, na.sim) {
                 w.party.begin(cheer: true)          // the hug is on: the party carries on from it (the dance, the hops)
                 NSLog("[newcomer] group hug")
                 w.go(.party); return
             }
         }
-        if w.phaseT > 4 { w.party.begin(at: .cheer, cheer: true); announceWelcoming(w); w.go(.party) }          // no hug fits: the dance is tried, then the hops
+        if w.phaseT > Self.newcomerPairPatience { w.party.begin(at: .cheer, cheer: true); announceWelcoming(w); w.go(.party) }          // no hug fits: the dance is tried, then the hops
     }
 
     private func tickNewcomerParty(_ w: NewcomerWelcome, _ actors: [JellyActor], _ na: JellyActor, _ nb: BlobBrain, dt: Float) {
@@ -475,8 +501,11 @@ extension GameCare {
     /// the cheer + the dance follow the hug, so the clock must not drop them: a runaway welcome is still cut here.)
     static let newcomerBudget: Float = 60
     /// Past this many seconds into the welcome the next housemate gets the quick hop + heart; a pair emote is wound down after `newcomerPairCap` s.
-    static let newcomerHelloBudget: Float = 14
+    static let newcomerHelloBudget: Float = 30
     static let newcomerPairCap: Float = 10
+    /// Seconds the welcome keeps trying to start a pair / group emote before it falls back to the hop + heart (or the dance). The run-in and the cheer leave the two of them in a run / zoomies
+    /// for a few seconds, and a pair emote needs both free at once (welcome-hug-r1: the real room fell back to the hop every time after 2 s, so the hug never showed).
+    static let newcomerPairPatience: Float = 10
 
     /// The soft haptic, the burst of hearts over everyone, the pill and the VoiceOver line.
     private func homecomingPeak(_ w: NewcomerWelcome, _ actors: [JellyActor], _ na: JellyActor) {
@@ -520,6 +549,8 @@ extension GameCare {
         if interrupted { g.welcomeAt = 0 }
         w.party.cancel()
         for a in actors { if let b = a.brain, b.social?.involves(w.id) == true { b.stop() } }          // (a session of his, if any, winds down by itself)
+        for id in w.calmed where actors.indices.contains(id) { actors[id].brain?.autonomy = true }          // (whoever was held still for the hug gets it back)
+        w.calmed.removeAll()
         if actors.indices.contains(w.id), let nb = actors[w.id].brain {
             let na = actors[w.id]
             nb.hurry = false; nb.autonomy = true
@@ -566,7 +597,7 @@ nonisolated enum NewcomerCheer {
     /// Seconds into the cheer stage: a beat to turn, then three hops about 0.55 s apart.
     static let hopTimes: [Float] = [0.5, 1.05, 1.6]
     /// The cheer is over (the hops have landed) and the love greetings begin.
-    static let endAt: Float = 2.9
+    static let endAt: Float = 2.5
     /// How long after the hold (or after the wake-up) he starts to run.
     static let entranceDelay: Float = 0.5
     /// The longest the house gets to wake up.
@@ -622,6 +653,8 @@ final class NewcomerWelcome {
     init(id: Int, name: String, target: SIMD2<Float>) { self.id = id; self.name = name; self.target = target }
 
     func go(_ s: Stage) { stage = s; stageT = 0; phaseT = 0; attempt = 0; attemptT = 0 }
+    var calmed = Set<Int>()
+    var cheerT0: Float = 0
     func nextGreeter() { greetIndex += 1; greetPhase = .gap; phaseT = 0; attempt = 0; attemptT = 0 }
     /// Two hearts each, a beat apart.
     func beatHearts(_ a: Int, _ b: Int, at now: Float) {
