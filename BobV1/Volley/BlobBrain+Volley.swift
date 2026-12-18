@@ -61,6 +61,8 @@ struct VolleyDrive {
     var leanP: Float = 0, leanR: Float = 0
     var plant: Float = 0               // the dip of the last step planting
     var wasStepping = false, turning = false, bw: Float = 1
+    /// The serve ball rests on this body's head (set by the glue every step): the ready stance holds still, so the ball sits on the hat / crown and does not ride the bounce.
+    var holding = false
     var travel = SIMD2<Float>.zero     // the direction of the step he is taking (the lean follows it)
     var focusOn = false
     var lastPhase: Phase = .ground
@@ -336,14 +338,14 @@ extension BlobBrain {
         let standing = !feet.active
         gaitPose(sway: standing ? 0.6 * waddleRoll : waddleRoll, bob: standing ? 0.03 : 0.12, rock: standing ? 0.5 : 1)
         // the ready stance: a light crouch with a small springy bounce on the balls of the feet (still under Reduce Motion: no bounce), leaning into where he is going / where the ball is
-        if wasPlanting(standing) { volley.plant = rm ? 0 : 0.045 }
+        if wasPlanting(standing) { volley.plant = rm || volley.holding ? 0 : 0.045 }
         volley.plant *= expf(-dt / 0.12)
         volley.standT += dt
-        volley.bw += ((standing && !rm ? 1 : 0) - volley.bw) * min(1, dt * 8)
+        volley.bw += ((standing && !rm && !volley.holding ? 1 : 0) - volley.bw) * min(1, dt * 8)
         volley.standBlend = min(1, volley.standBlend + dt / 0.25)
         let (rate, off) = volleyBouncePhase
         let bounce = 0.022 * volley.bw * sinf(2 * .pi * (rate * volley.standT + off)) * (watching ? 1 : 0.55)
-        let stand: Float = standing ? (watching ? 0.94 : 0.965) : 0.975
+        let stand: Float = standing && !volley.holding ? (watching ? 0.94 : 0.965) : 0.975          // (holding the serve ball he keeps the walking height: a crouch that begins when the walk ends would lower the head under the ball)
         volley.standSq += (stand - volley.standSq) * min(1, dt * 8)
         squash *= 1 - (1 - (volley.standSq + bounce - volley.plant)) * volley.standBlend
         var lp: Float = 0, lr: Float = 0
@@ -351,7 +353,8 @@ extension BlobBrain {
             let f = SIMD2(sinf(yaw), cosf(yaw)), xl = SIMD2(cosf(yaw), -sinf(yaw))
             lp = 0.20 * simd_dot(volley.travel, f); lr = -0.22 * simd_dot(volley.travel, xl)          // (pitch + = forward, roll + tips the top toward his left)
         } else if watching { lp = 0.05 }
-        volley.leanP += (lp - volley.leanP) * min(1, dt * 9); volley.leanR += (lr - volley.leanR) * min(1, dt * 9)
+        let leanRate: Float = volley.holding ? 4 : 9          // (holding the serve ball the lean of the walk is let go slowly: the head comes up no faster than the hat can follow it)
+        volley.leanP += (lp - volley.leanP) * min(1, dt * leanRate); volley.leanR += (lr - volley.leanR) * min(1, dt * leanRate)
         pitch += volley.leanP * a; roll += volley.leanR * a
         if volley.sad >= 0 {          // a lost point: a sag and a look down, then back to ready
             volley.sad += dt

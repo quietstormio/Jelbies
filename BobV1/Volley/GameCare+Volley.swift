@@ -399,6 +399,7 @@ extension GameCare {
         for (i, a) in w.players.enumerated() where i < s.players.count {
             a.brain?.volleyWant(x: s.players[i].wantX, z: s.players[i].wantZ, speed: s.players[i].stats.speed)
             a.brain?.volley.restYaw = s.players[i].faceGoal ?? VolleySim.restYaw(team: s.players[i].team)          // (he looks at the ball while it is his to play)
+            a.brain?.volley.holding = s.ballOnHead && i == s.servingPlayer          // (the server stands steady while the serve ball rests on his head: no ready bounce, no planting dip)
         }
         for e in events { applyVolley(e, &s) }
         for (i, a) in w.players.enumerated() where i < s.players.count {          // (the contact plan: where and when the ball meets each body that has begun a move; refreshed every step)
