@@ -202,7 +202,16 @@ extension GameCare {
     // MARK: input
 
     /// The floating joystick: x toward the screen's right (+x on the court), y toward the camera (+z), magnitude 0...1.
-    func volleyStick(_ v: SIMD2<Float>) { guard volley.live else { return }; volley.sim?.setStick(v) }
+    func volleyStick(_ v: SIMD2<Float>) { guard volley.live else { return }; volley.sim?.setStick(Self.volleyScreenToCourt(v, azimuth: VolleyDrive.viewAzimuth)) }
+    /// A 2D input on the SCREEN (x right, y down) becomes a court vector (x along the net line toward the rival, z toward the screen's bottom edge at azimuth 0) for a camera at `azimuth`
+    /// (GameCamera.beachViewAzimuth: the eye sits at (sin az, cos az) of the target, so screen-right is (cos az, -sin az) on the court and screen-down, toward the eye, is (sin az, cos az)).
+    /// The diagonal view (az about -35 degrees, portrait phone / iPad) is rotated; the side view (a phone held sideways, az 13 degrees) is the old mapping on purpose (identity), so it plays as before.
+    /// Pure and static: the capture aid and the tests call it too. Length is kept (a rotation), so a full stick stays full and the aim never reaches further than before.
+    nonisolated static func volleyScreenToCourt(_ v: SIMD2<Float>, azimuth az: Float) -> SIMD2<Float> {
+        guard az < -0.3 else { return v }
+        let c = cosf(az), sn = sinf(az)
+        return SIMD2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
+    }
     /// The Hit button went down (serves / tosses on his serve; otherwise bump, set, spike, dig or block by the situation).
     /// `touched`: when the finger landed (the event's own time), so the grade is taken at the touch and not at the next sim step.
     func volleyTap(touched: Date? = nil) {
@@ -215,7 +224,7 @@ extension GameCare {
         volley.sim?.tap(lag: lag)
     }
     /// A swipe on the Hit button: where the hit is aimed (nil: auto-aim to the open spot).
-    func volleyAim(_ a: SIMD2<Float>?) { guard volley.live else { return }; volley.sim?.setAim(a) }
+    func volleyAim(_ a: SIMD2<Float>?) { guard volley.live else { return }; volley.sim?.setAim(a.map { simd_clamp(Self.volleyScreenToCourt($0, azimuth: VolleyDrive.viewAzimuth), SIMD2(repeating: -1), SIMD2(repeating: 1)) }) }          // (the thumb's way on the screen = the ball's way on the court; see volleyScreenToCourt)
     /// Double-tap on one of your two Jelbies.
     func volleySwitch(to i: Int) { guard volley.live else { return }; volley.sim?.switchTo(i, manual: true); volley.refreshUI() }
 
@@ -599,6 +608,25 @@ extension GameCare {
             if Int(s.clock * 4) != w.demoStage { w.demoStage = Int(s.clock * 4); volleyAidLog(String(format: "SERVEBLOCK t=%.2f phase=%@ controlled=%d server=%d x=%.2f behind=%d assisted=%d/%d\n", s.clock, "\(s.phase)", s.controlled, s.servingPlayer, s.players[s.servingPlayer].x, s.serverBehindLine ? 1 : 0, s.autoMove ? 1 : 0, s.autoJump ? 1 : 0)) }
             if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
             if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+        case "stickproof":          // `-VolleyDemo stickproof`: four screen drags (right, left, up, down; 2.5 s each, a rest between) through the SAME transform the real stick uses; logs the court position and what it is on the screen
+            let seg = Int(s.clock / 1.5) % 8
+            let drags: [SIMD2<Float>] = [SIMD2(1, 0), SIMD2(-1, 0), SIMD2(0, -1), SIMD2(0, 1)]          // (screen: x right, y down)
+            s.setStick(seg % 2 == 0 ? Self.volleyScreenToCourt(drags[seg / 2], azimuth: VolleyDrive.viewAzimuth) : .zero)
+            if seg != w.demoStage {
+                let az = VolleyDrive.viewAzimuth
+                volleyAidLog(String(format: "STICKPROOF seg %d (%@) t %.2f az %.3f phase %@ court (%.2f, %.2f) on screen: right %.2f down %.2f\n", seg, seg % 2 == 0 ? ["drag right", "drag left", "drag up", "drag down"][seg / 2] : "rest", s.clock, az, "\(s.phase)", p.x, p.z, p.x * cosf(az) - p.z * sinf(az), p.x * sinf(az) + p.z * cosf(az)))
+                w.demoStage = seg
+            }
+        case "aimproof":          // `-VolleyDemo aimproof`: the four thumb slides on Hit through the real aim transform: where the aimed ball goes on the court (VolleySim.aimTarget: x 0.95 per unit, z 0.9) and on the screen
+            if s.clock - w.demoT > 0.5 {
+                w.demoT = s.clock
+                let az = VolleyDrive.viewAzimuth
+                for (n, t) in [("slide right", SIMD2<Float>(1, 0)), ("slide left", SIMD2(-1, 0)), ("slide up", SIMD2(0, -1)), ("slide down", SIMD2(0, 1))] {
+                    let a = simd_clamp(Self.volleyScreenToCourt(t, azimuth: az), SIMD2(repeating: -1), SIMD2(repeating: 1))
+                    let d = SIMD2(0.95 * a.x, 0.9 * a.y)
+                    volleyAidLog(String(format: "AIMPROOF %@ aim (%.2f, %.2f) ball goes court (%.2f, %.2f) on screen: right %.2f down %.2f\n", n, a.x, a.y, d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
+                }
+            }
         case "bonk", "spike":
             guard s.phase == .rally else { return }
             let b = s.ball
