@@ -324,14 +324,16 @@ extension GameCare {
     private func tickNewcomerCheer(_ w: NewcomerWelcome, _ actors: [JellyActor], _ na: JellyActor, _ nb: BlobBrain) {
         let cast = actors.filter { $0.brain != nil && $0.brain?.isSleeping == false }
         if !w.cheerStarted {
-            w.cheerStarted = true
+            // welcome-hug-r1: the residents may still be running about after the run-in (a hop is refused mid-idle): they settle first (1.5 s at most), then they all jump
+            if w.stageT < 1.5, !calmUp(w, actors, ids: cast.map(\.id)) { return }
+            w.cheerStarted = true; w.cheerT0 = w.stageT
             for a in cast {
                 guard let b = a.brain else { continue }
                 b.face(.excited, hold: 3)
                 if a.id != w.id, b.fxFree, !b.held, b.social == nil, !b.commanded { b.startTurn(to: b.yawTo(nb.position), sim: a.sim) }          // (they turn to him)
             }
         }
-        while w.hopIndex < NewcomerCheer.hopTimes.count, w.stageT >= NewcomerCheer.hopTimes[w.hopIndex] {
+        while w.hopIndex < NewcomerCheer.hopTimes.count, w.stageT - w.cheerT0 >= NewcomerCheer.hopTimes[w.hopIndex] {
             let k = w.hopIndex; w.hopIndex += 1
             NSLog("[newcomer] cheer hop %d t=%.1f cast=%d", k + 1, w.t, cast.count)
             touchPlay?.haptics.transient(now: CACurrentMediaTime(), intensity: 0.35, sharpness: 0.2)          // one soft pulse per hop through the one haptic engine
@@ -351,7 +353,7 @@ extension GameCare {
                 announceWelcoming(w)
             }
         }
-        if w.stageT >= NewcomerCheer.endAt {
+        if w.stageT - w.cheerT0 >= NewcomerCheer.endAt {
             nb.hurry = false; nb.autonomy = true          // he is a housemate again from here
             w.greeters = actors.filter { $0.id != w.id && $0.brain != nil && $0.brain?.isSleeping == false }
                 .sorted { simd_distance($0.floor, na.floor) < simd_distance($1.floor, na.floor) }.map(\.id)
@@ -595,7 +597,7 @@ nonisolated enum NewcomerCheer {
     /// Seconds into the cheer stage: a beat to turn, then three hops about 0.55 s apart.
     static let hopTimes: [Float] = [0.5, 1.05, 1.6]
     /// The cheer is over (the hops have landed) and the love greetings begin.
-    static let endAt: Float = 2.9
+    static let endAt: Float = 2.5
     /// How long after the hold (or after the wake-up) he starts to run.
     static let entranceDelay: Float = 0.5
     /// The longest the house gets to wake up.
@@ -652,6 +654,7 @@ final class NewcomerWelcome {
 
     func go(_ s: Stage) { stage = s; stageT = 0; phaseT = 0; attempt = 0; attemptT = 0 }
     var calmed = Set<Int>()
+    var cheerT0: Float = 0
     func nextGreeter() { greetIndex += 1; greetPhase = .gap; phaseT = 0; attempt = 0; attemptT = 0 }
     /// Two hearts each, a beat apart.
     func beatHearts(_ a: Int, _ b: Int, at now: Float) {

@@ -30,6 +30,7 @@ final class WelcomeHugCaptureUITests: XCTestCase {
             sleep(3)
             meet.tap()
             sleep(3)
+            for _ in 0..<(round + 1) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.42)).tap(); sleep(2) }          // (the right arrow: different looks, Pip then Moss, not three blues)
             let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch; XCTAssertTrue(pick.waitForExistence(timeout: 30)); pick.tap()
             let field = app.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 20))
             sleep(2)
