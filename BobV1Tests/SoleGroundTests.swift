@@ -185,7 +185,7 @@ final class SoleGroundTests: XCTestCase {
         out.append(range("beach", BeachScenery.build(theme: RoomCatalog.beach.theme), grid(-3...3, -3...3)))
         out.append(range("camp", CampScenery.build(theme: RoomCatalog.camp.theme), grid(-3...3, -3...3)))
         out.append(range("show stage", ShowModels.build(), ShowStage.spots(bodies: 3) + grid(-1.5...1.5, -1.5...1.5)))
-        out.append(range("race track", RaceModels.build(course: .puddle), grid(-1.5...1.5, RaceTuning.startZ...(RaceTuning.startZ + 3))))
+        out.append(range("race track", RaceModels.build(course: .puddle), grid(-1.5...1.5, RaceTuning.puddleStartZ...(RaceTuning.puddleStartZ + 3))))
         out.append(range("jelly spa street", GroomScenery.build(theme: RoomCatalog.groom.theme), grid(-3...3, (GroomScenery.frontZ + 0.6)...(GroomScenery.curbZ - 0.9))))
         return out
     }

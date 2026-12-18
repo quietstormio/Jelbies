@@ -30,7 +30,7 @@ extension GameCamera {
     /// Simulator-only comparison aid: `-VolleyCam a|b1|b2|c|d` (never read on a device, which always uses `beachDefaultView`); `-VolleyAz` / `-VolleyEl` (degrees) retune "d".
     static var beachStudy: String {
         #if targetEnvironment(simulator)
-        return UserDefaults.standard.string(forKey: "VolleyCam") ?? beachDefaultView
+        return VolleyDev.string(forKey: "VolleyCam") ?? beachDefaultView
         #else
         return beachDefaultView
         #endif

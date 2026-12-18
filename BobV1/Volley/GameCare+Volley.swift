@@ -31,6 +31,8 @@ final class VolleyWork {
     var demoT: Float = 0
     var rotated = false
     var demoStage = 0
+    var demoPos = SIMD2<Float>.zero
+    var demoTeam = 0
     var slowLeft: Float = 0
     /// Recent ball centres (the trail) and sand puffs (x, z, age seconds, size).
     var trail: [SIMD3<Float>] = []
@@ -52,7 +54,7 @@ extension GameCare {
         volley.upgrades = upgrades
         volley.onBond = { [weak self] c, won in self?.bondEarn(.volley, character: c, win: won, story: ["tier": self?.volley.tier.title ?? ""]) }
         #if targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "VolleyToys"), store.placedDecor.isEmpty {          // capture aid: `-VolleyToys 1` puts a few toys in the room (to see they stay home)
+        if VolleyDev.bool(forKey: "VolleyToys"), store.placedDecor.isEmpty {          // capture aid: `-VolleyToys 1` puts a few toys in the room (to see they stay home)
             for k in [DecorKind.soccerball, .drum, .beachball, .plushbear] { store.grant(k.storeID); _ = store.place(k.storeID) }
         }
         #endif
@@ -85,7 +87,7 @@ extension GameCare {
     /// The player's real Park friends (a Pal or better with any of his Jelbies), the closest first: the highest level, then the most points. At most `n`.
     func closestParkFriends(_ n: Int) -> [ParkVisitor] {
         #if targetEnvironment(simulator)
-        if let seed = UserDefaults.standard.string(forKey: "ParkFriendSeed").flatMap({ Int($0) }), let c = jellies.first?.character {          // capture aid: `-ParkFriendSeed N` makes Park visitor N a Pal of the first Jelbie
+        if let seed = VolleyDev.string(forKey: "ParkFriendSeed").flatMap({ Int($0) }), let c = jellies.first?.character {          // capture aid: `-ParkFriendSeed N` makes Park visitor N a Pal of the first Jelbie
             parkBook.add(points: ParkTuning.palAt + 5, visitor: seed, character: c)
         }
         #endif
@@ -136,7 +138,7 @@ extension GameCare {
     func canVolley(jelly id: Int) -> Bool { volleyBlocker(jelly: id) == nil }
 
     #if targetEnvironment(simulator)
-    nonisolated(unsafe) static var startVolleyPending = UserDefaults.standard.integer(forKey: "StartVolley") != 0
+    nonisolated(unsafe) static var startVolleyPending = VolleyDev.integer(forKey: "StartVolley") != 0
     nonisolated(unsafe) static var startVolleyFrames = 0
     #endif
 
@@ -201,7 +203,16 @@ extension GameCare {
     // MARK: input
 
     /// The floating joystick: x toward the screen's right (+x on the court), y toward the camera (+z), magnitude 0...1.
-    func volleyStick(_ v: SIMD2<Float>) { guard volley.live else { return }; volley.sim?.setStick(v) }
+    func volleyStick(_ v: SIMD2<Float>) { guard volley.live else { return }; volley.sim?.setStick(Self.volleyScreenToCourt(v, azimuth: VolleyDrive.viewAzimuth)) }
+    /// A 2D input on the SCREEN (x right, y down) becomes a court vector (x along the net line toward the rival, z toward the screen's bottom edge at azimuth 0) for a camera at `azimuth`
+    /// (GameCamera.beachViewAzimuth: the eye sits at (sin az, cos az) of the target, so screen-right is (cos az, -sin az) on the court and screen-down, toward the eye, is (sin az, cos az)).
+    /// The diagonal view (az about -35 degrees, portrait phone / iPad) is rotated; the side view (a phone held sideways, az 13 degrees) is the old mapping on purpose (identity), so it plays as before.
+    /// Pure and static: the capture aid and the tests call it too. Length is kept (a rotation), so a full stick stays full and the aim never reaches further than before.
+    nonisolated static func volleyScreenToCourt(_ v: SIMD2<Float>, azimuth az: Float) -> SIMD2<Float> {
+        guard az < -0.3 else { return v }
+        let c = cosf(az), sn = sinf(az)
+        return SIMD2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
+    }
     /// The Hit button went down (serves / tosses on his serve; otherwise bump, set, spike, dig or block by the situation).
     /// `touched`: when the finger landed (the event's own time), so the grade is taken at the touch and not at the next sim step.
     func volleyTap(touched: Date? = nil) {
@@ -214,7 +225,7 @@ extension GameCare {
         volley.sim?.tap(lag: lag)
     }
     /// A swipe on the Hit button: where the hit is aimed (nil: auto-aim to the open spot).
-    func volleyAim(_ a: SIMD2<Float>?) { guard volley.live else { return }; volley.sim?.setAim(a) }
+    func volleyAim(_ a: SIMD2<Float>?) { guard volley.live else { return }; volley.sim?.setAim(a.map { simd_clamp(Self.volleyScreenToCourt($0, azimuth: VolleyDrive.viewAzimuth), SIMD2(repeating: -1), SIMD2(repeating: 1)) }) }          // (the thumb's way on the screen = the ball's way on the court; see volleyScreenToCourt)
     /// Double-tap on one of your two Jelbies.
     func volleySwitch(to i: Int) { guard volley.live else { return }; volley.sim?.switchTo(i, manual: true); volley.refreshUI() }
 
@@ -240,6 +251,7 @@ extension GameCare {
             }
             RoomLayout.apply(RoomCatalog.beach)
             GameCamera.configureBeach()
+            VolleyDrive.viewAzimuth = GameCamera.beachViewAzimuth          // (the camera in use is the beach's from this step on: the bodies stand at its heading through the arrive fade and the coach card, not at the side view's)
             syncDecor()
             // the visitors: the opponents (and a partner when the Jelbie plays alone)
             var bodies: [JellyActor] = [w.roster[pid]]
@@ -271,6 +283,7 @@ extension GameCare {
             }
             w.lastScore = [0, 0]
         case .home:
+            VolleyDrive.viewAzimuth = VolleyDrive.defaultAzimuth
             GameCare.volleySlowScale = 1; w.slowLeft = 0
             for a in w.players { a.brain?.volleyEnd(sim: a.sim, skinner: a.skinner) }
             for v in w.visitors { visitorPutAway(v.actor) }
@@ -309,6 +322,7 @@ extension GameCare {
 
     func tickVolley(_ actors: [JellyActor], dt: Float) {
         let w = volleyWork
+        if volley.active { VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth }          // (before every early return below: the arrive fade, the coach card and "Go home?" stand at the heading of the camera in use)
         #if targetEnvironment(simulator)
         if Self.startVolleyPending, !volley.active, w.wait == nil {          // capture aid: `-StartVolley 1` match
             Self.startVolleyFrames += 1
@@ -317,7 +331,7 @@ extension GameCare {
                     if Self.startVolleyFrames % 120 == 0 { volleyAidLog("STARTVOLLEY blocked: \(why)\n") } }          // (retries every step until the room allows it)
                 else {
                     Self.startVolleyPending = false
-                    startVolley(jelly: 0, mode: .match(volley.book.chosen), seed: UInt64(max(UserDefaults.standard.integer(forKey: "VolleySeed"), 1)))
+                    startVolley(jelly: 0, mode: .match(VolleyDev.string(forKey: "VolleyTier").flatMap(VolleyTier.init(rawValue:)) ?? volley.book.chosen), seed: UInt64(max(VolleyDev.integer(forKey: "VolleySeed"), 1)))
                 }
             }
         }
@@ -344,6 +358,9 @@ extension GameCare {
             volley.sim = s
             return
         }
+        #if targetEnvironment(simulator)
+        if volley.coachPending, VolleyDev.string(forKey: "VolleyDemo") != nil { volley.skipCoach() }          // capture aid: a demo run needs no card
+        #endif
         if volley.coachPending { return }          // the first-match card holds the match still, like the race's card holds its countdown
         if forfeitAsk { return }          // the "Go home?" card holds the match still (ball, score, clocks)
         // where the soft bodies are
@@ -358,6 +375,9 @@ extension GameCare {
             }
             s.setBody(i, x: c.x, z: c.z, lift: max(0, c.y - sb.restCentroid.y), top: top, grounded: b.volley.phase != .air, yaw: b.yaw)
             s.setCrown(i, volleyCrown(a))
+            #if targetEnvironment(simulator)
+            if b.volley.finished, BlobBrain.spikeLogOn { BlobBrain.aidFile(String(format: "MOVEEND p%d team%d act %@ block %d hit %d wallclock %.3f", i, s.players[i].team, "\(s.players[i].act)", b.volley.block ? 1 : 0, b.volley.hit ? 1 : 0, Date().timeIntervalSince1970) + "\n") }          // (measuring aid with -VolleyHitLog: every jump / dive that ends, and whether the ball was touched in it; the misses)
+            #endif
             if b.volley.finished { s.bodyDone(i) }
             else if b.volley.phase == .ground, s.players[i].act != .stand, s.players[i].actT > 0.3 { s.bodyDone(i) }
         }
@@ -369,9 +389,9 @@ extension GameCare {
         #if targetEnvironment(simulator)
         volleyDemo(&s)
         volleyGapAid(s)
-        if UserDefaults.standard.object(forKey: "VolleyLandscape") != nil, !w.rotated {          // capture aid: `-VolleyLandscape 1` the court on its side, `0` upright again
+        if VolleyDev.object(forKey: "VolleyLandscape") != nil, !w.rotated {          // capture aid: `-VolleyLandscape 1` the court on its side, `0` upright again
             w.rotated = true
-            (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: UserDefaults.standard.bool(forKey: "VolleyLandscape") ? .landscapeRight : .portrait))
+            (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: VolleyDev.bool(forKey: "VolleyLandscape") ? .landscapeRight : .portrait))
         }
         #endif
         s.tick(dt: dt)
@@ -381,6 +401,10 @@ extension GameCare {
             a.brain?.volley.restYaw = s.players[i].faceGoal ?? VolleySim.restYaw(team: s.players[i].team)          // (he looks at the ball while it is his to play)
         }
         for e in events { applyVolley(e, &s) }
+        for (i, a) in w.players.enumerated() where i < s.players.count {          // (the contact plan: where and when the ball meets each body that has begun a move; refreshed every step)
+            guard let b = a.brain else { continue }
+            if s.players[i].cooldown <= 0, var pl = s.predictContact(i) { if let old = b.volley.plan, old.kind == pl.kind { pl.eta0 = old.eta0 }; b.volley.plan = pl } else { b.volley.plan = nil }
+        }
         // the slow beat of a match-point spike (real time: 0.6 s at 0.3x)
         if w.slowLeft > 0 { w.slowLeft -= dt / max(GameCare.volleySlowScale, 0.1); if w.slowLeft <= 0 { GameCare.volleySlowScale = 1 } }
         volley.bodyPos = w.players.enumerated().compactMap { i, a in i < s.players.count ? SIMD3(s.players[i].x, s.players[i].top, s.players[i].z) : nil }
@@ -427,11 +451,15 @@ extension GameCare {
         func body(_ i: Int) -> JellyActor? { w.players.indices.contains(i) ? w.players[i] : nil }
         let now = CACurrentMediaTime()
         #if targetEnvironment(simulator)
-        if UserDefaults.standard.object(forKey: "VolleyLog") != nil { print("VOLLEYEV \(e)") }
+        if VolleyDev.object(forKey: "VolleyLog") != nil { print("VOLLEYEV \(e)") }
         #endif
         switch e {
         case .jump(let i, let dx, let dz, let apex, let block): if let a = body(i) { a.brain?.volleyJump(sim: a.sim, dx: dx, dz: dz, apex: apex, block: block) }
-        case .spike(let i): body(i)?.brain?.volleySpike()
+        case .spike(let i):
+            body(i)?.brain?.volleySpike()
+            #if targetEnvironment(simulator)
+            body(i)?.brain?.volley.trigClock = s.clock
+            #endif
         case .face(let i, let yaw): body(i)?.brain?.volley.faceYaw = yaw
         case .dive(let i, let dir):
             if let a = body(i) { a.brain?.volleyDive(sim: a.sim, dir: dir) }
@@ -444,6 +472,16 @@ extension GameCare {
                 let d = SIMD2(s.contactBall.x - s.players[i].x, s.contactBall.z - s.players[i].z), l = simd_length(d)
                 let ang = l < VolleyTuning.overheadRadius ? 0 : acosf(max(-1, min(1, simd_dot(VolleySim.forward(b.yaw), d / l)))) * 180 / .pi
                 volleyAidLog(String(format: "TOUCH p%d %@ angle %.0f off %.2f t %.2f\n", i, "\(kind)", ang, l, s.clock))
+            }
+            #endif
+            #if targetEnvironment(simulator)
+            if BlobBrain.spikeLogOn, let b = a.brain, s.players.indices.contains(i) {
+                let pre = s.contactBall, post = SIMD3(s.ball.pos.x, s.ball.pos.y, s.ball.z)
+                b.spikeLogHit(sim: a.sim, pre: pre, post: post, extra: String(format: "p%d team%d depth %.3f act %@ kind %@ q %@ trig->hit %.3f moveT %.3f actT %.3f planEta %.3f planEta0 %.3f planErr %.3f planPred %d src %@ out(%.2f,%.2f,%.2f) wallclock %.3f", i, s.players[i].team, abs(pre.z - s.players[i].z), "\(s.players[i].act)", "\(kind)", "\(quality)", s.clock - b.volley.trigClock, s.players[i].moveT, s.players[i].actT, Float(b.volley.plan?.eta ?? -1.0), Float(b.volley.plan?.eta0 ?? -1.0), Float(b.volley.plan.map { simd_length($0.point - pre) } ?? -1.0), (b.volley.plan?.predicted ?? false) ? 1 : 0, s.lastHitZone ? "ZONE" : "samples", s.ball.vel.x, s.ball.vel.y, s.ball.vz, Date().timeIntervalSince1970))
+            }
+            if BlobBrain.spikeLogOn, w.players.count >= 4, s.players.indices.contains(i) {          // measuring aid: body to body at the hit, the hitter and his team-mate (soft-body centres and the sim's own spots, x-z, in world units; a body is ~1.1 wide)
+                let m = i ^ 1, ca = w.players[i].sim.centroid(), cm = w.players[m].sim.centroid()
+                volleyAidLog(String(format: "MATES p%d team%d kind %@ act %@ mateAct %@ soft %.3f simspot %.3f wallclock %.3f\n", i, s.players[i].team, "\(kind)", "\(s.players[i].act)", "\(s.players[m].act)", hypotf(ca.x - cm.x, ca.z - cm.z), hypotf(s.players[i].x - s.players[m].x, s.players[i].z - s.players[m].z), Date().timeIntervalSince1970))
             }
             #endif
             a.brain?.volleyImpact(sim: a.sim, kind: kind, quality: quality, ball: point + normal * VolleyTuning.ballR * 0.65, normal: normal, speed: speed)
@@ -483,6 +521,7 @@ extension GameCare {
         case .point(let team, let out):
             AudioHub.shared.play(.volleyPoint)
             AudioHub.shared.play(.whistle, volume: 0.5)
+            for (i, a) in w.players.enumerated() where i / 2 == 1 - team { a.brain?.volleySad() }          // (the team that lost the point sags a little; the winners cheer on `.cheer`)
             A11yEvents.say(String(format: "%@%@. %d to %d", team == 0 ? "Point for you" : "Point for them", out ? ", out" : "", s.score[0], s.score[1]), .high)
         case .cheer(let team):
             for (i, a) in w.players.enumerated() where i / 2 == team { a.brain?.volleyCheer(sim: a.sim) }
@@ -525,14 +564,14 @@ extension GameCare {
 
 extension GameCare {
     /// Capture aid (the simulator only): `-VolleySlow 0.15` slows the court's time; `-VolleyDemo rally|bonk|spike|dig|serve|cheer|sprint` plays one move over and over for the review sheet.
-    nonisolated(unsafe) static let volleyTimeScale: Float = { let v = Float(UserDefaults.standard.double(forKey: "VolleySlow")); return v > 0 ? v : 1 }()
+    nonisolated(unsafe) static let volleyTimeScale: Float = { let v = Float(VolleyDev.double(forKey: "VolleySlow")); return v > 0 ? v : 1 }()
     /// The match-point slow beat (0.3 for a moment), multiplied into the court's time.
     nonisolated(unsafe) static var volleySlowScale: Float = 1
 
     #if targetEnvironment(simulator)
     /// Where the capture aids print: the file named by `-VolleyAidLog <path>` (appended to), else stderr.
     func volleyAidLog(_ line: String) {
-        if let path = UserDefaults.standard.string(forKey: "VolleyAidLog") {
+        if let path = VolleyDev.string(forKey: "VolleyAidLog") {
             if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
             if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         } else { FileHandle.standardError.write(Data(line.utf8)) }
@@ -541,7 +580,7 @@ extension GameCare {
     /// Capture aid: `-VolleyGap 1` tracks the least centre-to-centre distance of each team's two real soft bodies (a body is ~1.1 wide) and prints it every 2 s, with the
     /// wall-clock time of each second's closest moment when it is under 1.8 (to find the frames in a screen recording).
     func volleyGapAid(_ sim: VolleySim) {
-        guard UserDefaults.standard.bool(forKey: "VolleyGap"), volley.bodyPos.count >= 4 else { return }
+        guard VolleyDev.bool(forKey: "VolleyGap"), volley.bodyPos.count >= 4 else { return }
         let w = volleyWork
         for team in 0..<2 {
             let a = volley.bodyPos[team * 2], b = volley.bodyPos[team * 2 + 1]
@@ -562,7 +601,7 @@ extension GameCare {
     }
 
     func volleyDemo(_ s: inout VolleySim) {
-        guard let k = UserDefaults.standard.string(forKey: "VolleyDemo"), s.players.indices.contains(s.controlled) else { return }
+        guard let k = VolleyDev.string(forKey: "VolleyDemo"), s.players.indices.contains(s.controlled) else { return }
         let w = volleyWork
         let p = s.players[s.controlled]
         switch k {
@@ -579,11 +618,60 @@ extension GameCare {
             if Int(s.clock * 4) != w.demoStage { w.demoStage = Int(s.clock * 4); volleyAidLog(String(format: "SERVEBLOCK t=%.2f phase=%@ controlled=%d server=%d x=%.2f behind=%d assisted=%d/%d\n", s.clock, "\(s.phase)", s.controlled, s.servingPlayer, s.players[s.servingPlayer].x, s.serverBehindLine ? 1 : 0, s.autoMove ? 1 : 0, s.autoJump ? 1 : 0)) }
             if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
             if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+        case "stickproof":          // `-VolleyDemo stickproof`: four screen drags (right, left, up, down; 1.0 s each, 0.6 s rest between) through the SAME transform the real stick uses; the ball is held high over the rivals' court so the player is free in the rally; logs how far he moved on the court and on the screen
+            if s.phase != .rally { s.debugRally(possession: 1, touches: 2) }
+            s.debugBall(pos: SIMD2(2.5, 6), vel: .zero, z: 0)
+            if s.controlled == s.servingPlayer { s.switchTo(1 - s.controlled, manual: true) }          // (the server stays under his toss until the ball is struck; the partner is free)
+            let tt = s.clock.truncatingRemainder(dividingBy: 6.4), seg = Int(tt / 1.6), drag = tt - Float(seg) * 1.6 < 1.0
+            let drags: [SIMD2<Float>] = [SIMD2(1, 0), SIMD2(-1, 0), SIMD2(0, -1), SIMD2(0, 1)]          // (screen: x right, y down)
+            let az = VolleyDrive.viewAzimuth
+            s.setStick(drag ? Self.volleyScreenToCourt(drags[seg], azimuth: az) : .zero)
+            if drag, w.demoStage != seg + 1 { w.demoStage = seg + 1; w.demoPos = SIMD2(p.x, p.z) }
+            if !drag, w.demoStage == seg + 1 {
+                w.demoStage = 0
+                let d = SIMD2(p.x - w.demoPos.x, p.z - w.demoPos.y)
+                volleyAidLog(String(format: "STICKPROOF %@ t %.2f az %.3f phase %@ act %@ moved on the court (%.2f, %.2f) = on the screen: right %.2f down %.2f\n", ["drag right", "drag left", "drag up", "drag down"][seg], s.clock, az, "\(s.phase)", "\(p.act)", d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
+            }
+        case "aimproof":          // `-VolleyDemo aimproof`: the four thumb slides on Hit through the real aim transform: where the aimed ball goes on the court (VolleySim.aimTarget: x 0.95 per unit, z 0.9) and on the screen
+            if s.clock - w.demoT > 0.5 {
+                w.demoT = s.clock
+                let az = VolleyDrive.viewAzimuth
+                for (n, t) in [("slide right", SIMD2<Float>(1, 0)), ("slide left", SIMD2(-1, 0)), ("slide up", SIMD2(0, -1)), ("slide down", SIMD2(0, 1))] {
+                    let a = simd_clamp(Self.volleyScreenToCourt(t, azimuth: az), SIMD2(repeating: -1), SIMD2(repeating: 1))
+                    let d = SIMD2(0.95 * a.x, 0.9 * a.y)
+                    volleyAidLog(String(format: "AIMPROOF %@ aim (%.2f, %.2f) ball goes court (%.2f, %.2f) on screen: right %.2f down %.2f\n", n, a.x, a.y, d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
+                }
+            }
         case "bonk", "spike":
             guard s.phase == .rally else { return }
             let b = s.ball
             s.setStick(SIMD2(max(-1, min(1, (b.pos.x - p.x) / 0.9)), max(-1, min(1, (b.z - p.z) / 0.9))))
             if p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03 { s.tap() }
+        case "spikeset":          // capture aid: `-VolleyDemo spikeset` throws a high set to a net player every 5 s and he spikes it (`-VolleyDemoTeam 0|1|2`: our side with the player's own taps, theirs by the computer, alternating; `-VolleyTapOffset s` taps that many seconds early (-) or late (+) of the ideal moment; `-VolleyTier tidal` so the rivals attack)
+            guard s.phase != .intro else { return }
+            if s.clock - w.demoT > 5 || w.demoT > s.clock || (s.phase != .rally && s.clock - w.demoT > 1.5) {          // (a point ended: the next set comes at once; the score is wiped so the match never ends)
+                w.demoT = s.clock; w.demoStage += 1
+                s.score = [0, 0]; s.winner = nil
+                let want = VolleyDev.object(forKey: "VolleyDemoTeam") == nil ? 0 : VolleyDev.integer(forKey: "VolleyDemoTeam")
+                w.demoTeam = want == 2 ? w.demoStage % 2 : want
+                let sd: Float = w.demoTeam == 0 ? -1 : 1
+                let k = Float(w.demoStage % 5) - 2
+                let bx = w.demoTeam == 0 ? max(-1.9, min(-0.95, p.x + 0.8)) : sd * (1.25 + 0.18 * k)
+                s.debugRally(possession: w.demoTeam, touches: 2)
+                s.debugBall(pos: SIMD2(bx, 3.0 + 0.12 * k), vel: .zero, z: w.demoTeam == 0 ? max(-0.6, min(0.6, p.z)) : 0.2 * k)
+            }
+            if w.demoTeam == 1, VolleyDev.bool(forKey: "VolleyBlock"), s.phase == .rally {          // capture aid: `-VolleyBlock 1` with `-VolleyDemoTeam 1`: the player stands at the net and blocks the rivals' spike (taps when the button says Block)
+                s.setStick(SIMD2(max(-1, min(1, (-0.9 - p.x) / 0.5)), max(-1, min(1, (s.ball.z - p.z) / 0.5))))
+                if s.hitLabel == "Block", p.act == .stand, s.ring.map({ $0.tau - $0.lead < 0.017 }) ?? true { s.tap() }
+            }
+            if w.demoTeam == 0, s.phase == .rally {
+                let b = s.ball
+                let tx = s.ring?.x ?? b.pos.x, tz = s.ring?.z ?? b.z
+                s.setStick(SIMD2(max(-1, min(1, (tx - p.x) / 0.9)), max(-1, min(1, (tz - p.z) / 0.9))))
+                let off = Float(VolleyDev.double(forKey: "VolleyTapOffset"))
+                if p.act == .stand, let r = s.ring, r.tau - r.lead - off < 0.017 { s.tap() }
+                if VolleyDev.object(forKey: "VolleyTap2") != nil, p.act == .jump, !p.grounded, !p.spikePlanned, p.actT > 0.15 + Float(VolleyDev.double(forKey: "VolleyTap2")) { s.tap() }
+            }
         case "dig":
             guard s.phase == .rally else { return }
             if !w.ballShown || s.clock - w.demoT > 4.5 { w.demoT = s.clock; w.demoStage = 0 }

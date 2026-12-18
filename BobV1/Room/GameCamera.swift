@@ -221,6 +221,7 @@ enum GameCamera {
 
     /// Camera elevation over the track (rad) and the z the view is centred on (a third of the way up the track).
     static let raceElevation: Float = 19 * .pi / 180
+    /// (Kept at the 12.5 u track's value, -2.0: the finish line keeps its place on every screen; the start line is 3.5 u further back and still in frame.)
     static let raceTargetZ: Float = RaceTuning.startZ + RaceTuning.length * 0.40
     /// Half the width (world units) the frame must hold at the finish line, which is the nearest thing: three lanes, a body either side and the gantry;
     /// it fills `raceFill` of the screen's half width there.

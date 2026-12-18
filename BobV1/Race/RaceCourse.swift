@@ -224,7 +224,7 @@ nonisolated struct RaceCourse: Equatable, Sendable {
     }
 
     /// The Puddle: the race before courses existed, one straight along +z from the start line to the finish.
-    static let puddle = RaceCourse(tier: .puddle, segments: [.straight(RaceTuning.length)])
+    static let puddle = RaceCourse(tier: .puddle, segments: [.straight(RaceTuning.puddleLength)], start: SIMD2(0, RaceTuning.puddleStartZ))
 
     static func deg(_ d: Float) -> Float { d * .pi / 180 }
 

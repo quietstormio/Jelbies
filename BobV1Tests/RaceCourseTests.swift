@@ -46,12 +46,12 @@ final class PuddleGoldenTests: XCTestCase {
     }
 
     static let goldens: [Golden] = [
-        Golden(seed: 1, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0xf72452cd1bf728a9, placings: [0, 1, 2], times: [0x4156eecc, 0x415f774c, 0x417d10c8], trips: [2, 0, 1]),
-        Golden(seed: 2, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0x70188ad4b9752886, placings: [2, 1, 0], times: [0x41819972, 0x417bbb74, 0x415f3308], trips: [3, 2, 0]),
-        Golden(seed: 3, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0xd941405a80156ed5, placings: [0, 1, 2], times: [0x4163bb8c, 0x41684410, 0x4171995c], trips: [1, 0, 2]),
-        Golden(seed: 4, player: RacerStats(waddle: 0.35, focus: 0.3), taps: 5, hash: 0xafb6af411642691, placings: [0, 2, 1], times: [0x4174cc8c, 0x419ddd9a, 0x418d3300], trips: [1, 6, 2]),
-        Golden(seed: 5, player: RacerStats(waddle: 0.9, focus: 0.8), taps: 9, hash: 0xb05b85526e586e7b, placings: [0, 2, 1], times: [0x4121ddf0, 0x41340000, 0x4125ddec], trips: [0, 0, 0]),
-        Golden(seed: 6, player: RacerStats(waddle: 0.45, focus: 0.5), taps: 2.5, hash: 0xa693eb545932e652, placings: [1, 2, 0], times: [0x41accc7a, 0x415ccca4, 0x417a6620], trips: [1, 0, 1]),
+        Golden(seed: 1, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0x1d872ad8030aa58a, placings: [0, 1, 2], times: [0x4186aa7e, 0x418a8858, 0x419c8846], trips: [2, 0, 1]),
+        Golden(seed: 2, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0x9fd81313db93abb1, placings: [2, 1, 0], times: [0x41a7bb6e, 0x41a2cc84, 0x418d9966], trips: [3, 3, 0]),
+        Golden(seed: 3, player: RacerStats(waddle: 0.5, focus: 0.5), taps: 4, hash: 0x39a292c1dfb203d7, placings: [0, 2, 1], times: [0x418d10de, 0x419d7734, 0x4196662a], trips: [1, 0, 2]),
+        Golden(seed: 4, player: RacerStats(waddle: 0.35, focus: 0.3), taps: 5, hash: 0xc88d37223a755ab5, placings: [0, 2, 1], times: [0x41b19942, 0x41d843c6, 0x41c3dd74], trips: [3, 9, 6]),
+        Golden(seed: 5, player: RacerStats(waddle: 0.9, focus: 0.8), taps: 9, hash: 0xd6b01b2557d33c72, placings: [0, 2, 1], times: [0x414dddc4, 0x4164cc9c, 0x4157bb98], trips: [0, 0, 0]),
+        Golden(seed: 6, player: RacerStats(waddle: 0.45, focus: 0.5), taps: 2.5, hash: 0xf296eee80cd18e4e, placings: [1, 2, 0], times: [0x41d332ba, 0x4198eeb0, 0x41a2cc84], trips: [1, 0, 2]),
     ]
 
     func testPuddleReproducesThePreCourseRaceBitForBit() {
@@ -72,16 +72,16 @@ final class PuddleGoldenTests: XCTestCase {
     }
 
     /// The body-driven race on the straight (RaceBodyRig, the game's glue): progress and heading every 30 ticks, recorded before the course model.
-    /// Re-recorded 2026-11-05 (was 0xea4ce5cabf84a496, 2026-10-20): the body's pz / yaw transcript drifted with the brain changes since; `bodyGoldenLast` (steps / trips / finish) is unchanged.
-    static let bodyGoldenHash: UInt64 = 0x562ed28029459960
-    static let bodyGoldenLast = "S44/1/1097893964"
+    /// Re-recorded 2026-12-18 for the 16 u first course (run(27), was run(22); S44/1/1097893964 before). Re-recorded 2026-11-05 (was 0xea4ce5cabf84a496, 2026-10-20): the body's pz / yaw transcript drifted with the brain changes since; `bodyGoldenLast` (steps / trips / finish) is unchanged.
+    static let bodyGoldenHash: UInt64 = 0x4c88c63832340d4a
+    static let bodyGoldenLast = "S56/1/1101170752"
 
     static func bodyRun(course: RaceCourse? = nil) -> [String] {
         let r = RaceBodyRig(waddle: 0.5, tapsPerSecond: 5, focus: 0.3, seed: 7, course: course)
         r.rig.renderSamples = false
         var parts: [String] = []
         var n = 0
-        r.run(22) { n += 1; if n % 30 == 0 { parts.append("\(n):\(r.rig.brain.pz.bitPattern):\(r.rig.brain.yaw.bitPattern)") } }
+        r.run(27) { n += 1; if n % 30 == 0 { parts.append("\(n):\(r.rig.brain.pz.bitPattern):\(r.rig.brain.yaw.bitPattern)") } }
         parts.append("S\(r.sim.racers[0].stepCount)/\(r.sim.racers[0].tap.trips)/\(r.sim.racers[0].finishTime.map { String($0.bitPattern) } ?? "nil")")
         return parts
     }
@@ -92,7 +92,7 @@ final class PuddleGoldenTests: XCTestCase {
         XCTAssertEqual(a.last, Self.bodyGoldenLast)
         // the same through the course model's straight, placed where the rig stands (the general path on a straight is exact)
         let r0 = RaceBodyRig(waddle: 0.5, tapsPerSecond: 5, focus: 0.3, seed: 7)
-        let straight = RaceCourse.straight(from: SIMD2(r0.rig.root.x, r0.rig.brain.pz), heading: 0, length: RaceTuning.length)
+        let straight = RaceCourse.straight(from: SIMD2(r0.rig.root.x, r0.rig.brain.pz), heading: 0, length: RaceTuning.puddleLength)
         XCTAssertLessThan(simd_distance(straight.lanePoint(1, at: 0), SIMD2(r0.rig.brain.px, r0.rig.brain.pz)), 1e-3, "the straight starts where the rig stands")
         XCTAssertEqual(Self.bodyRun(course: straight), a, "the course path on a straight is the old path to the bit")
     }
@@ -101,22 +101,22 @@ final class PuddleGoldenTests: XCTestCase {
     /// glue fed the race before the course model).
     func testPuddleLookupsAreExact() {
         let c = RaceCourse.puddle
-        XCTAssertEqual(c.length, RaceTuning.length)
+        XCTAssertEqual(c.length, RaceTuning.puddleLength)
         XCTAssertTrue(c.isStraight)
         for k in 0...50 {
-            let s = Float(k) / 50 * RaceTuning.length
+            let s = Float(k) / 50 * RaceTuning.puddleLength
             let p = c.pose(at: s)
             XCTAssertEqual(p.heading, 0); XCTAssertEqual(p.curvature, 0)
-            XCTAssertEqual(p.pos.x, 0); XCTAssertEqual(p.pos.y, RaceTuning.startZ + s)
+            XCTAssertEqual(p.pos.x, 0); XCTAssertEqual(p.pos.y, RaceTuning.puddleStartZ + s)
             for lane in 0..<3 {
                 let q = c.lanePoint(lane, at: s)
-                XCTAssertEqual(q.x, RaceTuning.laneX(lane)); XCTAssertEqual(q.y, RaceTuning.startZ + s)
+                XCTAssertEqual(q.x, RaceTuning.laneX(lane)); XCTAssertEqual(q.y, RaceTuning.puddleStartZ + s)
             }
             XCTAssertNil(c.turnRadius(at: s)); XCTAssertFalse(c.inBump(at: s))
         }
-        for lane in 0..<3 { for z in [Float(-7.3), -7, -3.21, 0.5, 5.5, 6.7] { for dx in [Float(-0.3), 0, 0.17] {
-            XCTAssertEqual(c.progress(of: SIMD2(RaceTuning.laneX(lane) + dx, z), lane: lane, near: nil), z - RaceTuning.startZ, "progress is pz - startZ exactly")
-            XCTAssertEqual(c.progress(of: SIMD2(RaceTuning.laneX(lane) + dx, z), lane: lane, near: 3), z - RaceTuning.startZ)
+        for lane in 0..<3 { for z in [Float(-10.8), -10.5, -3.21, 0.5, 5.5, 6.7] { for dx in [Float(-0.3), 0, 0.17] {
+            XCTAssertEqual(c.progress(of: SIMD2(RaceTuning.laneX(lane) + dx, z), lane: lane, near: nil), z - RaceTuning.puddleStartZ, "progress is pz - puddleStartZ exactly")
+            XCTAssertEqual(c.progress(of: SIMD2(RaceTuning.laneX(lane) + dx, z), lane: lane, near: 3), z - RaceTuning.puddleStartZ)
         } } }
     }
 }
@@ -133,7 +133,7 @@ final class CourseModelTests: XCTestCase {
         for t in Self.tiers {
             let c = RaceCourse.course(t)
             XCTAssertEqual(c.tier, t)
-            XCTAssertEqual(c.pose(at: 0).pos, SIMD2(0, RaceTuning.startZ), "\(t): starts on the start line")
+            XCTAssertEqual(c.pose(at: 0).pos, SIMD2(0, t == .puddle ? RaceTuning.puddleStartZ : RaceTuning.startZ), "\(t): starts on the start line")
             XCTAssertEqual(c.pose(at: 0).heading, 0)
             XCTAssertEqual(wrapAngle(c.pose(at: c.length).heading), 0, accuracy: 1e-4, "\(t): finishes facing +z")
             XCTAssertEqual(c.netTurn, 0, accuracy: 1e-4, "\(t): turns as much left as right")

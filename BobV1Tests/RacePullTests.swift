@@ -715,14 +715,14 @@ final class RacePullTests: XCTestCase {
     /// Stage A2's rivals, pinned: every racer's finish time (-1 = none) and the number of `.hop` events, seeds 1...4 x six courses (the Whirlpool rows were added with the course; the five before are untouched) x afk / steady, with the A2 numbers.
     /// (Later stages add a mirror; with `mirror = false` these must not move.) `PULLGOLDEN=1` prints the table instead of asserting.
     static let a2Golden: [String: (times: [Float], hops: Int)] = [
-        "puddle-afk-1": ([-1.0000, 16.8496, 22.2068], 72),
-        "puddle-afk-2": ([-1.0000, 23.0186, 19.9397], 78),
-        "puddle-afk-3": ([-1.0000, 20.8788, 24.2914], 79),
-        "puddle-afk-4": ([-1.0000, 20.3477, 20.3989], 78),
-        "puddle-steady-1": ([11.1784, -1.0000, -1.0000], 82),
-        "puddle-steady-2": ([12.4533, -1.0000, -1.0000], 87),
-        "puddle-steady-3": ([11.0170, -1.0000, -1.0000], 79),
-        "puddle-steady-4": ([11.1678, -1.0000, -1.0000], 84),
+        "puddle-afk-1": ([-1.0000, 21.2757, 28.9187], 92),
+        "puddle-afk-2": ([-1.0000, 28.2826, 26.4711], 100),
+        "puddle-afk-3": ([-1.0000, 25.5919, 28.7758], 97),
+        "puddle-afk-4": ([-1.0000, 25.9572, 25.4355], 99),
+        "puddle-steady-1": ([14.5907, -1.0000, -1.0000], 99),
+        "puddle-steady-2": ([15.2560, -1.0000, -1.0000], 101),
+        "puddle-steady-3": ([14.1444, -1.0000, -1.0000], 95),
+        "puddle-steady-4": ([14.0590, -1.0000, -1.0000], 100),
         "ripple-afk-1": ([-1.0000, 25.5148, 29.7176], 100),
         "ripple-afk-2": ([-1.0000, 30.9562, 31.2492], 110),
         "ripple-afk-3": ([-1.0000, 29.0923, 27.8925], 104),

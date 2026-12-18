@@ -65,7 +65,7 @@ struct VolleyLobby: View {
         .environment(\.lobbyTheme, .beach)
         .accessibilityElement(children: .contain).accessibilityIdentifier("volley-lobby")
         .onAppear {
-            switch UserDefaults.standard.string(forKey: "LobbyAuto") {          // capture aid: -LobbyAuto volleyHow
+            switch VolleyDev.string(forKey: "LobbyAuto") {          // capture aid: -LobbyAuto volleyHow
             case "volleyHow": sheet = .how
             default: break
             }
