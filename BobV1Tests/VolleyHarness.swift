@@ -200,7 +200,7 @@ struct VolleyScript {
         if p.aimCycle, cycle % p.aimEvery == 0, !p.aimSpikeOnly || s.touches[0] >= 2 { let ang = Float(cycle) * 2.399963; s.setAim(SIMD2(cosf(ang), sinf(ang)) * 0.95) }
         if p.alwaysSpike, me.act == .jump, !me.grounded, !spikeSent, me.actT > VolleyTuning.crouch + 0.04 { s.tap(); spikeSent = true; taps += 1 }
         if p.spam, now - lastSpam >= 0.25 { lastSpam = now; s.tap(); taps += 1 }
-        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, s.hitLabel != "Toss" {
+        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, !s.serverMayToss {
             if s.phaseT < 0.02 { chaosTaps = [rng.range(0, 2.4), rng.range(0, 2.4)].sorted(); serveWalkDir = SIMD2(rng.next() < 0.5 ? -1 : 1, rng.next() < 0.5 ? -1 : 1) }
             s.setStick(serveWalkDir)
             while let t = chaosTaps.first, s.phaseT >= t { chaosTaps.removeFirst(); s.tap(); taps += 1 }

@@ -192,4 +192,23 @@ final class VolleyFix6Tests: XCTestCase {
             XCTAssertEqual(m.hServeWhiffs, 0, "move \(c.move) jump \(c.jump)")
         }
     }
+
+    // MARK: 5 · the serve button and prompt follow the condition the tap uses
+
+    func testServeButtonAndPromptFollowWhatTheTapDoes() {
+        var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 5, firstServe: 0)
+        toServeWait(&s)
+        var checked = 0, lit = 0, dimmed = 0
+        for k in 0..<(60 * 8) {
+            guard s.phase == .serveWait else { break }
+            s.setBody(0, x: -1.0, z: 0, lift: 0, top: 1.35, grounded: true)          // (held in front of the line: only the stall guard can start the serve)
+            XCTAssertEqual(s.hitLabel, "Toss", "tick \(k): the serve label, never Hit")
+            XCTAssertEqual(s.hitDimmed, !s.serverMayToss, "tick \(k): the button is dimmed exactly when a tap will not toss")
+            if s.serverMayToss { lit += 1 } else { dimmed += 1 }
+            checked += 1
+            s.tick(dt: 1.0 / 60); _ = s.takeEvents()
+        }
+        XCTAssertGreaterThan(dimmed, 300); XCTAssertGreaterThan(lit, 10, "the stall guard ran out and the button lit up")
+        XCTAssertGreaterThan(checked, 0)
+    }
 }

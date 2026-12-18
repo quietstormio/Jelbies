@@ -184,7 +184,7 @@ final class VolleyFlow {
         var u = VolleyUI()
         u.phase = s.phase; u.score = s.score; u.serveTeam = s.server
         u.waitingToServe = s.waitingToServe; u.humanServes = s.waitingToServe && s.servingPlayer == s.controlled
-        u.serveBehind = s.serverBehindLine
+        u.serveBehind = s.serverMayToss          // (the same condition the tap uses: after the stall guard a tap tosses, so the button is lit and the prompt is the serve line)
         u.rally = s.rallyHits
         u.airborne = s.players.indices.contains(s.controlled) ? !s.players[s.controlled].grounded : false
         u.controlled = s.controlled

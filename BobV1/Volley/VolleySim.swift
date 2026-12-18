@@ -404,8 +404,12 @@ nonisolated struct VolleySim: Sendable {
         return simd_distance(SIMD2(xAfter(tH), zAfter(tH)), SIMD2(pm.x, pm.z)) < 0.6
     }
 
-    /// The button is dimmed when a tap now would do nothing: a tap left to his partner.
-    var hitDimmed: Bool { tapDeferred }
+    /// The button is dimmed when a tap now would do nothing: the serve button until a tap will toss (`serverMayToss`, the condition the tap uses), and a tap left to his partner.
+    var hitDimmed: Bool {
+        guard players.indices.contains(controlled) else { return false }
+        if phase == .serveWait, serverIndex == controlled { return !(T.old ? serverBehindLine : serverMayToss) }
+        return tapDeferred
+    }
 
     // MARK: the action: what a tap (or a computer player's decision) does
 
@@ -434,7 +438,7 @@ nonisolated struct VolleySim: Sendable {
     /// What the next tap would do, for the button label.
     var hitLabel: String {
         guard players.indices.contains(controlled) else { return "Hit" }
-        if phase == .serveWait, serverIndex == controlled { return serverMayToss ? "Toss" : "Hit" }          // (not "Toss" until the whole body is behind the line: the button is dimmed and does nothing yet)
+        if phase == .serveWait, serverIndex == controlled { return "Toss" }          // (the serve label all through the walk to the line: the button is dimmed until a tap will toss, `hitDimmed`)
         if servePending, serverIndex == controlled { return "Serve!" }
         guard phase == .rally else { return "Hit" }
         let p = players[controlled]
