@@ -91,7 +91,7 @@ extension GameCamera {
 
     /// Fits the court (its corners, the players' heads and the ball's highest points) into the screen band [yBottom, yTop] (NDC, up positive) at the width `xHalf`: the camera
     /// direction is given, the distance is the smallest that fits and the target is moved so the fitted block's bottom sits on `yBottom` and it is centred sideways.
-    static func fitPose(aspect: Float, az: Float, el: Float, xHalf: Float, yBottom: Float, yTop: Float, courtOnly: Bool = false) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+    static func fitPose(aspect: Float, az: Float, el: Float, xHalf: Float, yBottom: Float, yTop: Float, courtOnly: Bool = false, pan: Float = 0) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
         let th = tanf(fovY / 2)
         let dir = SIMD3<Float>(sinf(az) * cosf(el), sinf(el), cosf(az) * cosf(el))
         let f = -dir
@@ -124,6 +124,7 @@ extension GameCamera {
             let dx = (b.x0 + b.x1) / 2, dy = b.y0 - yBottom
             t += right * (dx * dist * th * aspect) + upv * (dy * dist * th)
         }
+        t -= right * (pan * dist * th * aspect)          // (pan > 0 slides the picture to the right by that much of the half width)
         return (t + dir * dist, t)
     }
 
@@ -142,6 +143,20 @@ extension GameCamera {
         return (eye + (c.eye - eye) * w, target + (c.target - target) * w)
     }
 
+    /// How much closer the phone portrait default sits (1.08 = the Jelmiko about 8 percent taller; more would clip the server's ring, the width is already full). Simulator-only study: `-VolleyZoom <factor>`.
+    static var phoneZoom: Float {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.object(forKey: "VolleyZoom") != nil { return Float(UserDefaults.standard.double(forKey: "VolleyZoom")) }
+        #endif
+        return 1.08
+    }
+    /// The phone zoom's sideways slide (NDC, positive = picture moves right) that keeps the server's ring clear of the left edge. Simulator-only study: `-VolleyPan <ndc>`.
+    static var phonePan: Float {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.object(forKey: "VolleyPan") != nil { return Float(UserDefaults.standard.double(forKey: "VolleyPan")) }
+        #endif
+        return 0.08
+    }
     /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one, and the two blend across the 1.0 ... 1.2 band.
     static func beachPose(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
         let shift = SIMD3<Float>(beachNudge, 0, 0)
@@ -151,7 +166,8 @@ extension GameCamera {
         if p > 0.0001 {
             let a = beachDiagAngles(aspect: aspect), tablet = aspect > 0.6
             // a tablet's controls leave the bottom free, so its block may sit lower and wider (the iPad fills the display)
-            let f = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: tablet ? 0.95 : 0.90, yBottom: tablet ? -0.84 : -0.58, yTop: 0.70)
+            let z: Float = tablet ? 1 : phoneZoom, cy: Float = 0.06          // (phone: the same block scaled about a point near its middle, so the angle and the framing centre stay)
+            let f = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: (tablet ? 0.95 : 0.90) * z, yBottom: tablet ? -0.84 : cy - (cy + 0.58) * z, yTop: tablet ? 0.70 : cy + (0.70 - cy) * z, pan: tablet ? 0 : phonePan)
             eye = f.eye; target = f.target
         }
         if p < 0.9999 {
