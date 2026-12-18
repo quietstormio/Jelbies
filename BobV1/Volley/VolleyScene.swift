@@ -317,12 +317,12 @@ enum BeachScenery {
         while zz < nd - 0.05 { let y1 = sagY(zz) - 0.04; b.roundedBox(centre: V3(0, (0.80 + y1) / 2, zz), half: V3(0.005, (y1 - 0.80) / 2, 0.005), radius: 0.004, segments: 1, aoFloor: false, color: mesh); zz += 0.16 }
 
         // ---- props, all outside the play area (the court and the strips behind both base lines) ----
-        palm(b, x: 8.4, z: -6.0, height: 4.4, lean: -0.55, rng: &rng)
+        palm(b, x: 7.9, z: -6.2, height: 4.3, lean: -0.4, rng: &rng)
         let ux: Float = 0.8, uz: Float = -6.2
         umbrella(b, x: ux, z: uz)
         towel(b, x: 2.0, z: -6.4, yaw: 0.5)
-        sandcastle(b, x: 6.5, z: -8.0)
-        bucket(b, x: 5.3, z: -6.8)
+        sandcastle(b, x: 6.0, z: -8.2)
+        bucket(b, x: 4.9, z: -6.9)
         // shells and a few stones on the sand (small, soft, away from the court)
         for (x, z) in [(3.1 as Float, -4.9 as Float), (7.4, -3.6), (-1.6, 4.4), (5.2, 3.6)] {
             let first = b.mesh.vertices.count
@@ -337,8 +337,8 @@ enum BeachScenery {
             let ctr = W(deg, r, -0.2)
             ParkScenery.lit(b, ctr, rx: rx, ry: ry, rz: rx * 0.7, color: mix(col, haze, 0.38), segments: 20, rings: 8, soft: 0.9)
         }
-        sailboat(b, at: W(31, 16.5, 0), yaw: 0.5, scale: 0.8, sail: c(0.99, 0.98, 0.95), trim: c(0.95, 0.42, 0.40))
-        sailboat(b, at: W(42, 19, 0), yaw: -0.2, scale: 0.95, sail: c(0.99, 0.97, 0.92), trim: c(0.30, 0.62, 0.92))
+        sailboat(b, at: W(30, 16.5, 0), yaw: 0.5, scale: 0.8, sail: c(0.99, 0.98, 0.95), trim: c(0.95, 0.42, 0.40))
+        sailboat(b, at: W(38, 19.5, 0), yaw: -0.2, scale: 0.95, sail: c(0.99, 0.97, 0.92), trim: c(0.30, 0.62, 0.92))
 
         // ---- clouds: round cumulus like the park's (baked white tops fading to a pale blue-grey underside), on the sky ring ----
         let top0 = c(1.0, 1.0, 1.0), under0 = c(0.80, 0.87, 0.95)
@@ -350,8 +350,8 @@ enum BeachScenery {
                 b.mesh.vertices[i].color = SIMD4(mix(under0, top0, sstep(0.05, 0.62, t)), 1)
             }
         }
-        for (deg, y, s0) in [(25 as Float, 2.5 as Float, 1.4 as Float), (36, 3.1, 1.7), (45, 2.0, 1.2), (16, 2.8, 1.1)] {
-            let s = s0 * 0.2, base = W(deg, 24, y), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
+        for (deg, y, s0) in [(25 as Float, 2.5 as Float, 1.4 as Float), (36, 1.9, 1.6), (45, 2.0, 1.2), (16, 2.6, 1.1)] {
+            let s = s0 * 0.2, base = W(deg, 24, y * (GameCamera.aspect > 0.6 ? 0.38 : 1)), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
             puff(base, 2.6 * s, 2.0 * s)
             puff(base - tan * (2.3 * s) + V3(0, -0.3 * s, 0), 1.9 * s, 1.5 * s)
             puff(base + tan * (2.4 * s) + V3(0, -0.25 * s, 0), 2.0 * s, 1.6 * s)
@@ -363,7 +363,6 @@ enum BeachScenery {
     static func sailboat(_ b: RoomMeshBuilder, at p: V3, yaw: Float, scale s: Float, sail: V3, trim: V3) {
         let first = b.mesh.vertices.count
         ParkScenery.lit(b, p + V3(0, 0.1 * s, 0), rx: 1.3 * s, ry: 0.6 * s, rz: 0.46 * s, color: c(0.98, 0.97, 0.94), segments: 14, rings: 6)
-        ParkScenery.lit(b, p + V3(0, 0.30 * s, 0), rx: 1.15 * s, ry: 0.1 * s, rz: 0.46 * s, color: trim, segments: 14, rings: 3)
         b.roundedBox(centre: p + V3(0.05 * s, 1.5 * s, 0), half: V3(0.03 * s, 1.2 * s, 0.03 * s), radius: 0.02 * s, segments: 1, aoFloor: false, color: c(0.80, 0.74, 0.64))
         for (x0, x1, h, col) in [(0.1 as Float, 1.0 as Float, 2.2 as Float, sail), (-0.15, -1.1, 1.6, trim)] {
             // a slightly bellied triangular sail: 4 rows
@@ -590,9 +589,9 @@ enum VolleyBallMesh {
         let onCourt = abs(x) < BeachScenery.courtHX && abs(z) < BeachScenery.courtHZ
         let ground = onCourt ? BeachScenery.courtColor : BeachScenery.sandColor(x, z)
         let dark = simd_mix(ground * V3(0.62, 0.58, 0.64), ground * V3(0.84, 0.82, 0.86), V3(repeating: k))
-        ParkScenery.disc(b, cx: x, cz: z, radius: r * 1.7, y: 0.02, color: simd_mix(dark, ground, V3(repeating: 0.72)))
-        ParkScenery.disc(b, cx: x, cz: z, radius: r * 1.3, y: 0.022, color: simd_mix(dark, ground, V3(repeating: 0.42)))
-        ParkScenery.disc(b, cx: x, cz: z, radius: r, y: 0.024, color: dark)
+        ParkShapes.disc(b, cx: x, cz: z, radius: r * 1.7, y: 0.02, color: simd_mix(dark, ground, V3(repeating: 0.72)), segments: 20)
+        ParkShapes.disc(b, cx: x, cz: z, radius: r * 1.3, y: 0.022, color: simd_mix(dark, ground, V3(repeating: 0.42)), segments: 20)
+        ParkShapes.disc(b, cx: x, cz: z, radius: r, y: 0.024, color: dark, segments: 20)
     }
 
     /// A flat ring on the sand (an annulus of quads).
