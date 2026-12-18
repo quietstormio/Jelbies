@@ -212,7 +212,7 @@ struct TownView: View {
             Place(id: "town-shop", title: "Shop", sub: "Food, Shoes, Tricks", symbol: "bag.fill", color: SK.pink, cats: [.shops]) { go(.shop) },
             Place(id: "town-track", title: "Jelly Race", sub: "Race for JellyCoins", symbol: "flag.checkered", color: SK.sky, cats: [.play]) { go(.track) },
             Place(id: "town-studio", title: "Jelly Show", sub: "Dress Up and Dance", symbol: "sparkles", color: SK.honey, cats: [.play]) { go(.studio) },
-            Place(id: "town-cafe", title: "Café", sub: care.isBedtimeHours ? TownRefusals.closedSub : care.cafeNobodyHungry ? "Nobody's Hungry \u{00B7} Drinks Only" : "Treats with the Gang", symbol: "cup.and.saucer.fill", color: SK.mint, cats: [.shops]) { cafe() },
+            Place(id: "town-cafe", title: "Café", sub: care.isBedtimeHours ? TownRefusals.closedSub : care.cafeNobodyHungry ? "Nobody's Hungry \u{00B7} Drinks Only" : "Treats Together", symbol: "cup.and.saucer.fill", color: SK.mint, cats: [.shops]) { cafe() },
             Place(id: "town-park", title: "Park", sub: care.isBedtimeHours ? TownRefusals.closedSub : "Play with Visitors", symbol: "tree.fill", color: SK.sky, cats: [.play, .friends]) { park() },
             Place(id: "town-groom", title: "Jelly Spa", sub: care.groomGuestBlocker ?? (care.isBedtimeHours ? TownRefusals.closedSub : "Bubbles and Clean-Up"), symbol: "bubbles.and.sparkles.fill", color: SK.pink, cats: [.shops], enabled: care.groomGuestBlocker == nil) {
                 if let why = care.groomGuestBlocker { AudioHub.shared.play(.notEnough); GameMessageCenter.shared.refuse(why) } else { groom() }          // a friend is coming or here: the Jelly Wash stays closed (the tile says why)
