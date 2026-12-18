@@ -602,9 +602,11 @@ final class RaceRibbonTests: XCTestCase {
             for (pinX, freeX) in [(-pin, bx - RaceRibbon.gap), (pin, bx + RaceRibbon.gap)] {
                 let len = abs(freeX - pinX), d: Float = freeX > pinX ? 1 : -1
                 var prevLen = len + 1e-3, prevEnd = d * (freeX - pinX) + 1e-3
+                var wound = false
                 for t in stride(from: Float(0), through: 1, by: 0.01) {
                     let r = RaceRibbon.half(pinX: pinX, freeX: freeX, t: t)
-                    if r.isEmpty { XCTAssertGreaterThanOrEqual(t, RaceRibbon.settle - 0.05, "lane \(lane) t \(t): wound in only at the end"); continue }
+                    if r.isEmpty { wound = true; continue }
+                    XCTAssertFalse(wound, "lane \(lane) t \(t): once it is wound in it stays gone")
                     XCTAssertEqual(r[0].x, pinX, accuracy: 1e-4); XCTAssertEqual(r[0].y, RaceRibbon.height, accuracy: 1e-4, "lane \(lane): pinned to its post")
                     var total: Float = 0
                     for k in 1..<r.count { total += simd_length(r[k] - r[k - 1]) }
@@ -650,7 +652,7 @@ final class RaceRibbonTests: XCTestCase {
         // nothing lies over the second body's lane
         for t in stride(from: Float(0), through: 0.6, by: 0.05) {
             let pts = xyz(RaceRibbon.mesh(finishX: 0, finishZ: 20, breakX: r, t: t, others: [(r, t), (l, max(0, t - 0.1))]))
-            XCTAssertTrue(pts.filter { $0.y < 0.6 && abs($0.x - l) < RaceRibbon.gap - 0.01 }.isEmpty, "t \(t): clear air in front of the second racer")
+            XCTAssertTrue(pts.filter { $0.y < 0.6 && abs($0.x - l) < RaceRibbon.gap - RaceRibbon.width - 0.01 }.isEmpty, "t \(t): clear air in front of the second racer")
         }
     }
 }

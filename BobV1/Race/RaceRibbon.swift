@@ -101,7 +101,7 @@ nonisolated enum RaceRibbon {
                         }
                     }
                     let fall = (height - 0.1) * ease(max(0, min(1, tc / 0.22)))
-                    let low = piece.map { SIMD3(fx + $0.x, max(0.06, $0.y - fall), fz) }
+                    let low = piece.map { SIMD3(fx + $0.x, max(0.06 + width, $0.y - fall), fz) }
                     if low.count > 1, simd_length(low.last! - low.first!) > 1e-3 {
                         strip(low, left: left, col: { i in Int(((pm[i] + pm[i + 1]) / 2 / cell).rounded(.down)) + (left ? 0 : cells - 1) })
                     }
