@@ -359,7 +359,7 @@ struct VolleyChrome: View {
             }
             .background { Button("") { care.volleyTap() }.keyboardShortcut(.space, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }
             .accessibilityElement().accessibilityLabel(volley.ui.hitLabel).accessibilityIdentifier("volley-jump").accessibilityAddTraits(.isButton)
-            .accessibilityHint("Tap to hit. The move depends on the touch: bump, set, spike, dig or block. Swipe the button to aim: up deep, down short, left or right to the sides.")
+            .accessibilityHint("Tap to jump and hit. The label tells you the move: bump, set, spike, dig or block. Optional: slide your thumb on the button to aim the ball.")
             .accessibilityAction { care.volleyTap() }
         }
     }

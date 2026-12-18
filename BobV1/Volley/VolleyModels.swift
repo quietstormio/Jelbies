@@ -38,7 +38,10 @@ nonisolated enum VolleyTuning {
     static let backX: Float = 2.5, frontX: Float = 1.1
     /// The drawn back line (VolleyScene.lx). A server tosses only from behind it: his centre at least `serveBehind` out (a body is ~1.1 wide, so he reads as standing behind the line), and he walks to `serveX`; `standLimit` is how far out a server may stand.
     static let drawnLine: Float = 2.95
-    static let serveBehind: Float = drawnLine + 0.1, serveX: Float = drawnLine + 0.25, standLimit: Float = drawnLine + 0.45
+    /// 2026-12-18 (the owner: "ensure the user can't serve until they're behind the line"): the WHOLE body is behind the line, not just its centre: `bodyHalf` is the half width of a Jelmiko (the harness body's 0.55),
+    /// so the centre must be `bodyHalf` past the drawn line. The server walks a little beyond that to `serveX`, and may stand as far out as `standLimit`.
+    static let bodyHalf: Float = 0.55
+    static let serveBehind: Float = drawnLine + bodyHalf, serveX: Float = drawnLine + bodyHalf + 0.15, standLimit: Float = drawnLine + bodyHalf + 0.35
     static let netDepth: Float = 1.5             // the net runs from z = -netDepth to +netDepth
     static let ballR: Float = 0.34
     static let gravity: Float = 2.7              // floaty
@@ -54,6 +57,17 @@ nonisolated enum VolleyTuning {
         #endif
         return UserDefaults.standard.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
     }()
+    /// 2026-12-18: the bug-fix half of the parked harder tuning, on by default and independent of `hard` (which keeps only the difficulty half): `guardFix` the ball that has just left a body is not hit by it again
+    /// (the double hit that ended in a fourth-touch fault); `netFix` a shot is solved to clear the net with the ball's real drag and lands on the court (a smash is never pushed into the tape)(the third part of `hard`'s bug-fix half, the busy handover, is not shipped: the harness shows no fault it fixes, and it doubles the two-players-for-one-ball mix-ups).
+    /// `-VolleyGuardFix 0` / `-VolleyNetFix 0` give the old play for the A/B.
+    nonisolated(unsafe) static var guardFix: Bool = flag("VolleyGuardFix", env: "FIXGUARD")
+    nonisolated(unsafe) static var netFix: Bool = flag("VolleyNetFix", env: "FIXNET")
+    private static func flag(_ key: String, env: String) -> Bool {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment[env] { return v != "0" }
+        #endif
+        return UserDefaults.standard.object(forKey: key) == nil ? true : UserDefaults.standard.bool(forKey: key)
+    }
     /// `-VolleyFacing 0`: bodies do not turn to the ball and a touch may begin with the ball behind the hitter (as before 2026-11-24). Independent of `hard`: `-VolleyHard 0 -VolleyFacing 1` is the old play with only the facing rule.
     nonisolated(unsafe) static var facing: Bool = {
         #if STANDALONE
@@ -106,7 +120,12 @@ nonisolated enum VolleyTuning {
     static func walkSpeed(speed: Float) -> Float { stride(speed: speed) * rate(speed: speed) }
     // jumps
     static func apex(hops: Float) -> Float { 0.46 + 0.34 * clamp01(hops) }
-    static let jumpGravity: Float = 7.0
+    static let jumpGravity: Float = {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment["JUMPG"], let f = Float(v) { return f }          // (the measuring loop only: how a shorter hang time would play)
+        #endif
+        return 7.0
+    }()
     static func airTime(apex: Float) -> Float { 2 * (2 * apex / jumpGravity).squareRoot() }
     static let crouch: Float = 0.13
     static let diveReach: Float = 1.25
