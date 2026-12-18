@@ -57,7 +57,7 @@ extension RaceSim {
     var playerStanding: (position: Int, progress: Double) {
         let p = player
         let position = p.place ?? (1 + racers.dropFirst().filter { $0.place != nil || $0.dist > p.dist }.count)
-        let progress = RaceTuning.length > 0 ? Double(min(max(p.dist / RaceTuning.length, 0), 1)) : 0
+        let progress = course.length > 0 ? Double(min(max(p.dist / course.length, 0), 1)) : 0
         return (position, progress)
     }
 }
