@@ -380,8 +380,9 @@ nonisolated struct VolleySim: Sendable {
             if serverIndex == controlled, carry == nil, serverBehindLine { toss(controlled) }
             return
         }
-        if phase == .rally, servePending, serverIndex == controlled, lastHit < 0 {
-            serveJump(controlled, quality: judge(timing(for: controlled), controlled))
+        if phase == .rally, lastHit < 0, serverIndex == controlled {
+            // his own serve, until the ball is struck: the first tap after the toss is the serve jump; any other tap (before it is possible, or in the air after it) does nothing, never a spike lean
+            if servePending { serveJump(controlled, quality: judge(timing(for: controlled), controlled)) }
             return
         }
         guard phase == .rally else { return }
@@ -415,7 +416,7 @@ nonisolated struct VolleySim: Sendable {
     /// What the next tap would do, for the button label.
     var hitLabel: String {
         guard players.indices.contains(controlled) else { return "Hit" }
-        if phase == .serveWait, serverIndex == controlled { return "Toss" }
+        if phase == .serveWait, serverIndex == controlled { return serverBehindLine ? "Toss" : "Hit" }          // (not "Toss" until the whole body is behind the line: the button is dimmed and does nothing yet)
         if servePending, serverIndex == controlled { return "Serve!" }
         guard phase == .rally else { return "Hit" }
         let p = players[controlled]
@@ -1056,7 +1057,7 @@ nonisolated struct VolleySim: Sendable {
         tgt.x += rng.range(-1, 1) * err * scatter
         tgt.y += rng.range(-1, 1) * err * 0.7 * scatter
         if q == .early || q == .late { tgt += SIMD2(rng.range(-0.35, 0.35), rng.range(-0.25, 0.25)) * scatter }
-        if kind == .serve, p.team == 1, !serveFaulted, !VolleyTuning.old {
+        if kind == .serve, !serveFaulted, !VolleyTuning.old {
             // a serve is struck onto the court: the aim scatter never throws it out or back on its own side. A mistimed tap (Early / Late) is a riskier serve, nearer the line, never thin air.
             let band: Float = q == .early || q == .late ? 0.2 : 0.45
             tgt.x = opp * min(max(abs(tgt.x), 1.0), T.outLine - band)
@@ -1064,7 +1065,7 @@ nonisolated struct VolleySim: Sendable {
         }
         // solve the launch for the landing spot; lift it until it clears the net when it must cross
         var vx: Float = 0, vy: Float = 0
-        let lp = T.hard || (kind == .serve && p.team == 1 && !VolleyTuning.old) ? c + n * (T.ballR + 0.02) : c          // (where the ball really starts: its centre, out from the body's surface point, see `contact`)
+        let lp = T.hard || (kind == .serve && !VolleyTuning.old) ? c + n * (T.ballR + 0.02) : c          // (where the ball really starts: its centre, out from the body's surface point, see `contact`)
         if T.hard, over, kind != .block {
             // a shot is only played where it can be: a ball in play lands on the court (the computer's deliberate misses aside), and a spike that cannot clear the net from where it is
             // struck goes deeper first (a steeper ball needs room), then is slowed, and last of all becomes a plain lob: never a ball pushed into the tape that pops out the far side
@@ -1114,7 +1115,7 @@ nonisolated struct VolleySim: Sendable {
         }
         }
         var vz = (tgt.y - ball.z) / (tf * (1 - 0.5 * T.drag * tf))
-        if kind == .serve, p.team == 1, !VolleyTuning.old {
+        if kind == .serve, !VolleyTuning.old {
             // a serve lands where it is aimed: solved with the drag the ball really has (the sideways drag and the one on the climb and fall), so it is never a metre deeper than meant
             let dr = T.drag, k = 0.5 * T.drag
             func vyFor(_ f: Float) -> Float { (T.ballR - lp.y + g / k * f) * k / (1 - expf(-k * f)) - g / k }
@@ -1265,6 +1266,7 @@ nonisolated struct VolleySim: Sendable {
     // MARK: computer players (and the helper for the human when assists are on)
 
     /// The human is (about to be) the server and is not yet behind his line: he walks there on his own, from the point pause on.
+    static let lineWalkGrace: Float = 2.0
     private func walksToServeLine(_ i: Int) -> Bool {
         guard players[i].team == 0, abs(players[i].x) < T.serveBehind else { return false }
         switch phase {
@@ -1281,7 +1283,9 @@ nonisolated struct VolleySim: Sendable {
             let helped = human && (autoMove || autoJump)
             if human && !helped {
                 let m = simd_length(stick)
-                if m > 0.12 { players[i].wantX = p.x + stick.x * 0.9; players[i].wantZ = p.z + stick.y * 0.9 }
+                if phase == .rally, lastHit < 0, i == serverIndex { players[i].wantX = p.x; players[i].wantZ = p.z }          // (from the toss until the ball is struck the server stays under it: the stick cannot walk him out from under his own serve or over the line)
+                else if walksToServeLine(i), phaseT > Self.lineWalkGrace { players[i].wantX = Self.side(p.team) * T.serveX; players[i].wantZ = p.z }          // (he has had a moment to walk himself there: now the stick no longer keeps him in front of the line)
+                else if m > 0.12 { players[i].wantX = p.x + stick.x * 0.9; players[i].wantZ = p.z + stick.y * 0.9 }
                 else if walksToServeLine(i) { players[i].wantX = Self.side(p.team) * T.serveX; players[i].wantZ = p.z }          // (his serve: he walks out behind his back line by himself; the stick still overrides)
                 else { players[i].wantX = p.x; players[i].wantZ = p.z }
                 continue

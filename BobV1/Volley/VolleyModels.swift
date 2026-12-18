@@ -38,7 +38,10 @@ nonisolated enum VolleyTuning {
     static let backX: Float = 2.5, frontX: Float = 1.1
     /// The drawn back line (VolleyScene.lx). A server tosses only from behind it: his centre at least `serveBehind` out (a body is ~1.1 wide, so he reads as standing behind the line), and he walks to `serveX`; `standLimit` is how far out a server may stand.
     static let drawnLine: Float = 2.95
-    static let serveBehind: Float = drawnLine + 0.1, serveX: Float = drawnLine + 0.25, standLimit: Float = drawnLine + 0.45
+    /// 2026-12-18 (the owner: "ensure the user can't serve until they're behind the line"): the WHOLE body is behind the line, not just its centre: `bodyHalf` is the half width of a Jelmiko (the harness body's 0.55),
+    /// so the centre must be `bodyHalf` past the drawn line. The server walks a little beyond that to `serveX`, and may stand as far out as `standLimit`.
+    static let bodyHalf: Float = 0.55
+    static let serveBehind: Float = drawnLine + bodyHalf, serveX: Float = drawnLine + bodyHalf + 0.15, standLimit: Float = drawnLine + bodyHalf + 0.35
     static let netDepth: Float = 1.5             // the net runs from z = -netDepth to +netDepth
     static let ballR: Float = 0.34
     static let gravity: Float = 2.7              // floaty
@@ -106,7 +109,12 @@ nonisolated enum VolleyTuning {
     static func walkSpeed(speed: Float) -> Float { stride(speed: speed) * rate(speed: speed) }
     // jumps
     static func apex(hops: Float) -> Float { 0.46 + 0.34 * clamp01(hops) }
-    static let jumpGravity: Float = 7.0
+    static let jumpGravity: Float = {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment["JUMPG"], let f = Float(v) { return f }          // (the measuring loop only: how a shorter hang time would play)
+        #endif
+        return 7.0
+    }()
     static func airTime(apex: Float) -> Float { 2 * (2 * apex / jumpGravity).squareRoot() }
     static let crouch: Float = 0.13
     static let diveReach: Float = 1.25

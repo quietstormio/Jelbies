@@ -36,4 +36,50 @@ final class VolleyPlayTests: XCTestCase {
             print("VOLLEYSERVE \(t.title) \(r.serves) serves, untouched out \(out * 100)%, \(r.intent)")
         }
     }
+
+    // MARK: 3 · the player's own serve, and the serve line
+
+    /// The player's serve is never thin air: whatever the scripted server does (taps at random moments, never taps again, walks the stick away from the toss, hammers the button), the ball is struck
+    /// (0 whiffs), and it would land on the far court (not in the net, not on his own side, not over the tape).
+    func testPlayerServeIsNeverThinAir() {
+        let bots: [VolleyScriptProfile] = [.ordinary, VolleyScriptProfile.ordinary.with("randServe") { $0.serveTapRandom = true }, VolleyScriptProfile.ordinary.with("walkServe") { $0.serveWalk = true; $0.serveNoSecond = true },
+                                           VolleyScriptProfile.ordinary.with("chaosServe") { $0.serveChaos = true }, VolleyScriptProfile.ordinary.with("eagerServe") { $0.serveEager = true }]
+        for b in bots { for t in VolleyTier.allCases {
+            var serves = 0, whiffs = 0, intent: [String: Int] = [:]
+            for k in 0..<25 { let m = VolleyHarness.play(tier: t, seed: 700 + UInt64(k) * 7919, profile: b); serves += m.hServes; whiffs += m.hServeWhiffs; for (a, c) in m.hServeIntent { intent[a, default: 0] += c } }
+            XCTAssertGreaterThan(serves, 30)
+            XCTAssertEqual(whiffs, 0, "\(b.name) vs \(t.title): \(whiffs) of \(serves) serves lost with the ball never touched")
+            for bad in ["net", "own side", "tape", "never"] { XCTAssertEqual(intent[bad, default: 0], 0, "\(b.name) vs \(t.title): \(bad) \(intent[bad, default: 0]) of \(serves) serves") }
+        } }
+    }
+
+    /// "Ensure the user can't serve until they're behind the line": a server who taps as early and as often as he can and holds the stick toward the net the whole time (and the computer's servers)
+    /// never tosses with his body ahead of the drawn line, and never strikes ahead of it: over 300 seeded player serves, 0 and 0.
+    func testNoTossOrStrikeAheadOfTheServeLine() {
+        let eager = VolleyScriptProfile.ordinary.with("eager") { $0.serveEager = true }
+        var serves = 0, tossAhead = 0, strikeAhead = 0, allToss = 0, allAhead = 0
+        var k: UInt64 = 0
+        while serves < 300, k < 400 {
+            let m = VolleyHarness.play(tier: VolleyTier.allCases[Int(k % 4)], seed: 4100 + k * 7919, profile: eager); k += 1
+            serves += m.hServes; tossAhead += m.hTossAhead; strikeAhead += m.hStrikeAhead; allToss += m.tosses; allAhead += m.tossAhead + m.strikeAhead
+        }
+        XCTAssertGreaterThanOrEqual(serves, 300)
+        XCTAssertEqual(tossAhead, 0, "tosses with the body ahead of the line")
+        XCTAssertEqual(strikeAhead, 0, "strikes with the body ahead of the line")
+        XCTAssertEqual(allAhead, 0, "any server (computer, teammate): \(allAhead) of \(allToss) tosses / strikes ahead of the line")
+    }
+
+    /// The button reads "Toss" only once the whole body is behind the line (it is dimmed and says "Hit" before), and a tap before that does nothing.
+    func testButtonSaysTossOnlyBehindTheLine() {
+        let T = VolleyTuning.self
+        var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 5, firstServe: 0)
+        for _ in 0..<2000 { s.tick(dt: 1.0 / 60); if s.phase == .serveWait { break } }
+        XCTAssertEqual(s.phase, .serveWait)
+        let i = s.servingPlayer
+        s.setBody(i, x: -(T.drawnLine + T.bodyHalf - 0.05), z: 0, lift: 0, top: 1.35, grounded: true)          // (the body still overlaps the line)
+        XCTAssertFalse(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Hit")
+        s.tap(); XCTAssertEqual(s.phase, .serveWait, "a tap in front of the line does nothing")
+        s.setBody(i, x: -(T.drawnLine + T.bodyHalf + 0.01), z: 0, lift: 0, top: 1.35, grounded: true)
+        XCTAssertTrue(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Toss")
+    }
 }
