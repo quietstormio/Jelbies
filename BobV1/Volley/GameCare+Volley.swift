@@ -614,8 +614,9 @@ extension GameCare {
             if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
             if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
         case "stickproof":          // `-VolleyDemo stickproof`: four screen drags (right, left, up, down; 1.0 s each, 0.6 s rest between) through the SAME transform the real stick uses; the ball is held high over the rivals' court so the player is free in the rally; logs how far he moved on the court and on the screen
-            if s.phase != .rally { s.debugRally(possession: 1, touches: 0) }
+            if s.phase != .rally { s.debugRally(possession: 1, touches: 2) }
             s.debugBall(pos: SIMD2(2.5, 6), vel: .zero, z: 0)
+            if s.controlled == s.servingPlayer { s.switchTo(1 - s.controlled, manual: true) }          // (the server stays under his toss until the ball is struck; the partner is free)
             let tt = s.clock.truncatingRemainder(dividingBy: 6.4), seg = Int(tt / 1.6), drag = tt - Float(seg) * 1.6 < 1.0
             let drags: [SIMD2<Float>] = [SIMD2(1, 0), SIMD2(-1, 0), SIMD2(0, -1), SIMD2(0, 1)]          // (screen: x right, y down)
             let az = VolleyDrive.viewAzimuth
@@ -624,7 +625,7 @@ extension GameCare {
             if !drag, w.demoStage == seg + 1 {
                 w.demoStage = 0
                 let d = SIMD2(p.x - w.demoPos.x, p.z - w.demoPos.y)
-                volleyAidLog(String(format: "STICKPROOF %@ t %.2f az %.3f moved on the court (%.2f, %.2f) = on the screen: right %.2f down %.2f\n", ["drag right", "drag left", "drag up", "drag down"][seg], s.clock, az, d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
+                volleyAidLog(String(format: "STICKPROOF %@ t %.2f az %.3f phase %@ act %@ moved on the court (%.2f, %.2f) = on the screen: right %.2f down %.2f\n", ["drag right", "drag left", "drag up", "drag down"][seg], s.clock, az, "\(s.phase)", "\(p.act)", d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
             }
         case "aimproof":          // `-VolleyDemo aimproof`: the four thumb slides on Hit through the real aim transform: where the aimed ball goes on the court (VolleySim.aimTarget: x 0.95 per unit, z 0.9) and on the screen
             if s.clock - w.demoT > 0.5 {
