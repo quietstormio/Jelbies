@@ -479,6 +479,10 @@ extension GameCare {
                 let pre = s.contactBall, post = SIMD3(s.ball.pos.x, s.ball.pos.y, s.ball.z)
                 b.spikeLogHit(sim: a.sim, pre: pre, post: post, extra: String(format: "p%d team%d depth %.3f act %@ kind %@ q %@ trig->hit %.3f moveT %.3f actT %.3f planEta %.3f planEta0 %.3f planErr %.3f planPred %d src %@ out(%.2f,%.2f,%.2f) wallclock %.3f", i, s.players[i].team, abs(pre.z - s.players[i].z), "\(s.players[i].act)", "\(kind)", "\(quality)", s.clock - b.volley.trigClock, s.players[i].moveT, s.players[i].actT, Float(b.volley.plan?.eta ?? -1.0), Float(b.volley.plan?.eta0 ?? -1.0), Float(b.volley.plan.map { simd_length($0.point - pre) } ?? -1.0), (b.volley.plan?.predicted ?? false) ? 1 : 0, s.lastHitZone ? "ZONE" : "samples", s.ball.vel.x, s.ball.vel.y, s.ball.vz, Date().timeIntervalSince1970))
             }
+            if BlobBrain.spikeLogOn, w.players.count >= 4, s.players.indices.contains(i) {          // measuring aid: body to body at the hit, the hitter and his team-mate (soft-body centres and the sim's own spots, x-z, in world units; a body is ~1.1 wide)
+                let m = i ^ 1, ca = w.players[i].sim.centroid(), cm = w.players[m].sim.centroid()
+                volleyAidLog(String(format: "MATES p%d team%d kind %@ act %@ mateAct %@ soft %.3f simspot %.3f wallclock %.3f\n", i, s.players[i].team, "\(kind)", "\(s.players[i].act)", "\(s.players[m].act)", hypotf(ca.x - cm.x, ca.z - cm.z), hypotf(s.players[i].x - s.players[m].x, s.players[i].z - s.players[m].z), Date().timeIntervalSince1970))
+            }
             #endif
             a.brain?.volleyImpact(sim: a.sim, kind: kind, quality: quality, ball: point + normal * VolleyTuning.ballR * 0.65, normal: normal, speed: speed)
             let big = kind == .spike || kind == .block
