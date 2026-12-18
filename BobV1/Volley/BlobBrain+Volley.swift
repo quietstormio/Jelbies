@@ -309,7 +309,23 @@ extension BlobBrain {
         #endif
         return 0.6
     }
-    private var volleyHome: Float { volley.side * VolleyTuning.restYaw + (volley.side > 0 ? Self.homeTurnOwn : Self.homeTurnRival) * (VolleyDrive.viewAzimuth - VolleyDrive.defaultAzimuth) }
+    /// 2026-12-18 (volley-backs): the player's own team (side +1) stands with its BACK to the diagonal camera, facing the net squarely (yaw pi/2 = the court's +x), turned `ownBackTurn` toward the eye so it does not look stiff.
+    /// It blends in with the camera's swing away from the side view (full at 57 degrees or more, so the phone and iPad cameras get all of it); the side view (zero difference) keeps today's heading exactly. Simulator study: `-VolleyOwnBackTurn <degrees>`.
+    static var ownBackTurn: Float {
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyOwnBackTurn") != nil { return Float(VolleyDev.double(forKey: "VolleyOwnBackTurn")) * .pi / 180 }
+        #endif
+        return 12 * .pi / 180
+    }
+    private var volleyHome: Float {
+        let diff = VolleyDrive.viewAzimuth - VolleyDrive.defaultAzimuth
+        if volley.side > 0 {
+            let t = max(0, min(1, -diff / 1.0))
+            if t <= 0 { return VolleyTuning.restYaw + Self.homeTurnOwn * diff }          // (the side view: today's heading exactly)
+            return VolleyTuning.restYaw + ((.pi / 2 - Self.ownBackTurn) - VolleyTuning.restYaw) * t
+        }
+        return volley.side * VolleyTuning.restYaw + Self.homeTurnRival * diff
+    }
     /// The glue sends the ball's bearing as `restYaw` while the ball is his to play (the sim's `faceGoal`); anything else it sends is the old fixed rest heading.
     private var volleyWatching: Bool { abs(wrapAngle(volley.restYaw - volley.side * VolleyTuning.restYaw)) > 1e-3 }
     private var volleyHeading: Float { volleyWatching ? volley.restYaw : volleyHome }
