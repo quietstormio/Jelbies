@@ -48,7 +48,7 @@ extension GameCamera {
     /// The closer view's angles (radians): phone and tablet portrait.
     static func beachCloserAngles(aspect: Float) -> (az: Float, el: Float) {
         let d = Float.pi / 180
-        var az: Float = (aspect > 0.6 ? -58 : -66) * d, el: Float = (aspect > 0.6 ? 22 : 23) * d
+        var az: Float = (aspect > 0.6 ? -58 : -90) * d, el: Float = (aspect > 0.6 ? 22 : 26) * d          // (phone: END-ON, the eye straight behind the player's end looking down the court; tablet unchanged)
         #if targetEnvironment(simulator)
         if UserDefaults.standard.object(forKey: "VolleyAz") != nil { az = -abs(Float(UserDefaults.standard.double(forKey: "VolleyAz"))) * d }          // (give the magnitude: a leading "-" would read as another launch flag)
         if UserDefaults.standard.object(forKey: "VolleyEl") != nil { el = Float(UserDefaults.standard.double(forKey: "VolleyEl")) * d }
@@ -279,7 +279,7 @@ enum BeachScenery {
         // ---- backdrop: a sky cylinder around the court, starting below the sea (no gap for the clear colour), and a far sea disc under everything out to its foot ----
         func rotY(_ first: Int, _ ctr: V3, _ th: Float) { rotYB(b, first, ctr, th) }
         func W(_ deg: Float, _ r: Float, _ y: Float = 0) -> V3 { let a = deg * .pi / 180; return V3(r * sinf(a), y, -r * cosf(a)) }          // (a spot at bearing `deg` from straight out to sea toward +x, radius r)
-        let R = ringR * max(0.55, min(1, GameCamera.aspect / 0.3)), nSeg = 48          // (a very narrow window puts the eye further back: a smaller ring keeps the sky inside the far plane)
+        let R = ringR * max(0.55, min(1, (GameCamera.aspect - 0.2) / 0.26)), nSeg = 48          // (a narrow window puts the eye further back: a smaller ring keeps the sky inside the far plane; every phone is 0.46 or wider and keeps the full ring)
         func skyAt(_ y: Float) -> V3 {
             let mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
             return mix(mix(haze, mid, sstep(0.0, 9, y)), top, sstep(6, 40, y))
@@ -289,12 +289,14 @@ enum BeachScenery {
         let skyYs: [Float] = [-4, 0, 1.5, 4, 8, 14, 24, 44]
         for i in 0..<nSeg {
             let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
-            let mid = (a0 + a1) / 2 * 180 / .pi
-            if mid > 40 && mid < 170 { continue }          // (the camera's own side of the ring: the wide fit puts the eye just outside the wall, so that wall would stand in front of the court; no view ever looks that way)
+            // Each wall segment faces INWARD (toward the court). It used to carry the fixed normal (0, 0, 1), and `RoomMeshBuilder.triangle` winds a face to agree with its normal: the whole
+            // +z half of the ring (angles 0 ... 180) then faced outward and was culled from inside, which left black wherever an end-on / steep view looked toward +z (and is why that half had
+            // to be left out for a wide eye). With inward faces the ring is whole, and an eye outside it simply sees the back of its near wall, which is culled.
+            let inward = V3(-cosf((a0 + a1) / 2), 0, -sinf((a0 + a1) / 2))
             for k in 0..<(skyYs.count - 1) {
                 let y0 = skyYs[k], y1 = skyYs[k + 1]
                 let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
-                b.flatQuad(V3(R * cosf(a0), y0, R * sinf(a0)), V3(R * cosf(a1), y0, R * sinf(a1)), V3(R * cosf(a1), y1, R * sinf(a1)), V3(R * cosf(a0), y1, R * sinf(a0)), normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
+                b.flatQuad(V3(R * cosf(a0), y0, R * sinf(a0)), V3(R * cosf(a1), y0, R * sinf(a1)), V3(R * cosf(a1), y1, R * sinf(a1)), V3(R * cosf(a0), y1, R * sinf(a0)), normal: inward, colors: [c0, c0, c1, c1])
             }
         }
         b.material = .plain
@@ -456,12 +458,12 @@ enum BeachScenery {
             // portrait and sideways: no prop stands behind a serve or rest spot, none is cut by a screen edge in the portrait view, and no two silhouettes touch. The narrow portrait view only
             // has room for the umbrella; the rest stands outside it and shows on the sideways view.
             let pad = HUDLayout.isPad
-            let um = pad ? V3(9, 0, 2) : V3(7, 0, -6), cs = pad ? V3(7, 0, -6.5) : V3(9.5, 0, 1.5), tw = pad ? V3(-7, 0, 1.5) : V3(-6, 0, 1.5), rk = pad ? V3(-8, 0, -1.5) : V3(-8, 0, -1.5), pm = pad ? V3(-12.5, 0, -7.5) : V3(-14.5, 0, -8)
+            let um = pad ? V3(9, 0, 2) : V3(7, 0, -6), cs = pad ? V3(7, 0, -6.5) : V3(8.5, 0, 5), tw = pad ? V3(-7, 0, 1.5) : V3(-6, 0, 3), rk = pad ? V3(-8, 0, -1.5) : V3(-8.5, 0, -1.5), pm = pad ? V3(-12.5, 0, -7.5) : V3(-14.5, 0, -8)
             palm(b, x: pm.x, z: pm.z, height: tablet ? 3.1 : 2.7, lean: 0.15, rng: &rng)
             umbrella(b, x: um.x, z: um.z)
             towel(b, x: tw.x, z: tw.z, yaw: 0.9)
             sandcastle(b, x: cs.x, z: cs.z)
-            bucket(b, x: cs.x - 0.7, z: cs.z + 1.05)
+            bucket(b, x: cs.x - 0.7, z: cs.z + 1.05)          // (phone, end-on: the castle + bucket, towel and rocks stand just outside the phone frame, clear of the pills and the round button; the umbrella is already outside it)
             coveRocks = [(rk.x - 0.5, rk.z - 0.2, 0.3), (rk.x + 0.2, rk.z + 0.25, 0.4), (rk.x + 0.7, rk.z - 0.1, 0.22)]
         } else {
         palm(b, x: tablet ? 9.2 : 8.0, z: -6.2, height: 3.3, lean: tablet ? -0.15 : -0.3, rng: &rng)
@@ -472,7 +474,7 @@ enum BeachScenery {
         bucket(b, x: 4.9, z: -6.9)
         }
         // shells and a few stones on the sand (small, soft, away from the court)
-        for (x, z) in [(3.1 as Float, -4.9 as Float), (7.4, -3.6)] {
+        for (x, z) in [(3.1 as Float, -4.9 as Float), (7.5, -4.0)] {
             let first = b.mesh.vertices.count
             ParkScenery.lit(b, V3(x, 0.03, z), rx: 0.11, ry: 0.06, rz: 0.09, color: c(0.99, 0.80 - 0.18 * rng.unit(), 0.76), segments: 10, rings: 5)
             rotY(first, V3(x, 0, z), rng.unit() * 6)
@@ -494,7 +496,7 @@ enum BeachScenery {
             for k in 0..<14 { b.triangle(ctr, rim[k], rim[(k + 1) % 14]) }
         }
         if GameCamera.aspect < 0.6 {          // (the phone's portrait picture only: elsewhere these would meet the hint pill)
-        let dA = cove ? gp(0.06, 0.885) : V3(-6.7, 0, 3.6), dB = cove ? gp(0.34, 0.90) : V3(-6.2, 0, 5.9)
+        let dA = cove ? gp(0.07, 0.835) : V3(-6.7, 0, 3.6), dB = cove ? gp(0.55, 0.80) : V3(-6.2, 0, 5.9)          // (cove: clear of the bottom-left hint pill and the round button)
         softPatch(dA.x, dA.z, 2.2, 0.75, yaw: -0.25, shade: 0.13)          // a dune's shadow, soft-edged, at the left edge
         softPatch(dB.x, dB.z, 1.5, 0.5, yaw: 0.2, shade: 0.09)
         for k in 0..<7 {          // footprints: left, right, left ... walking down the sand toward the viewer
@@ -525,7 +527,8 @@ enum BeachScenery {
                 b.mesh.vertices[i].color = SIMD4(mix(base, top, t) * (0.80 + 0.32 * sun), 1)
             }
         }
-        let islands: [(Float, Float, Float, Float)] = cove ? [(46, 23, 2.0, 1.1), (57, 23.5, 2.4, 1.3), (67, 23.5, 1.7, 0.9), (78, 23, 2.2, 1.1)] : [(29, 22.5, 1.9, 1.1), (42, 23.5, 2.4, 1.4), (49, 24, 1.4, 0.8), (14, 23, 2.1, 1.1)]
+        let phoneEndOn = cove && !HUDLayout.isPad          // (the phone's end-on view has only a thin band of sea above the prompt pill: no islands, boats or clouds there)
+        let islands: [(Float, Float, Float, Float)] = phoneEndOn ? [] : cove ? [(46, 23, 2.0, 1.1), (57, 23.5, 2.4, 1.3), (67, 23.5, 1.7, 0.9), (78, 23, 2.2, 1.1)] : [(29, 22.5, 1.9, 1.1), (42, 23.5, 2.4, 1.4), (49, 24, 1.4, 0.8), (14, 23, 2.1, 1.1)]
         for (deg, r, rx, ry) in islands {
             let ctr = W(deg, r, -0.2), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
             let top = c(0.27, 0.48, 0.38), base = mix(c(0.42, 0.62, 0.58), haze, 0.35)          // (the night darkening is done once, by the tone pass at the end)
@@ -534,8 +537,10 @@ enum BeachScenery {
             hill(ctr + tan * (rx * 0.75) + V3(0, -0.1, 0.4), rx * 0.5, ry * 0.55, rx * 0.4, top: top, base: base)
         }
         let bt1: V3 = cove ? W(HUDLayout.isPad ? 39 : 66, 20, 0) : W(30, 16.5, 0), bt2: V3 = cove ? W(75 + (HUDLayout.isPad ? 0 : 3), 19, 0) : W(34, 21.5, 0)          // (cove: bearings clear of the umbrella and of the screen edges, phone and tablet)
+        if !phoneEndOn {
         sailboat(b, at: bt1, yaw: cove ? -1.35 : 0.5, scale: 0.8, sail: c(0.84, 0.82, 0.78), trim: c(0.80, 0.36, 0.34))
         sailboat(b, at: bt2, yaw: cove ? -1.6 : -0.2, scale: 0.8, sail: c(0.82, 0.80, 0.75), trim: c(0.26, 0.52, 0.80))
+        }
 
         // ---- the sideways view looks toward bearing -13 (every spot above is for the portrait views, which look toward +35 ... +66): a second set of islands, boats, a palm and rocks at
         //      negative bearings / x, off to the left of every portrait frame, so a phone or tablet turned on its side has a composed beach too (the mesh is built once)
@@ -560,7 +565,7 @@ enum BeachScenery {
                 b.mesh.vertices[i].color = SIMD4(mix(under0, top0, sstep(0.05, 0.62, t)), 1)
             }
         }
-        let cloudSpots: [(Float, Float, Float)] = cove ? [(50, 0.6, 1.2), (62, 0.8, 1.5), (73, 0.5, 1.1), (84, 0.7, 1.3)] : [(25, 2.5, 1.4), (36, 1.9, 1.6), (45, 2.0, 1.2), (16, 2.6, 1.1)]
+        let cloudSpots: [(Float, Float, Float)] = phoneEndOn ? [] : cove ? [(50, 0.6, 1.2), (62, 0.8, 1.5), (73, 0.5, 1.1), (84, 0.7, 1.3)] : [(25, 2.5, 1.4), (36, 1.9, 1.6), (45, 2.0, 1.2), (16, 2.6, 1.1)]
         for (deg, y, s0) in cloudSpots + [(-46, 2.4, 1.3), (-30, 2.0, 1.5), (-16, 2.7, 1.2), (-2, 2.2, 1.4)] {
             let s = s0 * 0.2, base = W(deg, 24, y * (GameCamera.aspect > 0.6 ? 0.38 : 1)), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
             puff(base, 2.6 * s, 2.0 * s)
