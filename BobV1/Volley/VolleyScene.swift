@@ -25,28 +25,52 @@ extension GameCamera {
     nonisolated(unsafe) static var beachNudge: Float = 0
     static let beachAzimuth: Float = 13 * .pi / 180, beachElevation: Float = 16 * .pi / 180
 
-    /// Simulator-only comparison aid: `-VolleyCam a|b1|b2|c` (never read on a device).
+    /// THE SWITCH (one line): the portrait view the game ships. "b1" = azimuth -35 (the court runs across the screen), "d" = the closer view (azimuth about -60, the court runs up the screen).
+    static let beachDefaultView = "b1"
+    /// Simulator-only comparison aid: `-VolleyCam a|b1|b2|c|d` (never read on a device, which always uses `beachDefaultView`); `-VolleyAz` / `-VolleyEl` (degrees) retune "d".
     static var beachStudy: String {
         #if targetEnvironment(simulator)
-        return UserDefaults.standard.string(forKey: "VolleyCam") ?? ""
+        return UserDefaults.standard.string(forKey: "VolleyCam") ?? beachDefaultView
         #else
-        return ""
+        return beachDefaultView
         #endif
     }
+    /// The closer view's angles (radians): phone and tablet portrait.
+    static func beachCloserAngles(aspect: Float) -> (az: Float, el: Float) {
+        let d = Float.pi / 180
+        var az: Float = (aspect > 0.6 ? -58 : -66) * d, el: Float = (aspect > 0.6 ? 22 : 23) * d
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.object(forKey: "VolleyAz") != nil { az = -abs(Float(UserDefaults.standard.double(forKey: "VolleyAz"))) * d }          // (give the magnitude: a leading "-" would read as another launch flag)
+        if UserDefaults.standard.object(forKey: "VolleyEl") != nil { el = Float(UserDefaults.standard.double(forKey: "VolleyEl")) * d }
+        #endif
+        return (az, el)
+    }
 
-    /// True for a portrait phone / tablet: the diagonal view from the player's side. A phone or tablet held sideways keeps the side-on view.
+    /// True for a portrait phone / tablet: the diagonal view from the player's side. A phone or tablet held sideways keeps the side-on view (the two blend across aspect 1.0 ... 1.2, like every other pose).
     static func beachDiagonal(aspect: Float) -> Bool { portraitAmount(aspect) > 0.5 }
 
-    /// The camera's azimuth / elevation (radians). Azimuth 0 = the eye straight out on +z (side-on to the net), NEGATIVE = the eye moved toward -x, the player's team side.
-    static func beachAngles(aspect: Float) -> (az: Float, el: Float) {
-        guard beachDiagonal(aspect: aspect) else { return (beachAzimuth, beachElevation) }
+    /// The portrait (diagonal) view's own angles for this window shape: the chosen view, then turned toward the court's end for very narrow windows (a Slide Over column), where
+    /// the court's length would otherwise need an eye so far back that the sky and the far court pass the far plane.
+    static func beachDiagAngles(aspect: Float) -> (az: Float, el: Float) {
         let d = Float.pi / 180
+        var a: (az: Float, el: Float)
         switch beachStudy {
-        case "a": return (13 * d, 16 * d)
-        case "b2": return (-45 * d, 22 * d)
-        case "c": return (-65 * d, 25 * d)
-        default: return (-35 * d, 22 * d)
+        case "a": a = (13 * d, 16 * d)
+        case "b2": a = (-45 * d, 22 * d)
+        case "c": a = (-65 * d, 25 * d)
+        case "d", "dpad": a = beachCloserAngles(aspect: aspect)
+        default: a = (-35 * d, 22 * d)
         }
+        let narrow = min(max((0.46 - aspect) / (0.46 - 0.28), 0), 1)
+        a.az += (-80 * d - a.az) * narrow * narrow * (3 - 2 * narrow)
+        return a
+    }
+    /// The camera's azimuth / elevation (radians), blended between the side view and the diagonal one with the shape of the window. Azimuth 0 = the eye straight out on +z (side-on to the net), NEGATIVE = the eye moved toward -x, the player's team side.
+    static func beachAngles(aspect: Float) -> (az: Float, el: Float) {
+        let p = portraitAmount(aspect)
+        if p <= 0.0001 { return (beachAzimuth, beachElevation) }
+        let a = beachDiagAngles(aspect: aspect)
+        return (beachAzimuth + (a.az - beachAzimuth) * p, beachElevation + (a.el - beachElevation) * p)
     }
     /// READ-ONLY for other files: the camera azimuth in use for the current screen shape, in radians; 0 when not on the beach.
     /// Convention: the eye sits at target + (sin az, ., cos az) * distance, so 0 = looking straight along -z (the net seen side-on, the player's team at screen left),
@@ -63,7 +87,7 @@ extension GameCamera {
         let upv = simd_cross(right, f)
         var pts: [SIMD3<Float>] = []
         for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
-            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(sx * 4.2, 0, sz * 0.4)); pts.append(SIMD3(sx * 4.2, 0, sz * 1.2))          // (the last two: the server behind his base line (x 3.2, up to 3.4) with the ring round his feet, at any depth, so it never meets the edge)
+            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(0, 5.2, sz * 0.3)); pts.append(SIMD3(sx * 4.2, 0, sz * 0.4)); pts.append(SIMD3(sx * 4.2, 0, sz * 1.2))          // (the last two: the server behind his base line (x 3.2, up to 3.4) with the ring round his feet, at any depth, so it never meets the edge)
         } }
         func box(_ dist: Float, _ t: SIMD3<Float>) -> (x0: Float, x1: Float, y0: Float, y1: Float) {
             let eye = t + dir * dist
@@ -91,27 +115,37 @@ extension GameCamera {
         return (t + dir * dist, t)
     }
 
-    /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one.
+    /// The pose depends on the window shape only (the nudge is added after), so it is worked out once per aspect: `camera()` and `screenPoint()` ask for it many times a frame.
+    nonisolated(unsafe) static var beachPoseCache: (aspect: Float, study: String, eye: SIMD3<Float>, target: SIMD3<Float>)? = nil
+
+    /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one, and the two blend across the 1.0 ... 1.2 band.
     static func beachPose(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
-        if beachDiagonal(aspect: aspect) {
-            let a = beachAngles(aspect: aspect)
-            let shift = SIMD3<Float>(beachNudge, 0, 0)
-            let p = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: 0.90, yBottom: -0.58, yTop: 0.70)
-            return (p.eye + shift, p.target + shift)
-        }
-        let th = tanf(fovY / 2)
-        let portrait = portraitAmount(aspect)
-        let needW: Float = 9.0 + 1.6 * GameCamera.landscapeBlend(aspect, from: 0.6, to: 0.7), needH: Float = 5.6 + 2.8 * (1 - portrait)          // (7.4 wide in a portrait phone too, 9.0 from a tablet's 3:4 up, where the left rail and the dive reach past the lines used to push a player off the left edge: the whole court and the near Jelbie's reach fit; a phone on its side: more air over the court, the controls sit below it)
-        let distW = needW / (2 * th * max(aspect, 0.2)), distH = needH / (2 * th)
-        let dist = max(distW, distH)
-        let visH = 2 * dist * th
-        let g: Float = 0.68 - 0.06 * portrait          // where the sand's front edge sits on the screen (0 top ... 1 bottom)
-        let tyLand = (g - 0.5) * visH * 0.97 - 0.1
-        let ty = tyLand + (0.55 - tyLand) * portrait          // portrait: the court sits in the middle band, the sky above and the controls below stay clear
-        let t = SIMD3<Float>(0, ty, 0)
-        let dir = SIMD3<Float>(sinf(beachAzimuth) * cosf(beachElevation), sinf(beachElevation), cosf(beachAzimuth) * cosf(beachElevation))
         let shift = SIMD3<Float>(beachNudge, 0, 0)
-        return (t + dir * dist + shift, t + shift)
+        if let c = beachPoseCache, c.aspect == aspect, c.study == beachStudy { return (c.eye + shift, c.target + shift) }
+        let p = portraitAmount(aspect)
+        var eye = SIMD3<Float>.zero, target = SIMD3<Float>.zero
+        if p > 0.0001 {
+            let a = beachDiagAngles(aspect: aspect), tablet = aspect > 0.6
+            // a tablet's controls leave the bottom free, so its block may sit lower and wider (the iPad fills the display)
+            let f = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: tablet ? 0.95 : 0.90, yBottom: tablet ? -0.84 : -0.58, yTop: 0.70)
+            eye = f.eye; target = f.target
+        }
+        if p < 0.9999 {
+            let th = tanf(fovY / 2)
+            let needW: Float = 9.0 + 1.6 * GameCamera.landscapeBlend(aspect, from: 0.6, to: 0.7), needH: Float = 5.6 + 2.8 * (1 - p)          // (7.4 wide in a portrait phone too, 9.0 from a tablet's 3:4 up, where the left rail and the dive reach need it)
+            let distW = needW / (2 * th * max(aspect, 0.2)), distH = needH / (2 * th)
+            let dist = max(distW, distH)
+            let visH = 2 * dist * th
+            let g: Float = 0.68 - 0.06 * p          // where the sand's front edge sits on the screen (0 top ... 1 bottom)
+            let tyLand = (g - 0.5) * visH * 0.97 - 0.1
+            let ty = tyLand + (0.55 - tyLand) * p          // portrait: the court sits in the middle band, the sky above and the controls below stay clear
+            let t = SIMD3<Float>(0, ty, 0)
+            let dir = SIMD3<Float>(sinf(beachAzimuth) * cosf(beachElevation), sinf(beachElevation), cosf(beachAzimuth) * cosf(beachElevation))
+            let sideEye = t + dir * dist
+            if p <= 0.0001 { eye = sideEye; target = t } else { eye = sideEye + (eye - sideEye) * p; target = t + (target - t) * p }
+        }
+        beachPoseCache = (aspect, beachStudy, eye, target)
+        return (eye + shift, target + shift)
     }
 
     static func configureBeach() {
@@ -141,6 +175,9 @@ enum BeachScenery {
     /// The game's time of day, read once when the beach is built (the room is static): night 0...1 and the warm dusk / dawn 0...1, both continuous, so evening and morning blend and never switch.
     nonisolated(unsafe) static var nightN: Float = 0
     nonisolated(unsafe) static var warmN: Float = 0
+    /// The closer portrait view looks along the beach, so its sand ends in a small cove (sea beyond the far end) and the props are placed by where they land on the screen. Set per build.
+    nonisolated(unsafe) static var cove = false
+    static func endX(_ z: Float) -> Float { 9.0 - 0.57 * z + 0.4 * sinf(z * 0.7 + 1.0) }
     /// Every lit colour of the scene toned for the hour: cooler and darker at night (the room's key light is already blue), a little rosy and dimmer at dusk / dawn.
     static func tone(_ col: V3) -> V3 {
         var o = mix(col, col * V3(0.56, 0.64, 0.95), nightN)
@@ -148,7 +185,7 @@ enum BeachScenery {
         return o
     }
     /// The court keeps a warm tint at night (a touch more orange, so the blue light leaves it clearly warm sand against the cooler beach).
-    static var courtColor: V3 { mix(ParkShapes.srgb(0.94, 0.85, 0.62), ParkShapes.srgb(1.0, 0.76, 0.46), nightN) }
+    static var courtColor: V3 { mix(ParkShapes.srgb(0.93, 0.76, 0.51), ParkShapes.srgb(1.0, 0.84, 0.64), nightN) }
     static let courtHX: Float = 3.4, courtHZ: Float = 1.9
 
     /// The sand's colour at (x, z): dry sand with broad sunlit dunes and warmer hollows, faint ripple lines, fine grain, and a soft wet band darkening toward the waterline.
@@ -161,9 +198,13 @@ enum BeachScenery {
         let rip = 0.5 + 0.5 * sinf(z * 2.3 + 3.0 * vn(x * 0.17, z * 0.27, 2) + x * 0.12)
         col *= 1 + 0.045 * (2 * rip - 1) * sstep(1.5, 4, z - shoreZ(x))
         col *= 1 + 0.035 * (2 * vn(x * 0.5, z * 0.5, 7) - 1)
-        let dist = z - shoreZ(x)
+        let dist = cove ? min(z - shoreZ(x), endX(z) - x) : z - shoreZ(x)
         col = mix(col, c(0.74, 0.60, 0.40), 0.85 * (1 - sstep(0.0, 2.8, dist)))
         col = mix(col, c(0.64, 0.52, 0.36), 0.5 * (1 - sstep(0.0, 0.6, dist)))
+        if nightN > 0.001 {          // moonlit sand: a cool blue-beige that keeps the same light / dark patches
+            let lum = (col.x + col.y + col.z) / (0.91 + 0.75 + 0.49)
+            col = mix(col, c(0.84, 0.78, 0.66) * lum, nightN)
+        }
         return col
     }
 
@@ -175,7 +216,8 @@ enum BeachScenery {
 
     /// The sea's colour: pale shallows at the waterline, then turquoise, mid blue, deep; hazed with depth.
     static func seaColor(_ x: Float, _ z: Float) -> V3 {
-        let o = max(0, shoreZ(x) - z)
+        var o = max(0, shoreZ(x) - z)
+        if cove { o = max(o, x - endX(z)) }
         var col = c(0.52, 0.87, 0.82)
         col = mix(col, c(0.27, 0.76, 0.80), sstep(0.5, 2.2, o))
         col = mix(col, c(0.17, 0.60, 0.77), sstep(2.2, 6.5, o))
@@ -204,6 +246,7 @@ enum BeachScenery {
     static func build(theme: RoomTheme) -> RoomMesh {
         let bl = DayClock.shared.blend
         nightN = Float(bl.night); warmN = Float(bl.evening + bl.morning)
+        cove = GameCamera.beachDiagonal(aspect: GameCamera.aspect) && (GameCamera.beachStudy == "d" || GameCamera.beachStudy == "dpad")
         let b = RoomMeshBuilder()
         var rng = ParkRandom(0xBEAC)
         let up = V3(0, 1, 0)
@@ -211,7 +254,7 @@ enum BeachScenery {
         // ---- backdrop: a sky cylinder around the court, starting below the sea (no gap for the clear colour), and a far sea disc under everything out to its foot ----
         func rotY(_ first: Int, _ ctr: V3, _ th: Float) { rotYB(b, first, ctr, th) }
         func W(_ deg: Float, _ r: Float, _ y: Float = 0) -> V3 { let a = deg * .pi / 180; return V3(r * sinf(a), y, -r * cosf(a)) }          // (a spot at bearing `deg` from straight out to sea toward +x, radius r)
-        let R = ringR, nSeg = 48
+        let R = ringR * max(0.55, min(1, GameCamera.aspect / 0.3)), nSeg = 48          // (a very narrow window puts the eye further back: a smaller ring keeps the sky inside the far plane)
         func skyAt(_ y: Float) -> V3 {
             let mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
             return mix(mix(haze, mid, sstep(0.0, 9, y)), top, sstep(6, 40, y))
@@ -242,7 +285,7 @@ enum BeachScenery {
         }
         // ---- the near sea: a grid with colour bands from the pale shallows to the deep, following the wavy waterline ----
         let sxs = axis([-160, -60, -30], -20, 26, 1.0, [40, 80, 160])
-        let szs = axis([-27, -22, -18, -15.5], -13.5, -7.6, 0.5, [])
+        let szs = axis([-27, -22, -18, -15.5], -13.5, -7.6, 0.5, []) + (cove ? axis([], -6.6, 9.0, 1.0, []) : [])
         var sid: [[UInt32]] = []
         for z in szs { sid.append(sxs.map { x in b.vertex(V3(x, 0, z), up, color: seaColor(x, z)) }) }
         for j in 0..<(szs.count - 1) { for i in 0..<(sxs.count - 1) { b.quad(sid[j][i], sid[j][i + 1], sid[j + 1][i + 1], sid[j + 1][i]) } }
@@ -289,6 +332,25 @@ enum BeachScenery {
             }
         }
         foamLine(0.12, 0.13, 0, 0.82); foamLine(0.95, 0.09, 0.28, 0.62); foamLine(2.1, 0.07, 0.45, 0.46)
+        if cove {          // the same foam along the cove's far end
+            for (off, halfW, gap, strength) in [(0.12 as Float, 0.13 as Float, 0 as Float, 0.82 as Float), (0.95, 0.09, 0.28, 0.62)] {
+                var z: Float = -9.4
+                while z < 9.0 {
+                    let z1 = z + 0.5
+                    if gap <= 0 || vn(z * 0.45, off * 3, 33) > gap {
+                        var ids: [[UInt32]] = []
+                        for zz in [z, z1] {
+                            let x = endX(zz) + off + 0.06 * sinf(zz * 1.7 + off)
+                            let sea = seaColor(x, zz)
+                            let f = mix(sea, mix(c(0.97, 0.99, 0.99), c(0.42, 0.52, 0.72), nightN), strength)
+                            ids.append([b.vertex(V3(x - halfW, 0.006, zz), up, color: sea), b.vertex(V3(x, 0.006, zz), up, color: f), b.vertex(V3(x + halfW, 0.006, zz), up, color: sea)])
+                        }
+                        for k in 0..<2 { b.quad(ids[0][k], ids[0][k + 1], ids[1][k + 1], ids[1][k]) }
+                    }
+                    z = z1
+                }
+            }
+        }
 
         let seaLast = b.mesh.vertices.count
         // ---- the sand: one tessellated grid (soft noise shading, dunes, the wet band) dipping under the sea at the waterline ----
@@ -297,7 +359,7 @@ enum BeachScenery {
         var ids: [[UInt32]] = []
         for z in zs {
             ids.append(xs.map { x in
-                let dist = z - shoreZ(x)
+                let dist = cove ? min(z - shoreZ(x), endX(z) - x) : z - shoreZ(x)
                 return b.vertex(V3(x, 0.002 + 0.04 * min(0, dist), z), up, color: sandColor(x, z))
             })
         }
@@ -354,21 +416,43 @@ enum BeachScenery {
         while zz < nd - 0.05 { let y1 = sagY(zz) - 0.04; b.roundedBox(centre: V3(0, (0.80 + y1) / 2, zz), half: V3(0.005, (y1 - 0.80) / 2, 0.005), radius: 0.004, segments: 1, aoFloor: false, color: mesh); zz += 0.16 }
 
         // ---- props, all outside the play area (the court and the strips behind both base lines) ----
+        // where a point of the screen lands on the sand (the closer view places its props by screen position, phone and tablet alike)
+        func gp(_ sx: Float, _ sy: Float) -> V3 {
+            let a = GameCamera.aspect, pose = GameCamera.beachPose(aspect: a), th = tanf(GameCamera.fovY / 2)
+            let f = simd_normalize(pose.target - pose.eye), right = simd_normalize(simd_cross(f, V3(0, 1, 0))), upv = simd_cross(right, f)
+            let dir = f + right * ((2 * sx - 1) * th * a) + upv * ((1 - 2 * sy) * th)
+            return pose.eye + dir * (-pose.eye.y / dir.y)
+        }
         let tablet = GameCamera.aspect > 0.6          // (a tablet's picture is closer: its palm is lower and further out, clear of the score pill)
         // (the mesh is built once, at the aspect the match starts in, so the palm is low enough for the sideways view too: its crown stays inside the top edge there)
+        if cove {
+            let pp = tablet ? gp(0.80, 0.40) : gp(0.74, 0.56), uu = tablet ? gp(0.25, 0.37) : gp(0.28, 0.465), tt = tablet ? gp(0.13, 0.50) : gp(0.10, 0.575)
+            let cc = tablet ? gp(0.60, 0.335) : gp(0.56, 0.44), bk = tablet ? gp(0.66, 0.35) : gp(0.64, 0.46)
+            palm(b, x: pp.x, z: pp.z, height: tablet ? 3.1 : 2.7, lean: 0.15, rng: &rng)
+            umbrella(b, x: uu.x, z: uu.z)
+            towel(b, x: tt.x, z: tt.z, yaw: 0.9)
+            sandcastle(b, x: cc.x, z: cc.z)
+            bucket(b, x: bk.x, z: bk.z)
+        } else {
         palm(b, x: tablet ? 9.2 : 8.0, z: -6.2, height: 3.3, lean: tablet ? -0.15 : -0.3, rng: &rng)
         let ux: Float = 0.8, uz: Float = -6.2
         umbrella(b, x: ux, z: uz)
         towel(b, x: 2.0, z: -6.4, yaw: 0.5)
         sandcastle(b, x: 6.0, z: -8.2)
         bucket(b, x: 4.9, z: -6.9)
+        }
         // shells and a few stones on the sand (small, soft, away from the court)
-        for (x, z) in [(3.1 as Float, -4.9 as Float), (7.4, -3.6), (-1.6, 4.4)] {
+        for (x, z) in [(3.1 as Float, -4.9 as Float), (7.4, -3.6)] {
             let first = b.mesh.vertices.count
             ParkScenery.lit(b, V3(x, 0.03, z), rx: 0.11, ry: 0.06, rz: 0.09, color: c(0.99, 0.80 - 0.18 * rng.unit(), 0.76), segments: 10, rings: 5)
             rotY(first, V3(x, 0, z), rng.unit() * 6)
         }
-        for (x, z, s) in [(-1.6 as Float, -8.0 as Float, 0.3 as Float), (2.4, -8.2, 0.4), (3.2, -7.7, 0.22)] {
+        var rockSpots: [(Float, Float, Float)] = [(-1.6, -8.0, 0.3), (2.4, -8.2, 0.4), (3.2, -7.7, 0.22)]
+        if cove {
+            let r0 = tablet ? gp(0.05, 0.53) : gp(0.06, 0.62), r1 = tablet ? gp(0.10, 0.54) : gp(0.12, 0.63), r2 = tablet ? gp(0.15, 0.52) : gp(0.17, 0.60)
+            rockSpots = [(r0.x, r0.z, 0.3), (r1.x, r1.z, 0.4), (r2.x, r2.z, 0.22)]
+        }
+        for (x, z, s) in rockSpots {
             ParkScenery.lit(b, V3(x, s * 0.35, z), rx: s, ry: s * 0.62, rz: s * 0.85, color: c(0.58, 0.54, 0.50), segments: 12, rings: 6, soft: 0.9)
         }
         // the near corners of the phone picture (the strip under the court, beside the buttons): a starfish, two shells, a soft trail of footprints and a dune's shadow. All low and flat, none near the Serve button or the hint pill.
@@ -383,15 +467,17 @@ enum BeachScenery {
             for k in 0..<14 { b.triangle(ctr, rim[k], rim[(k + 1) % 14]) }
         }
         if GameCamera.aspect < 0.6 {          // (the phone's portrait picture only: elsewhere these would meet the hint pill)
-        softPatch(-6.7, 3.6, 2.2, 0.75, yaw: -0.25, shade: 0.13)          // a dune's shadow, soft-edged, at the left edge
-        softPatch(-6.2, 5.9, 1.5, 0.5, yaw: 0.2, shade: 0.09)
+        let dA = cove ? gp(0.06, 0.885) : V3(-6.7, 0, 3.6), dB = cove ? gp(0.34, 0.90) : V3(-6.2, 0, 5.9)
+        softPatch(dA.x, dA.z, 2.2, 0.75, yaw: -0.25, shade: 0.13)          // a dune's shadow, soft-edged, at the left edge
+        softPatch(dB.x, dB.z, 1.5, 0.5, yaw: 0.2, shade: 0.09)
         for k in 0..<7 {          // footprints: left, right, left ... walking down the sand toward the viewer
             let t = Float(k), side: Float = k % 2 == 0 ? -1 : 1
-            let x = -3.7 + 0.36 * t + side * 0.12, z = 3.9 + 0.45 * t - side * 0.05
-            softPatch(x, z, 0.085, 0.17, yaw: 1.05, shade: 0.17)
+            var x = -3.7 + 0.36 * t + side * 0.12, z = 3.9 + 0.45 * t - side * 0.05
+            if cove { let g = gp(0.20 + 0.026 * t, 0.842 + 0.005 * t); x = g.x + side * 0.1; z = g.z - side * 0.06 }
+            softPatch(x, z, 0.085, 0.17, yaw: cove ? 0.5 : 1.05, shade: 0.17)
         }
         do {          // a starfish
-            let sx: Float = -5.5, sz: Float = 3.5, col = c(0.95, 0.56, 0.42), tip = c(0.98, 0.66, 0.50)
+            let sp = cove ? gp(0.42, 0.865) : V3(-5.5, 0, 3.5), sx = sp.x, sz = sp.z, col = c(0.95, 0.56, 0.42), tip = c(0.98, 0.66, 0.50)
             let ctr = b.vertex(V3(sx, 0.045, sz), up, color: tip)
             var ring: [UInt32] = []
             for k in 0..<10 {
@@ -399,11 +485,6 @@ enum BeachScenery {
                 ring.append(b.vertex(V3(sx + cosf(t) * r, k % 2 == 0 ? 0.012 : 0.026, sz + sinf(t) * r), up, color: k % 2 == 0 ? col : tip))
             }
             for k in 0..<10 { b.triangle(ctr, ring[k], ring[(k + 1) % 10]) }
-        }
-        for (x, z, sz) in [(-6.4 as Float, 4.2 as Float, 0.16 as Float)] {          // two shells, a little bigger than the far ones
-            let first = b.mesh.vertices.count
-            ParkScenery.lit(b, V3(x, 0.05, z), rx: sz, ry: sz * 0.55, rz: sz * 0.8, color: c(0.99, 0.84 - 0.1 * rng.unit(), 0.78), segments: 10, rings: 5)
-            rotY(first, V3(x, 0, z), rng.unit() * 6)
         }
         }
         // far away: islands on the horizon haze and two sailboats (all at bearings every screen shape sees: 20 ... 48 degrees)
@@ -417,16 +498,31 @@ enum BeachScenery {
                 b.mesh.vertices[i].color = SIMD4(mix(base, top, t) * (0.80 + 0.32 * sun), 1)
             }
         }
-        for (deg, r, rx, ry) in [(29 as Float, 22.5 as Float, 1.9 as Float, 1.1 as Float), (42, 23.5, 2.4, 1.4), (49, 24, 1.4, 0.8), (14, 23, 2.1, 1.1)] {
+        let islands: [(Float, Float, Float, Float)] = cove ? [(46, 23, 2.0, 1.1), (57, 23.5, 2.4, 1.3), (67, 23.5, 1.7, 0.9), (78, 23, 2.2, 1.1)] : [(29, 22.5, 1.9, 1.1), (42, 23.5, 2.4, 1.4), (49, 24, 1.4, 0.8), (14, 23, 2.1, 1.1)]
+        for (deg, r, rx, ry) in islands {
             let ctr = W(deg, r, -0.2), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
-            let dk = 1 - 0.5 * nightN, top = c(0.27, 0.48, 0.38) * dk, base = mix(c(0.42, 0.62, 0.58), haze, 0.35) * dk
+            let top = c(0.27, 0.48, 0.38), base = mix(c(0.42, 0.62, 0.58), haze, 0.35)          // (the night darkening is done once, by the tone pass at the end)
             hill(ctr, rx, ry, rx * 0.7, top: top, base: base)
             hill(ctr - tan * (rx * 0.7) + V3(0, -0.05, 0.3), rx * 0.62, ry * 0.7, rx * 0.5, top: top, base: base)
             hill(ctr + tan * (rx * 0.75) + V3(0, -0.1, 0.4), rx * 0.5, ry * 0.55, rx * 0.4, top: top, base: base)
         }
-        sailboat(b, at: W(30, 16.5, 0), yaw: 0.5, scale: 0.8, sail: c(0.84, 0.82, 0.78) * (1 - 0.55 * nightN), trim: c(0.80, 0.36, 0.34) * (1 - 0.5 * nightN))
-        sailboat(b, at: W(34, 21.5, 0), yaw: -0.2, scale: 0.8, sail: c(0.82, 0.80, 0.75) * (1 - 0.55 * nightN), trim: c(0.26, 0.52, 0.80) * (1 - 0.5 * nightN))
+        let bt1: V3 = cove ? W(47, 20, 0) : W(30, 16.5, 0), bt2: V3 = cove ? W(61, 19, 0) : W(34, 21.5, 0)
+        sailboat(b, at: bt1, yaw: 0.5, scale: 0.8, sail: c(0.84, 0.82, 0.78), trim: c(0.80, 0.36, 0.34))
+        sailboat(b, at: bt2, yaw: -0.2, scale: 0.8, sail: c(0.82, 0.80, 0.75), trim: c(0.26, 0.52, 0.80))
 
+        // ---- the sideways view looks toward bearing -13 (every spot above is for the portrait views, which look toward +35 ... +66): a second set of islands, boats, a palm and rocks at
+        //      negative bearings / x, off to the left of every portrait frame, so a phone or tablet turned on its side has a composed beach too (the mesh is built once)
+        for (deg, r, rx, ry) in [(-52 as Float, 23.5 as Float, 2.2 as Float, 1.2 as Float), (-37, 23, 1.9, 1.0), (-23, 23.5, 2.5, 1.3), (-8, 23, 1.7, 0.9), (4, 23.5, 2.0, 1.1)] as [(Float, Float, Float, Float)] {
+            let ctr = W(deg, r, -0.2), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
+            let top = c(0.27, 0.48, 0.38), base = mix(c(0.42, 0.62, 0.58), haze, 0.35)
+            hill(ctr, rx, ry, rx * 0.7, top: top, base: base)
+            hill(ctr - tan * (rx * 0.7) + V3(0, -0.05, 0.3), rx * 0.62, ry * 0.7, rx * 0.5, top: top, base: base)
+            hill(ctr + tan * (rx * 0.75) + V3(0, -0.1, 0.4), rx * 0.5, ry * 0.55, rx * 0.4, top: top, base: base)
+        }
+        sailboat(b, at: W(-31, 17.5, 0), yaw: -0.5, scale: 0.8, sail: c(0.84, 0.82, 0.78), trim: c(0.80, 0.36, 0.34))
+        sailboat(b, at: W(-11, 20.5, 0), yaw: 0.3, scale: 0.8, sail: c(0.82, 0.80, 0.75), trim: c(0.26, 0.52, 0.80))
+        palm(b, x: -7.6, z: -6.4, height: 3.3, lean: 0.25, rng: &rng)
+        for (x, z, s0) in [(-4.6 as Float, -8.0 as Float, 0.3 as Float), (-3.7, -8.3, 0.22)] { ParkScenery.lit(b, V3(x, s0 * 0.35, z), rx: s0, ry: s0 * 0.62, rz: s0 * 0.85, color: c(0.58, 0.54, 0.50), segments: 12, rings: 6, soft: 0.9) }
         // ---- clouds: round cumulus like the park's (baked white tops fading to a pale blue-grey underside), on the sky ring ----
         let top0 = mix(c(0.96, 0.97, 1.0), c(0.56, 0.57, 0.62), nightN), under0 = mix(c(0.68, 0.76, 0.88), c(0.42, 0.45, 0.56), nightN)
         func puff(_ ctr: V3, _ rx: Float, _ ry: Float) {
@@ -437,7 +533,8 @@ enum BeachScenery {
                 b.mesh.vertices[i].color = SIMD4(mix(under0, top0, sstep(0.05, 0.62, t)), 1)
             }
         }
-        for (deg, y, s0) in [(25 as Float, 2.5 as Float, 1.4 as Float), (36, 1.9, 1.6), (45, 2.0, 1.2), (16, 2.6, 1.1)] {
+        let cloudSpots: [(Float, Float, Float)] = cove ? [(50, 0.6, 1.2), (62, 0.8, 1.5), (73, 0.5, 1.1), (84, 0.7, 1.3)] : [(25, 2.5, 1.4), (36, 1.9, 1.6), (45, 2.0, 1.2), (16, 2.6, 1.1)]
+        for (deg, y, s0) in cloudSpots + [(-46, 2.4, 1.3), (-30, 2.0, 1.5), (-16, 2.7, 1.2), (-2, 2.2, 1.4)] {
             let s = s0 * 0.2, base = W(deg, 24, y * (GameCamera.aspect > 0.6 ? 0.38 : 1)), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
             puff(base, 2.6 * s, 2.0 * s)
             puff(base - tan * (2.3 * s) + V3(0, -0.3 * s, 0), 1.9 * s, 1.5 * s)
@@ -448,7 +545,9 @@ enum BeachScenery {
         if nightN > 0.001 || warmN > 0.001 {
             for i in 0..<b.mesh.vertices.count where b.mesh.vertices[i].pos.w < 3.5 && !(i >= seaFirst && i < seaLast) {
                 let col = b.mesh.vertices[i].color
-                b.mesh.vertices[i].color = SIMD4(tone(V3(col.x, col.y, col.z)), col.w)
+                let p = b.mesh.vertices[i].pos
+                let dim: Float = p.y > 0.25 && !(abs(p.x) < 4.6 && abs(p.z) < 2.2) ? 1 - 0.38 * nightN : 1          // (props standing up, the palm and the umbrella first, are dimmed with the rest; the net and its posts stay readable)
+                b.mesh.vertices[i].color = SIMD4(tone(V3(col.x, col.y, col.z)) * dim, col.w)
             }
         }
         return b.mesh
