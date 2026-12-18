@@ -272,6 +272,7 @@ extension GameCare {
             }
             w.lastScore = [0, 0]
         case .home:
+            VolleyDrive.viewAzimuth = VolleyDrive.defaultAzimuth
             GameCare.volleySlowScale = 1; w.slowLeft = 0
             for a in w.players { a.brain?.volleyEnd(sim: a.sim, skinner: a.skinner) }
             for v in w.visitors { visitorPutAway(v.actor) }
@@ -404,6 +405,7 @@ extension GameCare {
         w.nudge += (want - w.nudge) * min(1, dt * 1.5)
         w.switchPop = max(0, w.switchPop - dt * 3)
         GameCamera.beachNudge = w.nudge
+        VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth          // (the players' rest heading follows the camera in use: set every step, so a turned phone / a new pose is picked up the same step)
         if s.phase == .over { volley.settle() }
         volley.refreshUI()
     }
