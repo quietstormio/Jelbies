@@ -94,13 +94,13 @@ final class VolleyCoachTests: XCTestCase {
         XCTAssertFalse(f.coachPending); XCTAssertTrue(f.live, "Skip: the match runs")
     }
 
-    /// The words: nothing about grown-ups or giggles, no "Tap ?" in the lobby tip; the four titles are fixed.
+    /// The words: nothing about grown-ups or giggles, no "Tap ?" in the lobby tip; the five titles are fixed (2026-12-18: the controls rows say what the button really does).
     func testTutorialWords() {
         let banned = ["giggle", "laugh", "grown", "parent", "Tap ?"]
         let tip = TipBook.card("volley")!.body
         for w in banned { XCTAssertFalse(tip.localizedCaseInsensitiveContains(w), w) }
         for r in VolleyHelp.rows { for w in banned { XCTAssertFalse((r.1 + r.2).localizedCaseInsensitiveContains(w), "\(r.1): \(w)") } }
-        XCTAssertEqual(VolleyHelp.rows.map { $0.1 }, ["Move and Hit", "Time Your Hit", "Aim Your Hit", "Serve", "Win the Match"])
+        XCTAssertEqual(VolleyHelp.rows.map { $0.1 }, ["Tap to Hit", "Time It", "Spike", "Aim (Extra)", "Serve and Win"])
         XCTAssertEqual(tip, "Your first match starts with a quick lesson on how to play.")
         XCTAssertFalse(tip.contains("?"))
     }

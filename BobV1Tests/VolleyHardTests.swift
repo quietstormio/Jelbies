@@ -54,6 +54,7 @@ final class VolleyHardTests: XCTestCase {
     }
 
     /// The spiker's own slow ball is never hit by him a second time (that was the fourth-touch fault the computer lost most points to).
+    /// 2026-12-18: the guard is on in the live play too (`guardFix`), not only under `hard`: with it on there are no double hits at all in 20 matches a court; with it off (the old play) the rig still sees them.
     func testNobodyHitsHisOwnBallTwiceRunning() {
         VolleyTuning.hard = true
         for t in VolleyTier.allCases {
@@ -61,10 +62,17 @@ final class VolleyHardTests: XCTestCase {
             XCTAssertLessThanOrEqual(r.doubles, 2, "\(t.title): \(r.doubles) double hits in 20 matches")          // (a few honest ones remain: a dive and a bump a moment apart)
         }
         VolleyTuning.hard = false
+        VolleyTuning.guardFix = true
+        for t in VolleyTier.allCases {
+            let r = run(.ordinary, tier: t, n: 20)
+            XCTAssertEqual(r.doubles, 0, "\(t.title): \(r.doubles) double hits in 20 matches with the guard on")
+        }
+        VolleyTuning.guardFix = false
         let before = run(.ordinary, tier: .reef, n: 20)
+        VolleyTuning.guardFix = true
         VolleyTuning.hard = true
-        print("VOLLEYDOUBLES old play (reef, 20 matches): \(before.doubles)")
-        XCTAssertGreaterThan(before.doubles, 5, "(the rig sees the old bug with -VolleyHard 0)")
+        print("VOLLEYDOUBLES guard off (reef, 20 matches): \(before.doubles)")
+        XCTAssertGreaterThan(before.doubles, 5, "(the rig sees the old bug with the guard off)")
     }
 
     /// The bars (n = 80 a cell, fixed seeds): the first level stays winnable; a varied, attentive player (plain play with the smash placed somewhere different each time) still wins most
