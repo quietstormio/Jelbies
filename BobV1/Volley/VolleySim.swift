@@ -180,7 +180,7 @@ nonisolated struct VolleyAIParams: Sendable {
                 let a = part.split(separator: ":"); guard a.count == 2, a[0] == t.rawValue else { continue }
                 for kv in a[1].split(separator: ",") {
                     let b = kv.split(separator: "="); guard b.count == 2, let f = Float(b[1]) else { continue }
-                    switch b[0] { case "react": r.react = f; case "slip": r.slip = f; case "easy": r.easy = f; case "loft": r.loft = f; case "mishit": r.mishit = f; case "spread": r.reactSpread = f; case "perfect": r.perfect = f; case "set": r.set = f; default: break }
+                    switch b[0] { case "react": r.react = f; case "slip": r.slip = f; case "easy": r.easy = f; case "loft": r.loft = f; case "mishit": r.mishit = f; case "spread": r.reactSpread = f; case "perfect": r.perfect = f; case "set": r.set = f; case "sf": r.spikeFast = f; case "attack": r.attack = f; case "block": r.block = f; case "tip": r.tip = f; case "read": r.read = f; default: break }
                 }
             }
         }
@@ -194,9 +194,9 @@ nonisolated struct VolleyAIParams: Sendable {
     #endif
     static func installTenTBase(_ t: VolleyTier) -> VolleyAIParams {
         switch t {
-        case .sandcastle: return VolleyAIParams(attack: 0, set: 0.30, perfect: 0.02, block: 0, tip: 0, read: 0.0, react: 0.60, mishit: 0.75, easy: 0.90, loft: 0.55, slip: 1.40, smash: false, reactSpread: 0.25)
-        case .shore: return VolleyAIParams(attack: 0.40, set: 0.70, perfect: 0.12, block: 0.25, tip: 0, read: 0.25, react: 0.40, mishit: 0.45, easy: 0.50, loft: 0.25, slip: 0.85, smash: true, reactSpread: 0.15)
-        case .reef: return VolleyAIParams(attack: 0.80, set: 0.95, perfect: 0.30, block: 0.55, tip: 0.10, read: 0.75, react: 0.24, mishit: 0.10, easy: 0.10, loft: 0.05, slip: 0.40, smash: true, reactSpread: 0.08, sticky: true)
+        case .sandcastle: return VolleyAIParams(attack: 0, set: 0.30, perfect: 0.02, block: 0, tip: 0, read: 0.6, react: 0.40, mishit: 0.50, easy: 0.20, loft: 0.15, slip: 0.80, smash: false, reactSpread: 0.25)
+        case .shore: return VolleyAIParams(attack: 0.80, set: 0.70, perfect: 0.12, block: 0.25, tip: 0, read: 0.70, react: 0.25, mishit: 0.27, easy: 0.05, loft: 0.02, slip: 0.50, smash: true, reactSpread: 0.15)
+        case .reef: return VolleyAIParams(attack: 0.80, set: 0.95, perfect: 0.30, block: 0.55, tip: 0.10, read: 0.95, react: 0.15, mishit: 0.10, easy: 0.10, loft: 0.05, slip: 0.40, smash: true, reactSpread: 0.08, sticky: true)
         case .tidal: return VolleyAIParams(attack: 0.92, set: 1.0, perfect: 0.35, block: 0.80, tip: 0.30, read: 1.0, react: 0.10, mishit: 0.08, easy: 0, loft: 0, slip: 0.05, smash: true, reactSpread: 0.03, spikeFast: 0.8, serveFast: 0.55, sticky: true)
         }
     }
@@ -742,7 +742,7 @@ nonisolated struct VolleySim: Sendable {
             autoSwitchNow(reason: .crossed)
         }
         // bodies
-        if T.hard, guardPlayer >= 0 {
+        if T.hard || T.guardFix, guardPlayer >= 0 {
             let g = players[guardPlayer]
             var near = abs(ball.z - g.z) < T.zReach + 0.2 && g.samples.contains { simd_length($0 - ball.pos) < R + 0.4 }
             if g.act == .spike, abs(ball.z - g.z) < T.zReach + 0.2, simd_length(SIMD2(g.x - Self.side(g.team) * 0.5, g.top - 0.15) - ball.pos) < 0.78 + 0.4 { near = true }          // (the leaning belly's generous zone, see `contact`)
@@ -816,7 +816,7 @@ nonisolated struct VolleySim: Sendable {
             rollOff(i, at: c)
             return
         }
-        if T.hard, i == guardPlayer, lastKind != .block {
+        if T.hard || T.guardFix, i == guardPlayer, lastKind != .block {
             // still inside the body it was just hit off: it rolls off him, no touch
             rollOff(i, at: c)
             return
@@ -978,7 +978,7 @@ nonisolated struct VolleySim: Sendable {
         var tgt: SIMD2<Float>
         var tf: Float
         var over = true
-        var missed = false, serveFaulted = false, serveSoft = false
+        var missed = false, serveFaulted = false, serveSoft = false, softMiss = false
         let partner: VolleyPlayer? = players.indices.contains(p.team * 2 + (1 - i % 2)) && p.team * 2 + (1 - i % 2) != i ? players[p.team * 2 + (1 - i % 2)] : nil
         let slow: Float = q == .early || q == .late ? 1.12 : 1
         do {
@@ -1043,9 +1043,24 @@ nonisolated struct VolleySim: Sendable {
                         tf += 0.35
                     }
                 case .spike, .free:
-                    missed = true
-                    if rng.next() < 0.5 { tgt = rng.next() < 0.5 ? SIMD2(opp * rng.range(3.4, 3.9), tgt.y) : SIMD2(tgt.x, (rng.next() < 0.5 ? -1 : 1) * rng.range(2.0, 2.4)) }          // long, or wide
-                    else { tgt = SIMD2(opp * rng.range(0.15, 0.4), tgt.y); over = false; tf *= 0.75 }          // into the net
+                    // 2026-12-18: the computer's mistakes on a smash or a free ball look like honest play. Three out of four are a soft, loopy ball aimed at the player (easy to reach); one in four is a ball
+                    // just past the line. Never a ball driven into the net, and never one far wide. The same draws as before, in the same order.
+                    let d1 = rng.next()
+                    var d2: Float = 0, sgn: Float = 1
+                    if d1 < 0.5 { d2 = rng.next(); if d2 >= 0.5 { sgn = rng.next() < 0.5 ? -1 : 1 } }
+                    let d3 = rng.next()
+                    if d1 < 0.5, d2 < 0.2 {
+                        missed = true; serveFaulted = true          // (it keeps its place just past the line: no aim scatter pulls it back in)
+                        tgt = SIMD2(opp * (T.outLine + 0.1 + 0.3 * d3), tgt.y)          // just long
+                    } else {
+                        let mates = players.indices.filter { players[$0].team == 0 }
+                        if let mm = mates.min(by: { abs(players[$0].x - 1.7 * Self.side(0)) < abs(players[$1].x - 1.7 * Self.side(0)) }) {
+                            let q0 = players[mm]
+                            tgt = SIMD2(max(-2.4, min(-0.9, q0.x + (d3 - 0.5) * 0.5)), max(-0.9, min(0.9, q0.z + (d1 - 0.5) * 0.5)))
+                        }
+                        tf += kind == .spike ? 0.55 : 0.35          // (softer and loftier: a smash that is not one)
+                        softMiss = true
+                    }
                 case .bump, .dig, .set:
                     missed = true
                     tgt += SIMD2(rng.range(-1.7, 1.7), rng.range(-1.1, 1.1))          // a wild pass the partner cannot reach
@@ -1054,7 +1069,7 @@ nonisolated struct VolleySim: Sendable {
             }
         }
         lastTgt = tgt          // (where he MEANT it to go: the habit the computer notices is the aim, not the scatter)
-        let scatter: Float = serveFaulted ? 0 : (serveSoft ? 0.5 : 1)          // (a serve that is meant to fault keeps its place just past the line; a soft one is aimed true)
+        let scatter: Float = serveFaulted ? 0 : (serveSoft || softMiss ? 0.5 : 1)          // (a serve that is meant to fault keeps its place just past the line; a soft one is aimed true)
         tgt.x += rng.range(-1, 1) * err * scatter
         tgt.y += rng.range(-1, 1) * err * 0.7 * scatter
         if q == .early || q == .late { tgt += SIMD2(rng.range(-0.35, 0.35), rng.range(-0.25, 0.25)) * scatter }
@@ -1066,12 +1081,12 @@ nonisolated struct VolleySim: Sendable {
         }
         // solve the launch for the landing spot; lift it until it clears the net when it must cross
         var vx: Float = 0, vy: Float = 0
-        let lp = T.hard || (kind == .serve && !VolleyTuning.old) ? c + n * (T.ballR + 0.02) : c          // (where the ball really starts: its centre, out from the body's surface point, see `contact`)
-        if T.hard, over, kind != .block {
+        let lp = T.hard || T.netFix || (kind == .serve && !VolleyTuning.old) ? c + n * (T.ballR + 0.02) : c          // (where the ball really starts: its centre, out from the body's surface point, see `contact`)
+        if T.hard || T.netFix, over, kind != .block {
             // a shot is only played where it can be: a ball in play lands on the court (the computer's deliberate misses aside), and a spike that cannot clear the net from where it is
             // struck goes deeper first (a steeper ball needs room), then is slowed, and last of all becomes a plain lob: never a ball pushed into the tape that pops out the far side
             let aimedOut = missed || abs(tgt.x) > T.outLine || abs(tgt.y) > T.outZ          // (a deliberate miss, or the human's own aim: left as it is)
-            if !aimedOut, p.team == 1, tier != .sandcastle {          // (the computer's shots from Shore up land on the court unless it means to miss: no stray balls from the aim error)
+            if T.hard, !aimedOut, p.team == 1, tier != .sandcastle {          // (the computer's shots from Shore up land on the court unless it means to miss: no stray balls from the aim error)
                 tgt.x = opp * min(abs(tgt.x), T.outLine - 0.45); tgt.y = max(-T.outZ + 0.45, min(T.outZ - 0.45, tgt.y))
             }
             if !aimedOut { tgt.x = opp * max(abs(tgt.x), 0.6) }
@@ -1100,7 +1115,7 @@ nonisolated struct VolleySim: Sendable {
                 }
             }
         }
-        if T.hard, over, kind != .block {
+        if T.hard || T.netFix, over, kind != .block {
             vx = (tgt.x - lp.x) / (tf * (1 - 0.5 * T.drag * tf))
             vy = (T.ballR - lp.y) / tf + 0.5 * g * tf
         } else {

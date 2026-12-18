@@ -108,4 +108,40 @@ final class VolleyPlayTests: XCTestCase {
         for t in VolleyTier.allCases { for k in 0..<12 { let m = VolleyHarness.play(tier: t, seed: 90 + UInt64(k) * 7919, profile: bot); air += m.spikeLabelAir; planned += m.spikeLabelAirPlanned } }
         XCTAssertEqual(planned, 0, "the label said Spike in the air \(planned) times with the spike already planned (of \(air))")
     }
+
+    // MARK: 2 and 6 · honest mistakes, no double hits, no smash into the tape
+
+    /// The computer's mistakes on a smash or a free ball look like honest play: not a habit of balls driven into the net, none far wide, and only an occasional ball just past the line.
+    func testComputerMistakesLookLikeHonestPlay() {
+        for t in [VolleyTier.sandcastle, .shore] {
+            let r = VolleyPlayRig.measure(.ordinary, tier: t, n: 120)
+            func n(_ k: String) -> Int { r.reasons[k, default: 0] }
+            let netted = n("H dropped(free)") + n("H dropped(spike)")          // (the computer's own ball came down on its own side: into the net)
+            let out = n("H out(C free)") + n("H out(C spike)")
+            XCTAssertLessThanOrEqual(Float(netted) / Float(r.points), 0.03, "\(t.title): \(netted) of \(r.points) points were a free ball or smash into the net")
+            XCTAssertLessThanOrEqual(Float(out) / Float(r.points), 0.06, "\(t.title): \(out) of \(r.points) points were a free ball or smash out")
+            print("VOLLEYHONEST \(t.title) points \(r.points) netted \(netted) out \(out)")
+        }
+    }
+
+    /// The double hit (a body hitting the ball that has only just left it, which ended in a fourth-touch fault) is gone: well under one fourth-touch fault a match on every court (it was 1 to 2.5).
+    func testFourTouchFaultsAreRare() {
+        for t in VolleyTier.allCases {
+            let r = VolleyPlayRig.measure(.ordinary, tier: t, n: 100)
+            XCTAssertLessThan(Float(r.faults4) / 100, 0.5, "\(t.title): \(r.faults4) fourth-touch faults in 100 matches")
+            XCTAssertLessThanOrEqual(r.doubles, 5, "\(t.title): \(r.doubles) double hits in 100 matches")
+        }
+    }
+
+    /// With the fixes the win rates of the ordinary scripted player (200 matches, seeds from 777) keep the gentle climb and the bands: a decent player wins most of the first court, a little less of each next one.
+    func testWinRatesKeepTheirBands() {
+        var rate: [VolleyTier: Float] = [:]
+        for t in VolleyTier.allCases { rate[t] = VolleyPlayRig.measure(.ordinary, tier: t, n: 200, seed0: 777).win }
+        print("VOLLEYBANDS ordinary \(rate)")
+        XCTAssertTrue((68...90).contains(rate[.sandcastle]!), "Sandcastle \(rate[.sandcastle]!)")
+        XCTAssertTrue((52...75).contains(rate[.shore]!), "Shore \(rate[.shore]!)")
+        XCTAssertTrue((36...60).contains(rate[.reef]!), "Reef \(rate[.reef]!)")
+        XCTAssertTrue((36...62).contains(rate[.tidal]!), "Tidal \(rate[.tidal]!)")
+        XCTAssertGreaterThan(rate[.sandcastle]!, rate[.shore]!); XCTAssertGreaterThan(rate[.shore]!, rate[.reef]!)
+    }
 }

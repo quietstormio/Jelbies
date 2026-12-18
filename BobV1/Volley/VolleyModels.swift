@@ -57,6 +57,17 @@ nonisolated enum VolleyTuning {
         #endif
         return UserDefaults.standard.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
     }()
+    /// 2026-12-18: the bug-fix half of the parked harder tuning, on by default and independent of `hard` (which keeps only the difficulty half): `guardFix` the ball that has just left a body is not hit by it again
+    /// (the double hit that ended in a fourth-touch fault); `netFix` a shot is solved to clear the net with the ball's real drag and lands on the court (a smash is never pushed into the tape)(the third part of `hard`'s bug-fix half, the busy handover, is not shipped: the harness shows no fault it fixes, and it doubles the two-players-for-one-ball mix-ups).
+    /// `-VolleyGuardFix 0` / `-VolleyNetFix 0` give the old play for the A/B.
+    nonisolated(unsafe) static var guardFix: Bool = flag("VolleyGuardFix", env: "FIXGUARD")
+    nonisolated(unsafe) static var netFix: Bool = flag("VolleyNetFix", env: "FIXNET")
+    private static func flag(_ key: String, env: String) -> Bool {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment[env] { return v != "0" }
+        #endif
+        return UserDefaults.standard.object(forKey: key) == nil ? true : UserDefaults.standard.bool(forKey: key)
+    }
     /// `-VolleyFacing 0`: bodies do not turn to the ball and a touch may begin with the ball behind the hitter (as before 2026-11-24). Independent of `hard`: `-VolleyHard 0 -VolleyFacing 1` is the old play with only the facing rule.
     nonisolated(unsafe) static var facing: Bool = {
         #if STANDALONE
