@@ -30,8 +30,8 @@ nonisolated enum FullGamePageKit {
     ]
     static let title = "Full Game"
     static let partyLabel = "Full Game Unlocked!"
-    /// Seconds the party lasts before the page fades away (the win move is about 3 s; the confetti rain 3.2 s).
-    static let partySeconds: Double = 2.8
+    /// Seconds the party lasts before the page fades away (the dance lets go first, then the win move is about 3 s; the confetti rain 3.2 s).
+    static let partySeconds: Double = 3.4
     static let oneTime = "One-Time Purchase"          // (`JellySpring.storekit`: the product's type is NonConsumable)
 
     enum State: Equatable {
