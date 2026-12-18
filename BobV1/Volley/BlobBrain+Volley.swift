@@ -48,13 +48,6 @@ struct VolleyDrive {
     var finished = false          // set when a jump / dive has ended (the glue tells the sim and clears it)
     var lastAir = false
     var steps = 0
-    /// Where his partner's body is (the glue sets it every step; nil in a drill): steps, jumps and dives never end closer to it than `VolleyTuning.brainGap`.
-    var mate: SIMD2<Float>?
-    /// Measuring aid (`-VolleyHitLog`, simulator only): the spike's trigger clock, its pitch rate, the line held until the spike ends.
-    var trigClock: Float = 0, pitchRate: Float = 0, pitchPeak: Float = 0, spikeHit = false, hitRate: Float = 0
-    var logLine = ""
-    /// The ball's predicted meeting with this body (the sim's prediction, handed over every step by the glue; counted down here). Nothing reads it yet but the log.
-    var plan: VolleyContactPlan?
     /// The camera azimuth (rad, + = the camera swings toward +x, the sign of `GameCamera.beachAzimuth`) the rest heading is turned for. Default = today's 13 degree side view, which gives exactly the
     /// old rest heading (`VolleyTuning.restYaw`); another azimuth turns every player's rest heading by 0.6 x the difference (e.g. -35 degrees: heading turned about 0.5 rad toward -x).
     nonisolated(unsafe) static var viewAzimuth: Float = 13 * .pi / 180
@@ -79,6 +72,13 @@ struct VolleyDrive {
     // cheer (motion-r1)
     var cheerKind = 0, cheerWait: Float = 0
     var p0: Float = 0, r0: Float = 0, pSlide0: Float = 1.12, shakeT: Float = -1
+    /// Where his partner's body is (the glue sets it every step; nil in a drill): steps, jumps and dives never end closer to it than `VolleyTuning.brainGap`.
+    var mate: SIMD2<Float>?
+    /// Measuring aid (`-VolleyHitLog`, simulator only): the spike's trigger clock, its pitch rate, the line held until the spike ends.
+    var trigClock: Float = 0, pitchRate: Float = 0, pitchPeak: Float = 0, spikeHit = false, hitRate: Float = 0
+    var logLine = ""
+    /// The ball's predicted meeting with this body (the sim's prediction, handed over every step by the glue; counted down here). Nothing reads it yet but the log.
+    var plan: VolleyContactPlan?
 }
 
 extension BlobBrain {
@@ -190,6 +190,41 @@ extension BlobBrain {
         face(.worried, hold: 1.4)
     }
 
+
+    /// The dig, at the moment the dive starts (the contact plan has had its first steps by now): the real direction to the ball's predicted point (x and z), the distance = the gap minus
+    /// about 0.45 (the reach of the front of the body), clamped 0.4...1.25, and when the ball arrives. A ball that is missed (no contact predicted) still gets the full stretch toward its closest pass.
+    private func volleyAimDive() {
+        let from = volley.from
+        var d = SIMD2<Float>(volley.diveDir, 0), gap: Float = 1.45, tc: Float = 0.16
+        if let pl = volley.plan, pl.kind == .dive {
+            let v = SIMD2(pl.point.x - from.x, pl.point.z - from.y)
+            let g = simd_length(v)
+            if g > 0.05 { d = v / g; gap = g }
+            tc = pl.eta
+        }
+        let L = min(VolleyTuning.diveReach, max(0.4, gap - 0.45))
+        volley.diveD = d; volley.diveL = L; volley.diveGap = gap
+        // (the sim's eta is when the ball enters its generous dig zone; a body that is already travelling toward it touches in about half the time)
+        volley.diveTc = min(0.26, max(0.07, 0.5 * tc))
+        volley.hit = false; volley.hitRate = 0
+        volley.diveYaw = atan2f(d.x, d.y)
+        volley.to = clearOfMate(volley.from + d * L, from: volley.from)
+        volley.to.x = ownSide(volley.to.x); volley.to.y = ownZ(volley.to.y)
+        volley.dvPitch = -0.10; volley.dvPeak = 0; volley.digHit = false; volley.shakeT = -1
+        #if targetEnvironment(simulator)
+        if Self.spikeLogOn { print(String(format: "DIGLOG start wallclock %.3f from(%.2f,%.2f) dir(%.2f,%.2f) gap %.2f L %.2f tc %.3f predicted %d", Date().timeIntervalSince1970, from.x, from.y, d.x, d.y, gap, L, volley.diveTc, (volley.plan?.predicted ?? false) ? 1 : 0)) }
+        #endif
+    }
+    private func volleyDiveRate(_ pitch: Float, _ dt: Float) {
+        volley.pitchRate = (pitch - volley.dvPitch) / max(dt, 1e-4); volley.dvPitch = pitch; volley.pitchNow = pitch
+        volley.dvPeak = max(volley.dvPeak, abs(volley.pitchRate))
+    }
+    private func volleyDigEnd() {
+        #if targetEnvironment(simulator)
+        if Self.spikeLogOn { print(String(format: "DIGLOG end wallclock %.3f hit %d hitRate/peak %.2f peakRate %.2f", Date().timeIntervalSince1970, volley.hit ? 1 : 0, volley.hitRate / max(volley.dvPeak, 1e-4), volley.dvPeak)) }
+        #endif
+    }
+
     private func releaseFeetForAir(_ sim: SoftBody) {
         sim.targets = []; beanHold = 0; feetInit = false; feet.reset(); stepLive = false
         poseW = 0; poseOn = false
@@ -200,7 +235,8 @@ extension BlobBrain {
     /// The ball met the body: the impulse into the soft sim. `point` = the ball's centre (x, y), `normal` points from the body to the ball.
     func volleyImpact(sim: SoftBody, kind: VolleyHit, quality: VolleyQuality = .good, ball: SIMD2<Float>, normal: SIMD2<Float>, speed: Float) {
         guard volley.active else { return }
-        volley.plan = nil; volley.hit = true
+        volley.hit = true
+        volley.plan = nil
         let z = sim.centroid().z
         volley.press = (SIMD3(ball.x, ball.y, z), VolleyTuning.ballR * 0.97, Self.volleyPressTime)
         let hard: Float = kind == .spike ? 1.0 : kind == .block ? 0.95 : kind == .serve ? 0.8 : kind == .dig ? 0.7 : 0.6
@@ -583,40 +619,6 @@ extension BlobBrain {
 
     static let volleyFlipGrip: Float = 0.15
 
-    /// The dig, at the moment the dive starts (the contact plan has had its first steps by now): the real direction to the ball's predicted point (x and z), the distance = the gap minus
-    /// about 0.45 (the reach of the front of the body), clamped 0.4...1.25, and when the ball arrives. A ball that is missed (no contact predicted) still gets the full stretch toward its closest pass.
-    private func volleyAimDive() {
-        let from = volley.from
-        var d = SIMD2<Float>(volley.diveDir, 0), gap: Float = 1.45, tc: Float = 0.16
-        if let pl = volley.plan, pl.kind == .dive {
-            let v = SIMD2(pl.point.x - from.x, pl.point.z - from.y)
-            let g = simd_length(v)
-            if g > 0.05 { d = v / g; gap = g }
-            tc = pl.eta
-        }
-        let L = min(VolleyTuning.diveReach, max(0.4, gap - 0.45))
-        volley.diveD = d; volley.diveL = L; volley.diveGap = gap
-        // (the sim's eta is when the ball enters its generous dig zone; a body that is already travelling toward it touches in about half the time)
-        volley.diveTc = min(0.26, max(0.07, 0.5 * tc))
-        volley.hit = false; volley.hitRate = 0
-        volley.diveYaw = atan2f(d.x, d.y)
-        volley.to = clearOfMate(volley.from + d * L, from: volley.from)
-        volley.to.x = ownSide(volley.to.x); volley.to.y = ownZ(volley.to.y)
-        volley.dvPitch = -0.10; volley.dvPeak = 0; volley.digHit = false; volley.shakeT = -1
-        #if targetEnvironment(simulator)
-        if Self.spikeLogOn { print(String(format: "DIGLOG start wallclock %.3f from(%.2f,%.2f) dir(%.2f,%.2f) gap %.2f L %.2f tc %.3f predicted %d", Date().timeIntervalSince1970, from.x, from.y, d.x, d.y, gap, L, volley.diveTc, (volley.plan?.predicted ?? false) ? 1 : 0)) }
-        #endif
-    }
-    private func volleyDiveRate(_ pitch: Float, _ dt: Float) {
-        volley.pitchRate = (pitch - volley.dvPitch) / max(dt, 1e-4); volley.dvPitch = pitch; volley.pitchNow = pitch
-        volley.dvPeak = max(volley.dvPeak, abs(volley.pitchRate))
-    }
-    private func volleyDigEnd() {
-        #if targetEnvironment(simulator)
-        if Self.spikeLogOn { print(String(format: "DIGLOG end wallclock %.3f hit %d hitRate/peak %.2f peakRate %.2f", Date().timeIntervalSince1970, volley.hit ? 1 : 0, volley.hitRate / max(volley.dvPeak, 1e-4), volley.dvPeak)) }
-        #endif
-    }
-
     /// The move is over: the soft body goes back to the walking pose (the next hop / cheer may start at once).
     private func volleyFinishMove(_ sim: SoftBody) {
         sim.targets = []
@@ -679,7 +681,6 @@ extension BlobBrain {
         let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, extra)
         volley.logLine = line
         volley.spikeHit = volley.spikeT >= 0; volley.hitRate = abs(volley.pitchRate)
-        if volley.phase == .dive || volley.phase == .slide || volley.phase == .peel { volley.digHit = true }
         print("HITLOG \(line)")
     }
 }
