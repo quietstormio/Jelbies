@@ -333,6 +333,8 @@ nonisolated struct VolleySim: Sendable {
     var serverBehindLine: Bool { players.indices.contains(serverIndex) && abs(players[serverIndex].x) >= T.serveBehind }
     /// The serve may start: the whole body is behind the line, or he has not got there in `serveStallSeconds` (blocked, clamped by something): then it starts at once and the ball is struck from the nearest legal spot behind the line.
     var serverMayToss: Bool { serverBehindLine || (phase == .serveWait && phaseT > (T.old ? 8 : T.serveStallSeconds)) }
+    /// A tap by the human server tosses now (what the tap, the button's dimming and the prompt all go by). The old play (`-VolleyOld 1`) is the shipped rule: only from behind the line.
+    var tapTosses: Bool { T.old ? serverBehindLine : serverMayToss }
     var humanTeamWon: Bool { winner == 0 }
     /// Enough real input that the match counts as played (an idle loss pays nothing, gives no points and no close-loss credit).
     static let minInputsToCount = 3
@@ -379,7 +381,7 @@ nonisolated struct VolleySim: Sendable {
         humanInputs += 1
         tapLag = max(-0.1, min(0.1, lag)); defer { tapLag = 0 }
         if phase == .serveWait {
-            if serverIndex == controlled, carry == nil, serverMayToss { toss(controlled) }
+            if serverIndex == controlled, carry == nil, tapTosses { toss(controlled) }
             return
         }
         if phase == .rally, lastHit < 0, serverIndex == controlled, !T.old || servePending {
@@ -407,7 +409,7 @@ nonisolated struct VolleySim: Sendable {
     /// The button is dimmed when a tap now would do nothing: the serve button until a tap will toss (`serverMayToss`, the condition the tap uses), and a tap left to his partner.
     var hitDimmed: Bool {
         guard players.indices.contains(controlled) else { return false }
-        if phase == .serveWait, serverIndex == controlled { return !(T.old ? serverBehindLine : serverMayToss) }
+        if phase == .serveWait, serverIndex == controlled { return !tapTosses }
         return tapDeferred
     }
 
@@ -438,6 +440,21 @@ nonisolated struct VolleySim: Sendable {
     /// What the next tap would do, for the button label.
     var hitLabel: String {
         guard players.indices.contains(controlled) else { return "Hit" }
+        if T.old {
+            // the shipped labels, exactly (the old play is the frozen reference)
+            if phase == .serveWait, serverIndex == controlled { return "Toss" }
+            if servePending, serverIndex == controlled { return "Serve!" }
+            guard phase == .rally else { return "Hit" }
+            let p = players[controlled]
+            if p.act == .jump, !p.grounded { return "Spike" }
+            if blockSituation(controlled) { return "Block" }
+            if let tm = timing(for: controlled) {
+                if tm.dig, ball.pos.y < 1.4 { return "Dig" }
+                if spikeIntent(controlled, timing: tm) { return "Spike" }
+                return touches[p.team] == 1 ? "Set" : touches[p.team] >= 2 ? "Send" : "Bump"
+            }
+            return "Jump"
+        }
         if phase == .serveWait, serverIndex == controlled { return "Toss" }          // (the serve label all through the walk to the line: the button is dimmed until a tap will toss, `hitDimmed`)
         if servePending, serverIndex == controlled { return "Serve!" }
         guard phase == .rally else { return "Hit" }

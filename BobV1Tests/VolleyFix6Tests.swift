@@ -211,4 +211,29 @@ final class VolleyFix6Tests: XCTestCase {
         XCTAssertGreaterThan(dimmed, 300); XCTAssertGreaterThan(lit, 10, "the stall guard ran out and the button lit up")
         XCTAssertGreaterThan(checked, 0)
     }
+
+    // MARK: 6 · `-VolleyOld 1` is the shipped play
+
+    func testOldPlayIsTheShippedRulesForTheServeButtonAndLabels() {
+        VolleyTuning.old = true
+        defer { VolleyTuning.old = false }
+        var s = VolleySim(mode: .match(.sandcastle), mine: [VolleyStats(), VolleyStats()], seed: 5, firstServe: 0)
+        toServeWait(&s)
+        XCTAssertEqual(s.servingPlayer, 0)
+        for k in 0..<(60 * 10) {
+            s.setBody(0, x: -1.0, z: 0, lift: 0, top: 1.35, grounded: true)          // (held in front of the line, for longer than the 8 s the computer's server waits)
+            XCTAssertEqual(s.hitLabel, "Toss"); XCTAssertTrue(s.hitDimmed, "tick \(k)")
+            XCTAssertFalse(s.tapTosses)
+            s.tap()
+            if s.phase != .serveWait { break }
+            s.tick(dt: 1.0 / 60); _ = s.takeEvents()
+        }
+        XCTAssertGreaterThan(s.phaseT, 9.0, "he stayed in the serve wait: the player never tosses from in front of the line, whatever the wait")
+        XCTAssertEqual(s.phase, .serveWait)
+        // the label in the air is the shipped one: Spike, with no Hit / own-serve exception
+        var r = rally(partner: .stand, actT: 0)
+        r.setBody(0, x: r.players[0].x, z: r.players[0].z, lift: 0.4, top: 1.35, grounded: false); r.debugAct(0, .jump, t: 0.05)
+        XCTAssertEqual(r.hitLabel, "Spike")
+        XCTAssertFalse(r.tapDeferred, "the partner-is-up rule is not in the old play")
+    }
 }
