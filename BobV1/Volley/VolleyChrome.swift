@@ -133,28 +133,58 @@ struct VolleyChrome: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Touch \(volley.ui.touchDots.filter { $0 > 0 }.count) of 3")
     }
 
+    /// The two names of each pair, yours first. A Park friend filling in, or a missing name, reads as nothing extra (never an invented word).
+    private var pairNames: (mine: [String], theirs: [String]) {
+        func clean(_ a: [String]) -> [String] { a.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+        var mine = clean([volley.playerName, volley.partnerName]), theirs = clean(volley.opponentNames)
+        #if targetEnvironment(simulator)
+        if let f = VolleyDev.string(forKey: "VolleyNames") {          // capture aid: `-VolleyNames Aaa,Bbb,Ccc,Ddd` forces the four shown names (long-name check)
+            let n = f.split(separator: ",").map(String.init)
+            if n.count == 4 { mine = [n[0], n[1]]; theirs = [n[2], n[3]] }
+        }
+        #endif
+        if mine.isEmpty { mine = ["You"] }
+        if theirs.isEmpty { theirs = ["Them"] }
+        return (mine, theirs)
+    }
+
     @ViewBuilder
     private var scoreBoard: some View {
         let u = volley.ui
+        let n = pairNames
+        let mineServes = u.serveTeam == 0 && u.phase != .over, theirsServe = u.serveTeam == 1 && u.phase != .over
         Group {
-            HStack(spacing: 12) {
-                team(volley.playerName.isEmpty ? "You" : volley.playerName, u.score[0], serving: u.serveTeam == 0 && u.phase != .over)
-                Text(":").playFont(20, .black).foregroundStyle(CareMenu.brown.opacity(0.6))
-                team("Them", u.score[1], serving: u.serveTeam == 1 && u.phase != .over)
+            ViewThatFits(in: .horizontal) {
+                scoreRow(n, u.score, mineServes, theirsServe, stacked: false)          // (both pairs on one line each: "Berry & Moss  0 : 0  Pip & Kiwi")
+                scoreRow(n, u.score, mineServes, theirsServe, stacked: true)           // (too wide: each pair's two names in two small lines beside its digit)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Score. You \(u.score[0]), them \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
+            .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
             .accessibilityIdentifier("volley-score")
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
         }
     }
 
-    private func team(_ name: String, _ pts: Int, serving: Bool) -> some View {
+    private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool, stacked: Bool) -> some View {
+        HStack(spacing: 10) {
+            team(n.mine, score[0], serving: mineServes, stacked: stacked)
+            Text(":").playFont(20, .black).foregroundStyle(CareMenu.brown.opacity(0.6))
+            team(n.theirs, score[1], serving: theirsServe, stacked: stacked)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 6)
+    }
+
+    private func team(_ names: [String], _ pts: Int, serving: Bool, stacked: Bool) -> some View {
         HStack(spacing: 6) {
             if serving { Circle().fill(FocusStyle.pink).frame(width: 9, height: 9) }
-            Text(name).playFont(14, .semibold).lineLimit(1)
+            if stacked {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, nm in Text(nm).playFont(12, .semibold).lineLimit(1).minimumScaleFactor(0.75) }
+                }
+            } else {
+                Text(names.joined(separator: " & ")).playFont(14, .semibold).lineLimit(1).fixedSize()
+            }
             Text("\(pts)").playFont(34, .black).monospacedDigit()
         }.foregroundStyle(CareMenu.brown)
     }
