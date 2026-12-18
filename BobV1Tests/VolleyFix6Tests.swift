@@ -82,4 +82,58 @@ final class VolleyFix6Tests: XCTestCase {
         }
         XCTAssertTrue(jumped); XCTAssertGreaterThan(airTicks, 5, "the serve jump lasted")
     }
+
+    // MARK: 3 · the stall-guard serve lands where it is aimed
+
+    /// One serve by a server whose body is held at |x| = `x` (he cannot get behind the line): the sim's final aim point and where the ball would land untouched. nil when it was never struck.
+    private func stalledServe(x: Float, seed: UInt64) -> (aim: SIMD2<Float>, kind: String, land: SIMD2<Float>?)? {
+        var s = VolleySim(mode: .match(.shore), mine: [VolleyStats(), VolleyStats()], seed: seed, firstServe: Int(seed % 2))
+        var bodies = (0..<4).map { VolleyKBody(x: T.startX[$0], z: T.startZ[$0], side: $0 < 2 ? 1 : -1) }
+        let held = s.servingPlayer          // (he is held from the first frame: the body is kinematic, so it must be where the sim thinks it is)
+        var tapped = false
+        for _ in 0..<(60 * 20) {
+            for i in 0..<4 {
+                if i == held, bodies[i].ph == .ground { bodies[i].x = (i < 2 ? -1 : 1) * x; bodies[i].z = 0 }
+                bodies[i].step(1.0 / 60)
+                s.setBody(i, x: bodies[i].x, z: bodies[i].z, lift: bodies[i].lift, top: bodies[i].top, grounded: bodies[i].grounded, yaw: bodies[i].yaw)
+                if i == held { let smp = bodies[i].samples(); s.setSamples(i) { $0 = smp } }
+                if bodies[i].finished { s.bodyDone(i) }
+            }
+            if held == 0 {          // (the human server: the toss tap, then the serve tap at the top)
+                if s.phase == .serveWait, s.serverMayToss { s.tap() }
+                else if s.hitLabel == "Serve!", let r = s.ring, !tapped, r.tau - r.lead <= 0.03 { s.tap(); tapped = true }
+            }
+            s.tick(dt: 1.0 / 60)
+            for e in s.takeEvents() {
+                switch e {
+                case .jump(let i, let dx, let dz, let apex, let blk): bodies[i].jump(dx: dx, dz: dz, apex: apex, block: blk)
+                case .contact(let i, let kind, _, _, _, _) where kind == .serve:
+                    XCTAssertEqual(i, held)
+                    let r = VolleyHarness.untouchedLandingPoint(s, serverTeam: i / 2)
+                    return (s.solvedTarget, r.kind, r.at)
+                default: break
+                }
+            }
+        }
+        return nil
+    }
+
+    func testStalledServeLandsWhereItIsAimed() {
+        var shares: [Float: Float] = [:]
+        for x: Float in [3.65, 3.2, 2.6, 2.0] {          // (3.65 = the serve spot behind the line, for the reference)
+            var n = 0, ins = 0, worst: Float = 0, sum: Float = 0
+            for k in 0..<200 {
+                guard let r = stalledServe(x: x, seed: 4000 + UInt64(k) * 7919) else { XCTFail("x=\(x) seed \(k): never struck"); continue }
+                guard let land = r.land else { continue }
+                let err = simd_distance(land, r.aim)
+                worst = max(worst, err); sum += err; n += 1
+                if r.kind == "in" { ins += 1 }
+            }
+            shares[x] = Float(ins) / Float(max(n, 1))
+            print(String(format: "VOLLEYSTALL x=%.2f serves %d worst error %.3f mean %.3f in-share %.3f", x, n, worst, sum / Float(max(n, 1)), shares[x]!))
+            XCTAssertGreaterThan(n, 150, "x=\(x)")
+            XCTAssertLessThan(worst, 0.15, "x=\(x): a serve landed \(worst) m from where it was aimed")
+        }
+        for x: Float in [3.2, 2.6, 2.0] { XCTAssertEqual(shares[x]!, shares[3.65]!, accuracy: 0.04, "x=\(x): the share of serves that land in differs from a serve from behind the line") }
+    }
 }

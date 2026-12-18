@@ -295,6 +295,8 @@ nonisolated struct VolleySim: Sendable {
     /// The ninths of the computer's court the human team's last shots were sent to (see `VolleyAIParams.adapt`), and the last outgoing target.
     private var humanCells: [Int] = []
     private var lastTgt = SIMD2<Float>.zero
+    /// Where the last shot was finally aimed (after the aim scatter and the net clearance): a test aid.
+    private(set) var solvedTarget = SIMD2<Float>.zero
     private var lastKind: VolleyHit = .bump
     private(set) var comboFlash: Float = 0
 
@@ -981,8 +983,7 @@ nonisolated struct VolleySim: Sendable {
     private mutating func outgoing(_ i: Int, kind: VolleyHit, quality q: VolleyQuality, combo: Bool, at c: SIMD2<Float>, normal n: SIMD2<Float>) -> SIMD3<Float> {
         let p = players[i]
         let s = Self.side(p.team), opp = -s
-        var c = c
-        if kind == .serve, !T.old, abs(c.x) < T.serveBehind { c.x = s * T.serveBehind }          // (a server who never got behind the line: it is struck from the nearest legal spot)
+        // (a server who never got behind the line, `serveStallSeconds`: the serve is solved from the point the ball really leaves from, so it lands where it is aimed)
         let g = T.gravity
         let qf: Float = q == .perfect ? 0.25 : q == .good ? 1 : 1.8
         var err = (isHuman(i) ? T.aimError(timing: p.stats.timing) : (1 - p.skill) * 0.9 + 0.08) * qf
@@ -1137,6 +1138,7 @@ nonisolated struct VolleySim: Sendable {
                 }
             }
         }
+        solvedTarget = tgt
         if T.hard || (T.netFix && !T.old), over, kind != .block {
             vx = (tgt.x - lp.x) / (tf * (1 - 0.5 * T.drag * tf))
             vy = (T.ballR - lp.y) / tf + 0.5 * g * tf
