@@ -685,8 +685,14 @@ final class MelonController: NSObject, MTKViewDelegate {
         if game, model.preview, let r = model.heroDancer {          // the Full Game page's hero: the Ears two-step on a private reactor, a fixed 96 bpm beat, in place
             let js = actors.compactMap { a in a.brain.map { EarsReactor.Jelly(id: a.id, brain: $0, sim: a.sim) } }
             let now = CACurrentMediaTime()
-            if !r.isDancing { r.handle(.musicStarted(EarBeat(bpm: 96, anchor: now, strength: 2)), jellies: js, now: now) }
+            if !r.isDancing, !model.heroCelebrate { r.handle(.musicStarted(EarBeat(bpm: 96, anchor: now, strength: 2)), jellies: js, now: now) }
             r.tick(jellies: js, dt: sim.stepDt, now: now)
+        }
+        if game, model.preview, model.heroCelebrate {          // the Full Game page's party: the two-step is let go (the dance ends at once, the reactor keeps ticking until the feet have closed up), then each Jelmiko starts the win move (retried each step until his feet are free)
+            if let r = model.heroDancer {
+                if !model.heroStopSent { model.heroStopSent = true; r.endDanceNow(now: CACurrentMediaTime()) }
+                if r.isSettled { model.heroDancer = nil }
+            } else if !reduce { for a in actors where !model.heroWon.contains(a.id) { if let b = a.brain, b.winStart(a.sim) { model.heroWon.insert(a.id) } } }
         }
         PerfProbe.end("ears.tick", pe)      // sound reactions (Audio/EarsListener.swift)
         if game, BubbleWand.shared.active {          // the bubble wand toy (Toys/BubbleWand.swift): bubbles float, the Jelbies watch / chase / pop them
