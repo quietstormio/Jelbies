@@ -348,8 +348,10 @@ nonisolated struct VolleySim: Sendable {
                 let dc = simd_length(b.pos - crown) - (T.ballR + T.contactPad(timing: p.stats.timing) - 0.78)
                 d = min(d, dc)
             }
-            if d < best.d { best = (d, t, b) }
-            if d < r, abs(b.z - p.z) < T.zReach { return VolleyContactPlan(kind: p.act, eta: t, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz), predicted: true, zone: zone, eta0: t) }
+            // (a spike's hit counts as a spike only after 0.06 s of the lean, and the zone ends at 0.55 s; a planned spike's lean starts at crouch + 0.10 s)
+            let live = p.act == .spike ? (p.actT + t > 0.06 && p.actT + t < 0.55) : (p.spikePlanned ? p.moveT + t > T.crouch + 0.16 : true)
+            if live, d < best.d { best = (d, t, b) }
+            if live, d < r, abs(b.z - p.z) < T.zReach { return VolleyContactPlan(kind: p.act, eta: t, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz), predicted: true, zone: zone, eta0: t) }
             b.vel.y -= T.gravity * h
             b.vel.x *= max(0, 1 - T.drag * h)
             b.vz *= max(0, 1 - T.drag * h)
