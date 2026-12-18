@@ -20,7 +20,7 @@ import simd
 
 /// The volley state of one brain.
 struct VolleyDrive {
-    enum Phase { case ground, crouch, air, land, diveCrouch, dive, slide, peel }
+    enum Phase { case ground, crouch, air, land, diveCrouch, dive, slide, peel, cheer }
     var active = false
     var side: Float = 1
     var restYaw: Float = VolleyTuning.restYaw
@@ -48,6 +48,30 @@ struct VolleyDrive {
     var finished = false          // set when a jump / dive has ended (the glue tells the sim and clears it)
     var lastAir = false
     var steps = 0
+    /// The camera azimuth (rad, + = the camera swings toward +x, the sign of `GameCamera.beachAzimuth`) the rest heading is turned for. Default = today's 13 degree side view, which gives exactly the
+    /// old rest heading (`VolleyTuning.restYaw`); another azimuth turns every player's rest heading by 0.6 x the difference (e.g. -35 degrees: heading turned about 0.5 rad toward -x).
+    nonisolated(unsafe) static var viewAzimuth: Float = 13 * .pi / 180
+    static let defaultAzimuth: Float = 13 * .pi / 180
+    // ready stance / walking / hand-overs (motion-r1)
+    var vis: Float = 0                 // the heading he is drawn at (a smooth chase of the ball); `yaw` + `twist` = `vis` while he stands
+    var visInit = false
+    var standT: Float = 0              // the bounce clock
+    var standSq: Float = 1             // the crouch he stands in (eased)
+    var standBlend: Float = 1          // 0 -> 1 after a move: the stance weight (no pop from the landing pose)
+    var leanP: Float = 0, leanR: Float = 0
+    var plant: Float = 0               // the dip of the last step planting
+    var wasStepping = false, turning = false, bw: Float = 1
+    var travel = SIMD2<Float>.zero     // the direction of the step he is taking (the lean follows it)
+    var focusOn = false
+    var lastPhase: Phase = .ground
+    var k0: Float = 0, sq0: Float = 1  // the attractor he had when a move began (the crouch blends from it)
+    var hit = false                    // the ball met this body during this move
+    // dig (motion-r1)
+    var diveD = SIMD2<Float>(1, 0), diveL: Float = 1, diveTc: Float = 0.16, diveYaw: Float = 0, diveRate: Float = 0, dvPitch: Float = 0, dvPeak: Float = 0, diveGap: Float = 0, digHit = false, digHitRate: Float = 0
+    var sad: Float = -1
+    // cheer (motion-r1)
+    var cheerKind = 0, cheerWait: Float = 0
+    var p0: Float = 0, r0: Float = 0, pSlide0: Float = 1.12, shakeT: Float = -1
     /// Where his partner's body is (the glue sets it every step; nil in a drill): steps, jumps and dives never end closer to it than `VolleyTuning.brainGap`.
     var mate: SIMD2<Float>?
     /// Measuring aid (`-VolleyHitLog`, simulator only): the spike's trigger clock, its pitch rate, the line held until the spike ends.
@@ -138,10 +162,72 @@ extension BlobBrain {
         AudioHub.shared.play(.jump, jelly: steerID, x: px, volume: 0.6, rate: 1.1)
     }
 
+    /// A won point: a short celebration, a different one for each teammate (the one nearer the net hops with his arms up; the other spins), offset in time, then they turn toward each other.
     func volleyCheer(sim: SoftBody) {
+        guard volley.active else { return }
+        volley.cheerKind = volleyCheerKind
         volley.cheerLeft = 1
-        face(.joyArc, hold: 1.6)
-        if volley.phase == .ground { volleyJump(sim: sim, dx: 0, apex: 0.34, cheer: true) }
+        volley.cheerWait = volley.cheerKind == 0 ? 0 : 0.30
+        face(.joyArc, hold: 1.8)
+        if volley.phase == .ground, volley.cheerWait <= 0 { volleyCheerStart(sim) }
+    }
+    private var volleyCheerKind: Int {
+        if let m = volley.mate {
+            let net: Float = volley.side > 0 ? 1 : -1
+            let mine = px * net, theirs = m.x * net
+            if abs(mine - theirs) > 0.05 { return mine > theirs ? 0 : 1 }
+        }
+        return steerID % 2
+    }
+    private func volleyCheerStart(_ sim: SoftBody) {
+        volley.cheerLeft = 0
+        releaseFeetForAir(sim)
+        volley.phase = .cheer; volley.t = 0
+        volley.from = SIMD2(px, pz); volley.to = volley.from
+        volley.yaw0 = volley.visInit ? volley.vis : yaw
+        volley.spikeT = -1; volley.pitchNow = 0; volley.block = false; volley.faceYaw = nil; volley.hit = false
+        AudioHub.shared.play(.jump, jelly: steerID, x: px, volume: 0.5)
+    }
+    /// A lost point: a small deflate (a sag, a look down, back to ready). Call once when the point is lost; wherever the body stands it plays at the next ready moment.
+    func volleySad() {
+        guard volley.active else { return }
+        volley.sad = 0
+        face(.worried, hold: 1.4)
+    }
+
+
+    /// The dig, at the moment the dive starts (the contact plan has had its first steps by now): the real direction to the ball's predicted point (x and z), the distance = the gap minus
+    /// about 0.45 (the reach of the front of the body), clamped 0.4...1.25, and when the ball arrives. A ball that is missed (no contact predicted) still gets the full stretch toward its closest pass.
+    private func volleyAimDive() {
+        let from = volley.from
+        var d = SIMD2<Float>(volley.diveDir, 0), gap: Float = 1.45, tc: Float = 0.16
+        if let pl = volley.plan, pl.kind == .dive {
+            let v = SIMD2(pl.point.x - from.x, pl.point.z - from.y)
+            let g = simd_length(v)
+            if g > 0.05 { d = v / g; gap = g }
+            tc = pl.eta
+        }
+        let L = min(VolleyTuning.diveReach, max(0.4, gap - 0.45))
+        volley.diveD = d; volley.diveL = L; volley.diveGap = gap
+        // (the sim's eta is when the ball enters its generous dig zone; a body that is already travelling toward it touches in about half the time)
+        volley.diveTc = min(0.26, max(0.07, 0.5 * tc))
+        volley.hit = false; volley.hitRate = 0
+        volley.diveYaw = atan2f(d.x, d.y)
+        volley.to = clearOfMate(volley.from + d * L, from: volley.from)
+        volley.to.x = ownSide(volley.to.x); volley.to.y = ownZ(volley.to.y)
+        volley.dvPitch = -0.10; volley.dvPeak = 0; volley.digHit = false; volley.shakeT = -1
+        #if targetEnvironment(simulator)
+        if Self.spikeLogOn { print(String(format: "DIGLOG start wallclock %.3f from(%.2f,%.2f) dir(%.2f,%.2f) gap %.2f L %.2f tc %.3f predicted %d", Date().timeIntervalSince1970, from.x, from.y, d.x, d.y, gap, L, volley.diveTc, (volley.plan?.predicted ?? false) ? 1 : 0)) }
+        #endif
+    }
+    private func volleyDiveRate(_ pitch: Float, _ dt: Float) {
+        volley.pitchRate = (pitch - volley.dvPitch) / max(dt, 1e-4); volley.dvPitch = pitch; volley.pitchNow = pitch
+        volley.dvPeak = max(volley.dvPeak, abs(volley.pitchRate))
+    }
+    private func volleyDigEnd() {
+        #if targetEnvironment(simulator)
+        if Self.spikeLogOn { print(String(format: "DIGLOG end wallclock %.3f hit %d hitRate/peak %.2f peakRate %.2f", Date().timeIntervalSince1970, volley.hit ? 1 : 0, volley.hitRate / max(volley.dvPeak, 1e-4), volley.dvPeak)) }
+        #endif
     }
 
     private func releaseFeetForAir(_ sim: SoftBody) {
@@ -154,6 +240,7 @@ extension BlobBrain {
     /// The ball met the body: the impulse into the soft sim. `point` = the ball's centre (x, y), `normal` points from the body to the ball.
     func volleyImpact(sim: SoftBody, kind: VolleyHit, quality: VolleyQuality = .good, ball: SIMD2<Float>, normal: SIMD2<Float>, speed: Float) {
         guard volley.active else { return }
+        volley.hit = true
         volley.plan = nil
         if volley.spikeT >= 0, volley.hitAt < 0 { volley.hitAt = volley.spikeT }
         let z = sim.centroid().z
@@ -175,6 +262,7 @@ extension BlobBrain {
         mouthOpen = 0
         volley.finished = false
         if var pl = volley.plan { pl.eta -= dt; volley.plan = pl }
+        if volley.cheerWait > 0 { volley.cheerWait -= dt }
         // the damped squash pulse of a hit (5.5 Hz) and the held dent
         let w = 2 * Float.pi * 5.5
         volley.recoilV += (-w * w * volley.recoil - 2 * 0.22 * w * volley.recoilV) * dt
@@ -194,35 +282,84 @@ extension BlobBrain {
         }
     }
 
+    /// The heading he stands at when no ball is his to watch: 3/4 toward the camera and the net. Follows `VolleyDrive.viewAzimuth` (default = the old 0.95 rad exactly).
+    private var volleyHome: Float { volley.side * VolleyTuning.restYaw + 0.6 * (VolleyDrive.viewAzimuth - VolleyDrive.defaultAzimuth) }
+    /// The glue sends the ball's bearing as `restYaw` while the ball is his to play (the sim's `faceGoal`); anything else it sends is the old fixed rest heading.
+    private var volleyWatching: Bool { abs(wrapAngle(volley.restYaw - volley.side * VolleyTuning.restYaw)) > 1e-3 }
+    private var volleyHeading: Float { volleyWatching ? volley.restYaw : volleyHome }
+    /// 0...1 around the clock: where in its cycle this body's bounce is (every brain differs, so two teammates never bounce in step).
+    private var volleyBouncePhase: (rate: Float, off: Float) {
+        let g = Float(steerID) * 0.618034, h = Float(steerID) * 0.381966
+        return (1.85 + 0.3 * (h - floorf(h)), g - floorf(g))
+    }
+
     private func volleyGround(_ sim: SoftBody, _ skinner: Skinner, _ dt: Float) {
+        if volley.cheerLeft > 0, volley.cheerWait <= 0 { volleyCheerStart(sim); return }
         roll = 0; pitch = 0; squash = 1; lift = 0; twist = 0
         armWalkWant = 0
         pivotSide = nil; pivotNominal = false; nubTarget = 0
         feetDrive = true
         advanceGait(dt)
-        let dp = -attentionPitch * amplitude - pitchBase
+        let watching = volleyWatching
+        let goal = volleyHeading
+        let a = amplitude
+        let rm = A11ySettings.shared.reduceMotion
+        let dp = -attentionPitch * amplitude * (watching ? 0.45 : 1) - pitchBase          // (looking at the ball he tips back less toward the camera)
         pitchBase += max(-1.2 * dt, min(1.2 * dt, dp))
         poseOn = true; ensureFeet(sim)
+        // the drawn heading chases the ball (or the rest heading) smoothly; the feet only step round when it gets further than a twist can carry
+        if !volley.visInit { volley.vis = yaw; volley.visInit = true }
+        let dv = wrapAngle(goal - volley.vis)
+        volley.vis = wrapAngle(volley.vis + max(-5 * dt, min(5 * dt, dv * min(1, dt * 9))))
         if !feet.active {
             let dv = SIMD2(volley.wantX - px, volley.wantZ - pz)
             let dl = simd_length(dv)
+            let off = abs(wrapAngle(goal - yaw))
+            if off > 0.30 { volley.turning = true } else if off < 0.08 { volley.turning = false }
             if dl > 0.06 {
                 let (dir, L) = clearOfMate(from: SIMD2(px, pz), dir: dv / dl, length: min(volley.stride, max(0.14, dl * 1.1)))
                 if L > 0.04 { volleyStep(dir: dir, L: L, rate: volley.rate) }
-            } else if abs(wrapAngle(volley.restYaw - yaw)) > 0.05 {
-                _ = turnSteps(goal: volley.restYaw, tol: 0.05)
+            } else if volley.turning {
+                _ = turnSteps(goal: goal, tol: 0.08)
             }
         }
         let standing = !feet.active
         gaitPose(sway: standing ? 0.6 * waddleRoll : waddleRoll, bob: standing ? 0.03 : 0.12, rock: standing ? 0.5 : 1)
+        // the ready stance: a light crouch with a small springy bounce on the balls of the feet (still under Reduce Motion: no bounce), leaning into where he is going / where the ball is
+        if wasPlanting(standing) { volley.plant = rm ? 0 : 0.045 }
+        volley.plant *= expf(-dt / 0.12)
+        volley.standT += dt
+        volley.bw += ((standing && !rm ? 1 : 0) - volley.bw) * min(1, dt * 8)
+        volley.standBlend = min(1, volley.standBlend + dt / 0.25)
+        let (rate, off) = volleyBouncePhase
+        let bounce = 0.022 * volley.bw * sinf(2 * .pi * (rate * volley.standT + off)) * (watching ? 1 : 0.55)
+        let stand: Float = standing ? (watching ? 0.94 : 0.965) : 0.975
+        volley.standSq += (stand - volley.standSq) * min(1, dt * 8)
+        squash *= 1 - (1 - (volley.standSq + bounce - volley.plant)) * volley.standBlend
+        var lp: Float = 0, lr: Float = 0
+        if feet.active {
+            let f = SIMD2(sinf(yaw), cosf(yaw)), xl = SIMD2(cosf(yaw), -sinf(yaw))
+            lp = 0.20 * simd_dot(volley.travel, f); lr = -0.22 * simd_dot(volley.travel, xl)          // (pitch + = forward, roll + tips the top toward his left)
+        } else if watching { lp = 0.05 }
+        volley.leanP += (lp - volley.leanP) * min(1, dt * 9); volley.leanR += (lr - volley.leanR) * min(1, dt * 9)
+        pitch += volley.leanP * a; roll += volley.leanR * a
+        if volley.sad >= 0 {          // a lost point: a sag and a look down, then back to ready
+            volley.sad += dt
+            let sg = ease(volley.sad / 0.3) * (1 - ease((volley.sad - 0.8) / 0.5))
+            squash *= 1 - 0.07 * sg * volley.standBlend; pitch += 0.13 * sg
+            if volley.sad > 1.4 { volley.sad = -1 }
+        }
+        twist = max(-0.6, min(0.6, wrapAngle(volley.vis - yaw)))
+        if watching != volley.focusOn { volley.focusOn = watching; if watching { face(.focused, hold: 2.5) } }
         armWalkWant = feet.active ? 1 : 0.5
         squash *= 1 - volley.recoil * 0.9
         lift -= volley.recoil * 0.02
         drivePose(sim, dt)
         driveLimbs(sim, skinner, dt)
     }
+    private func wasPlanting(_ standing: Bool) -> Bool { defer { volley.wasStepping = !standing }; return standing && volley.wasStepping }
 
-    /// One step of the locked gait along the net line (the strafing step: the root goes `dir` on the sand, the heading stays square to the net).
+    /// One step of the locked gait along the net line (the strafing step: the root goes `dir` on the sand, the heading follows the ball).
     private func volleyStep(dir: SIMD2<Float>, L: Float, rate: Float) {
         let root = SIMD2(px, pz)
         let u = dir
@@ -231,16 +368,19 @@ extension BlobBrain {
         let r = 0.5 * L
         let a = min(max(s + r, 0.3 * L), 1.5 * L)
         let m = turnRate * min(max(amplitude, 0.5), 1) * (1 / rate)
-        let err = wrapAngle(volley.restYaw - yaw)
+        let err = wrapAngle(volleyHeading - yaw)
         volley.steps += 1
+        volley.travel = u
         startStep(rootD: u * a, dyaw: max(-m, min(m, err)), reach: u * r, peak: stepLift * amplitude, rate: rate, outScale: 0.6)
     }
 
     // MARK: jump, spike, dive, landing: the attractor
 
-    private func yawQ(_ y: Float, pitch p: Float) -> simd_quatf {
-        let q = simd_quatf(angle: y, axis: SIMD3<Float>(0, 1, 0))
-        return p == 0 ? q : q * simd_quatf(angle: p, axis: SIMD3<Float>(1, 0, 0))
+    private func yawQ(_ y: Float, pitch p: Float, roll r: Float = 0) -> simd_quatf {
+        var q = simd_quatf(angle: y, axis: SIMD3<Float>(0, 1, 0))
+        if p != 0 { q = q * simd_quatf(angle: p, axis: SIMD3<Float>(1, 0, 0)) }
+        if r != 0 { q = q * simd_quatf(angle: r, axis: SIMD3<Float>(0, 0, 1)) }
+        return q
     }
     /// The partner's body is a wall: a step that would end closer to it than `brainGap` (or than he is now, when that is nearer already) slides round it instead,
     /// so two teammates never walk into each other. Returns the direction and length of the step to take (length 0: stay).
@@ -259,11 +399,14 @@ extension BlobBrain {
     private func ownZ(_ z: Float) -> Float { min(max(z, -VolleyTuning.zLimit), VolleyTuning.zLimit) }
     private func ease(_ x: Float) -> Float { let k = min(1, max(0, x)); return k * k * (3 - 2 * k) }
 
-    private func place(_ sim: SoftBody, xz: SIMD2<Float>, yaw y: Float, pitch p: Float, squash sy: Float, lift l: Float, strength k: Float) {
-        let q = yawQ(y, pitch: p)
+    private func place(_ sim: SoftBody, xz: SIMD2<Float>, yaw y: Float, pitch p: Float, squash sy: Float, lift l: Float, strength k: Float, roll r: Float = 0) {
+        let q = yawQ(y, pitch: p, roll: r)
         sim.attractor.rotation = q
         sim.attractor.squash = sy
-        let ay = abs(p) > 0.02 ? sim.groundedAnchorY(rotation: q, squash: sy) : sim.restCentroid.y * sy + sim.floorY          // (a leaning body's lowest point must clear the sand)
+        // (a leaning body's lowest point must clear the sand; the two anchor rules are blended over the first 0.06 rad of lean, so the body does not jump when a lean passes the old 0.02 switch)
+        let aRest = sim.restCentroid.y * sy + sim.floorY
+        let wl = ease(max(abs(p), abs(r)) / 0.06)
+        let ay = wl <= 0 ? aRest : aRest + (sim.groundedAnchorY(rotation: q, squash: sy) - aRest) * wl
         sim.attractor.anchor = SIMD3(xz.x, ay + l, xz.y)
         sim.attractor.strength = k
         px = xz.x; pz = xz.y; yaw = y
@@ -293,6 +436,7 @@ extension BlobBrain {
             if v.block { return (1.1, 0.85, 0.06, 0.04, 1) }                                   // thrown up and held: the wall
             return v.t < 0.12 ? (1.1, 0.85, 0.06, 0.035, 1) : (0.7, 0.5, 0.05, 0.06, 1)      // thrown up at take-off, then a balancing flap
         case .dive, .slide: return (0.9, 0.35, 0.10, 0.05, 1)
+        case .cheer: return (0.85, 0.0, 0.17, 0.05, 1)                                       // the win arms, up
         case .land, .peel: return (0.3, 0.1, 0.06, 0.08, v.t < 0.2 ? 1 : 0)
         default: return (0.3, 0.1, 0.05, 0.08, 0)
         }
@@ -307,12 +451,20 @@ extension BlobBrain {
         var footRamp: Float = 1
         let side = volley.side
         let facingNet = side * Float.pi / 2
-        let restY = volley.restYaw
+        if volley.phase != volley.lastPhase {          // a move begins: remember the pose he stands in, so the first frames blend out of it (no pop from the walk / ready stance)
+            if volley.phase == .crouch || volley.phase == .diveCrouch || volley.phase == .cheer {
+                volley.k0 = sim.attractor.strength; volley.sq0 = sim.attractor.squash
+                volley.p0 = volley.leanP * amplitude; volley.r0 = volley.leanR * amplitude
+                if volley.visInit { volley.yaw0 = volley.vis }          // (the heading he is DRAWN at, twist included)
+            }
+            volley.lastPhase = volley.phase
+        }
+        let restY = volleyHeading
         switch volley.phase {
         case .crouch:
             let u = ease(t / VolleyTuning.crouch)
-            let sy = 1 - 0.21 * amp * u
-            place(sim, xz: volley.from, yaw: volley.yaw0, pitch: 0, squash: sy, lift: 0, strength: k * min(1, t / 0.06))
+            let sy = volley.sq0 + ((1 - 0.21 * amp) - volley.sq0) * u
+            place(sim, xz: volley.from, yaw: volley.yaw0, pitch: volley.p0 * (1 - u), squash: sy, lift: 0, strength: volley.k0 + (k - volley.k0) * min(1, t / 0.06), roll: volley.r0 * (1 - u))
             if t >= VolleyTuning.crouch { volley.phase = .air; volley.t = 0; jellyKick = max(jellyKick, 0.5) }
         case .air:
             let T = volley.airT * (amplitude < 0.7 ? 1.2 : 1)
@@ -362,46 +514,98 @@ extension BlobBrain {
             let yawNow = volley.yaw0 + wrapAngle(restY - volley.yaw0) * ease(t / 0.30)
             volley.pitchNow += (0 - volley.pitchNow) * min(1, dt * 14)
             let kk = k * (1 - ease((t - 0.3) / 0.22))
-            place(sim, xz: volley.to, yaw: yawNow, pitch: volley.pitchNow, squash: sy, lift: 0, strength: kk)
+            if volley.shakeT >= 0 { volley.shakeT += dt }          // (the shake of getting up carries on into the landing)
+            let shake = volley.shakeT < 0 ? 0 : 0.08 * amp * expf(-volley.shakeT / 0.22) * sinf(2 * .pi * 4.5 * volley.shakeT)
+            place(sim, xz: volley.to, yaw: yawNow, pitch: volley.pitchNow, squash: sy, lift: 0, strength: kk, roll: shake)
             footRamp = 0.5
             if t >= 0.52 { volleyFinishMove(sim) }
         case .diveCrouch:
             let u = ease(t / 0.10)
-            place(sim, xz: volley.from, yaw: volley.yaw0, pitch: -0.10 * u, squash: 1 - 0.16 * amp * u, lift: 0, strength: k * min(1, t / 0.05))
-            if t >= 0.10 { volley.phase = .dive; volley.t = 0; jellyKick = max(jellyKick, 1.0); volley.to = clearOfMate(volley.from + SIMD2(volley.diveDir * 1.0, 0), from: volley.from) }
+            let sy = volley.sq0 + ((1 - 0.16 * amp) - volley.sq0) * u
+            place(sim, xz: volley.from, yaw: volley.yaw0, pitch: volley.p0 * (1 - u) - 0.10 * u, squash: sy, lift: 0, strength: volley.k0 + (k - volley.k0) * min(1, t / 0.05), roll: volley.r0 * (1 - u))
+            if t >= 0.10 { volley.phase = .dive; volley.t = 0; jellyKick = max(jellyKick, 1.0); volleyAimDive() }
         case .dive:
             let T: Float = 0.32
             let u = min(1, t / T)
-            var xz = volley.from + (volley.to - volley.from) * (1 - (1 - u) * (1 - u))
-            xz.x = ownSide(xz.x)          // (never into the net)
-            let pitch = 1.12 * ease(u / 0.6)
-            let yawNow = volley.yaw0 + wrapAngle(volley.diveDir * Float.pi / 2 - volley.yaw0) * ease(u / 0.5)
+            // along the real direction to the ball; the speed is greatest at the planned contact (`diveTc`), the front of the body leads, and the belly is already past 0.8 rad when the ball arrives
+            let tp = max(0.05, volley.diveTc - 0.04), wd: Float = 0.10
+            let f = (erff((t - tp) / wd) + erff(tp / wd)) / (erff((T - tp) / wd) + erff(tp / wd))
+            var xz = volley.from + (volley.to - volley.from) * min(1, max(0, f))
+            xz.x = ownSide(xz.x); xz.y = ownZ(xz.y)          // (never into the net)
+            let tpP = max(volley.diveTc, 0.12)
+            let pitch: Float = t < tpP ? -0.10 + 0.90 * powf(t / tpP, 1.6) : 0.80 + 0.32 * (1 - expf(-(t - tpP) / 0.10))
+            let yawNow = volley.yaw0 + wrapAngle(volley.diveYaw - volley.yaw0) * ease(u / 0.5)
             let h = 0.20 * 4 * u * (1 - u)
-            volley.pitchNow = pitch
-            place(sim, xz: xz, yaw: yawNow, pitch: pitch, squash: 1.04 - 0.14 * ease(u), lift: h, strength: k * 1.1)
+            let sq0 = 1 - 0.16 * amp
+            let sy: Float = t < tpP ? sq0 + (1.03 - sq0) * ease(t / 0.07) : 1.03 - 0.13 * ease((t - tpP) / max(T - tpP, 0.05))          // (reaching long until the contact, squashing on the slide after it)
+            volleyDiveRate(pitch, dt)
+            place(sim, xz: xz, yaw: yawNow, pitch: pitch, squash: sy, lift: h, strength: k * 1.1)
             footRamp = Self.volleyFlipGrip
-            if t >= T { volley.phase = .slide; volley.t = 0; volley.from = xz; volley.to = clearOfMate(xz + SIMD2(volley.diveDir * 0.3, 0), from: xz); volley.yaw0 = yawNow; jellyKick = max(jellyKick, 2.4); AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.7) }
+            if t >= T { volley.phase = .slide; volley.t = 0; volley.from = xz; volley.to = clearOfMate(xz + volley.diveD * 0.28, from: xz); volley.yaw0 = yawNow; volley.pSlide0 = pitch; jellyKick = max(jellyKick, 2.4); AudioHub.shared.play(.squish, jelly: steerID, x: px, volume: 0.7) }
         case .slide:
             let T: Float = 0.26
             let u = min(1, t / T)
             var xz = volley.from + (volley.to - volley.from) * (1 - (1 - u) * (1 - u))
-            xz.x = ownSide(xz.x)
-            let wob = 1 + 0.02 * expf(-t / 0.15) * cosf(2 * .pi * 6 * t)
-            volley.pitchNow = 1.12 * wob
-            place(sim, xz: xz, yaw: volley.yaw0, pitch: volley.pitchNow, squash: 0.90 - 0.03 * expf(-t / 0.12) * cosf(2 * .pi * 6 * t), lift: 0, strength: k * 1.1)
+            xz.x = ownSide(xz.x); xz.y = ownZ(xz.y)
+            let wob = 1 + 0.03 * expf(-t / 0.15) * cosf(2 * .pi * 6 * t)
+            let pitch = (1.12 - (1.12 - volley.pSlide0) * expf(-t / 0.07)) * wob
+            volleyDiveRate(pitch, dt)
+            place(sim, xz: xz, yaw: volley.yaw0, pitch: pitch, squash: 0.90 - 0.03 * expf(-t / 0.12) * cosf(2 * .pi * 6 * t), lift: 0, strength: k * 1.1)
             footRamp = Self.volleyFlipGrip
-            if t >= T { volley.phase = .peel; volley.t = 0; volley.from = xz; volley.yaw0 = volley.yaw0 }
+            if t >= T {
+                volley.phase = .peel; volley.t = 0; volley.from = xz; volley.pSlide0 = pitch
+                if !volley.hit { face(.dazed, hold: 1.0) }          // an honest stretch that just missed
+            }
         case .peel:
             let T: Float = 0.38
             let u = min(1, t / T)
             let e = ease(u)
-            let pitch = 1.12 * (1 - e)
+            // getting up: a push (the belly off the sand, the squash held), a pop with a stretch and a hop, then a little shake
+            let pu = ease(u / 0.4), qu = ease((u - 0.4) / 0.6)
+            let pitch = u < 0.4 ? volley.pSlide0 + (0.5 - volley.pSlide0) * pu : 0.5 * (1 - qu)
+            let sy: Float = u < 0.4 ? 0.90 - 0.02 * pu : 0.88 + 0.12 * qu + 0.08 * sinf(.pi * min(1, (u - 0.4) / 0.5))
             let yawNow = volley.yaw0 + wrapAngle(restY - volley.yaw0) * e
-            let hop = 0.10 * sinf(.pi * min(1, u * 1.1))
-            volley.pitchNow = pitch
-            place(sim, xz: volley.from, yaw: yawNow, pitch: pitch, squash: 0.92 + 0.08 * e + 0.05 * sinf(.pi * u), lift: hop, strength: k * 1.1)
+            let hop = 0.12 * sinf(.pi * min(1, max(0, (u - 0.35) / 0.65)))
+            volleyDiveRate(pitch, dt)
+            if u >= 0.4, volley.shakeT < 0 { volley.shakeT = 0 }
+            if volley.shakeT >= 0 { volley.shakeT += dt }
+            let shake = volley.shakeT < 0 ? 0 : 0.08 * amp * expf(-volley.shakeT / 0.22) * sinf(2 * .pi * 4.5 * volley.shakeT)
+            place(sim, xz: volley.from, yaw: yawNow, pitch: pitch, squash: sy, lift: hop, strength: k * 1.1, roll: shake)
             footRamp = Self.volleyFlipGrip + (1 - Self.volleyFlipGrip) * e * 0.5
-            if t >= T { volley.phase = .land; volley.t = 0; volley.to = volley.from; volley.yaw0 = yawNow; jellyKick = max(jellyKick, 2.2) }
+            if t >= T { volley.phase = .land; volley.t = 0; volley.to = volley.from; volley.yaw0 = yawNow; jellyKick = max(jellyKick, 2.2); volleyDigEnd() }
+        case .cheer:
+            let kind = volley.cheerKind
+            let apex: Float = kind == 0 ? 0.36 : 0.28
+            let cr: Float = 0.14, T = VolleyTuning.airTime(apex: apex) * (amplitude < 0.7 ? 1.2 : 1)
+            let toMate: Float = volley.mate.map { atan2f($0.x - px, $0.y - pz) } ?? volley.yaw0
+            let turn = wrapAngle(toMate - volley.yaw0)
+            let spin = turn + (side > 0 ? 1 : -1) * 2 * Float.pi          // (the spinner turns once round and ends facing his partner)
+            var sy: Float = 1, h: Float = 0, yawNow = volley.yaw0, kk = k, rollNow: Float = 0, pitchC: Float = 0
+            if t < cr {
+                let u = ease(t / cr)
+                sy = volley.sq0 + (0.80 - volley.sq0) * u
+                kk = volley.k0 + (k - volley.k0) * min(1, t / 0.06)
+            } else if t < cr + T {
+                let u = (t - cr) / T
+                h = apex * 4 * u * (1 - u) * amp
+                sy = 0.80 + (1.12 - 0.80) * ease((t - cr) / 0.09)
+                if u > 0.5 { sy = 1.12 + (1.0 - 1.12) * ease((u - 0.5) / 0.5) }
+                yawNow = kind == 0 ? volley.yaw0 + turn * ease(u * 1.2) * 0.5 : volley.yaw0 + spin * ease(u)
+                pitchC = kind == 0 ? -0.10 * sinf(.pi * u) : 0
+                tuckNow = 0.05 * amp * sinf(.pi * u)
+            } else {
+                let tl = t - cr - T
+                if tl < 0.02 { jellyKick = max(jellyKick, 1.8); if volley.shakeT < 0 { volley.shakeT = 0; AudioHub.shared.play(.footstep, jelly: steerID, x: px, volume: 0.7) } }
+                let sq = (kind == 0 ? 0.28 : 0.22) * amp
+                sy = 1 - sq * expf(-tl / 0.09) * cosf(2 * .pi * 5 * tl)
+                let tu = ease(tl / 0.45)
+                yawNow = kind == 0 ? volley.yaw0 + turn * (0.5 + 0.5 * tu) : volley.yaw0 + spin
+                rollNow = 0.05 * amp * sinf(2 * .pi * 2.5 * tl) * ease(tl / 0.2)          // a happy sway
+                kk = k * (1 - ease((tl - 0.35) / 0.25))
+                footRamp = 0.5
+                if tl >= 0.62 { volley.shakeT = -1; volleyFinishMove(sim) }
+            }
+            place(sim, xz: volley.from, yaw: yawNow, pitch: pitchC, squash: sy * (1 - volley.recoil * 0.5), lift: h, strength: kk, roll: rollNow)
         case .ground:
             break
         }
@@ -500,9 +704,13 @@ extension BlobBrain {
         volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         armDirW = 0; armDirOut = 0; volley.armA = 0
         currentPose(sim)
-        yaw = volley.restYaw
+        // the heading hands over smoothly: what he is drawn at carries on (a twist that unwinds), the root yaw the sim sees goes to the ball / rest heading as before
+        let drawn = yaw, rest = volleyHeading
+        if abs(wrapAngle(drawn - rest)) <= 0.7 { yaw = rest } else { yaw = drawn }
+        volley.vis = drawn; volley.visInit = true; volley.turning = false
+        volley.standBlend = 0; volley.shakeT = -1; volley.lastPhase = .ground; volley.digHit = false
         volley.phase = .ground; volley.t = 0
-        if volley.cheerLeft > 0 { volley.cheerLeft -= 1; volleyJump(sim: sim, dx: 0, apex: 0.30, cheer: true); return }
+        if volley.cheerLeft > 0, volley.cheerWait <= 0 { volleyCheerStart(sim); return }
         volley.finished = true
     }
 }
