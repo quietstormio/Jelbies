@@ -278,6 +278,10 @@ nonisolated struct VolleySim: Sendable {
     private var lastTgt = SIMD2<Float>.zero
     private var lastKind: VolleyHit = .bump
     private(set) var comboFlash: Float = 0
+    /// Measuring aid (VolleyLedger.swift): how the points end. Only filled while `VolleyLedger.on`; reads the sim, never changes it.
+    var led = VolleyLedgerState()
+    /// Measuring aid: the last shot's `mishit` roll came up (a deliberate miss).
+    private(set) var shotMishit = false
 
     var tier: VolleyTier? { if case .match(let t) = mode { return t }; return nil }
     var human: Int { controlled }
@@ -303,6 +307,11 @@ nonisolated struct VolleySim: Sendable {
             let c = players[serverIndex].crownPoint
             ball.pos = SIMD2(c.x, c.y + T.ballR); ball.z = c.z
         }
+    }
+
+    /// Runs a ledger hook with the state moved out of the sim (no overlapping access) and the sim read-only.
+    private mutating func ledgerDo(_ f: (inout VolleyLedgerState, VolleySim) -> Void) {
+        var l = VolleyLedgerState(); swap(&l, &led); f(&l, self); swap(&l, &led)
     }
 
     mutating func takeEvents() -> [VolleyEvent] { let e = events; events.removeAll(keepingCapacity: true); return e }
@@ -512,6 +521,7 @@ nonisolated struct VolleySim: Sendable {
         phase = .rally; phaseT = 0
         lastHit = -1; touches = [0, 0]; rallyHits = 0; possession = -1; touchLog = []; chain = [0, 0]; touchSerial += 1
         servePending = true
+        if VolleyLedger.on { ledgerDo { $0.begin($1, server: i) } }
         events.append(.serveToss(player: i))
     }
 
@@ -565,7 +575,7 @@ nonisolated struct VolleySim: Sendable {
         case .rally:
             stepBall(dt: dt)
             // soft-lock guard: a rally that somehow never ends is called for whoever did not touch last
-            if phase == .rally, phaseT > 60 { awardPoint(lastHit >= 0 ? 1 - players[lastHit].team : 1 - server, out: false); return }
+            if phase == .rally, phaseT > 60 { awardPoint(lastHit >= 0 ? 1 - players[lastHit].team : 1 - server, out: false, cause: .softLock); return }
             if phase == .rally {
                 updateRing()
                 runAI(dt: dt)
@@ -573,6 +583,7 @@ nonisolated struct VolleySim: Sendable {
                 fireSpikes()
                 serverJump()
                 autoSwitchTick()
+                if VolleyLedger.on { ledgerDo { $0.track($1) } }
             }
         case .pointPause:
             if carry == nil, VolleyTuning.old || winner != nil || phaseT < T.pointPause - Self.carryLead { restBall(dt: dt) } else { hover(dt: dt, toNext: true) }
@@ -707,6 +718,7 @@ nonisolated struct VolleySim: Sendable {
                 ball.pos.x = s * R
                 ball.vel.x = abs(ball.vel.x) * 0.4 * s
                 events.append(.net)
+                if VolleyLedger.on { led.netSince += 1; led.netTotal += 1 }
             }
         }
         // side walls (beyond the playing sand: a soft fence of the beach)
@@ -742,15 +754,16 @@ nonisolated struct VolleySim: Sendable {
         if lastHit < 0 { loser = server }
         else if out { loser = players[lastHit].team }
         else { loser = x < 0 ? 0 : 1 }
-        awardPoint(1 - loser, out: out)
+        awardPoint(1 - loser, out: out, cause: .landed)
     }
 
     private func wins(_ team: Int) -> Bool {
         score[team] >= T.pointsToWin
     }
 
-    private mutating func awardPoint(_ team: Int, out: Bool) {
+    private mutating func awardPoint(_ team: Int, out: Bool, cause: VolleyEndCause = .forced) {
         guard phase == .rally else { return }
+        if VolleyLedger.on { let lk = lastKind; ledgerDo { $0.finish($1, team: team, out: out, cause: cause, lastKind: lk) } }
         score[team] += 1
         lastPointTeam = team
         if team != server { serveRot[team] ^= 1 }          // side out: the other server of the winning team
@@ -853,6 +866,7 @@ nonisolated struct VolleySim: Sendable {
         }
         lastHit = i; lastKind = kind; guardPlayer = i
         events.append(.contact(player: i, kind: kind, quality: q, point: c, normal: nrm, speed: simd_length(v)))
+        if VolleyLedger.on { let dm = shotMishit; ledgerDo { $0.touch($1, player: i, kind: kind, quality: q, designedMiss: dm) } }
         if !isServe, kind != .block { events.append(.touchCount(team: team, count: touches[team])) }
         // feedback text (for the human's team)
         if team == 0 {
@@ -876,7 +890,7 @@ nonisolated struct VolleySim: Sendable {
         if kind != .block, !isServe, touches[team] > T.maxTouches {
             events.append(.fault(team: team))
             fx("4 touches", 2)
-            awardPoint(1 - team, out: false)
+            awardPoint(1 - team, out: false, cause: .fault)
         }
     }
 
@@ -938,6 +952,7 @@ nonisolated struct VolleySim: Sendable {
 
     private mutating func outgoing(_ i: Int, kind: VolleyHit, quality q: VolleyQuality, combo: Bool, at c: SIMD2<Float>, normal n: SIMD2<Float>) -> SIMD3<Float> {
         let p = players[i]
+        shotMishit = false
         let s = Self.side(p.team), opp = -s
         let g = T.gravity
         let qf: Float = q == .perfect ? 0.25 : q == .good ? 1 : 1.8
@@ -994,11 +1009,11 @@ nonisolated struct VolleySim: Sendable {
             if kind != .block, pr.mishit > 0, rng.next() < pr.mishit * (focused ? 0.3 : 1) * (q == .perfect ? 0.3 : 1) * ((kind == .bump || kind == .dig || kind == .set) ? 0.5 : 1) {
                 switch kind {
                 case .serve, .spike, .free:
-                    missed = true
+                    missed = true; shotMishit = true
                     if rng.next() < 0.5 { tgt = rng.next() < 0.5 ? SIMD2(opp * rng.range(3.4, 3.9), tgt.y) : SIMD2(tgt.x, (rng.next() < 0.5 ? -1 : 1) * rng.range(2.0, 2.4)) }          // long, or wide
                     else { tgt = SIMD2(opp * rng.range(0.15, 0.4), tgt.y); over = false; tf *= 0.75 }          // into the net
                 case .bump, .dig, .set:
-                    missed = true
+                    missed = true; shotMishit = true
                     tgt += SIMD2(rng.range(-1.7, 1.7), rng.range(-1.1, 1.1))          // a wild pass the partner cannot reach
                 default: break
                 }
