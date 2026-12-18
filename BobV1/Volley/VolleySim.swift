@@ -315,17 +315,15 @@ nonisolated struct VolleySim: Sendable {
     private(set) var contactBall = SIMD3<Float>.zero, contactVel = SIMD3<Float>.zero          // (the ball's position and velocity at the touch, before it is struck: measuring aid)
     /// Measuring aid (`-VolleyHitLog`): the last hit was resolved by the spike reach zone, not by a body sample.
     private(set) var lastHitZone = false
-    /// The spike zone's firing rule. SHIPPED = 1, the old rule (fire the step the ball enters the zone, place from the zone centre): it is the one the win rates, grades and rallies were tuned on. The closest-approach
-    /// rule (0) looks better (the ball is struck where the head is) but measured on the stand-in rig it moves the outcomes (ordinary 70 / 61 / 53 / 47 -> 79 / 75 / 68 / 65, skilled 78 / 66 / 61 / 50 -> 91 / 91 / 87 / 91): a
-    /// hit that lands later no longer meets the spiker's own body on its way out, so far fewer smashes are lost that way. Simulator aid: `-VolleyZoneNew 1` (or VOLLEY_ZONE_MODE) selects it for look checks.
+    /// Measuring aid: `-VolleyZoneOld 1` (simulator only) restores the zone's old rule (fire the step the ball enters it, place from the zone centre) for before / after runs in one build.
     #if targetEnvironment(simulator)
-    nonisolated(unsafe) static let zoneMode: Int = { if UserDefaults.standard.bool(forKey: "VolleyZoneNew") { return 0 }; return Int(ProcessInfo.processInfo.environment["VOLLEY_ZONE_MODE"] ?? "") ?? 1 }()          // 0 new, 1 all old (shipped), 2 old timing + new placing, 3 new timing + old placing
+    nonisolated(unsafe) static let zoneMode: Int = { if UserDefaults.standard.bool(forKey: "VolleyZoneOld") { return 1 }; return Int(ProcessInfo.processInfo.environment["VOLLEY_ZONE_MODE"] ?? "") ?? 0 }()          // 0 new, 1 all old, 2 old timing + new placing, 3 new timing + old placing
     #else
-    static let zoneMode = 1
+    static let zoneMode = 0
     #endif
-    static var zoneOld: Bool { zoneMode == 1 }
-    static var zoneOldTiming: Bool { zoneMode == 1 || zoneMode == 2 }
-    static var zoneOldPlacing: Bool { zoneMode == 1 || zoneMode == 3 }
+    static var zoneOld: Bool { zoneMode == 1 || VolleyTuning.old }
+    static var zoneOldTiming: Bool { zoneMode == 1 || zoneMode == 2 || VolleyTuning.old }
+    static var zoneOldPlacing: Bool { zoneMode == 1 || zoneMode == 3 || VolleyTuning.old }
     /// The last ball step's length (ball time) and court time: `contact` looks one step ahead for a spike's closest approach.
     /// Where each body's spike zone first caught the ball (the zone's centre and the ball, x / y): the launch of a spike is solved from this, as when the zone fired on entry.
     private var zoneEntry: [SIMD4<Float>?] = [nil, nil, nil, nil]
