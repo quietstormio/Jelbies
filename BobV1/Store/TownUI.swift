@@ -185,6 +185,8 @@ struct TownView: View {
     private let spring = SpringStore.shared
     @State private var fullGameRequest = false
     @State private var fullGameOpen = false
+    @State private var premiumRequest: CGPoint?          // the premium bar's tap point (the store host takes it and opens the store from there)
+    @State private var premiumOpen = false
     /// The header's two ends (the Home pill and the coin pill): the title stands on the screen's centre line with room for the wider of them on both sides.
     @State private var homeW: CGFloat = 0
     @State private var coinsW: CGFloat = 0
@@ -247,7 +249,7 @@ struct TownView: View {
     /// Extra space under the map while the tour map is active: the tile block starts 12 pt under the card's real bottom edge (0 when it is already clear, e.g. the Pro Max).
     private var tourTileClear: CGFloat {
         guard tourCardBottom > 0 else { return 0 }
-        let tilesTop = scrollTop + mapBottomInContent + (spring.hasFullGame ? 0 : 52 + 12) + 12          // (where the tiles start with no spacer; a spacer of height h moves them by h + 12, so h = card bottom - tilesTop)
+        let tilesTop = scrollTop + mapBottomInContent + (52 + 12) + 12          // (where the tiles start with no spacer; a spacer of height h moves them by h + 12, so h = card bottom - tilesTop)
         return TourLayout.townTileClear(cardBottom: tourCardBottom, tilesTop: tilesTop)
     }
 
@@ -273,8 +275,21 @@ struct TownView: View {
             }
             .onDisappear { categoryRaw = TownCategory.all.rawValue }
             .onChange(of: townScenePhase) { _, p in if p == .background { categoryRaw = TownCategory.all.rawValue } }
-            .accessibilityHidden(fullGameOpen)
+            .accessibilityHidden(fullGameOpen || premiumOpen)
+            .overlay { PremiumStoreHost(book: care.store, request: $premiumRequest, isOpen: $premiumOpen) }          // the premium store over the whole screen, opened by the owner's Premium Packs bar
             .overlay { FullGameHost(request: $fullGameRequest, isOpen: $fullGameOpen) }          // the Full Game page over the whole screen, opened by the Unlock Full Game bar
+            #if targetEnvironment(simulator)
+            .task {          // capture aid: `-TownPremiumTap <s>` taps the Premium Packs bar's place <s> seconds after the Town shows; `-TownPremiumBack <s>` closes the store <s> seconds after that
+                let d = UserDefaults.standard
+                guard DevArgs.enabled, d.double(forKey: "TownPremiumTap") > 0 else { return }
+                try? await Task.sleep(nanoseconds: UInt64(d.double(forKey: "TownPremiumTap") * 1_000_000_000))
+                let b = UIScreen.main.bounds
+                premiumRequest = CGPoint(x: b.midX, y: b.height * 0.42)
+                guard d.double(forKey: "TownPremiumBack") > 0 else { return }
+                try? await Task.sleep(nanoseconds: UInt64(d.double(forKey: "TownPremiumBack") * 1_000_000_000))
+                NotificationCenter.default.post(name: Notification.Name("PackCaptureTap"), object: nil, userInfo: ["what": "exit"])
+            }
+            #endif
             .task { if !spring.hasFullGame, spring.fullGameProduct == nil { await spring.loadProducts() } }          // (offline at launch: ask again when the Town opens, so the bar can say the price)
     }
 
@@ -347,11 +362,9 @@ struct TownView: View {
                         .frame(maxWidth: tourMapWidth ?? 520)
                         .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
                         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("townContent")).maxY }, action: { mapBottomInContent = $0 })
-                    if !spring.hasFullGame {
-                        unlockBar(h: 52)
-                            .frame(maxWidth: tourMapWidth ?? 520)
-                            .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
-                    }
+                    bottomBar(h: 52)          // (the same slot for everyone: free players the Unlock Full Game bar, owners the Premium Packs bar)
+                        .frame(maxWidth: tourMapWidth ?? 520)
+                        .frame(maxWidth: .infinity, alignment: tourMapWidth == nil ? .center : .leading)
                     if tourMapWidth != nil, tourTileClear > 0 { Color.clear.frame(height: tourTileClear) }          // (the tour card stands in the right pane: the tile block starts 12 pt under its bottom edge)
                     LazyVGrid(columns: gridColumns(compact: compact), spacing: 12) {
                         ForEach(shown) { p in tile(p, compact: compact) }
@@ -372,7 +385,7 @@ struct TownView: View {
 
     /// iPad page: the map and the tiles at the sizes `TownPadLayout` works out for the free area; the scroll view is only a safety net (big text) and does not move when everything fits.
     private func padPage(size: CGSize, pad: CGFloat) -> some View {
-        let locked = !spring.hasFullGame
+        let locked = true          // (the bar slot is always there: Unlock Full Game for free players, Premium Packs for owners)
         let barH = 56 * pad, extra = locked ? barH + Space.row * pad : 0          // the Unlock Full Game bar under the map (upright: the tiles move down by it; sideways: the map is that much shorter)
         let sz = (locked && size.width <= size.height) ? CGSize(width: size.width, height: max(0, size.height - extra)) : size
         let all0 = TownPadLayout.make(size: sz, pad: pad, count: 10)
@@ -384,7 +397,7 @@ struct TownView: View {
                 AroundTownIsland(active: { island($0) != nil }, go: { island($0)?.action() }, home: home, fillHeight: L.landscape)
                     .frame(width: L.mapW, height: L.mapH)
                     .offset(x: L.mapX, y: L.mapY)
-                if locked { unlockBar(h: barH).frame(width: L.mapW).offset(x: L.mapX, y: L.mapY + L.mapH + L.gap) }
+                if locked { bottomBar(h: barH).frame(width: L.mapW).offset(x: L.mapX, y: L.mapY + L.mapH + L.gap) }
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, p in
                     let rem = shown.count % L.cols, lastRow = i / L.cols == (shown.count - 1) / L.cols
                     let centre: CGFloat = (rem > 0 && shown.count > L.cols && lastRow) ? CGFloat(L.cols - rem) * (L.tileW + L.gap) / 2 : 0          // a partly filled last row stands in the middle, not against the left edge
@@ -396,6 +409,36 @@ struct TownView: View {
             .frame(width: size.width, height: max(size.height, L.usedHeight), alignment: .topLeading)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// The slot under the map: the Unlock Full Game bar for a free player, the Premium Packs bar for a Full Game owner (same height, width and place).
+    @ViewBuilder private func bottomBar(h: CGFloat) -> some View {
+        if spring.hasFullGame { premiumBar(h: h) } else { unlockBar(h: h) }
+    }
+
+    /// Owners only: the way into the premium pack store from the Town (plum and gold like the Shop's banner); the store opens from the tap point.
+    private func premiumBar(h: CGFloat) -> some View {
+        GeometryReader { g in
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").font(.system(size: h * 0.36, weight: .black)).foregroundStyle(Lux.gold)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Premium Packs").font(Lux.font(h * 0.34, .heavy)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.6)
+                    Text("Costs Real Money").font(Lux.font(h * 0.22, .bold)).foregroundStyle(Lux.gold).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: h * 0.3, weight: .black)).foregroundStyle(Lux.gold)
+            }
+            .padding(.horizontal, 20).frame(width: g.size.width, height: g.size.height)
+            .background(Capsule().fill(LinearGradient(colors: [Lux.plum, Lux.midnight], startPoint: .top, endPoint: .bottom)))
+            .overlay(Capsule().strokeBorder(Lux.gold.opacity(0.8), lineWidth: 1))
+            .shadow(color: Lux.gold.opacity(0.3), radius: 6)
+            .contentShape(Capsule())
+            .onTapGesture(coordinateSpace: .global) { p in AudioHub.shared.uiTap(); premiumRequest = p }
+        }
+        .frame(height: h)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Premium packs. Costs real money.")
+        .accessibilityAddTraits(.isButton).accessibilityIdentifier("town-premium-bar")
+        .accessibilityAction { premiumRequest = CGPoint(x: UIScreen.main.bounds.midX, y: UIScreen.main.bounds.midY) }
     }
 
     /// The persistent "Unlock Full Game" bar under the map (only while the Full Game is not owned): the gold of the Full Game page, the price once it has loaded; it always opens the Full Game page (which asks the App Store again when there is no price).
