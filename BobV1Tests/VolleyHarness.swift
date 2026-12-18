@@ -141,8 +141,16 @@ struct VolleyScriptProfile {
     var alwaysSpike = false
     var noMove = false
     var spam = false
+    /// The ledger's scripts (volley-ledger-r1): a tap's error is uniform in +-`tapUniform` seconds (when above 0), a hit tap is left out with chance `skipTap`, `idle` never touches the stick and never taps a hit (only the toss of his own serve, or the match would never start).
+    var tapUniform: Float = 0
+    var skipTap: Float = 0
+    var idle = false
     func with(_ name: String, _ f: (inout VolleyScriptProfile) -> Void) -> VolleyScriptProfile { var c = self; c.name = name; f(&c); return c }
     static let ordinary = VolleyScriptProfile(name: "ordinary", react: 0.35...0.5, mistime: 0.25, posError: 0.30, tapJitter: 0.045, serveDelay: 0.7...1.3)
+    /// The ledger's scripts: `ideal` reaches the landing spot with no error and taps at exactly the ideal time; `sloppy` reads the ball loosely, taps up to 0.2 s off and sometimes not at all; `idle` only tosses.
+    static let ideal = VolleyScriptProfile(name: "ideal", react: 0.05...0.08, mistime: 0, posError: 0, tapJitter: 0, serveDelay: 0.5...0.8)
+    static let sloppy = VolleyScriptProfile(name: "sloppy", react: 0.30...0.55, mistime: 0, posError: 0.35, tapJitter: 0, serveDelay: 0.7...1.4, tapUniform: 0.2, skipTap: 0.12)
+    static let idleScript = VolleyScriptProfile(name: "idle", react: 0.3...0.4, mistime: 0, posError: 0, tapJitter: 0, serveDelay: 0.7...1.0, idle: true)
     static let skilled = VolleyScriptProfile(name: "skilled", react: 0.12...0.2, mistime: 0.05, posError: 0.08, tapJitter: 0.02, serveDelay: 0.5...0.8)
 }
 
@@ -158,6 +166,7 @@ struct VolleyScript {
     var servePhaseT: Float = 0
     var taps = 0
     var spikeSent = false, lastSpam: Float = -9, cycle = 0
+    var skipThis = false
 
     init(_ p: VolleyScriptProfile, seed: UInt64) { self.p = p; rng = VolleyRng(seed &* 31 &+ 7) }
 
@@ -165,8 +174,9 @@ struct VolleyScript {
     mutating func newTouch(now: Float) {
         perceiveAt = now + rng.range(p.react.lowerBound, p.react.upperBound)
         err = SIMD2(gauss() * p.posError, gauss() * p.posError * 0.6)
-        if rng.next() < p.mistime { off = (rng.next() < 0.5 ? 1 : -1) * rng.range(0.14, 0.35) } else { off = gauss() * p.tapJitter }
-        tapped = false
+        if p.tapUniform > 0 { off = rng.range(-p.tapUniform, p.tapUniform); skipThis = rng.next() < p.skipTap }
+        else if rng.next() < p.mistime { off = (rng.next() < 0.5 ? 1 : -1) * rng.range(0.14, 0.35) } else { off = gauss() * p.tapJitter }
+        tapped = skipThis
     }
 
     mutating func drive(_ s: inout VolleySim, dt: Float) {
@@ -180,6 +190,7 @@ struct VolleyScript {
             return
         }
         guard s.phase == .rally else { s.setStick(.zero); lastKey = -3; return }
+        if p.idle { s.setStick(.zero); return }
         if s.touchSerial != lastKey || c != lastControlled { lastKey = s.touchSerial; lastControlled = c; newTouch(now: now); spikeSent = false; cycle += 1 }
         let me = s.players[c]
         if let a = p.aim, !p.aimSpikeOnly || s.touches[0] >= 2 { s.setAim(a) }
@@ -218,6 +229,11 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     /// The human team's smashes, and how many the visitors touched (dug or blocked) before they landed.
     var humanSpikes = 0, humanSpikesDug = 0
     var dbgLines: [String] = []
+    #if !STANDALONE && !BASESIM
+    /// The point ledger (volley-ledger-r1): every point's story, filled when `VolleyLedger.on`; `humanInputs` and `humanPlayed` as the sim counted them.
+    var ledger: [VolleyPointRec] = []
+    var humanInputs = 0
+    #endif
     var spikeLand: [SIMD3<Float>] = [] }
 
 enum VolleyHarness {
@@ -312,6 +328,9 @@ enum VolleyHarness {
         #endif
         res.score = s.score
         res.seconds = Float(ticks) * dt
+        #if !STANDALONE && !BASESIM
+        res.ledger = s.led.records; res.humanInputs = s.humanInputs
+        #endif
         return res
     }
 
