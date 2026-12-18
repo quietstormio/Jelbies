@@ -90,7 +90,7 @@ final class RaceWallTests: XCTestCase {
             _ = dt
         }
         let sim = care.race.sim
-        let len = RaceTuning.length
+        let len = RaceTuning.puddleLength
         for k in 0..<3 { last[k] = gapsAtDist[k].filter { $0.0 > len * 2 / 3 }.map(\.1).max() ?? 0 }
         MotionLog.write("RACEWALL guard=\(guardOn) countdownGap=\(cdGap) radii=\(radii) lastThirdMaxGap=\(last) finished=\(sim?.racers.map(\.finished) ?? []) results=\(care.race.hasResults)")
         return (sim?.racers.map(\.finished) ?? [], cdGap, last, radii, care.race.hasResults)

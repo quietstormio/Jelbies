@@ -124,7 +124,7 @@ final class LandscapeTests: XCTestCase {
             } }
             // the race frame: every lane from the start line to the finish gantry, a body high
             let r = GameCamera.camera(aspect: aspect, race: 1)
-            for lane in 0..<3 { for z in [RaceTuning.startZ, RaceTuning.finishZ] { for y in [Float(0), Float(1.4)] {
+            for lane in 0..<3 { for z in [RaceTuning.puddleStartZ, RaceTuning.finishZ] { for y in [Float(0), Float(1.4)] {
                 guard let n = ndc(r, SIMD3(RaceTuning.laneX(lane), y, z)) else { XCTFail("\(name) race behind"); continue }
                 XCTAssertLessThanOrEqual(abs(n.x), 1.0, "\(name) race x lane \(lane) z \(z)"); XCTAssertLessThanOrEqual(abs(n.y), 1.0, "\(name) race y lane \(lane) z \(z)")
             } } }
