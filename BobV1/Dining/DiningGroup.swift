@@ -566,6 +566,9 @@ final class DiningGroup {
                     continue
                 }
                 started[i] = true; MealTrace.log("diner \(memberIDs[i]) straight start place=\(placeOf[i]) from=(\(floor(i).x),\(floor(i).y))"); startSitting(i)
+            } else if forcedOrigin != nil, trayOut, !brains[i].isSleeping, floor(i).y <= stands[placeOf[i]].y + GameCare.popTolerance, simd_distance(floor(i), stands[placeOf[i]]) < 0.6 {
+                // cafe-drink-r1: the café's table is out and he is already at his seat (within 0.6 of his stand, at or behind its line): he goes straight to his stand and eats / sips. The approach point lies 0.25 BEHIND the stand: sending him there first stepped a seated diner back and in again
+                started[i] = true; MealTrace.log("diner \(memberIDs[i]) straight start (cafe) place=\(placeOf[i]) from=(\(floor(i).x),\(floor(i).y))"); startSitting(i)
             } else { brains[i].callToMeal(.goTo(approachPoint(blob: i))) }          // (a sleeper is woken at once, not softly: BlobBrain+SleepForce)
         }
         requested = true
