@@ -548,7 +548,7 @@ extension GameCare {
             b.mesh.vertices.append(contentsOf: m.vertices); b.mesh.indices.append(contentsOf: m.indices.map { $0 + off })
         }
         VolleyBallMesh.shadow(x: s.ball.pos.x, z: s.ball.z, height: s.ball.pos.y, into: b)
-        if let r = s.ring, s.phase == .rally { VolleyBallMesh.timingRing(r, time: s.clock, into: b) }
+        if let r = s.ring, s.phase == .rally, !s.hitDimmed { VolleyBallMesh.timingRing(r, time: s.clock, into: b) }          // (no closing ring while a tap is left to his partner: it would promise a hit)
         add(VolleyBallMesh.build(centre: SIMD3(s.ball.pos.x, s.ball.pos.y, s.ball.z), spin: s.ball.spin))
         if !w.trail.isEmpty { VolleyBallMesh.trail(w.trail, into: b) }
         for pf in w.puffs { VolleyBallMesh.puff(x: pf.x, z: pf.z, age: pf.age / 0.6, size: pf.size, into: b) }

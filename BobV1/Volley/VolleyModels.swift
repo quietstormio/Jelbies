@@ -56,7 +56,12 @@ nonisolated enum VolleyTuning {
     /// 2026-12-18 (the owner: "ensure the user can't serve until they're behind the line"): the WHOLE body is behind the line, not just its centre: `bodyHalf` is the half width of a Jelmiko (the harness body's 0.55),
     /// so the centre must be `bodyHalf` past the drawn line. The server walks a little beyond that to `serveX`, and may stand as far out as `standLimit`.
     static let bodyHalf: Float = 0.55
-    static let serveBehind: Float = drawnLine + bodyHalf, serveX: Float = drawnLine + bodyHalf + 0.15, standLimit: Float = drawnLine + bodyHalf + 0.35
+    /// (`-VolleyOld 1` keeps the old geometry: the centre behind the line.)
+    static var serveBehind: Float { old ? drawnLine + 0.1 : drawnLine + bodyHalf }
+    static var serveX: Float { old ? drawnLine + 0.25 : drawnLine + bodyHalf + 0.15 }
+    static var standLimit: Float { old ? drawnLine + 0.45 : drawnLine + bodyHalf + 0.35 }
+    /// How long a server may take to get behind the line before the serve starts anyway (struck from the nearest legal spot behind the line).
+    static let serveStallSeconds: Float = 6.0
     static let netDepth: Float = 1.5             // the net runs from z = -netDepth to +netDepth
     static let ballR: Float = 0.34
     static let gravity: Float = 2.7              // floaty

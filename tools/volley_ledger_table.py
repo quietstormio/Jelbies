@@ -96,6 +96,16 @@ def section(route, pts, matches, header, out):
             i = TIERS.index(t) if t != "ALL" else None
             out.append("| %s | %s | %d | %s | %.1f | %.0f | %.0f | %s | %s |" % (s, t, len(ms), pct(sum(m["win"] for m in ms), len(ms)), statistics.mean(m["points"] for m in ms), statistics.mean(m["secs"] for m in ms), statistics.mean(m["earned"] for m in ms), PAYOUT_WIN[i] if i is not None else "", PAYOUT_LOSS[i] if i is not None else ""))
     out.append("")
+    # 6b. why own-side passes were dropped
+    od = [p for p in pts if "own_drop=" in p["detail"]]
+    if od:
+        out.append("**Own-side drops (a pass, set or dig that came down on the hitter's own side): why nobody played it**\n")
+        whys = ["designed_wild_pass", "teammate_went_missed", "teammate_did_not_go_reachable", "unreachable_in_time"]
+        out.append("| team that dropped it | all | " + " | ".join(whys) + " |\n|---|---|" + "---|" * len(whys))
+        for lab, who in [("player team", "computer"), ("computer team", "player")]:
+            sel = [p for p in od if p["winner"] == who]
+            out.append("| %s | %d | " % (lab, len(sel)) + " | ".join(str(sum(1 for p in sel if "own_drop=" + w in p["detail"])) for w in whys) + " |")
+        out.append("")
     # 7. bug watch
     out.append("**Looks like a bug rather than a design (check the detail column of the ledger lines)**\n")
     nv = [p for p in pts if p["end"] == "serve_never_struck"]

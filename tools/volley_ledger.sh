@@ -7,6 +7,9 @@
 #                        ROUTE    real (default) | kin | both        SCRIPTS  ideal,sloppy,idle        TIERS  sandcastle,shore,reef,tidal
 #                        SEED0    first seed (5000)                  MINUTES  wall-clock cap of the real route (60)     CAP  seconds before the run is killed (default 3300)
 #                        SKIP_BUILD=1 reuses the build already in the derived data      UDID  an existing simulator (else one is created and deleted at the end)
+#   MODE=serves  the SERVE-ONLY loop (real bodies; each received serve is ended at once so the serve alternates between the sides): SERVES = matches per level per script (default 4, ~5 serves a match;
+#                10 gives about 600 serves across the 4 levels x 3 scripts, ~35-45 min); writes ledger_serves.txt and serves_table.md. Small / full ledger: MATCHES=6 (small) or MATCHES=24 (full).
+#   OLD=1        (serve loop only) play with VolleyTuning.old = true, the game before volley-play-r1
 # Makes no change to the game: the ledger is off (VolleyLedger.on) outside this test. Needs 40 GB free on /.
 set -u
 HERE=${0:A:h}; ROOT=${HERE:h}
@@ -21,10 +24,11 @@ trap cleanup EXIT
 if [ "${SKIP_BUILD:-0}" != 1 ]; then
   (cd $ROOT && xcodebuild build-for-testing -project BobV1.xcodeproj -scheme BobV1 -configuration Release ENABLE_TESTABILITY=YES -destination "id=$U" -derivedDataPath $DD -only-testing:BobV1Tests/VolleyLedgerTests > $OUT/build.log 2>&1) || { echo "BUILD FAILED, see $OUT/build.log"; exit 5; }
 fi
-rm -f $OUT/ledger_real.txt $OUT/ledger_kin.txt
+rm -f $OUT/ledger_real.txt $OUT/ledger_kin.txt $OUT/ledger_serves.txt
+TESTNAME=VolleyLedgerTests/testVolleyLedger; EXTRA=(); if [ "${MODE:-ledger}" = serves ]; then TESTNAME=VolleyLedgerTests/testVolleyServeLoop; EXTRA=(TEST_RUNNER_VOLLEY_LEDGER_SERVES=${SERVES:-4} TEST_RUNNER_VOLLEY_LEDGER_OLD=${OLD:-0}); fi
 RUNCAP_DIR=$ROOT $ROOT/scripts/runcap.sh $U $DD ${CAP:-3300} $OUT/test.log \
   TEST_RUNNER_VOLLEY_LEDGER_DIR=$OUT TEST_RUNNER_VOLLEY_LEDGER_MATCHES=${MATCHES:-4} TEST_RUNNER_VOLLEY_LEDGER_ROUTE=${ROUTE:-real} TEST_RUNNER_VOLLEY_LEDGER_SCRIPTS=${SCRIPTS:-ideal,sloppy,idle} \
   TEST_RUNNER_VOLLEY_LEDGER_TIERS=${TIERS:-sandcastle,shore,reef,tidal} TEST_RUNNER_VOLLEY_LEDGER_SEED0=${SEED0:-5000} TEST_RUNNER_VOLLEY_LEDGER_MINUTES=${MINUTES:-60} \
-  -- -only-testing:BobV1Tests/VolleyLedgerTests
+  $EXTRA -- -only-testing:BobV1Tests/$TESTNAME
 tail -5 $OUT/test.log
-/usr/bin/python3 -I $HERE/volley_ledger_table.py $OUT $OUT/ledger_table.md
+if [ "${MODE:-ledger}" = serves ]; then /usr/bin/python3 -I $HERE/volley_serves_table.py $OUT $OUT/serves_table.md; else /usr/bin/python3 -I $HERE/volley_ledger_table.py $OUT $OUT/ledger_table.md; fi

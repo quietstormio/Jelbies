@@ -211,7 +211,7 @@ struct VolleyScript {
         if p.aimCycle, cycle % p.aimEvery == 0, !p.aimSpikeOnly || s.touches[0] >= 2 { let ang = Float(cycle) * 2.399963; s.setAim(SIMD2(cosf(ang), sinf(ang)) * 0.95) }
         if p.alwaysSpike, me.act == .jump, !me.grounded, !spikeSent, me.actT > VolleyTuning.crouch + 0.04 { s.tap(); spikeSent = true; taps += 1 }
         if p.spam, now - lastSpam >= 0.25 { lastSpam = now; s.tap(); taps += 1 }
-        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, s.hitLabel != "Toss" {
+        if p.serveChaos, s.lastHit < 0, s.servingPlayer == c, !VolleyHarness.mayToss(s) {
             if s.phaseT < 0.02 { chaosTaps = [rng.range(0, 2.4), rng.range(0, 2.4)].sorted(); serveWalkDir = SIMD2(rng.next() < 0.5 ? -1 : 1, rng.next() < 0.5 ? -1 : 1) }
             s.setStick(serveWalkDir)
             while let t = chaosTaps.first, s.phaseT >= t { chaosTaps.removeFirst(); s.tap(); taps += 1 }
@@ -270,6 +270,7 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var gradePerfect = 0, gradeGood = 0, gradeEarly = 0, gradeLate = 0, jumpsHuman = 0, jumpMisses = 0
     /// Two players of one team jumping for the same touch of the ball (no block): the mix-up the computer teams must not make.
     var bothGo = 0
+    var maxServeWait: Float = 0
     /// Ticks the Hit button read "Spike" while the controlled body was in the air, and how many of those had a spike already planned (a second tap does nothing then).
     var spikeLabelAir = 0, spikeLabelAirPlanned = 0
     var tossAhead = 0, strikeAhead = 0, tosses = 0, hTossAhead = 0, hStrikeAhead = 0
@@ -278,9 +279,9 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var spikeLand: [SIMD3<Float>] = [] }
 
 enum VolleyHarness {
-    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
+    static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, autoMove: Bool = false, autoJump: Bool = false, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
         var s = VolleySim(mode: .match(tier), mine: mine, seed: seed, firstServe: 0)
-        s.autoSwitch = autoSwitch
+        s.autoSwitch = autoSwitch; s.autoMove = autoMove; s.autoJump = autoJump
         if let v = ProcessInfo.processInfo.environment["BALLSCALE"], let f = Float(v) { s.ballSpeedScale = f }          // (the measuring loop: how a quicker ball would play)
         var bodies = (0..<4).map { VolleyKBody(x: VolleyTuning.startX[$0], z: VolleyTuning.startZ[$0], side: $0 < 2 ? 1 : -1) }
         for i in 0..<4 { bodies[i].speed = s.players[i].stats.speed }
@@ -299,6 +300,7 @@ enum VolleyHarness {
         var serverPre = 0
         var jumpOpen = [false, false]
         var jumpSerial = [-1, -1], jumpBy = [-1, -1]
+        var serveReadyAt: Float = 0
         var lastActive = [Float](repeating: 0, count: 4), prevPos = [SIMD2<Float>](repeating: .zero, count: 4)
         while s.phase != .over, Float(ticks) * dt < maxSeconds {
             ticks += 1
@@ -329,7 +331,11 @@ enum VolleyHarness {
             for e in s.takeEvents() {
                 switch e {
                 case .jump(let i, let dx, let dz, let apex, let blk): bodies[i].jump(dx: dx, dz: dz, apex: apex, block: blk)
-                    if !blk, s.lastHit >= 0 { if jumpSerial[i / 2] == s.touchSerial, jumpBy[i / 2] != i { res.bothGo += 1 }; jumpSerial[i / 2] = s.touchSerial; jumpBy[i / 2] = i }
+                    if !blk, s.lastHit >= 0 { if jumpSerial[i / 2] == s.touchSerial, jumpBy[i / 2] != i { res.bothGo += 1
+                        #if STANDALONE
+                        if ProcessInfo.processInfo.environment["DBGBOTH"] != nil { let a = jumpBy[i / 2]; print(String(format: "BOTH team%d first p%d (%.2f,%.2f act %@) then p%d (%.2f,%.2f act %@) ctl %d kind-lastHit %d touches %d ball(%.2f,%.2f) apexes", i / 2, a, s.players[a].x, s.players[a].z, "\(s.players[a].act)", i, s.players[i].x, s.players[i].z, "\(s.players[i].act)", s.controlled, s.lastHit, s.touches[i / 2], s.ball.pos.x, s.ball.z)) }
+                        #endif
+                        }; jumpSerial[i / 2] = s.touchSerial; jumpBy[i / 2] = i }
                 #if !BASESIM
                 case .face(let i, let y): bodies[i].faceYaw = y
                 #endif
@@ -354,8 +360,9 @@ enum VolleyHarness {
                     hist.append(String(format: "p%d %@ t=%.2f x=%.2f z=%.2f act=%@ q=%@", i, "\(kind)", s.clock, s.players[i].x, s.players[i].z, "\(s.players[i].act)", "\(s.players[i].tapQ)")); if hist.count > 5 { hist.removeFirst() }
                     if i >= 2, kind == .spike, let tl = s.timeToHeight(VolleyTuning.ballR) { res.spikeLand.append(SIMD3(s.xAfter(tl), s.zAfter(tl), tl)) }
                 case .touchCount(_, let c): touchesNow = c
+                case .serveReady: serveReadyAt = s.clock
                 case .serveToss(let i):
-                    res.tosses += 1
+                    res.tosses += 1; res.maxServeWait = max(res.maxServeWait, s.clock - serveReadyAt)
                     if abs(bodies[i].x) - 0.55 < VolleyTuning.drawnLine - 0.01 { res.tossAhead += 1; if i < 2 { res.hTossAhead += 1 } }
                 case .feedback(let text, _): res.callouts[text, default: 0] += 1
                 case .fault(let team): res.faults += 1; res.dbgLines.append("FAULT team \(team): " + hist.joined(separator: " | "))
@@ -366,12 +373,15 @@ enum VolleyHarness {
                     if s.lastHit < 0 { if serverPre == 1 { res.cServeNever += 1 } else { res.hServeWhiffs += 1 } }
                     else if lastKind == .serve, lastTeam == 1, team == 0 { res.cServeFaults += 1; res.cServeFaultKinds[out ? "out" : "net/own side", default: 0] += 1 }
                     else if lastKind == .serve, lastTeam == 0, team == 1 { res.hServeFaults += 1; res.hServeFaultKinds[out ? "out" : "net/own side", default: 0] += 1 }
-                    if !out, lastTeam != team {          // the ball came down in the loser's court: was his nearest player standing idle within reach?
+                    if !out, lastTeam == team {          // the ball came down in the loser's court: was his nearest player standing idle within reach?
                         let lo = 1 - team, mates = [lo * 2, lo * 2 + 1]
                         let b = SIMD2(s.ball.pos.x, s.ball.z)
                         if let n = mates.min(by: { simd_distance(SIMD2(bodies[$0].x, bodies[$0].z), b) < simd_distance(SIMD2(bodies[$1].x, bodies[$1].z), b) }) {
                             let still = s.clock - lastActive[n] >= 0.5 && simd_distance(SIMD2(bodies[n].x, bodies[n].z), b) <= 1.25
                             if lo == 0 { res.landedHuman += 1; if still { res.stillHuman += 1 } } else { res.landedComputer += 1; if still { res.stillComputer += 1 } }
+                            #if STANDALONE
+                            if still, ProcessInfo.processInfo.environment["DBGSTILL"] != nil { let q = s.players[n]; print(String(format: "STILL team%d p%d lastKind %@ lastTeam %d ball(%.2f,%.2f) body(%.2f,%.2f) want(%.2f,%.2f) wait %.2f act %@ cd %.2f idleFor %.1f flightLeft? hits %d serial %d lastHit %d", lo, n, "\(lastKind)", lastTeam, b.x, b.y, bodies[n].x, bodies[n].z, q.wantX, q.wantZ, q.wait, "\(q.act)", q.cooldown, s.clock - lastActive[n], s.rallyHits, s.touchSerial, s.lastHit)) }
+                            #endif
                         }
                     }
                     let how = out ? "out(\(hit) \(lastKind))" : (lastTeam == team ? "landed(\(lastKind))" : "dropped(\(lastKind))")
@@ -410,7 +420,19 @@ enum VolleyHarness {
     }
 
     /// Where the ball would come down if nobody touched it, flown on from now with the sim's own step (no bodies): `in` (the far side's court), `out`, `net` (into the net body), `tape` (over the top tape), `own side` (the server's own court).
-    static func untouchedLanding(_ s: VolleySim, serverTeam: Int) -> String {
+    /// A tap by the server would toss now (the base sim of the old-play comparison only knows the line).
+    static func mayToss(_ s: VolleySim) -> Bool {
+        #if BASESIM
+        return s.serverBehindLine
+        #else
+        return s.serverMayToss
+        #endif
+    }
+
+    static func untouchedLanding(_ s: VolleySim, serverTeam: Int) -> String { untouchedLandingPoint(s, serverTeam: serverTeam).kind }
+
+    /// The same flight, with the spot where the ball first reaches the sand (x, z); nil when it never lands, or went into the net.
+    static func untouchedLandingPoint(_ s: VolleySim, serverTeam: Int) -> (kind: String, at: SIMD2<Float>?) {
         let T = VolleyTuning.self
         var x = s.ball.pos.x, y = s.ball.pos.y, z = s.ball.z, vx = s.ball.vel.x, vy = s.ball.vel.y, vz = s.ball.vz
         let h = (1.0 / 60) * s.ballSpeedScale, R = T.ballR
@@ -419,17 +441,17 @@ enum VolleyHarness {
             vy -= T.gravity * h; vx *= max(0, 1 - T.drag * h); vz *= max(0, 1 - T.drag * h); vy *= max(0, 1 - 0.5 * T.drag * h)
             let xb = x
             x += vx * h; y += vy * h; z += vz * h
-            if abs(x) < R, abs(z) < T.netDepth, y < T.netTop + R * 0.5 { if y > T.netTop - 0.05 { tape = true; vy = max(vy, 0.8 * abs(vx) + 0.8) } else { return "net" } }
+            if abs(x) < R, abs(z) < T.netDepth, y < T.netTop + R * 0.5 { if y > T.netTop - 0.05 { tape = true; vy = max(vy, 0.8 * abs(vx) + 0.8) } else { return ("net", nil) } }
             if (xb < 0) != (x < 0), tape { }
             if abs(x) > 4.2 { x = 4.2 * (x > 0 ? 1 : -1); vx *= -0.5 }
             if y <= R {
-                if abs(x) > T.outLine || abs(z) > T.outZ { return "out" }
+                if abs(x) > T.outLine || abs(z) > T.outZ { return ("out", SIMD2(x, z)) }
                 let ownSide: Float = serverTeam == 0 ? -1 : 1
-                if x * ownSide > 0 { return "own side" }
-                return tape ? "tape" : "in"
+                if x * ownSide > 0 { return ("own side", SIMD2(x, z)) }
+                return (tape ? "tape" : "in", SIMD2(x, z))
             }
         }
-        return "never"
+        return ("never", nil)
     }
 
     /// Win rate of `profile` against every tier over `n` matches each (seeds `seed0 ..< seed0 + n`).

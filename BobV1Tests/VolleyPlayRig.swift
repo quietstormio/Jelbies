@@ -49,7 +49,8 @@ enum VolleyPlayRig {
         VolleyScriptProfile.ordinary.with("eagerServe") { $0.serveEager = true },
         VolleyScriptProfile.ordinary.with("spike") { $0.alwaysSpike = true },
         VolleyScriptProfile.ordinary.with("still") { $0.noMove = true },
-        VolleyScriptProfile.ordinary.with("spam") { $0.spam = true }]
+        VolleyScriptProfile.ordinary.with("spam") { $0.spam = true },
+        VolleyScriptProfile.ordinary.with("placed") { $0.aimCycle = true; $0.aimSpikeOnly = true }]
 
     /// Win rate, rally length and the human's tap grades for the measuring loop (item 8): one line per court.
     static func gradeTable(profile: VolleyScriptProfile, n: Int) -> String {
@@ -94,6 +95,20 @@ enum VolleyPlayRig {
             let r = serveStats(tier: t, want: want)
             let bad = r.intent["out", default: 0]
             lines.append(String(format: "%@: %d serves, %d ended the point at once (%.1f%%), untouched out %d (%.1f%%), %d never struck, %d matches; untouched landing %@", t.title, r.serves, r.faults, Float(r.faults) / Float(max(r.serves, 1)) * 100, bad, Float(bad) / Float(max(r.serves, 1)) * 100, r.never, r.matches, "\(r.intent.sorted { $0.key < $1.key })"))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// Longest wait from the ready call to the toss over `want` seeded serves a court (matches of the ordinary script, seeds from 30000).
+    static func serveWaits(want: Int) -> String {
+        var lines: [String] = []
+        for t in VolleyTier.allCases {
+            var tosses = 0, k: UInt64 = 0, worst: Float = 0
+            while tosses < want, k < 6000 {
+                let m = VolleyHarness.play(tier: t, seed: 30000 + k * 7919, profile: .ordinary); k += 1
+                tosses += m.tosses; worst = max(worst, m.maxServeWait)
+            }
+            lines.append("\(t.title): \(tosses) serves, longest wait \(worst) s")
         }
         return lines.joined(separator: "\n")
     }
