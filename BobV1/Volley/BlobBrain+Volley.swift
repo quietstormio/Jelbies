@@ -53,6 +53,7 @@ struct VolleyDrive {
     nonisolated(unsafe) static var viewAzimuth: Float = 13 * .pi / 180
     static let defaultAzimuth: Float = 13 * .pi / 180
     // ready stance / walking / hand-overs (motion-r1)
+    var twistSide: Float = 0
     var vis: Float = 0                 // the heading he is drawn at (a smooth chase of the ball); `yaw` + `twist` = `vis` while he stands
     var visInit = false
     var standT: Float = 0              // the bounce clock
@@ -392,14 +393,29 @@ extension BlobBrain {
             squash *= 1 - 0.07 * sg * volley.standBlend; pitch += 0.13 * sg
             if volley.sad > 1.4 { volley.sad = -1 }
         }
-        twist = max(-0.6, min(0.6, wrapAngle(volley.vis - yaw)))
+        var twDiff = wrapAngle(volley.vis - yaw)
+        if !VolleyTuning.old {          // (facing away from where he should look, the sign of the difference flips at 180 degrees and the drawn heading popped by ~80 degrees in one frame: keep the side he was on)
+            if volley.twistSide > 0, twDiff < -2.4 { twDiff += 2 * .pi } else if volley.twistSide < 0, twDiff > 2.4 { twDiff -= 2 * .pi }
+            if abs(twDiff) > 0.05 { volley.twistSide = twDiff > 0 ? 1 : -1 }
+        }
+        twist = max(-0.6, min(0.6, twDiff))
         if watching != volley.focusOn { volley.focusOn = watching; if watching { face(.focused, hold: 2.5) } }
         armWalkWant = feet.active ? 1 : 0.5
         squash *= 1 - volley.recoil * 0.9
         lift -= volley.recoil * 0.02
         drivePose(sim, dt)
+        if Self.twPivotOn, twist != 0, let ps = pivotSide, feetInit, geom.valid {          // (the drawn heading's twist turns the body about the FEET: while a step runs the walk pivots the body on the stance foot, so each step start / foot change would shift the whole body sideways by about twist x 0.2 m in one frame (the centre darted 0.25-0.45 m while the root moved 3 cm). Keep the pivot where it was without the twist: the body still turns, about the same point the standing body turns about.)
+            let q1 = sim.attractor.rotation, q0 = yawQuat(-twist) * q1
+            let sy = sim.attractor.squash, sxz = 1 / sy.squareRoot()
+            let d = geom.contact[ps] - geom.mid, v = SIMD3<Float>(d.x * sxz, d.y * sy, d.z * sxz)
+            let c = simd_float3x3(q1) * v - simd_float3x3(q0) * v
+            sim.attractor.anchor.x += c.x; sim.attractor.anchor.z += c.z
+        }
         driveLimbs(sim, skinner, dt)
     }
+    /// Simulator-only bisect switch (default on = the shipped play): -VolleyTwistPivot 0 (no cancel of the twist's pivot shift).
+    static func swOn(_ k: String) -> Bool { VolleyDev.object(forKey: k) == nil ? true : VolleyDev.bool(forKey: k) }
+    nonisolated(unsafe) static let twPivotOn = swOn("VolleyTwistPivot")
     private func wasPlanting(_ standing: Bool) -> Bool { defer { volley.wasStepping = !standing }; return standing && volley.wasStepping }
 
     /// One step of the locked gait along the net line (the strafing step: the root goes `dir` on the sand, the heading follows the ball).
