@@ -26,7 +26,7 @@ nonisolated enum FullGamePageKit {
         Perk(symbol: "person.3.fill", text: "Adopt Up to Three Jelmiko"),
         Perk(symbol: "paintpalette.fill", text: "Every Colour at the Jelly Spring"),
         Perk(symbol: "bell.badge.fill", text: "Rare Colour Alerts at Home"),
-        Perk(symbol: "bag.fill", text: "Unlocks the Premium Pack Store"),
+        Perk(symbol: "bag.fill", text: "Unlocks the Premium Kit Store"),
     ]
     static let title = "Full Game"
     static let partyLabel = "Full Game Unlocked!"

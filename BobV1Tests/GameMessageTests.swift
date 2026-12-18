@@ -270,8 +270,8 @@ final class GameMessageTests: XCTestCase {
     func testPageLineShowsOnItsPageAndAnotherPageDropsIt() {
         let c = make()
         c.gamePage = "shop"
-        c.post("Premium packs are at the bottom", identifier: "premium-banner-closed-toast", now: t0)
-        XCTAssertEqual(c.current?.text, "Premium packs are at the bottom"); XCTAssertEqual(c.current?.page, "shop")
+        c.post("Premium kits are at the bottom", identifier: "premium-banner-closed-toast", now: t0)
+        XCTAssertEqual(c.current?.text, "Premium kits are at the bottom"); XCTAssertEqual(c.current?.page, "shop")
         c.gamePage = "town"
         XCTAssertNil(c.current, "a Shop line is not left over the Town map")
     }

@@ -170,7 +170,7 @@ final class FullGameTests: XCTestCase {
     }
 
     func testPageListsOnlyWhatTheCodeGates() throws {
-        XCTAssertEqual(FullGamePageKit.perks.map(\.text), ["Adopt Up to Three Jelmiko", "Every Colour at the Jelly Spring", "Rare Colour Alerts at Home", "Unlocks the Premium Pack Store"])
+        XCTAssertEqual(FullGamePageKit.perks.map(\.text), ["Adopt Up to Three Jelmiko", "Every Colour at the Jelly Spring", "Rare Colour Alerts at Home", "Unlocks the Premium Kit Store"])
         XCTAssertEqual(JellyRoster.maxCount, 3); XCTAssertEqual(FullGame.freeCap, 1)
         XCTAssertTrue(try source("Start/AdoptionCenter.swift").contains("mode == .more && !store.hasFullGame"))
         XCTAssertTrue(try source("GameCare+RareNotice.swift").contains("guard fullGame,"))

@@ -60,7 +60,7 @@ Hold the mic button and say your Jelmiko's name or a trick word. Your voice is t
 
 CALM AND PRIVATE
 - Works offline once installed. No account or sign-in.
-- No ads and no tracking. Optional one-time purchases (extra Jelmiko and clothing packs) are never needed to play: no subscriptions, nothing consumed, and purchases can be restored.
+- No ads and no tracking. Optional one-time purchases (extra Jelmiko and clothing kits) are never needed to play: no subscriptions, nothing consumed, and purchases can be restored.
 - Real-money purchases ask for a 2-second press-and-hold check first.
 
 ON YOUR HOME SCREEN
@@ -77,7 +77,7 @@ Fact sources for the description (all on phone-jelly-final):
 - Town places: BobV1/Store/TownUI.swift 'places' (Shop, Jelly Race, Jelly Show, Café, Park, Jelly Spa, Friends, Jelly Volleyball, Jelly Spring).
 - Wear slots (hats, faces, shoes, necks, hands, bodies): StoreCatalog.swift WearSlot. Photo mode: Settings > Game > Photo mode.
 - Theme colour + 'Match app icon to theme': Settings > Appearance (SettingsScreen.swift).
-- JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Full Game unlock, the Jelmiko and clothing packs, 26 non-consumables (Store/FullGame.swift) bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
+- JellyCoins earn-only, cannot be bought: StoreCatalog.swift header comment. Real-money purchases are only the Full Game unlock, the Jelmiko and clothing kits, 26 non-consumables (Store/FullGame.swift) bought through StoreKit 2 (Store/SpringStore.swift, SpringLineup.swift, Packs.swift).
 - Voice on device: Voice/SpeechInput.swift (DictationTranscriber + SpeechAnalyzer); mic permission text in project.pbxproj.
 - Purchase check (UI/ParentGate.swift): real-money purchases only. Widget + Live Activities (race, nap): JelbiesWidget/, LiveActivity/.
 Deliberately NOT promised (in flight or unverified): the Show's contestants, Park toys, anything about the Shop's furniture or named toys, Apple Intelligence,

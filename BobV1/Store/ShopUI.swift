@@ -79,7 +79,7 @@ struct ShopScreen: View {
     private func closePremiumBanner() {
         PremiumBannerStore().close(current: PremiumBannerStore.liveSlugs)
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { bannerShown = false }
-        GameMessageCenter.shared.post("You can always find Premium packs at the bottom of the Shop.", identifier: "premium-banner-closed-toast")
+        GameMessageCenter.shared.post("You can always find Premium kits at the bottom of the Shop.", identifier: "premium-banner-closed-toast")
     }
 
     var body: some View {

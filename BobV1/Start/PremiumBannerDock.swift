@@ -1,6 +1,6 @@
 //
 //  PremiumBannerDock.swift
-//  The Shop's premium entry can be closed: the big banner goes away for good and a small "Premium packs" pill sits at the very bottom of the item list instead.
+//  The Shop's premium entry can be closed: the big banner goes away for good and a small "Premium kits" pill sits at the very bottom of the item list instead.
 //  `PremiumBannerRule` is the pure rule (the banner is back only when a pack was released after it was closed); `PremiumBannerStore` keeps the list of pack slugs
 //  in UserDefaults (never in the game save); `PremiumSmallEntry` is the pill.
 //
@@ -114,7 +114,7 @@ struct PremiumSmallEntry: View {
         VStack(spacing: 4 * sc) {
             HStack(spacing: 6 * sc) {
                 Image(systemName: "sparkles").font(.system(size: 14 * sc, weight: .black)).foregroundStyle(Lux.gold)
-                Text("Premium Packs").font(Lux.font(14 * sc, .heavy)).foregroundStyle(Lux.cream).fixedSize(horizontal: false, vertical: true)
+                Text("Premium Kits").font(Lux.font(14 * sc, .heavy)).foregroundStyle(Lux.cream).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16 * sc)
             .frame(minHeight: 40 * sc)
@@ -130,7 +130,7 @@ struct PremiumSmallEntry: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 16 * sc).padding(.bottom, 24 * sc)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Premium packs. Costs real money.")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Premium kits. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry-small")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
     }

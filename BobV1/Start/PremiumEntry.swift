@@ -37,7 +37,7 @@ struct PremiumBanner: View {
         .background(GeometryReader { g in Color.clear.onAppear { frame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in frame = f } })
         .contentShape(shape)
         .onTapGesture(coordinateSpace: .global) { p in onOpen(p) }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits. Premium packs. Costs real money.")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Fresh fits. Premium kits. Costs real money.")
         .accessibilityAddTraits(.isButton).accessibilityIdentifier("premium-entry")
         .accessibilityAction { onOpen(CGPoint(x: frame.midX, y: frame.midY)) }
         .overlay(alignment: .topTrailing) { closeBadge.offset(x: 1 * sc, y: -1 * sc) }          // (the round badge sits wholly inside the card, 8 pt in from the top and the right edge)
@@ -67,7 +67,7 @@ struct PremiumBanner: View {
             VStack(alignment: .leading, spacing: 2 * sc) {
                 Text("Fresh Fits").font(Lux.font(18 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Premium Packs \u{00B7} Costs Real Money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
+                Text("Premium Kits \u{00B7} Costs Real Money").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,7 +106,7 @@ struct PremiumStoreHost: View {
     @State private var phase: PremiumPhase = .closed
     @State private var rosterAtOpen: [Int] = []
     @State private var homeIDs: [Int] = []
-    /// Premium packs are for Full Game owners only: a free player who gets here by any route (a saved state, a dev argument) is shown the Full Game page instead.
+    /// Premium kits are for Full Game owners only: a free player who gets here by any route (a saved state, a dev argument) is shown the Full Game page instead.
     @State private var fullGameRequest = false
     @State private var fullGameOpen = false
     static let duration: Double = 1.4

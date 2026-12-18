@@ -9,7 +9,7 @@ EXPECTED RESULT: 4+.
 IN-APP CONTROLS
 ----------------------------------------------------------------------
 Parental Controls            -> No.   Reason: the purchase check (UI/ParentGate.swift) is a 2-second press-and-hold shown only before a real-money purchase. It does not limit or filter anything for a child. If the form's wording makes you want to say Yes, that does not change the rating.
-In-app purchases            -> Yes, but there is no separate rating question for them (answer Gambling and Loot Boxes below). 25 optional non-consumables bought through StoreKit 2: single Jelmiko, one bundle, clothing packs. No subscriptions, no consumables, no coin packs. Purchase screens sit behind the 2-second press-and-hold purchase check and show "Costs real money".
+In-app purchases            -> Yes, but there is no separate rating question for them (answer Gambling and Loot Boxes below). 25 optional non-consumables bought through StoreKit 2: single Jelmiko, one bundle, clothing kits. No subscriptions, no consumables, no coin packs. Purchase screens sit behind the 2-second press-and-hold purchase check and show "Costs real money".
 Age Assurance                -> No.   Reason: no age checks, no accounts, no Declared Age Range use anywhere in the source.
 
 ----------------------------------------------------------------------
@@ -52,10 +52,10 @@ Guns or Other Weapons                             -> None.   Reason: none.
 ----------------------------------------------------------------------
 CHANCE-BASED ACTIVITIES
 ----------------------------------------------------------------------
-Gambling                  -> None.   Reason: no gambling of any kind. The only real money is optional one-time purchases of named items (a Jelmiko or a clothing pack, bought through StoreKit); JellyCoins cannot be bought or wagered.
+Gambling                  -> None.   Reason: no gambling of any kind. The only real money is optional one-time purchases of named items (a Jelmiko or a clothing kit, bought through StoreKit); JellyCoins cannot be bought or wagered.
 Simulated Gambling        -> None.   Reason: JellyCoins cannot be wagered; prizes are fixed by placing.
 Contests                  -> None.   Reason: Apple's wording is about contests between real users (verify). Jelly Race, Jelly Show and Jelly Volleyball are played against computer-controlled competitors; there is no ranking against real people. Answering "Infrequent" would still give 4+ if you prefer the cautious answer.
-Loot Boxes                -> None.   Reason: everything bought with real money is a named item shown before buying (one Jelmiko, a bundle of eight, or a clothing pack); nothing random can be bought. Free random elements: park visitors can appear in a rare colour; the Jelly Spring's daily colour is shown openly at a fixed price in JellyCoins.
+Loot Boxes                -> None.   Reason: everything bought with real money is a named item shown before buying (one Jelmiko, a bundle of eight, or a clothing kit); nothing random can be bought. Free random elements: park visitors can appear in a rare colour; the Jelly Spring's daily colour is shown openly at a fixed price in JellyCoins.
 
 ----------------------------------------------------------------------
 MADE FOR KIDS / KIDS CATEGORY

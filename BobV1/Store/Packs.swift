@@ -1,6 +1,6 @@
 //
 //  Packs.swift
-//  Premium packs: a few pieces of clothing (never tricks: tricks are earned or bought with coins in the game only), sold for real money as ONE non-consumable each (`io.mgsllc.BobV1.pack.<slug>`).
+//  Premium kits: a few pieces of clothing (never tricks: tricks are earned or bought with coins in the game only), sold for real money as ONE non-consumable each (`io.mgsllc.BobV1.pack.<slug>`).
 //  Ownership is the StoreKit entitlement and nothing else: owning the product grants every item, a refund or revoke takes them all away again, and Restore grants them
 //  again. Pack pieces are never put in `StoreBook.saved.wearables` (so there are no per-copy counts, nothing to sell back, and no coins to mint by sell + Restore);
 //  any Jelmiko can wear one, each wears one piece per slot. The price is NEVER written here: it comes only from StoreKit's `Product.displayPrice`.
@@ -36,17 +36,17 @@ nonisolated enum Packs {
 
     /// The pilot packs, the featured one first. Pieces are pack-2 pilots only.
     static let all: [Pack] = [
-        Pack(slug: "capital", title: "DMV Pack", line: "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.",
+        Pack(slug: "capital", title: "DMV Kit", line: "Caps, a beanie, city kicks, a watch and a bracelet for a day in the city.",
              clothing: [.snapbackDc, .mdCap, .vaCap, .watchSport, .beanieStarsBars, .sneakerCity, .braceletLink]),
-        Pack(slug: "hearts", title: "Heart Pack", line: "Heart shades, hats, sneakers and a charm for your Jelmiko.",
+        Pack(slug: "hearts", title: "Heart Kit", line: "Heart shades, hats, sneakers and a charm for your Jelmiko.",
              clothing: [.heartGloss, .heartBoppers, .heartBracelet, .catPastel, .beretHeart, .beanieHeart, .sneakerHeart]),
-        Pack(slug: "shades", title: "Shades Pack", line: "Shades and specs for every kind of day.",
+        Pack(slug: "shades", title: "Shades Kit", line: "Shades and specs for every kind of day.",
              clothing: [.aviatorsGold, .retroRound, .shieldShades, .pixelShades, .nerdGlasses, .browlineShades, .ovalSlim, .rimlessSunset]),
-        Pack(slug: "dapper", title: "Dapper Pack", line: "Classic hats, bow ties and a dress watch for a fancy day out.",
+        Pack(slug: "dapper", title: "Dapper Kit", line: "Classic hats, bow ties and a dress watch for a fancy day out.",
              clothing: [.porkpieCamel, .boaterStraw, .bowlerHat, .capBaker, .fedoraGrey, .tophatSilk, .bowtieSatin, .bowtieDots, .watchDress]),
-        Pack(slug: "chill", title: "Chill Pack", line: "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cosy days.",
+        Pack(slug: "chill", title: "Chill Kit", line: "Beanies, bucket hats, earmuffs, ski goggles and fuzzy boots for cosy days.",
              clothing: [.beanieChunky, .beanieEarflap, .bucketNavy, .bucketCamo, .clogsComfy, .skiGoggles, .bootsFuzzy, .earmuffsFluffy, .headbandKnit, .wristWarmers, .beanieStripeNavy, .beanieStripeIce, .beanieStripeForest, .beanieStripeGold]),
-        Pack(slug: "showtime", title: "Showtime Pack", line: "A star tiara, gold sneakers, a laurel and headphones for the big stage.",
+        Pack(slug: "showtime", title: "Showtime Kit", line: "A star tiara, gold sneakers, a laurel and headphones for the big stage.",
              clothing: [.laurelGold, .starBangle, .headphonesStudio, .tiaraStar, .shadesStarstud, .sneakerGold]),
     ]
     static var featured: Pack { all[0] }

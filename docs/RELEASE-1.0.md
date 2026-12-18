@@ -44,7 +44,7 @@ The one item still in flight (Pip's signature) is the only open feature work. Th
 - Jelly Volleyball: 2v2 beach volleyball with body-only hits (head bonk, belly-flop spike, belly dig). Reached from Jelly Volleyball in Town and a Compete chip. Tiers: Sandcastle, Shore, Reef and Tidal. Trainable Speed, Power, Hops and Timing through drills. JellyCoins, ribbons and trophies.
 
 ### Progression
-- JellyCoins are earn-only (they cannot be bought). Real-money purchases are only the optional Jelmiko and clothing packs. Races pay most, care pays steadily.
+- JellyCoins are earn-only (they cannot be bought). Real-money purchases are only the optional Jelmiko and clothing kits. Races pay most, care pays steadily.
 - Ribbons and trophies per Jelmiko, shown on a wall shelf and in a Trophies sheet.
 - Training improves speed and skills in the games.
 

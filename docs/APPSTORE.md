@@ -81,7 +81,7 @@ Hold the mic button and say your Jelmiko's name or a trick. Listening happens on
 
 Made for calm, safe play
 - Works offline. There is no internet connection needed to play.
-- No accounts, no ads and no tracking. Optional one-time purchases (extra Jelmiko, clothing packs) exist; nothing is needed to play.
+- No accounts, no ads and no tracking. Optional one-time purchases (extra Jelmiko, clothing kits) exist; nothing is needed to play.
 - JellyCoins are earned by playing and cannot be bought.
 - Real-money purchases ask for a 2-second press-and-hold check first.
 - Voice is understood on the device and is never recorded or sent anywhere.
@@ -204,7 +204,7 @@ Expected result: **4+**.
 | Gambling | None | No gambling. The only real money is optional one-time purchases of named items; JellyCoins cannot be bought. |
 | Simulated Gambling | None | No betting or wagering of JellyCoins anywhere. Prizes are fixed by placing (Jelly Race, Jelly Show, Jelly Volleyball). |
 | Contests | None (or Infrequent, see note) | Apple defines Contests as events where users compete with one another. Jelly Race, Jelly Show and Jelly Volleyball are against computer rivals made up per race (`LocalRivalSource` in Race/RaceModel.swift). No ranking against real people exists. Apple's own table lists "Infrequent contests" under 4+, so either answer still gives 4+. |
-| Loot Boxes | None | Everything bought with real money is a named item shown before buying (a Jelmiko, the bundle of eight, or a clothing pack), so nothing random can be bought. Random elements are free: Park visitors can appear in a rare variant colour (`mutation` chance in Park/ParkModels.swift) and Jelly Spring shows a daily colour at a fixed price (AdoptionPrice, Start/StartFlow.swift). Neither is bought blind. This also means no Australian loot box regional rating. |
+| Loot Boxes | None | Everything bought with real money is a named item shown before buying (a Jelmiko, the bundle of eight, or a clothing kit), so nothing random can be bought. Random elements are free: Park visitors can appear in a rare variant colour (`mutation` chance in Park/ParkModels.swift) and Jelly Spring shows a daily colour at a fixed price (AdoptionPrice, Start/StartFlow.swift). Neither is bought blind. This also means no Australian loot box regional rating. |
 
 ### Result
 
@@ -260,7 +260,7 @@ If any of these changes before submission (for example a crash reporter or analy
 Paste into App Store Connect > App Review Information > Notes. Sign-in required: **No** (leave the demo account fields empty).
 
 ```
-Jelmiko is a fully offline pet game for iPhone and iPad. It never connects to a server: there is no login, no account, no ads, no analytics and no tracking. Optional one-time in-app purchases (extra Jelmiko and clothing packs, through StoreKit) exist; nothing is needed to play, no subscriptions, no consumables, purchases restore. Nothing needs to be set up before testing. On first launch it plays a short intro (tap to skip), then the title screen: tap New Game, name the first Jelmiko, and you are in the room. Every feature is reachable offline in a few taps.
+Jelmiko is a fully offline pet game for iPhone and iPad. It never connects to a server: there is no login, no account, no ads, no analytics and no tracking. Optional one-time in-app purchases (extra Jelmiko and clothing kits, through StoreKit) exist; nothing is needed to play, no subscriptions, no consumables, purchases restore. Nothing needs to be set up before testing. On first launch it plays a short intro (tap to skip), then the title screen: tap New Game, name the first Jelmiko, and you are in the room. Every feature is reachable offline in a few taps.
 
 QUICK TOUR
 - Care: the bottom-right menu has Feed, Drink, Play, Decor and Bedtime. Tap a Jelmiko first to get Dress, Clean, Compete and Come here for that Jelmiko.

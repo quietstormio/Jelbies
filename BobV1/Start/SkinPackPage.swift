@@ -150,7 +150,7 @@ struct SkinPackPage: View {
             Image(systemName: "chevron.left").font(.system(size: 17, weight: .heavy)).foregroundStyle(Lux.cream)
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
         }
-        .buttonStyle(.plain).accessibilityLabel("Back to All Packs").accessibilityIdentifier("premium-close")
+        .buttonStyle(.plain).accessibilityLabel("Back to All Kits").accessibilityIdentifier("premium-close")
     }
 
     private func header(size fs: CGFloat) -> some View {

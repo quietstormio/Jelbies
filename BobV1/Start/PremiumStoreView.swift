@@ -218,7 +218,7 @@ struct PremiumStoreView: View {
                 .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.1))).overlay(Circle().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Back to All Packs").accessibilityIdentifier("premium-close")
+        .accessibilityLabel("Back to All Kits").accessibilityIdentifier("premium-close")
     }
 
     /// The Jelmiko chips (only when more than one lives at home): 36 high, 16 side padding, 8 gap, 44 tap area; the row scrolls sideways and never pushes Back.
@@ -360,7 +360,7 @@ struct PremiumStoreView: View {
     /// scrolls to the screen's edge instead of being cut at the column's. At the biggest text sizes the title, the switch and the tiles come first and the small print (count line, description) after them.
     private func lowerBlocks(_ p: Pack, compact: Bool = false, tight: Bool = false, pad: PadPack? = nil) -> some View {
         let big = dts.isAccessibilitySize && !compact
-        let eyebrow = Text("PREMIUM PACK").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
+        let eyebrow = Text("PREMIUM KIT").font(Lux.font(12 * sc, .heavy)).tracking(1.6).foregroundStyle(Lux.gold)
         let counts = Text(PackText.count(p)).font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72))
         let eyebrowRow = Group {
             if dts.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { eyebrow; counts }.frame(maxWidth: .infinity, alignment: .leading) }
@@ -574,13 +574,13 @@ struct PremiumStoreView: View {
                 quietCapsule("Loading\u{2026}", id: "premium-loading")
             case .unavailable:
                 quietCapsule("Not Available Right Now", id: "premium-unavailable")
-                Text("Packs can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+                Text("Kits can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
             case .pending:
                 Label("Waiting for Approval", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                     .accessibilityIdentifier("premium-pending")
             case .owned:
-                Label("You Have This Pack", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
+                Label("You Have This Kit", systemImage: "checkmark.seal.fill").font(Lux.font(17 * sc, .heavy)).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("premium-owned")
                 Text("Any of your Jelmiko can wear it.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
@@ -703,7 +703,7 @@ struct PremiumStoreView: View {
         var titleH: CGFloat { ceil(30 * ts * 1.22) }
         var subH: CGFloat { ceil(14 * ts * 1.3) }
         var bodyTop: CGFloat { top + 24 + titleH + 8 + subH + 24 }
-        var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More Packs" line + the gap under it
+        var moreH: CGFloat { ceil(18 * ts * 1.25) + 12 }          // "More Kits" line + the gap under it
         var nonDisc: CGFloat { 40 + 70 * ts }          // a grid card's height without the pictures: padding 32, name, count, status line and two gaps
         var floorRow: CGFloat { ceil(141 + (ts - 1.1) * 50) }          // the review's smallest row: 141 at ts 1.1, 146 at ts 1.2 (name, count, one picture of about 24 to 36 points, status line, 16-point padding all round)
     }
@@ -722,10 +722,10 @@ struct PremiumStoreView: View {
     private func padHeader(_ f: FrontPad) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Premium Packs").font(Lux.font(30 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text("Premium Kits").font(Lux.font(30 * f.ts, .black)).foregroundStyle(Lux.cream).lineLimit(1).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
                     Image(systemName: "creditcard.fill").font(.system(size: 12 * f.ts, weight: .bold))
-                    Text("Packs here cost real money.").font(Lux.font(14 * f.ts, .bold))
+                    Text("Kits here cost real money.").font(Lux.font(14 * f.ts, .bold))
                 }
                 .foregroundStyle(Lux.gold).accessibilityElement(children: .combine)
             }
@@ -843,11 +843,11 @@ struct PremiumStoreView: View {
         }
     }
 
-    /// "More Packs" and the grid of two columns. With an odd number of cards the empty cell beside the last card holds "Yours" and "Restore Purchases".
+    /// "More Kits" and the grid of two columns. With an odd number of cards the empty cell beside the last card holds "Yours" and "Restore Purchases".
     @ViewBuilder private func padMoreGrid(_ f: FrontPad, rowH: CGFloat, cardW: CGFloat, lastCell: Bool) -> some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
-                Text("More Packs").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                Text("More Kits").font(Lux.font(18 * f.ts, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: [GridItem(.fixed(cardW), spacing: f.G), GridItem(.fixed(cardW))], alignment: .leading, spacing: f.G) {
                     padBundleCard(f, rowH: rowH, cardW: cardW)
                     ForEach(Packs.all.dropFirst()) { padPackCard($0, f, rowH: rowH, cardW: cardW) }
@@ -869,7 +869,7 @@ struct PremiumStoreView: View {
     private func padYoursMiddle(_ f: FrontPad) -> some View {
         let mine = Packs.all.filter { store.owns(pack: $0) }
         let muted = Lux.cream.opacity(0.72)
-        let line = Text(mine.isEmpty ? "Packs you buy show up here." : mine.map(\.title).joined(separator: ", "))
+        let line = Text(mine.isEmpty ? "Kits you buy show up here." : mine.map(\.title).joined(separator: ", "))
             .font(Lux.font(15 * f.ts, .medium)).foregroundStyle(muted).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
         return ViewThatFits(in: .vertical) {
             VStack(spacing: 8) { Image(systemName: "bag").font(.system(size: 40, weight: .regular)).foregroundStyle(muted).accessibilityHidden(true); line }
@@ -908,7 +908,7 @@ struct PremiumStoreView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Premium Packs").font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+            Text("Premium Kits").font(Lux.font(30, .black)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
             moneyNote
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 56)
@@ -918,7 +918,7 @@ struct PremiumStoreView: View {
     private var moneyNote: some View {
         HStack(spacing: 6) {
             Image(systemName: "creditcard.fill").font(.system(size: 12, weight: .bold))
-            Text("Packs here cost real money.").font(Lux.font(14, .bold))
+            Text("Kits here cost real money.").font(Lux.font(14, .bold))
         }
         .foregroundStyle(Lux.gold)
         .accessibilityElement(children: .combine)
@@ -927,7 +927,7 @@ struct PremiumStoreView: View {
     @ViewBuilder private var moreAndYours: some View {
         if Packs.all.count > 1 {
             VStack(alignment: .leading, spacing: 12) {
-                Text("More Packs").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
+                Text("More Kits").font(Lux.font(18, .heavy)).foregroundStyle(Lux.cream).accessibilityAddTraits(.isHeader)
                 bundleCard
                 ForEach(Packs.all.dropFirst()) { packCard($0) }
             }
@@ -1092,7 +1092,7 @@ struct PremiumStoreView: View {
         VStack(spacing: 4) {
             Button {
                 AudioHub.shared.uiTap(); restoring = true
-                Task { let ok = await store.restore(); restoring = false; message = ok ? "Your packs are restored." : "Could not check right now. Please try again." }
+                Task { let ok = await store.restore(); restoring = false; message = ok ? "Your kits are restored." : "Could not check right now. Please try again." }
             } label: {
                 Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: 44, minHeight: 44)
             }
