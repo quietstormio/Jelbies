@@ -55,6 +55,23 @@ nonisolated enum VolleyAct: Equatable, Sendable { case stand, jump, spike, dive,
 /// What a computer player means to do with its next hit.
 nonisolated enum VolleyPlan: Equatable, Sendable { case auto, free, tip }
 
+/// Where and when the ball will meet a body that has begun a move (jump / spike / dive / block): the plumbing every hit animation reads. Predicted from the sim's own ball state each step
+/// (`VolleySim.predictContact`), handed to the body by the glue, counted down by the body every step. Nothing in the sim's rules reads it.
+nonisolated struct VolleyContactPlan: Equatable, Sendable {
+    var kind: VolleyAct
+    /// Court seconds until the contact (counted down every step; 0 = now).
+    var eta: Float
+    /// The ball's centre (x, y, z) at the contact, and its velocity then (x, y, vz).
+    var point: SIMD3<Float>
+    var ballVel: SIMD3<Float>
+    /// False: no contact was predicted inside the horizon (`eta` / `point` are then the closest approach, for a swing that still has to look like a swing).
+    var predicted: Bool
+    /// The prediction used the spike reach zone (a leaning belly's generous sphere) rather than the crown.
+    var zone: Bool
+    /// The first eta this move was given (to compare with when the hit really came).
+    var eta0: Float
+}
+
 nonisolated struct VolleyPlayer: Sendable {
     var team: Int
     var human: Bool
@@ -71,6 +88,8 @@ nonisolated struct VolleyPlayer: Sendable {
     /// What the body is doing (the sim sets it when it commands a move; the glue says when the body is done).
     var act: VolleyAct = .stand
     var actT: Float = 0
+    /// Seconds since the move began (kept running through the jump -> spike hand-over, which restarts `actT`); 0 while standing.
+    var moveT: Float = 0
     var wantX: Float
     var wantZ: Float = 0
     var cooldown: Float = 0
@@ -273,6 +292,49 @@ nonisolated struct VolleySim: Sendable {
     /// Measuring aid: smashes played and how many fell back to a lob, per team.
     private(set) var smashCount = [0, 0], smashLobbed = [0, 0]
     private(set) var contactBall = SIMD3<Float>.zero
+    /// Measuring aid (`-VolleyHitLog`): the last hit was resolved by the spike reach zone, not by a body sample.
+    private(set) var lastHitZone = false
+
+    /// The contact plan of player `i`: step the ball forward (the same gravity and drag as `stepBall`, the Slow Ball scale included, no net / walls) until it meets the part of the body that
+    /// will take it, up to `horizon` seconds. The head's path is the jump's parabola (apex / air time from his stats) over his own side; a spike's reach is the generous zone of `contact`.
+    /// With no meeting inside the horizon the plan carries the closest approach and `predicted == false`.
+    func predictContact(_ i: Int, horizon: Float = 0.6) -> VolleyContactPlan? {
+        guard phase == .rally, players.indices.contains(i), players[i].act != .stand else { return nil }
+        let p = players[i]
+        let side = Self.side(p.team), net = -side
+        let dt: Float = 1.0 / 60
+        let h = dt * ballSpeedScale
+        let apex = T.apex(hops: p.stats.hops) * (p.act == .block ? 1.05 : 1), air = T.airTime(apex: apex)
+        let zone = p.act == .spike || p.spikePlanned
+        var b = ball
+        var best: (d: Float, t: Float, b: VolleyBall) = (.infinity, 0, b)
+        var t: Float = 0
+        while t <= horizon {
+            let age = p.moveT + t - T.crouch
+            let u = min(1, max(0, age / air))
+            let lift = age > 0 && age < air ? apex * 4 * u * (1 - u) : 0
+            let top = T.bodyTop + lift
+            let s: SIMD2<Float>, r: Float
+            switch p.act {
+            case .dive: s = SIMD2(p.x, 0.45); r = 1.1
+            case .spike: s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78
+            default:
+                if zone { s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78 } else { s = SIMD2(p.x, top - 0.1); r = T.ballR + T.contactPad(timing: p.stats.timing) + 0.1 }
+            }
+            let d = simd_length(b.pos - s)
+            if d < best.d { best = (d, t, b) }
+            if d < r, abs(b.z - p.z) < T.zReach { return VolleyContactPlan(kind: p.act, eta: t, point: SIMD3(b.pos.x, b.pos.y, b.z), ballVel: SIMD3(b.vel.x, b.vel.y, b.vz), predicted: true, zone: zone, eta0: t) }
+            b.vel.y -= T.gravity * h
+            b.vel.x *= max(0, 1 - T.drag * h)
+            b.vz *= max(0, 1 - T.drag * h)
+            b.vel.y *= max(0, 1 - 0.5 * T.drag * h)
+            b.pos += b.vel * h
+            b.z += b.vz * h
+            if b.pos.y < T.ballR { break }
+            t += dt
+        }
+        return VolleyContactPlan(kind: p.act, eta: best.t, point: SIMD3(best.b.pos.x, best.b.pos.y, best.b.z), ballVel: SIMD3(best.b.vel.x, best.b.vel.y, best.b.vz), predicted: false, zone: zone, eta0: best.t)
+    }
     /// The ninths of the computer's court the human team's last shots were sent to (see `VolleyAIParams.adapt`), and the last outgoing target.
     private var humanCells: [Int] = []
     private var lastTgt = SIMD2<Float>.zero
@@ -545,6 +607,7 @@ nonisolated struct VolleySim: Sendable {
         for i in players.indices {
             players[i].cooldown = max(0, players[i].cooldown - dt)
             players[i].actT += dt
+            players[i].moveT = players[i].act == .stand ? 0 : players[i].moveT + dt
             if players[i].act != .stand, players[i].actT > 2.5 { players[i].act = .stand; players[i].spikePlanned = false }      // stuck-state guard: no move lasts this long
         }
         if phase != .rally { for i in players.indices { players[i].faceGoal = nil } }          // (nobody keeps staring at a ball that is not in play)
@@ -779,12 +842,14 @@ nonisolated struct VolleySim: Sendable {
         let R = T.ballR + T.contactPad(timing: p.stats.timing) * (human ? 1 : 0.6)
         var sum = SIMD2<Float>.zero, n: Float = 0
         for s in p.samples where simd_length(s - ball.pos) < R { sum += s; n += 1 }
+        var zoneHit = false
         if n == 0, p.act == .spike, p.actT > 0.06, p.actT < 0.55 {
             // the leaning body's round front reaches a little further than its sampled surface: a generous zone in front of the belly
             let front = SIMD2<Float>(p.x - Self.side(p.team) * 0.5, p.top - 0.15)
-            if simd_length(front - ball.pos) < 0.78 { sum = front; n = 1 }
+            if simd_length(front - ball.pos) < 0.78 { sum = front; n = 1; zoneHit = true }
         }
         guard n > 0 else { return }
+        lastHitZone = zoneHit
         let c = sum / n
         contactBall = SIMD3(ball.pos.x, ball.pos.y, ball.z)
         if T.facing, !(lastHit < 0 && i == serverIndex), !ballInFront(i, at: SIMD2(ball.pos.x, ball.z)) {          // (the server's own toss is always over his head)

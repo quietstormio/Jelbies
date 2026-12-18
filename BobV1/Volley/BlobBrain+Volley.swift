@@ -50,6 +50,11 @@ struct VolleyDrive {
     var steps = 0
     /// Where his partner's body is (the glue sets it every step; nil in a drill): steps, jumps and dives never end closer to it than `VolleyTuning.brainGap`.
     var mate: SIMD2<Float>?
+    /// Measuring aid (`-VolleyHitLog`, simulator only): the spike's trigger clock, its pitch rate, the line held until the spike ends.
+    var trigClock: Float = 0, pitchRate: Float = 0, pitchPeak: Float = 0, spikeHit = false, hitRate: Float = 0
+    var logLine = ""
+    /// The ball's predicted meeting with this body (the sim's prediction, handed over every step by the glue; counted down here). Nothing reads it yet but the log.
+    var plan: VolleyContactPlan?
 }
 
 extension BlobBrain {
@@ -110,6 +115,7 @@ extension BlobBrain {
     func volleySpike() {
         guard volley.active, volley.phase == .air || volley.phase == .crouch, volley.spikeT < 0 else { return }
         volley.spikeT = 0
+        volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
         jellyKick = max(jellyKick, 0.6)
     }
 
@@ -143,6 +149,7 @@ extension BlobBrain {
     /// The ball met the body: the impulse into the soft sim. `point` = the ball's centre (x, y), `normal` points from the body to the ball.
     func volleyImpact(sim: SoftBody, kind: VolleyHit, quality: VolleyQuality = .good, ball: SIMD2<Float>, normal: SIMD2<Float>, speed: Float) {
         guard volley.active else { return }
+        volley.plan = nil
         let z = sim.centroid().z
         volley.press = (SIMD3(ball.x, ball.y, z), VolleyTuning.ballR * 0.97, Self.volleyPressTime)
         let hard: Float = kind == .spike ? 1.0 : kind == .block ? 0.95 : kind == .serve ? 0.8 : kind == .dig ? 0.7 : 0.6
@@ -161,6 +168,7 @@ extension BlobBrain {
         activity = .playing
         mouthOpen = 0
         volley.finished = false
+        if var pl = volley.plan { pl.eta -= dt; volley.plan = pl }
         // the damped squash pulse of a hit (5.5 Hz) and the held dent
         let w = 2 * Float.pi * 5.5
         volley.recoilV += (-w * w * volley.recoil - 2 * 0.22 * w * volley.recoilV) * dt
@@ -325,7 +333,9 @@ extension BlobBrain {
             } else {
                 yawNow = volley.yaw0 + wrapAngle((volley.faceYaw ?? restY) - volley.yaw0) * ease(t / 0.4)
             }
+            let pitchBefore = volley.pitchNow
             volley.pitchNow += (pitchGoal - volley.pitchNow) * min(1, dt * 24)
+            if volley.spikeT >= 0 { volley.pitchRate = (volley.pitchNow - pitchBefore) / max(dt, 1e-4); volley.pitchPeak = max(volley.pitchPeak, abs(volley.pitchRate)) }
             var xz = volley.from + (volley.to - volley.from) * ease(u)
             xz.x = ownSide(xz.x); xz.y = ownZ(xz.y)
             place(sim, xz: xz, yaw: yawNow, pitch: volley.pitchNow, squash: sy * (1 - volley.recoil * 0.5), lift: h, strength: k)
@@ -409,7 +419,14 @@ extension BlobBrain {
     private func volleyFinishMove(_ sim: SoftBody) {
         sim.targets = []
         sim.attractor.strength = 0
+        #if targetEnvironment(simulator)
+        if Self.spikeLogOn, volley.spikeT >= 0 {
+            if volley.spikeHit { print("HITLOG-SPIKEEND \(volley.logLine) peakRate \(String(format: "%.2f", volley.pitchPeak)) hitRate/peak \(String(format: "%.2f", volley.hitRate / max(volley.pitchPeak, 1e-4)))") }
+            else { print("HITLOG-SPIKEMISS trig->end no hit, peakRate \(String(format: "%.2f", volley.pitchPeak))") }
+        }
+        #endif
         volley.pitchNow = 0; volley.tuck = 0; volley.spikeT = -1; volley.block = false; volley.faceYaw = nil
+        volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
         armDirW = 0; armDirOut = 0; volley.armA = 0
         currentPose(sim)
         yaw = volley.restYaw
@@ -418,3 +435,45 @@ extension BlobBrain {
         volley.finished = true
     }
 }
+
+
+#if targetEnvironment(simulator)
+extension BlobBrain {
+    nonisolated(unsafe) static let spikeLogOn = UserDefaults.standard.bool(forKey: "VolleyHitLog")
+
+    /// Measuring aid: the body's own frame at a spike hit. Where the ball (pre-snap position `pre`, post-snap `post`) is on the body: the gap to the nearest particle and which part of
+    /// the body that particle is (crown / forehead / belly / back / side / other), judged in the attractor's frame.
+    func spikeLogHit(sim: SoftBody, pre: SIMD3<Float>, post: SIMD3<Float>, extra: String) {
+        guard Self.spikeLogOn else { return }
+        let R = VolleyTuning.ballR
+        func nearest(_ b: SIMD3<Float>) -> (Int, Float) {
+            var bi = 0, bd = Float.infinity
+            for p in 0..<sim.n { let d = simd_length(SIMD3(sim.x[3 * p], sim.x[3 * p + 1], sim.x[3 * p + 2]) - b); if d < bd { bd = d; bi = p } }
+            return (bi, bd - R)
+        }
+        let (ip, gapPre) = nearest(pre), (_, gapPost) = nearest(post)
+        let c = sim.centroid()
+        let q = sim.attractor.rotation
+        let pw = SIMD3(sim.x[3 * ip], sim.x[3 * ip + 1], sim.x[3 * ip + 2])
+        let l = q.inverse.act(pw - c)
+        var mn = SIMD3<Float>(repeating: .infinity), mx = SIMD3<Float>(repeating: -.infinity)
+        for p in 0..<sim.n { let o = sim.restPosition(p) - sim.restCentroid; mn = simd_min(mn, o); mx = simd_max(mx, o) }
+        let n = SIMD3(l.x / max(mx.x, 0.1), l.y / max(mx.y, 0.1), l.z / max(mx.z, 0.1))
+        let part: String
+        if abs(n.x) > 0.75 { part = "side" }
+        else if n.y > 0.8 { part = "crown" }
+        else if n.y > 0.35 && n.z > 0.3 { part = "forehead" }
+        else if n.z > 0.3 { part = "belly" }
+        else if n.z < -0.3 { part = "back" }
+        else if n.y > 0.35 { part = "crown" }
+        else { part = "side" }
+        let net = -volley.side
+        let f = SIMD2(sinf(yaw), cosf(yaw))
+        let faces = f.x * net
+        let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, extra)
+        volley.logLine = line
+        volley.spikeHit = volley.spikeT >= 0; volley.hitRate = abs(volley.pitchRate)
+        print("HITLOG \(line)")
+    }
+}
+#endif

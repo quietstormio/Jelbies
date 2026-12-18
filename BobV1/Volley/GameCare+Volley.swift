@@ -344,6 +344,9 @@ extension GameCare {
             volley.sim = s
             return
         }
+        #if targetEnvironment(simulator)
+        if volley.coachPending, UserDefaults.standard.string(forKey: "VolleyDemo") != nil { volley.skipCoach() }          // capture aid: a demo run needs no card
+        #endif
         if volley.coachPending { return }          // the first-match card holds the match still, like the race's card holds its countdown
         if forfeitAsk { return }          // the "Go home?" card holds the match still (ball, score, clocks)
         // where the soft bodies are
@@ -381,6 +384,10 @@ extension GameCare {
             a.brain?.volley.restYaw = s.players[i].faceGoal ?? VolleySim.restYaw(team: s.players[i].team)          // (he looks at the ball while it is his to play)
         }
         for e in events { applyVolley(e, &s) }
+        for (i, a) in w.players.enumerated() where i < s.players.count {          // (the contact plan: where and when the ball meets each body that has begun a move; refreshed every step)
+            guard let b = a.brain else { continue }
+            if s.players[i].cooldown <= 0, var pl = s.predictContact(i) { if let old = b.volley.plan, old.kind == pl.kind { pl.eta0 = old.eta0 }; b.volley.plan = pl } else { b.volley.plan = nil }
+        }
         // the slow beat of a match-point spike (real time: 0.6 s at 0.3x)
         if w.slowLeft > 0 { w.slowLeft -= dt / max(GameCare.volleySlowScale, 0.1); if w.slowLeft <= 0 { GameCare.volleySlowScale = 1 } }
         volley.bodyPos = w.players.enumerated().compactMap { i, a in i < s.players.count ? SIMD3(s.players[i].x, s.players[i].top, s.players[i].z) : nil }
@@ -431,7 +438,11 @@ extension GameCare {
         #endif
         switch e {
         case .jump(let i, let dx, let dz, let apex, let block): if let a = body(i) { a.brain?.volleyJump(sim: a.sim, dx: dx, dz: dz, apex: apex, block: block) }
-        case .spike(let i): body(i)?.brain?.volleySpike()
+        case .spike(let i):
+            body(i)?.brain?.volleySpike()
+            #if targetEnvironment(simulator)
+            body(i)?.brain?.volley.trigClock = s.clock
+            #endif
         case .face(let i, let yaw): body(i)?.brain?.volley.faceYaw = yaw
         case .dive(let i, let dir):
             if let a = body(i) { a.brain?.volleyDive(sim: a.sim, dir: dir) }
@@ -444,6 +455,12 @@ extension GameCare {
                 let d = SIMD2(s.contactBall.x - s.players[i].x, s.contactBall.z - s.players[i].z), l = simd_length(d)
                 let ang = l < VolleyTuning.overheadRadius ? 0 : acosf(max(-1, min(1, simd_dot(VolleySim.forward(b.yaw), d / l)))) * 180 / .pi
                 volleyAidLog(String(format: "TOUCH p%d %@ angle %.0f off %.2f t %.2f\n", i, "\(kind)", ang, l, s.clock))
+            }
+            #endif
+            #if targetEnvironment(simulator)
+            if BlobBrain.spikeLogOn, let b = a.brain, s.players.indices.contains(i) {
+                let pre = s.contactBall, post = SIMD3(s.ball.pos.x, s.ball.pos.y, s.ball.z)
+                b.spikeLogHit(sim: a.sim, pre: pre, post: post, extra: String(format: "p%d team%d act %@ kind %@ q %@ trig->hit %.3f moveT %.3f actT %.3f planEta %.3f planEta0 %.3f planErr %.3f planPred %d src %@ out(%.2f,%.2f,%.2f) wallclock %.3f", i, s.players[i].team, "\(s.players[i].act)", "\(kind)", "\(quality)", s.clock - b.volley.trigClock, s.players[i].moveT, s.players[i].actT, Float(b.volley.plan?.eta ?? -1.0), Float(b.volley.plan?.eta0 ?? -1.0), Float(b.volley.plan.map { simd_length($0.point - pre) } ?? -1.0), (b.volley.plan?.predicted ?? false) ? 1 : 0, s.lastHitZone ? "ZONE" : "samples", s.ball.vel.x, s.ball.vel.y, s.ball.vz, Date().timeIntervalSince1970))
             }
             #endif
             a.brain?.volleyImpact(sim: a.sim, kind: kind, quality: quality, ball: point + normal * VolleyTuning.ballR * 0.65, normal: normal, speed: speed)
@@ -584,6 +601,20 @@ extension GameCare {
             let b = s.ball
             s.setStick(SIMD2(max(-1, min(1, (b.pos.x - p.x) / 0.9)), max(-1, min(1, (b.z - p.z) / 0.9))))
             if p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03 { s.tap() }
+        case "spikeset":          // capture aid: `-VolleyDemo spikeset` throws a high set to a net player every 5 s (`-VolleyDemoTeam 0|1|2`: our side, theirs, alternating), the computer plays it (a spike each time)
+            s.autoMove = true; s.autoJump = true
+            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
+            if s.phase == .rally, s.ring == nil || s.clock - w.demoT > 5 {
+                if s.clock - w.demoT > 5 {
+                    w.demoT = s.clock; w.demoStage += 1
+                    let want = UserDefaults.standard.object(forKey: "VolleyDemoTeam") == nil ? 0 : UserDefaults.standard.integer(forKey: "VolleyDemoTeam")
+                    let team = want == 2 ? w.demoStage % 2 : want
+                    let sd: Float = team == 0 ? -1 : 1
+                    let k = Float(w.demoStage % 5) - 2
+                    s.debugRally(possession: team, touches: 2)
+                    s.debugBall(pos: SIMD2(sd * (1.25 + 0.18 * k), 3.0 + 0.12 * k), vel: SIMD2(0, 0.0), z: 0.2 * k)
+                }
+            }
         case "dig":
             guard s.phase == .rally else { return }
             if !w.ballShown || s.clock - w.demoT > 4.5 { w.demoT = s.clock; w.demoStage = 0 }
