@@ -63,7 +63,7 @@ extension GameCamera {
         let upv = simd_cross(right, f)
         var pts: [SIMD3<Float>] = []
         for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
-            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(sx * 3.95, 0, sz * 0.4))          // (the last: the ring around the server's feet, so it never meets the edge)
+            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(sx * 4.15, 0, sz * 0.4))          // (the last: the ring around the server's feet, so it never meets the edge)
         } }
         func box(_ dist: Float, _ t: SIMD3<Float>) -> (x0: Float, x1: Float, y0: Float, y1: Float) {
             let eye = t + dir * dist
@@ -144,11 +144,12 @@ enum BeachScenery {
     /// The sand's colour at (x, z): dry sand with broad sunlit dunes and warmer hollows, faint ripple lines, fine grain, and a soft wet band darkening toward the waterline.
     static func sandColor(_ x: Float, _ z: Float) -> V3 {
         var col = c(0.91, 0.75, 0.49)
-        col = mix(col, c(0.96, 0.83, 0.58), 0.6 * sstep(0.45, 0.8, vn(x * 0.11, z * 0.13, 4)))
-        col = mix(col, c(0.85, 0.67, 0.43), 0.55 * sstep(0.5, 0.85, vn(x * 0.09, z * 0.1, 9)))
+        col = mix(col, c(0.98, 0.86, 0.62), 0.75 * sstep(0.42, 0.75, vn(x * 0.12, z * 0.14, 4)))
+        col = mix(col, c(0.82, 0.62, 0.38), 0.7 * sstep(0.45, 0.8, vn(x * 0.10, z * 0.11, 9)))
+        col *= 1 - 0.05 * sstep(0.6, 0.9, vn(x * 0.35, z * 0.4, 17))
         col *= 1 - 0.07 * sstep(0, 7, z)
         let rip = 0.5 + 0.5 * sinf(z * 2.3 + 3.0 * vn(x * 0.17, z * 0.27, 2) + x * 0.12)
-        col *= 1 + 0.03 * (2 * rip - 1)
+        col *= 1 + 0.045 * (2 * rip - 1) * sstep(1.5, 4, z - shoreZ(x))
         col *= 1 + 0.035 * (2 * vn(x * 0.5, z * 0.5, 7) - 1)
         let dist = z - shoreZ(x)
         col = mix(col, c(0.74, 0.60, 0.40), 0.85 * (1 - sstep(0.0, 2.8, dist)))
@@ -156,11 +157,11 @@ enum BeachScenery {
         return col
     }
 
-    // set at the start of a build: the camera's ground point and horizontal view direction (the haze fades with depth along it)
-    nonisolated(unsafe) static var org = V3(0, 0, 20)
-    nonisolated(unsafe) static var fwd = V3(0, 0, -1)
+    /// The backdrop is a ring around the court (radius `ringR`): it does not depend on which way the screen is held (the scene is built once and the phone can be turned), the haze
+    /// fades the sea into the sky's horizon colour over the last stretch so the join is a soft gradient, and no point of it is further than ~56 u from either camera (far plane 60).
+    static let ringR: Float = 26
     static let haze = ParkShapes.srgb(0.90, 0.95, 0.97), deepSea = ParkShapes.srgb(0.13, 0.48, 0.70)
-    static func hazeAmount(_ x: Float, _ z: Float) -> Float { 0.82 * sstep(30, 52, (x - org.x) * fwd.x + (z - org.z) * fwd.z) }
+    static func hazeAmount(_ x: Float, _ z: Float) -> Float { 0.82 * sstep(11, ringR, hypotf(x, z)) }
 
     /// The sea's colour: pale shallows at the waterline, then turquoise, mid blue, deep; hazed with depth.
     static func seaColor(_ x: Float, _ z: Float) -> V3 {
@@ -185,15 +186,10 @@ enum BeachScenery {
         var rng = ParkRandom(0xBEAC)
         let up = V3(0, 1, 0)
 
-        // ---- backdrop: a plane PERPENDICULAR to the camera's horizontal view direction (a horizontal line on such a plane is at one depth along its whole width, so it projects dead level
-        // whatever the pitch): the sea ends at the foot of a vertical sky wall 52 u ahead of the camera and fades into the same haze, so the join is soft ----
-        let eyeAt = GameCamera.beachPose(aspect: GameCamera.aspect).eye
-        let az = GameCamera.beachAngles(aspect: GameCamera.aspect).az
-        let fw = V3(-sinf(az), 0, -cosf(az)), rg = V3(cosf(az), 0, -sinf(az))
-        org = V3(eyeAt.x, 0, eyeAt.z); fwd = fw
-        func P(_ u: Float, _ d: Float, _ y: Float) -> V3 { org + rg * u + fw * d + V3(0, y, 0) }
+        // ---- backdrop: a sky cylinder around the court, starting below the sea (no gap for the clear colour), and a far sea disc under everything out to its foot ----
         func rotY(_ first: Int, _ ctr: V3, _ th: Float) { rotYB(b, first, ctr, th) }
-        let D: Float = 52, W: Float = 130
+        func W(_ deg: Float, _ r: Float, _ y: Float = 0) -> V3 { let a = deg * .pi / 180; return V3(r * sinf(a), y, -r * cosf(a)) }          // (a spot at bearing `deg` from straight out to sea toward +x, radius r)
+        let R = ringR, nSeg = 48
         func skyAt(_ y: Float) -> V3 {
             let mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
             return mix(mix(haze, mid, sstep(0.0, 9, y)), top, sstep(6, 40, y))
@@ -201,18 +197,23 @@ enum BeachScenery {
         func gain(_ y: Float) -> Float { 1.25 + 0.625 * sstep(0, 14, y) }          // (the glow pane is drawn at albedo x 1.25 ... 1.875 by height up to y 14, like the park's)
         b.material = .glow
         let skyYs: [Float] = [-4, 0, 1.5, 4, 8, 14, 24, 44]
-        for k in 0..<(skyYs.count - 1) {
-            let y0 = skyYs[k], y1 = skyYs[k + 1]
-            let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
-            b.flatQuad(P(-W, D, y0), P(W, D, y0), P(W, D, y1), P(-W, D, y1), normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
+        for i in 0..<nSeg {
+            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
+            for k in 0..<(skyYs.count - 1) {
+                let y0 = skyYs[k], y1 = skyYs[k + 1]
+                let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
+                b.flatQuad(V3(R * cosf(a0), y0, R * sinf(a0)), V3(R * cosf(a1), y0, R * sinf(a1)), V3(R * cosf(a1), y1, R * sinf(a1)), V3(R * cosf(a0), y1, R * sinf(a0)), normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
+            }
         }
         b.material = .plain
-        // the far sea (below the near sea, out to the sky wall)
-        let ds: [Float] = [-30, 20, 30, 38, 45, D]
-        func farCol(_ d: Float) -> V3 { mix(deepSea, haze, 0.82 * sstep(30, 52, d)) }
-        for k in 0..<(ds.count - 1) {
-            let c0 = farCol(ds[k]), c1 = farCol(ds[k + 1])
-            b.flatQuad(P(-W, ds[k + 1], -0.03), P(W, ds[k + 1], -0.03), P(W, ds[k], -0.03), P(-W, ds[k], -0.03), normal: up, colors: [c1, c1, c0, c0])
+        let radii: [Float] = [0, 8, 13, 18, 22, R]
+        for i in 0..<nSeg {
+            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
+            for k in 0..<(radii.count - 1) {
+                let r0 = radii[k], r1 = radii[k + 1]
+                let c0 = mix(deepSea, haze, hazeAmount(r0, 0)), c1 = mix(deepSea, haze, hazeAmount(r1, 0))
+                b.flatQuad(V3(r1 * cosf(a0), -0.03, r1 * sinf(a0)), V3(r1 * cosf(a1), -0.03, r1 * sinf(a1)), V3(r0 * cosf(a1), -0.03, r0 * sinf(a1)), V3(r0 * cosf(a0), -0.03, r0 * sinf(a0)), normal: up, colors: [c1, c1, c0, c0])
+            }
         }
         // ---- the near sea: a grid with colour bands from the pale shallows to the deep, following the wavy waterline ----
         let sxs = axis([-160, -60, -30], -20, 26, 1.0, [40, 80, 160])
@@ -328,36 +329,32 @@ enum BeachScenery {
             ParkScenery.lit(b, V3(x, 0.03, z), rx: 0.11, ry: 0.06, rz: 0.09, color: c(0.99, 0.80 - 0.18 * rng.unit(), 0.76), segments: 10, rings: 5)
             rotY(first, V3(x, 0, z), rng.unit() * 6)
         }
-        for (x, z, s) in [(8.9 as Float, -2.0 as Float, 0.34 as Float), (9.4, -2.6, 0.22), (-1.6, -8.0, 0.3), (2.3, -8.3, 0.4)] {
+        for (x, z, s) in [(-1.6 as Float, -8.0 as Float, 0.3 as Float), (2.4, -8.2, 0.4), (3.2, -7.7, 0.22)] {
             ParkScenery.lit(b, V3(x, s * 0.35, z), rx: s, ry: s * 0.62, rz: s * 0.85, color: c(0.58, 0.54, 0.50), segments: 12, rings: 6, soft: 0.9)
         }
-        // far away: two small islands on the horizon haze and a pair of sailboats
-        for (u, d, rx, ry, col) in [(-6 as Float, 48 as Float, 2.8 as Float, 1.5 as Float, c(0.30, 0.56, 0.42)), (8, 49.5, 3.4 as Float, 1.8 as Float, c(0.36, 0.60, 0.48)), (-14, 49, 2.0 as Float, 0.9 as Float, c(0.42, 0.64, 0.54))] {
-            let ctr = P(u, d, -0.3)
-            let first = b.mesh.vertices.count
-            ParkScenery.lit(b, ctr, rx: rx, ry: ry, rz: rx * 0.5, color: mix(col, haze, 0.38), segments: 20, rings: 8, soft: 0.9)
-            rotY(first, ctr, az)
+        // far away: islands on the horizon haze and two sailboats (all at bearings every screen shape sees: 20 ... 48 degrees)
+        for (deg, r, rx, ry, col) in [(29 as Float, 22.5 as Float, 1.9 as Float, 0.9 as Float, c(0.30, 0.56, 0.42)), (42, 23.5, 2.3, 1.1, c(0.36, 0.60, 0.48)), (49, 24, 1.4, 0.7, c(0.42, 0.64, 0.54)), (14, 23, 2.0, 0.9, c(0.38, 0.62, 0.50))] {
+            let ctr = W(deg, r, -0.2)
+            ParkScenery.lit(b, ctr, rx: rx, ry: ry, rz: rx * 0.7, color: mix(col, haze, 0.38), segments: 20, rings: 8, soft: 0.9)
         }
-        sailboat(b, at: P(0.5, 41, 0), yaw: az + 0.3, scale: 0.9, sail: c(0.99, 0.98, 0.95), trim: c(0.95, 0.42, 0.40))
-        sailboat(b, at: P(4.2, 46, 0), yaw: az - 0.4, scale: 1.1, sail: c(0.99, 0.97, 0.92), trim: c(0.30, 0.62, 0.92))
+        sailboat(b, at: W(31, 16.5, 0), yaw: 0.5, scale: 0.8, sail: c(0.99, 0.98, 0.95), trim: c(0.95, 0.42, 0.40))
+        sailboat(b, at: W(42, 19, 0), yaw: -0.2, scale: 0.95, sail: c(0.99, 0.97, 0.92), trim: c(0.30, 0.62, 0.92))
 
-        // ---- clouds: round cumulus like the park's (baked white tops fading to a pale blue-grey underside), on the sky wall ----
+        // ---- clouds: round cumulus like the park's (baked white tops fading to a pale blue-grey underside), on the sky ring ----
         let top0 = c(1.0, 1.0, 1.0), under0 = c(0.80, 0.87, 0.95)
         func puff(_ ctr: V3, _ rx: Float, _ ry: Float) {
             let first = b.mesh.vertices.count
-            ParkScenery.blob(b, ctr, rx: rx, ry: ry, rz: rx * 0.55, color: top0, segments: 14, rings: 7)
+            ParkScenery.blob(b, ctr, rx: rx, ry: ry, rz: rx * 0.9, color: top0, segments: 14, rings: 7)
             for i in first..<b.mesh.vertices.count {
                 let t = (b.mesh.vertices[i].pos.y - (ctr.y - ry)) / (2 * ry)
                 b.mesh.vertices[i].color = SIMD4(mix(under0, top0, sstep(0.05, 0.62, t)), 1)
             }
-            rotY(first, ctr, az)
         }
-        for (u, y, s0) in [(-8 as Float, 3.4 as Float, 1.5 as Float), (1.5, 4.6, 1.7), (7.5, 3.6, 1.2)] {
-            let s = s0 * 0.2
-            let base = P(u, 44, y)
+        for (deg, y, s0) in [(25 as Float, 2.5 as Float, 1.4 as Float), (36, 3.1, 1.7), (45, 2.0, 1.2), (16, 2.8, 1.1)] {
+            let s = s0 * 0.2, base = W(deg, 24, y), tan = V3(cosf(deg * .pi / 180), 0, sinf(deg * .pi / 180))
             puff(base, 2.6 * s, 2.0 * s)
-            puff(base - rg * (2.3 * s) + V3(0, -0.3 * s, 0), 1.9 * s, 1.5 * s)
-            puff(base + rg * (2.4 * s) + V3(0, -0.25 * s, 0), 2.0 * s, 1.6 * s)
+            puff(base - tan * (2.3 * s) + V3(0, -0.3 * s, 0), 1.9 * s, 1.5 * s)
+            puff(base + tan * (2.4 * s) + V3(0, -0.25 * s, 0), 2.0 * s, 1.6 * s)
             puff(base + V3(0, 1.1 * s, 0), 1.7 * s, 1.5 * s)
         }
         return b.mesh
@@ -365,7 +362,7 @@ enum BeachScenery {
 
     static func sailboat(_ b: RoomMeshBuilder, at p: V3, yaw: Float, scale s: Float, sail: V3, trim: V3) {
         let first = b.mesh.vertices.count
-        ParkScenery.lit(b, p + V3(0, 0.1 * s, 0), rx: 1.3 * s, ry: 0.42 * s, rz: 0.5 * s, color: c(0.98, 0.97, 0.94), segments: 14, rings: 6)
+        ParkScenery.lit(b, p + V3(0, 0.1 * s, 0), rx: 1.3 * s, ry: 0.6 * s, rz: 0.46 * s, color: c(0.98, 0.97, 0.94), segments: 14, rings: 6)
         ParkScenery.lit(b, p + V3(0, 0.30 * s, 0), rx: 1.15 * s, ry: 0.1 * s, rz: 0.46 * s, color: trim, segments: 14, rings: 3)
         b.roundedBox(centre: p + V3(0.05 * s, 1.5 * s, 0), half: V3(0.03 * s, 1.2 * s, 0.03 * s), radius: 0.02 * s, segments: 1, aoFloor: false, color: c(0.80, 0.74, 0.64))
         for (x0, x1, h, col) in [(0.1 as Float, 1.0 as Float, 2.2 as Float, sail), (-0.15, -1.1, 1.6, trim)] {
