@@ -194,9 +194,9 @@ nonisolated struct VolleyAIParams: Sendable {
     #endif
     static func installTenTBase(_ t: VolleyTier) -> VolleyAIParams {
         switch t {
-        case .sandcastle: return VolleyAIParams(attack: 0, set: 0.30, perfect: 0.02, block: 0, tip: 0, read: 0.6, react: 0.40, mishit: 0.50, easy: 0.20, loft: 0.15, slip: 0.80, smash: false, reactSpread: 0.25)
-        case .shore: return VolleyAIParams(attack: 0.80, set: 0.70, perfect: 0.12, block: 0.25, tip: 0, read: 0.70, react: 0.25, mishit: 0.27, easy: 0.05, loft: 0.02, slip: 0.50, smash: true, reactSpread: 0.15)
-        case .reef: return VolleyAIParams(attack: 0.80, set: 0.95, perfect: 0.30, block: 0.55, tip: 0.10, read: 0.95, react: 0.15, mishit: 0.10, easy: 0.10, loft: 0.05, slip: 0.40, smash: true, reactSpread: 0.08, sticky: true)
+        case .sandcastle: return VolleyAIParams(attack: 0, set: 0.30, perfect: 0.02, block: 0, tip: 0, read: 0.0, react: 1.40, mishit: 0.75, easy: 0.90, loft: 0.55, slip: 2.80, smash: false, reactSpread: 0.25)
+        case .shore: return VolleyAIParams(attack: 0.80, set: 0.70, perfect: 0.12, block: 0.25, tip: 0, read: 0.40, react: 0.55, mishit: 0.27, easy: 0.30, loft: 0.15, slip: 1.10, smash: true, reactSpread: 0.15)
+        case .reef: return VolleyAIParams(attack: 0.80, set: 0.95, perfect: 0.30, block: 0.55, tip: 0.10, read: 0.70, react: 0.30, mishit: 0.10, easy: 0.10, loft: 0.05, slip: 0.70, smash: true, reactSpread: 0.08, sticky: true)
         case .tidal: return VolleyAIParams(attack: 0.92, set: 1.0, perfect: 0.35, block: 0.80, tip: 0.30, read: 1.0, react: 0.10, mishit: 0.08, easy: 0, loft: 0, slip: 0.05, smash: true, reactSpread: 0.03, spikeFast: 0.8, serveFast: 0.55, sticky: true)
         }
     }
@@ -1283,6 +1283,8 @@ nonisolated struct VolleySim: Sendable {
 
     /// The human is (about to be) the server and is not yet behind his line: he walks there on his own, from the point pause on.
     static let lineWalkGrace: Float = 2.0
+    static let readT: Float = 0.15          // (a misread is corrected only in the last moments)
+    static let lungeD: Float = 0.6          // (how far off the ball a last-chance lunge still tries)
     private func walksToServeLine(_ i: Int) -> Bool {
         guard players[i].team == 0, abs(players[i].x) < T.serveBehind else { return false }
         switch phase {
@@ -1392,7 +1394,7 @@ nonisolated struct VolleySim: Sendable {
         let homeZ = T.startZ[min(i, 3)]
         let pr = params[team]
         if phase == .serveWait || phase == .intro {
-            if moveToo { p.wantX = (i == serverIndex) ? s * T.serveX : frontX; p.wantZ = (i == serverIndex) ? 0 : homeZ }
+            if moveToo { p.wantX = (i == serverIndex) ? s * T.serveX : (team == server ? frontX : homeX); p.wantZ = (i == serverIndex) ? 0 : homeZ }          // (the receivers wait at their own job's spot, the back one deep and the front one at the net, not both at the net; the server's partner stays at the net, clear of the server)
             players[i] = p
             return
         }
@@ -1456,7 +1458,7 @@ nonisolated struct VolleySim: Sendable {
             return
         }
         var d = designated(team: team, landX: landX, landZ: landZ)
-        if !VolleyTuning.old, team == 1, pr.sticky {
+        if !VolleyTuning.old, team == 1 || !isHuman(d) {
             // the stronger teams settle who takes the ball at the touch and keep to it (no two players dithering over who goes)
             if desigSerial[team] == touchSerial { d = desigFor[team] } else { desigSerial[team] = touchSerial; desigFor[team] = d }
         }
@@ -1474,8 +1476,9 @@ nonisolated struct VolleySim: Sendable {
                 if team == 1, readsHabit() { p.readErr *= 0.15 }
                 if T.hard, team == 1, tier != .sandcastle, lastHit >= 0, players[lastHit].team == team { p.readErr *= 0.2 }          // (the pass of his own partner: he knows where it is going)
             }
-            var tx = landX + p.readErr
-            if t0 >= 2 { tx = landX + s * 0.45 + p.readErr }
+            let readK = min(1, tH / Self.readT)          // (he commits early to where he thinks it lands and corrects as it comes: the last second takes the error out)
+            var tx = landX + p.readErr * readK
+            if t0 >= 2 { tx = landX + s * 0.45 + p.readErr * readK }
             if moveToo {
                 p.wait = max(0, p.wait - dt)
                 if computerBlind, team == 1 { p.wait = max(p.wait, blindUntil - clock) }
@@ -1501,6 +1504,14 @@ nonisolated struct VolleySim: Sendable {
                     players[i].act = .dive; players[i].actT = 0
                     players[i].tapQ = .good; players[i].tapT = clock
                     events.append(.dive(player: i, dir: landX > p.x ? 1 : -1))
+                    return
+                }
+                if let tJ = timeToHeight(hitH), tJ <= lead - 0.1, dist < Self.lungeD, ball.pos.x * s > -0.2 {
+                    // the jump test failed (he is not under it) and the dive did not fit: a last-chance lunge at the ball instead of standing and watching it fall
+                    p.wantX = landX; p.wantZ = landZ
+                    decideAttack(&p, t0: t0, pr: pr, near: abs(landX) < 1.95)
+                    players[i] = p
+                    action(i, ai: true)
                     return
                 }
             }
