@@ -421,6 +421,7 @@ extension GameCare {
         w.nudge += (want - w.nudge) * min(1, dt * 1.5)
         w.switchPop = max(0, w.switchPop - dt * 3)
         GameCamera.beachNudge = w.nudge
+        GameCamera.beachRallyStep(inPlay: s.phase == .rally && !reduce, dt: dt)          // rally framing study (-VolleyCam e / f, simulator only; no effect otherwise)
         if s.phase == .over { volley.settle() }
         volley.refreshUI()
     }
