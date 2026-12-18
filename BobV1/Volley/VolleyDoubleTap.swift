@@ -46,7 +46,7 @@ enum VolleyPick {
     }
 
     /// The projected width (points) of a body at its middle (a body is ~1.1 world units across).
-    private static func width(_ body: SIMD3<Float>, size: CGSize) -> CGFloat? {
+    static func width(_ body: SIMD3<Float>, size: CGSize) -> CGFloat? {
         // across the view, not along the court: the screen's right on the sand is (cos az, -sin az) (VolleyScene beachViewAzimuth), so end-on the width is measured in z, not in the depth axis x
         _ = GameCamera.screenPoint(floor: .zero, size: size)          // (sets the aspect the azimuth is read for)
         let az = GameCamera.beachViewAzimuth, rx = cosf(az) * 0.55, rz = -sinf(az) * 0.55

@@ -240,10 +240,10 @@ struct VolleyChrome: View {
                 guard VolleyDev.bool(forKey: "VolleyPickLog") else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(nanoseconds: 2_000_000_000)
-                    for i in 0..<min(2, volley.bodyPos.count) {
+                    for i in 0..<min(4, volley.bodyPos.count) {          // (all four: the end-on spacing check measures each pair's overlap)
                         let b = volley.bodyPos[i]
                         guard let c = VolleyPick.centre(b, size: g.size), let f = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: 0, size: g.size), let t = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: b.y, size: g.size) else { continue }
-                        care.volleyAidLog(String(format: "PICKGEO layer %.0fx%.0f body %d world (%.2f, %.2f, %.2f) feet (%.0f, %.0f) crown (%.0f, %.0f) middle (%.0f, %.0f) reach %.0f controlled %d\n", g.size.width, g.size.height, i, b.x, b.y, b.z, f.x, f.y, t.x, t.y, c.x, c.y, VolleyPick.reach(b, size: g.size) ?? 0, volley.ui.controlled))
+                        care.volleyAidLog(String(format: "PICKGEO layer %.0fx%.0f body %d world (%.2f, %.2f, %.2f) feet (%.0f, %.0f) crown (%.0f, %.0f) middle (%.0f, %.0f) reach %.0f width %.1f controlled %d\n", g.size.width, g.size.height, i, b.x, b.y, b.z, f.x, f.y, t.x, t.y, c.x, c.y, VolleyPick.reach(b, size: g.size) ?? 0, VolleyPick.width(b, size: g.size) ?? 0, volley.ui.controlled))
                     }
                 }
             }

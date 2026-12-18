@@ -1577,7 +1577,11 @@ nonisolated struct VolleySim: Sendable {
                     // the partner (the human too) is front or back: take the other job, and stagger across the court
                     let mate = players.indices.contains(team * 2 + (i % 2 == 0 ? 1 : 0)) ? players[team * 2 + (i % 2 == 0 ? 1 : 0)] : nil
                     var hx = homeX, hz = homeZ + max(-0.5, min(0.5, ball.z * 0.3))
-                    if let mate { hx = abs(mate.x) < 1.7 ? backX : frontX; hz = max(-0.9, min(0.9, -mate.z * 0.6 + ball.z * 0.2)) }
+                    if let mate {
+                        hx = abs(mate.x) < 1.7 ? backX : frontX
+                        hz = max(-0.9, min(0.9, -mate.z * 0.6 + ball.z * 0.2))
+                        if !T.old, T.rallyZBlend > 0 { hz += (max(-T.zLimit + 0.15, min(T.zLimit - 0.15, T.startZ[team * 2 + (hx == backX ? 0 : 1)] + ball.z * 0.2)) - hz) * T.rallyZBlend }          // (end-on view: 0 = the old pull toward the middle (they cross over to the other side of the court and end up on one line, one drawn on top of the other); 1 = the back one keeps his side and the front one the other, a `homeSpread` apart)
+                    }
                     p.wantX = hx; p.wantZ = hz
                     if T.hard, team == 1, let sr = shortRead, clock < sr.until, players.indices.contains(team * 2 + 1) {
                         let a = team * 2, b = a + 1
