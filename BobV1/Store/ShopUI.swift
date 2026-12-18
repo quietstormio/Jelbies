@@ -106,18 +106,11 @@ struct ShopScreen: View {
                         } else {
                             grid(shown)
                         }
-                        if spring.hasFullGame { PremiumSmallEntry(sc: sc) { premiumRequest = $0 }.id("shop-premium-pill") }          // the small way back in, last on every tab (owners only)
+                        if spring.hasFullGame { PremiumSmallEntry(sc: sc) { premiumRequest = $0 } }          // the small way back in, last on every tab (owners only)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { if pad { gridSize = $0 } }
-                #if targetEnvironment(simulator)
-                .task {          // capture aid: `-ShopScroll bottom` scrolls the item list to its very end (the small Premium Packs pill)
-                    guard DevArgs.enabled, UserDefaults.standard.string(forKey: "ShopScroll") == "bottom" else { return }
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    proxy.scrollTo("shop-premium-pill", anchor: .bottom)
-                }
-                #endif
                 .onAppear { if ShopTab.scrollToFrames, tab == .rooms { ShopTab.scrollToFrames = false; Task { try? await Task.sleep(nanoseconds: 150_000_000); withAnimation { proxy.scrollTo("shop-frames", anchor: .top) } } } }
             }
         }
