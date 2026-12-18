@@ -236,6 +236,17 @@ struct VolleyChrome: View {
                 }
             }
             #if targetEnvironment(simulator)
+            .task {          // capture aid: `-VolleyPickLog 1` writes where each of your two Jelmiko is on the screen (feet, crown, middle, width, reach, layer size, in points) every 2 s: compare with a screenshot (points x scale = pixels)
+                guard VolleyDev.bool(forKey: "VolleyPickLog") else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    for i in 0..<min(2, volley.bodyPos.count) {
+                        let b = volley.bodyPos[i]
+                        guard let c = VolleyPick.centre(b, size: g.size), let f = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: 0, size: g.size), let t = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: b.y, size: g.size) else { continue }
+                        care.volleyAidLog(String(format: "PICKGEO layer %.0fx%.0f body %d world (%.2f, %.2f, %.2f) feet (%.0f, %.0f) crown (%.0f, %.0f) middle (%.0f, %.0f) reach %.0f controlled %d\n", g.size.width, g.size.height, i, b.x, b.y, b.z, f.x, f.y, t.x, t.y, c.x, c.y, VolleyPick.reach(b, size: g.size) ?? 0, volley.ui.controlled))
+                    }
+                }
+            }
             .task {          // capture aid: `-VolleyAutoDoubleTap 1` double-taps your teammate (the same lift / pick path as a finger) 6 s into the match, then once more 4 s later
                 guard VolleyDev.bool(forKey: "VolleyAutoDoubleTap") else { return }
                 for _ in 0..<2 {
