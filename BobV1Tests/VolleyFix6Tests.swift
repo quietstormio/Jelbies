@@ -152,7 +152,10 @@ final class VolleyFix6Tests: XCTestCase {
             s.setStick(SIMD2(0, 1))
             for _ in 0..<3 { s.tick(dt: 1.0 / 60); _ = s.takeEvents() }
             let pushed = s.players[0].wantZ - s.players[0].z
-            if !c.move { XCTAssertGreaterThan(pushed, 0.5, "movement assist off, jump assist \(c.jump): the stick must drive him (wish moved \(pushed) m)") }
+            // movement assist off: the stick always drives him, whatever the jump assist says. Movement assist on with the jump assist off keeps the shipped One-Button rule (a thumb on the stick
+            // still steers him); with both on he is a computer player and the stick is not read.
+            if !c.move || !c.jump { XCTAssertGreaterThan(pushed, 0.5, "movement assist \(c.move), jump assist \(c.jump): the stick must drive him (wish moved \(pushed) m)") }
+            else { XCTAssertLessThan(pushed, 0.5, "both assists on: he plays himself, the stick is not read (wish moved \(pushed) m)") }
         }
     }
 
