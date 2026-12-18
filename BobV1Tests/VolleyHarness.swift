@@ -147,6 +147,8 @@ struct VolleyScriptProfile {
     var serveNoSecond = false
     /// The worst serving player: the stick held away from his toss until the ball is struck, and taps at random moments (before the toss lands, during his jump, after it).
     var serveChaos = false
+    /// A server who taps as early and as often as he can (every tick from the serve wait on) and holds the stick toward the net the whole time.
+    var serveEager = false
     func with(_ name: String, _ f: (inout VolleyScriptProfile) -> Void) -> VolleyScriptProfile { var c = self; c.name = name; f(&c); return c }
     static let ordinary = VolleyScriptProfile(name: "ordinary", react: 0.35...0.5, mistime: 0.25, posError: 0.30, tapJitter: 0.045, serveDelay: 0.7...1.3)
     static let skilled = VolleyScriptProfile(name: "skilled", react: 0.12...0.2, mistime: 0.05, posError: 0.08, tapJitter: 0.02, serveDelay: 0.5...0.8)
@@ -180,6 +182,10 @@ struct VolleyScript {
     mutating func drive(_ s: inout VolleySim, dt: Float) {
         let c = s.controlled
         let now = s.clock
+        if p.serveEager, s.servingPlayer == c, s.lastHit < 0, s.phase == .serveWait || s.phase == .rally {
+            s.setStick(SIMD2(c < 2 ? 1 : -1, 0.3)); s.tap(); taps += 1
+            return
+        }
         if s.phase == .serveWait {
             if lastKey != -2 { lastKey = -2; serveAt = now + rng.range(p.serveDelay.lowerBound, p.serveDelay.upperBound); tapped = false }
             s.setStick(.zero)          // (a server walks out behind his back line by himself; the tap waits for it)
@@ -244,6 +250,11 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var hServeFaultKinds: [String: Int] = [:]
     var callouts: [String: Int] = [:]
     /// Where each serve would land if nobody touched it (the ball flown on from its state at the strike with the sim's own step): `in`, `out`, `net`, `own side`, `tape`. The computer's and the player's.
+    /// The human team's taps by grade (a contact's quality), and jumps that ended with no contact.
+    var gradePerfect = 0, gradeGood = 0, gradeEarly = 0, gradeLate = 0, jumpsHuman = 0, jumpMisses = 0
+    /// Two players of one team jumping for the same touch of the ball (no block): the mix-up the computer teams must not make.
+    var bothGo = 0
+    var tossAhead = 0, strikeAhead = 0, tosses = 0, hTossAhead = 0, hStrikeAhead = 0
     var cServeIntent: [String: Int] = [:], hServeIntent: [String: Int] = [:]
     var stillHuman = 0, stillComputer = 0, landedHuman = 0, landedComputer = 0
     var spikeLand: [SIMD3<Float>] = [] }
@@ -252,6 +263,7 @@ enum VolleyHarness {
     static func play(tier: VolleyTier, seed: UInt64, profile: VolleyScriptProfile, mine: [VolleyStats] = [VolleyStats(), VolleyStats()], autoSwitch: Bool = true, maxSeconds: Float = 400, manualSwitchAt: Float? = nil, traceFrom: Float = -1) -> VolleyMatchResult {
         var s = VolleySim(mode: .match(tier), mine: mine, seed: seed, firstServe: 0)
         s.autoSwitch = autoSwitch
+        if let v = ProcessInfo.processInfo.environment["BALLSCALE"], let f = Float(v) { s.ballSpeedScale = f }          // (the measuring loop: how a quicker ball would play)
         var bodies = (0..<4).map { VolleyKBody(x: VolleyTuning.startX[$0], z: VolleyTuning.startZ[$0], side: $0 < 2 ? 1 : -1) }
         for i in 0..<4 { bodies[i].speed = s.players[i].stats.speed }
         var script = VolleyScript(profile, seed: seed)
@@ -267,6 +279,8 @@ enum VolleyHarness {
         var prevHitT: Float = -9
         var lastKind = VolleyHit.bump, lastTeam = 0, touchesNow = 0
         var serverPre = 0
+        var jumpOpen = [false, false]
+        var jumpSerial = [-1, -1], jumpBy = [-1, -1]
         var lastActive = [Float](repeating: 0, count: 4), prevPos = [SIMD2<Float>](repeating: .zero, count: 4)
         while s.phase != .over, Float(ticks) * dt < maxSeconds {
             ticks += 1
@@ -279,27 +293,36 @@ enum VolleyHarness {
                 #endif
                 let smp = bodies[i].samples()
                 s.setSamples(i) { $0 = smp }
-                if bodies[i].finished { s.bodyDone(i) }
+                if bodies[i].finished { if i < 2, jumpOpen[i] { res.jumpMisses += 1; jumpOpen[i] = false }; s.bodyDone(i) }
                 else if bodies[i].ph == .ground, s.players[i].act != .stand, s.players[i].actT > 0.3 { s.bodyDone(i) }
             }
             if let m = manualSwitchAt, s.clock >= m, res.manualSwitches == 0 { s.switchTo(1 - s.controlled, manual: true) }
             for i in 0..<4 { let q = SIMD2(bodies[i].x, bodies[i].z); if simd_length(q - prevPos[i]) > 0.004 || bodies[i].ph != .ground || s.players[i].act != .stand { lastActive[i] = s.clock }; prevPos[i] = q }
+            let tapBefore = s.players[s.controlled].tapT, ctl = s.controlled
             script.drive(&s, dt: dt)
+            if ctl == s.controlled, s.phase == .rally, s.lastHit >= 0, s.players[ctl].tapT != tapBefore, s.players[ctl].tapT >= 0, s.players[ctl].act == .jump || s.players[ctl].act == .dive {
+                // the scripted player's own tap, graded at the tap (a Block tap is not graded)
+                res.jumpsHuman += 1; jumpOpen[ctl] = true
+                switch s.players[ctl].tapQ { case .perfect: res.gradePerfect += 1; case .good: res.gradeGood += 1; case .early: res.gradeEarly += 1; case .late: res.gradeLate += 1 }
+            }
             serverPre = s.server
             s.tick(dt: dt)
             for e in s.takeEvents() {
                 switch e {
                 case .jump(let i, let dx, let dz, let apex, let blk): bodies[i].jump(dx: dx, dz: dz, apex: apex, block: blk)
+                    if !blk, s.lastHit >= 0 { if jumpSerial[i / 2] == s.touchSerial, jumpBy[i / 2] != i { res.bothGo += 1 }; jumpSerial[i / 2] = s.touchSerial; jumpBy[i / 2] = i }
                 #if !BASESIM
                 case .face(let i, let y): bodies[i].faceYaw = y
                 #endif
                 case .spike(let i): if bodies[i].ph == .air || bodies[i].ph == .crouch { bodies[i].spikeT = 0 }
                 case .dive(let i, let dir): bodies[i].dive(dir: dir)
                 case .contact(let i, let kind, _, let pt, _, _):
+                    if i < 2 { jumpOpen[i] = false }
                     if pendingSpike { if i >= 2, kind != .block { res.humanSpikesDug += 1 }; pendingSpike = false }
                     if i < 2, kind == .spike { res.humanSpikes += 1; pendingSpike = true; spikeAt = s.clock; spikeSnap = String(format: "C2(%.2f,%.2f) C3(%.2f,%.2f) tgt?", s.players[2].x, s.players[2].z, s.players[3].x, s.players[3].z) }
                     if i == prevHitter, prevKind != .block, kind != .block, kind != .serve, s.clock - prevHitT < 0.8 { res.doubleHits += 1; res.dbgLines.append(String(format: "DOUBLE p%d %@ then %@ gap %.2f act %@", i, "\(prevKind)", "\(kind)", s.clock - prevHitT, "\(s.players[i].act)")) }          // (the ball that has only just left his body, touched by him again)
                     prevHitter = i; prevKind = kind; prevHitT = s.clock
+                    if kind == .serve, abs(bodies[i].x) - 0.55 < VolleyTuning.drawnLine - 0.01 { res.strikeAhead += 1; if i < 2 { res.hStrikeAhead += 1 } }
                     if kind == .serve { if i >= 2 { res.cServes += 1; res.cServeIntent[VolleyHarness.untouchedLanding(s, serverTeam: 1), default: 0] += 1 } else { res.hServes += 1; res.hServeIntent[VolleyHarness.untouchedLanding(s, serverTeam: 0), default: 0] += 1 } }
                     do {
                         #if BASESIM
@@ -312,6 +335,9 @@ enum VolleyHarness {
                     hist.append(String(format: "p%d %@ t=%.2f x=%.2f z=%.2f act=%@ q=%@", i, "\(kind)", s.clock, s.players[i].x, s.players[i].z, "\(s.players[i].act)", "\(s.players[i].tapQ)")); if hist.count > 5 { hist.removeFirst() }
                     if i >= 2, kind == .spike, let tl = s.timeToHeight(VolleyTuning.ballR) { res.spikeLand.append(SIMD3(s.xAfter(tl), s.zAfter(tl), tl)) }
                 case .touchCount(_, let c): touchesNow = c
+                case .serveToss(let i):
+                    res.tosses += 1
+                    if abs(bodies[i].x) - 0.55 < VolleyTuning.drawnLine - 0.01 { res.tossAhead += 1; if i < 2 { res.hTossAhead += 1 } }
                 case .feedback(let text, _): res.callouts[text, default: 0] += 1
                 case .fault(let team): res.faults += 1; res.dbgLines.append("FAULT team \(team): " + hist.joined(separator: " | "))
                 case .point(let team, let out):
