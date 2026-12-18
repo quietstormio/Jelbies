@@ -56,6 +56,7 @@ struct VolleyDrive {
     /// The ball's predicted meeting with this body (the sim's prediction, handed over every step by the glue; counted down here). Nothing reads it yet but the log.
     var plan: VolleyContactPlan?
     /// The spike pose's own state (see `spikePose`): the snap window length, the pitch the snap started from, the spike clock at the hit (-1: not hit yet), the crown's offset to the ball, the rest crown point.
+    var etaS: Float = -1
     var snapW: Float = 0, pitchAtSnap: Float = 0, hitAt: Float = -1, snapped = false
     var dOff = SIMD3<Float>.zero
     var crownL: SIMD3<Float>?
@@ -120,7 +121,7 @@ extension BlobBrain {
         guard volley.active, volley.phase == .air || volley.phase == .crouch, volley.spikeT < 0 else { return }
         volley.spikeT = 0
         volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
-        volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
+        volley.etaS = -1; volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         jellyKick = max(jellyKick, 0.6)
     }
 
@@ -425,6 +426,8 @@ extension BlobBrain {
     }
 
     static let volleyFlipGrip: Float = 0.15
+    /// Measured over 96 simulator spikes (2026-12-18): the sim's contact came a median 0.05 s before the plan's nominal-body prediction (the leaning head's reach zone is nearer the ball than the upright body's).
+    static let spikeEtaBias: Float = 0.05
 
     // MARK: SPIKE POSE (2026-12-18). A thin layer: it reads only `volley.plan` (where / when the ball meets this body) and the spike clock; the sim's rules never see it.
     //   rise -> wind-up (a small lean BACK, a little stretch, the arms thrown up and back, the head turned to the ball) -> the SNAP forward through upright, timed so the middle of the snap
@@ -439,8 +442,16 @@ extension BlobBrain {
         let hit = volley.hitAt >= 0
         // seconds until the contact (negative after it); with no plan (never predicted) a swing at 0.25 s
         // (the head is carried up toward the ball, so the contact comes that much sooner than the plan's nominal body says: the schedule counts down to the earlier instant)
+        // the countdown to the contact: its own clock, eased toward each new plan (the plan is re-predicted every step and may jump; the pose must not), and the head being carried up
+        // toward the ball brings the contact sooner than the plan's nominal body says
         let vy = max(0.8, -(volley.plan?.ballVel.y ?? 0))
-        let eta: Float = hit ? -(s - volley.hitAt) : max(0, (volley.plan?.eta ?? max(0.25 - s, 0)) - min(0.12, max(0, volley.dOff.y) / vy))
+        let want = max(0, (volley.plan?.eta ?? max(0.25 - s, 0)) - Self.spikeEtaBias - min(0.12, max(0, volley.dOff.y) / vy))
+        if volley.etaS < 0 { volley.etaS = want } else {
+            volley.etaS -= dt
+            volley.etaS += max(-0.6 * dt, min(0.6 * dt, (want - volley.etaS) * 0.3))
+            volley.etaS = max(volley.etaS, 0)
+        }
+        let eta: Float = hit ? -(s - volley.hitAt) : volley.etaS
         if volley.snapW == 0 { volley.snapW = min(0.20, max(0.07, max(eta, 0) / 0.66)) }
         let W = volley.snapW
         let us = min(1, max(0, (-eta + 0.66 * W) / W))          // 0...1 through the snap; the contact is at 0.66 (inside the fastest third)
@@ -497,7 +508,7 @@ extension BlobBrain {
         #endif
         volley.pitchNow = 0; volley.tuck = 0; volley.spikeT = -1; volley.block = false; volley.faceYaw = nil
         volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
-        volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
+        volley.etaS = -1; volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         armDirW = 0; armDirOut = 0; volley.armA = 0
         currentPose(sim)
         yaw = volley.restYaw
