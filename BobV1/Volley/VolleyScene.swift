@@ -25,7 +25,7 @@ extension GameCamera {
     nonisolated(unsafe) static var beachNudge: Float = 0
     static let beachAzimuth: Float = 13 * .pi / 180, beachElevation: Float = 16 * .pi / 180
 
-    /// Simulator-only framing study: `-VolleyCam a|b1|b2|c` (a portrait phone / tablet only; empty = the shipping view).
+    /// Simulator-only comparison aid: `-VolleyCam a|b1|b2|c` (never read on a device).
     static var beachStudy: String {
         #if targetEnvironment(simulator)
         return UserDefaults.standard.string(forKey: "VolleyCam") ?? ""
@@ -34,18 +34,24 @@ extension GameCamera {
         #endif
     }
 
-    /// The camera's azimuth / elevation (radians) for the current study (azimuth 0 = from +z, negative = from the player's team side, -x).
+    /// True for a portrait phone / tablet: the diagonal view from the player's side. A phone or tablet held sideways keeps the side-on view.
+    static func beachDiagonal(aspect: Float) -> Bool { portraitAmount(aspect) > 0.5 }
+
+    /// The camera's azimuth / elevation (radians). Azimuth 0 = the eye straight out on +z (side-on to the net), NEGATIVE = the eye moved toward -x, the player's team side.
     static func beachAngles(aspect: Float) -> (az: Float, el: Float) {
-        guard portraitAmount(aspect) > 0.5 else { return (beachAzimuth, beachElevation) }
+        guard beachDiagonal(aspect: aspect) else { return (beachAzimuth, beachElevation) }
         let d = Float.pi / 180
         switch beachStudy {
         case "a": return (13 * d, 16 * d)
-        case "b1": return (-35 * d, 22 * d)
         case "b2": return (-45 * d, 22 * d)
         case "c": return (-65 * d, 25 * d)
-        default: return (beachAzimuth, beachElevation)
+        default: return (-35 * d, 22 * d)
         }
     }
+    /// READ-ONLY for other files: the camera azimuth in use for the current screen shape, in radians; 0 when not on the beach.
+    /// Convention: the eye sits at target + (sin az, ., cos az) * distance, so 0 = looking straight along -z (the net seen side-on, the player's team at screen left),
+    /// negative = the eye is toward -x (the player's own side) and looks toward +x / -z (the net crosses the middle, the player's team is nearest).
+    static var beachViewAzimuth: Float { beachOn ? beachAngles(aspect: aspect).az : 0 }
 
     /// Fits the court (its corners, the players' heads and the ball's highest points) into the screen band [yBottom, yTop] (NDC, up positive) at the width `xHalf`: the camera
     /// direction is given, the distance is the smallest that fits and the target is moved so the fitted block's bottom sits on `yBottom` and it is centred sideways.
@@ -57,7 +63,7 @@ extension GameCamera {
         let upv = simd_cross(right, f)
         var pts: [SIMD3<Float>] = []
         for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
-            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.0, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 4.2, sz * 0.3))
+            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(sx * 3.95, 0, sz * 0.4))          // (the last: the ring around the server's feet, so it never meets the edge)
         } }
         func box(_ dist: Float, _ t: SIMD3<Float>) -> (x0: Float, x1: Float, y0: Float, y1: Float) {
             let eye = t + dir * dist
@@ -87,10 +93,10 @@ extension GameCamera {
 
     /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one.
     static func beachPose(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
-        if !beachStudy.isEmpty, portraitAmount(aspect) > 0.5 {
+        if beachDiagonal(aspect: aspect) {
             let a = beachAngles(aspect: aspect)
             let shift = SIMD3<Float>(beachNudge, 0, 0)
-            let p = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: 0.96, yBottom: -0.58, yTop: 0.70)
+            let p = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: 0.98, yBottom: -0.58, yTop: 0.70)
             return (p.eye + shift, p.target + shift)
         }
         let th = tanf(fovY / 2)
@@ -124,151 +130,398 @@ enum BeachScenery {
     typealias PP = RoomMeshBuilder.ProfilePoint
     typealias V3 = SIMD3<Float>
     static func c(_ r: Float, _ g: Float, _ b: Float) -> V3 { ParkShapes.srgb(r, g, b) }
+    static func sstep(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+    static func mix(_ a: V3, _ b: V3, _ t: Float) -> V3 { simd_mix(a, b, V3(repeating: t)) }
+    static func vn(_ x: Float, _ z: Float, _ s: Float = 0) -> Float { ParkScenery.vnoise(x, z, s) }
+
+    /// The waterline's z at x (gently wavy; the sand and the sea both follow it).
+    static func shoreZ(_ x: Float) -> Float { -9.4 + 0.42 * sinf(x * 0.33 + 0.8) + 0.2 * sinf(x * 0.91 + 2.1) }
+
+    // the court
+    static let courtColor = ParkShapes.srgb(0.99, 0.93, 0.73)
+    static let courtHX: Float = 3.4, courtHZ: Float = 1.9
+
+    /// The sand's colour at (x, z): dry sand with broad sunlit dunes and warmer hollows, faint ripple lines, fine grain, and a soft wet band darkening toward the waterline.
+    static func sandColor(_ x: Float, _ z: Float) -> V3 {
+        var col = c(0.91, 0.75, 0.49)
+        col = mix(col, c(0.96, 0.83, 0.58), 0.6 * sstep(0.45, 0.8, vn(x * 0.11, z * 0.13, 4)))
+        col = mix(col, c(0.85, 0.67, 0.43), 0.55 * sstep(0.5, 0.85, vn(x * 0.09, z * 0.1, 9)))
+        col *= 1 - 0.07 * sstep(0, 7, z)
+        let rip = 0.5 + 0.5 * sinf(z * 2.3 + 3.0 * vn(x * 0.17, z * 0.27, 2) + x * 0.12)
+        col *= 1 + 0.03 * (2 * rip - 1)
+        col *= 1 + 0.035 * (2 * vn(x * 0.5, z * 0.5, 7) - 1)
+        let dist = z - shoreZ(x)
+        col = mix(col, c(0.74, 0.60, 0.40), 0.85 * (1 - sstep(0.0, 2.8, dist)))
+        col = mix(col, c(0.64, 0.52, 0.36), 0.5 * (1 - sstep(0.0, 0.6, dist)))
+        return col
+    }
+
+    // set at the start of a build: the camera's ground point and horizontal view direction (the haze fades with depth along it)
+    nonisolated(unsafe) static var org = V3(0, 0, 20)
+    nonisolated(unsafe) static var fwd = V3(0, 0, -1)
+    static let haze = ParkShapes.srgb(0.90, 0.95, 0.97), deepSea = ParkShapes.srgb(0.13, 0.48, 0.70)
+    static func hazeAmount(_ x: Float, _ z: Float) -> Float { 0.82 * sstep(30, 52, (x - org.x) * fwd.x + (z - org.z) * fwd.z) }
+
+    /// The sea's colour: pale shallows at the waterline, then turquoise, mid blue, deep; hazed with depth.
+    static func seaColor(_ x: Float, _ z: Float) -> V3 {
+        let o = max(0, shoreZ(x) - z)
+        var col = c(0.52, 0.87, 0.82)
+        col = mix(col, c(0.27, 0.76, 0.80), sstep(0.5, 2.2, o))
+        col = mix(col, c(0.17, 0.60, 0.77), sstep(2.2, 6.5, o))
+        col = mix(col, deepSea, sstep(6.5, 13, o))
+        col *= 1 + 0.04 * (2 * vn(x * 0.35, z * 0.5, 13) - 1)
+        col = mix(col, c(0.88, 0.80, 0.62), 0.3 * (1 - sstep(0, 0.7, o)))          // sand showing through the shallows
+        return mix(col, haze, hazeAmount(x, z))
+    }
+
+    static func axis(_ pre: [Float], _ lo: Float, _ hi: Float, _ step: Float, _ post: [Float]) -> [Float] {
+        var out = pre; var v = lo
+        while v < hi - 0.001 { out.append(v); v += step }
+        out.append(hi); return out + post
+    }
 
     static func build(theme: RoomTheme) -> RoomMesh {
         let b = RoomMeshBuilder()
         var rng = ParkRandom(0xBEAC)
+        let up = V3(0, 1, 0)
 
-        // sky: a glow cylinder around the camera's ground point (so the horizon is level from any azimuth), starting below the sea so no gap shows the clear colour. The glow material is
-        // drawn at albedo x 1.25 (at the horizon) ... 1.875 (from y 14 up) like the park's, so the baked colours are the wanted sky divided by that gain.
+        // ---- backdrop: a plane PERPENDICULAR to the camera's horizontal view direction (a horizontal line on such a plane is at one depth along its whole width, so it projects dead level
+        // whatever the pitch): the sea ends at the foot of a vertical sky wall 52 u ahead of the camera and fades into the same haze, so the join is soft ----
         let eyeAt = GameCamera.beachPose(aspect: GameCamera.aspect).eye
-        let ctr = V3(eyeAt.x, 0, eyeAt.z)          // (centred under the camera, so the horizon ring is level whatever the azimuth)
-        let R: Float = 52
-        func sstep(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+        let az = GameCamera.beachAngles(aspect: GameCamera.aspect).az
+        let fw = V3(-sinf(az), 0, -cosf(az)), rg = V3(cosf(az), 0, -sinf(az))
+        org = V3(eyeAt.x, 0, eyeAt.z); fwd = fw
+        func P(_ u: Float, _ d: Float, _ y: Float) -> V3 { org + rg * u + fw * d + V3(0, y, 0) }
+        func rotY(_ first: Int, _ ctr: V3, _ th: Float) { rotYB(b, first, ctr, th) }
+        let D: Float = 52, W: Float = 130
         func skyAt(_ y: Float) -> V3 {
-            let haze = c(0.90, 0.95, 0.97), mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
-            var col = simd_mix(haze, mid, V3(repeating: sstep(0.0, 9, y)))
-            col = simd_mix(col, top, V3(repeating: sstep(6, 40, y)))
-            return col
+            let mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
+            return mix(mix(haze, mid, sstep(0.0, 9, y)), top, sstep(6, 40, y))
         }
-        func gain(_ y: Float) -> Float { 1.25 + 0.625 * sstep(0, 14, y) }
+        func gain(_ y: Float) -> Float { 1.25 + 0.625 * sstep(0, 14, y) }          // (the glow pane is drawn at albedo x 1.25 ... 1.875 by height up to y 14, like the park's)
         b.material = .glow
         let skyYs: [Float] = [-4, 0, 1.5, 4, 8, 14, 24, 44]
-        let nSeg = 48
-        for i in 0..<nSeg {
-            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
-            for k in 0..<(skyYs.count - 1) {
-                let y0 = skyYs[k], y1 = skyYs[k + 1]
-                let p0 = ctr + V3(R * cosf(a0), y0, R * sinf(a0)), p1 = ctr + V3(R * cosf(a1), y0, R * sinf(a1))
-                let q1 = ctr + V3(R * cosf(a1), y1, R * sinf(a1)), q0 = ctr + V3(R * cosf(a0), y1, R * sinf(a0))
-                let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
-                b.flatQuad(p0, p1, q1, q0, normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
-            }
+        for k in 0..<(skyYs.count - 1) {
+            let y0 = skyYs[k], y1 = skyYs[k + 1]
+            let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
+            b.flatQuad(P(-W, D, y0), P(W, D, y0), P(W, D, y1), P(-W, D, y1), normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
         }
         b.material = .plain
-        // the far sea: a disc under everything out to the horizon ring
-        let seaFar = c(0.16, 0.52, 0.70), seaNear = c(0.30, 0.74, 0.78)
-        for i in 0..<nSeg {
-            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
-            let o0 = ctr + V3(R * cosf(a0), -0.03, R * sinf(a0)), o1 = ctr + V3(R * cosf(a1), -0.03, R * sinf(a1)), m0 = ctr + V3(0.5 * R * cosf(a0), -0.03, 0.5 * R * sinf(a0)), m1 = ctr + V3(0.5 * R * cosf(a1), -0.03, 0.5 * R * sinf(a1))
-            let hz = simd_mix(seaFar, c(0.60, 0.82, 0.88), V3(repeating: 0.55))
-            b.flatQuad(o0, o1, m1, m0, normal: V3(0, 1, 0), colors: [hz, hz, seaFar, seaFar])
-            b.flatQuad(m0, m1, ctr, ctr, normal: V3(0, 1, 0), colors: [seaFar, seaFar, seaFar, seaFar])
+        // the far sea (below the near sea, out to the sky wall)
+        let ds: [Float] = [-30, 20, 30, 38, 45, D]
+        func farCol(_ d: Float) -> V3 { mix(deepSea, haze, 0.82 * sstep(30, 52, d)) }
+        for k in 0..<(ds.count - 1) {
+            let c0 = farCol(ds[k]), c1 = farCol(ds[k + 1])
+            b.flatQuad(P(-W, ds[k + 1], -0.03), P(W, ds[k + 1], -0.03), P(W, ds[k], -0.03), P(-W, ds[k], -0.03), normal: up, colors: [c1, c1, c0, c0])
         }
-        // the sea (far) with a foam line, wet sand, the dry sand
-        b.flatQuad(V3(-160, 0, -25), V3(160, 0, -25), V3(160, 0, -9.4), V3(-160, 0, -9.4), normal: V3(0, 1, 0), colors: [seaFar, seaFar, seaNear, seaNear])
-        let foam = c(0.96, 0.98, 0.98)
-        b.flatQuad(V3(-160, 0.004, -9.8), V3(160, 0.004, -9.8), V3(160, 0.004, -9.1), V3(-160, 0.004, -9.1), normal: V3(0, 1, 0), colors: [foam, foam, foam, foam])
-        let sandFar = c(0.86, 0.74, 0.52), sandNear = c(0.93, 0.82, 0.60)
-        b.flatQuad(V3(-160, 0.002, -9.4), V3(160, 0.002, -9.4), V3(160, 0.002, 60), V3(-160, 0.002, 60), normal: V3(0, 1, 0), colors: [sandFar, sandFar, sandNear, sandNear])
-        let wet = c(0.74, 0.62, 0.42)
-        b.flatQuad(V3(-160, 0.003, -9.1), V3(160, 0.003, -9.1), V3(160, 0.003, -7.6), V3(-160, 0.003, -7.6), normal: V3(0, 1, 0), colors: [wet, wet, wet, wet])
-        // soft ripples in the sand
-        for k in 0..<26 {
-            let x = -14 + Float(k % 13) * 2.3 + rng.unit(), z = 3.2 + Float(k / 13) * 3.4 + rng.unit() * 2
-            ParkScenery.disc(b, cx: x, cz: z, radius: 0.9 + rng.unit() * 0.9, y: 0.006, color: c(0.90, 0.79, 0.57))
+        // ---- the near sea: a grid with colour bands from the pale shallows to the deep, following the wavy waterline ----
+        let sxs = axis([-160, -60, -30], -20, 26, 1.0, [40, 80, 160])
+        let szs = axis([-27, -22, -18, -15.5], -13.5, -7.6, 0.5, [])
+        var sid: [[UInt32]] = []
+        for z in szs { sid.append(sxs.map { x in b.vertex(V3(x, 0, z), up, color: seaColor(x, z)) }) }
+        for j in 0..<(szs.count - 1) { for i in 0..<(sxs.count - 1) { b.quad(sid[j][i], sid[j][i + 1], sid[j + 1][i + 1], sid[j + 1][i]) } }
+        // long pale glints on the water
+        func glint(_ cx: Float, _ cz: Float, _ len: Float, _ wid: Float) {
+            let base = seaColor(cx, cz), hi = mix(base, c(0.93, 0.99, 0.98), 0.55 * (1 - hazeAmount(cx, cz)))
+            let l = b.vertex(V3(cx - len, 0.004, cz), up, color: base), r = b.vertex(V3(cx + len, 0.004, cz), up, color: base)
+            let m0 = b.vertex(V3(cx - len * 0.35, 0.004, cz - wid), up, color: hi), m1 = b.vertex(V3(cx + len * 0.35, 0.004, cz - wid), up, color: hi)
+            let n0 = b.vertex(V3(cx - len * 0.35, 0.004, cz + wid), up, color: hi), n1 = b.vertex(V3(cx + len * 0.35, 0.004, cz + wid), up, color: hi)
+            b.quad(l, m0, m1, r); b.quad(l, r, n1, n0)
         }
-        // the court: a firmer, lighter sand with white lines
-        let court = c(0.97, 0.88, 0.66)
-        b.flatQuad(V3(-3.4, 0.008, -1.9), V3(3.4, 0.008, -1.9), V3(3.4, 0.008, 1.9), V3(-3.4, 0.008, 1.9), normal: V3(0, 1, 0), colors: [court, court, court, court])
-        let line = c(1.0, 0.99, 0.96)
+        for k in 0..<18 {
+            let x = -14 + Float(k) * 2.1 + rng.unit() * 1.4, o = 3.0 + rng.unit() * 13
+            glint(x, shoreZ(x) - o, 0.9 + rng.unit() * 1.6, 0.05 + 0.04 * rng.unit())
+        }
+        // foam: three soft lines along the waterline (the last two broken into runs)
+        func foamLine(_ off: Float, _ halfW: Float, _ gap: Float, _ strength: Float) {
+            var x: Float = -16
+            while x < 22 {
+                let x1 = x + 0.5
+                let ok = gap <= 0 || vn(x * 0.45, off * 3, 21) > gap
+                if ok {
+                    var ids: [[UInt32]] = []
+                    for xx in [x, x1] {
+                        let z = shoreZ(xx) - off - 0.06 * sinf(xx * 1.7 + off)
+                        let sea = seaColor(xx, z)
+                        let f = mix(sea, c(0.97, 0.99, 0.99), strength)
+                        ids.append([b.vertex(V3(xx, 0.006, z - halfW), up, color: sea), b.vertex(V3(xx, 0.006, z), up, color: f), b.vertex(V3(xx, 0.006, z + halfW), up, color: sea)])
+                    }
+                    for k in 0..<2 { b.quad(ids[0][k], ids[0][k + 1], ids[1][k + 1], ids[1][k]) }
+                }
+                x = x1
+            }
+        }
+        foamLine(0.12, 0.13, 0, 0.95); foamLine(0.95, 0.09, 0.28, 0.75); foamLine(2.1, 0.07, 0.45, 0.55)
+
+        // ---- the sand: one tessellated grid (soft noise shading, dunes, the wet band) dipping under the sea at the waterline ----
+        let xs = axis([-160, -70, -36, -22], -16, 20, 0.55, [28, 40, 80, 160])
+        let zs = axis([], -11.6, 7.5, 0.55, [11, 16, 24, 40])
+        var ids: [[UInt32]] = []
+        for z in zs {
+            ids.append(xs.map { x in
+                let dist = z - shoreZ(x)
+                return b.vertex(V3(x, 0.002 + 0.04 * min(0, dist), z), up, color: sandColor(x, z))
+            })
+        }
+        for j in 0..<(zs.count - 1) { for i in 0..<(xs.count - 1) { b.quad(ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]) } }
+
+        // ---- the court: a firmer, paler sand with a soft rim and clean white lines, each layer on its own height step ----
+        let hx = courtHX, hz = courtHZ
+        let rimO: [V3] = [V3(-hx - 0.4, 0.005, -hz - 0.4), V3(hx + 0.4, 0.005, -hz - 0.4), V3(hx + 0.4, 0.005, hz + 0.4), V3(-hx - 0.4, 0.005, hz + 0.4)]
+        let rimI: [V3] = [V3(-hx, 0.008, -hz), V3(hx, 0.008, -hz), V3(hx, 0.008, hz), V3(-hx, 0.008, hz)]
+        let oi = rimO.map { b.vertex($0, up, color: sandColor($0.x, $0.z) * V3(1.0, 0.99, 0.98)) }, ii = rimI.map { b.vertex($0, up, color: courtColor) }
+        for k in 0..<4 { let k1 = (k + 1) % 4; b.quad(oi[k], oi[k1], ii[k1], ii[k]) }
+        b.flatQuad(V3(-hx, 0.008, -hz), V3(hx, 0.008, -hz), V3(hx, 0.008, hz), V3(-hx, 0.008, hz), normal: up, colors: [courtColor, courtColor, courtColor, courtColor])
+        let line = c(1.0, 0.995, 0.97)
         func strip(_ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float) {
-            b.flatQuad(V3(x0, 0.012, z0), V3(x1, 0.012, z0), V3(x1, 0.012, z1), V3(x0, 0.012, z1), normal: V3(0, 1, 0), colors: [line, line, line, line])
+            b.flatQuad(V3(x0, 0.012, z0), V3(x1, 0.012, z0), V3(x1, 0.012, z1), V3(x0, 0.012, z1), normal: up, colors: [line, line, line, line])
         }
-        let lx: Float = VolleyTuning.drawnLine, lz: Float = 1.55, w: Float = 0.035
+        let lx: Float = VolleyTuning.drawnLine, lz: Float = 1.55, w: Float = 0.04
         strip(-lx - w, -lz - w, lx + w, -lz + w); strip(-lx - w, lz - w, lx + w, lz + w)
         strip(-lx - w, -lz - w, -lx + w, lz + w); strip(lx - w, -lz - w, lx + w, lz + w)
         strip(-w, -lz, w, lz)
 
-        // the net
-        let pole = c(0.95, 0.94, 0.90), tape = c(0.99, 0.99, 0.99), stripe = c(0.95, 0.42, 0.40), mesh = c(0.86, 0.90, 0.94)
+        // ---- the net: round-based posts with caps, a tape with thickness and a slight sag, a light open weave, antenna strips ----
+        let pole = c(0.96, 0.95, 0.91), tape = c(0.99, 0.99, 0.99), stripe = c(0.95, 0.42, 0.40), mesh = c(0.80, 0.86, 0.92), ant1 = c(0.93, 0.30, 0.30), ant2 = c(0.99, 0.98, 0.95)
         let nd = VolleyTuning.netDepth, top = VolleyTuning.netTop
         for s: Float in [-1, 1] {
-            b.lathe(cx: 0, cz: s * (nd + 0.05), profile: [PP(r: 0.0, y: 0.0, nr: 0, ny: -1), PP(r: 0.10, y: 0.0, nr: 1, ny: 0), PP(r: 0.07, y: 0.12, nr: 1, ny: 0.4), PP(r: 0.055, y: 0.3, nr: 1, ny: 0),
-                                                         PP(r: 0.05, y: top + 0.1, nr: 1, ny: 0.2), PP(r: 0.0, y: top + 0.16, nr: 0, ny: 1)], segments: 12, color: pole)
+            b.lathe(cx: 0, cz: s * (nd + 0.05), profile: [PP(r: 0.0, y: 0.0, nr: 0, ny: -1), PP(r: 0.19, y: 0.0, nr: 1, ny: 0), PP(r: 0.20, y: 0.04, nr: 1, ny: 0.3), PP(r: 0.17, y: 0.075, nr: 0.4, ny: 1),
+                                                         PP(r: 0.085, y: 0.10, nr: 0.3, ny: 1), PP(r: 0.07, y: 0.16, nr: 1, ny: 0, ao: 0.8), PP(r: 0.055, y: 0.5, nr: 1, ny: 0), PP(r: 0.05, y: top + 0.05, nr: 1, ny: 0),
+                                                         PP(r: 0.068, y: top + 0.09, nr: 1, ny: 0.3), PP(r: 0.06, y: top + 0.14, nr: 0.6, ny: 0.8), PP(r: 0.0, y: top + 0.17, nr: 0, ny: 1)], segments: 16, color: pole)
+            // the antenna strip just inside the post: red and white bands, standing 0.55 above the tape
+            for k in 0..<7 {
+                let y0 = top - 0.05 + Float(k) * 0.14
+                b.roundedBox(centre: V3(0, y0 + 0.07, s * (nd - 0.03)), half: V3(0.014, 0.07, 0.014), radius: 0.008, segments: 1, aoFloor: false, color: k % 2 == 0 ? ant1 : ant2)
+            }
         }
-        b.roundedBox(centre: V3(0, top, 0), half: V3(0.03, 0.045, nd), radius: 0.025, segments: 2, aoFloor: false, color: tape)
-        for k in 0..<5 { b.roundedBox(centre: V3(0.0, top - 0.05, -nd + 0.15 + Float(k) * (2 * nd - 0.3) / 4), half: V3(0.032, 0.02, 0.07), radius: 0.015, segments: 2, aoFloor: false, color: stripe) }
-        b.roundedBox(centre: V3(0, 0.86, 0), half: V3(0.015, 0.015, nd), radius: 0.01, segments: 2, aoFloor: false, color: mesh)
-        for k in 0..<7 { b.roundedBox(centre: V3(0, 0.98 + Float(k) * 0.11, 0), half: V3(0.008, 0.007, nd), radius: 0.006, segments: 1, aoFloor: false, color: mesh) }
-        var z = -nd + 0.1
-        while z < nd { b.roundedBox(centre: V3(0, 1.29, z), half: V3(0.008, 0.43, 0.007), radius: 0.006, segments: 1, aoFloor: false, color: mesh); z += 0.14 }
+        // the tape: a rounded section lofted along z with a slight sag
+        func sagY(_ z: Float) -> Float { top - 0.035 * (1 - (z / nd) * (z / nd)) }
+        let N = 14
+        var rows: [[UInt32]] = []
+        for k in 0...N {
+            let z = -nd + 2 * nd * Float(k) / Float(N)
+            var row: [UInt32] = []
+            for j in 0...8 {
+                let a = Float(j) / 8 * 2 * .pi
+                let ny = sinf(a), nx = cosf(a)
+                row.append(b.vertex(V3(0.03 * nx, sagY(z) + 0.05 * ny, z), simd_normalize(V3(nx, ny, 0)), color: tape))
+            }
+            rows.append(row)
+        }
+        for k in 0..<N { for j in 0..<8 { b.quad(rows[k][j], rows[k][j + 1], rows[k + 1][j + 1], rows[k + 1][j]) } }
+        for k in 0..<5 { let z = -nd + 0.15 + Float(k) * (2 * nd - 0.3) / 4; b.roundedBox(centre: V3(0.0, sagY(z), z), half: V3(0.034, 0.048, 0.07), radius: 0.02, segments: 1, aoFloor: false, color: stripe) }
+        b.roundedBox(centre: V3(0, 0.80, 0), half: V3(0.014, 0.014, nd), radius: 0.008, segments: 1, aoFloor: false, color: tape)          // the foot cord
+        for k in 0..<5 { b.roundedBox(centre: V3(0, 0.92 + Float(k) * 0.12, 0), half: V3(0.006, 0.005, nd), radius: 0.004, segments: 1, aoFloor: false, color: mesh) }
+        var zz = -nd + 0.12
+        while zz < nd - 0.05 { let y1 = sagY(zz) - 0.04; b.roundedBox(centre: V3(0, (0.80 + y1) / 2, zz), half: V3(0.005, (y1 - 0.80) / 2, 0.005), radius: 0.004, segments: 1, aoFloor: false, color: mesh); zz += 0.16 }
 
-        // props: palms, an umbrella and towel, a sandcastle, a bucket, shells
-        for (x, zz, h, lean) in [(-6.4 as Float, -3.8 as Float, 4.6 as Float, 0.3 as Float), (6.9, -4.6, 5.4, -0.25), (-9.8, -5.5, 5.0, 0.2)] { palm(b, x: x, z: zz, height: h, lean: lean, rng: &rng) }
-        umbrella(b, x: -5.6, z: -1.6)
-        b.flatQuad(V3(-5.0, 0.014, -0.5), V3(-4.0, 0.014, -0.5), V3(-4.0, 0.014, 0.9), V3(-5.0, 0.014, 0.9), normal: V3(0, 1, 0), colors: [c(0.96, 0.52, 0.55), c(0.96, 0.52, 0.55), c(0.99, 0.93, 0.80), c(0.99, 0.93, 0.80)])
-        sandcastle(b, x: 5.7, z: -2.2)
-        // a bucket
-        b.lathe(cx: 4.4, cz: -2.6, profile: [PP(r: 0.0, y: 0.0, nr: 0, ny: -1), PP(r: 0.17, y: 0.0, nr: 1, ny: 0), PP(r: 0.23, y: 0.30, nr: 1, ny: 0), PP(r: 0.20, y: 0.30, nr: -1, ny: 0.3), PP(r: 0.0, y: 0.26, nr: 0, ny: 1)], segments: 16, color: c(0.35, 0.66, 0.90))
-        for k in 0..<7 {
-            let a = Float(k) * 0.9 + 0.3
-            ParkScenery.blob(b, V3(-3.8 + Float(k) * 1.9 + rng.unit(), 0.03, -4.0 + rng.unit() * 6), rx: 0.11, ry: 0.06, rz: 0.1, color: c(0.99, 0.82 - 0.2 * rng.unit(), 0.78), segments: 8, rings: 4)
-            _ = a
+        // ---- props, all outside the play area (the court and the strips behind both base lines) ----
+        palm(b, x: 8.4, z: -6.0, height: 4.4, lean: -0.55, rng: &rng)
+        let ux: Float = 0.8, uz: Float = -6.2
+        umbrella(b, x: ux, z: uz)
+        towel(b, x: 2.0, z: -6.4, yaw: 0.5)
+        sandcastle(b, x: 6.5, z: -8.0)
+        bucket(b, x: 5.3, z: -6.8)
+        // shells and a few stones on the sand (small, soft, away from the court)
+        for (x, z) in [(3.1 as Float, -4.9 as Float), (7.4, -3.6), (-1.6, 4.4), (5.2, 3.6)] {
+            let first = b.mesh.vertices.count
+            ParkScenery.lit(b, V3(x, 0.03, z), rx: 0.11, ry: 0.06, rz: 0.09, color: c(0.99, 0.80 - 0.18 * rng.unit(), 0.76), segments: 10, rings: 5)
+            rotY(first, V3(x, 0, z), rng.unit() * 6)
         }
-        // clouds
-        for (x, y, s) in [(-14 as Float, 12 as Float, 1.3 as Float), (6, 15, 1.7), (-2, 10, 1.0), (17, 11, 1.4)] {
-            for k in 0..<3 { ParkScenery.blob(b, V3(x + Float(k - 1) * 2.0 * s, y + (k == 1 ? 0.6 : 0), -24), rx: 2.2 * s, ry: 0.85 * s, rz: 0.6, color: c(0.99, 0.99, 1.0), segments: 10, rings: 5) }
+        for (x, z, s) in [(8.9 as Float, -2.0 as Float, 0.34 as Float), (9.4, -2.6, 0.22), (-1.6, -8.0, 0.3), (2.3, -8.3, 0.4)] {
+            ParkScenery.lit(b, V3(x, s * 0.35, z), rx: s, ry: s * 0.62, rz: s * 0.85, color: c(0.58, 0.54, 0.50), segments: 12, rings: 6, soft: 0.9)
+        }
+        // far away: two small islands on the horizon haze and a pair of sailboats
+        for (u, d, rx, ry, col) in [(-6 as Float, 48 as Float, 2.8 as Float, 1.5 as Float, c(0.30, 0.56, 0.42)), (8, 49.5, 3.4 as Float, 1.8 as Float, c(0.36, 0.60, 0.48)), (-14, 49, 2.0 as Float, 0.9 as Float, c(0.42, 0.64, 0.54))] {
+            let ctr = P(u, d, -0.3)
+            let first = b.mesh.vertices.count
+            ParkScenery.lit(b, ctr, rx: rx, ry: ry, rz: rx * 0.5, color: mix(col, haze, 0.38), segments: 20, rings: 8, soft: 0.9)
+            rotY(first, ctr, az)
+        }
+        sailboat(b, at: P(0.5, 41, 0), yaw: az + 0.3, scale: 0.9, sail: c(0.99, 0.98, 0.95), trim: c(0.95, 0.42, 0.40))
+        sailboat(b, at: P(4.2, 46, 0), yaw: az - 0.4, scale: 1.1, sail: c(0.99, 0.97, 0.92), trim: c(0.30, 0.62, 0.92))
+
+        // ---- clouds: round cumulus like the park's (baked white tops fading to a pale blue-grey underside), on the sky wall ----
+        let top0 = c(1.0, 1.0, 1.0), under0 = c(0.80, 0.87, 0.95)
+        func puff(_ ctr: V3, _ rx: Float, _ ry: Float) {
+            let first = b.mesh.vertices.count
+            ParkScenery.blob(b, ctr, rx: rx, ry: ry, rz: rx * 0.55, color: top0, segments: 14, rings: 7)
+            for i in first..<b.mesh.vertices.count {
+                let t = (b.mesh.vertices[i].pos.y - (ctr.y - ry)) / (2 * ry)
+                b.mesh.vertices[i].color = SIMD4(mix(under0, top0, sstep(0.05, 0.62, t)), 1)
+            }
+            rotY(first, ctr, az)
+        }
+        for (u, y, s0) in [(-8 as Float, 3.4 as Float, 1.5 as Float), (1.5, 4.6, 1.7), (7.5, 3.6, 1.2)] {
+            let s = s0 * 0.2
+            let base = P(u, 44, y)
+            puff(base, 2.6 * s, 2.0 * s)
+            puff(base - rg * (2.3 * s) + V3(0, -0.3 * s, 0), 1.9 * s, 1.5 * s)
+            puff(base + rg * (2.4 * s) + V3(0, -0.25 * s, 0), 2.0 * s, 1.6 * s)
+            puff(base + V3(0, 1.1 * s, 0), 1.7 * s, 1.5 * s)
         }
         return b.mesh
     }
 
+    static func sailboat(_ b: RoomMeshBuilder, at p: V3, yaw: Float, scale s: Float, sail: V3, trim: V3) {
+        let first = b.mesh.vertices.count
+        ParkScenery.lit(b, p + V3(0, 0.1 * s, 0), rx: 1.3 * s, ry: 0.42 * s, rz: 0.5 * s, color: c(0.98, 0.97, 0.94), segments: 14, rings: 6)
+        ParkScenery.lit(b, p + V3(0, 0.30 * s, 0), rx: 1.15 * s, ry: 0.1 * s, rz: 0.46 * s, color: trim, segments: 14, rings: 3)
+        b.roundedBox(centre: p + V3(0.05 * s, 1.5 * s, 0), half: V3(0.03 * s, 1.2 * s, 0.03 * s), radius: 0.02 * s, segments: 1, aoFloor: false, color: c(0.80, 0.74, 0.64))
+        for (x0, x1, h, col) in [(0.1 as Float, 1.0 as Float, 2.2 as Float, sail), (-0.15, -1.1, 1.6, trim)] {
+            // a slightly bellied triangular sail: 4 rows
+            var r: [[UInt32]] = []
+            for k in 0...4 {
+                let t = Float(k) / 4, y = 0.55 * s + h * s * t, xr = (x0 + (x1 - x0) * (1 - t)) * s, xl = x0 * s
+                let belly = 0.16 * s * sinf(.pi * t) * (1 - t * 0.4)
+                r.append([b.vertex(p + V3(xl, y, belly), V3(0, 0, 1), color: col), b.vertex(p + V3((xl + xr) / 2, y, belly * 1.3), V3(0, 0, 1), color: col), b.vertex(p + V3(xr, y, belly), V3(0, 0, 1), color: col)])
+            }
+            for k in 0..<4 { for i in 0..<2 { b.quad(r[k][i], r[k][i + 1], r[k + 1][i + 1], r[k + 1][i]) } }
+        }
+        rotYB(b, first, p, yaw)
+    }
+
+    // (rotates the vertices from `first` on around the vertical axis through ctr)
+    static func rotYB(_ b: RoomMeshBuilder, _ first: Int, _ ctr: V3, _ th: Float) {
+        let cs = cosf(th), sn = sinf(th)
+        for i in first..<b.mesh.vertices.count {
+            let p = b.mesh.vertices[i].pos, n = b.mesh.vertices[i].normal
+            let dx = p.x - ctr.x, dz = p.z - ctr.z
+            b.mesh.vertices[i].pos.x = ctr.x + dx * cs + dz * sn; b.mesh.vertices[i].pos.z = ctr.z - dx * sn + dz * cs
+            b.mesh.vertices[i].normal.x = n.x * cs + n.z * sn; b.mesh.vertices[i].normal.z = -n.x * sn + n.z * cs
+        }
+    }
+
+    /// A curved frond with a folded midrib and a feathered (zig-zag) edge, shaded dark at the base to bright at the tip, two-sided.
+    static func frond(_ b: RoomMeshBuilder, base: V3, azimuth: Float, length L: Float, width W: Float, rise: Float, droop: Float, cBase: V3, cTip: V3) {
+        let K = 14
+        let out = V3(cosf(azimuth), 0, sinf(azimuth)), side = V3(-sinf(azimuth), 0, cosf(azimuth))
+        var spine: [V3] = [base], tans: [V3] = []
+        for k in 0..<K {
+            let t = Float(k) / Float(K)
+            let ang = rise + (droop - rise) * powf(t, 1.5)
+            let dir = V3(0, cosf(ang), 0) + out * sinf(ang)
+            tans.append(dir); spine.append(spine[k] + dir * (L / Float(K)))
+        }
+        tans.append(tans[K - 1])
+        for face: Float in [1, -1] {
+            var rows: [[UInt32]] = []
+            for k in 0...K {
+                let t = Float(k) / Float(K)
+                var w = W * 0.5 * powf(sinf(.pi * (0.10 + 0.88 * t)), 0.75)
+                if k % 2 == 1 { w *= 0.78 }
+                let nb = simd_normalize(simd_cross(tans[k], side)) * face
+                let col = mix(cBase, cTip, t) * (face > 0 ? 1.0 : 0.82)
+                let ao = 0.55 + 0.45 * t
+                let p = spine[k]
+                var row: [UInt32] = []
+                for s: Float in [-1, -0.5, 0, 0.5, 1] {
+                    let fold = 0.22 * (abs(s) - 0.0) * w          // the edges lift: a V section
+                    let nn = simd_normalize(nb - side * (0.5 * s) * face)
+                    row.append(b.vertex(p + side * (s * w) + V3(0, fold, 0), nn, ao: ao, color: col))
+                }
+                rows.append(row)
+            }
+            for k in 0..<K { for i in 0..<4 { b.quad(rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]) } }
+        }
+    }
+
     static func palm(_ b: RoomMeshBuilder, x: Float, z: Float, height: Float, lean: Float, rng: inout ParkRandom) {
-        var prof: [PP] = []
-        let n = 8
-        // a gently bending trunk, built as stacked frusta along a lean
-        var prev = V3(x, 0, z)
-        for k in 0..<n {
-            let t0 = Float(k) / Float(n), t1 = Float(k + 1) / Float(n)
-            let r0 = 0.20 - 0.09 * t0, r1 = 0.20 - 0.09 * t1
-            let p0 = V3(x + lean * t0 * t0 * height * 0.5, t0 * height, z), p1 = V3(x + lean * t1 * t1 * height * 0.5, t1 * height, z)
-            _ = prev
-            let first = b.mesh.vertices.count
-            b.lathe(cx: 0, cz: 0, profile: [PP(r: r0, y: 0, nr: 1, ny: 0), PP(r: r1, y: p1.y - p0.y, nr: 1, ny: 0)], segments: 10, color: c(0.58 - 0.05 * Float(k % 2), 0.42, 0.28))
-            for i in first..<b.mesh.vertices.count { b.mesh.vertices[i].pos.x += p0.x; b.mesh.vertices[i].pos.y += p0.y; b.mesh.vertices[i].pos.z += p0.z }
-            prev = p1
+        let n = 20
+        func spineAt(_ t: Float) -> V3 { V3(x + lean * t * t * height * 0.5, t * height, z + 0.12 * sinf(t * 2.2) * height * 0.2) }
+        var rows: [[UInt32]] = []
+        for k in 0...n {
+            let t = Float(k) / Float(n), p = spineAt(t)
+            let r = 0.17 - 0.065 * t + 0.14 * expf(-t * 16) + 0.012 * sinf(t * height * 11)
+            let band = 0.5 + 0.5 * sinf(t * height * 11)
+            let col = mix(c(0.50, 0.36, 0.23), c(0.66, 0.50, 0.33), 0.55 * band + 0.25 * t)
+            var row: [UInt32] = []
+            for j in 0...12 {
+                let a = Float(j) / 12 * 2 * .pi
+                row.append(b.vertex(p + V3(cosf(a) * r, 0, sinf(a) * r), simd_normalize(V3(cosf(a), 0.12, sinf(a))), ao: 0.75 + 0.25 * t, color: col))
+            }
+            rows.append(row)
         }
-        _ = prof; prof = []
-        for k in 0..<8 {
-            let az = Float(k) / 8 * 2 * .pi + rng.unit() * 0.3
-            b.leaf(base: prev, azimuth: az, length: 2.3 + rng.unit() * 0.5, width: 0.7, lean: 1.2 + rng.unit() * 0.3, colorBase: c(0.20, 0.50, 0.22), colorTip: c(0.42, 0.74, 0.34))
+        for k in 0..<n { for j in 0..<12 { b.quad(rows[k][j], rows[k][j + 1], rows[k + 1][j + 1], rows[k + 1][j]) } }
+        let crown = spineAt(1)
+        let nf = 10
+        for k in 0..<nf {
+            let az = Float(k) / Float(nf) * 2 * .pi + rng.unit() * 0.25
+            let droop: Float = k % 2 == 0 ? 2.05 : 1.45
+            frond(b, base: crown, azimuth: az, length: 1.75 + rng.unit() * 0.3, width: 0.8, rise: 0.35, droop: droop + rng.unit() * 0.2, cBase: c(0.12, 0.38, 0.17), cTip: c(0.44, 0.76, 0.30))
         }
-        ParkScenery.blob(b, prev + V3(0.1, -0.15, 0), rx: 0.16, ry: 0.16, rz: 0.16, color: c(0.45, 0.30, 0.18), segments: 8, rings: 4)
+        for (dx, dz) in [(0.13 as Float, 0.05 as Float), (-0.1, 0.1), (0.0, -0.13)] {
+            ParkScenery.lit(b, crown + V3(dx, -0.2, dz), rx: 0.14, ry: 0.14, rz: 0.14, color: c(0.42, 0.28, 0.17), segments: 10, rings: 5)
+        }
     }
 
     static func umbrella(_ b: RoomMeshBuilder, x: Float, z: Float) {
-        b.lathe(cx: x, cz: z, profile: [PP(r: 0.03, y: 0, nr: 1, ny: 0), PP(r: 0.03, y: 2.3, nr: 1, ny: 0)], segments: 8, color: c(0.96, 0.94, 0.88))
-        let n = 10
-        for k in 0..<n {
-            // alternating wedges of the canopy
-            let a0 = Float(k) / Float(n) * 2 * .pi, a1 = Float(k + 1) / Float(n) * 2 * .pi
-            let col = k % 2 == 0 ? c(0.96, 0.46, 0.50) : c(0.99, 0.96, 0.92)
-            let ctr = b.vertex(V3(x, 2.65, z), V3(0, 1, 0), color: col)
-            let v0 = b.vertex(V3(x + 1.45 * cosf(a0), 2.15, z + 1.45 * sinf(a0)), simd_normalize(V3(0.5 * cosf(a0), 1, 0.5 * sinf(a0))), color: col)
-            let v1 = b.vertex(V3(x + 1.45 * cosf(a1), 2.15, z + 1.45 * sinf(a1)), simd_normalize(V3(0.5 * cosf(a1), 1, 0.5 * sinf(a1))), color: col)
-            b.triangle(ctr, v1, v0)
+        let wood = c(0.90, 0.84, 0.72)
+        b.lathe(cx: x, cz: z, profile: [PP(r: 0.0, y: 0, nr: 0, ny: -1), PP(r: 0.045, y: 0, nr: 1, ny: 0), PP(r: 0.035, y: 2.5, nr: 1, ny: 0), PP(r: 0.0, y: 2.55, nr: 0, ny: 1)], segments: 10, color: wood)
+        let R: Float = 1.2, H: Float = 0.62, yRim: Float = 2.02
+        let panels = 8, per = 3, rings = 7
+        let red = c(0.95, 0.40, 0.44), white = c(0.99, 0.97, 0.93)
+        func hAt(_ t: Float) -> Float { H * powf(max(0, 1 - t * t), 0.62) }
+        func dome(_ face: Float) {
+            for pnl in 0..<panels {
+                let col = (pnl % 2 == 0 ? red : white) * (face > 0 ? 1.0 : 0.78)
+                var rows: [[UInt32]] = []
+                for i in 0...rings {
+                    let t = Float(i) / Float(rings)
+                    var row: [UInt32] = []
+                    for j in 0...per {
+                        let a = (Float(pnl) + Float(j) / Float(per)) / Float(panels) * 2 * .pi
+                        let r = R * t * (1 + 0.035 * sinf((Float(j) / Float(per) - 0.5) * .pi) * 0 )
+                        let y = yRim + hAt(t)
+                        let dydr = -H * 0.62 * powf(max(0.0001, 1 - t * t), -0.38) * 2 * t / R
+                        let nn = simd_normalize(V3(-dydr * cosf(a), 1, -dydr * sinf(a))) * face
+                        // a baked highlight toward the key light and shade on the far side
+                        let lit = max(0, simd_dot(simd_normalize(V3(-dydr * cosf(a), 1, -dydr * sinf(a))), simd_normalize(V3(-0.5, 0.8, 0.55))))
+                        row.append(b.vertex(V3(x + r * cosf(a), y, z + r * sinf(a)), nn, ao: 0.8 + 0.2 * t, color: col * (0.86 + 0.2 * lit)))
+                    }
+                    rows.append(row)
+                }
+                for i in 0..<rings { for j in 0..<per { b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]) } }
+            }
         }
+        dome(1); dome(-1)
+        ParkScenery.lit(b, V3(x, yRim + H + 0.02, z), rx: 0.07, ry: 0.07, rz: 0.07, color: wood, segments: 10, rings: 5)
+    }
+
+    static func towel(_ b: RoomMeshBuilder, x: Float, z: Float, yaw: Float) {
+        let first = b.mesh.vertices.count
+        let w: Float = 0.5, l: Float = 0.85
+        let cols = [c(0.96, 0.52, 0.55), c(0.99, 0.94, 0.82), c(0.35, 0.68, 0.90)]
+        for k in 0..<3 {
+            let z0 = -l + Float(k) * 2 * l / 3, z1 = z0 + 2 * l / 3 - 0.03
+            b.roundedBox(centre: V3(x + 0, 0.022, z + (z0 + z1) / 2), half: V3(w, 0.014, (z1 - z0) / 2), radius: 0.012, segments: 1, aoFloor: false, color: cols[k])
+        }
+        rotYB(b, first, V3(x, 0, z), yaw)
+    }
+
+    static func bucket(_ b: RoomMeshBuilder, x: Float, z: Float) {
+        let blue = c(0.35, 0.66, 0.92)
+        b.lathe(cx: x, cz: z, profile: [PP(r: 0.0, y: 0.0, nr: 0, ny: -1), PP(r: 0.17, y: 0.0, nr: 1, ny: -0.2), PP(r: 0.20, y: 0.04, nr: 1, ny: 0), PP(r: 0.235, y: 0.30, nr: 1, ny: 0.1), PP(r: 0.25, y: 0.32, nr: 0.6, ny: 0.8),
+                                        PP(r: 0.225, y: 0.325, nr: 0, ny: 1), PP(r: 0.215, y: 0.29, nr: -1, ny: 0.2), PP(r: 0.0, y: 0.22, nr: 0, ny: 1)], segments: 18, color: blue)
+        for k in 0...8 {
+            let a = Float(k) / 8 * .pi
+            b.roundedBox(centre: V3(x + 0.24 * cosf(a), 0.32 + 0.20 * sinf(a), z), half: V3(0.012, 0.012, 0.012), radius: 0.01, segments: 1, aoFloor: false, color: c(0.92, 0.92, 0.9))
+        }
+        // a small spade
+        b.roundedBox(centre: V3(x + 0.55, 0.03, z + 0.15), half: V3(0.025, 0.02, 0.2), radius: 0.015, segments: 1, aoFloor: false, color: c(0.95, 0.80, 0.30))
+        b.roundedBox(centre: V3(x + 0.55, 0.03, z + 0.45), half: V3(0.09, 0.014, 0.1), radius: 0.02, segments: 1, aoFloor: false, color: c(0.95, 0.80, 0.30))
     }
 
     static func sandcastle(_ b: RoomMeshBuilder, x: Float, z: Float) {
-        let sand = c(0.88, 0.72, 0.46)
-        b.roundedBox(centre: V3(x, 0.22, z), half: V3(0.62, 0.22, 0.42), radius: 0.12, segments: 3, aoFloor: false, color: sand)
-        for (dx, dz) in [(-0.5 as Float, -0.3 as Float), (0.5, -0.3), (-0.5, 0.3), (0.5, 0.3)] {
-            b.lathe(cx: x + dx, cz: z + dz, profile: [PP(r: 0.17, y: 0.3, nr: 1, ny: 0), PP(r: 0.15, y: 0.62, nr: 1, ny: 0), PP(r: 0.0, y: 0.82, nr: 0.4, ny: 1)], segments: 10, color: sand)
+        let sand = c(0.90, 0.75, 0.50), dark = c(0.84, 0.68, 0.44)
+        b.roundedBox(centre: V3(x, 0.20, z), half: V3(0.62, 0.20, 0.44), radius: 0.12, segments: 3, aoFloor: false, color: sand)
+        for (dx, dz) in [(-0.5 as Float, -0.34 as Float), (0.5, -0.34), (-0.5, 0.34), (0.5, 0.34)] {
+            b.lathe(cx: x + dx, cz: z + dz, profile: [PP(r: 0.20, y: 0.25, nr: 1, ny: 0, ao: 0.8), PP(r: 0.17, y: 0.62, nr: 1, ny: 0), PP(r: 0.2, y: 0.68, nr: 1, ny: 0.4), PP(r: 0.19, y: 0.74, nr: 0.3, ny: 1),
+                                                       PP(r: 0.07, y: 0.9, nr: 0.7, ny: 1), PP(r: 0.0, y: 0.96, nr: 0.2, ny: 1)], segments: 14, color: dark)
         }
-        b.roundedBox(centre: V3(x, 0.55, z), half: V3(0.28, 0.16, 0.2), radius: 0.08, segments: 3, aoFloor: false, color: sand)
-        b.roundedBox(centre: V3(x, 0.92, z), half: V3(0.012, 0.16, 0.012), radius: 0.008, segments: 1, aoFloor: false, color: c(0.9, 0.9, 0.85))
-        b.flatQuad(V3(x, 1.0, z), V3(x + 0.22, 0.94, z), V3(x + 0.22, 0.86, z), V3(x, 0.9, z), normal: V3(0, 0, 1), colors: [c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4)])
+        b.roundedBox(centre: V3(x, 0.55, z), half: V3(0.3, 0.2, 0.22), radius: 0.09, segments: 3, aoFloor: false, color: sand)
+        b.roundedBox(centre: V3(x, 0.95, z), half: V3(0.012, 0.15, 0.012), radius: 0.008, segments: 1, aoFloor: false, color: c(0.9, 0.9, 0.85))
+        b.flatQuad(V3(x, 1.08, z), V3(x + 0.22, 1.01, z), V3(x + 0.22, 0.93, z), V3(x, 0.98, z), normal: V3(0, 0, 1), colors: [c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4), c(0.96, 0.4, 0.4)])
     }
 }
 
@@ -276,43 +529,73 @@ enum BeachScenery {
 enum VolleyBallMesh {
     typealias V3 = SIMD3<Float>
     typealias PP = RoomMeshBuilder.ProfilePoint
-    static let panels: [V3] = [ParkShapes.srgb(0.96, 0.40, 0.42), ParkShapes.srgb(0.99, 0.98, 0.95), ParkShapes.srgb(0.28, 0.62, 0.95), ParkShapes.srgb(0.99, 0.98, 0.95),
-                               ParkShapes.srgb(1.00, 0.82, 0.28), ParkShapes.srgb(0.99, 0.98, 0.95)]
+    static let white = ParkShapes.srgb(0.99, 0.98, 0.95)
+    static let panels: [V3] = [ParkShapes.srgb(0.96, 0.40, 0.42), white, ParkShapes.srgb(0.28, 0.62, 0.95), white, ParkShapes.srgb(1.00, 0.82, 0.28), white]
 
+    /// 16 rings x 30 segments: six panels run pole to pole (five segments each) with their own vertices at every seam, so the stripe edges are crisp, and the white pole caps
+    /// have their own rings at the cap edge. Baked light: a soft highlight toward the room's key light and a cool shade underneath. `squash` scales the body (the normals stay round).
     static func build(centre: V3, spin: Float, squash: V3 = V3(1, 1, 1)) -> RoomMesh {
         let b = RoomMeshBuilder()
         b.material = .plain
         let R = VolleyTuning.ballR
-        let rings = 9, segs = 18
         let cs = cosf(spin), sn = sinf(spin)
-        var rows: [[UInt32]] = []
-        for i in 0...rings {
-            let lat = -Float.pi / 2 + Float.pi * Float(i) / Float(rings)
-            var row: [UInt32] = []
-            for j in 0...segs {
-                let lon = Float(j) / Float(segs) * 2 * .pi
-                // the panels run pole to pole around the spin axis (z): the direction in the ball's own frame
-                let d = V3(cosf(lat) * cosf(lon), sinf(lat), cosf(lat) * sinf(lon))
-                let col = abs(lat) > 1.30 ? panels[1] : panels[(j * 6 / max(segs, 1)) % 6]
-                let rx = d.x * cs - d.y * sn, ry = d.x * sn + d.y * cs
-                let n = V3(rx, ry, d.z)
-                let p = centre + V3(n.x * squash.x, n.y * squash.y, n.z * squash.z) * R
-                row.append(b.vertex(p, n, ao: 1, color: col))
-            }
-            rows.append(row)
+        let capLat: Float = 1.30
+        // latitude rows: cap (2 rings) | capEdge duplicated | 12 panel rings | capEdge duplicated | cap (2 rings)
+        let key = simd_normalize(V3(-0.5, 0.8, 0.55))
+        func shade(_ n: V3, _ base: V3) -> V3 {
+            let d = simd_dot(n, key)
+            let diffuse = 0.84 + 0.16 * max(-0.3, d)
+            var col = base * diffuse
+            if n.y < 0 { col *= simd_mix(V3(1, 1, 1), V3(0.80, 0.84, 0.95), V3(repeating: min(1, -n.y * 1.3))) }          // a cool shade underneath
+            let hl = powf(max(0, d), 22) * 0.42 + powf(max(0, d), 5) * 0.06
+            return col + V3(repeating: hl)
         }
-        for i in 0..<rings { for j in 0..<segs { b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]) } }
+        func vtx(_ lat: Float, _ lon: Float, _ base: V3) -> UInt32 {
+            let d = V3(cosf(lat) * cosf(lon), sinf(lat), cosf(lat) * sinf(lon))
+            let n = V3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z)
+            let p = centre + V3(n.x * squash.x, n.y * squash.y, n.z * squash.z) * R
+            return b.vertex(p, n, ao: 1, color: shade(n, base))
+        }
+        let panelSegs = 5
+        // (latitude, is the row for the cap above / below the seam?) as bands of rows
+        let bands: [(lat0: Float, lat1: Float, rows: Int, cap: Bool)] = [(-.pi / 2, -capLat, 2, true), (-capLat, capLat, 12, false), (capLat, .pi / 2, 2, true)]
+        for band in bands {
+            if band.cap {
+                var rows: [[UInt32]] = []
+                for i in 0...band.rows {
+                    let lat = band.lat0 + (band.lat1 - band.lat0) * Float(i) / Float(band.rows)
+                    var row: [UInt32] = []
+                    for j in 0...(6 * panelSegs) { row.append(vtx(lat, Float(j) / Float(6 * panelSegs) * 2 * .pi, white)) }
+                    rows.append(row)
+                }
+                for i in 0..<band.rows { for j in 0..<(6 * panelSegs) { b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]) } }
+            } else {
+                for pnl in 0..<6 {
+                    var rows: [[UInt32]] = []
+                    for i in 0...band.rows {
+                        let lat = band.lat0 + (band.lat1 - band.lat0) * Float(i) / Float(band.rows)
+                        var row: [UInt32] = []
+                        for j in 0...panelSegs { row.append(vtx(lat, (Float(pnl) * Float(panelSegs) + Float(j)) / Float(6 * panelSegs) * 2 * .pi, panels[pnl])) }
+                        rows.append(row)
+                    }
+                    for i in 0..<band.rows { for j in 0..<panelSegs { b.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]) } }
+                }
+            }
+        }
         return b.mesh
     }
 
-    /// A soft dark disc on the sand under the ball: smaller and darker the closer the ball is.
+    /// A soft dark disc on the sand under the ball: smaller and darker the closer the ball is. Tinted from the sand's own colour (or the court's) so it always matches.
     static func shadow(x: Float, z: Float = VolleyTuning.ballZ, height: Float, into b: RoomMeshBuilder) {
         b.material = .plain
         let k = min(1, max(0, height / 4))
         let r = VolleyTuning.ballR * (1.25 - 0.45 * k)
-        let col = ParkShapes.srgb(0.62 + 0.20 * k, 0.52 + 0.20 * k, 0.34 + 0.16 * k)
-        ParkScenery.disc(b, cx: x, cz: z, radius: r * 1.5, y: 0.02, color: simd_mix(col, ParkShapes.srgb(0.84, 0.72, 0.50), SIMD3(repeating: 0.5)))
-        ParkScenery.disc(b, cx: x, cz: z, radius: r, y: 0.024, color: col)
+        let onCourt = abs(x) < BeachScenery.courtHX && abs(z) < BeachScenery.courtHZ
+        let ground = onCourt ? BeachScenery.courtColor : BeachScenery.sandColor(x, z)
+        let dark = simd_mix(ground * V3(0.62, 0.58, 0.64), ground * V3(0.84, 0.82, 0.86), V3(repeating: k))
+        ParkScenery.disc(b, cx: x, cz: z, radius: r * 1.7, y: 0.02, color: simd_mix(dark, ground, V3(repeating: 0.72)))
+        ParkScenery.disc(b, cx: x, cz: z, radius: r * 1.3, y: 0.022, color: simd_mix(dark, ground, V3(repeating: 0.42)))
+        ParkScenery.disc(b, cx: x, cz: z, radius: r, y: 0.024, color: dark)
     }
 
     /// A flat ring on the sand (an annulus of quads).
