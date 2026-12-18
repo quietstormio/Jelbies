@@ -512,6 +512,7 @@ extension GameCare {
         case .point(let team, let out):
             AudioHub.shared.play(.volleyPoint)
             AudioHub.shared.play(.whistle, volume: 0.5)
+            for (i, a) in w.players.enumerated() where i / 2 == 1 - team { a.brain?.volleySad() }          // (the team that lost the point sags a little; the winners cheer on `.cheer`)
             A11yEvents.say(String(format: "%@%@. %d to %d", team == 0 ? "Point for you" : "Point for them", out ? ", out" : "", s.score[0], s.score[1]), .high)
         case .cheer(let team):
             for (i, a) in w.players.enumerated() where i / 2 == team { a.brain?.volleyCheer(sim: a.sim) }
