@@ -254,6 +254,7 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var gradePerfect = 0, gradeGood = 0, gradeEarly = 0, gradeLate = 0, jumpsHuman = 0, jumpMisses = 0
     /// Two players of one team jumping for the same touch of the ball (no block): the mix-up the computer teams must not make.
     var bothGo = 0
+    var maxServeWait: Float = 0
     /// Ticks the Hit button read "Spike" while the controlled body was in the air, and how many of those had a spike already planned (a second tap does nothing then).
     var spikeLabelAir = 0, spikeLabelAirPlanned = 0
     var tossAhead = 0, strikeAhead = 0, tosses = 0, hTossAhead = 0, hStrikeAhead = 0
@@ -283,6 +284,7 @@ enum VolleyHarness {
         var serverPre = 0
         var jumpOpen = [false, false]
         var jumpSerial = [-1, -1], jumpBy = [-1, -1]
+        var serveReadyAt: Float = 0
         var lastActive = [Float](repeating: 0, count: 4), prevPos = [SIMD2<Float>](repeating: .zero, count: 4)
         while s.phase != .over, Float(ticks) * dt < maxSeconds {
             ticks += 1
@@ -313,7 +315,11 @@ enum VolleyHarness {
             for e in s.takeEvents() {
                 switch e {
                 case .jump(let i, let dx, let dz, let apex, let blk): bodies[i].jump(dx: dx, dz: dz, apex: apex, block: blk)
-                    if !blk, s.lastHit >= 0 { if jumpSerial[i / 2] == s.touchSerial, jumpBy[i / 2] != i { res.bothGo += 1 }; jumpSerial[i / 2] = s.touchSerial; jumpBy[i / 2] = i }
+                    if !blk, s.lastHit >= 0 { if jumpSerial[i / 2] == s.touchSerial, jumpBy[i / 2] != i { res.bothGo += 1
+                        #if STANDALONE
+                        if ProcessInfo.processInfo.environment["DBGBOTH"] != nil { let a = jumpBy[i / 2]; print(String(format: "BOTH team%d first p%d (%.2f,%.2f act %@) then p%d (%.2f,%.2f act %@) ctl %d kind-lastHit %d touches %d ball(%.2f,%.2f) apexes", i / 2, a, s.players[a].x, s.players[a].z, "\(s.players[a].act)", i, s.players[i].x, s.players[i].z, "\(s.players[i].act)", s.controlled, s.lastHit, s.touches[i / 2], s.ball.pos.x, s.ball.z)) }
+                        #endif
+                        }; jumpSerial[i / 2] = s.touchSerial; jumpBy[i / 2] = i }
                 #if !BASESIM
                 case .face(let i, let y): bodies[i].faceYaw = y
                 #endif
@@ -338,8 +344,9 @@ enum VolleyHarness {
                     hist.append(String(format: "p%d %@ t=%.2f x=%.2f z=%.2f act=%@ q=%@", i, "\(kind)", s.clock, s.players[i].x, s.players[i].z, "\(s.players[i].act)", "\(s.players[i].tapQ)")); if hist.count > 5 { hist.removeFirst() }
                     if i >= 2, kind == .spike, let tl = s.timeToHeight(VolleyTuning.ballR) { res.spikeLand.append(SIMD3(s.xAfter(tl), s.zAfter(tl), tl)) }
                 case .touchCount(_, let c): touchesNow = c
+                case .serveReady: serveReadyAt = s.clock
                 case .serveToss(let i):
-                    res.tosses += 1
+                    res.tosses += 1; res.maxServeWait = max(res.maxServeWait, s.clock - serveReadyAt)
                     if abs(bodies[i].x) - 0.55 < VolleyTuning.drawnLine - 0.01 { res.tossAhead += 1; if i < 2 { res.hTossAhead += 1 } }
                 case .feedback(let text, _): res.callouts[text, default: 0] += 1
                 case .fault(let team): res.faults += 1; res.dbgLines.append("FAULT team \(team): " + hist.joined(separator: " | "))
@@ -350,12 +357,15 @@ enum VolleyHarness {
                     if s.lastHit < 0 { if serverPre == 1 { res.cServeNever += 1 } else { res.hServeWhiffs += 1 } }
                     else if lastKind == .serve, lastTeam == 1, team == 0 { res.cServeFaults += 1; res.cServeFaultKinds[out ? "out" : "net/own side", default: 0] += 1 }
                     else if lastKind == .serve, lastTeam == 0, team == 1 { res.hServeFaults += 1; res.hServeFaultKinds[out ? "out" : "net/own side", default: 0] += 1 }
-                    if !out, lastTeam != team {          // the ball came down in the loser's court: was his nearest player standing idle within reach?
+                    if !out, lastTeam == team {          // the ball came down in the loser's court: was his nearest player standing idle within reach?
                         let lo = 1 - team, mates = [lo * 2, lo * 2 + 1]
                         let b = SIMD2(s.ball.pos.x, s.ball.z)
                         if let n = mates.min(by: { simd_distance(SIMD2(bodies[$0].x, bodies[$0].z), b) < simd_distance(SIMD2(bodies[$1].x, bodies[$1].z), b) }) {
                             let still = s.clock - lastActive[n] >= 0.5 && simd_distance(SIMD2(bodies[n].x, bodies[n].z), b) <= 1.25
                             if lo == 0 { res.landedHuman += 1; if still { res.stillHuman += 1 } } else { res.landedComputer += 1; if still { res.stillComputer += 1 } }
+                            #if STANDALONE
+                            if still, ProcessInfo.processInfo.environment["DBGSTILL"] != nil { let q = s.players[n]; print(String(format: "STILL team%d p%d lastKind %@ lastTeam %d ball(%.2f,%.2f) body(%.2f,%.2f) want(%.2f,%.2f) wait %.2f act %@ cd %.2f idleFor %.1f flightLeft? hits %d serial %d lastHit %d", lo, n, "\(lastKind)", lastTeam, b.x, b.y, bodies[n].x, bodies[n].z, q.wantX, q.wantZ, q.wait, "\(q.act)", q.cooldown, s.clock - lastActive[n], s.rallyHits, s.touchSerial, s.lastHit)) }
+                            #endif
                         }
                     }
                     let how = out ? "out(\(hit) \(lastKind))" : (lastTeam == team ? "landed(\(lastKind))" : "dropped(\(lastKind))")
