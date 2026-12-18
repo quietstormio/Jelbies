@@ -79,6 +79,11 @@ struct VolleyDrive {
     var logLine = ""
     /// The ball's predicted meeting with this body (the sim's prediction, handed over every step by the glue; counted down here). Nothing reads it yet but the log.
     var plan: VolleyContactPlan?
+    /// The spike pose's own state (see `spikePose`): the snap window length, the pitch the snap started from, the spike clock at the hit (-1: not hit yet), the crown's offset to the ball, the rest crown point.
+    var etaS: Float = -1
+    var snapW: Float = 0, pitchAtSnap: Float = 0, hitAt: Float = -1, snapped = false
+    var dOff = SIMD3<Float>.zero
+    var crownL: SIMD3<Float>?
 }
 
 extension BlobBrain {
@@ -140,6 +145,7 @@ extension BlobBrain {
         guard volley.active, volley.phase == .air || volley.phase == .crouch, volley.spikeT < 0 else { return }
         volley.spikeT = 0
         volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
+        volley.etaS = -1; volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         jellyKick = max(jellyKick, 0.6)
     }
 
@@ -237,6 +243,7 @@ extension BlobBrain {
         guard volley.active else { return }
         volley.hit = true
         volley.plan = nil
+        if volley.spikeT >= 0, volley.hitAt < 0 { volley.hitAt = volley.spikeT }
         let z = sim.centroid().z
         volley.press = (SIMD3(ball.x, ball.y, z), VolleyTuning.ballR * 0.97, Self.volleyPressTime)
         let hard: Float = kind == .spike ? 1.0 : kind == .block ? 0.95 : kind == .serve ? 0.8 : kind == .dig ? 0.7 : 0.6
@@ -426,7 +433,7 @@ extension BlobBrain {
         switch v.phase {
         case .crouch, .diveCrouch: return (-0.30, -1.15, 0.04, 0.05, 1)                    // wound back
         case .air:
-            if v.spikeT >= 0 { return (0.55, 0.25, 0.08, 0.05, 1) }                           // tucked in along the lean
+            if v.spikeT >= 0 { return v.snapped ? (0.55, 0.25, 0.08, 0.05, 1) : (1.1, 0.85, 0.06, 0.04, 1) }          // thrown up and back for the wind-up, tucked in along the lean once he snaps
             if v.block { return (1.1, 0.85, 0.06, 0.04, 1) }                                   // thrown up and held: the wall
             return v.t < 0.12 ? (1.1, 0.85, 0.06, 0.035, 1) : (0.7, 0.5, 0.05, 0.06, 1)      // thrown up at take-off, then a balancing flap
         case .dive, .slide: return (0.9, 0.35, 0.10, 0.05, 1)
@@ -469,14 +476,18 @@ extension BlobBrain {
             var sy = (1 - 0.21 * amp) + (stretch - (1 - 0.21 * amp)) * ease(t / 0.09)
             var pitchGoal: Float = 0
             var yawNow = volley.yaw0
+            var spikeOff = SIMD2<Float>.zero, spikeLift: Float = 0
             if volley.spikeT >= 0 {
                 volley.spikeT += dt
-                let s = volley.spikeT
-                let lean = ease(s / 0.20)
-                let out = 1 - ease((u - 0.74) / 0.24)          // righted again before the landing
-                pitchGoal = 1.02 * lean * out
-                yawNow = volley.yaw0 + wrapAngle(facingNet - volley.yaw0) * ease(s / 0.16)
-                sy -= 0.07 * lean * out                         // the tuck
+                let arc: (Float) -> (SIMD2<Float>, Float) = { [self] uu in
+                    var xz0 = volley.from + (volley.to - volley.from) * ease(uu); xz0.x = ownSide(xz0.x); xz0.y = ownZ(xz0.y)
+                    return (xz0, volley.apex * amp * 4 * uu * (1 - uu))
+                }
+                let sp = spikePose(sim, dt: dt, t: t, T: T, u: u, sy: sy, arc: arc, facingNet: facingNet)
+                pitchGoal = sp.pitch
+                yawNow = volley.yaw0 + wrapAngle(facingNet - volley.yaw0) * ease(volley.spikeT / 0.16)
+                sy += sp.dsy
+                spikeOff = sp.dxz; spikeLift = sp.dlift
                 tuckNow = 0.02
             } else if volley.block {
                 // the wall: square to the net, stretched tall and held
@@ -486,11 +497,12 @@ extension BlobBrain {
                 yawNow = volley.yaw0 + wrapAngle((volley.faceYaw ?? restY) - volley.yaw0) * ease(t / 0.4)
             }
             let pitchBefore = volley.pitchNow
-            volley.pitchNow += (pitchGoal - volley.pitchNow) * min(1, dt * 24)
+            if volley.spikeT >= 0 { volley.pitchNow = pitchGoal } else { volley.pitchNow += (pitchGoal - volley.pitchNow) * min(1, dt * 24) }
             if volley.spikeT >= 0 { volley.pitchRate = (volley.pitchNow - pitchBefore) / max(dt, 1e-4); volley.pitchPeak = max(volley.pitchPeak, abs(volley.pitchRate)) }
             var xz = volley.from + (volley.to - volley.from) * ease(u)
+            if spikeOff != .zero { xz += spikeOff; xz = clearOfMate(xz, from: volley.from) }
             xz.x = ownSide(xz.x); xz.y = ownZ(xz.y)
-            place(sim, xz: xz, yaw: yawNow, pitch: volley.pitchNow, squash: sy * (1 - volley.recoil * 0.5), lift: h, strength: k)
+            place(sim, xz: xz, yaw: yawNow, pitch: volley.pitchNow, squash: sy * (1 - volley.recoil * 0.5), lift: h + spikeLift, strength: k)
             tuckNow = max(tuckNow, 0.05 * amp * sinf(.pi * u))
             if t >= T {
                 volley.phase = .land; volley.t = 0; volley.yaw0 = yawNow
@@ -618,6 +630,75 @@ extension BlobBrain {
     }
 
     static let volleyFlipGrip: Float = 0.15
+    /// Measured over 96 simulator spikes (2026-12-18): the sim's contact came a median 0.05 s before the plan's nominal-body prediction (the leaning head's reach zone is nearer the ball than the upright body's).
+    static let spikeEtaBias: Float = 0.05
+
+    // MARK: SPIKE POSE (2026-12-18). A thin layer: it reads only `volley.plan` (where / when the ball meets this body) and the spike clock; the sim's rules never see it.
+    //   rise -> wind-up (a small lean BACK, a little stretch, the arms thrown up and back, the head turned to the ball) -> the SNAP forward through upright, timed so the middle of the snap
+    //   (peak pitch rate) is the predicted contact -> follow-through in a forward lean with the squash of the hit -> righted before the landing. During the snap the crown is carried onto the ball
+    //   by a small bounded offset (x toward the net, lift, z) so the head, not empty air, takes it. Swap this block (and `crownWorld`) to change the move; nothing else depends on it.
+
+    /// The pose of one tick of a spike: the pitch (set directly, no filter), the squash it adds, and the offset of the body from its jump arc.
+    private func spikePose(_ sim: SoftBody, dt: Float, t: Float, T: Float, u: Float, sy: Float, arc: (Float) -> (SIMD2<Float>, Float), facingNet: Float) -> (pitch: Float, dsy: Float, dxz: SIMD2<Float>, dlift: Float) {
+        let s = volley.spikeT
+        let big: Float = amplitude < 0.7 ? 0.7 : 1          // (Reduce Motion: the same move, smaller)
+        let cock: Float = -0.25 * big, follow: Float = 0.70 * big
+        let hit = volley.hitAt >= 0
+        // seconds until the contact (negative after it); with no plan (never predicted) a swing at 0.25 s
+        // (the head is carried up toward the ball, so the contact comes that much sooner than the plan's nominal body says: the schedule counts down to the earlier instant)
+        // the countdown to the contact: its own clock, eased toward each new plan (the plan is re-predicted every step and may jump; the pose must not), and the head being carried up
+        // toward the ball brings the contact sooner than the plan's nominal body says
+        let vy = max(0.8, -(volley.plan?.ballVel.y ?? 0))
+        let want = max(0, (volley.plan?.eta ?? max(0.25 - s, 0)) - Self.spikeEtaBias - min(0.12, max(0, volley.dOff.y) / vy))
+        if volley.etaS < 0 { volley.etaS = want } else {
+            volley.etaS -= dt
+            volley.etaS += max(-0.6 * dt, min(0.6 * dt, (want - volley.etaS) * 0.3))
+            volley.etaS = max(volley.etaS, 0)
+        }
+        let eta: Float = hit ? -(s - volley.hitAt) : volley.etaS
+        if volley.snapW == 0 { volley.snapW = min(0.20, max(0.07, max(eta, 0) / 0.66)) }
+        let W = volley.snapW
+        let us = min(1, max(0, (-eta + 0.66 * W) / W))          // 0...1 through the snap; the contact is at 0.66 (inside the fastest third)
+        let pre = cock * ease(s / 0.10)
+        if us <= 0 { volley.pitchAtSnap = pre }
+        volley.snapped = us > 0.02
+        var pitch = volley.pitchAtSnap + (follow - volley.pitchAtSnap) * ease(us)
+        let uC = hit ? u : u + max(eta, 0) / T
+        let outStart = max(0.72, min(uC + 0.10, 0.92))
+        pitch *= 1 - ease((u - outStart) / (0.99 - outStart))          // righted again before the landing
+        // the crown goes where the ball will be
+        if !hit, let pl = volley.plan {
+            let (xzc, hc) = arc(min(1, (t + max(eta, 0)) / T))
+            let pc = volley.pitchAtSnap + (follow - volley.pitchAtSnap) * ease(0.66)
+            let crown = crownWorld(sim, xz: xzc, yaw: facingNet, pitch: pc, sy: sy, lift: hc)
+            let want = SIMD3(pl.point.x, pl.point.y - VolleyTuning.ballR * 0.97, pl.point.z)
+            var d = want - crown
+            d.x = max(-0.5, min(0.5, d.x)); d.y = max(-0.15, min(0.45, d.y)); d.z = max(-0.35, min(0.35, d.z))
+            volley.dOff += (d - volley.dOff) * min(1, dt * 18)
+        }
+        let theta = -eta
+        let wIn = ease((theta + 0.20) / 0.20)
+        let wOut = theta > 0.06 ? 1 - ease((theta - 0.06) / 0.25) : 1
+        let w = wIn * wOut * big
+        let stretch = 0.06 * ease(s / 0.10) * (1 - ease(us))
+        let squashAfter = 0.07 * ease(us) * (1 - ease((u - outStart) / (0.99 - outStart)))
+        return (pitch, stretch - (hit || us > 0.66 ? squashAfter : 0), SIMD2(volley.dOff.x * w, volley.dOff.z * w), volley.dOff.y * w)
+    }
+
+    /// The top of the head in the world for a given pose (anchor from the jump arc, grounded the way `place` grounds it): the rest mesh's highest point carried through the attractor's transform.
+    private func crownWorld(_ sim: SoftBody, xz: SIMD2<Float>, yaw y: Float, pitch p: Float, sy: Float, lift l: Float) -> SIMD3<Float> {
+        if volley.crownL == nil {
+            var top = -Float.infinity
+            for i in 0..<sim.n { top = max(top, (sim.restPosition(i) - sim.restCentroid).y) }
+            var sum = SIMD3<Float>.zero, k: Float = 0
+            for i in 0..<sim.n { let o = sim.restPosition(i) - sim.restCentroid; if o.y > top - 0.03 { sum += o; k += 1 } }
+            volley.crownL = sum / max(k, 1)
+        }
+        let c = volley.crownL ?? .zero
+        let q = yawQ(y, pitch: p), sxz = 1 / sy.squareRoot()
+        let ay = abs(p) > 0.02 ? sim.groundedAnchorY(rotation: q, squash: sy) : sim.restCentroid.y * sy + sim.floorY
+        return SIMD3(xz.x, ay + l, xz.y) + simd_float3x3(q) * SIMD3(c.x * sxz, c.y * sy, c.z * sxz)
+    }
 
     /// The move is over: the soft body goes back to the walking pose (the next hop / cheer may start at once).
     private func volleyFinishMove(_ sim: SoftBody) {
@@ -631,6 +712,7 @@ extension BlobBrain {
         #endif
         volley.pitchNow = 0; volley.tuck = 0; volley.spikeT = -1; volley.block = false; volley.faceYaw = nil
         volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
+        volley.etaS = -1; volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         armDirW = 0; armDirOut = 0; volley.armA = 0
         currentPose(sim)
         // the heading hands over smoothly: what he is drawn at carries on (a twist that unwinds), the root yaw the sim sees goes to the ball / rest heading as before
@@ -675,12 +757,12 @@ extension BlobBrain {
         else if n.z < -0.3 { part = "back" }
         else if n.y > 0.35 { part = "crown" }
         else { part = "side" }
-        let net = -volley.side
+        let net = volley.side
         let f = SIMD2(sinf(yaw), cosf(yaw))
         let faces = f.x * net
         let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, extra)
-        volley.logLine = line
-        volley.spikeHit = volley.spikeT >= 0; volley.hitRate = abs(volley.pitchRate)
+        if !volley.spikeHit { volley.logLine = line; volley.hitRate = abs(volley.pitchRate) }
+        volley.spikeHit = volley.spikeT >= 0
         print("HITLOG \(line)")
     }
 }

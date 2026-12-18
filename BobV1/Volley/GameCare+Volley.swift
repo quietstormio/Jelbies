@@ -31,6 +31,7 @@ final class VolleyWork {
     var demoT: Float = 0
     var rotated = false
     var demoStage = 0
+    var demoTeam = 0
     var slowLeft: Float = 0
     /// Recent ball centres (the trail) and sand puffs (x, z, age seconds, size).
     var trail: [SIMD3<Float>] = []
@@ -317,7 +318,7 @@ extension GameCare {
                     if Self.startVolleyFrames % 120 == 0 { volleyAidLog("STARTVOLLEY blocked: \(why)\n") } }          // (retries every step until the room allows it)
                 else {
                     Self.startVolleyPending = false
-                    startVolley(jelly: 0, mode: .match(volley.book.chosen), seed: UInt64(max(UserDefaults.standard.integer(forKey: "VolleySeed"), 1)))
+                    startVolley(jelly: 0, mode: .match(UserDefaults.standard.string(forKey: "VolleyTier").flatMap(VolleyTier.init(rawValue:)) ?? volley.book.chosen), seed: UInt64(max(UserDefaults.standard.integer(forKey: "VolleySeed"), 1)))
                 }
             }
         }
@@ -601,19 +602,26 @@ extension GameCare {
             let b = s.ball
             s.setStick(SIMD2(max(-1, min(1, (b.pos.x - p.x) / 0.9)), max(-1, min(1, (b.z - p.z) / 0.9))))
             if p.act == .stand, let r = s.ring, abs(r.tau - r.lead) < 0.03 { s.tap() }
-        case "spikeset":          // capture aid: `-VolleyDemo spikeset` throws a high set to a net player every 5 s (`-VolleyDemoTeam 0|1|2`: our side, theirs, alternating), the computer plays it (a spike each time)
-            s.autoMove = true; s.autoJump = true
-            if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
-            if s.phase == .rally, s.ring == nil || s.clock - w.demoT > 5 {
-                if s.clock - w.demoT > 5 {
-                    w.demoT = s.clock; w.demoStage += 1
-                    let want = UserDefaults.standard.object(forKey: "VolleyDemoTeam") == nil ? 0 : UserDefaults.standard.integer(forKey: "VolleyDemoTeam")
-                    let team = want == 2 ? w.demoStage % 2 : want
-                    let sd: Float = team == 0 ? -1 : 1
-                    let k = Float(w.demoStage % 5) - 2
-                    s.debugRally(possession: team, touches: 2)
-                    s.debugBall(pos: SIMD2(sd * (1.25 + 0.18 * k), 3.0 + 0.12 * k), vel: SIMD2(0, 0.0), z: 0.2 * k)
-                }
+        case "spikeset":          // capture aid: `-VolleyDemo spikeset` throws a high set to a net player every 5 s and he spikes it (`-VolleyDemoTeam 0|1|2`: our side with the player's own taps, theirs by the computer, alternating; `-VolleyTapOffset s` taps that many seconds early (-) or late (+) of the ideal moment; `-VolleyTier tidal` so the rivals attack)
+            guard s.phase != .intro else { return }
+            if s.clock - w.demoT > 5 || w.demoT > s.clock || (s.phase != .rally && s.clock - w.demoT > 1.5) {          // (a point ended: the next set comes at once; the score is wiped so the match never ends)
+                w.demoT = s.clock; w.demoStage += 1
+                s.score = [0, 0]; s.winner = nil
+                let want = UserDefaults.standard.object(forKey: "VolleyDemoTeam") == nil ? 0 : UserDefaults.standard.integer(forKey: "VolleyDemoTeam")
+                w.demoTeam = want == 2 ? w.demoStage % 2 : want
+                let sd: Float = w.demoTeam == 0 ? -1 : 1
+                let k = Float(w.demoStage % 5) - 2
+                let bx = w.demoTeam == 0 ? max(-1.9, min(-0.95, p.x + 0.8)) : sd * (1.25 + 0.18 * k)
+                s.debugRally(possession: w.demoTeam, touches: 2)
+                s.debugBall(pos: SIMD2(bx, 3.0 + 0.12 * k), vel: .zero, z: w.demoTeam == 0 ? max(-0.6, min(0.6, p.z)) : 0.2 * k)
+            }
+            if w.demoTeam == 0, s.phase == .rally {
+                let b = s.ball
+                let tx = s.ring?.x ?? b.pos.x, tz = s.ring?.z ?? b.z
+                s.setStick(SIMD2(max(-1, min(1, (tx - p.x) / 0.9)), max(-1, min(1, (tz - p.z) / 0.9))))
+                let off = Float(UserDefaults.standard.double(forKey: "VolleyTapOffset"))
+                if p.act == .stand, let r = s.ring, r.tau - r.lead - off < 0.017 { s.tap() }
+                if UserDefaults.standard.object(forKey: "VolleyTap2") != nil, p.act == .jump, !p.grounded, !p.spikePlanned, p.actT > 0.15 + Float(UserDefaults.standard.double(forKey: "VolleyTap2")) { s.tap() }
             }
         case "dig":
             guard s.phase == .rally else { return }
