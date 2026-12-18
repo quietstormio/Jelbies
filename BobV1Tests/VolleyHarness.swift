@@ -254,6 +254,8 @@ struct VolleyMatchResult { var win: Bool; var score: [Int]; var seconds: Float; 
     var gradePerfect = 0, gradeGood = 0, gradeEarly = 0, gradeLate = 0, jumpsHuman = 0, jumpMisses = 0
     /// Two players of one team jumping for the same touch of the ball (no block): the mix-up the computer teams must not make.
     var bothGo = 0
+    /// Ticks the Hit button read "Spike" while the controlled body was in the air, and how many of those had a spike already planned (a second tap does nothing then).
+    var spikeLabelAir = 0, spikeLabelAirPlanned = 0
     var tossAhead = 0, strikeAhead = 0, tosses = 0, hTossAhead = 0, hStrikeAhead = 0
     var cServeIntent: [String: Int] = [:], hServeIntent: [String: Int] = [:]
     var stillHuman = 0, stillComputer = 0, landedHuman = 0, landedComputer = 0
@@ -299,6 +301,7 @@ enum VolleyHarness {
             if let m = manualSwitchAt, s.clock >= m, res.manualSwitches == 0 { s.switchTo(1 - s.controlled, manual: true) }
             for i in 0..<4 { let q = SIMD2(bodies[i].x, bodies[i].z); if simd_length(q - prevPos[i]) > 0.004 || bodies[i].ph != .ground || s.players[i].act != .stand { lastActive[i] = s.clock }; prevPos[i] = q }
             let tapBefore = s.players[s.controlled].tapT, ctl = s.controlled
+            if s.hitLabel == "Spike", s.players[ctl].act == .jump, !s.players[ctl].grounded { res.spikeLabelAir += 1; if s.players[ctl].spikePlanned { res.spikeLabelAirPlanned += 1 } }
             script.drive(&s, dt: dt)
             if ctl == s.controlled, s.phase == .rally, s.lastHit >= 0, s.players[ctl].tapT != tapBefore, s.players[ctl].tapT >= 0, s.players[ctl].act == .jump || s.players[ctl].act == .dive {
                 // the scripted player's own tap, graded at the tap (a Block tap is not graded)

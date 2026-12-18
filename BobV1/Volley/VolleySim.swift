@@ -420,7 +420,8 @@ nonisolated struct VolleySim: Sendable {
         if servePending, serverIndex == controlled { return "Serve!" }
         guard phase == .rally else { return "Hit" }
         let p = players[controlled]
-        if p.act == .jump, !p.grounded { return "Spike" }
+        if p.act == .jump, !p.grounded { return !p.spikePlanned && p.actT > T.crouch + 0.02 ? "Spike" : "Hit" }          // ("Spike" in the air only when a second tap really leans him into one: see `action`)
+        if lastHit < 0, serverIndex == controlled, phase == .rally { return "Hit" }          // (his own serve is on its way: nothing more to press)
         if blockSituation(controlled) { return "Block" }
         if let tm = timing(for: controlled) {
             if tm.dig, ball.pos.y < 1.4 { return "Dig" }

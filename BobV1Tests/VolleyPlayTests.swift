@@ -82,4 +82,30 @@ final class VolleyPlayTests: XCTestCase {
         s.setBody(i, x: -(T.drawnLine + T.bodyHalf + 0.01), z: 0, lift: 0, top: 1.35, grounded: true)
         XCTAssertTrue(s.serverBehindLine); XCTAssertEqual(s.hitLabel, "Toss")
     }
+
+    // MARK: 5 · teaching the controls
+
+    /// The help words are short, five rows (the coach card has five steps), Title Case headings, and say nothing about screen directions beyond the left half to walk and the big button.
+    func testHelpRowsAreShortAndPlain() {
+        let rows = VolleyHelp.rows
+        XCTAssertEqual(rows.count, VolleyFlow.coachSteps)
+        XCTAssertEqual(rows.map { $0.1 }, ["Tap to Hit", "Time It", "Spike", "Aim (Extra)", "Serve and Win"])
+        for r in rows {
+            XCTAssertLessThanOrEqual(r.2.count, 175, "\(r.1): too long to read aloud")
+            XCTAssertFalse(r.2.localizedCaseInsensitiveContains("swipe"), r.1)
+            XCTAssertFalse(r.2.localizedCaseInsensitiveContains("toward"), r.1)
+            XCTAssertFalse(r.2.localizedCaseInsensitiveContains("press"), "\(r.1): the game says tap")
+        }
+        XCTAssertTrue(rows.map { $0.2 }.joined(separator: " ").contains("left half of the screen"))
+        XCTAssertEqual(rows.map { $0.2 }.joined(separator: " ").components(separatedBy: "left").count - 1, 1, "no direction words except the left half to walk")
+        XCTAssertTrue(rows[3].2.contains("You never have to"), "aiming is optional")
+    }
+
+    /// The button says Spike in the air only when a second tap would really lean him into one (never when the spike is already planned): over whole matches of a player who also taps a second time.
+    func testSpikeLabelInTheAirIsTruthful() {
+        let bot = VolleyScriptProfile.ordinary.with("spike") { $0.alwaysSpike = true }
+        var air = 0, planned = 0
+        for t in VolleyTier.allCases { for k in 0..<12 { let m = VolleyHarness.play(tier: t, seed: 90 + UInt64(k) * 7919, profile: bot); air += m.spikeLabelAir; planned += m.spikeLabelAirPlanned } }
+        XCTAssertEqual(planned, 0, "the label said Spike in the air \(planned) times with the spike already planned (of \(air))")
+    }
 }

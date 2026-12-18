@@ -7,14 +7,14 @@ import Foundation
 
 enum VolleyHelp {
     /// The "How to Play" rows of the volleyball lobby (also the five steps of the first-match card, shown on the court right before the first serve). Every sentence is checked against the code:
-    /// walking = the left-half stick (VolleyChrome.courtLayer); Hit = the bottom-right button, whose label is Bump / Set / Spike (VolleySim.hitLabel); the ring = VolleyScene.timingRing, gold in the Perfect window;
-    /// aim = a slide on Hit (VolleyChrome.hit -> VolleySim.setAim); serve = Toss, then Serve! at the gold arc (VolleySim.tap, serveArc); a point = VolleySim.landed (the fourth-touch fault is left to the in-game "4 touches" call-out); pay = VolleyFlow.settle.
+    /// walking = the left-half stick (VolleyChrome.courtLayer); Hit = a single TAP on the bottom-right button, which jumps and hits, the game picks the move and the label says it (Bump / Set / Spike / Dig / Block, VolleySim.hitLabel); a plain tap on a high ball at the net is already a smash;
+    /// the ring = VolleyScene.timingRing, gold in the Perfect window; aim = an optional slide on Hit (VolleyChrome.hit -> VolleySim.setAim), a tap alone never needs it; serve = Toss, then Serve! at the gold arc (VolleySim.tap, serveArc); a point = VolleySim.landed; pay = VolleyFlow.settle.
     @MainActor static var rows: [(LobbyIcon.Kind, String, String)] { [
-        (.tap, "Move and Hit", "Drag on the left half of the screen to walk your Jelmiko. Press Hit at the bottom right to bump, set and spike."),
-        (.ring, "Time Your Hit", "A ring shrinks onto the sand where the ball will land. Press Hit as it closes: gold means Perfect."),
-        (.spike, "Aim Your Hit", "Press Hit and slide your thumb toward where you want the ball to go."),
-        (.ball, "Serve", "On your serve, press Toss, then press Serve! as the dot reaches the gold arc."),
-        (.trophy, "Win the Match", "First to \(VolleyTuning.pointsToWin) points wins. You lose the point if the ball lands on your side or your hit goes out. Win to earn JellyCoins and open the next court."),
+        (.tap, "Tap to Hit", "Drag on the left half of the screen to walk. Tap the big button to jump and hit. The button tells you the move."),
+        (.ring, "Time It", "A ring closes on the sand. Tap as it closes. Gold means Perfect."),
+        (.spike, "Spike", "On a high ball at the net the button says Spike. Tap to smash it."),
+        (.ball, "Aim (Extra)", "Slide your thumb on the big button to send the ball where you want. You never have to."),
+        (.trophy, "Serve and Win", "Your Jelmiko walks behind the line to serve. Tap Toss, then tap Serve! as the dot reaches the gold arc. First to \(VolleyTuning.pointsToWin) points wins JellyCoins and opens the next court."),
     ] }
 
     /// The card header's SF Symbol for each row's lobby icon (the lobby icons are drawn shapes, the card takes a symbol).
