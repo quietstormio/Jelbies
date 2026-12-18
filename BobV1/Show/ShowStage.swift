@@ -74,13 +74,15 @@ nonisolated enum ShowModels {
         }
         b.material = .plain
         // a soft spotlight halo on the backdrop behind the stage middle (plain, a little lighter than the wall: the glow material paints the sky)
-        for (r, hex) in [(3.0, 0x5A4878), (2.1, 0x66548A), (1.3, 0x72609A)] as [(Float, UInt32)] {
+        // each ring on its own depth step: three coplanar discs z-fought into blocks
+        for (layer, (r, hex)) in ([(3.0, 0x5A4878), (2.1, 0x66548A), (1.3, 0x72609A)] as [(Float, UInt32)]).enumerated() {
+            let lz = backdropZ + 0.02 + Float(layer) * 0.03
             b.color = srgb(hex)
             let N = 40
             for j in 0..<N {
                 let a0 = Float(j) / Float(N) * 2 * .pi, a1 = Float(j + 1) / Float(N) * 2 * .pi
                 let cy: Float = 2.6
-                b.flatQuad(SIMD3(0, cy, backdropZ + 0.02), SIMD3(cosf(a0) * r, cy + sinf(a0) * r * 0.8, backdropZ + 0.02), SIMD3(cosf(a1) * r, cy + sinf(a1) * r * 0.8, backdropZ + 0.02), SIMD3(0, cy, backdropZ + 0.02), normal: SIMD3(0, 0, 1))
+                b.flatQuad(SIMD3(0, cy, lz), SIMD3(cosf(a0) * r, cy + sinf(a0) * r * 0.8, lz), SIMD3(cosf(a1) * r, cy + sinf(a1) * r * 0.8, lz), SIMD3(0, cy, lz), normal: SIMD3(0, 0, 1))
             }
         }
         // (show-line-r1 pass 2, the owner: "remove that beam thing": the two red side curtains and the valance are gone; the waiting row stands whole in front of the backdrop)
