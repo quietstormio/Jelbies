@@ -596,8 +596,8 @@ extension BlobBrain {
         }
         let L = min(VolleyTuning.diveReach, max(0.4, gap - 0.45))
         volley.diveD = d; volley.diveL = L; volley.diveGap = gap
-        // (the sim's eta is when the ball enters its generous dig zone; a body that is already travelling toward it touches about a third sooner)
-        volley.diveTc = min(0.26, max(0.07, 0.65 * tc))
+        // (the sim's eta is when the ball enters its generous dig zone; a body that is already travelling toward it touches in about half the time)
+        volley.diveTc = min(0.26, max(0.07, 0.5 * tc))
         volley.hit = false; volley.hitRate = 0
         volley.diveYaw = atan2f(d.x, d.y)
         volley.to = clearOfMate(volley.from + d * L, from: volley.from)
