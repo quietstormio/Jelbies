@@ -51,6 +51,57 @@ final class VolleyLedgerTests: XCTestCase {
         return c.care.volley.live ? c : nil
     }
 
+    /// Serve-only proof on the real bodies (volley-serve-r1): matches played as usual, but the moment a serve has been received (a second touch) the point is handed to the RECEIVING side with
+    /// `forcePoint`, so the serve alternates between the two sides and every match gives about five serves in a fraction of the time. A serve that is never touched by the receiver ends by itself
+    /// (never struck, out, into the net, landed). One `LEDGER` line per serve in ledger_serves.txt (end `forced` with n >= 2 = the serve was received). SERVES = matches per level per script (default 4).
+    func testVolleyServeLoop() throws {
+        guard let dir = env("DIR"), env("SERVES") != nil else { throw XCTSkip("set TEST_RUNNER_VOLLEY_LEDGER_DIR and _SERVES to run the serve loop") }
+        let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let scripts = (env("SCRIPTS") ?? "ideal,sloppy,idle").split(separator: ",").map(String.init)
+        let tiers = (env("TIERS") ?? "sandcastle,shore,reef,tidal").split(separator: ",").compactMap { VolleyTier(rawValue: String($0)) }
+        let per = Int(env("SERVES") ?? "") ?? 4
+        let seed0 = UInt64(env("SEED0") ?? "") ?? 9000
+        let minutes = Double(env("MINUTES") ?? "") ?? 60
+        let saved = (VolleyTuning.hard, VolleyTuning.old, VolleyTuning.facing, VolleyTuning.keepApart)
+        VolleyTuning.hard = false; VolleyTuning.old = env("OLD") == "1"; VolleyTuning.facing = true; VolleyTuning.keepApart = true
+        VolleyLedger.on = true
+        defer { VolleyLedger.on = false; (VolleyTuning.hard, VolleyTuning.old, VolleyTuning.facing, VolleyTuning.keepApart) = saved }
+        let out = folder.appendingPathComponent("ledger_serves.txt")
+        try? FileManager.default.removeItem(at: out)
+        append("HEADER serve-loop old=\(VolleyTuning.old) matches_per_tier_per_script=\(per) seed0=\(seed0) scripts=\(scripts) tiers=\(tiers.map(\.rawValue))", to: out)
+        let start = Date()
+        outer: for m in 0..<per {
+            for script in scripts {
+                guard let prof = Self.profile(script) else { continue }
+                for tier in tiers {
+                    if Date().timeIntervalSince(start) > minutes * 60 { append("CUTOFF at match \(m)", to: out); break outer }
+                    let seed = seed0 + UInt64(m) * 7919 + UInt64(tier.index) * 104729
+                    guard let c = court(seed: seed, tier: tier) else { append("SKIPPED seed=\(seed)", to: out); continue }
+                    var scr = VolleyScript(prof, seed: seed)
+                    let dt = c.room.actors[0].sim.stepDt
+                    var ticks = 0, done = 0
+                    while c.care.volley.live, c.sim.phase != .over, ticks < 60 * 300 {
+                        var s = c.sim
+                        scr.drive(&s, dt: dt)
+                        if s.phase == .rally, s.led.touches.count >= 2, s.lastHit >= 0 {          // the serve was received: hand the point to the receiving side (side out: the serve alternates)
+                            let receiving = 1 - s.led.serverTeam
+                            s.forcePoint(team: receiving)
+                        }
+                        c.care.volley.sim = s
+                        c.step(); ticks += 1
+                        let n = c.sim.led.records.count
+                        if n > done {
+                            for k in done..<n { append(Self.line(route: "serve", seed: seed, tier: tier, script: script, match: m + 1, point: k + 1, r: c.sim.led.records[k]), to: out) }
+                            done = n
+                        }
+                    }
+                }
+            }
+        }
+        append("DONE serve-loop wall_seconds=\(Int(Date().timeIntervalSince(start)))", to: out)
+    }
+
     func testVolleyLedger() throws {
         guard let dir = env("DIR"), !dir.isEmpty else { throw XCTSkip("set TEST_RUNNER_VOLLEY_LEDGER_DIR to run the point ledger") }
         let folder = URL(fileURLWithPath: dir, isDirectory: true)

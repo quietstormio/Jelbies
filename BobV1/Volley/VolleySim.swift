@@ -673,6 +673,7 @@ nonisolated struct VolleySim: Sendable {
             }
             runAI(dt: dt)
         case .rally:
+            followServer(dt: dt)
             stepBall(dt: dt)
             // soft-lock guard: a rally that somehow never ends is called for whoever did not touch last
             if phase == .rally, phaseT > 60 { awardPoint(lastHit >= 0 ? 1 - players[lastHit].team : 1 - server, out: false, cause: .softLock); return }
@@ -696,6 +697,15 @@ nonisolated struct VolleySim: Sendable {
             ring = nil
             if !VolleyTuning.old { restBall(dt: dt) }          // (the ball always comes to rest on the sand: never left hanging)
         }
+    }
+
+    /// volley-serve-r1: a tossed ball that nobody has struck yet stays over its server in DEPTH. The server's body drifts in z after the toss (he is still walking to his wish, the jump and the
+    /// partner-keeping nudge him) while the ball kept the depth it was tossed at: on real bodies that left the ball 0.8..1.0 u beside him, past `zReach`, and the serve was never struck (7.5 % of the
+    /// computer's serves, the ledger). The toss is thrown straight up from his head; it now follows his depth until the first touch. Old play (`VolleyTuning.old`) is unchanged.
+    private mutating func followServer(dt: Float) {
+        guard !VolleyTuning.old, lastHit < 0, players.indices.contains(serverIndex) else { return }
+        ball.z += (players[serverIndex].z - ball.z) * min(1, 12 * dt)
+        ball.vz = 0
     }
 
     private mutating func restBall(dt: Float) {
