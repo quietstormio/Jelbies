@@ -217,7 +217,7 @@ extension BlobBrain {
         volley.to.x = ownSide(volley.to.x); volley.to.y = ownZ(volley.to.y)
         volley.dvPitch = -0.10; volley.dvPeak = 0; volley.digHit = false; volley.shakeT = -1
         #if targetEnvironment(simulator)
-        if Self.spikeLogOn { print(String(format: "DIGLOG start wallclock %.3f from(%.2f,%.2f) dir(%.2f,%.2f) gap %.2f L %.2f tc %.3f predicted %d", Date().timeIntervalSince1970, from.x, from.y, d.x, d.y, gap, L, volley.diveTc, (volley.plan?.predicted ?? false) ? 1 : 0)) }
+        if Self.spikeLogOn { Self.aidFile(String(format: "DIGLOG start wallclock %.3f from(%.2f,%.2f) dir(%.2f,%.2f) gap %.2f L %.2f tc %.3f predicted %d", Date().timeIntervalSince1970, from.x, from.y, d.x, d.y, gap, L, volley.diveTc, (volley.plan?.predicted ?? false) ? 1 : 0) + "\n") }
         #endif
     }
     private func volleyDiveRate(_ pitch: Float, _ dt: Float) {
@@ -226,7 +226,7 @@ extension BlobBrain {
     }
     private func volleyDigEnd() {
         #if targetEnvironment(simulator)
-        if Self.spikeLogOn { print(String(format: "DIGLOG end wallclock %.3f hit %d hitRate/peak %.2f peakRate %.2f", Date().timeIntervalSince1970, volley.hit ? 1 : 0, volley.hitRate / max(volley.dvPeak, 1e-4), volley.dvPeak)) }
+        if Self.spikeLogOn { Self.aidFile(String(format: "DIGLOG end wallclock %.3f hit %d hitRate/peak %.2f peakRate %.2f", Date().timeIntervalSince1970, volley.hit ? 1 : 0, volley.hitRate / max(volley.dvPeak, 1e-4), volley.dvPeak) + "\n") }
         #endif
     }
 
@@ -719,6 +719,12 @@ extension BlobBrain {
 #if targetEnvironment(simulator)
 extension BlobBrain {
     nonisolated(unsafe) static let spikeLogOn = UserDefaults.standard.bool(forKey: "VolleyHitLog")
+    /// Appends a line to the file named by `-VolleyAidLog <path>` (the simulator's stdout is not captured by `simctl launch`), else nothing.
+    static func aidFile(_ line: String) {
+        guard let path = UserDefaults.standard.string(forKey: "VolleyAidLog") else { return }
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+    }
 
     /// Measuring aid: the body's own frame at a spike hit. Where the ball (pre-snap position `pre`, post-snap `post`) is on the body: the gap to the nearest particle and which part of
     /// the body that particle is (crown / forehead / belly / back / side / other), judged in the attractor's frame.
@@ -753,6 +759,7 @@ extension BlobBrain {
         if !volley.spikeHit { volley.logLine = line; volley.hitRate = abs(volley.pitchRate) }
         volley.spikeHit = volley.spikeT >= 0
         print("HITLOG \(line)")
+        BlobBrain.aidFile("HITLOG \(line)\n")
     }
 }
 #endif
