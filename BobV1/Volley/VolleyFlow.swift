@@ -110,7 +110,15 @@ final class VolleyFlow {
     private(set) var coachPending = false
     private(set) var coachStep = 0
     /// Whether this match shows the card (tests set it; the app: not a unit-test host). EVERY match shows it: neither the "seen once" flag nor "Disable Helpers" hides it (it has a Skip).
-    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil }
+    @ObservationIgnored var coachNeeded: () -> Bool = { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil && !VolleyFlow.noCoachAid }
+    /// Simulator-only capture aid (volley-ledger-r1): `-VolleyNoCoach 1` starts the match without the first-match card, so a recording needs no tap. Never on a phone.
+    static let noCoachAid: Bool = {
+        #if targetEnvironment(simulator)
+        return UserDefaults.standard.bool(forKey: "VolleyNoCoach")
+        #else
+        return false
+        #endif
+    }()
     @ObservationIgnored var coachSeen: () -> Void = { TipBook.shared.markSeen("volleycoach") }
     static let coachSteps = 5
     /// "Next": the next rule; after the last one the card goes, the flag is written and the match starts.
