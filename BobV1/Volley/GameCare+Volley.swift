@@ -31,6 +31,7 @@ final class VolleyWork {
     var demoT: Float = 0
     var rotated = false
     var demoStage = 0
+    var demoPos = SIMD2<Float>.zero
     var demoTeam = 0
     var slowLeft: Float = 0
     /// Recent ball centres (the trail) and sand puffs (x, z, age seconds, size).
@@ -612,14 +613,18 @@ extension GameCare {
             if Int(s.clock * 4) != w.demoStage { w.demoStage = Int(s.clock * 4); volleyAidLog(String(format: "SERVEBLOCK t=%.2f phase=%@ controlled=%d server=%d x=%.2f behind=%d assisted=%d/%d\n", s.clock, "\(s.phase)", s.controlled, s.servingPlayer, s.players[s.servingPlayer].x, s.serverBehindLine ? 1 : 0, s.autoMove ? 1 : 0, s.autoJump ? 1 : 0)) }
             if s.phase == .intro || s.waitingToServe { s.setStick(abs(p.x) > 2.45 ? SIMD2(1, 0) : .zero) }          // (steps in from the back line and stands inside the court)
             if s.waitingToServe, s.servingPlayer == s.controlled { s.tap() }
-        case "stickproof":          // `-VolleyDemo stickproof`: four screen drags (right, left, up, down; 2.5 s each, a rest between) through the SAME transform the real stick uses; logs the court position and what it is on the screen
-            let seg = Int(s.clock / 1.5) % 8
+        case "stickproof":          // `-VolleyDemo stickproof`: four screen drags (right, left, up, down; 1.0 s each, 0.6 s rest between) through the SAME transform the real stick uses; the ball is held high over the rivals' court so the player is free in the rally; logs how far he moved on the court and on the screen
+            if s.phase != .rally { s.debugRally(possession: 1, touches: 0) }
+            s.debugBall(pos: SIMD2(2.5, 6), vel: .zero, z: 0)
+            let tt = s.clock.truncatingRemainder(dividingBy: 6.4), seg = Int(tt / 1.6), drag = tt - Float(seg) * 1.6 < 1.0
             let drags: [SIMD2<Float>] = [SIMD2(1, 0), SIMD2(-1, 0), SIMD2(0, -1), SIMD2(0, 1)]          // (screen: x right, y down)
-            s.setStick(seg % 2 == 0 ? Self.volleyScreenToCourt(drags[seg / 2], azimuth: VolleyDrive.viewAzimuth) : .zero)
-            if seg != w.demoStage {
-                let az = VolleyDrive.viewAzimuth
-                volleyAidLog(String(format: "STICKPROOF seg %d (%@) t %.2f az %.3f phase %@ court (%.2f, %.2f) on screen: right %.2f down %.2f\n", seg, seg % 2 == 0 ? ["drag right", "drag left", "drag up", "drag down"][seg / 2] : "rest", s.clock, az, "\(s.phase)", p.x, p.z, p.x * cosf(az) - p.z * sinf(az), p.x * sinf(az) + p.z * cosf(az)))
-                w.demoStage = seg
+            let az = VolleyDrive.viewAzimuth
+            s.setStick(drag ? Self.volleyScreenToCourt(drags[seg], azimuth: az) : .zero)
+            if drag, w.demoStage != seg + 1 { w.demoStage = seg + 1; w.demoPos = SIMD2(p.x, p.z) }
+            if !drag, w.demoStage == seg + 1 {
+                w.demoStage = 0
+                let d = SIMD2(p.x - w.demoPos.x, p.z - w.demoPos.y)
+                volleyAidLog(String(format: "STICKPROOF %@ t %.2f az %.3f moved on the court (%.2f, %.2f) = on the screen: right %.2f down %.2f\n", ["drag right", "drag left", "drag up", "drag down"][seg], s.clock, az, d.x, d.y, d.x * cosf(az) - d.y * sinf(az), d.x * sinf(az) + d.y * cosf(az)))
             }
         case "aimproof":          // `-VolleyDemo aimproof`: the four thumb slides on Hit through the real aim transform: where the aimed ball goes on the court (VolleySim.aimTarget: x 0.95 per unit, z 0.9) and on the screen
             if s.clock - w.demoT > 0.5 {
@@ -648,6 +653,10 @@ extension GameCare {
                 let bx = w.demoTeam == 0 ? max(-1.9, min(-0.95, p.x + 0.8)) : sd * (1.25 + 0.18 * k)
                 s.debugRally(possession: w.demoTeam, touches: 2)
                 s.debugBall(pos: SIMD2(bx, 3.0 + 0.12 * k), vel: .zero, z: w.demoTeam == 0 ? max(-0.6, min(0.6, p.z)) : 0.2 * k)
+            }
+            if w.demoTeam == 1, UserDefaults.standard.bool(forKey: "VolleyBlock"), s.phase == .rally {          // capture aid: `-VolleyBlock 1` with `-VolleyDemoTeam 1`: the player stands at the net and blocks the rivals' spike (taps when the button says Block)
+                s.setStick(SIMD2(max(-1, min(1, (-0.9 - p.x) / 0.5)), max(-1, min(1, (s.ball.z - p.z) / 0.5))))
+                if s.hitLabel == "Block", p.act == .stand, s.ring.map({ $0.tau - $0.lead < 0.017 }) ?? true { s.tap() }
             }
             if w.demoTeam == 0, s.phase == .rally {
                 let b = s.ball
