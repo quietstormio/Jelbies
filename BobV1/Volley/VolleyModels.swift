@@ -129,7 +129,7 @@ nonisolated enum VolleyTuning {
     /// 2026-12-18 (the end-on camera): the two team-mates' home / start / wait / receive spots sit this far apart ACROSS the court (z), so seen from behind one end they stand side by side with clear space
     /// between them instead of one drawn on top of the other (the x gap alone, 1.4, is mostly depth on screen). The back one stands at +spread/2 and the front one at -spread/2; the rivals mirror it, so the
     /// front rival is not in line with the player's front one. Inside `zLimit` (1.15) with a margin: 1.4 -> +-0.7. Old play (`-VolleyOld 1`) keeps the old +-0.35.
-    nonisolated(unsafe) static var homeSpread: Float = VolleyDev.object(forKey: "VolleyHomeSpread") == nil ? 1.4 : Float(VolleyDev.double(forKey: "VolleyHomeSpread"))
+    nonisolated(unsafe) static var homeSpread: Float = VolleyDev.object(forKey: "VolleyHomeSpread") == nil ? 0.7 : Float(VolleyDev.double(forKey: "VolleyHomeSpread"))
     /// How far the rally's "ball is with the others" z target follows the home sides above instead of the old pull toward the middle (0 = old, 1 = fixed sides). Measured 12-18: 1 moves the computer's play too much (win cells +20), so it is a number, not a rule.
     nonisolated(unsafe) static var rallyZBlend: Float = VolleyDev.object(forKey: "VolleyRallyZ") == nil ? 0 : Float(VolleyDev.double(forKey: "VolleyRallyZ"))
     static var startZ: [Float] { let h = old ? 0.35 : homeSpread / 2; return [h, -h, -h, h] }
