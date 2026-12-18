@@ -25,8 +25,74 @@ extension GameCamera {
     nonisolated(unsafe) static var beachNudge: Float = 0
     static let beachAzimuth: Float = 13 * .pi / 180, beachElevation: Float = 16 * .pi / 180
 
+    /// Simulator-only framing study: `-VolleyCam a|b1|b2|c` (a portrait phone / tablet only; empty = the shipping view).
+    static var beachStudy: String {
+        #if targetEnvironment(simulator)
+        return UserDefaults.standard.string(forKey: "VolleyCam") ?? ""
+        #else
+        return ""
+        #endif
+    }
+
+    /// The camera's azimuth / elevation (radians) for the current study (azimuth 0 = from +z, negative = from the player's team side, -x).
+    static func beachAngles(aspect: Float) -> (az: Float, el: Float) {
+        guard portraitAmount(aspect) > 0.5 else { return (beachAzimuth, beachElevation) }
+        let d = Float.pi / 180
+        switch beachStudy {
+        case "a": return (13 * d, 16 * d)
+        case "b1": return (-35 * d, 22 * d)
+        case "b2": return (-45 * d, 22 * d)
+        case "c": return (-65 * d, 25 * d)
+        default: return (beachAzimuth, beachElevation)
+        }
+    }
+
+    /// Fits the court (its corners, the players' heads and the ball's highest points) into the screen band [yBottom, yTop] (NDC, up positive) at the width `xHalf`: the camera
+    /// direction is given, the distance is the smallest that fits and the target is moved so the fitted block's bottom sits on `yBottom` and it is centred sideways.
+    static func fitPose(aspect: Float, az: Float, el: Float, xHalf: Float, yBottom: Float, yTop: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+        let th = tanf(fovY / 2)
+        let dir = SIMD3<Float>(sinf(az) * cosf(el), sinf(el), cosf(az) * cosf(el))
+        let f = -dir
+        let right = simd_normalize(simd_cross(f, SIMD3(0, 1, 0)))
+        let upv = simd_cross(right, f)
+        var pts: [SIMD3<Float>] = []
+        for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
+            pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.0, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 4.2, sz * 0.3))
+        } }
+        func box(_ dist: Float, _ t: SIMD3<Float>) -> (x0: Float, x1: Float, y0: Float, y1: Float) {
+            let eye = t + dir * dist
+            var b = (x0: Float.infinity, x1: -Float.infinity, y0: Float.infinity, y1: -Float.infinity)
+            for p in pts {
+                let v = p - eye, z = simd_dot(v, f)
+                let x = simd_dot(v, right) / (z * th * aspect), y = simd_dot(v, upv) / (z * th)
+                b = (min(b.x0, x), max(b.x1, x), min(b.y0, y), max(b.y1, y))
+            }
+            return b
+        }
+        var t = SIMD3<Float>(0, 1, 0)
+        var lo: Float = 6, hi: Float = 60
+        for _ in 0..<24 {
+            let mid = (lo + hi) / 2
+            let b = box(mid, t)
+            if b.x1 - b.x0 <= 2 * xHalf && b.y1 - b.y0 <= yTop - yBottom { hi = mid } else { lo = mid }
+        }
+        let dist = hi
+        for _ in 0..<8 {
+            let b = box(dist, t)
+            let dx = (b.x0 + b.x1) / 2, dy = b.y0 - yBottom
+            t += right * (dx * dist * th * aspect) + upv * (dy * dist * th)
+        }
+        return (t + dir * dist, t)
+    }
+
     /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one.
     static func beachPose(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+        if !beachStudy.isEmpty, portraitAmount(aspect) > 0.5 {
+            let a = beachAngles(aspect: aspect)
+            let shift = SIMD3<Float>(beachNudge, 0, 0)
+            let p = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: 0.96, yBottom: -0.58, yTop: 0.70)
+            return (p.eye + shift, p.target + shift)
+        }
         let th = tanf(fovY / 2)
         let portrait = portraitAmount(aspect)
         let needW: Float = 9.0 + 1.6 * GameCamera.landscapeBlend(aspect, from: 0.6, to: 0.7), needH: Float = 5.6 + 2.8 * (1 - portrait)          // (7.4 wide in a portrait phone too, 9.0 from a tablet's 3:4 up, where the left rail and the dive reach past the lines used to push a player off the left edge: the whole court and the near Jelbie's reach fit; a phone on its side: more air over the court, the controls sit below it)
@@ -63,14 +129,43 @@ enum BeachScenery {
         let b = RoomMeshBuilder()
         var rng = ParkRandom(0xBEAC)
 
-        // sky (a glow pane, so dusk and night come for free)
+        // sky: a glow cylinder around the camera's ground point (so the horizon is level from any azimuth), starting below the sea so no gap shows the clear colour. The glow material is
+        // drawn at albedo x 1.25 (at the horizon) ... 1.875 (from y 14 up) like the park's, so the baked colours are the wanted sky divided by that gain.
+        let eyeAt = GameCamera.beachPose(aspect: GameCamera.aspect).eye
+        let ctr = V3(eyeAt.x, 0, eyeAt.z)          // (centred under the camera, so the horizon ring is level whatever the azimuth)
+        let R: Float = 52
+        func sstep(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+        func skyAt(_ y: Float) -> V3 {
+            let haze = c(0.90, 0.95, 0.97), mid = c(0.50, 0.74, 0.94), top = c(0.20, 0.46, 0.86)
+            var col = simd_mix(haze, mid, V3(repeating: sstep(0.0, 9, y)))
+            col = simd_mix(col, top, V3(repeating: sstep(6, 40, y)))
+            return col
+        }
+        func gain(_ y: Float) -> Float { 1.25 + 0.625 * sstep(0, 14, y) }
         b.material = .glow
-        let lo = V3(0.62, 0.80, 0.92), hi = V3(0.22, 0.52, 0.88)
-        b.flatQuad(V3(-160, 0, -26), V3(160, 0, -26), V3(160, 46, -26), V3(-160, 46, -26), normal: V3(0, 0, 1), colors: [lo, lo, hi, hi])
-
+        let skyYs: [Float] = [-4, 0, 1.5, 4, 8, 14, 24, 44]
+        let nSeg = 48
+        for i in 0..<nSeg {
+            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
+            for k in 0..<(skyYs.count - 1) {
+                let y0 = skyYs[k], y1 = skyYs[k + 1]
+                let p0 = ctr + V3(R * cosf(a0), y0, R * sinf(a0)), p1 = ctr + V3(R * cosf(a1), y0, R * sinf(a1))
+                let q1 = ctr + V3(R * cosf(a1), y1, R * sinf(a1)), q0 = ctr + V3(R * cosf(a0), y1, R * sinf(a0))
+                let c0 = skyAt(max(0, y0)) / gain(y0), c1 = skyAt(y1) / gain(y1)
+                b.flatQuad(p0, p1, q1, q0, normal: V3(0, 0, 1), colors: [c0, c0, c1, c1])
+            }
+        }
         b.material = .plain
-        // the sea (far) with a foam line, wet sand, the dry sand
+        // the far sea: a disc under everything out to the horizon ring
         let seaFar = c(0.16, 0.52, 0.70), seaNear = c(0.30, 0.74, 0.78)
+        for i in 0..<nSeg {
+            let a0 = Float(i) / Float(nSeg) * 2 * .pi, a1 = Float(i + 1) / Float(nSeg) * 2 * .pi
+            let o0 = ctr + V3(R * cosf(a0), -0.03, R * sinf(a0)), o1 = ctr + V3(R * cosf(a1), -0.03, R * sinf(a1)), m0 = ctr + V3(0.5 * R * cosf(a0), -0.03, 0.5 * R * sinf(a0)), m1 = ctr + V3(0.5 * R * cosf(a1), -0.03, 0.5 * R * sinf(a1))
+            let hz = simd_mix(seaFar, c(0.60, 0.82, 0.88), V3(repeating: 0.55))
+            b.flatQuad(o0, o1, m1, m0, normal: V3(0, 1, 0), colors: [hz, hz, seaFar, seaFar])
+            b.flatQuad(m0, m1, ctr, ctr, normal: V3(0, 1, 0), colors: [seaFar, seaFar, seaFar, seaFar])
+        }
+        // the sea (far) with a foam line, wet sand, the dry sand
         b.flatQuad(V3(-160, 0, -25), V3(160, 0, -25), V3(160, 0, -9.4), V3(-160, 0, -9.4), normal: V3(0, 1, 0), colors: [seaFar, seaFar, seaNear, seaNear])
         let foam = c(0.96, 0.98, 0.98)
         b.flatQuad(V3(-160, 0.004, -9.8), V3(160, 0.004, -9.8), V3(160, 0.004, -9.1), V3(-160, 0.004, -9.1), normal: V3(0, 1, 0), colors: [foam, foam, foam, foam])
