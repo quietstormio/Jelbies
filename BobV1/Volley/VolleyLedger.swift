@@ -39,6 +39,8 @@ nonisolated struct VolleyLedgerState: Sendable {
     var serverTeam = 0, serverIndex = 0
     /// Net hits since the last touch (and in the whole rally).
     var netSince = 0, netTotal = 0
+    /// Net hits between the second-to-last and the last touch (what the ball did before the touch that was just made).
+    var netBeforeLastTouch = 0
     /// Per player since the last touch (or the toss): left the ground / the stand, and the ground walked.
     var acted = [Bool](repeating: false, count: 4)
     var path = [Float](repeating: 0, count: 4)
@@ -48,9 +50,14 @@ nonisolated struct VolleyLedgerState: Sendable {
     var serveJumpAt: Float?
     var serveMinGap: Float = .infinity
     var serveLastGap: Float = .infinity
+    /// At the moment of the least gap: how far apart ball and server were in depth (a touch needs it under `zReach`), the server's cooldown, and his act.
+    var serveZAtMin: Float = 0, serveCoolAtMin: Float = 0, serveActAtMin = ""
+    /// Depth (z) of the ball and of the server body at the toss and at the least gap.
+    var tossBallZ: Float = 0, tossServerZ: Float = 0, minBallZ: Float = 0, minServerZ: Float = 0
 
     mutating func begin(_ s: VolleySim, server i: Int) {
         touches = []; tossClock = s.clock; tossed = true; serverTeam = s.players[i].team; serverIndex = i
+        tossBallZ = s.ball.z; tossServerZ = s.players[i].z
         netSince = 0; netTotal = 0; serveJumpAt = nil; serveMinGap = .infinity; serveLastGap = .infinity
         resetWatch(s)
     }
@@ -62,6 +69,7 @@ nonisolated struct VolleyLedgerState: Sendable {
     }
 
     mutating func touch(_ s: VolleySim, player i: Int, kind: VolleyHit, quality: VolleyQuality, designedMiss: Bool) {
+        netBeforeLastTouch = netSince
         touches.append(VolleyTouchRec(player: i, kind: kind, quality: quality, t: s.clock - tossClock, designedMiss: designedMiss))
         resetWatch(s)
     }
@@ -78,7 +86,8 @@ nonisolated struct VolleyLedgerState: Sendable {
             if p.act == .jump, serveJumpAt == nil { serveJumpAt = s.clock - tossClock }
             var g = Float.infinity
             for sp in p.samples { g = min(g, simd_distance(sp, s.ball.pos) - VolleyTuning.ballR) }
-            serveLastGap = g; serveMinGap = min(serveMinGap, g)
+            serveLastGap = g
+            if g < serveMinGap { serveMinGap = g; serveZAtMin = abs(s.ball.z - p.z); serveCoolAtMin = p.cooldown; serveActAtMin = "\(p.act)"; minBallZ = s.ball.z; minServerZ = p.z }
         }
     }
 
@@ -105,13 +114,17 @@ nonisolated struct VolleyLedgerState: Sendable {
         func fmt(_ f: Float) -> String { String(format: "%.2f", f) }
         let b = behavior(s, team: landSide, land: land)
         switch cause {
-        case .fault: end = "fourth_touch"
+        case .fault:
+            end = "fourth_touch"
+            // the ledger's question: the same body twice running (his own ball back off the net / the sand), or a real third-then-fourth by the team
+            let same = n >= 2 && touches[n - 1].player == touches[n - 2].player
+            detail = "same_player_twice=\(same ? "Y" : "N") gap=\(n >= 2 ? fmt(touches[n - 1].t - touches[n - 2].t) : "-") net_before_last_touch=\(netBeforeLastTouch) prev=\(n >= 2 ? "\(touches[n - 2].kind)" : "-")"
         case .softLock: end = "soft_lock_60s"
         case .forced: end = "forced"
         case .landed:
             if n == 0 {
                 end = "serve_never_struck"
-                detail = "jumped=\(serveJumpAt.map { fmt($0) } ?? "never") min_gap=\(fmt(serveMinGap)) last_gap=\(fmt(serveLastGap))"
+                detail = "jumped=\(serveJumpAt.map { fmt($0) } ?? "never") min_gap=\(fmt(serveMinGap)) last_gap=\(fmt(serveLastGap)) z_apart_at_min=\(fmt(serveZAtMin)) cooldown_at_min=\(fmt(serveCoolAtMin)) act_at_min=\(serveActAtMin) z_ball_toss=\(fmt(tossBallZ)) z_server_toss=\(fmt(tossServerZ)) z_ball_min=\(fmt(minBallZ)) z_server_min=\(fmt(minServerZ))"
             } else if out {
                 end = srv ? "serve_out" : "rally_out"
                 detail = "last=\(lastKind)"
@@ -130,6 +143,7 @@ nonisolated struct VolleyLedgerState: Sendable {
                 else { end = "rally_ball_over_unreached_\(b.0)" }
             }
         }
+        if netTotal > 0 { detail += " net_hits=\(netTotal)" }
         if let last, last.designedMiss { detail += " designed_miss=Y" }
         let any = touches.contains { $0.designedMiss }
         if any, !(last?.designedMiss ?? false) { detail += " earlier_designed_miss=Y" }
