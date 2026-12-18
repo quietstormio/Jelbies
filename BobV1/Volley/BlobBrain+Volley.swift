@@ -295,7 +295,21 @@ extension BlobBrain {
     /// The heading he stands at when no ball is his to watch: 3/4 toward the camera and the net. Follows `VolleyDrive.viewAzimuth` (default = the old 0.95 rad exactly).
     /// Integration (volley-all-r1): with the diagonal camera (azimuth -35 degrees) the old factor 0.6 left the player's own team (side +1) standing 61 degrees away from the eye direction (faces toward the
     /// right edge, near profile) while the rivals stood 48 degrees off: so the own team now turns by 0.95 x the azimuth difference (44 degrees off the eye) and the rivals keep 0.6. The side view has a zero difference: unchanged.
-    private var volleyHome: Float { volley.side * VolleyTuning.restYaw + (volley.side > 0 ? 0.95 : 0.6) * (VolleyDrive.viewAzimuth - VolleyDrive.defaultAzimuth) }
+    /// 2026-12-18 (volley-facing): at the phone camera (-66 degrees) the own team's 0.95 turned it 75 degrees toward the eye, facing off the court; the own team now turns only `homeTurnOwn` x the azimuth
+    /// difference (the net stays in front, the face still shows), the rivals keep 0.6. Simulator-only study: `-VolleyHomeTurnOwn <f>` / `-VolleyHomeTurnRival <f>`.
+    static var homeTurnOwn: Float {
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyHomeTurnOwn") != nil { return Float(VolleyDev.double(forKey: "VolleyHomeTurnOwn")) }
+        #endif
+        return 0.65
+    }
+    static var homeTurnRival: Float {
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyHomeTurnRival") != nil { return Float(VolleyDev.double(forKey: "VolleyHomeTurnRival")) }
+        #endif
+        return 0.6
+    }
+    private var volleyHome: Float { volley.side * VolleyTuning.restYaw + (volley.side > 0 ? Self.homeTurnOwn : Self.homeTurnRival) * (VolleyDrive.viewAzimuth - VolleyDrive.defaultAzimuth) }
     /// The glue sends the ball's bearing as `restYaw` while the ball is his to play (the sim's `faceGoal`); anything else it sends is the old fixed rest heading.
     private var volleyWatching: Bool { abs(wrapAngle(volley.restYaw - volley.side * VolleyTuning.restYaw)) > 1e-3 }
     private var volleyHeading: Float { volleyWatching ? volley.restYaw : volleyHome }

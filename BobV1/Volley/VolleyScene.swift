@@ -476,10 +476,14 @@ enum BeachScenery {
             // portrait and sideways: no prop stands behind a serve or rest spot, none is cut by a screen edge in the portrait view, and no two silhouettes touch. The narrow portrait view only
             // has room for the umbrella; the rest stands outside it and shows on the sideways view.
             let pad = HUDLayout.isPad
-            let um = pad ? V3(9, 0, 2) : V3(7, 0, -6), cs = pad ? V3(7, 0, -6.5) : V3(9.5, 0, 1.5), tw = pad ? V3(-7, 0, 1.5) : V3(-6, 0, 1.5), rk = pad ? V3(-8, 0, -1.5) : V3(-8, 0, -1.5), pm = pad ? V3(-12.5, 0, -7.5) : V3(-14.5, 0, -8)
+            let um = pad ? V3(9, 0, 2) : V3(7, 0, -6), cs = pad ? V3(7, 0, -6.5) : V3(9.5, 0, 1.5), tw = pad ? V3(-7, 0, 1.5) : V3(-4.6, 0, 0.9), rk = pad ? V3(-8, 0, -1.5) : V3(-8, 0, -1.5), pm = pad ? V3(-12.5, 0, -7.5) : V3(-14.5, 0, -8)
             palm(b, x: pm.x, z: pm.z, height: tablet ? 3.1 : 2.7, lean: 0.15, rng: &rng)
             umbrella(b, x: um.x, z: um.z)
-            towel(b, x: tw.x, z: tw.z, yaw: 0.9)
+            var twx = tw.x, twz = tw.z
+            #if targetEnvironment(simulator)
+            if let t = VolleyDev.string(forKey: "VolleyTowel") { let f = t.replacingOccurrences(of: "m", with: "-").split(separator: ",").compactMap { Float($0) }; if f.count == 2 { twx = f[0]; twz = f[1] } }          // study: `-VolleyTowel x,z` (a minus is written m: m4.6,0.9)
+            #endif
+            towel(b, x: twx, z: twz, yaw: 0.9)
             sandcastle(b, x: cs.x, z: cs.z)
             bucket(b, x: cs.x - 0.7, z: cs.z + 1.05)
             coveRocks = [(rk.x - 0.5, rk.z - 0.2, 0.3), (rk.x + 0.2, rk.z + 0.25, 0.4), (rk.x + 0.7, rk.z - 0.1, 0.22)]

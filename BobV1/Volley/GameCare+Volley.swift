@@ -397,6 +397,10 @@ extension GameCare {
         if volley.coachPending { return }          // the first-match card holds the match still, like the race's card holds its countdown
         if forfeitAsk { return }          // the "Go home?" card holds the match still (ball, score, clocks)
         // where the soft bodies are
+        #if targetEnvironment(simulator)
+        var faceLogNow = false          // measuring aid `-VolleyFaceLog 1` (with `-VolleyAidLog <path>`): every player's heading, 4 times a second
+        if VolleyDev.bool(forKey: "VolleyFaceLog"), Date().timeIntervalSince1970 - GameCare.faceLogLast >= 0.25 { faceLogNow = true; GameCare.faceLogLast = Date().timeIntervalSince1970 }
+        #endif
         for (i, a) in w.players.enumerated() where i < s.players.count {
             guard let b = a.brain else { continue }
             let sb = a.sim, c = sb.centroid()
@@ -410,6 +414,14 @@ extension GameCare {
             s.setCrown(i, volleyCrown(a))
             #if targetEnvironment(simulator)
             if b.volley.finished, BlobBrain.spikeLogOn { BlobBrain.aidFile(String(format: "MOVEEND p%d team%d act %@ block %d hit %d wallclock %.3f", i, s.players[i].team, "\(s.players[i].act)", b.volley.block ? 1 : 0, b.volley.hit ? 1 : 0, Date().timeIntervalSince1970) + "\n") }          // (measuring aid with -VolleyHitLog: every jump / dive that ends, and whether the ball was touched in it; the misses)
+            #endif
+            #if targetEnvironment(simulator)
+            if faceLogNow {
+                let pl = s.players[i], bp = s.ball.pos, bz = s.ball.z, hd = b.volley.vis
+                func off(_ t: Float) -> Float { abs(atan2f(sinf(hd - t), cosf(hd - t))) }
+                let net: Float = pl.x < 0 ? .pi / 2 : -.pi / 2, bl = atan2f(bp.x - pl.x, bz - pl.z)
+                BlobBrain.aidFile(String(format: "FACE t%.2f p%d team%d x%.2f z%.2f head%.0f offNet%.0f offBall%.0f OFFCOURT%d\n", Date().timeIntervalSince1970, i, pl.team, pl.x, pl.z, hd * 180 / .pi, off(net) * 180 / .pi, off(bl) * 180 / .pi, off(net) > .pi / 2 && off(bl) > .pi / 2 ? 1 : 0))
+            }
             #endif
             if b.volley.finished { s.bodyDone(i) }
             else if b.volley.phase == .ground, s.players[i].act != .stand, s.players[i].actT > 0.3 { s.bodyDone(i) }
@@ -732,3 +744,7 @@ extension GameCare {
     }
     #endif
 }
+
+#if targetEnvironment(simulator)
+extension GameCare { nonisolated(unsafe) static var faceLogLast: Double = 0 }
+#endif
