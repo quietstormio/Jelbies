@@ -29,6 +29,9 @@ nonisolated enum FullGamePageKit {
         Perk(symbol: "bag.fill", text: "Unlocks the Premium Pack Store"),
     ]
     static let title = "Full Game"
+    static let partyLabel = "Full Game Unlocked!"
+    /// Seconds the party lasts before the page fades away (the win move is about 3 s; the confetti rain 3.2 s).
+    static let partySeconds: Double = 2.8
     static let oneTime = "One-Time Purchase"          // (`JellySpring.storekit`: the product's type is NonConsumable)
 
     enum State: Equatable {
@@ -64,6 +67,11 @@ struct FullGamePageView: View {
     @State private var openedOwned = false
     @State private var rowSpots: [SIMD2<Float>] = GameCamera.pickRowSpots(count: 3)
     @State private var camEpoch = 0
+    /// The party after a buy made on this page: the three Jelmiko cheer, confetti falls over the whole page, the button reads "Full Game Unlocked!", then the page fades away (`FullGamePageKit.partySeconds`).
+    @State private var celebrating = false
+    @State private var partyStart = Date()
+    @State private var partyDone = false
+    @State private var heroModel: MelonModel?
 
     private var state: FullGamePageKit.State { FullGamePageKit.state(owned: store.hasFullGame, price: store.fullGamePrice, pending: store.isFullGamePending, busy: store.isFullGameBusy) }
     private var inset: UIEdgeInsets {
@@ -77,6 +85,8 @@ struct FullGamePageView: View {
             ZStack(alignment: .topTrailing) {
                 if W > H { landscape(W: W, H: H, ts: ts) } else { portrait(W: W, H: H, ts: ts) }
                 closeButton
+                if celebrating { PartyConfetti(start: partyStart, reduce: reduce, size: CGSize(width: W, height: H)).allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+                if celebrating { Color.clear.contentShape(Rectangle()).onTapGesture { endParty() }.accessibilityHidden(true) }          // (a tap anywhere skips to the fade)
             }
             .frame(width: W, height: H)
         }
@@ -89,13 +99,15 @@ struct FullGamePageView: View {
             camEpoch += 1
             Task { if store.fullGameProduct == nil { await store.loadProducts() } }          // (offline at launch: ask again when the page opens)
         }
-        .onDisappear { camera.release() }
+        .onDisappear { camera.release(); heroModel = nil }
         .onChange(of: store.hasFullGame) { _, owned in
             guard owned, !openedOwned else { return }
-            Task { @MainActor in          // bought here: "Unlocked" shows for a moment, then the player is back where he was
-                try? await Task.sleep(nanoseconds: 1_600_000_000)
-                close()
-            }
+            if restoring {          // Restore Purchases is not a buy: no party, "Unlocked" shows for a moment, then the player is back where he was
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_600_000_000)
+                    close()
+                }
+            } else { startParty() }          // a buy (the sheet, an Ask to Buy approval, the test buy)
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("fullgame-page")
     }
@@ -225,7 +237,7 @@ struct FullGamePageView: View {
                 .overlay(Ellipse().strokeBorder(Lux.gold, lineWidth: 1.5))
                 .shadow(color: Lux.gold.opacity(0.45), radius: 13)
                 .frame(width: ringW, height: ringH).offset(x: xc - ringW / 2, y: yc - ringH / 2)
-            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true; if !reduce { m.heroDancer = FullGamePageKit.makeDancer() } }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
+            ShowcaseStage(roster: FullGamePageKit.heroIDs(), focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true; heroModel = m; if !reduce { m.heroDancer = FullGamePageKit.makeDancer() } }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
                 .frame(width: side, height: side)
                 .opacity(ready ? 1 : 0).animation(reduce ? nil : .easeInOut(duration: 0.3), value: ready)
                 .allowsHitTesting(false)
@@ -283,7 +295,7 @@ struct FullGamePageView: View {
         VStack(spacing: 6 * ts * air) {
             switch state {
             case .unlocked:
-                Label("Unlocked", systemImage: "checkmark.seal.fill").font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.gold)
+                Label(celebrating ? FullGamePageKit.partyLabel : "Unlocked", systemImage: "checkmark.seal.fill").font(Lux.font(18 * ts, .black)).foregroundStyle(Lux.gold)
                     .frame(maxWidth: .infinity, minHeight: Space.buttonH * ts * sqrt(air)).background(Capsule().fill(Lux.gold.opacity(0.12))).overlay(Capsule().strokeBorder(Lux.gold.opacity(0.5), lineWidth: 1))
                     .accessibilityIdentifier("fullgame-unlocked")
             case .offer(let label, let action):
@@ -309,6 +321,24 @@ struct FullGamePageView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func startParty() {
+        guard !celebrating else { return }
+        partyStart = Date(); partyDone = false
+        withAnimation(.easeIn(duration: 0.15)) { celebrating = true }
+        AudioHub.shared.play(.perkSparkle, volume: 0.6)
+        if let m = heroModel { m.heroWon = []; m.heroCelebrate = true }          // (the stage ends the two-step and starts the win move on each Jelmiko: BlobBrain+Win.swift, with his own cheer)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(FullGamePageKit.partySeconds * 1_000_000_000))
+            endParty()
+        }
+    }
+    /// The end of the party (its time, or a tap): the page fades back to where the player was. Once.
+    private func endParty() {
+        guard celebrating, !partyDone else { return }
+        partyDone = true
+        close()
     }
 
     private func tapBuy(_ action: FullGameCTA) {
@@ -404,3 +434,64 @@ struct FullGameHost: View {
     }
 }
 
+
+/// The party's confetti over the whole page: the same look as the Show's and the new-Jelmiko arrival's (plain opaque rounded pieces in honey / pink / sky / mint / violet, no blur), a burst out of the stage
+/// and a rain from the top (`ArrivalConfettiTuning` sizes). Reduce Motion: no motion at all, a soft gold glow fades in and out instead.
+private struct PartyConfetti: View {
+    let start: Date
+    let reduce: Bool
+    let size: CGSize
+    private static let palette: [Color] = [Color(red: 1, green: 0.78, blue: 0.28), Color(red: 0.95, green: 0.42, blue: 0.62), Color(red: 0.36, green: 0.68, blue: 0.98),
+                                           Color(red: 0.42, green: 0.84, blue: 0.62), Color(red: 0.62, green: 0.48, blue: 0.95)]
+
+    var body: some View {
+        if reduce {
+            TimelineView(.animation(minimumInterval: 0.1)) { ctx in
+                let t = ctx.date.timeIntervalSince(start)
+                Rectangle().fill(RadialGradient(colors: [Lux.gold.opacity(0.28), .clear], center: .top, startRadius: 0, endRadius: max(size.width, size.height) * 0.7))
+                    .opacity(max(0, min(1, t / 0.4, (FullGamePageKit.partySeconds - t) / 0.4)))
+            }
+            .frame(width: size.width, height: size.height).ignoresSafeArea()
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                let age = ctx.date.timeIntervalSince(start)
+                Canvas { g, sz in
+                    // burst: out of the stage (upper middle) in every direction, then pulled down
+                    let cx = sz.width / 2, cy = sz.height * 0.28
+                    if age < 2.2 {
+                        for k in 0..<60 {
+                            let f = Double(k)
+                            let ang = f * 2.399963 + sin(f * 1.7) * 0.3
+                            let sp = (260 + 520 * abs(sin(f * 2.3 + 0.4))) * Double(max(sz.width, sz.height) / 800 + 0.5) / 1.4
+                            let t = CGFloat(age)
+                            let x = cx + CGFloat(cos(ang) * sp) * t, y = cy + CGFloat(sin(ang) * sp) * t + 420 * t * t
+                            g.opacity = max(0, 1 - age / 2.2)
+                            piece(&g, x: x, y: y, rot: f * 1.3 + Double(t) * (3 + f.truncatingRemainder(dividingBy: 4)), color: Self.palette[k % 5])
+                        }
+                    }
+                    // rain over the whole width, from above the top
+                    g.opacity = 1
+                    for k in 0..<ArrivalConfettiTuning.rain * 2 {
+                        let f = Double(k)
+                        let delay = (f * 0.6180339).truncatingRemainder(dividingBy: 1) * 0.9
+                        let t = age - delay
+                        guard t > 0 else { continue }
+                        let x0 = sz.width * (0.02 + 0.96 * (f * 0.7548776).truncatingRemainder(dividingBy: 1))
+                        let fall = 340 + 160 * abs(sin(f * 2.1))
+                        let x = x0 + CGFloat(sin(t * 3 + f) * 22), y = -20 + CGFloat(fall * t)
+                        guard y < sz.height + 20 else { continue }
+                        piece(&g, x: x, y: y, rot: f + t * (2 + f.truncatingRemainder(dividingBy: 3)), color: Self.palette[(k + 2) % 5])
+                    }
+                }
+            }
+            .frame(width: size.width, height: size.height).ignoresSafeArea()
+        }
+    }
+
+    private func piece(_ ctx: inout GraphicsContext, x: CGFloat, y: CGFloat, rot: Double, color: Color) {
+        var c = ctx
+        c.translateBy(x: x, y: y)
+        c.rotate(by: .radians(rot))
+        c.fill(Path(roundedRect: CGRect(x: -4, y: -5.5, width: 8, height: 11), cornerRadius: 2), with: .color(color))
+    }
+}
