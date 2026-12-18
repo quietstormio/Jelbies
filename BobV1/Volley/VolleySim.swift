@@ -394,7 +394,7 @@ nonisolated struct VolleySim: Sendable {
             let top = topAt(t)
             let s: SIMD2<Float>, r: Float
             switch p.act {
-            case .dive: s = SIMD2(p.x, 0.45); r = 1.1
+            case .dive: s = SIMD2(p.x, 0.45); r = 1.3          // (measured: a dive is hit a median 0.1 s before the ball is 1.1 m from his centre, 1.2 to 1.5 m at the hit)
             case .spike: s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78
             default:
                 if zone { s = SIMD2(p.x + net * 0.5, top - 0.15); r = 0.78 } else { s = SIMD2(p.x, top - 0.1); r = T.ballR + T.contactPad(timing: p.stats.timing) + 0.1 }
