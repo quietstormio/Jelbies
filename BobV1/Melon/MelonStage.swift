@@ -698,6 +698,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         if game, BubbleWand.shared.active {          // the bubble wand toy (Toys/BubbleWand.swift): bubbles float, the Jelbies watch / chase / pop them
             let pb = PerfProbe.begin()
             let js = actors.filter { !model.care.parkHides($0.id) }.compactMap { a in a.brain.map { BubbleJelly(id: a.id, brain: $0, sim: a.sim) } } + (model.care.park.inScene ? parkActors.compactMap { a in a.brain.map { BubbleJelly(id: a.id, brain: $0, sim: a.sim, free: true) } } : [])
+                + (model.care.park.inScene ? [] : (model.care.guestBook.phase == .here ? model.care.guestBook.actor.flatMap { a in a.brain.map { [BubbleJelly(id: a.id, brain: $0, sim: a.sim, free: true)] } } ?? [] : []))          // (sleepover-msg-r1: a friend over watches, chases and pops the bubbles too)
             BubbleWand.shared.tick(jellies: js, dt: sim.stepDt, haptics: model.touch.haptics)
             PerfProbe.end("bubbleWand", pb)
         }

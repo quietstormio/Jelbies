@@ -916,7 +916,16 @@ struct GameScreen: View {
             if d.string(forKey: "BestFriend") != nil { care.devSeedBestFriend() }
             else { for k in 0..<max(care.jellyCount, 1) { if let c = care.jelly(k)?.character { _ = care.parkBook.add(points: 100, visitor: vid, character: c) } } }
             NSLog("[arrival] invite")
+            // capture aid: -InviteVia park asks him from the park (then goes home 2 s later, the way the player does): the line must still be on the bar at home
+            if d.string(forKey: "InviteVia") == "park" {
+                care.requestPark(); if care.park.picking { care.startPark() }
+                for _ in 0..<300 where care.park.phase != .playing { await sleep(0.1) }
+                await sleep(2)
+            }
+            if d.string(forKey: "InviteVia") == "friends" { care.requestTown(.friends); await sleep(3) }          // the Town's Friends page: the invite is made with the page up and the page is closed 1 s later (what its buttons do: goHome)
             care.inviteFriend(vid, kind: d.string(forKey: "InviteKind") == "sleepover" ? .sleepover : .playDate)
+            if d.string(forKey: "InviteVia") == "friends" { await sleep(1); TutorialSignals.shared.closeTown &+= 1 }
+            if d.string(forKey: "InviteVia") == "park" { await sleep(1); NSLog("[arrival] park goHome"); care.park.goHome() }
             // capture aid: -GuestGoodbye <seconds> ends the visit that long after the invitation (the run-out through the left edge)
             if d.integer(forKey: "GuestGoodbye") > 0 {
                 await sleep(Double(d.integer(forKey: "GuestGoodbye")))
@@ -999,6 +1008,26 @@ struct GameScreen: View {
         if d.double(forKey: "StudioAfter") > 0 {
             await sleep(d.double(forKey: "StudioAfter"))
             care.requestTown(.studio)
+        }
+        // capture aid: -ToyAudit 1 (needs -InviteGuest): once the friend is in the room, takes every play toy out in turn through its real picker entry and logs [toyaudit] lines (who is in the game, whether it started)
+        if d.integer(forKey: "ToyAudit") != 0 {
+            for _ in 0..<1200 where !(care.guestBook.phase == .here && !care.guestMovingIn) { await sleep(0.1) }
+            await sleep(4)
+            for k in BallToy.kinds { care.store.grant(k.storeID) }; care.store.grant(DecorKind.minigoal.storeID); care.store.grant("toy-bubbleWand")
+            for t in PlayToyRegistry.offered(book: care.store) {
+                let before = care.canPlay
+                t.activate(care: care)
+                await sleep(0.5)
+                NSLog("[toyaudit] %@ canPlayBefore=%d playActive=%d wandActive=%d inGame=%@ guestPhase=%@", t.toyID, before ? 1 : 0, care.play.active ? 1 : 0, BubbleWand.shared.active ? 1 : 0, care.playJellies().map { "\($0.id)\($0.free ? "g" : "")" }.joined(separator: ","), String(describing: care.guestBook.phase))
+                if BubbleWand.shared.active {          // (the wand: a blow for 12 s, then who chased / popped: the friend's slot is the highest id)
+                    BubbleWand.shared.burst(seconds: 12); await sleep(13)
+                    NSLog("[toyaudit] wand chases %@ pops %@ hops %@", String(describing: BubbleWand.shared.chasesByJelly), String(describing: BubbleWand.shared.popsByJelly), String(describing: BubbleWand.shared.hopsByJelly))
+                }
+                await sleep(3)
+                if BubbleWand.shared.active { BubbleWand.shared.stop() } else if care.play.active { care.endPlay() }
+                await sleep(1)
+            }
+            NSLog("[toyaudit] done")
         }
         // capture aid: -BubbleDemo 1 takes the bubble wand out and plays a simulated blow (pulses); 2 blows without pause (Toys/BubbleWand.swift)
         if d.integer(forKey: "BubbleDemo") != 0 {

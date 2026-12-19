@@ -109,7 +109,7 @@ final class GameMessageCenter {
     }
 
     /// Lines that only make sense in the room: under a page they are held (shown when the room is back, or dropped as stale), and a shown one is dropped when a page comes in front.
-    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none"]
+    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none", "guest-coming"]
     /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
     nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
 

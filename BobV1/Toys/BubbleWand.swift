@@ -131,8 +131,8 @@ final class BubbleWand: PlayToy {
     @ObservationIgnored private(set) var popsByJelly: [Int: Int] = [:]
     @ObservationIgnored private(set) var chases = 0
     /// Dev log (`-BubbleLog 1`, dev arguments only): per Jelmiko, chases started and hops, once a second. No behaviour.
-    @ObservationIgnored private var chasesByJelly: [Int: Int] = [:]
-    @ObservationIgnored private var hopsByJelly: [Int: Int] = [:]
+    @ObservationIgnored private(set) var chasesByJelly: [Int: Int] = [:]
+    @ObservationIgnored private(set) var hopsByJelly: [Int: Int] = [:]
     @ObservationIgnored private var logAt: Float = -9
     static let logOn: Bool = DevArgs.enabled && UserDefaults.standard.bool(forKey: "BubbleLog")
     @ObservationIgnored private(set) var watches = 0
