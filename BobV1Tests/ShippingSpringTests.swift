@@ -22,14 +22,14 @@ final class ShippingSpringTests: XCTestCase {
         for id in SpringLineup.onSale {
             let expected: Int
             if SpeciesInfo.springTab(of: id) == .classics { expected = 600 }
-            else { expected = [4000, 6000, 8000][SpringLineup.species(in: SpeciesInfo.springTab(of: id)).firstIndex(of: id)!] }
+            else { expected = [3000, 5000, 7000][SpringLineup.species(in: SpeciesInfo.springTab(of: id)).firstIndex(of: id)!] }
             XCTAssertEqual(SpringLineup.coins(for: id), expected, "coins \(id)")
             XCTAssertEqual(AdoptionPrice.special(for: id), expected, "AdoptionPrice follows SpringLineup \(id)")
         }
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 4000)
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.mooID), 8000, "Moomoo is third in Critters")
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.opalID), 8000, "Opal is third in Gems")
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.roseGoldID), 8000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 3000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.mooID), 7000, "Moomoo is third in Critters")
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.opalID), 7000, "Opal is third in Gems")
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.roseGoldID), 7000)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: false, species: 0), 600)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, rare: true, special: false, species: 0), 900)
     }

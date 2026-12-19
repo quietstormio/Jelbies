@@ -38,8 +38,8 @@ final class EverySpeciesCompleteTests: XCTestCase {
         let shinies = SpeciesInfo.special.filter { SpeciesInfo.springTab(of: $0) == .shinies }
         XCTAssertEqual(shinies, [5, 10, 27], "Pearl, Goldie, Rose Gold on sale in price order (Titanium, Silver and Penny are held back)")
         XCTAssertEqual(SpeciesInfo.springLayout.filter { $0.tab == .shinies }.map(\.id), [5, 10, 27, 11, 26, 28])
-        XCTAssertEqual(AdoptionPrice.special(for: JellyRoster.roseGoldID), 8000)
-        XCTAssertEqual(AdoptionPrice.tierCoins(for: JellyRoster.roseGoldID), 8000)
+        XCTAssertEqual(AdoptionPrice.special(for: JellyRoster.roseGoldID), 7000)
+        XCTAssertEqual(AdoptionPrice.tierCoins(for: JellyRoster.roseGoldID), 7000)
         for id in [JellyRoster.roseGoldID, JellyRoster.titaniumID] {
             XCTAssertEqual(SpringProducts.productID(for: id), "io.mgsllc.BobV1.special." + (id == 27 ? "rose_gold" : "titanium"))
             XCTAssertFalse(SpringProducts.bundleSpecies.contains(id), "the bundle stays the same eight")
