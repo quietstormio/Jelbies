@@ -116,15 +116,21 @@ nonisolated enum VolleyTuning {
     nonisolated(unsafe) static var keepApart: Bool = VolleyDev.object(forKey: "VolleyKeepApart") == nil ? true : VolleyDev.bool(forKey: "VolleyKeepApart")
     /// `q` (where a body is heading, from `p`) moved out to the circle of radius `brainGap` round the partner `m` when it is inside it (or a little more than his distance now, when
     /// he is closer already): the partner's body is a wall to walk, jump and dive round. `lane` (an x direction, away from the net) picks the way when everything is dead centre.
-    static func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>, mate m: SIMD2<Float>, lane: Float = 1) -> SIMD2<Float> {
+    static func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>, mate m: SIMD2<Float>, lane: Float = 1, gap: Float = brainGap) -> SIMD2<Float> {
         let d0 = simd_distance(p, m)
-        let dmin = d0 < brainGap ? min(brainGap, d0 + 0.15) : brainGap          // (already too close: the move must open the gap, not keep it)
+        let dmin = d0 < gap ? min(gap, d0 + 0.15) : gap          // (already too close: the move must open the gap, not keep it)
         guard simd_distance(q, m) < dmin else { return q }
         var out = q - m
         if simd_length(out) < 1e-3 { out = p - m }
         if simd_length(out) < 1e-3 { out = SIMD2(lane, 0) }
         return m + simd_normalize(out) * dmin
     }
+    /// 2026-12-18 (volley-stand-r2, the owner: "How is that returning the ball"): a STANDING hit needs the body under the ball. Measured on the real bodies: 44 % of the standing hits that missed by more than 0.2 m in depth
+    /// were taken by a body held back by the brain's own keep-apart rule (the partner who is to take the ball was kept `brainGap` = 1.6 m from his partner's body: the ball comes down between the two), and the walk overshot its
+    /// spot by up to 0.3 m. `takerGap`: how close the TAKER's body may come to his partner's body on his ground steps (jumps, dives, slides keep `brainGap`); `takerStop`: the taker's last steps never carry the root past his spot.
+    /// `-VolleyTakerGap <m>` / `-VolleyTakerStop 0` for the A/B (simulator and tests only); both do nothing under `-VolleyOld 1`.
+    nonisolated(unsafe) static var takerGap: Float = VolleyDev.object(forKey: "VolleyTakerGap") == nil ? 1.3 : Float(VolleyDev.double(forKey: "VolleyTakerGap"))
+    nonisolated(unsafe) static var takerStop: Bool = flag("VolleyTakerStop", env: "TAKERSTOP")
     static let startX: [Float] = [-2.5, -1.1, 2.5, 1.1]
     /// 2026-12-18 (the end-on camera): the two team-mates' home / start / wait / receive spots sit this far apart ACROSS the court (z), so seen from behind one end they stand side by side with clear space
     /// between them instead of one drawn on top of the other (the x gap alone, 1.4, is mostly depth on screen). The back one stands at +spread/2 and the front one at -spread/2; the rivals mirror it, so the
