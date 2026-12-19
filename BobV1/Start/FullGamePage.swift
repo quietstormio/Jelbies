@@ -318,7 +318,7 @@ struct FullGamePageView: View {
                     Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15 * ts, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: Space.tapMin, minHeight: Space.tapMin)
                 }
                 .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("fullgame-restore")
-                if let message { Text(message).font(Lux.font(13 * ts, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
+                if let message { Text(message).font(Lux.font(13 * ts, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .frame(maxWidth: .infinity)
@@ -354,7 +354,7 @@ struct FullGamePageView: View {
         message = nil
         switch await store.buyFullGame() {
         case .success: AudioHub.shared.play(.sparkle, volume: 0.7)
-        case .failed, .unavailable: message = "That did not go through. Nothing was bought. Please try again."
+        case .failed, .unavailable: message = "That did not go through. Nothing was purchased. Please try again."
         default: break
         }
     }

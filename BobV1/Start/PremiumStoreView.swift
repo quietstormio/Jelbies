@@ -547,7 +547,7 @@ struct PremiumStoreView: View {
         let state = PackBarState.of(p, store: store)
         let btnH: CGFloat = (tight ? 44 : 56) * sc
         return VStack(spacing: tight ? 6 : 8) {
-            if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
+            if let message, case .buy = state { Text(message).font(Lux.font(13 * sc, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
             switch state {
             case .buy(let price):
                 let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -572,7 +572,7 @@ struct PremiumStoreView: View {
                 quietCapsule("Loading\u{2026}", id: "premium-loading")
             case .unavailable:
                 quietCapsule("Not Available Right Now", id: "premium-unavailable")
-                Text("Kits can\u{2019}t be bought at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
+                Text("Kits can\u{2019}t be purchased at the moment.").font(Lux.font(13 * sc, .bold)).foregroundStyle(Lux.cream.opacity(0.72)).frame(minHeight: 18)
             case .pending:
                 Label("Waiting for Approval", systemImage: "hourglass").font(Lux.font(16 * sc, .heavy)).foregroundStyle(Lux.cream)
                     .frame(maxWidth: .infinity, minHeight: 56 * sc).background(Capsule().fill(Color.white.opacity(0.1))).overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
@@ -1095,7 +1095,7 @@ struct PremiumStoreView: View {
                 Text(restoring ? "Restoring\u{2026}" : "Restore Purchases").font(Lux.font(15, .bold)).foregroundStyle(Lux.cream.opacity(0.8)).underline().frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.plain).disabled(restoring).accessibilityIdentifier("premium-restore")
-            if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center) }
+            if let message { Text(message).font(Lux.font(13, .medium)).foregroundStyle(Lux.cream.opacity(0.85)).multilineTextAlignment(.center).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -1108,7 +1108,7 @@ struct PremiumStoreView: View {
         case .success: AudioHub.shared.play(.sparkle, volume: 0.7); message = nil
         case .pending: break
         case .cancelled, .alreadyOwned, .noRoom: break          // (.noRoom only comes from a Jelmiko)
-        case .failed, .unavailable: message = "That did not go through. Nothing was bought. Please try again."
+        case .failed, .unavailable: message = "That did not go through. Nothing was purchased. Please try again."
         }
     }
 
