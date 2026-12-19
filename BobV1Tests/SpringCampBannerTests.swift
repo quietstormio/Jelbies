@@ -39,7 +39,7 @@ final class SpringCampBannerTests: XCTestCase {
         await store.loadProducts()
         A11yAnnounce.resetForTests(); defer { A11yAnnounce.resetForTests() }
         var said: [String] = []
-        A11yAnnounce.sink = { t, _ in said.append(t) }
+        A11yAnnounce.sink = { t, _ in if t.contains("Camp") { said.append(t) } }          // (only this line: the app itself may say other things around the test)
         let c = GameMessageCenter.shared
         c.clear(); c.autoSchedule = false; c.menuUp = false; c.tourHold = false
         var tip = false
