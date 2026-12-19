@@ -52,7 +52,7 @@ nonisolated enum VolleyTier: String, CaseIterable, Codable, Sendable {
     var index: Int { VolleyTier.allCases.firstIndex(of: self) ?? 0 }
     var below: VolleyTier? { index > 0 ? VolleyTier.allCases[index - 1] : nil }
     /// How good the computer team is (0...1): feeds their stats and their mistakes.
-    var skill: Float { [0.20, 0.45, 0.70, 0.92][index] }
+    var skill: Float { (VolleyTuning.old ? [0.20, 0.45, 0.70, 0.92] : [0.14, 0.34, 0.56, 0.80])[index] }          // (2026-12-19: "a little lower", volleyball took too long; -VolleyOld keeps the old numbers)
 }
 
 nonisolated enum VolleyTuning {
