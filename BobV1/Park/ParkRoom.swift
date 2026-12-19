@@ -14,7 +14,7 @@ extension RoomCatalog {
         id: .park, title: "Park", blurb: "A lawn, a slide and a hopscotch court to play on.",
         theme: RoomTheme(tint: SIMD3(0.56, 0.74, 0.44), chromaScale: 0.7, lightnessShift: 0.02),
         couch: ParkOpen.old ? .init(centre: SIMD3(ParkScenery.benchX, 0.45, -4.55), halfExtents: SIMD3(1.35, 0.45, 0.35), radius: 0.15) : .init(centre: SIMD3(0, 0.45, -40), halfExtents: SIMD3(1.35, 0.45, 0.35), radius: 0.15),          // (park-open-r1: the bench is scenery behind the back hedge: the one collider every room has stands far away, as in the Camp yard)
-        boxes: [], cylinders: [],          // (2026-11-11: the pond's cylinder and the flower bed's box are gone: the back lawn is walkable)
+        boxes: [ParkProps.lampBox], cylinders: [],          // (park-props-r1: the lamp post's collider; 2026-11-11: the pond's cylinder and the flower bed's box are gone: the back lawn is walkable)
         lampTable: .init(centre: SIMD2(30, -40), radius: 1.0, height: 0.3), lamp: SIMD3(0, 1.5, -40),          // (no side table in the park: far off the floor like the Spa's and the beach's; `RoomLayout.table` is only read by the sleep spot check and the lamp default the renderer overrides with `lamp`)
         windows: RoomWindows(xs: [], halfW: 0, y0: 0, y1: 14, proceduralFrames: false),
         floor: .chevron, wall: .plain, rug: .rings, art: nil)
@@ -159,7 +159,7 @@ enum ParkScenery {
 
         // ---- the bench (back centre): timber slats on cast-iron frames, and a park lamp post beside it ----
         if ParkOpen.old { bench(b) } else { let at = ParkOpen.benchAt; bench(b, x: at.x, z: at.y, faceAway: true) }          // (park-open-r1: behind the back hedge, its back to the lawn)
-        lampPost(b, x: benchX + 1.72, z: -4.85)
+        lampPost(b, x: ParkProps.lampAt.x, z: ParkProps.lampAt.y)
         return b.mesh
     }
 
