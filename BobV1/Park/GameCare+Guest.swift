@@ -66,7 +66,7 @@ extension GameCare {
         AudioHub.shared.play(.uiconfirm)
         AudioHub.shared.chirp(jelly: 0, .happy)
         if let line = Self.inviteLine(name: v.name, kind: kind, hour: DayClock.shared.hour, atPark: park.inScene) {
-            // (sleepover-msg-r1: said as a room line on the message bar, not park.say: the park's line is dropped with the outing, and a line said under the Friends page is dropped when that page is left)
+            // (sleepover-msg-r1: a room line on the message bar, not park.say: a line said under the Friends page is dropped when that page is left (5dcded56) and the park's is dropped on the way home (4308e859); a room line is held until the room is back)
             park.toast = line; park.toastSymbols = []; park.toastT = 0
             GameMessageCenter.shared.post(line, icon: "house.fill", identifier: "guest-coming")
         }
