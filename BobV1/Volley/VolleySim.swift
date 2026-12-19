@@ -426,10 +426,10 @@ nonisolated struct VolleySim: Sendable {
     /// How far inside the zone's edge the delayed zone hit is forced (m): the body moves a little between a step and the next, so a ball this close to leaving is hit now (see `contact`).
     static let zoneEdge: Float = 0.08
     /// Measuring knobs for the smash (simulator only, see `VolleyKnob`): the spike's flight time scale, the clearance over the net tape, the launch from the placed point, the computer defenders' decision time against a smash.
-    static let spikeTFK: Float = VolleyKnob.value("SpikeTF") ?? 1
+    static let spikeTFK: Float = VolleyKnob.value("SpikeTF") ?? 1          // (the smash's own flight time is 0.6 of the old rule's; the net-clearance loop below slows it as far as the geometry needs)
     static let spikeNeedK: Float = VolleyKnob.value("SpikeNeed") ?? 0.14
     static let spikePlacedK: Float = VolleyKnob.value("SpikePlaced") ?? 1          // (1 = the launch is solved from the point the ball is really placed at)
-    static let spikeMinTFK: Float = VolleyKnob.value("SpikeMinTF") ?? 0          // (a smash never lands sooner than this, s)
+    static let spikeMinTFK: Float = VolleyKnob.value("SpikeMinTF") ?? 0          // (a smash never lands sooner than this, s: a ready defender still has a ball to dig)
     static let spikeReactK: Float = VolleyKnob.value("SpikeReact") ?? 1          // (> 1 = defenders decide sooner)
 
     /// A body that stands still gets a plan only when the ball, on its current flight, WILL be counted as a hit on it by `contact` (the same sample reach, depth, facing and cooldown tests, the kind
