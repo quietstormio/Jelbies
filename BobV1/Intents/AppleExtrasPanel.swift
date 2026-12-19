@@ -43,7 +43,7 @@ struct AppleExtrasPanel: View {
             Divider().overlay(ink.opacity(0.15))
 
             Text("Siri & Shortcuts").jFont(12, .bold).foregroundStyle(ink.opacity(0.6))
-            Text("Say “Check on Jelmiko” to Siri. Feed, water, goodnight and race work too.")
+            Text("Feed, water, goodnight and race work with Siri.")
                 .jFont(12, .medium).fixedSize(horizontal: false, vertical: true).foregroundStyle(ink.opacity(0.65))
             HStack {
                 Spacer()
