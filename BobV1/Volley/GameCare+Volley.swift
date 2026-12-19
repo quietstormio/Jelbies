@@ -365,7 +365,7 @@ extension GameCare {
 
     func tickVolley(_ actors: [JellyActor], dt: Float) {
         let w = volleyWork
-        if volley.active { VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth }          // (before every early return below: the arrive fade, the coach card and "Go home?" stand at the heading of the camera in use)
+        if volley.active { VolleyDrive.viewAzimuth = GameCamera.beachOn ? GameCamera.beachViewAzimuth : VolleyDrive.defaultAzimuth; if GameCamera.beachOn { VolleyTuning.designAz = GameCamera.beachViewAzimuth } }          // (before every early return below: the arrive fade, the coach card and "Go home?" stand at the heading of the camera in use)
         #if targetEnvironment(simulator)
         if Self.startVolleyPending, !volley.active, w.wait == nil {          // capture aid: `-StartVolley 1` match
             Self.startVolleyFrames += 1
