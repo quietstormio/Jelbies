@@ -80,6 +80,11 @@ extension GameCare {
         if kind == .sleepover { return atPark ? "\(name) is coming for a sleepover \(GuestRules.when(hour: hour)), once you are home!" : "\(name) is coming for a sleepover \(GuestRules.when(hour: hour))!" }
         return "\(name) will come over when you get home!"
     }
+    /// guest-rest-r1: the visit's own notes ("came over", "went home", "waved goodbye") are room lines like "guest-coming": a line said under a page is dropped when that page is left, and the park's goes with the outing, so they could be lost; this one is held until the room is on screen.
+    func guestSay(_ line: String) {
+        park.toast = line; park.toastSymbols = []; park.toastT = 0
+        GameMessageCenter.shared.post(line, identifier: "guest-note")
+    }
     func cancelInvite() {
         guard let v = guestBook.visit, !v.arrived else { return }
         let n = parkBook.visitor(v.visitor)?.name ?? "Your friend"
@@ -130,6 +135,8 @@ extension GameCare {
 
     func tickGuest(_ actors: [JellyActor], dt: Float) {
         let g = guestBook
+        // guest-rest-r1: a note kept back by the launch cover is said once it lifts (it used to sit BEHIND the "no visit, no body" return below, so it was never said)
+        if let n = g.pendingNote, !LaunchGate.shared.visible { g.pendingNote = nil; guestSay(n) }
         if g.visit == nil, g.actor == nil { return }
         guard let visit = g.visit else { guestRemove(); return }
         guard let v = parkBook.visitor(visit.visitor) else { guestRemove(); g.finish(); return }
@@ -142,11 +149,10 @@ extension GameCare {
         case .dropped: guestRemove(); g.finish(); return
         case .wentHome where g.actor == nil && g.phase != .leaving:
             guestRemove(); g.finish()
-            if !LaunchGate.shared.visible { park.say(GuestRules.note(v.name, visit.kind)) } else { g.pendingNote = GuestRules.note(v.name, visit.kind) }
+            if !LaunchGate.shared.visible { guestSay(GuestRules.note(v.name, visit.kind)) } else { g.pendingNote = GuestRules.note(v.name, visit.kind) }
             return
         default: break
         }
-        if let n = g.pendingNote, !LaunchGate.shared.visible { g.pendingNote = nil; park.say(n) }
 
         // an outing sends the body away (the visit goes on)
         if guestOuting {
@@ -229,7 +235,7 @@ extension GameCare {
         b.idleMood = .happy
         if !visit.arrived {
             g.markArrived(now: now, sleepoverSeconds: DayClock.shared.secondsToSleepoverEnd, endsGame: DayClock.shared.sleepoverEndGame)
-            if !arrival { park.say(visit.kind == .sleepover ? "\(v.name) came over for a sleepover!" : "\(v.name) came over to play!") }
+            if !arrival { guestSay(visit.kind == .sleepover ? "\(v.name) came over for a sleepover!" : "\(v.name) came over to play!") }
         }
         if arrival {
             a.sim.arenaRadius = .infinity; g.arenaLifted = true          // (the round wall is lifted while he is out there; `guestRestoreArena`)
@@ -423,7 +429,7 @@ extension GameCare {
                 let name = v.name
                 guestRemove()
                 g.finish()
-                park.say(visit.kind == .sleepover ? "\(name) waved goodbye after the sleepover!" : "\(name) waved goodbye and went home!")
+                guestSay(visit.kind == .sleepover ? "\(name) waved goodbye after the sleepover!" : "\(name) waved goodbye and went home!")
                 AudioHub.shared.chirp(jelly: 0, .happy)
             }
         }

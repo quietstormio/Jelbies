@@ -140,6 +140,7 @@ enum MonkeySoak {
     private static func hungry(_ care: GameCare) { stock(care); for j in care.jellies { care.needs(for: j.id).set(.hunger, 0.15); care.needs(for: j.id).set(.thirst, 0.15) } }
 
     static func act(_ a: String, arg: Int?, care: GameCare, ui: Bindings, g: inout LCG, sleep: (Double) async -> Void) async {
+        if a.hasPrefix("g_"), GuestScript.run(a, arg: arg, care: care) { return }          // (guest-rest-r1: the visit's steps, Dev/GuestScript.swift)
         let j = arg ?? someJelly(care, &g)
         switch a {
         case "feed", "water":
