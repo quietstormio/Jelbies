@@ -10,6 +10,21 @@ import Foundation
 import simd
 import Observation
 
+/// Every volleyball launch argument (`-VolleyDemo`, `-VolleyHitLog`, `-VolleyAidLog`, `-VolleyTier`, `-VolleySlow`, the A / B switches ...) is read through here: compiled in only for a Debug build, the simulator
+/// (the Release build the capture scripts and tests use) and the standalone rig. A device Release build reads none of them: every read answers "not set", so the shipping rules and no log file are all it has.
+nonisolated enum VolleyDev {
+    #if DEBUG || STANDALONE || targetEnvironment(simulator)
+    static let on = true
+    #else
+    static let on = false
+    #endif
+    static func object(forKey k: String) -> Any? { on ? UserDefaults.standard.object(forKey: k) : nil }
+    static func bool(forKey k: String) -> Bool { on ? UserDefaults.standard.bool(forKey: k) : false }
+    static func string(forKey k: String) -> String? { on ? UserDefaults.standard.string(forKey: k) : nil }
+    static func double(forKey k: String) -> Double { on ? UserDefaults.standard.double(forKey: k) : 0 }
+    static func integer(forKey k: String) -> Int { on ? UserDefaults.standard.integer(forKey: k) : 0 }
+}
+
 nonisolated enum VolleyTier: String, CaseIterable, Codable, Sendable {
     case sandcastle, shore, reef, tidal
     var title: String { switch self { case .sandcastle: return "Sandcastle"; case .shore: return "Shore"; case .reef: return "Reef"; case .tidal: return "Tidal" } }
@@ -38,7 +53,15 @@ nonisolated enum VolleyTuning {
     static let backX: Float = 2.5, frontX: Float = 1.1
     /// The drawn back line (VolleyScene.lx). A server tosses only from behind it: his centre at least `serveBehind` out (a body is ~1.1 wide, so he reads as standing behind the line), and he walks to `serveX`; `standLimit` is how far out a server may stand.
     static let drawnLine: Float = 2.95
-    static let serveBehind: Float = drawnLine + 0.1, serveX: Float = drawnLine + 0.25, standLimit: Float = drawnLine + 0.45
+    /// 2026-12-18 (the owner: "ensure the user can't serve until they're behind the line"): the WHOLE body is behind the line, not just its centre: `bodyHalf` is the half width of a Jelmiko (the harness body's 0.55),
+    /// so the centre must be `bodyHalf` past the drawn line. The server walks a little beyond that to `serveX`, and may stand as far out as `standLimit`.
+    static let bodyHalf: Float = 0.55
+    /// (`-VolleyOld 1` keeps the old geometry: the centre behind the line.)
+    static var serveBehind: Float { old ? drawnLine + 0.1 : drawnLine + bodyHalf }
+    static var serveX: Float { old ? drawnLine + 0.25 : drawnLine + bodyHalf + 0.15 }
+    static var standLimit: Float { old ? drawnLine + 0.45 : drawnLine + bodyHalf + 0.35 }
+    /// How long a server may take to get behind the line before the serve starts anyway (struck from the nearest legal spot behind the line).
+    static let serveStallSeconds: Float = 6.0
     static let netDepth: Float = 1.5             // the net runs from z = -netDepth to +netDepth
     static let ballR: Float = 0.34
     static let gravity: Float = 2.7              // floaty
@@ -46,20 +69,31 @@ nonisolated enum VolleyTuning {
     static let ballZ: Float = 0.06
     static let bodyTop: Float = 1.35             // a resting Jelbie's crown
     /// `-VolleyOld 1`: the play and the serve ball as they were before 2026-11-17 (the "before" numbers of the win-rate table and the serve-timing pin).
-    nonisolated(unsafe) static var old: Bool = UserDefaults.standard.bool(forKey: "VolleyOld")
+    nonisolated(unsafe) static var old: Bool = VolleyDev.bool(forKey: "VolleyOld")
     /// `-VolleyHard 1`: the harder-opponent tuning of 2026-11-24 (parked: off by default; the facing rule below is separate and on). With it off the play and the computer are as at install 10t.
     nonisolated(unsafe) static var hard: Bool = {
         #if STANDALONE
         if let v = ProcessInfo.processInfo.environment["HARD"] { return v != "0" }
         #endif
-        return UserDefaults.standard.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
+        return VolleyDev.bool(forKey: "VolleyHard")          // (off unless asked: the harder-opponent tuning is parked, see VolleyHardTests)
     }()
+    /// 2026-12-18: the bug-fix half of the parked harder tuning, on by default and independent of `hard` (which keeps only the difficulty half): `guardFix` the ball that has just left a body is not hit by it again
+    /// (the double hit that ended in a fourth-touch fault); `netFix` a shot is solved to clear the net with the ball's real drag and lands on the court (a smash is never pushed into the tape)(the third part of `hard`'s bug-fix half, the busy handover, is not shipped: the harness shows no fault it fixes, and it doubles the two-players-for-one-ball mix-ups).
+    /// `-VolleyGuardFix 0` / `-VolleyNetFix 0` give the old play for the A/B.
+    nonisolated(unsafe) static var guardFix: Bool = flag("VolleyGuardFix", env: "FIXGUARD")
+    nonisolated(unsafe) static var netFix: Bool = flag("VolleyNetFix", env: "FIXNET")
+    private static func flag(_ key: String, env: String) -> Bool {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment[env] { return v != "0" }
+        #endif
+        return VolleyDev.object(forKey: key) == nil ? true : VolleyDev.bool(forKey: key)
+    }
     /// `-VolleyFacing 0`: bodies do not turn to the ball and a touch may begin with the ball behind the hitter (as before 2026-11-24). Independent of `hard`: `-VolleyHard 0 -VolleyFacing 1` is the old play with only the facing rule.
     nonisolated(unsafe) static var facing: Bool = {
         #if STANDALONE
         if let v = ProcessInfo.processInfo.environment["FACING"] { return v != "0" }
         #endif
-        return UserDefaults.standard.object(forKey: "VolleyFacing") == nil ? true : UserDefaults.standard.bool(forKey: "VolleyFacing")
+        return VolleyDev.object(forKey: "VolleyFacing") == nil ? true : VolleyDev.bool(forKey: "VolleyFacing")
     }()
     // match
     static let pointsToWin = 3               // rally scoring: first to 3, no win-by-2, no cap
@@ -79,7 +113,7 @@ nonisolated enum VolleyTuning {
     static let minGap: Float = 1.3              // teammates keep this far apart (the old wish-to-wish gap)
     /// A hook for the before / after measurements and captures: `-VolleyKeepApart 0` plays with the old rules (only the wishes of two computer teammates are pushed apart,
     /// and the bodies walk, jump and dive straight through each other).
-    nonisolated(unsafe) static var keepApart: Bool = UserDefaults.standard.object(forKey: "VolleyKeepApart") == nil ? true : UserDefaults.standard.bool(forKey: "VolleyKeepApart")
+    nonisolated(unsafe) static var keepApart: Bool = VolleyDev.object(forKey: "VolleyKeepApart") == nil ? true : VolleyDev.bool(forKey: "VolleyKeepApart")
     /// `q` (where a body is heading, from `p`) moved out to the circle of radius `brainGap` round the partner `m` when it is inside it (or a little more than his distance now, when
     /// he is closer already): the partner's body is a wall to walk, jump and dive round. `lane` (an x direction, away from the net) picks the way when everything is dead centre.
     static func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>, mate m: SIMD2<Float>, lane: Float = 1) -> SIMD2<Float> {
@@ -92,7 +126,13 @@ nonisolated enum VolleyTuning {
         return m + simd_normalize(out) * dmin
     }
     static let startX: [Float] = [-2.5, -1.1, 2.5, 1.1]
-    static let startZ: [Float] = [0.35, -0.35, -0.35, 0.35]
+    /// 2026-12-18 (the end-on camera): the two team-mates' home / start / wait / receive spots sit this far apart ACROSS the court (z), so seen from behind one end they stand side by side with clear space
+    /// between them instead of one drawn on top of the other (the x gap alone, 1.4, is mostly depth on screen). The back one stands at +spread/2 and the front one at -spread/2; the rivals mirror it, so the
+    /// front rival is not in line with the player's front one. Inside `zLimit` (1.15) with a margin: 1.4 -> +-0.7. Old play (`-VolleyOld 1`) keeps the old +-0.35.
+    nonisolated(unsafe) static var homeSpread: Float = VolleyDev.object(forKey: "VolleyHomeSpread") == nil ? 0.7 : Float(VolleyDev.double(forKey: "VolleyHomeSpread"))
+    /// How far the rally's "ball is with the others" z target follows the home sides above instead of the old pull toward the middle (0 = old, 1 = fixed sides). Measured 12-18: 1 moves the computer's play too much (win cells +20), so it is a number, not a rule.
+    nonisolated(unsafe) static var rallyZBlend: Float = VolleyDev.object(forKey: "VolleyRallyZ") == nil ? 0 : Float(VolleyDev.double(forKey: "VolleyRallyZ"))
+    static var startZ: [Float] { let h = old ? 0.35 : homeSpread / 2; return [h, -h, -h, h] }
     /// Depth: the players roam this far either side of the centre line; a ball landing past `outZ` is out; a body must be within `zReach` of the ball's depth to touch it.
     static let zLimit: Float = 1.15, outZ: Float = 1.75, zReach: Float = 0.78
     /// Timing: the Perfect and Good half windows (seconds, around the ideal tap) from the Timing stat; the wide ones are for assists.
@@ -106,7 +146,12 @@ nonisolated enum VolleyTuning {
     static func walkSpeed(speed: Float) -> Float { stride(speed: speed) * rate(speed: speed) }
     // jumps
     static func apex(hops: Float) -> Float { 0.46 + 0.34 * clamp01(hops) }
-    static let jumpGravity: Float = 7.0
+    static let jumpGravity: Float = {
+        #if STANDALONE
+        if let v = ProcessInfo.processInfo.environment["JUMPG"], let f = Float(v) { return f }          // (the measuring loop only: how a shorter hang time would play)
+        #endif
+        return 7.0
+    }()
     static func airTime(apex: Float) -> Float { 2 * (2 * apex / jumpGravity).squareRoot() }
     static let crouch: Float = 0.13
     static let diveReach: Float = 1.25

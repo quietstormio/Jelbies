@@ -133,28 +133,58 @@ struct VolleyChrome: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Touch \(volley.ui.touchDots.filter { $0 > 0 }.count) of 3")
     }
 
+    /// The two names of each pair, yours first. A Park friend filling in, or a missing name, reads as nothing extra (never an invented word).
+    private var pairNames: (mine: [String], theirs: [String]) {
+        func clean(_ a: [String]) -> [String] { a.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+        var mine = clean([volley.playerName, volley.partnerName]), theirs = clean(volley.opponentNames)
+        #if targetEnvironment(simulator)
+        if let f = VolleyDev.string(forKey: "VolleyNames") {          // capture aid: `-VolleyNames Aaa,Bbb,Ccc,Ddd` forces the four shown names (long-name check)
+            let n = f.split(separator: ",").map(String.init)
+            if n.count == 4 { mine = [n[0], n[1]]; theirs = [n[2], n[3]] }
+        }
+        #endif
+        if mine.isEmpty { mine = ["You"] }
+        if theirs.isEmpty { theirs = ["Them"] }
+        return (mine, theirs)
+    }
+
     @ViewBuilder
     private var scoreBoard: some View {
         let u = volley.ui
+        let n = pairNames
+        let mineServes = u.serveTeam == 0 && u.phase != .over, theirsServe = u.serveTeam == 1 && u.phase != .over
         Group {
-            HStack(spacing: 12) {
-                team(volley.playerName.isEmpty ? "You" : volley.playerName, u.score[0], serving: u.serveTeam == 0 && u.phase != .over)
-                Text(":").playFont(20, .black).foregroundStyle(CareMenu.brown.opacity(0.6))
-                team("Them", u.score[1], serving: u.serveTeam == 1 && u.phase != .over)
+            ViewThatFits(in: .horizontal) {
+                scoreRow(n, u.score, mineServes, theirsServe, stacked: false)          // (both pairs on one line each: "Berry & Moss  0 : 0  Pip & Kiwi")
+                scoreRow(n, u.score, mineServes, theirsServe, stacked: true)           // (too wide: each pair's two names in two small lines beside its digit)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Score. You \(u.score[0]), them \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
+            .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
             .accessibilityIdentifier("volley-score")
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
         }
     }
 
-    private func team(_ name: String, _ pts: Int, serving: Bool) -> some View {
+    private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool, stacked: Bool) -> some View {
+        HStack(spacing: 10) {
+            team(n.mine, score[0], serving: mineServes, stacked: stacked)
+            Text(":").playFont(20, .black).foregroundStyle(CareMenu.brown.opacity(0.6))
+            team(n.theirs, score[1], serving: theirsServe, stacked: stacked)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 6)
+    }
+
+    private func team(_ names: [String], _ pts: Int, serving: Bool, stacked: Bool) -> some View {
         HStack(spacing: 6) {
             if serving { Circle().fill(FocusStyle.pink).frame(width: 9, height: 9) }
-            Text(name).playFont(14, .semibold).lineLimit(1)
+            if stacked {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, nm in Text(nm).playFont(12, .semibold).lineLimit(1).minimumScaleFactor(0.75) }
+                }
+            } else {
+                Text(names.joined(separator: " & ")).playFont(14, .semibold).lineLimit(1).fixedSize()
+            }
             Text("\(pts)").playFont(34, .black).monospacedDigit()
         }.foregroundStyle(CareMenu.brown)
     }
@@ -236,8 +266,19 @@ struct VolleyChrome: View {
                 }
             }
             #if targetEnvironment(simulator)
+            .task {          // capture aid: `-VolleyPickLog 1` writes where each of your two Jelmiko is on the screen (feet, crown, middle, width, reach, layer size, in points) every 2 s: compare with a screenshot (points x scale = pixels)
+                guard VolleyDev.bool(forKey: "VolleyPickLog") else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    for i in 0..<min(4, volley.bodyPos.count) {          // (all four: the end-on spacing check measures each pair's overlap)
+                        let b = volley.bodyPos[i]
+                        guard let c = VolleyPick.centre(b, size: g.size), let f = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: 0, size: g.size), let t = GameCamera.screenPoint(floor: SIMD2(b.x, b.z), y: b.y, size: g.size) else { continue }
+                        care.volleyAidLog(String(format: "PICKGEO layer %.0fx%.0f body %d world (%.2f, %.2f, %.2f) feet (%.0f, %.0f) crown (%.0f, %.0f) middle (%.0f, %.0f) reach %.0f width %.1f controlled %d\n", g.size.width, g.size.height, i, b.x, b.y, b.z, f.x, f.y, t.x, t.y, c.x, c.y, VolleyPick.reach(b, size: g.size) ?? 0, VolleyPick.width(b, size: g.size) ?? 0, volley.ui.controlled))
+                    }
+                }
+            }
             .task {          // capture aid: `-VolleyAutoDoubleTap 1` double-taps your teammate (the same lift / pick path as a finger) 6 s into the match, then once more 4 s later
-                guard UserDefaults.standard.bool(forKey: "VolleyAutoDoubleTap") else { return }
+                guard VolleyDev.bool(forKey: "VolleyAutoDoubleTap") else { return }
                 for _ in 0..<2 {
                     try? await Task.sleep(nanoseconds: 6_000_000_000)
                     let mate = 1 - min(max(volley.ui.controlled, 0), 1)
@@ -336,7 +377,7 @@ struct VolleyChrome: View {
             }
             .frame(width: size, height: size)
             .scaleEffect(hitDown ? 0.96 : 1)
-            .opacity(!volley.live ? 0.55 : (volley.ui.humanServes && !volley.ui.serveBehind) ? 0.45 : 1)
+            .opacity(!volley.live ? 0.55 : volley.ui.hitDim ? 0.45 : 1)
             .animation(.easeOut(duration: 0.08), value: hitDown)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0)
@@ -359,7 +400,7 @@ struct VolleyChrome: View {
             }
             .background { Button("") { care.volleyTap() }.keyboardShortcut(.space, modifiers: []).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true) }
             .accessibilityElement().accessibilityLabel(volley.ui.hitLabel).accessibilityIdentifier("volley-jump").accessibilityAddTraits(.isButton)
-            .accessibilityHint("Tap to hit. The move depends on the touch: bump, set, spike, dig or block. Swipe the button to aim: up deep, down short, left or right to the sides.")
+            .accessibilityHint("Tap to jump and hit. The label tells you the move: bump, set, spike, dig or block. Optional: slide your thumb on the button to aim the ball.")
             .accessibilityAction { care.volleyTap() }
         }
     }
