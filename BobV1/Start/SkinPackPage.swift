@@ -75,6 +75,8 @@ struct SkinPackPage: View {
             }
             .onDisappear { JellyVariants.clearPreviews() }          // (the store's own camera is taken back by its route change)
             .parentGate(isPresented: $gate, always: true) { buyNow() }
+            .onChange(of: store.confirmation) { _, c in if let c { A11yAnnounce.say([c.title, c.detail].compactMap { $0 }.joined(separator: ". ")) } }
+            .onDisappear { store.clearConfirmation() }
             .accessibilityIdentifier("skin-pack-page")
             .task { if store.products.isEmpty { await store.loadProducts() } }          // (offline at launch: try again when the page opens; a second request at once waits for the first)
     }
@@ -229,7 +231,7 @@ struct SkinPackPage: View {
         let sharp = min(2.5, max(1, k * s))
         return ZStack(alignment: .topLeading) {
             PickerPedestal(look: look).offset(x: PickerPedestal.stageCentreX - PickerPedestal.width / 2, y: PickerPedestal.stageTop)
-            ShowcaseStage(roster: [JellyRoster.previewID(species)], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true }, plantedWave: AdoptionCenter.springPlantedWave)
+            ShowcaseStage(roster: [JellyRoster.previewID(species)], focusFirst: true, fullScreen: false, cutout: true, onReady: { m in m.care.previewFaceCamera(); ready = true }, plantedWave: AdoptionCenter.springPlantedWave, phoneMotionOff: true)
                 .id(species).frame(width: 420 * sharp, height: 420 * sharp).scaleEffect(1 / sharp, anchor: .topLeading).frame(width: 420, height: 420, alignment: .topLeading)
                 .offset(x: 10, y: 46)
                 .opacity(ready ? 1 : 0).animation(.easeInOut(duration: 0.3), value: ready)
@@ -252,7 +254,7 @@ struct SkinPackPage: View {
         AudioHub.shared.uiTap()
         ready = false
         JellyVariants.clearPreviews()
-        index = i
+        index = i; store.clearConfirmation()
         camera.setSpecies(species); camera.engage(); wingTurn()
     }
     /// A winged kind (Taro, Pearl) starts turned a little further than the Spring's near-front rest view, so both wings read; dragging still turns it freely.
@@ -316,13 +318,21 @@ struct SkinPackPage: View {
         VStack(spacing: compact ? 6 : 4) {
             let words = Text(PremiumCardState.barText(buyState, name: info.name))
             switch buyState {
-            case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState) && !roomBlocked, compact: compact, symbol: nil)
+            case .buy where roomBlocked: fullButton(words, compact: compact)
+            case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState), compact: compact, symbol: nil)
             case .pending: buyButton(words, enabled: false, compact: compact, symbol: "hourglass")
             case .yours: buyButton(words, enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
             case .loading: buyButton(words, enabled: false, compact: compact, symbol: nil, flat: true)
             case .unavailable: buyButton(words, enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
-            if let line = roomLine { Text(line).font(Lux.font(13, .semibold)).foregroundStyle(Lux.cream.opacity(0.9)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skin-pack-room") }
+            if let c = store.confirmation {          // right after a buy: where the new one is, on this page, from the purchase's own result
+                VStack(spacing: 2) {
+                    Text(c.title).font(Lux.font(17, .black)).foregroundStyle(Lux.gold)
+                    if let d = c.detail { Text(d).font(Lux.font(13, .semibold)).foregroundStyle(Lux.cream.opacity(0.95)) }
+                }
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("skin-pack-confirmation")
+            } else if let line = roomLine { Text(line).font(Lux.font(13, .semibold)).foregroundStyle(Lux.cream.opacity(0.9)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skin-pack-room") }
             if showsCosts {          // every other page: one row, the costs line on the left and Restore on the right (the bar is one row shorter; the Jelmiko keeps its size)
                 HStack(spacing: 12) { costsLine; Spacer(minLength: 8); restoreButton() }.padding(.horizontal, 6)
             } else {
@@ -342,6 +352,16 @@ struct SkinPackPage: View {
             Text("Costs Real Money").font(Lux.font(13, .bold)).foregroundStyle(Lux.cream).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(height: 18)
+    }
+
+    /// Home AND Camp are full: the same pill, greyed (solid, dark words), still tappable. A tap charges nothing, starts no gate or purchase, and says to make room (the line under it is already the page's room line).
+    private func fullButton(_ label: Text, compact: Bool) -> some View {
+        Button { AudioHub.shared.uiTap(); A11yAnnounce.say(SpringDelivery.noRoomText) } label: {
+            label.font(Lux.font(compact ? 20 : 22, .black)).foregroundStyle(Lux.ink.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: compact ? 50 : 56)
+                .background(Capsule().fill(Color(white: 0.82)))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("skin-pack-buy").accessibilityHint(SpringDelivery.noRoomText)
     }
 
     private func buyButton(_ label: Text, enabled: Bool, compact: Bool, symbol: String?, flat: Bool = false) -> some View {

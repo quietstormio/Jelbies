@@ -42,8 +42,7 @@ final class SpringCampBannerTests: XCTestCase {
         A11yAnnounce.sink = { t, _ in if t.contains("Camp") { said.append(t) } }          // (only this line: the app itself may say other things around the test)
         let c = GameMessageCenter.shared
         c.clear(); c.autoSchedule = false; c.menuUp = false; c.tourHold = false
-        var tip = false
-        c.tipShowing = { tip }
+        c.tipShowing = { false }
         defer { c.tipShowing = { TipBook.shared.current != nil } }
         c.gamePage = "shop"          // the premium store is an overlay on the Shop
         let out = await store.buy(species: JellyRoster.teddyID)
@@ -52,16 +51,14 @@ final class SpringCampBannerTests: XCTestCase {
         XCTAssertEqual(camp.count, 1)
         let line = SpringStates.roomNote(name: JellyRoster.nameOf(camp[0]))
         XCTAssertEqual(line, "Teddy is at Jelmiko Camp")
-        XCTAssertNil(c.current, "not drawn under the store"); XCTAssertEqual(c.queue.map(\.text), [line]); XCTAssertTrue(said.isEmpty, "VoiceOver hears it when it appears, not before")
-        c.tick(now: Date().addingTimeInterval(60)); XCTAssertEqual(c.queue.map(\.text), [line], "held, not stale, under the page")
-        tip = true          // a tip card holds the bar when the room is back
+        // a buy tells the player on its own page at once (the store's inline confirmation); no late room banner for the same purchase
+        XCTAssertEqual(store.confirmation?.title, "Teddy Is at Jelmiko Camp")
+        XCTAssertEqual(store.confirmation?.detail, "Home is full. Visit Jelmiko Camp in Town to swap them in.")
+        XCTAssertTrue(c.queue.isEmpty); XCTAssertNil(c.current); XCTAssertTrue(said.isEmpty)
         c.gamePage = nil
-        XCTAssertNil(c.current)
-        c.tick(now: Date().addingTimeInterval(120)); XCTAssertEqual(c.queue.map(\.text), [line], "a tip card for longer than the usual wait does not eat it")
-        tip = false
         c.tick(now: Date().addingTimeInterval(121))
-        XCTAssertEqual(c.current?.text, line); XCTAssertEqual(said, [line], "announced once")
+        XCTAssertNil(c.current, "no second telling when the room is back"); XCTAssertTrue(said.isEmpty)
         store.deliverOwned(userInitiated: true)          // a second pass places nothing and says nothing
-        XCTAssertEqual(said, [line]); XCTAssertTrue(c.queue.isEmpty)
+        XCTAssertTrue(said.isEmpty); XCTAssertTrue(c.queue.isEmpty)
     }
 }

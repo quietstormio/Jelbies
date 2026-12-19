@@ -105,6 +105,15 @@ nonisolated enum SpringStates {
     /// The one short line in the room afterwards.
     static func roomNote(name: String) -> String { "\(name) is at Jelmiko Camp" }
 
+    /// What the cash Jelly Spring page says the moment a buy has placed the new Jelmiko (title, then a second line only when he went to Camp). Hand-written; Title Case.
+    static func purchaseConfirmation(name: String, destination: JellyCamp.Destination) -> (title: String, detail: String?)? {
+        switch destination {
+        case .camp: return ("\(name) Is at Jelmiko Camp", "Home is full. Visit Jelmiko Camp in Town to swap them in.")
+        case .home: return ("\(name) Is Home", nil)
+        case .full: return nil
+        }
+    }
+
     /// The Town square: closed only when home and Camp are both full.
     static func townEnabled(home: Int, camp: Int) -> Bool { !bothFull(home: home, camp: camp) }
     static func townSub(home: Int, camp: Int) -> String {
