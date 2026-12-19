@@ -7,15 +7,41 @@
 import Foundation
 
 nonisolated enum ParkVisit {
-    /// How many NPC friends come (park-variety-r1): 1...5 with weights 15 / 25 / 30 / 20 / 10 %, drawn only from the counts that FIT the room left (`maxTotal` less the Jelbies that came; at least 1), the weights
-    /// renormalised over 1...room (one Jelmiko: 17 / 28 / 33 / 22 %; two: 21 / 36 / 43 %; three: 38 / 62 %). Nothing is clamped, so the top allowed count is not piled up.
-    static let visitorWeights: [Double] = [0.15, 0.25, 0.30, 0.20, 0.10]
+    /// How many OTHER Jelmiko (visitors) come on a visit. Owner 12-18 (third time asked): "it doesn't have to be a full park every time ... some time it can just be one other or two or none".
+    /// 0...room, where room = the park's five bodies at once less the player's Jelmiko that came (the soft-body solver is the CPU limit), plain weighted random, nothing saved:
+    ///   room 4 (one brought): none 12 / one 28 / two 28 / three 18 / full 14 %;   room 3 (two brought): 14 / 32 / 34 / full 20 %;   room 2 (three brought): 30 / 50 / full 20 %.
+    /// (The owner's 12 / 28 / 28 / 18 / 14 split needs four spare places; with fewer, "full" is only the top count, so the weights are spread to keep a full park to about one visit in five
+    /// and a quiet one common: three brought is still 3, 4 or 5 bodies, mostly 4.) The old draw was 1...5 at 15 / 25 / 30 / 20 / 10 renormalised over the room: three brought made a FULL park 62 % of the time and never a quiet one.
+    static func visitorWeights(room: Int) -> [Double] {
+        switch room {
+        case ...0: return [1]
+        case 1: return [0.40, 0.60]
+        case 2: return [0.30, 0.50, 0.20]
+        case 3: return [0.14, 0.32, 0.34, 0.20]
+        case 4: return [0.12, 0.28, 0.28, 0.18, 0.14]
+        default: return [0.10, 0.24, 0.26, 0.18, 0.12, 0.10]          // (no Jelmiko of the player's along: a test case only)
+        }
+    }
+    /// The draw before 12-18 (1...5 at 15 / 25 / 30 / 20 / 10 %, at least one), kept for the simulator baseline `-ParkVisitorsOld 1` and the tests that compare.
+    static let oldVisitorWeights: [Double] = [0.15, 0.25, 0.30, 0.20, 0.10]
+    #if targetEnvironment(simulator)
+    nonisolated(unsafe) static var useOld = UserDefaults.standard.integer(forKey: "ParkVisitorsOld") != 0
+    #else
+    static let useOld = false
+    #endif
     static func visitorCount(playerCount: Int, using rng: inout some RandomNumberGenerator) -> Int {
-        let room = min(max(ParkTuning.maxTotal - playerCount, 1), visitorWeights.count)
-        let w = visitorWeights.prefix(room)
+        if useOld {
+            let room = min(max(ParkTuning.maxTotal - playerCount, 1), oldVisitorWeights.count)
+            let w = oldVisitorWeights.prefix(room)
+            var x = Double.random(in: 0..<w.reduce(0, +), using: &rng)
+            for (i, v) in w.enumerated() { if x < v { return i + 1 }; x -= v }
+            return room
+        }
+        let room = max(ParkTuning.maxTotal - playerCount, 0)
+        let w = visitorWeights(room: room)
         var x = Double.random(in: 0..<w.reduce(0, +), using: &rng)
-        for (i, v) in w.enumerated() { if x < v { return i + 1 }; x -= v }
-        return room
+        for (i, v) in w.enumerated() { if x < v { return i }; x -= v }
+        return w.count - 1
     }
 }
 

@@ -24,30 +24,31 @@ final class ParkVisitMixTests: XCTestCase {
         mutating func next() -> UInt64 { s &+= 0x9E37_79B9_7F4A_7C15; var z = s; z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; return z ^ (z >> 31) }
     }
 
+    /// 12-18 (owner: "it doesn't have to be a full park every time"): the count is 0...room with the table in `ParkVisit.visitorWeights(room:)`; the old 1...5 draw is `oldVisitorWeights`.
     func testCountDistributionMatchesWeights() {
         var r = rng(1)
         var hist = [Int: Int]()
         let n = 20_000
         for _ in 0..<n { hist[ParkVisit.visitorCount(playerCount: 0, using: &r), default: 0] += 1 }
-        let want = [1: 0.15, 2: 0.25, 3: 0.30, 4: 0.20, 5: 0.10]
-        for (k, w) in want { XCTAssertEqual(Double(hist[k] ?? 0) / Double(n), w, accuracy: 0.02, "count \(k): \(hist)") }
-        report("[variety] raw count distribution over \(n): \((1...5).map { "\($0)=\(String(format: "%.1f", 100 * Double(hist[$0] ?? 0) / Double(n)))%" })")
-        // 200 real plans: all of 1...5 occur (nobody of the player's along)
+        let want = ParkVisit.visitorWeights(room: 5)
+        for (k, w) in want.enumerated() { XCTAssertEqual(Double(hist[k] ?? 0) / Double(n), w, accuracy: 0.02, "count \(k): \(hist)") }
+        report("[variety] raw count distribution over \(n): \((0...5).map { "\($0)=\(String(format: "%.1f", 100 * Double(hist[$0] ?? 0) / Double(n)))%" })")
+        // 200 real plans: all of 0...5 occur (nobody of the player's along)
         var st = ParkVarietyState(), seen = Set<Int>()
-        for _ in 0..<200 { seen.insert(ParkVariety.plan(pool: pool(), characters: [0], playerCount: 0, now: 1_000_000, state: &st, using: &r).count) }
-        XCTAssertEqual(seen, [1, 2, 3, 4, 5])
+        for _ in 0..<400 { seen.insert(ParkVariety.plan(pool: pool(), characters: [0], playerCount: 0, now: 1_000_000, state: &st, using: &r).count) }
+        XCTAssertEqual(seen, [0, 1, 2, 3, 4, 5])
     }
 
-    func testRenormalisedSplitForEveryRosterSize() {
+    func testSplitForEveryRosterSize() {
         var r = rng(9)
-        let w = ParkVisit.visitorWeights
         for player in 1...3 {
-            let room = ParkTuning.maxTotal - player, total = w.prefix(room).reduce(0, +), n = 20_000
+            let room = ParkTuning.maxTotal - player, w = ParkVisit.visitorWeights(room: room), total = w.reduce(0, +), n = 20_000
+            XCTAssertEqual(w.count, room + 1)
             var hist = [Int: Int]()
             for _ in 0..<n { hist[ParkVisit.visitorCount(playerCount: player, using: &r), default: 0] += 1 }
-            for k in 1...room { XCTAssertEqual(Double(hist[k] ?? 0) / Double(n), w[k - 1] / total, accuracy: 0.02, "player \(player) count \(k): \(hist)") }
+            for k in 0...room { XCTAssertEqual(Double(hist[k] ?? 0) / Double(n), w[k] / total, accuracy: 0.02, "player \(player) count \(k): \(hist)") }
             XCTAssertNil(hist.keys.first { $0 > room })
-            report("[variety] player \(player) renormalised: \((1...room).map { "\($0)=\(String(format: "%.1f", 100 * Double(hist[$0] ?? 0) / Double(n)))%" })")
+            report("[variety] player \(player): \((0...room).map { "\($0)=\(String(format: "%.1f", 100 * Double(hist[$0] ?? 0) / Double(n)))%" })")
         }
     }
 
@@ -58,7 +59,7 @@ final class ParkVisitMixTests: XCTestCase {
             var st = ParkVarietyState()
             for _ in 0..<300 {
                 let cast = ParkVariety.plan(pool: pool(), characters: [0], playerCount: player, now: 1_000_000, state: &st, using: &r)
-                XCTAssertGreaterThanOrEqual(cast.count, 1)
+                XCTAssertGreaterThanOrEqual(cast.count, 0)
                 XCTAssertLessThanOrEqual(cast.count + player, ParkTuning.maxTotal, "player \(player)")
                 XCTAssertEqual(Set(cast.map(\.id)).count, cast.count, "nobody twice in a visit")
                 hist[cast.count, default: 0] += 1
@@ -103,7 +104,7 @@ final class ParkVisitMixTests: XCTestCase {
         }
         let rate = Double(withFriend) / Double(visits)
         report("[variety] visits with a friend: \(Int(rate * 100)) %, with two: \(Int(100 * Double(two) / Double(visits))) %")
-        XCTAssertEqual(rate, 0.45, accuracy: 0.07)
+        XCTAssertEqual(rate, 0.45 * (1 - ParkVisit.visitorWeights(room: 4)[0]), accuracy: 0.07, "friends only come when somebody comes (12-18: a quiet visit has no one)")
         XCTAssertGreaterThan(two, 0); XCTAssertLessThan(Double(two) / Double(visits), 0.12)
     }
 
@@ -130,7 +131,7 @@ final class ParkVisitMixTests: XCTestCase {
         report("[variety] 1000 visits: best-friend reunions \(a.best), visits with a friend \(a.withFriend), stranger ids \(a.strangerIDs.count), visitors \(a.total)")
         XCTAssertEqual(ParkVariety.bestReunionBoost, 1.15, accuracy: 0.001)
         XCTAssertGreaterThan(a.best, 0)
-        XCTAssertEqual(Double(a.withFriend) / 1000, 0.45 * 1.15, accuracy: 0.07)
+        XCTAssertEqual(Double(a.withFriend) / 1000, 0.45 * 1.15 * (1 - ParkVisit.visitorWeights(room: 4)[0]), accuracy: 0.07)
     }
 
     func testAVisitIsMixed() {

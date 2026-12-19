@@ -29,6 +29,10 @@ final class ParkWork {
     var giftGiver = 0, giftSlot = 0
     var giftNicer = false
     var saveT: Float = 0
+    /// Love (attention) of each Jelmiko who came, at the moment the trip left: the visit never ends below it (`ParkLove.keepAtLeast`, applied after the trip clock on the way home).
+    var loveAtStart: [Int: Float] = [:]
+    var homeT: Float = 0          // (capture aid `-ParkGoHomeAfter`)
+    var loveLogVisit: Float = 0          // (capture aid `-ParkLoveLog 1`)
     /// The player's own toys that came along (ParkToys.ownToys): added to the park's decor list while the visit lasts.
     var ownToys: [PlacedDecor] = []
     /// Seconds into the visit until a visitor starts the first hopscotch turn (so it is never a long wait; nil = done / not planned). The others join by the court's own invitation.
@@ -72,6 +76,8 @@ extension GameCare {
     #if targetEnvironment(simulator)
     nonisolated(unsafe) static var startParkPending = UserDefaults.standard.integer(forKey: "StartPark") != 0
     nonisolated(unsafe) static var startParkFrames = 0
+    nonisolated(unsafe) static var parkLoopWait = false
+    nonisolated(unsafe) static var parkLoopLeft = UserDefaults.standard.integer(forKey: "ParkLoop")
     /// Capture aid: `-StartHopscotch 1` has the first Jelbie who came start the hopscotch ~4 s into the park, `-StartSlide 1` the slide.
     nonisolated(unsafe) static var demoToys: [(key: String, kind: DecorKind, move: IdleKind)] = {
         let all: [(key: String, kind: DecorKind, move: IdleKind)] = [("StartHopscotch", DecorKind.hopscotch, IdleKind.decorHopscotch), ("StartSlide", DecorKind.slide, IdleKind.decorSlide)]
@@ -199,6 +205,7 @@ extension GameCare {
         if Self.demoGuestCard, guestBook.present, !guestBook.card { guestBook.card = true }          // capture aid (w2-park): `-GuestCard 1` opens the guest's card at home as soon as the friend is over (with `-SeedFriends 12 -InviteGuest 1`)
         // capture aid: `-StartPark 1` goes straight to the park once the room is up. It RETRIES (every ~0.75 s, not while an outing is walking) until the park opens: a single shot at frame 90 failed
         // whenever parkBlocker() said no at that moment (a Jelbie mid-meal / asleep / the room moving / voice listening). The real gate rules are untouched; this only repeats the request.
+        if Self.parkLoopWait, park.phase == .off { Self.parkLoopWait = false; Self.startParkPending = true; Self.startParkFrames = 0 }          // (capture aid `-ParkLoop`: the trip is over, go again)
         if Self.startParkPending {
             if park.phase != .off { Self.startParkPending = false }
             else {
@@ -357,8 +364,8 @@ extension GameCare {
                 nearest = max(nearest ?? before, before)
                 if let up = book.add(points: rate, visitor: vid, character: prof.character) { parkLevelUp(visitor: vid, slot: k, level: up, visitorBody: a); if up >= .friend { actors[k].brain?.socialBook.parkFirst = false } }
             }
-            // love: twice the petting rate near a friend (less near a stranger), capped per day
-            if let lvl = nearest, prof.needs.level(.attention) < 0.999 {
+            // love: twice the petting rate near a friend (less near a stranger), capped per day. 12-18: a park with nobody else there (or nobody near) still gives the stranger rate, so a quiet visit raises love too
+            if case let lvl = nearest ?? ParkFriendLevel.stranger, prof.needs.level(.attention) < 0.999 {
                 work.owed[k, default: 0] += dt * ParkTuning.loveMul[lvl.rawValue] * NeedsTuning.petRate
                 if work.owed[k, default: 0] >= ParkTuning.loveChunk {
                     let amount = min(work.owed[k, default: 0], book.loveLeft(prof.character))
@@ -368,7 +375,21 @@ extension GameCare {
             }
         }
         tickGift(actors, dt: dt)
+        #if targetEnvironment(simulator)
+        if DevArgs.enabled, case let homeAt = UserDefaults.standard.double(forKey: "ParkGoHomeAfter"), homeAt > 0 {          // capture aid `-ParkGoHomeAfter <s>`: Go Home after that many seconds of park time (no tap needed)
+            work.homeT += dt
+            if work.homeT >= Float(homeAt), work.homeT - dt < Float(homeAt) { park.goHome() }
+        }
+        if DevArgs.enabled, UserDefaults.standard.integer(forKey: "ParkLoveLog") != 0 {          // capture aid `-ParkLoveLog 1`: love (attention) of everyone who came, every 10 s of park time
+            let before = work.loveLogVisit; work.loveLogVisit += dt
+            if before == 0 || Int(before / 10) != Int(work.loveLogVisit / 10) { logLove("visit_s=\(Int(work.loveLogVisit))", book.comers) }
+        }
+        #endif
     }
+
+    #if targetEnvironment(simulator)
+    func logLove(_ tag: String, _ comers: [Int]) { NSLog("[parklove] %@ %@", tag, comers.sorted().compactMap { k in jelly(k).map { String(format: "slot%d=%.3f", k, $0.needs.level(.attention)) } }.joined(separator: " ")) }
+    #endif
 
     /// A home Jelbie and a visitor on the same seesaw ride or in the same hopscotch line: a one-off friendship bonus (ParkSharedPlay.swift), a small heart over the home Jelbie.
     private func tickSharedPlay(_ actors: [JellyActor], dt: Float) {
@@ -415,8 +436,8 @@ extension GameCare {
     private func parkPlanGift() {
         let book = parkBook, work = book.work
         work.giftState = 0
+        guard !book.actors.isEmpty, !book.comers.isEmpty else { return }          // (12-18: a quiet park, nobody else there, has no gift turn and does not use one up)
         let visitNumber = book.countGiftVisit()          // (parkfast-r1: every park visit counts, persisted)
-        guard !book.actors.isEmpty, !book.comers.isEmpty else { return }
         guard ParkGifts.isDue(visit: visitNumber) else { book.setLastVisitGifted(false); book.setDryVisits(book.dryVisits + 1); return }          // a gift only on every 3rd visit
         work.giftState = 1; work.giftT = 0
         work.giftWait = Float.random(in: ParkTuning.giftWait)
@@ -486,6 +507,8 @@ extension GameCare {
             work.homes = [:]; work.autonomy = [:]; work.arena = [:]; work.owed = [:]; work.giftState = 0; work.saveT = 0; work.friendSession = [:]; work.shared.reset(); work.stayedAsleep = []; work.bondGreeted = []; work.bondT = 0
             book.comers = park.picked.filter { roster.indices.contains($0) && $0 < jellies.count }
             if book.comers.isEmpty { book.comers = Array(roster.indices) }
+            work.homeT = 0
+            work.loveAtStart = [:]; for k in book.comers { if let j = jelly(k) { work.loveAtStart[k] = j.needs.level(.attention) } }
             for a in roster {
                 guard let brain = a.brain else { continue }
                 work.homes[a.id] = a.floor; work.autonomy[a.id] = autonomySnapshot(a.id, brain); work.arena[a.id] = a.sim.arenaRadius
@@ -511,10 +534,17 @@ extension GameCare {
             // capture aid: `-ParkCast 48,49,50` brings those pool visitors (ids) instead of the draw
             if let c = UserDefaults.standard.string(forKey: "ParkCast") { let ids = c.split(separator: ",").compactMap { Int($0) }; let chosen = ids.compactMap { book.visitor($0) }; if !chosen.isEmpty { cast = chosen } }
             #endif
+            #if targetEnvironment(simulator)
+            let planned = cast.count
+            if DevArgs.enabled, UserDefaults.standard.object(forKey: "ParkCount") != nil { cast = Array(cast.prefix(max(UserDefaults.standard.integer(forKey: "ParkCount"), 0))) }          // capture aid `-ParkCount n`: at most n visitors (0 = a quiet park)
+            #endif
             let spots = ParkLayout.spots(count: comers.count + cast.count)
             book.cast = cast.map(\.id)
             book.actors = book.spawn?(cast, Array(spots.dropFirst(comers.count))) ?? []
             if book.actors.count != cast.count { book.cast = Array(book.cast.prefix(book.actors.count)) }
+            #if targetEnvironment(simulator)
+            if DevArgs.enabled, UserDefaults.standard.integer(forKey: "ParkLoveLog") != 0 { NSLog("[parkcast] entry comers=%d planned_visitors=%d cast=%d spawned_bodies=%d total_bodies=%d", comers.count, planned, cast.count, book.actors.count, comers.count + book.actors.count) }
+            #endif
             book.markSeen(book.cast, at: Date().timeIntervalSince1970)
             parkPlanGift()
             for (k, slot) in comers.enumerated() where roster.indices.contains(slot) {
@@ -577,11 +607,31 @@ extension GameCare {
                 brain.restTimer = 2
             }
             work.stayedAsleep = []
+            #if targetEnvironment(simulator)
+            if DevArgs.enabled, UserDefaults.standard.integer(forKey: "ParkLoveLog") != 0 { logLove("leaving (before the trip clock)", book.comers) }
+            #endif
             tripReturned(book.comers, extraThirst: TripClockTuning.parkThirst)
+            for k in book.comers { if let j = jelly(k), let start = work.loveAtStart[k] { ParkLove.keepAtLeast(j.needs, start) } }          // (the trip clock's time-away step must not take love below where the visit began)
+            work.loveAtStart = [:]
+            #if targetEnvironment(simulator)
+            if DevArgs.enabled, UserDefaults.standard.integer(forKey: "ParkLoveLog") != 0 { logLove("home (after the trip clock)", book.comers); work.loveLogVisit = 0 }
+            #endif
             work.homes = [:]; work.autonomy = [:]; work.arena = [:]; work.owed = [:]
             book.comers = []
             park.card = nil
+            #if targetEnvironment(simulator)
+            if DevArgs.enabled, Self.parkLoopLeft > 0 { Self.parkLoopLeft -= 1; Self.parkLoopWait = true }          // capture aid `-ParkLoop n`: n more park entries after this one
+            #endif
         }
+    }
+}
+
+/// The park's love guarantee. The park raises love while they play near the visitors (`tickFriends`); the trip clock's step on the way home (`tripReturned`) takes a few
+/// percent of attention off, which used to leave a Jelmiko who came in nearly full a little LOWER than he left. He now ends the visit at or above where it began.
+enum ParkLove {
+    @MainActor static func keepAtLeast(_ needs: BlobNeeds, _ start: Float) {
+        let d = start - needs.level(.attention)
+        if d > 0 { needs.gain(.attention, d) }
     }
 }
 

@@ -7,12 +7,12 @@ struct ParkGiftsTests {
     @Test func visitorCountVariesAndRespectsRoom() {
         var rng = SystemRandomNumberGenerator()
         var seen = Set<Int>()
-        for _ in 0..<400 { let n = ParkVisit.visitorCount(playerCount: 1, using: &rng); #expect((1...4).contains(n)); seen.insert(n) }
-        #expect(seen == [1, 2, 3, 4])          // (five bodies in all: the draw is over the counts that fit)
-        for _ in 0..<400 { seen.insert(ParkVisit.visitorCount(playerCount: 0, using: &rng)) }
-        #expect(seen == [1, 2, 3, 4, 5])
+        for _ in 0..<600 { let n = ParkVisit.visitorCount(playerCount: 1, using: &rng); #expect((0...4).contains(n)); seen.insert(n) }
+        #expect(seen == [0, 1, 2, 3, 4])          // (five bodies in all: the draw is over the counts that fit; 12-18: nobody else is one of them)
+        for _ in 0..<600 { seen.insert(ParkVisit.visitorCount(playerCount: 0, using: &rng)) }
+        #expect(seen == [0, 1, 2, 3, 4, 5])
         for _ in 0..<200 { #expect(ParkVisit.visitorCount(playerCount: 3, using: &rng) <= 2) }
-        for _ in 0..<200 { #expect(ParkVisit.visitorCount(playerCount: 5, using: &rng) == 1) }
+        for _ in 0..<200 { #expect(ParkVisit.visitorCount(playerCount: 5, using: &rng) == 0) }
     }
     @Test func giftNeverTwiceRunningAndSkipsOwnedUniques() {
         var rng = SystemRandomNumberGenerator()
