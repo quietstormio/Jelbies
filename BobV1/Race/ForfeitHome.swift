@@ -40,7 +40,7 @@ struct ForfeitHomePill: View {
         Button { AudioHub.shared.uiTap(); care.askForfeit() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "house.fill").font(.system(size: 15, weight: .heavy))
-                Text("Home").font(SK.font(15, .heavy))
+                Text("Home").font(SK.font(15, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
             }
             .foregroundStyle(SK.ink).padding(.horizontal, 14).frame(minHeight: 44)
             .background(Capsule().fill(Color.white.opacity(0.85)).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 5, y: 2))

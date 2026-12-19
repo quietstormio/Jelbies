@@ -90,7 +90,7 @@ struct RoundHeader: View {
             if show.canForfeit { ForfeitHomePill(care: care) }          // (every round: the Home pill, then the "Go home?" card)
             VStack(alignment: .leading, spacing: 0) {
                 Text(kicker ?? "ROUND \(round) OF 3 \u{00B7} \(show.rank.title.uppercased())").font(SK.font(12, .black)).foregroundStyle(ShowUI.gold).tracking(0.5)
-                Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream)
+                Text(title).font(SK.font(24, .black)).foregroundStyle(SK.cream).lineLimit(1).minimumScaleFactor(0.5)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("show-round")
             Spacer()
@@ -178,6 +178,7 @@ struct RivalPodium: View {
 // MARK: - Look
 
 struct LookRound: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let care: GameCare
     @Environment(\.verticalSizeClass) private var vsc
     private var compact: Bool { vsc == .compact }
@@ -267,8 +268,8 @@ struct LookRound: View {
         return ShowCard(padding: compact ? 12 : 16) {
             HStack(spacing: compact ? 14 : 16) {
                 VStack(spacing: 0) {
-                    Text("\(shownTotal)").font(SK.font(compact ? 32 : 40, .black)).foregroundStyle(SK.ink).monospacedDigit().contentTransition(.numericText())
-                    Text("Look").font(SK.font(12, .black)).foregroundStyle(ShowUI.brownGold)
+                    Text("\(shownTotal)").font(SK.font(typeSize.isAccessibilitySize ? 24 : (compact ? 32 : 40), .black)).foregroundStyle(SK.ink).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.4)
+                    Text("Look").font(SK.font(typeSize.isAccessibilitySize ? 9 : 12, .black)).foregroundStyle(ShowUI.brownGold).lineLimit(1).minimumScaleFactor(0.4)
                 }
                 .frame(width: d, height: d).background(Circle().fill(ShowUI.gold)).overlay(Circle().strokeBorder(ShowUI.goldDeep, lineWidth: 4))
                 .accessibilityElement(children: .combine).accessibilityLabel("Look \(total)").accessibilityIdentifier("look-score")

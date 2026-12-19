@@ -180,6 +180,7 @@ struct VolleyChrome: View {
             if serving { Circle().fill(FocusStyle.pink).frame(width: 9, height: 9) }
             if stacked {
                 VStack(alignment: .leading, spacing: 0) {
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (the score pill is dense chrome: names and digits stay whole at the largest sizes)
                     ForEach(Array(names.enumerated()), id: \.offset) { _, nm in Text(nm).playFont(12, .semibold).lineLimit(1).minimumScaleFactor(0.75) }
                 }
             } else {

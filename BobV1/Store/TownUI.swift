@@ -168,6 +168,7 @@ struct WhoRow: View {
 }
 
 struct TownView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let care: GameCare
     var go: (TownScreen) -> Void
     var cafe: () -> Void = {}
@@ -439,7 +440,7 @@ struct TownView: View {
                     AudioHub.shared.uiTap()
                     if reduceMotion { categoryRaw = c.rawValue } else { withAnimation(.easeInOut(duration: 0.25)) { categoryRaw = c.rawValue } }
                 } label: {
-                    Text(c.rawValue).font(SK.font(15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(c.rawValue).font(SK.font(typeSize.isAccessibilitySize ? 11 : 15, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)          // (the four tabs share one row: at the accessibility sizes the design size drops so "Shops" and "Friends" keep a gap)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Capsule().fill(on ? SK.honey : Color.clear))
                         .overlay(Capsule().strokeBorder(on ? SK.honeyDeep : .clear, lineWidth: 2))
