@@ -2144,7 +2144,7 @@ struct CareMenu: View {
         .accessibilityIdentifier(item.rawValue)
         .tutorialTarget(item == .feed ? "feed" : (item == .come || item == .callAll) ? "come" : "row-\(item.rawValue)")
         .accessibilityLabel(HUDMenu.spokenLabel(item, mode, care: care))
-        .accessibilityHint(reason ?? "")
+        .accessibilityHint(reason ?? HUDMenu.extraHint(item, mode, care: care) ?? "")
         .accessibilityFocused($focusedRow, equals: item)
         // All five rows come and go together, each fading in place: no travel, no scale, no stagger, so a row is never half hidden behind the paw and the rows always land on the same spots.
         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.14)), removal: .opacity.animation(Self.fadeOut)))

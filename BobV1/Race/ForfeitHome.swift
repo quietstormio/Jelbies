@@ -47,7 +47,7 @@ struct ForfeitHomePill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Go home").accessibilityHint("Asks to leave this competition. It counts as a forfeit.")
+        .accessibilityLabel("Home").accessibilityHint("Go home. Asks to leave this competition. It counts as a forfeit.")
         .accessibilityIdentifier("forfeit-home")
     }
 }
