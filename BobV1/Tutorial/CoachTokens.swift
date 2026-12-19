@@ -161,7 +161,7 @@ struct CoachSkipChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text(label).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip()).lineLimit(1).minimumScaleFactor(0.8)
+                Text(label).font(fontSize.map { SK.font($0, .heavy) } ?? Coach.chip()).lineLimit(1).minimumScaleFactor(0.5)
                 if let icon { Image(systemName: icon).font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
             }
             .foregroundStyle(Coach.ink).padding(.horizontal, fill ? 18 : 10).frame(minWidth: minWidth, maxWidth: fill ? .infinity : nil, minHeight: height)

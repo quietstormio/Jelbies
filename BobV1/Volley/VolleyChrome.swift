@@ -161,9 +161,16 @@ struct VolleyChrome: View {
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
+            .accessibilityValue(servingSpeech(n, mineServes: mineServes, theirsServe: theirsServe))          // (the serving dot is colour-only: VoiceOver gets it as the value)
             .accessibilityIdentifier("volley-score")
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
         }
+    }
+
+    private func servingSpeech(_ n: (mine: [String], theirs: [String]), mineServes: Bool, theirsServe: Bool) -> String {
+        if mineServes { return "Serving: \(n.mine.isEmpty ? "your team" : n.mine.joined(separator: " and "))" }
+        if theirsServe { return "Serving: \(n.theirs.isEmpty ? "their team" : n.theirs.joined(separator: " and "))" }
+        return ""
     }
 
     private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool, stacked: Bool) -> some View {
@@ -173,6 +180,7 @@ struct VolleyChrome: View {
             team(n.theirs, score[1], serving: theirsServe, stacked: stacked)
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (the score pill is dense chrome: names and digits stay whole at the largest sizes)
     }
 
     private func team(_ names: [String], _ pts: Int, serving: Bool, stacked: Bool) -> some View {
@@ -231,6 +239,9 @@ struct VolleyChrome: View {
                                 }
                                 .onEnded { _ in stickOrigin = nil; stickKnob = .zero; care.volleyStick(.zero) })
                             .simultaneousGesture(tapWatch(g.size))
+                            .accessibilityElement().accessibilityLabel("Move Stick").accessibilityIdentifier("volley-move")
+                            .accessibilityHint(assisted ? "Not needed. The Jelmiko walks for you." : "Touch and drag on the left half of the screen to walk. VoiceOver passes your touch straight through.")
+                            .accessibilityAddTraits(.allowsDirectInteraction)
                             .padding(.top, 110)
                             .onChange(of: stickTouching) { _, now in
                                 guard !now, stickOrigin != nil else { return }          // (a normal lift has cleared it in onEnded)

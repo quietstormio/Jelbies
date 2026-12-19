@@ -9,6 +9,7 @@ import SwiftUI
 
 struct GroomChrome: View {
     let care: GameCare
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var vsc
     @Environment(\.accessibilityReduceMotion) private var reduceEnv
     private var groom: GroomTrip { care.groom }
@@ -169,7 +170,7 @@ struct GroomChrome: View {
                             Button { AudioHub.shared.uiTap(); groom.toggle(j.id) } label: {
                                 HStack(spacing: 5) {
                                     Circle().fill(tint(j.id)).frame(width: 22, height: 22).overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5))
-                                    Text(j.name).font(SK.font(14, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.7)
+                                    Text(j.name).font(SK.font(typeSize.isAccessibilitySize ? 9 : 14, .heavy)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.6)          // (three chips in a row: a smaller design size at the accessibility sizes keeps each name whole)
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15, weight: .bold)).foregroundStyle(SK.ink)
                                 }
                                 .padding(.horizontal, 9).frame(minHeight: 44)

@@ -7,6 +7,7 @@
 import SwiftUI
 
 struct ParkChrome: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let care: GameCare
     @Environment(\.verticalSizeClass) private var vsc
     @State private var soundOpen = false
@@ -227,10 +228,14 @@ struct ParkChrome: View {
                     Spacer(minLength: 0)
                 }
                 Text("Pick one to three. Visitors are there to meet.").font(SK.font(13, .bold)).foregroundStyle(SK.muted).frame(maxWidth: .infinity, alignment: .leading)
+                if typeSize.isAccessibilitySize {          // (largest text sizes: the wrapping grid straight away, the rows above squeeze their chips together)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: true) } }
+                } else {
                 ViewThatFits(in: .horizontal) {          // the names are never cut: full chips, then snugger ones, then a wrapping grid
                     HStack(spacing: 8) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: false) }; Spacer(minLength: 0) }
                     HStack(spacing: 6) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: true) }; Spacer(minLength: 0) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) { ForEach(care.jellies, id: \.id) { pickChip($0, snug: true) } }
+                }
                 }
                 HStack(spacing: 10) {
                     Button { AudioHub.shared.uiTap(); park.cancelPicker() } label: {
@@ -239,7 +244,7 @@ struct ParkChrome: View {
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("park-cancel")
                     Button { UIImpactFeedbackGenerator(style: .soft).impactOccurred(); care.startPark() } label: {
-                        HStack(spacing: 8) { Image(systemName: "figure.walk"); Text("Go to the Park") }
+                        HStack(spacing: 8) { Image(systemName: "figure.walk"); Text("Go to the Park").lineLimit(1).minimumScaleFactor(0.5) }
                             .font(SK.font(18, .black)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48)
                             .background(Capsule().fill(SK.pinkStrong))
                     }
