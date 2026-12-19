@@ -46,6 +46,8 @@ nonisolated struct VolleyLedgerState: Sendable {
     var path = [Float](repeating: 0, count: 4)
     var lastPos = [SIMD2<Float>](repeating: .zero, count: 4)
     var turnedAtTouch = 0
+    /// Roll-offs (`VolleySim.rollSerial`) and net hits of the point, each "p<player>@<seconds since the toss>:<why>" / "<seconds>": printed in the point's detail (`rolls=[..] nets=[..]`).
+    var rolls: [String] = [], netTimes: [String] = [], rollSeen = 0
     /// Where everybody stood, and the clock, when the last touch was made (the own-side drop question: could a teammate have got there in time).
     var posAtTouch = [SIMD2<Float>](repeating: .zero, count: 4)
     var clockAtTouch: Float = 0
@@ -59,6 +61,7 @@ nonisolated struct VolleyLedgerState: Sendable {
     var tossBallZ: Float = 0, tossServerZ: Float = 0, minBallZ: Float = 0, minServerZ: Float = 0
 
     mutating func begin(_ s: VolleySim, server i: Int) {
+        rolls = []; netTimes = []; rollSeen = s.rollSerial
         touches = []; tossClock = s.clock; tossed = true; serverTeam = s.players[i].team; serverIndex = i
         tossBallZ = s.ball.z; tossServerZ = s.players[i].z
         netSince = 0; netTotal = 0; serveJumpAt = nil; serveMinGap = .infinity; serveLastGap = .infinity
@@ -80,6 +83,7 @@ nonisolated struct VolleyLedgerState: Sendable {
     }
 
     mutating func track(_ s: VolleySim) {
+        if s.rollSerial != rollSeen { rollSeen = s.rollSerial; rolls.append(String(format: "p%d@%.2f:%@", s.lastRollPlayer, s.clock - tossClock, s.lastRollWhy)) }
         for i in 0..<min(4, s.players.count) {
             let p = s.players[i]
             let q = SIMD2(p.x, p.z)
@@ -159,6 +163,7 @@ nonisolated struct VolleyLedgerState: Sendable {
             }
         }
         if netTotal > 0 { detail += " net_hits=\(netTotal)" }
+        detail += " rolls=[\(rolls.joined(separator: ","))] nets=[\(netTimes.joined(separator: ","))]"
         if let last, last.designedMiss { detail += " designed_miss=Y" }
         let any = touches.contains { $0.designedMiss }
         if any, !(last?.designedMiss ?? false) { detail += " earlier_designed_miss=Y" }

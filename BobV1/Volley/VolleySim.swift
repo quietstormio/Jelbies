@@ -956,7 +956,7 @@ nonisolated struct VolleySim: Sendable {
                 ball.pos.x = s * R
                 ball.vel.x = abs(ball.vel.x) * 0.4 * s
                 events.append(.net)
-                if VolleyLedger.on { led.netSince += 1; led.netTotal += 1 }
+                if VolleyLedger.on { led.netSince += 1; led.netTotal += 1; led.netTimes.append(String(format: "%.2f", clock - led.tossClock)) }
             }
         }
         // side walls (beyond the playing sand: a soft fence of the beach)
