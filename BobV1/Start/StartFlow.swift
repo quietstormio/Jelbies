@@ -528,19 +528,19 @@ struct GameHost: View {
 /// Adoption prices (Drops). Rationale: a race pays 305-910 for a win, so an original Jelbie (600, flat) is about two Puddle wins, well above the dearest trick page
 /// (55) and decor piece (90), so the room fills over weeks. A rare Jelly Spring colour (an exclusive mutation) costs +300 on top, so the most anyone pays for an original is 900. The first Jelbie of a new game is free.
 enum AdoptionPrice {
-    /// Coin prices follow the Spring's tab (owner 12-11): Classics 600, Critters 2,000, Fades 3,000, Gems 4,000, Shinies 5,000 (`SpringLineup`, the ONE table; the premium store sells the same look at $0.99 ... $4.99).
+    /// Coin prices follow the Spring's tab (owner 12-11): Classics 600, Critters, Fades, Gems and Shinies 4,000 / 6,000 / 8,000 by place in the tab (`SpringLineup`, the ONE table; the premium store sells the same look at $0.99 ... $4.99).
     /// `special` is the base amount a call without a species pays; `midSpecial` / `rareSpecial` are the Fades / Gems steps (the sparkle tag shows from Gems up).
-    static let special = 2000, midSpecial = 3000, rareSpecial = 4000
+    static let special = 4000, midSpecial = 6000, rareSpecial = 8000
     static func special(for species: Int) -> Int {
         return tierCoins(for: species)
     }
-    /// The coin price of a species by its Spring tab (600 / 2,000 / 3,000 / 4,000 / 5,000), ignoring the test unlock: the cash step ($0.99 ... $4.99) follows it.
+    /// The coin price of a species by its Spring tab (600, or 4,000 / 6,000 / 8,000 by place in the tab); the cash step ($0.99 ... $3.99) follows it.
     static func tierCoins(for species: Int) -> Int { SpringLineup.coins(for: species) }
     /// The four originals (Bob, Pip, Moss, Lavender): a flat 600 JellyCoins every time (owner 2026-12-01), whichever slot (2nd, 3rd, or Camp); a rare colour adds 300. The first one is free.
     static let original = 600, rareSurcharge = 300
-    /// Jelly Spring specials: 2,000, 3,000 or 4,000 JellyCoins by tier (`special(for:)`), whichever slot they fill: a long saving goal, so they feel earned. A special never carries a rare colour or the rare surcharge.
+    /// Jelly Spring specials: 4,000, 6,000 or 8,000 JellyCoins by tier (`special(for:)`), whichever slot they fill: a long saving goal, so they feel earned. A special never carries a rare colour or the rare surcharge.
     /// Cost of the next Jelbie when `home` are in the room (nil = the room is full); `rare` = the offered colour is a rare mutation (+300; never on the free first gift).
-    /// With Jelmiko Camp: the same prices while fewer than 3 are home; with home full a new one goes to Camp for what an original costs (600, rare 900, special 2,000 / 3,000 / 4,000) until Camp holds
+    /// With Jelmiko Camp: the same prices while fewer than 3 are home; with home full a new one goes to Camp for what an original costs (600, rare 900, special 4,000 / 6,000 / 8,000) until Camp holds
     /// `JellyCamp.cap`; nil when both are full (nothing is bought, nothing is paid).
     static func next(home: Int, camp: Int, rare: Bool = false, special: Bool = false, species: Int? = nil) -> Int? {
         if home < JellyRoster.maxCount { return next(home: home, rare: rare, special: special, species: species) }

@@ -1,7 +1,7 @@
 //
 //  StoreCatalog.swift
 //  The store's goods as DATA: id, name, kind, price in Drops, perk, description. Drops are earned only (races now, more games later), never bought
-//  with money, so there is no purchase code anywhere. Prices: a race pays 265 / 145 / 80, so about two races buy a treat, a week of play a big decor piece.
+//  with money, so there is no purchase code anywhere. Prices: a Puddle race pays 305 / 165 / 90, so about one race buys a treat, a day of play a big decor piece.
 //
 //  Kinds: food and treat (hand-held snacks fed from the inventory through the normal toss-into-the-mouth dining), supply (soaps and sprays used in
 //  Clean), trick page (unlocks a voice trick), shoes (a wearable look, no speed effect), decor (part B: placeable room pieces Jellies play with; each
@@ -56,8 +56,8 @@ nonisolated enum StoreTuning {
     /// The beanbag's modest room perk ("Cozy-lite"): while one is placed, attention (love) drains at this fraction. Like every slowing perk the strongest
     /// wins (it does not stack with the Cozy snack's x0.5), and it applies while the game runs, not to the time away.
     static let beanbagAttentionDrain = 0.85
-    /// Rooms (bought once with earned Drops; the home room is free). A Puddle win pays 265, a Splash win 525, a Wave win 630 and a Tsunami win 790; adoption costs
-    /// 500 / 800 (+300 for a rare colour). A room stays a real goal above a Jelbie: the Loft is about three Splash wins, the Cabin a few Tsunami wins (user 11-04).
+    /// Rooms (bought once with earned Drops; the home room is free). A Puddle win pays 305, a Splash win 605, a Wave win 725 and a Tsunami win 910; adoption costs
+    /// 600 (Classics) or 4,000 / 6,000 / 8,000 (+300 for a rare colour on a Classic). A room stays a real goal above a Jelbie: the Loft is about three Splash wins, the Cabin a few Tsunami wins (user 11-04).
     static let roomPrices: [RoomID: Int] = [.loft: 1500, .cabin: 2500]
 }
 

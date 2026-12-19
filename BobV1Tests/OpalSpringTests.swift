@@ -1,6 +1,6 @@
 //
 //  OpalSpringTests.swift
-//  Opal (character 12) is a Jelly Spring special like Teddy / Pearl / Panda: its own page, the specials' price (2,000 JellyCoins), never a starter, only ever met in the park by a
+//  Opal (character 12) is a Jelly Spring special like Teddy / Pearl / Panda: its own page, the specials' price (4,000 JellyCoins), never a starter, only ever met in the park by a
 //  player who owns one, and every table keyed by species has an entry for it. Tiger, Berry and the other lineup ids stay offered nowhere.
 //
 
@@ -69,12 +69,12 @@ final class OpalSpringTests: XCTestCase {
         XCTAssertFalse(SpeciesInfo.pages(includingSpecial: false).contains(opal))
         XCTAssertFalse(JellyRoster.defaultIDs.contains(opal))
         XCTAssertEqual(JellyRoster.characterCount, 4)
-        // the same rules as Teddy / Pearl / Panda (its price is the top tier, 4,000): the same whichever slot, at Camp too, nothing when both are full, never a rare colour
-        XCTAssertEqual(AdoptionPrice.special(for: opal), 4000)
+        // the same rules as Teddy / Pearl / Panda (its price is the top tier, 8,000): the same whichever slot, at Camp too, nothing when both are full, never a rare colour
+        XCTAssertEqual(AdoptionPrice.special(for: opal), 8000)
         let sp = SpeciesInfo.of(opal).isSpecial
-        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp, species: opal), 4000)
-        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp, species: opal), 4000)
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp, species: opal), 4000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp, species: opal), 8000)
+        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp, species: opal), 8000)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp, species: opal), 8000)
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: sp, species: opal))
         for d in 800_000..<800_100 {
             let c = AdoptionCenter.makeCandidates(mode: .more, species: opal, dayKey: d, home: [0])

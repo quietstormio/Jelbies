@@ -35,7 +35,7 @@ final class SpringStatesTests: XCTestCase {
             XCTAssertTrue(SpringStates.goesToCamp(home: 3, camp: camp))
         }
         XCTAssertEqual(pick(home: 3, camp: 0, wallet: 10_000, rare: true), .price(900))
-        XCTAssertEqual(pick(home: 3, camp: 0, wallet: 10_000, special: true), .price(2000))
+        XCTAssertEqual(pick(home: 3, camp: 0, wallet: 10_000, special: true), .price(4000))
         XCTAssertEqual(pick(home: 3, camp: 0, wallet: 599), .needMore(1)); XCTAssertFalse(SpringStates.enabled(.needMore(1)))
         XCTAssertEqual(SpringStates.celebrationText(name: "Rex", toCamp: true), "Rex is off to Jelmiko Camp!")
         XCTAssertEqual(SpringStates.celebrationText(name: "Rex", toCamp: false), "Rex is coming home!")
