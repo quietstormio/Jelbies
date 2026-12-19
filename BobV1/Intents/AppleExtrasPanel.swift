@@ -9,7 +9,6 @@ import AppIntents
 struct AppleExtrasPanel: View {
     @Bindable var live: LiveActivities
     var close: () -> Void
-    @State private var tipVisible = true
 
     private let ink = Color(red: 0.42, green: 0.34, blue: 0.30)
     private var tint: Color { ThemeStore.shared.controlAccent }
@@ -34,7 +33,7 @@ struct AppleExtrasPanel: View {
 
             Text("Live Activities").jFont(12, .bold).foregroundStyle(ink.opacity(0.6))
             Toggle(isOn: $live.napOn) {
-                Label { Text("Nap card at bedtime") } icon: { Image(systemName: "moon.zzz.fill") }
+                Label { Text("Nap Card at Bedtime") } icon: { Image(systemName: "moon.zzz.fill") }
                     .jFont(15, .semibold).foregroundStyle(ink)
             }
             .tint(tint).accessibilityIdentifier("extras-nap-toggle")
@@ -44,9 +43,7 @@ struct AppleExtrasPanel: View {
             Divider().overlay(ink.opacity(0.15))
 
             Text("Siri & Shortcuts").jFont(12, .bold).foregroundStyle(ink.opacity(0.6))
-            SiriTipView(intent: CheckOnJelbiesIntent(), isVisible: $tipVisible)
-                .siriTipViewStyle(.automatic)
-            Text("Feed, water, goodnight and race work too.")
+            Text("Say “Check on Jelmiko” to Siri. Feed, water, goodnight and race work too.")
                 .jFont(12, .medium).fixedSize(horizontal: false, vertical: true).foregroundStyle(ink.opacity(0.65))
             HStack {
                 Spacer()
