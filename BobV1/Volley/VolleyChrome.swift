@@ -109,13 +109,25 @@ struct VolleyChrome: View {
 
     /// The iPad chrome scale (the one the move hint, the coach card and the cards use); 1 on a phone.
     private var padHUD: CGFloat { HUDLayout.padCardScale(size: HUDLayout.padWindowSize) }
+    @ViewBuilder private var homePill: some View {
+        if volley.canForfeit { ForfeitHomePill(care: care) } else { ForfeitHomePill(care: care).hidden() }          // (only a live match shows it; the same width otherwise)
+    }
+    private var boardSlot: some View {
+        PadScaled(scale: padHUD) { scoreBoard }          // (iPad: drawn at the card scale like the rest of the iPad chrome; a phone: scale 1, untouched)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
+    }
     private var topBar: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                if volley.canForfeit { ForfeitHomePill(care: care) } else { ForfeitHomePill(care: care).hidden() }          // (only a live match shows it; the same width otherwise)
-                PadScaled(scale: padHUD) { scoreBoard }          // (iPad: drawn at the card scale like the rest of the iPad chrome; a phone: scale 1, untouched)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
-                    .frame(maxWidth: .infinity)          // (the score is centred in the room the pill leaves: 12 pt apart, never under it)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {          // (room for the board between two Home-pill widths: centred, never under the pill)
+                    homePill.frame(maxWidth: .infinity, alignment: .leading)
+                    boardSlot
+                    homePill.hidden().frame(maxWidth: .infinity, alignment: .trailing)          // (a hidden twin on the right: the board is centred on the screen, under the same centre as the hint)
+                }
+                VStack(spacing: 8) {          // (a narrow phone: the board is never squeezed, it takes its own centred row under the Home pill)
+                    homePill.frame(maxWidth: .infinity, alignment: .leading)
+                    boardSlot
+                }
             }
             if volley.live, !volley.ui.touchDots.isEmpty { PadScaled(scale: padHUD) { touchDots } }
             if let hint = hint { PadScaled(scale: padHUD) { Text(hint).playFont(15, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream.opacity(0.92))).onAppear { if !doubleTapHintSeen, hint == Self.doubleTapHint { hintArmed = true } } }.transition(.opacity) }
@@ -158,10 +170,7 @@ struct VolleyChrome: View {
         let n = pairNames
         let mineServes = u.serveTeam == 0 && u.phase != .over, theirsServe = u.serveTeam == 1 && u.phase != .over
         Group {
-            ViewThatFits(in: .horizontal) {
-                scoreRow(n, u.score, mineServes, theirsServe, stacked: false)          // (both pairs on one line each: "Berry & Moss  0 : 0  Pip & Kiwi")
-                scoreRow(n, u.score, mineServes, theirsServe, stacked: true)           // (too wide: each pair's two names in two small lines beside its digit)
-            }
+            scoreRow(n, u.score, mineServes, theirsServe)
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
@@ -176,27 +185,28 @@ struct VolleyChrome: View {
         return ""
     }
 
-    private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool, stacked: Bool) -> some View {
-        HStack(spacing: 10) {
-            team(n.mine, score[0], serving: mineServes, stacked: stacked)
-            Text(":").playFont(20, .black).foregroundStyle(CareMenu.brown.opacity(0.6))
-            team(n.theirs, score[1], serving: theirsServe, stacked: stacked)
+    /// [serving dot, names, score] | divider | [score, names, serving dot]: mirrored around the centre, both scores the same size, each pair's names beside its own end.
+    private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
+        HStack(spacing: 12) {
+            side(n.mine, score[0], serving: mineServes, leading: true)
+            Capsule().fill(CareMenu.brown.opacity(0.28)).frame(width: 2, height: 34)
+            side(n.theirs, score[1], serving: theirsServe, leading: false)
         }
-        .padding(.horizontal, 14).padding(.vertical, 6)
+        .padding(.horizontal, 20).padding(.vertical, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (the score pill is dense chrome: names and digits stay whole at the largest sizes)
     }
 
-    private func team(_ names: [String], _ pts: Int, serving: Bool, stacked: Bool) -> some View {
-        HStack(spacing: 6) {
-            if serving { Circle().fill(FocusStyle.pink).frame(width: 9, height: 9) }
-            if stacked {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(names.enumerated()), id: \.offset) { _, nm in Text(nm).playFont(12, .semibold).lineLimit(1).minimumScaleFactor(0.75) }
-                }
-            } else {
-                Text(names.joined(separator: " & ")).playFont(14, .semibold).lineLimit(1).fixedSize()
+    private func side(_ names: [String], _ pts: Int, serving: Bool, leading: Bool) -> some View {
+        let dot = Circle().fill(serving ? FocusStyle.pink : Color.clear).frame(width: 12, height: 12)
+            .overlay(Circle().stroke(serving ? CareMenu.brown.opacity(0.45) : Color.clear, lineWidth: 1))          // (the serving side: a clear pink dot; the slot is kept so the board never shifts)
+        let nameStack = VStack(alignment: leading ? .leading : .trailing, spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { _, nm in
+                Text(nm).playFont(14, .semibold).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 104, alignment: leading ? .leading : .trailing).fixedSize(horizontal: true, vertical: false)
             }
-            Text("\(pts)").playFont(34, .black).monospacedDigit()
+        }
+        let score = Text("\(pts)").playFont(36, .black).monospacedDigit().frame(minWidth: 24)
+        return HStack(spacing: 8) {
+            if leading { dot; nameStack; score } else { score; nameStack; dot }
         }.foregroundStyle(CareMenu.brown)
     }
 
