@@ -90,11 +90,11 @@ struct VolleyChrome: View {
                     // (a phone on its side: the top-trailing corner, right of the score pill and of every player, above the Hit button; text wraps, normal size if it fits, else 0.85)
                     let pillEdge = scorePillMaxX > 0 ? scorePillMaxX - g.frame(in: .global).minX : g.size.width * 0.66
                     let room = max(g.size.width - pillEdge - 48, 150)
-                    let w = min(260, room), small = w < 200
+                    let beside = room >= 200, w = beside ? min(260, room) : min(272, g.size.width * 0.32), small = w < 200 || !beside          // (a wide one-line score pill leaves no room beside it: the card then sits just under the pill, drawn small, so Next / Disable / Skip are not squeezed to a letter)
                     CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: step + 1 < rows.count ? "Next" : "Play", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
-                              onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onSkip: { AudioHub.shared.uiTap(); volley.skipCoach() }, onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: w, maxHeight: max(g.size.height - 12 - 170, 140), identifier: "volley-coach-card", padScaled: small, scaleOverride: small ? 0.85 : nil, chipHeight: 44)
+                              onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onSkip: { AudioHub.shared.uiTap(); volley.skipCoach() }, onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: w, maxHeight: max(g.size.height - 12 - 170, 140), identifier: "volley-coach-card", padScaled: small, scaleOverride: small ? (beside ? 0.85 : 0.76) : nil, chipHeight: 44)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.top, 12).padding(.trailing, 24)
+                        .padding(.top, beside ? 12 : 66).padding(.trailing, 24)
                 } else {
                 CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: step + 1 < rows.count ? "Next" : "Play", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
                           onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onSkip: { AudioHub.shared.uiTap(); volley.skipCoach() }, onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad, scaleOverride: pad && land ? Coach.padScale * 0.8 : nil, chipHeight: 44)          // (an iPad on its side: the sky is short, so the card is drawn smaller and ends well above the net)
