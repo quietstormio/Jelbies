@@ -275,7 +275,7 @@ final class VolleyFixesTests: XCTestCase {
 
     func testRewardsAndUnlocksAreUnchanged() {
         XCTAssertEqual(VolleyTier.allCases.map { VolleyTuning.drops(win: true, tier: $0) }, [305, 485, 665, 910])
-        XCTAssertEqual(VolleyTier.allCases.map { VolleyTuning.drops(win: false, tier: $0) }, [90, 145, 200, 270])
+        XCTAssertEqual(VolleyTier.allCases.map { VolleyTuning.drops(win: false, tier: $0) }, [45, 70, 100, 135])
         let b = VolleyBook()
         XCTAssertFalse(b.unlocked(.shore))
         b.finishMatch(character: 0, tier: .sandcastle, win: false, closeLoss: true)

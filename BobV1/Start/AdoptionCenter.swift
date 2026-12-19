@@ -1104,7 +1104,7 @@ struct AdoptionCenter: View {
         }
         return rows
     }
-    /// The "Rare Find" tag shows for the top tier (4,000 coins), beside the subtitle.
+    /// The "Rare Find" tag shows for the top tier (8,000 coins), beside the subtitle.
     private var rareTagOn: Bool { JellyRoster.rareSpecies.contains(info.character) || mode == .more && info.isSpecial && AdoptionPrice.tierCoins(for: info.character) >= AdoptionPrice.rareSpecial }
 
     /// The still home-room status line (Jelly Spring only): how many Jelbies are home and how many more fit.

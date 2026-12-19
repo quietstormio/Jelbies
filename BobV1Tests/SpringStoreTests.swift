@@ -94,7 +94,7 @@ final class SpringStoreTests: XCTestCase {
 
     func testBuyThenOwnedThenAdoptForZeroCoins() async throws {
         let store = freshStore(); await store.loadProducts()
-        XCTAssertEqual(SpringStates.adoptPrice(coins: AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), owned: store.owns(JellyRoster.teddyID)), 2000)
+        XCTAssertEqual(SpringStates.adoptPrice(coins: AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), owned: store.owns(JellyRoster.teddyID)), 4000)
         let out = await store.buy(species: JellyRoster.teddyID)
         XCTAssertEqual(out, .success)
         XCTAssertTrue(store.owns(JellyRoster.teddyID)); XCTAssertFalse(store.owns(JellyRoster.pearlID))

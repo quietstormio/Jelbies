@@ -18,18 +18,18 @@ final class ShippingSpringTests: XCTestCase {
         XCTAssertEqual(Array(pages.prefix(4)), SpeciesInfo.order)
         XCTAssertEqual(Set(pages), Set(SpeciesInfo.order).union(SpringLineup.onSale), "the four starters, then the 18 on sale (the starters are among the 18)")
         XCTAssertEqual(Set(SpeciesInfo.launchSpecials), Set(SpringLineup.onSale))
-        // coins by step: Classics flat 600, the other four tabs 2,000 / 3,000 / 4,000 by position
+        // coins by step: Classics flat 600, the other four tabs 4,000 / 6,000 / 8,000 by position
         for id in SpringLineup.onSale {
             let expected: Int
             if SpeciesInfo.springTab(of: id) == .classics { expected = 600 }
-            else { expected = [2000, 3000, 4000][SpringLineup.species(in: SpeciesInfo.springTab(of: id)).firstIndex(of: id)!] }
+            else { expected = [4000, 6000, 8000][SpringLineup.species(in: SpeciesInfo.springTab(of: id)).firstIndex(of: id)!] }
             XCTAssertEqual(SpringLineup.coins(for: id), expected, "coins \(id)")
             XCTAssertEqual(AdoptionPrice.special(for: id), expected, "AdoptionPrice follows SpringLineup \(id)")
         }
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 2000)
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.mooID), 4000, "Moomoo is third in Critters")
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.opalID), 4000, "Opal is third in Gems")
-        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.roseGoldID), 4000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.teddyID), 4000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.mooID), 8000, "Moomoo is third in Critters")
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.opalID), 8000, "Opal is third in Gems")
+        XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: true, species: JellyRoster.roseGoldID), 8000)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, special: false, species: 0), 600)
         XCTAssertEqual(AdoptionPrice.next(home: 1, camp: 0, rare: true, special: false, species: 0), 900)
     }

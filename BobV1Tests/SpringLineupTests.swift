@@ -21,11 +21,11 @@ final class SpringLineupTests: XCTestCase {
     func testPriceByTabAndPosition() {
         let expect: [(SpringTab, [Int], [Int])] = [
             (.classics, [0, 1, 3, 2, 8, 18], [600, 600, 600, 600, 600, 600]),
-            (.critters, [4, 6, 13], [2000, 3000, 4000]),
-            (.fades, [16, 20, 19], [2000, 3000, 4000]),
-            (.gems, [17, 24, 12], [2000, 3000, 4000]),
-            (.shinies, [5, 10, 27], [2000, 3000, 4000])]
-        let cash = [600: "$0.99", 2000: "$1.99", 3000: "$2.99", 4000: "$3.99"]
+            (.critters, [4, 6, 13], [4000, 6000, 8000]),
+            (.fades, [16, 20, 19], [4000, 6000, 8000]),
+            (.gems, [17, 24, 12], [4000, 6000, 8000]),
+            (.shinies, [5, 10, 27], [4000, 6000, 8000])]
+        let cash = [600: "$0.99", 4000: "$1.99", 6000: "$2.99", 8000: "$3.99"]
         for (tab, ids, coins) in expect {
             XCTAssertEqual(SpringLineup.species(in: tab), ids, "\(tab) page order")
             for (id, c) in zip(ids, coins) {
