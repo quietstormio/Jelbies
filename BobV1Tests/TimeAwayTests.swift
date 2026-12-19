@@ -144,14 +144,16 @@ final class TimeAwayTests: XCTestCase {
         return g.dirt - have
     }
 
-    func testDirtAwayIsPointZeroFivePerTwoHoursAtMostPointOneFive() {
+    func testDirtAwayIsAwayDirtPerTwoHoursAtMostAwayDirtMax() {          // (12-18: halved; the figures derive from the tuning, the proportions are the old ones)
+        let per2h = GrimeTuning.awayDirt, cap = GrimeTuning.awayDirtMax
+        XCTAssertEqual(per2h, 0.025, accuracy: 1e-6); XCTAssertEqual(cap, 0.075, accuracy: 1e-6)
         XCTAssertEqual(awayDirt(0), 0)
-        XCTAssertEqual(awayDirt(1 * hour), 0.025, accuracy: 1e-5)
-        XCTAssertEqual(awayDirt(2 * hour), 0.05, accuracy: 1e-5)
-        XCTAssertEqual(awayDirt(5 * hour), 0.125, accuracy: 1e-5)
-        XCTAssertEqual(awayDirt(6 * hour), 0.15, accuracy: 1e-5)
-        XCTAssertEqual(awayDirt(3 * 24 * hour), 0.15, accuracy: 1e-5, "at most +0.15 from one absence")
-        XCTAssertEqual(awayDirt(14 * 24 * hour), 0.15, accuracy: 1e-5)
+        XCTAssertEqual(awayDirt(1 * hour), per2h / 2, accuracy: 1e-5)
+        XCTAssertEqual(awayDirt(2 * hour), per2h, accuracy: 1e-5)
+        XCTAssertEqual(awayDirt(5 * hour), per2h * 2.5, accuracy: 1e-5)
+        XCTAssertEqual(awayDirt(6 * hour), cap, accuracy: 1e-5)
+        XCTAssertEqual(awayDirt(3 * 24 * hour), cap, accuracy: 1e-5, "at most awayDirtMax from one absence")
+        XCTAssertEqual(awayDirt(14 * 24 * hour), cap, accuracy: 1e-5)
         XCTAssertEqual(awayDirt(3 * 24 * hour, startingAt: 0.95), 0.05, accuracy: 1e-5, "never above 1")
         XCTAssertEqual(awayDirt(-5 * hour), 0, "negative clock change")
     }
@@ -161,10 +163,10 @@ final class TimeAwayTests: XCTestCase {
         let a = grime(d, now: t0)
         a.addDirt(0.3); a.leaveActive(at: t0)
         let b = grime(d, now: t0.addingTimeInterval(5 * hour))      // a new process 5 h later
-        XCTAssertEqual(b.dirt, 0.3 + 0.125, accuracy: 1e-5)
+        XCTAssertEqual(b.dirt, 0.3 + GrimeTuning.awayDirt * 2.5, accuracy: 1e-5)
         XCTAssertEqual(b.lastAway, 5 * hour, accuracy: 1e-6)
         let c = grime(d, now: t0.addingTimeInterval(5 * hour))      // opening again right away: the 5 h are not applied twice
-        XCTAssertEqual(c.dirt, 0.3 + 0.125, accuracy: 1e-5)
+        XCTAssertEqual(c.dirt, 0.3 + GrimeTuning.awayDirt * 2.5, accuracy: 1e-5)
         // resume gives the same
         let r = BlobGrime(persists: false); r.addDirt(0.3); r.leaveActive(at: t0); r.returnActive(at: t0.addingTimeInterval(5 * hour))
         XCTAssertEqual(r.dirt, b.dirt, accuracy: 1e-6)
@@ -178,7 +180,7 @@ final class TimeAwayTests: XCTestCase {
         clock = t0.addingTimeInterval(5 * hour)
         g.step(dt: GrimeTuning.saveEvery + 1, travelled: 0)        // a periodic save in the background
         XCTAssertEqual(g.returnActive(at: clock), 5 * hour, accuracy: 1)
-        XCTAssertEqual(g.dirt, 0.125, accuracy: 1e-4)
+        XCTAssertEqual(g.dirt, GrimeTuning.awayDirt * 2.5, accuracy: 1e-4)
     }
 
     // MARK: coat tiers

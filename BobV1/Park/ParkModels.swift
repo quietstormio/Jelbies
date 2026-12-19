@@ -157,8 +157,8 @@ nonisolated enum ParkTuning {
     // The trip (the same feel as the café's fade)
     static let fadeOut: Float = 0.4, fadeIn: Float = 0.5, holdSteps = 3
     static let toastSeconds: Float = 3.2
-    // The cast: at most five Jelbies in the park, the player's plus 1...5 visitors, 5 bodies in all at most (ParkVisit.visitorCount)
-    static let maxTotal = 5, minVisitors = 1, maxVisitors = 5
+    // The cast: at most five Jelbies in the park, the player's plus 0...5 visitors, 5 bodies in all at most (ParkVisit.visitorCount)
+    static let maxTotal = 5, minVisitors = 0, maxVisitors = 5          // (12-18: a visit can have no visitor at all)
     /// A visitor's body solves with fewer substeps than a Jelbie's 10 (the same XPBD, a touch softer): the park runs up to 5 soft bodies, and the solver is ~all of its CPU.
     nonisolated(unsafe) static var visitorSubsteps: Int = { let k = UserDefaults.standard.integer(forKey: "ParkVisitorSubsteps"); return k > 0 ? k : 6 }()
     static let poolSize = 16

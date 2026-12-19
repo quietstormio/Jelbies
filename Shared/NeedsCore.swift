@@ -115,14 +115,16 @@ nonisolated enum GrimeTuning {
     /// After a wash he stays fully clean for `cleanDayHours` game hours (x the wash tier's cleanMul, so better washes still last proportionally longer; BlobGrime.cleanLeft),
     /// then walking / running dirt builds at `afterCleanDayMul` of the old rate (about 48 minutes of normal roaming to the first smudge after a plain bath, was 29). Time away's own rate is untouched.
     static let cleanDayHours: Double = 48
-    static let afterCleanDayMul: Float = 0.6
+    static let afterCleanDayMul: Float = 0.3
+    /// 2026-12-18, the owner: still too fast, "half": dirt after the clean time builds at HALF of the 12-12 rate (afterCleanDayMul 0.6 -> 0.3: about 96 minutes of normal roaming to the first smudge after a plain bath, was 48),
+    /// and time away's dirt (awayDirt / awayDirtMax below) is halved the same way. The clean time and the wash tiers' proportions are untouched.
     static let roamUnitsPer5Min: Float = 60
     static let dirtPerUnit: Float = dirtPer5Min / roamUnitsPer5Min
     static let exertionMul: Float = 3
-    /// Time away: +0.05 dirt per 2 h, at most +0.15 from one absence.
+    /// Time away: +0.025 dirt per 2 h, at most +0.075 from one absence (12-18: half of the old +0.05 / +0.15).
     static let awayEvery: TimeInterval = 2 * 3600
-    static let awayDirt: Float = 0.05
-    static let awayDirtMax: Float = 0.15
+    static let awayDirt: Float = 0.025
+    static let awayDirtMax: Float = 0.075
     /// Coat tiers by dirt: below `cleanBelow` he is Clean / Beautiful; then Normal below `normalBelow`, Dirty below `dirtyBelow`, else Filthy.
     static let cleanBelow: Float = 0.05
     static let normalBelow: Float = 0.35

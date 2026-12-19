@@ -39,7 +39,7 @@ final class BathCareTests: XCTestCase {
         let secs = WashTier.allCases.map { secondsUntilDirty($0) }
         for i in 1..<secs.count { XCTAssertGreaterThan(secs[i], secs[i - 1], "\(WashTier.allCases[i]): \(secs)") }
         for (i, tier) in WashTier.allCases.enumerated() { XCTAssertEqual(secs[i] / secs[0], tier.cleanMul, accuracy: tier.cleanMul * 0.03, "\(tier)") }
-        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: 30, "plain: about 48 minutes of roaming after the clean day (was 29 before 12-12)")
+        XCTAssertEqual(secs[0], WashQuality.roamSeconds(tier: .plain), accuracy: WashQuality.roamSeconds(tier: .plain) * 0.0102, "plain: about 98 minutes of roaming after the clean day (12-18: half the rate; 48 before, 29 before 12-12); same 1% relative bound as the old 30 s of 49 min")
         XCTAssertGreaterThan(secondsUntilDirty(.spaQuick), secondsUntilDirty(Soap.mint.tier), "Quick Splash beats the Mint soap")
     }
 
@@ -59,7 +59,7 @@ final class BathCareTests: XCTestCase {
     }
 
     func testTimeAwayKeepsHimCleanLongerAfterABetterWash() {
-        func dirtAfter(_ tier: WashTier, hours: Double) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.awayCleanHoursPerSecond = { 1.0 / 3600 }; g.stampWash(tier); g.applyAway(seconds: (48 * Double(tier.cleanMul) + hours) * 3600); return g.dirt }          // the clean day (48 h x the tier) first, then the old away rate
+        func dirtAfter(_ tier: WashTier, hours: Double) -> Float { let g = BlobGrime(persists: false); Self.keep.append(g); g.awayCleanHoursPerSecond = { 1.0 / 3600 }; g.stampWash(tier); g.applyAway(seconds: (48 * Double(tier.cleanMul) + hours * Double(0.05 / GrimeTuning.awayDirt)) * 3600); return g.dirt }          // the clean day (48 h x the tier) first, then the away rate (`hours` are at the pre-12-18 rate of 0.05 per 2 h; scaled by the tuning)
         XCTAssertGreaterThanOrEqual(dirtAfter(.plain, hours: 2.1), GrimeTuning.cleanBelow)
         XCTAssertLessThan(dirtAfter(.fresh, hours: 2.5), GrimeTuning.cleanBelow)
         XCTAssertLessThan(dirtAfter(.spaQuick, hours: 3.5), GrimeTuning.cleanBelow)

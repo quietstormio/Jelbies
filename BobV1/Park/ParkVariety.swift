@@ -1,6 +1,6 @@
 //
 //  ParkVariety.swift
-//  Who comes on ONE park visit, planned so each visit feels different (park-variety-r1): a weighted visitor count (1...5, trimmed to the park's room), about
+//  Who comes on ONE park visit, planned so each visit feels different (park-variety-r1): a weighted visitor count (0...5, trimmed to the park's room; 12-18: a visit may have nobody else), about
 //  half the visits bring one (rarely two) existing friends, and the rest are fresh faces drawn from a persisted no-repeat bag of strangers (nobody twice in a row,
 //  and a mixed look: kind, colour and personality differ inside a visit when the pool allows). Pure rules plus a small saved state; the visit is planned once,
 //  when the park opens, and the cast then lives in `ParkBook.cast` for the whole visit (no re-roll mid-visit; the save only decides the NEXT visit).
@@ -40,7 +40,7 @@ nonisolated enum ParkVariety {
 
         // a special-species visitor (only once unlocked, about 1 visit in ten, at most one), counts toward the size
         let specials = live.filter { $0.species != nil && unlocked.contains($0.species!) }
-        if !specials.isEmpty, Double.random(in: 0..<1, using: &rng) < ParkPlayTuning.specialVisitChance {
+        if n > 0, !specials.isEmpty, Double.random(in: 0..<1, using: &rng) < ParkPlayTuning.specialVisitChance {
             let fresh = specials.filter { !lastSet.contains($0.id) }
             let from = fresh.isEmpty ? specials : fresh
             out.append(from[Int(rng.next() % UInt64(from.count))]); n -= 1
