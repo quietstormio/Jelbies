@@ -449,7 +449,25 @@ final class StartFlow {
         enterGame()
     }
 
+    /// Bumped when a bought / restored Jelmiko has just come HOME while the room is up: GameScreen saves the room's state and rebuilds it once (the arrival then plays).
+    var homeArrivalTick = 0
+
+    /// Tells the player about Jelmiko a purchase or restore just placed (SpringStore.deliverOwned). One that went to Camp: the existing "<name> is at Jelmiko Camp" line on the message bar
+    /// (VoiceOver announces it). One that came home: the usual arrival and welcome, and `rebuild` asks the room to rebuild now (otherwise the room is being built anyway).
+    func announceDelivered(_ placed: [Placement], rebuild: Bool, defaults d: UserDefaults = .standard) {
+        let camp = placed.filter { $0.destination == .camp }, home = placed.filter { $0.destination == .home }
+        for p in camp { GameMessageCenter.shared.post(SpringStates.roomNote(name: JellyRoster.nameOf(p.id)), identifier: "camp-note") }
+        if let last = camp.last { campArrival = last.id }
+        guard let h = home.last else { return }
+        JellyRoster.setRosterSuspended = true
+        GameRouter.shared.clearPending()
+        GameCare.newcomerPending = true; GameCare.newcomerWithOthers = JellyRoster.savedIDs(d).count > 1
+        welcome = JellyRoster.nameOf(h.id)
+        if rebuild, phase == .game { homeArrivalTick &+= 1 }
+    }
+
     private func enterGame() {
+        if phase != .adopt(.first) { SpringStore.shared.deliverOwned() }          // a Jelmiko bought earlier (an Ask to Buy that was approved, a restore) is placed before the room is built
         JellyRoster.current = JellyRoster.launchIDs()
         LaunchGate.shared.hold(.resume)          // the short curtain covers the room building
         session += 1
@@ -465,8 +483,10 @@ final class StartFlow {
     /// widget timelines and Live Activities. (The intro-seen flag survives.)
     static func wipeAll() {
         let introSeen = UserDefaults.standard.bool(forKey: IntroGate.seenKey)
+        let delivered = SpringDelivery.ledger(.standard)          // (purchases already placed once are not dropped into a new game: they stay free to adopt at the Spring)
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
-        if introSeen { IntroGate.markSeen() }          // starting over does not replay the intro
+        if introSeen { IntroGate.markSeen() }
+        if !delivered.isEmpty { UserDefaults.standard.set(delivered.sorted(), forKey: SpringDelivery.ledgerKey) }          // starting over does not replay the intro
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "BobSave.json"))
         let fm = FileManager.default
         if let group = JellyShare.containerURL, let items = try? fm.contentsOfDirectory(at: group, includingPropertiesForKeys: [.isRegularFileKey]) {

@@ -1,8 +1,8 @@
 //
 //  SpringStore.swift
-//  StoreKit 2 for the Jelly Spring: loads every non-consumable product (the species specials, the bundle and the six premium packs: 36 ids, of which 25 are on sale in 1.0), derives what the player owns from `Transaction.currentEntitlements` (StoreKit is the truth; a
+//  StoreKit 2 for the Jelly Spring: loads every non-consumable product (the species specials and the six premium packs; the retired bundle is not asked for), derives what the player owns from `Transaction.currentEntitlements` (StoreKit is the truth; a
 //  small UserDefaults copy only fills the first moments after launch and is replaced by every refresh), listens to `Transaction.updates` for the whole run, finishes
-//  transactions, and buys / restores. No ads, no coin packs, no loot boxes: the things sold are the single specials, a bundle of the eight launch specials, and the six premium packs.
+//  transactions, and buys / restores. No ads, no coin packs, no loot boxes: the things sold are the single specials and the six premium packs (the old bundle of eight is retired: not sold, only honoured).
 //
 
 import Foundation
@@ -12,10 +12,11 @@ import Observation
 @MainActor @Observable
 final class SpringStore {
     nonisolated deinit {}          // (not an isolated deinit: it aborts on the iOS 26.2 runtime, see RoomSwitchTeardownTests)
-    static let shared = SpringStore(seedsPackAccess: true)
+    static let shared = SpringStore(seedsPackAccess: true, delivers: true)
 
     enum Availability: Equatable { case loading, available, unavailable }
-    enum Outcome: Equatable { case success, pending, cancelled, failed, alreadyOwned, unavailable }
+    /// `noRoom`: home and Jelmiko Camp are both full, so nothing was started and nothing was charged (`notice` says to make room).
+    enum Outcome: Equatable { case success, pending, cancelled, failed, alreadyOwned, unavailable, noRoom }
 
     var availability: Availability = .loading
     var products: [String: Product] = [:]
@@ -47,13 +48,25 @@ final class SpringStore {
     /// How the products are asked for; tests swap it for one that throws (a failed reload).
     var productFetcher: ([String]) async throws -> [Product] = { try await Product.products(for: $0) }
 
+    /// Whether a bought Jelmiko would have a place (home, else Camp) right now, read live from the save. Tests swap it; the default reads this store's own defaults.
+    var roomCheck: () -> Bool = { true }
+    /// The shared store places what is bought / restored into the real save and tells the player (StartFlow.announceDelivered); a test store places into its own defaults and tells nobody unless a test sets this.
+    var onDelivered: ([StartFlow.Placement], _ userInitiated: Bool) -> Void = { _, _ in }
+    /// True once StoreKit itself has answered (a verified refresh): nothing is ever placed from the launch cache.
+    private(set) var verified = false
+    /// Only the shared store (and a test that asks) places Jelmiko into a save.
+    let delivers: Bool
+
     static let cacheKey = "SpringStore.owned.v1"
     private let defaults: UserDefaults
     private var listener: Task<Void, Never>?
 
 
-    init(defaults: UserDefaults = .standard, seedsPackAccess: Bool = false) {
+    init(defaults: UserDefaults = .standard, seedsPackAccess: Bool = false, delivers: Bool = false) {
         self.defaults = defaults
+        self.delivers = delivers
+        roomCheck = { let l = JellyCamp.savedLists(defaults); return JellyCamp.destination(home: l.home.count, camp: l.camp.count) != .full }
+        if delivers { onDelivered = { StartFlow.shared.announceDelivered($0, rebuild: $1, defaults: defaults) } }
         let cached = defaults.stringArray(forKey: Self.cacheKey) ?? []
         owned = SpringProducts.ownedFromCache(cached)
         ownedPackIDs = Set(cached).intersection(Packs.allProductIDs)
@@ -74,7 +87,7 @@ final class SpringStore {
                 await self.handle(update)
             }
         }
-        Task { await refreshEntitlements(); await loadProducts() }
+        Task { await refreshEntitlements(); await loadProducts() }          // (a Jelmiko bought earlier is placed when the room next builds, or on Restore: StartFlow.enterGame)
     }
 
     /// Stops the listener (tests only: a store per test).
@@ -122,6 +135,31 @@ final class SpringStore {
             ids.insert(t.productID)
         }
         apply(entitled: ids)
+        verified = true
+    }
+
+    // MARK: delivery (a bought or restored Jelmiko becomes ONE Jelmiko: home if there is room, else Jelmiko Camp)
+
+    /// Places every owned Jelmiko that has not been placed yet (the ledger, SpringDelivery.swift), in the stable order: home while it has fewer than 3, then Camp; stops when both are full
+    /// (the rest stay owned, free to adopt at the Spring, and are placed at the next chance). Nothing awaits between the check, the placing and the ledger write, so two callers can never place one twice.
+    /// Only after StoreKit has answered, only for a player with a save and the Full Game. `userInitiated` = the player just bought / restored (the room may be rebuilt for one arriving home right now).
+    @discardableResult
+    func deliverOwned(userInitiated: Bool = false) -> [StartFlow.Placement] {
+        guard delivers, verified, FullGame.unlocked, StartFlow.hasSave(defaults) else { return [] }
+        let l = JellyCamp.savedLists(defaults)
+        SpringDelivery.bootstrap(owned: owned, home: l.home, camp: l.camp, defaults)
+        var placed: [StartFlow.Placement] = []
+        for sp in SpringDelivery.pending(owned: owned, delivered: SpringDelivery.ledger(defaults)) {
+            let now = JellyCamp.savedLists(defaults)
+            let mine = JellyCamp.owned(home: now.home, camp: now.camp)
+            let traits = JellyCandidates.make(species: sp, dayKey: JellyVariantBook.dayKey(), classic: true, owned: mine.filter { JellyRoster.species($0) == sp }.count).first?.traits
+            let name = JellyRoster.suggestedName(species: sp, taken: mine.map(JellyRoster.nameOf))
+            guard let p = StartFlow.placeNew(species: sp, name: name, variant: nil, traits: traits, first: false, defaults) else { break }          // both full: nothing is lost, the entitlement stays
+            SpringDelivery.record(sp, defaults)
+            placed.append(p)
+        }
+        if !placed.isEmpty { onDelivered(placed, userInitiated) }
+        return placed
     }
 
     private func apply(entitled ids: Set<String>) {
@@ -144,15 +182,11 @@ final class SpringStore {
     // MARK: derived
 
     func owns(_ species: Int) -> Bool { owned.contains(species) }
-    var ownsAll: Bool { Set(SpringProducts.bundleSpecies).isSubset(of: owned) }
-    var ownedCount: Int { owned.intersection(SpringProducts.bundleSpecies).count }
     /// The shop price text, always the App Store's own (`Product.displayPrice`); nil = no such product (the Spring then shows coins only).
     func price(for species: Int) -> String? {
         SpringProducts.productID(for: species).flatMap { products[$0]?.displayPrice }
     }
-    var bundlePrice: String? { products[SpringProducts.bundleID]?.displayPrice }
     func isPending(_ species: Int) -> Bool { SpringProducts.productID(for: species).map { pendingIDs.contains($0) } ?? false }
-    var isBundlePending: Bool { pendingIDs.contains(SpringProducts.bundleID) }
     func isBusy(_ id: String?) -> Bool { id.map { busyIDs.contains($0) } ?? false }
     /// Nothing is for sale (products did not load): the Spring looks exactly as it did before money.
     var moneyAvailable: Bool { availability == .available }
@@ -199,14 +233,8 @@ final class SpringStore {
         guard FullGame.unlocked else { return .unavailable }          // (the $ Jelmiko are premium: Full Game owners only)
         if owns(species) { return .alreadyOwned }
         guard let id = SpringProducts.productID(for: species) else { return .unavailable }
+        guard roomCheck() else { notice = SpringDelivery.noRoomText; return .noRoom }          // home AND Camp full: no payment sheet, nothing charged
         return await purchase(id)
-    }
-    /// Buys the bundle (all eight). Never charges once every special is owned.
-    @discardableResult
-    func buyBundle() async -> Outcome {
-        guard FullGame.unlocked else { return .unavailable }
-        if ownsAll { return .alreadyOwned }
-        return await purchase(SpringProducts.bundleID)
     }
 
     private func purchase(_ id: String) async -> Outcome {
@@ -220,6 +248,7 @@ final class SpringStore {
                 guard case .verified(let t) = verification else { notice = "That purchase could not be verified."; return .failed }
                 await t.finish()
                 await refreshEntitlements()
+                deliverOwned(userInitiated: true)
                 return .success
             case .pending:
                 pendingIDs.insert(id)
@@ -242,6 +271,7 @@ final class SpringStore {
         var ok = true
         do { try await AppStore.sync() } catch { ok = false; notice = "Could not reach the App Store. Please try again." }
         await refreshEntitlements()
+        deliverOwned(userInitiated: true)
         return ok
     }
 }

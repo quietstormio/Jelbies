@@ -2,7 +2,7 @@
 //  SkinPackPage.swift
 //  The premium store's "cash Jelly Spring" (the store's bundle card opens it). It works like a Jelly Spring species page, in the store's gold palette: the Spring's five tab pills, one dot per Jelmiko of the
 //  open tab, one Jelmiko on the pedestal (live 3D, nothing worn, drag to spin), arrows / swipe, the name, the tagline and the About card (SpeciesInfo), and a pinned bar: the gold "<Name> . price" button
-//  for THAT Jelmiko (the existing one-species product), "Costs Real Money", Restore purchases, the always-on grown-up gate. The eight bundle members also carry a small gold-outline "All 8" button.
+//  for THAT Jelmiko (the existing one-species product), "Costs Real Money", Restore purchases, the always-on grown-up gate.
 //  Only the 1.0 lineup (SpringLineup.onSale) is here. Only one live stage runs: the store's own hero stage is not on screen under it.
 //  Layouts (all drawn in a design space that an iPad scales up, `k`): upright = header, tabs, dots, stage, About card, pinned bar; phone / iPad sideways = the stage on the left, the words and the bar on the right.
 //
@@ -17,8 +17,6 @@ struct SkinPackPage: View {
     var back: () -> Void
     private let store = SpringStore.shared
     @State private var index = 0          // into SpringLineup.onSale
-    @State private var gateTarget: Target = .species
-    private enum Target { case species, bundle }
     @State private var ready = false
     @State private var camera = PickerCamera()
     @State private var lastDrag: CGSize = .zero
@@ -38,15 +36,21 @@ struct SkinPackPage: View {
     private var buyState: PremiumCardState.Bar {
         PremiumCardState.bar(owned: store.owns(species), pending: store.isPending(species), price: store.price(for: species), settled: store.productsSettled)
     }
-    /// The bundle's small button: only the eight members' pages, while not every one is yours and the bundle has a price.
-    private var bundleOffer: String? {
-        guard SpringProducts.bundleSpecies.contains(species), !store.ownsAll, store.moneyAvailable else { return nil }
-        return store.bundlePrice
+    /// Where the one bought here would go, read live from the save: nothing while home has room, "n/3 at home · new one goes to Camp" when home is full, and the make-room sentence when home and Camp are both full.
+    private var roomLine: String? {
+        guard case .buy = buyState else { return nil }
+        let l = JellyCamp.savedLists()
+        switch JellyCamp.destination(home: l.home.count, camp: l.camp.count) {
+        case .home: return nil
+        case .camp: return SpringStates.roomText(home: l.home.count, camp: l.camp.count)
+        case .full: return SpringDelivery.noRoomText
+        }
     }
+    private var roomBlocked: Bool { let l = JellyCamp.savedLists(); return JellyCamp.destination(home: l.home.count, camp: l.camp.count) == .full }
     private func buyNow() {
-        let t = gateTarget, sp = species
+        let sp = species
         Task {
-            let outcome = t == .bundle ? await store.buyBundle() : await store.buy(species: sp)
+            let outcome = await store.buy(species: sp)
             if outcome == .success { AudioHub.shared.play(.sparkle, volume: 0.7) }
         }
     }
@@ -63,7 +67,12 @@ struct SkinPackPage: View {
             .frame(width: W, height: H, alignment: .topLeading)
             .scaleEffect(k, anchor: .topLeading)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .onAppear { JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage(); wingTurn() }
+            .onAppear {
+                #if targetEnvironment(simulator)
+                if let i = UserDefaults.standard.object(forKey: "SkinIndex") as? Int, SpringLineup.onSale.indices.contains(i) { index = i }          // capture aid: open on that Jelmiko
+                #endif
+                JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage(); wingTurn()
+            }
             .onDisappear { JellyVariants.clearPreviews() }          // (the store's own camera is taken back by its route change)
             .parentGate(isPresented: $gate, always: true) { buyNow() }
             .accessibilityIdentifier("skin-pack-page")
@@ -303,31 +312,18 @@ struct SkinPackPage: View {
 
     private var showsCosts: Bool { PremiumCardState.barShowsCosts(buyState) }
 
-    private func bundleButton(_ price: String) -> some View {
-        Button { AudioHub.shared.uiTap(); gateTarget = .bundle; gate = true } label: {
-            Text("All 8 \u{00B7} \(price)").font(Lux.font(15, .heavy)).foregroundStyle(Lux.gold).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Lux.gold, lineWidth: 1.5))
-                .opacity(store.isBundlePending ? 0.5 : 1).contentShape(Capsule())
-        }
-        .buttonStyle(.plain).disabled(store.isBundlePending || store.isBusy(SpringProducts.bundleID))
-        .accessibilityLabel("All 8 specials, \(price)").accessibilityIdentifier("skin-pack-bundle")
-    }
-
     private func bar(bottom: CGFloat, compact: Bool) -> some View {
         VStack(spacing: compact ? 6 : 4) {
             let words = Text(PremiumCardState.barText(buyState, name: info.name))
             switch buyState {
-            case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState), compact: compact, symbol: nil)
+            case .buy: buyButton(words, enabled: PremiumCardState.barEnabled(buyState) && !roomBlocked, compact: compact, symbol: nil)
             case .pending: buyButton(words, enabled: false, compact: compact, symbol: "hourglass")
             case .yours: buyButton(words, enabled: false, compact: compact, symbol: "checkmark.seal.fill", flat: true)
             case .loading: buyButton(words, enabled: false, compact: compact, symbol: nil, flat: true)
             case .unavailable: buyButton(words, enabled: false, compact: compact, symbol: "wifi.slash", flat: true)
             }
-            if let b = bundleOffer {          // a bundle member: the costs line, then "All 8" and Restore on one row
-                costsLine.opacity(showsCosts ? 1 : 0)
-                HStack(spacing: 12) { bundleButton(b); restoreButton().frame(width: 150) }
-            } else if showsCosts {          // every other page: one row, the costs line on the left and Restore on the right (the bar is one row shorter; the Jelmiko keeps its size)
+            if let line = roomLine { Text(line).font(Lux.font(13, .semibold)).foregroundStyle(Lux.cream.opacity(0.9)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skin-pack-room") }
+            if showsCosts {          // every other page: one row, the costs line on the left and Restore on the right (the bar is one row shorter; the Jelmiko keeps its size)
                 HStack(spacing: 12) { costsLine; Spacer(minLength: 8); restoreButton() }.padding(.horizontal, 6)
             } else {
                 restoreButton()
@@ -349,7 +345,7 @@ struct SkinPackPage: View {
     }
 
     private func buyButton(_ label: Text, enabled: Bool, compact: Bool, symbol: String?, flat: Bool = false) -> some View {
-        Button { AudioHub.shared.uiTap(); gateTarget = .species; gate = true } label: {
+        Button { AudioHub.shared.uiTap(); gate = true } label: {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).font(.system(size: 17, weight: .black)) }
                 label

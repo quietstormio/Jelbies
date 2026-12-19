@@ -193,7 +193,7 @@ final class FullGameTests: XCTestCase {
         FullGame.reset()
         let store = freshStore(); await store.loadProducts()
         let pack = try XCTUnwrap(Packs.all.first)
-        let a = await store.buy(pack: pack); let b = await store.buy(species: SpringProducts.bundleSpecies.first ?? 4); let c = await store.buyBundle()
+        let a = await store.buy(pack: pack); let b = await store.buy(species: SpringProducts.bundleSpecies.first ?? 4); let c = await store.buy(species: SpringProducts.bundleSpecies.last ?? 5)
         XCTAssertEqual([a, b, c], [.unavailable, .unavailable, .unavailable])
         XCTAssertEqual(session.allTransactions().count, 0, "nothing was charged")
         FullGame.devGrant = true
