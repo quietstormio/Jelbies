@@ -535,8 +535,8 @@ struct GameScreen: View {
         .overlay {
             WelcomeCoverArt(running: welcomeCover).opacity(welcomeCover ? 1 : 0).allowsHitTesting(welcomeCover)          // always built, only its opacity changes: instant in, 0.25 s out
                 .animation(welcomeCover ? nil : .easeOut(duration: 0.25), value: welcomeCover)
-                .accessibilityHidden(!welcomeCover)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Welcome back")
+                .accessibilityHidden(!welcomeCover)          // (after the element: hidden underneath it left "Welcome back" and "Loading Your Jelly Pet" in the tree while the cover is off)
         }
         .onChange(of: welcomeCover) { _, on in
             if on { TutorialSignals.shared.welcomeCover = true; TipBook.shared.noteCover() }          // a tip card up under the cover is taken back at once (its flag too: nothing is lost if the app is killed away)
