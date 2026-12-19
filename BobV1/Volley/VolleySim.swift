@@ -310,6 +310,8 @@ nonisolated struct VolleySim: Sendable {
     private var shortRead: (spot: SIMD2<Float>, until: Float)?
     /// Measuring aids: how many balls rolled off a back turned to them, and where (x, y, z) the ball was when the last touch began.
     private(set) var turnedAway = 0
+    /// Measuring aid (`-VolleyHitLog`): every roll-off (the ball met a body that was not to take it: behind his back, or the body it was just hit off), counted, with who and why. Nothing reads it.
+    private(set) var rollSerial = 0, lastRollPlayer = -1, lastRollWhy = "", lastRollBall = SIMD3<Float>.zero
     /// Measuring aid: smashes played and how many fell back to a lob, per team.
     private(set) var smashCount = [0, 0], smashLobbed = [0, 0]
     private(set) var contactBall = SIMD3<Float>.zero, contactVel = SIMD3<Float>.zero          // (the ball's position and velocity at the touch, before it is struck: measuring aid)
@@ -459,7 +461,7 @@ nonisolated struct VolleySim: Sendable {
     private var lastTgt = SIMD2<Float>.zero
     /// Where the last shot was finally aimed (after the aim scatter and the net clearance): a test aid.
     private(set) var solvedTarget = SIMD2<Float>.zero
-    private var lastKind: VolleyHit = .bump
+    private(set) var lastKind: VolleyHit = .bump
     private(set) var comboFlash: Float = 0
     /// Measuring aid (VolleyLedger.swift): how the points end. Only filled while `VolleyLedger.on`; reads the sim, never changes it.
     var led = VolleyLedgerState()
@@ -1059,11 +1061,13 @@ nonisolated struct VolleySim: Sendable {
         if T.facing, !(lastHit < 0 && i == serverIndex), !ballInFront(i, at: SIMD2(ball.pos.x, ball.z)) {          // (the server's own toss is always over his head)
             // behind his back: he has not turned to it, so it is not his ball. It rolls off him (no touch)
             turnedAway += 1
+            rollSerial += 1; lastRollPlayer = i; lastRollWhy = "back"; lastRollBall = SIMD3(ball.pos.x, ball.pos.y, ball.z)
             rollOff(i, at: c)
             return
         }
         if T.hard || (T.guardFix && !T.old), i == guardPlayer, lastKind != .block {
             // still inside the body it was just hit off: it rolls off him, no touch
+            rollSerial += 1; lastRollPlayer = i; lastRollWhy = "own"; lastRollBall = SIMD3(ball.pos.x, ball.pos.y, ball.z)
             rollOff(i, at: c)
             return
         }

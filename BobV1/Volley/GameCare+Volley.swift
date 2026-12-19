@@ -31,6 +31,7 @@ final class VolleyWork {
     var demoT: Float = 0
     var rotated = false
     var demoStage = 0
+    var rollSeen = 0
     var demoPos = SIMD2<Float>.zero
     var demoTeam = 0
     var slowLeft: Float = 0
@@ -447,9 +448,13 @@ extension GameCare {
             a.brain?.volley.holding = s.ballOnHead && i == s.servingPlayer          // (the server stands steady while the serve ball rests on his head: no ready bounce, no planting dip)
         }
         for e in events { applyVolley(e, &s) }
+        #if targetEnvironment(simulator)
+        if BlobBrain.spikeLogOn, s.rollSerial != w.rollSeen { w.rollSeen = s.rollSerial; volleyAidLog(String(format: "ROLL p%d why %@ clock %.3f ball(%.2f,%.2f,%.2f) lastKind %@ lastHitBy p%d\n", s.lastRollPlayer, s.lastRollWhy, s.clock, s.lastRollBall.x, s.lastRollBall.y, s.lastRollBall.z, "\(s.lastKind)", s.lastHit)) }
+        #endif
+        let flight = s.ballFlight()          // (one ball flight a step, shared by every body's plan)
         for (i, a) in w.players.enumerated() where i < s.players.count {          // (the contact plan: where and when the ball meets each body that has begun a move; refreshed every step)
             guard let b = a.brain else { continue }
-            if s.players[i].cooldown <= 0, var pl = s.predictContact(i) { if let old = b.volley.plan, old.kind == pl.kind { pl.eta0 = old.eta0 }; b.volley.plan = pl } else { b.volley.plan = nil }
+            if s.players[i].cooldown <= 0, s.players[i].act != .stand, var pl = s.predictContact(i, flight: flight) { if let old = b.volley.plan, old.kind == pl.kind { pl.eta0 = old.eta0 }; b.volley.plan = pl } else { b.volley.plan = nil }          // (a standing body's plan stays off here: the standing hits are another branch's)
         }
         // the slow beat of a match-point spike (real time: 0.6 s at 0.3x)
         if w.slowLeft > 0 { w.slowLeft -= dt / max(GameCare.volleySlowScale, 0.1); if w.slowLeft <= 0 { GameCare.volleySlowScale = 1 } }
@@ -564,8 +569,15 @@ extension GameCare {
         case .bounce(let x):
             AudioHub.shared.play(.volleyLand, x: x, volume: 0.6)
             w.puffs.append((x, s.ball.z, 0, 0.7))
-        case .net: AudioHub.shared.play(.wobble, volume: 0.5)
+        case .net:
+            #if targetEnvironment(simulator)
+            if BlobBrain.spikeLogOn { volleyAidLog(String(format: "NETHIT clock %.3f ball(%.2f,%.2f,%.2f)\n", s.clock, s.ball.pos.x, s.ball.pos.y, s.ball.z)) }
+            #endif
+            AudioHub.shared.play(.wobble, volume: 0.5)
         case .point(let team, let out):
+            #if targetEnvironment(simulator)
+            if BlobBrain.spikeLogOn { volleyAidLog(String(format: "POINT team %d out %d clock %.3f ball(%.2f,%.2f,%.2f) lastKind %@ lastHitBy p%d touches %d\n", team, out ? 1 : 0, s.clock, s.ball.pos.x, s.ball.pos.y, s.ball.z, "\(s.lastKind)", s.lastHit, s.rallyHits)) }
+            #endif
             AudioHub.shared.play(.volleyPoint)
             AudioHub.shared.play(.whistle, volume: 0.5)
             for (i, a) in w.players.enumerated() where i / 2 == 1 - team { a.brain?.volleySad() }          // (the team that lost the point sags a little; the winners cheer on `.cheer`)
