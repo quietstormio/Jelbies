@@ -259,6 +259,12 @@ extension GameCare {
     }
     /// A swipe on the Hit button: where the hit is aimed (nil: auto-aim to the open spot).
     func volleyAim(_ a: SIMD2<Float>?) { guard volley.live else { return }; volley.sim?.setAim(a.map { simd_clamp(Self.volleyScreenToCourtAt($0, floor: SIMD2(1.7, 0)), SIMD2(repeating: -1), SIMD2(repeating: 1)) }) }          // (the thumb's way on the screen = the ball's way on the court; see volleyScreenToCourt)
+    /// Spoken only: who won the point ("Berry and Moss"; "you" / "them" if the names are not known).
+    func volleyPointNames(_ team: Int) -> String {
+        let raw = team == 0 ? [volley.playerName, volley.partnerName] : volley.opponentNames
+        let n = raw.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return n.isEmpty ? (team == 0 ? "you" : "them") : n.joined(separator: " and ")
+    }
     /// Double-tap on one of your two Jelbies.
     func volleySwitch(to i: Int) { guard volley.live else { return }; volley.sim?.switchTo(i, manual: true); volley.refreshUI() }
 
@@ -569,7 +575,7 @@ extension GameCare {
             AudioHub.shared.play(.volleyPoint)
             AudioHub.shared.play(.whistle, volume: 0.5)
             for (i, a) in w.players.enumerated() where i / 2 == 1 - team { a.brain?.volleySad() }          // (the team that lost the point sags a little; the winners cheer on `.cheer`)
-            A11yEvents.say(String(format: "%@%@. %d to %d", team == 0 ? "Point for you" : "Point for them", out ? ", out" : "", s.score[0], s.score[1]), .high)
+            A11yEvents.say(String(format: "%@%@. %d to %d.", "Point to \(volleyPointNames(team))", out ? ", out" : "", s.score[0], s.score[1]), .high)
         case .cheer(let team):
             for (i, a) in w.players.enumerated() where i / 2 == team { a.brain?.volleyCheer(sim: a.sim) }
         case .serveReady(let p):
