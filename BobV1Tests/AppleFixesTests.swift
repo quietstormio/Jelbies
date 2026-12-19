@@ -25,7 +25,7 @@ final class AppleFixesTests: XCTestCase {
     private func live(_ now: @escaping () -> Date, dir: URL) -> (LiveActivities, MockActivityDriver) {
         let m = MockActivityDriver()
         let l = LiveActivities(driver: m, defaults: suite())
-        l.now = now; l.calendar = Self.utc; l.directory = dir
+        l.napOn = true; l.now = now; l.calendar = Self.utc; l.directory = dir
         Self.keep.append(l); Self.keep.append(m)
         return (l, m)
     }

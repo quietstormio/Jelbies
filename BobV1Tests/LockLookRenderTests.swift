@@ -201,7 +201,7 @@ final class LockLookRenderTests: XCTestCase {
         var clock = utc.date(from: DateComponents(year: 2025, month: 10, day: 20, hour: 22))!
         let m = MockActivityDriver()
         let l = LiveActivities(driver: m, defaults: UserDefaults(suiteName: "locklook.\(UUID().uuidString)")!)
-        l.now = { clock }; l.calendar = utc; l.directory = dir
+        l.napOn = true; l.now = { clock }; l.calendar = utc; l.directory = dir
         Self.keep.append(l); Self.keep.append(m)
         let names = ["Eliza", "Pearl", "Bao"], colours = ["teddy", "pearl", "panda"]
         l.leftActive(names: names, colors: colours)
