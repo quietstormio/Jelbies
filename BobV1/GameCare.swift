@@ -162,6 +162,8 @@ final class GameCare {
     /// Play mode (the Play row -> a toy): the ball game with the Jelbies (Play/PlayToss.swift, Play/GameCare+Play.swift).
     let play = PlayToss()
     @ObservationIgnored var playActors: [JellyActor] = []
+    /// A toy tapped while the friend was arriving: starts when Play is free (GameCare+Play.swift `startToyWhenFree`).
+    @ObservationIgnored var pendingToy: (until: Double, start: () -> Void)?
     @ObservationIgnored var playShown = false
     /// Which Jellies the close-up is on, where they stand, and their approach / touch bookkeeping (GameCare+Focus.swift).
     let focusGroup = FocusGroup()

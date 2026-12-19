@@ -10,9 +10,24 @@ import simd
 
 extension GameCare {
     /// Play may start: roaming in the room, nothing else going on, and somebody awake to play with.
-    var canPlay: Bool {
+    var canPlay: Bool { canPlayIgnoringGuest && !guestMovingIn }
+    /// Everything `canPlay` asks except the friend's arrival moment / goodbye (a toy tapped then waits for it: `startToyWhenFree`).
+    var canPlayIgnoringGuest: Bool {
         focus.phase == .roaming && !bath.active && (!tripActive || parkPlayOpen) && !raceBusy && !trayOut && !cafe.active && !arranging && (!park.inScene || parkPlayOpen) && !volley.inScene && !groom.inScene
-            && !guestMovingIn && !nightSkip.active && !play.active && !playJellies().isEmpty
+            && !nightSkip.active && !play.active && !playJellies().isEmpty
+    }
+    /// sleepover-msg-r1: a toy picked while the friend is arriving (the doorbell, the hug, the welcome party: up to ~30 s) used to be refused with only a sound and nothing on screen. Now the line says so and the toy comes out by itself the moment the room is free (at most 45 s).
+    /// Returns true when the start was held back (or refused with a line): the caller stops.
+    func startToyWhenFree(_ start: @escaping () -> Void) -> Bool {
+        if canPlay { return false }
+        AudioHub.shared.play(.notEnough)
+        if guestMovingIn, canPlayIgnoringGuest, guestBook.phase != .leaving {
+            pendingToy = (Date().timeIntervalSince1970 + 45, start)
+            GameMessageCenter.shared.post("Your friend is just arriving. Play starts in a moment!", icon: "teddybear.fill", identifier: "toy-wait")
+        } else {
+            GameMessageCenter.shared.refuse(playBlocker)
+        }
+        return true
     }
     /// sleepover-fix-r1: a friend over no longer blocks the ball and the bubble wand (he plays too, `playJellies`); only his arrival moment and his goodbye (his body is driven) hold them back.
     var guestMovingIn: Bool { guestBook.arrival.active || guestBook.party.active || guestBook.hugWait != nil || (guestBook.present && guestBook.phase == .leaving) }
@@ -53,7 +68,7 @@ extension GameCare {
 
     /// A toy was picked: Play mode on with that ball (`net`: the soccer net is put up at the back, Play/PlayNet.swift; the home room only).
     func beginPlay(ball kind: DecorKind, net: Bool = false) {
-        guard canPlay else { AudioHub.shared.play(.notEnough); return }
+        if startToyWhenFree({ [weak self] in self?.beginPlay(ball: kind, net: net) }) { return }
         select.cancel()
         clearHighlight()
         applyPlayWorld()
@@ -69,7 +84,7 @@ extension GameCare {
 
     /// The bubble wand was picked (Toys/BubbleWand.swift): Play mode on with the wand's controls, the Jelbies free to watch and chase the bubbles.
     func beginPlay(wand: BubbleWand) {
-        guard canPlay else { AudioHub.shared.play(.notEnough); return }
+        if startToyWhenFree({ [weak self] in self?.beginPlay(wand: wand) }) { return }
         select.cancel()
         clearHighlight()
         play.onEvent = nil
@@ -90,6 +105,9 @@ extension GameCare {
     /// Once per fixed step (after the Jellies and the decor): the ball's physics, the Jelbies' parts in the game.
     func tickPlay(_ actors: [JellyActor], dt: Float) {
         playActors = actors
+        if let p = pendingToy {
+            if Date().timeIntervalSince1970 > p.until || tripActive || focus.isActive { pendingToy = nil } else if canPlay { pendingToy = nil; p.start() }
+        }
         guard play.active || play.camBlend > 0 || GameCamera.playBlend != 0 else { return }
         if play.active, focus.isActive || bath.active || (tripActive && !parkPlayOpen) || (park.active && !parkPlayOpen) || guestBook.phase == .leaving { endPlay() }          // (Go home / the bedtime call ends the park's play first)
         play.tick(dt: dt, world: tossWorld(), jellies: play.active ? playJellies() : [])
