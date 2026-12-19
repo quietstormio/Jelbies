@@ -1009,6 +1009,22 @@ struct GameScreen: View {
             await sleep(d.double(forKey: "StudioAfter"))
             care.requestTown(.studio)
         }
+        // capture aid: -ToyAudit 1 (needs -InviteGuest): once the friend is in the room, takes every play toy out in turn through its real picker entry and logs [toyaudit] lines (who is in the game, whether it started)
+        if d.integer(forKey: "ToyAudit") != 0 {
+            for _ in 0..<1200 where !(care.guestBook.phase == .here && !care.guestMovingIn) { await sleep(0.1) }
+            await sleep(4)
+            for k in BallToy.kinds { care.store.grant(k.storeID) }; care.store.grant(DecorKind.minigoal.storeID); care.store.grant("toy-bubbleWand")
+            for t in PlayToyRegistry.offered(book: care.store) {
+                let before = care.canPlay
+                t.activate(care: care)
+                await sleep(0.5)
+                NSLog("[toyaudit] %@ canPlayBefore=%d playActive=%d wandActive=%d inGame=%@ guestPhase=%@", t.toyID, before ? 1 : 0, care.play.active ? 1 : 0, BubbleWand.shared.active ? 1 : 0, care.playJellies().map { "\($0.id)\($0.free ? "g" : "")" }.joined(separator: ","), String(describing: care.guestBook.phase))
+                await sleep(3)
+                if BubbleWand.shared.active { BubbleWand.shared.stop() } else if care.play.active { care.endPlay() }
+                await sleep(1)
+            }
+            NSLog("[toyaudit] done")
+        }
         // capture aid: -BubbleDemo 1 takes the bubble wand out and plays a simulated blow (pulses); 2 blows without pause (Toys/BubbleWand.swift)
         if d.integer(forKey: "BubbleDemo") != 0 {
             await sleep(d.double(forKey: "BubbleDelay") > 0 ? d.double(forKey: "BubbleDelay") : 3)
