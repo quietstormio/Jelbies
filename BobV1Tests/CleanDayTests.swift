@@ -40,12 +40,12 @@ final class CleanDayTests: XCTestCase {
         XCTAssertGreaterThan(g.dirt, before); XCTAssertLessThan(g.sparkle, 1, "the Glow fades again after the day")
     }
 
-    func testRateAfterTheDayIsSixtyPercentOfTheOldRate() {
+    func testRateAfterTheDayFollowsTheTuningMultiplier() {
         let g = washed()
         for _ in 0..<(48 * 60 + 2) { g.step(dt: 1, travelled: 0) }
         for _ in 0..<1000 { g.step(dt: 1, travelled: roam) }
         let old = 1000 * roam * GrimeTuning.dirtPerUnit        // today's gain for the same walk at a plain wash
-        XCTAssertEqual(g.dirt / old, 0.6, accuracy: 0.01); XCTAssertEqual(GrimeTuning.afterCleanDayMul, 0.6)
+        XCTAssertEqual(g.dirt / old, GrimeTuning.afterCleanDayMul, accuracy: 0.01); XCTAssertEqual(GrimeTuning.afterCleanDayMul, 0.6 / 2, accuracy: 1e-6, "12-18: half of the 12-12 rate")
     }
 
     func testFollowRealClockMakesTheDayFortyEightRealHours() {
@@ -66,7 +66,7 @@ final class CleanDayTests: XCTestCase {
     func testFollowRealClockAwaySpendsTheDayAtWallClockRate() {
         let g = washed(); g.awayCleanHoursPerSecond = { 1.0 / 3600 }
         g.applyAway(seconds: 47.5 * 3600); XCTAssertEqual(g.dirt, 0); XCTAssertEqual(g.sparkle, 1)
-        g.applyAway(seconds: 0.5 * 3600 + 2 * 3600)          // 30 min finish the day, then 2 h at the old away rate
+        g.applyAway(seconds: 0.5 * 3600 + 2 * 3600 * Double(0.05 / GrimeTuning.awayDirt))          // 30 min finish the day, then the time that gives 0.05 at the away rate (2 h before 12-18, 4 h now)
         XCTAssertEqual(g.dirt, 0.05, accuracy: 1e-4); XCTAssertEqual(g.cleanLeft, 0)
     }
 
