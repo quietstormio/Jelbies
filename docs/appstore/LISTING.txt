@@ -130,7 +130,7 @@ Price: not decided in the project notes. Do not copy a price from this file; see
 Promotional text (164):
 Raise your very own jelly pets. With Apple Intelligence they understand what you say. Feed them, dress them up, teach them tricks with your voice and grow together.
 
-Description (3089):
+Description (3170):
 Raise your very own jelly pets. Feed them, dress them up and teach them tricks with your voice. Play games, make friends and grow together.
 
 Meet Jelmiko: intelligent digital jelly pets who listen, learn, play and grow attached to you.
@@ -140,7 +140,7 @@ Jelmiko live on Jelly Isle. They know their names, understand what you say, reac
 Every morning a few dewdrops jiggle awake as Jelmiko at the Jelly Spring in the middle of town, and your first one is a welcome gift. Choose Blue, Lemon Drop, Matcha, Taro or Berry, give them a name, and bring them home.
 
 THEY UNDERSTAND YOU
-- Talk to them. Hold the mic and say your Jelmiko's name and they turn, perk up and come waddling over. Say a trick word and they do it.
+- Talk to them. Hold the mic (or switch on Tap to Talk) and say your Jelmiko's name and they turn, perk up and come waddling over. Say a trick word and they do it.
 - Speak naturally. On iPhone and iPad with Apple Intelligence, Jelmiko understand everyday phrasing, not just set commands, so "Can you do a spin for me?" just works. It all runs privately on your device.
 - Learn new tricks in the Shop, then call them out by name. Your voice is turned into words on your device and is never recorded or sent anywhere.
 - Turn on Ears and they notice the world around them: they react when you clap or whistle, and when music plays they dance to the beat.
@@ -152,7 +152,7 @@ LOOK AFTER THEM
 Feed them snacks and meals at the table, pour their drinks, give them a bubbly bath until they sparkle, then tuck them into bed. Gentle squishes and cuddles come with hearts, purrs and a soft buzz.
 
 DRESS UP AND SHOW OFF
-Hats, glasses, shoes, outfits and more. Save your favourite looks, take pictures in Photo mode, and pick a theme colour with a matching app icon.
+Hats, glasses, shoes, outfits and more. Save your favorite looks, take pictures in Photo mode, and pick a theme color with a matching app icon.
 
 GO OUT IN TOWN
 Visit the Shop and the Café, relax at the Jelly Spa, and meet new friends at the Park. Invite friends over for play dates and sleepovers.
@@ -167,7 +167,7 @@ ON YOUR HOME SCREEN AND WITH SIRI
 A widget shows how your Jelmiko are doing, Live Activities follow a race or bedtime, and you can ask Siri how they are doing, whether they are hungry, or to feed them.
 
 FREE TO START
-Your first Jelmiko is free. A one-time Full Game purchase lets you adopt up to three Jelmiko, unlocks every colour at the Jelly Spring and opens the premium store of clothing kits. No subscriptions, nothing consumable, and purchases can be restored.
+Your first Jelmiko is free. A one-time Full Game purchase lets you adopt up to three Jelmiko, unlocks every color at the Jelly Spring and opens the premium store, where you can add special Jelmiko one at a time and pick up clothing kits. No subscriptions, nothing consumable, and purchases can be restored.
 
 CALM AND PRIVATE
 - Works offline. No account, no sign-in.
@@ -175,4 +175,3 @@ CALM AND PRIVATE
 - Real-money purchases ask for a press-and-hold check first.
 
 Questions? https://mgsllc.io/jelmiko/support
-
