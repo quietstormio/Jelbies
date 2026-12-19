@@ -179,10 +179,10 @@ struct VolleyChrome: View {
         return ""
     }
 
-    /// "Us  0 | 0  Them": one line, mirrored around the centre, both scores the same size; the serving team's dot is filled pink. (The names are in the accessibility label.)
+    /// "You  0 | 0  Them": one line, mirrored around the centre, both scores the same size; the serving team's dot is filled pink. (The names are in the accessibility label.)
     private func scoreRow(_ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
         HStack(spacing: 10) {
-            side("Us", score[0], serving: mineServes, leading: true)
+            side("You", score[0], serving: mineServes, leading: true)
             Capsule().fill(CareMenu.brown.opacity(0.28)).frame(width: 2, height: 26)
             side("Them", score[1], serving: theirsServe, leading: false)
         }
