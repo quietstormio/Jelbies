@@ -53,5 +53,5 @@ Finding: BobV1-Info.plist contains ITSAppUsesNonExemptEncryption = false (with a
 What to do:
 - With the key set, App Store Connect should not ask the export-compliance questions on each build. If it asks anyway ("Does your app use encryption?"), the honest answer is: it uses only the encryption built into iOS (or none), which is exempt: choose "None of the algorithms mentioned above" / the exempt option. Verify the exact option names in App Store Connect.
 - France: if you distribute in France, Apple may ask for a document only for non-exempt encryption; with exempt use none is needed (verify).
-- Unrelated to encryption: Content Rights ("Does your app contain, show or access third-party content?") -> No (all art, models and music are the project's own or generated for it; see OPEN_QUESTIONS.txt about the generated-audio licence before you answer finally).
+- Unrelated to encryption: Content Rights ("Does your app contain, show or access third-party content?") -> No (the owner answers this in App Store Connect).
 - Advertising Identifier (IDFA) question on upload: No (no ad code).
