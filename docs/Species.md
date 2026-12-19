@@ -14,7 +14,7 @@ Seven characters are in the game, all on Bob's locked base body (two more, Tiger
 | **Lavender** | Purple | Wings | Free first Jelmiko, or adopt (600 JellyCoins) |
 | **Teddy** | Light brown, cream belly | Round bear ears + pom tail | Jelly Spring, 4,000 JellyCoins |
 | **Pearl** | White | Wings | Jelly Spring, 4,000 JellyCoins |
-| **Panda** | Black and white | Black ears, eye patches, limbs, saddle and pom tail | Jelly Spring, 4,000 JellyCoins |
+| **Panda** | Black and white | Black ears, eye patches, limbs, saddle and pom tail | Jelly Spring, 6,000 JellyCoins |
 
 - Prices live in `AdoptionPrice` (`Start/StartFlow.swift`): every adoption after the free first costs a flat 600 (`AdoptionPrice.original`), +300 for a rare daily colour (never on a special); specials (`AdoptionPrice.special`) cost 4,000 / 6,000 / 8,000 by place in the tab (Critters Teddy 4,000, Panda 6,000, Moomoo 8,000; Classics stay 600; `AdoptionPrice.special(for:)`) whichever slot they fill.
 - Teddy, Pearl and Panda are "adopt more only": the first Jelmiko is always one of the four starters (the free welcome gift), and a special is offered only once one Jelmiko is already home and the room is not full.
