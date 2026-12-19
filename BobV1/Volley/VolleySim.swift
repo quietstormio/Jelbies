@@ -91,6 +91,8 @@ nonisolated struct VolleyPlayer: Sendable {
     /// Seconds since the move began (kept running through the jump -> spike hand-over, which restarts `actT`); 0 while standing.
     var moveT: Float = 0
     var wantX: Float
+    /// Measuring aid: the wish as the AI set it, before the court walls and the keep-apart rule.
+    var rawX: Float = 0, rawZ: Float = 0
     var wantZ: Float = 0
     var cooldown: Float = 0
     var wait: Float = 0
@@ -292,6 +294,8 @@ nonisolated struct VolleySim: Sendable {
     private(set) var fxTone = 0
     private var blockWanted = [false, false]
     private var desigSerial = [-1, -1], desigFor = [0, 0]
+    /// This step, per team: who is to take the ball (-1 = the ball is with the others). The glue tells his body (`BlobBrain.volley.taking`): his steps may close on his partner and never overshoot his spot.
+    private(set) var taker = [-1, -1]
     /// The serve ball: it rests ON the server's head (`restT` = seconds since it settled there, for the little settle wobble) and, after a point, travels to the next server's head by a short arc (`carry`).
     private(set) var restT: Float = 0
     private var carried = false
@@ -1437,6 +1441,7 @@ nonisolated struct VolleySim: Sendable {
     }
 
     private mutating func runAI(dt: Float) {
+        taker = [-1, -1]
         for i in players.indices {
             let p = players[i]
             let human = isHuman(i)
@@ -1459,6 +1464,7 @@ nonisolated struct VolleySim: Sendable {
         }
         // the wishes stay on the court, then teammates are kept apart: the human on the stick (else the one whose wish is nearer the ball) keeps his spot and the other steps aside,
         // clear of both his wish and his body (a body is ~1.1 wide: they never merge)
+        for i in players.indices { players[i].rawX = players[i].wantX; players[i].rawZ = players[i].wantZ }
         for i in players.indices { players[i].wantX = clampX(players[i].wantX, team: players[i].team, server: i == serverIndex); players[i].wantZ = min(max(players[i].wantZ, -T.zLimit), T.zLimit) }
         for team in 0..<2 where players.count >= 4 && !T.keepApart {          // (the old rule, for the A/B: the wishes alone, and the court's walls could undo it)
             let a = team * 2, b = a + 1
@@ -1624,6 +1630,7 @@ nonisolated struct VolleySim: Sendable {
             if controlled != lastHit, dh < da + 0.1, dh < 1.4, players[controlled].act == .stand || players[controlled].act == .jump { d = controlled }
         }
         let t0 = touches[team]
+        taker[team] = d
         if d == i {
             let apex = T.apex(hops: p.stats.hops)
             let lead = T.crouch + 0.5 * T.airTime(apex: apex)

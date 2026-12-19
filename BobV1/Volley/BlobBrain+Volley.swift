@@ -77,6 +77,10 @@ struct VolleyDrive {
     var p0: Float = 0, r0: Float = 0, pSlide0: Float = 1.12, shakeT: Float = -1
     /// Where his partner's body is (the glue sets it every step; nil in a drill): steps, jumps and dives never end closer to it than `VolleyTuning.brainGap`.
     var mate: SIMD2<Float>?
+    /// The sim says he is the one who is to take the ball (the glue sets it every step): his steps may close on his partner down to `VolleyTuning.takerGap`.
+    var taking = false
+    /// Measuring aid: this ground step was bent or cut by the partner's body (`clearOfMate`).
+    var deflected = false
     /// Measuring aid (`-VolleyHitLog`, simulator only): the spike's trigger clock, its pitch rate, the line held until the spike ends.
     var trigClock: Float = 0, pitchRate: Float = 0, pitchPeak: Float = 0, spikeHit = false, hitRate: Float = 0
     var logLine = ""
@@ -360,8 +364,10 @@ extension BlobBrain {
             let off = abs(wrapAngle(goal - yaw))
             if off > 0.30 { volley.turning = true } else if off < 0.08 { volley.turning = false }
             if dl > 0.06 {
-                let (dir, L) = clearOfMate(from: SIMD2(px, pz), dir: dv / dl, length: min(volley.stride, max(0.14, dl * 1.1)))
-                if L > 0.04 { volleyStep(dir: dir, L: L, rate: volley.rate) }
+                let want = min(volley.stride, max(0.14, dl * 1.1))
+                let (dir, L) = clearOfMate(from: SIMD2(px, pz), dir: dv / dl, length: want, ground: true)
+                volley.deflected = simd_length(dir * L - dv / dl * want) > 0.03          // (measuring aid: the mate's body bent or cut this step)
+                if L > 0.04 { volleyStep(dir: dir, L: L, rate: volley.rate, limit: volley.taking && !VolleyTuning.old && VolleyTuning.takerStop ? dl : .infinity) }
             } else if volley.turning {
                 _ = turnSteps(goal: goal, tol: 0.08)
             }
@@ -419,13 +425,14 @@ extension BlobBrain {
     private func wasPlanting(_ standing: Bool) -> Bool { defer { volley.wasStepping = !standing }; return standing && volley.wasStepping }
 
     /// One step of the locked gait along the net line (the strafing step: the root goes `dir` on the sand, the heading follows the ball).
-    private func volleyStep(dir: SIMD2<Float>, L: Float, rate: Float) {
+    private func volleyStep(dir: SIMD2<Float>, L: Float, rate: Float, limit: Float = .infinity) {
         let root = SIMD2(px, pz)
         let u = dir
         let foot = nextSwing, stance = 1 - foot
         let s = simd_dot(feet.pos[stance] - (root + rotXZ(geom.off[stance], yaw)), u)
         let r = 0.5 * L
-        let a = min(max(s + r, 0.3 * L), 1.5 * L)
+        var a = min(max(s + r, 0.3 * L), 1.5 * L)
+        if limit < a { a = max(limit, 0.04) }          // (the taker's last steps: a step never carries the root past the spot he is walking to)
         let m = turnRate * min(max(amplitude, 0.5), 1) * (1 / rate)
         let err = wrapAngle(volleyHeading - yaw)
         volley.steps += 1
@@ -443,15 +450,15 @@ extension BlobBrain {
     }
     /// The partner's body is a wall: a step that would end closer to it than `brainGap` (or than he is now, when that is nearer already) slides round it instead,
     /// so two teammates never walk into each other. Returns the direction and length of the step to take (length 0: stay).
-    private func clearOfMate(from p: SIMD2<Float>, dir: SIMD2<Float>, length L: Float) -> (SIMD2<Float>, Float) {
+    private func clearOfMate(from p: SIMD2<Float>, dir: SIMD2<Float>, length L: Float, ground: Bool = false) -> (SIMD2<Float>, Float) {
         guard volley.mate != nil else { return (dir, L) }
-        let to = clearOfMate(p + dir * L, from: p)
+        let to = clearOfMate(p + dir * L, from: p, gap: ground && volley.taking && !VolleyTuning.old ? min(VolleyTuning.brainGap, VolleyTuning.takerGap) : VolleyTuning.brainGap)
         let d = to - p, l = simd_length(d)
         return l < 1e-4 ? (dir, 0) : (d / l, l)
     }
-    private func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>) -> SIMD2<Float> {
+    private func clearOfMate(_ q: SIMD2<Float>, from p: SIMD2<Float>, gap: Float = VolleyTuning.brainGap) -> SIMD2<Float> {
         guard let m = volley.mate else { return q }
-        return VolleyTuning.clearOfMate(q, from: p, mate: m, lane: -volley.side)
+        return VolleyTuning.clearOfMate(q, from: p, mate: m, lane: -volley.side, gap: gap)
     }
     /// Keeps a body's centre on its own side of the net with a margin (the body is ~1.1 wide).
     private func ownSide(_ x: Float) -> Float { volley.side > 0 ? min(x, -VolleyTuning.netMargin) : max(x, VolleyTuning.netMargin) }
