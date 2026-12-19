@@ -38,6 +38,10 @@ final class VolleyWork {
     var trail: [SIMD3<Float>] = []
     var puffs: [(x: Float, z: Float, age: Float, size: Float)] = []
     var nudge: Float = 0
+    /// The serve pan (GameCamera.beachServePan): eased toward the server while the serve is not yet struck, back to 0 right after (VolleyScene.swift, "the serve frame").
+    var servePan: Float = 0, serveLift: Float = 0
+    var demoStage2 = -1
+    var serveLog = 0, struckAt: Float = 0
     /// 1 -> 0 over a third of a second after a double-tap switch: the control ring swells and the arrow lifts.
     var switchPop: Float = 0
     var captureDone = false
@@ -466,6 +470,25 @@ extension GameCare {
         w.nudge += (want - w.nudge) * min(1, dt * 1.5)
         w.switchPop = max(0, w.switchPop - dt * 3)
         GameCamera.beachNudge = w.nudge
+        // the serve frame: until the serve is struck the camera slides sideways just enough to keep the server, his ring and his tossed ball inside the picture (its eased release is ~0.3 s, well before the ball reaches the net); Reduce Motion has its own static fit instead
+        let panWant: Float = reduce ? 0 : GameCamera.beachServePanWant(sim: s, aspect: GameCamera.aspect)
+        w.servePan = GameCamera.beachServePanStep(current: w.servePan, want: panWant, dt: dt)
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyAidLog") != nil, s.lastHit < 0, s.phase == .serveWait || s.phase == .rally, Int(s.clock * 2) != w.demoStage2 {          // capture aid: the server's real spot and the pan, twice a second until the serve is struck
+            w.demoStage2 = Int(s.clock * 2); let sp = s.players[s.servingPlayer]
+            volleyAidLog(String(format: "SERVEFRAME t=%.1f server %d x %.2f z %.2f nudge %.3f want %.3f pan %.3f aspect %.3f\n", s.clock, s.servingPlayer, sp.x, sp.z, w.nudge, panWant, w.servePan, GameCamera.aspect))
+        }
+        #endif
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyAidLog") != nil {          // capture aid: when the serve is struck and when the served ball is over the net, with the pan then
+            if w.serveLog == 0, s.lastHit >= 0, s.rallyHits <= 1 { w.serveLog = 1; w.struckAt = s.clock; volleyAidLog(String(format: "SERVEFRAME struck t=%.2f pan %.3f lift %.3f\n", s.clock, w.servePan, w.serveLift)) }
+            else if w.serveLog == 1, abs(s.ball.pos.x) < 0.3 { w.serveLog = 2; volleyAidLog(String(format: "SERVEFRAME net t=%.2f (%.2f s after the strike) pan %.4f lift %.4f\n", s.clock, s.clock - w.struckAt, w.servePan, w.serveLift)) }
+            if s.phase == .pointPause || s.phase == .serveWait || s.phase == .intro { w.serveLog = 0 }
+        }
+        #endif
+        let liftWant: Float = reduce ? 0 : GameCamera.beachServeLiftWant(sim: s, aspect: GameCamera.aspect)
+        w.serveLift = GameCamera.beachServePanStep(current: w.serveLift, want: liftWant, dt: dt)
+        GameCamera.beachServePan = w.servePan; GameCamera.beachServeLift = w.serveLift
         GameCamera.beachRallyStep(inPlay: s.phase == .rally && !reduce, dt: dt)          // rally framing study (-VolleyCam e / f, simulator only; no effect otherwise)
         if s.phase == .over { volley.settle() }
         volley.refreshUI()
