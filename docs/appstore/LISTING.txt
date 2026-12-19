@@ -126,13 +126,13 @@ Version: 1.0 (MARKETING_VERSION). Build number: must be raised for every upload 
 Price: not decided in the project notes. Do not copy a price from this file; see OWNER_TODO.txt step 'Price'.
 
 
-=== CURRENT TEXT, 2026-12-19 (owner: no "baby", never "Jelbies"; Jelmiko are "intelligent digital jelly pets"). This section replaces the older promotional text, description and subtitle above. ===
-Subtitle (30): Intelligent Digital Jelly Pets
+=== CURRENT TEXT, 2026-12-19 (owner: no "baby", never "Jelbies"; Jelmiko are "intelligent digital jelly pets"; owner picked this promotional text 12-19). This section replaces the older promotional text and description above. ===
+Promotional text (164):
+Raise your very own jelly pets. With Apple Intelligence they understand what you say. Feed them, dress them up, teach them tricks with your voice and grow together.
 
-Promotional text (166):
-Intelligent digital jelly pets. Jelmiko know their names, understand what you say with on-device Apple Intelligence, and dance when music plays. Care, dress and play.
+Description (3089):
+Raise your very own jelly pets. Feed them, dress them up and teach them tricks with your voice. Play games, make friends and grow together.
 
-Description (2948):
 Meet Jelmiko: intelligent digital jelly pets who listen, learn, play and grow attached to you.
 
 Jelmiko live on Jelly Isle. They know their names, understand what you say, react to the sounds around them, and each one has a personality of its own.
