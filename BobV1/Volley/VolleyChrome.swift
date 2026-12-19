@@ -117,20 +117,13 @@ struct VolleyChrome: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
     }
     private var topBar: some View {
-        VStack(spacing: 10) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {          // (room for the board between two Home-pill widths: centred, never under the pill)
-                    homePill.frame(maxWidth: .infinity, alignment: .leading)
-                    boardSlot
-                    homePill.hidden().frame(maxWidth: .infinity, alignment: .trailing)          // (a hidden twin on the right: the board is centred on the screen, under the same centre as the hint)
-                }
-                VStack(spacing: 8) {          // (a narrow phone: the board is never squeezed, it takes its own centred row under the Home pill)
-                    homePill.frame(maxWidth: .infinity, alignment: .leading)
-                    boardSlot
-                }
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {          // (the board is on the Home pill's row, to its right, vertically centred, its right edge on the content margin)
+                homePill
+                boardSlot.frame(maxWidth: .infinity, alignment: .trailing)
             }
             if volley.live, !volley.ui.touchDots.isEmpty { PadScaled(scale: padHUD) { touchDots } }
-            if let hint = hint { PadScaled(scale: padHUD) { Text(hint).playFont(15, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream.opacity(0.92))).onAppear { if !doubleTapHintSeen, hint == Self.doubleTapHint { hintArmed = true } } }.transition(.opacity) }
+            if let hint = hint { PadScaled(scale: padHUD) { Text(hint).playFont(15, .semibold).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream.opacity(0.92))).onAppear { if !doubleTapHintSeen, hint == Self.doubleTapHint { hintArmed = true } } }.transition(.opacity) }
             if let t = volley.toast { PadScaled(scale: padHUD) { Text(t).playFont(14, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream)) } }
         }
         .padding(.top, 8)
@@ -170,7 +163,11 @@ struct VolleyChrome: View {
         let n = pairNames
         let mineServes = u.serveTeam == 0 && u.phase != .over, theirsServe = u.serveTeam == 1 && u.phase != .over
         Group {
-            scoreRow(n, u.score, mineServes, theirsServe)
+            ViewThatFits(in: .horizontal) {
+                scoreRow(n.mine.joined(separator: " & "), n.theirs.joined(separator: " & "), u.score, mineServes, theirsServe)          // (room: "Bobby & Cardinal  0 | 0  Beep & Candy", one line)
+                scoreRow("You", "Them", u.score, mineServes, theirsServe)          // (too wide: the short words, one line)
+            }
+            .frame(height: 44)          // (the Home pill's height; the same capsule corners)
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
@@ -185,28 +182,24 @@ struct VolleyChrome: View {
         return ""
     }
 
-    /// [serving dot, names, score] | divider | [score, names, serving dot]: mirrored around the centre, both scores the same size, each pair's names beside its own end.
-    private func scoreRow(_ n: (mine: [String], theirs: [String]), _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
-        HStack(spacing: 12) {
-            side(n.mine, score[0], serving: mineServes, leading: true)
-            Capsule().fill(CareMenu.brown.opacity(0.28)).frame(width: 2, height: 34)
-            side(n.theirs, score[1], serving: theirsServe, leading: false)
+    /// [dot, name, score] | divider | [score, name, dot]: one line, mirrored around the centre, both scores the same size; the serving team's dot is filled pink.
+    private func scoreRow(_ mine: String, _ theirs: String, _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
+        HStack(spacing: 10) {
+            side(mine, score[0], serving: mineServes, leading: true)
+            Capsule().fill(CareMenu.brown.opacity(0.28)).frame(width: 2, height: 26)
+            side(theirs, score[1], serving: theirsServe, leading: false)
         }
-        .padding(.horizontal, 20).padding(.vertical, 8)
+        .padding(.horizontal, 16)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (the score pill is dense chrome: names and digits stay whole at the largest sizes)
     }
 
-    private func side(_ names: [String], _ pts: Int, serving: Bool, leading: Bool) -> some View {
+    private func side(_ name: String, _ pts: Int, serving: Bool, leading: Bool) -> some View {
         let dot = Circle().fill(serving ? FocusStyle.pink : Color.clear).frame(width: 12, height: 12)
-            .overlay(Circle().stroke(serving ? CareMenu.brown.opacity(0.45) : Color.clear, lineWidth: 1))          // (the serving side: a clear pink dot; the slot is kept so the board never shifts)
-        let nameStack = VStack(alignment: leading ? .leading : .trailing, spacing: 0) {
-            ForEach(Array(names.enumerated()), id: \.offset) { _, nm in
-                Text(nm).playFont(14, .semibold).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 104, alignment: leading ? .leading : .trailing).fixedSize(horizontal: true, vertical: false)
-            }
-        }
-        let score = Text("\(pts)").playFont(36, .black).monospacedDigit().frame(minWidth: 24)
-        return HStack(spacing: 8) {
-            if leading { dot; nameStack; score } else { score; nameStack; dot }
+            .overlay(Circle().stroke(serving ? CareMenu.brown.opacity(0.45) : CareMenu.brown.opacity(0.22), lineWidth: serving ? 1 : 1.5))          // (the serving side: a filled pink dot; the other side keeps a hollow one so the board never shifts)
+        let nm = Text(name).playFont(15, .semibold).lineLimit(1).fixedSize()
+        let score = Text("\(pts)").playFont(30, .black).monospacedDigit().frame(minWidth: 20)
+        return HStack(spacing: 7) {
+            if leading { dot; nm; score } else { score; nm; dot }
         }.foregroundStyle(CareMenu.brown)
     }
 
