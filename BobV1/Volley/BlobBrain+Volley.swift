@@ -733,8 +733,8 @@ extension BlobBrain {
     static let airOld = VolleyDev.bool(forKey: "VolleyAirOld")
     static let swingA = knob("VolleySwingA", 0.12), swingH = knob("VolleySwingH", 0.14)
     static let swingBlockA = knob("VolleySwingBlockA", 0.12), swingDiveA = knob("VolleySwingDiveA", 0)
-    static let pitchC = knob("VolleyPitchC", 0.30), pitchCServe = knob("VolleyPitchCServe", -0.35)
-    static let serveFore = knob("VolleyServeFore", 1), servePitch = knob("VolleyServePitch", -0.45)
+    static let pitchC = knob("VolleyPitchC", 0.30), pitchCServe = knob("VolleyPitchCServe", 0)
+    static let serveFore = knob("VolleyServeFore", 1), servePitch = knob("VolleyServePitch", -0.40)
     static let etaBias = knob("VolleyEtaBias", 0.0)
     static let jumpFore = knob("VolleyJumpFore", 1), jumpForePitch = knob("VolleyJumpForePitch", -0.42)
     /// 0 at the contact, -1 before and +1 after, with its steepest slope AT the contact (a swing, not an ease to rest).
