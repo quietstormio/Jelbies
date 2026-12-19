@@ -91,6 +91,9 @@ struct VolleyDrive {
     var sEta: Float = 0, sOn = false, sOff = SIMD3<Float>.zero
     var parts: [(p: SIMD3<Float>, n: SIMD3<Float>)]?
     var strikePart = 1, strikePitch: Float = 0, strikeToss = false, strikeCrownY: Float = 0
+    /// (air-r2) the serve ball is his to strike (set by the glue every step), and the outward normal of the striking part at the contact (world), for the swing through the ball.
+    var sDirect = false
+    var serving = false, strikeN = SIMD3<Float>(0, 1, 0)
     var sW: Float = 0, cvV = SIMD3<Float>.zero
     var cvLast = SIMD3<Float>.zero, cvPeak: Float = 0, vTow: Float = 0, hitSpd: Float = 0
 }
@@ -573,7 +576,7 @@ extension BlobBrain {
                 if so.yaw != nil { yawNow = volley.yaw0 + wrapAngle(so.yaw! - volley.yaw0) * ease(t / 0.3) }
             }
             let pitchBefore = volley.pitchNow
-            if volley.spikeT >= 0 { volley.pitchNow = pitchGoal } else { volley.pitchNow += (pitchGoal - volley.pitchNow) * min(1, dt * 24) }
+            if volley.spikeT >= 0 || (volley.sDirect && volley.sOn) { volley.pitchNow = pitchGoal } else { volley.pitchNow += (pitchGoal - volley.pitchNow) * min(1, dt * 24) }
             if volley.spikeT >= 0 { volley.pitchRate = (volley.pitchNow - pitchBefore) / max(dt, 1e-4); volley.pitchPeak = max(volley.pitchPeak, abs(volley.pitchRate)) }
             var xz = volley.from + (volley.to - volley.from) * ease(u)
             if spikeOff != .zero { xz += spikeOff; xz = clearOfMate(xz, from: volley.from) }
@@ -724,6 +727,18 @@ extension BlobBrain {
     // MARK: BODY TO BALL (motion-r2). One helper for every kind: from the moment the sim's contact plan exists, the drawn body is steered so the striking part (crown / forehead / belly) is on the
     // ball's surface at the plan's eta: an offset on the attractor target in x, y and z, eased in over the last 0.22 s, held to the hit, eased out after. The sim's decision never reads it.
     static let strikeEtaBias: Float = 0, strikeLead: Float = 0.15
+    // (air-r2) the swing through the ball: the striking part is carried along its own outward normal, pulled back before the contact and pushed on through it, fastest AT the contact, and (jump hits)
+    // the head's pitch swings through the contact too. `-VolleyAirOld 1` = the game before (one binary, off / on on the same seeds). Every number is a launch switch (simulator / Debug only).
+    static func knob(_ k: String, _ d: Float) -> Float { VolleyDev.object(forKey: k) == nil ? d : Float(VolleyDev.double(forKey: k)) }
+    static let airOld = VolleyDev.bool(forKey: "VolleyAirOld")
+    static let swingA = knob("VolleySwingA", 0.12), swingH = knob("VolleySwingH", 0.14)
+    static let swingBlockA = knob("VolleySwingBlockA", 0.12), swingDiveA = knob("VolleySwingDiveA", 0)
+    static let pitchC = knob("VolleyPitchC", 0.30), pitchCServe = knob("VolleyPitchCServe", 0.40)
+    static let serveFore = knob("VolleyServeFore", 1), servePitch = knob("VolleyServePitch", -0.45)
+    static let etaBias = knob("VolleyEtaBias", 0.0)
+    static let jumpFore = knob("VolleyJumpFore", 1), jumpForePitch = knob("VolleyJumpForePitch", -0.42)
+    /// 0 at the contact, -1 before and +1 after, with its steepest slope AT the contact (a swing, not an ease to rest).
+    private func swingG(_ x: Float) -> Float { let c = max(-1, min(1, x)); return 1.5 * c - 0.5 * c * c * c }
 
     private func jumpArc(_ eta: Float, t0: Float, T: Float, amp: Float) -> (SIMD2<Float>, Float) {
         let uu = min(1, max(0, (t0 + eta) / T))
@@ -766,7 +781,7 @@ extension BlobBrain {
     /// `forced` fixes the part and the pitch at the hit (the dive). Returns the pitch to hold (a bell around the contact), the offset of the body, a stretch, and a heading to turn to (or nil).
     private func strikeStep(_ sim: SoftBody, dt: Float, side: Float, forced: (part: Int, pitch: Float)? = nil, pose: (Float) -> (xz: SIMD2<Float>, lift: Float, yaw: Float, sy: Float)) -> (pitch: Float, dxz: SIMD2<Float>, dlift: Float, dsy: Float, yaw: Float?) {
         if let pl = volley.plan {
-            let want = forced != nil ? 0.35 * pl.eta : max(0, pl.eta - Self.strikeEtaBias)          // (a dive that is already travelling touches in half the sim's eta: measured)
+            let want = forced != nil ? 0.35 * pl.eta : max(0, pl.eta - Self.strikeEtaBias - (Self.airOld ? 0 : Self.etaBias))          // (a dive that is already travelling touches in half the sim's eta: measured)
             if !volley.sOn { volley.sOn = true; volley.sEta = want; volley.sOff = .zero; volley.strikePart = -1 }
             else if volley.sEta > 0 {
                 volley.sEta -= dt
@@ -792,8 +807,10 @@ extension BlobBrain {
                     let rel = cy - pl.point.y
                     let toss = !volley.block && hypot(pl.ballVel.x, pl.ballVel.z) < 0.5 && pl.point.y > 1.2
                     volley.strikeToss = toss
-                    if toss { volley.strikePart = rel < 0.4 ? 0 : 1; volley.strikePitch = 0.32 }
+                    if toss, volley.serving, !Self.airOld, Self.serveFore > 0 { volley.strikePart = 1; volley.strikePitch = Self.servePitch }          // (the serve: the forehead comes UP through the tossed ball, the head tipped back under it)
+                    else if toss { volley.strikePart = rel < 0.4 ? 0 : 1; volley.strikePitch = 0.32 }
                     else if volley.block { volley.strikePart = rel < 0.32 ? 0 : 1; volley.strikePitch = 0.10 }
+                    else if !Self.airOld, Self.jumpFore > 0 { volley.strikePart = rel < 0.75 ? 1 : 2; volley.strikePitch = volley.strikePart == 2 ? -0.34 : (rel < 0.32 ? Self.jumpForePitch : -0.26) }          // (a jumping hit: the forehead, the head tipped back under a ball that is over it)
                     else { volley.strikePart = rel < 0.32 ? 0 : (rel < 0.75 ? 1 : 2); volley.strikePitch = [-0.10, -0.26, -0.34][volley.strikePart] }
                 }
             }
@@ -802,6 +819,7 @@ extension BlobBrain {
             let q = yawQ(pe.yaw, pitch: ph)
             let pw = partWorld(sim, part, xz: pe.xz, yaw: pe.yaw, pitch: ph, sy: pe.sy, lift: pe.lift)
             let n = q.act(strikeParts(sim)[part].n)
+            volley.strikeN = n
             let target = pl.point - n * (VolleyTuning.ballR * 0.97)
             var d = (target - pw) * (1 + Self.strikeLead)
             d.x = max(-0.5, min(0.5, d.x)); d.y = max(-0.2, min(0.45, d.y)); d.z = max(-0.5, min(0.5, d.z))
@@ -811,9 +829,24 @@ extension BlobBrain {
             if volley.strikeToss { yawTo = side * Float.pi / 2 }
             else if volley.strikePart == 0, !volley.block, let m = volley.mate { yawTo = atan2f(m.x - px, m.y - pz) }
         }
-        let ph = forced == nil ? volley.strikePitch * wP : 0
+        var ph = forced == nil ? volley.strikePitch * wP : 0
         let sq = 0.05 * wP * (volley.strikePart == 0 ? 1 : 0.5)
-        return (ph, SIMD2(volley.sOff.x * w, volley.sOff.z * wz), volley.sOff.y * w, sq, yawTo)
+        var dxz = SIMD2<Float>(volley.sOff.x * w, volley.sOff.z * wz), dl = volley.sOff.y * w
+        if !Self.airOld, volley.strikePart >= 0 {
+            // the swing: along the part's normal, -A before the contact, +A after, steepest at the contact; faded in from 0.30 s before and out from 0.14 s after
+            let amp: Float = amplitude < 0.7 ? 0.6 : 1
+            let A = (forced != nil ? Self.swingDiveA : volley.block ? Self.swingBlockA : Self.swingA) * amp
+            let env = ease((th + 0.30) / 0.08) * (th > 0.14 ? 1 - ease((th - 0.14) / 0.25) : 1)
+            let g = swingG(th / Self.swingH) * A * env
+            let n = volley.strikeN
+            dxz += SIMD2(n.x, n.z) * g; dl += n.y * g
+            if forced == nil, !volley.block {          // the head's pitch swings through the contact as well (the serve: a longer cock back and a snap forward)
+                let C = (volley.strikeToss ? Self.pitchCServe : Self.pitchC) * amp
+                ph += C * swingG(th / (Self.swingH + 0.03)) * env
+                volley.sDirect = true
+            }
+        }
+        return (ph, dxz, dl, sq, yawTo)
     }
 
     /// Measured over 96 simulator spikes (2026-12-18): the sim's contact came a median 0.05 s before the plan's nominal-body prediction (the leaning head's reach zone is nearer the ball than the upright body's).
@@ -899,7 +932,7 @@ extension BlobBrain {
         #endif
         volley.pitchNow = 0; volley.tuck = 0; volley.spikeT = -1; volley.block = false; volley.faceYaw = nil
         volley.pitchPeak = 0; volley.pitchRate = 0; volley.spikeHit = false
-        volley.sOn = false; volley.sEta = 0; volley.sOff = .zero; volley.sW = 0; volley.strikePart = -1; volley.cvPeak = 0; volley.cvLast = .zero; volley.strikeToss = false
+        volley.sOn = false; volley.sEta = 0; volley.sOff = .zero; volley.sW = 0; volley.strikePart = -1; volley.cvPeak = 0; volley.cvLast = .zero; volley.strikeToss = false; volley.sDirect = false
         volley.etaS = -1; volley.snapW = 0; volley.pitchAtSnap = 0; volley.hitAt = -1; volley.snapped = false; volley.dOff = .zero
         armDirW = 0; armDirOut = 0; volley.armA = 0
         currentPose(sim)

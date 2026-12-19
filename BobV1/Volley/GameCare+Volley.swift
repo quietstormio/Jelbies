@@ -449,6 +449,7 @@ extension GameCare {
         for e in events { applyVolley(e, &s) }
         for (i, a) in w.players.enumerated() where i < s.players.count {          // (the contact plan: where and when the ball meets each body that has begun a move; refreshed every step)
             guard let b = a.brain else { continue }
+            b.volley.serving = s.lastHit < 0 && i == s.servingPlayer && s.phase == .rally
             if s.players[i].cooldown <= 0, var pl = s.predictContact(i) { if let old = b.volley.plan, old.kind == pl.kind { pl.eta0 = old.eta0 }; b.volley.plan = pl } else { b.volley.plan = nil }
         }
         // the slow beat of a match-point spike (real time: 0.6 s at 0.3x)
