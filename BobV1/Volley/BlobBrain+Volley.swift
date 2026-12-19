@@ -733,7 +733,7 @@ extension BlobBrain {
     static let airOld = VolleyDev.bool(forKey: "VolleyAirOld")
     static let swingA = knob("VolleySwingA", 0.12), swingH = knob("VolleySwingH", 0.14)
     static let swingBlockA = knob("VolleySwingBlockA", 0.12), swingDiveA = knob("VolleySwingDiveA", 0)
-    static let pitchC = knob("VolleyPitchC", 0.30), pitchCServe = knob("VolleyPitchCServe", 0.40)
+    static let pitchC = knob("VolleyPitchC", 0.30), pitchCServe = knob("VolleyPitchCServe", -0.35)
     static let serveFore = knob("VolleyServeFore", 1), servePitch = knob("VolleyServePitch", -0.45)
     static let etaBias = knob("VolleyEtaBias", 0.0)
     static let jumpFore = knob("VolleyJumpFore", 1), jumpForePitch = knob("VolleyJumpForePitch", -0.42)
@@ -989,7 +989,7 @@ extension BlobBrain {
         let faces = f.x * net
         let toBall = simd_normalize(pre - c)
         let closeNear = simd_dot(SIMD3(sim.v[3 * ip], sim.v[3 * ip + 1], sim.v[3 * ip + 2]), simd_normalize(pre - pw))          // (the striking particle's own speed toward the ball, m/s)
-        let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f dz %.3f vTow %.2f vPeak %.2f close %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, abs(pre.z - c.z), simd_dot(volley.cvV, toBall), volley.cvPeak, closeNear, extra)
+        let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f dz %.3f vTow %.2f vPeak %.2f close %.2f sth %.3f vy %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, abs(pre.z - c.z), simd_dot(volley.cvV, toBall), volley.cvPeak, closeNear, -volley.sEta, sim.v[3 * ip + 1], extra)
         if !volley.spikeHit { volley.logLine = line; volley.hitRate = abs(volley.pitchRate) }
         volley.spikeHit = volley.spikeT >= 0
         print("HITLOG \(line)")
