@@ -40,7 +40,9 @@ final class VolleyWork {
     var puffs: [(x: Float, z: Float, age: Float, size: Float)] = []
     var nudge: Float = 0
     /// The serve pan (GameCamera.beachServePan): eased toward the server while the serve is not yet struck, back to 0 right after (VolleyScene.swift, "the serve frame").
-    var servePan: Float = 0, serveLift: Float = 0
+    var servePan: Float = 0, serveLift: Float = 0, servePanVel: Float = 0, serveLiftVel: Float = 0
+    /// Capture aid (simulator): the receivers' worst margin and the camera's peak speed from the strike to the net.
+    var logRecvMin: Float = 9, logPeakSpeed: Float = 0, logInSince: Float = -1
     var demoStage2 = -1
     var serveLog = 0, struckAt: Float = 0
     /// 1 -> 0 over a third of a second after a double-tap switch: the control ring swells and the arrow lifts.
@@ -483,9 +485,13 @@ extension GameCare {
         w.nudge += (want - w.nudge) * min(1, dt * 1.5)
         w.switchPop = max(0, w.switchPop - dt * 3)
         GameCamera.beachNudge = w.nudge
-        // the serve frame: until the serve is struck the camera slides sideways just enough to keep the server, his ring and his tossed ball inside the picture (its eased release is ~0.3 s, well before the ball reaches the net); Reduce Motion has its own static fit instead
-        let panWant: Float = reduce ? 0 : GameCamera.beachServePanWant(sim: s, aspect: GameCamera.aspect)
-        w.servePan = GameCamera.beachServePanStep(current: w.servePan, want: panWant, dt: dt)
+        // the serve frame: until the serve is struck the camera slides sideways just enough to keep the server, his ring and his tossed ball (and, in the rival's serve, our own two Jelmiko) inside the picture, and slides back as a smooth spring right after the strike, well before the ball reaches the net.
+        // Reduce Motion: the same frame as a CUT (the fixed slide, in and out in one frame; no slide), and the rally picture is the same one as everybody's.
+        let panWant: Float = GameCamera.beachServePanWant(sim: s, aspect: GameCamera.aspect, still: reduce)
+        #if targetEnvironment(simulator)
+        let oldPan = w.servePan
+        #endif
+        GameCamera.beachServeApply(&w.servePan, vel: &w.servePanVel, want: panWant, dt: dt, cut: reduce)
         #if targetEnvironment(simulator)
         if VolleyDev.object(forKey: "VolleyAidLog") != nil, s.lastHit < 0, s.phase == .serveWait || s.phase == .rally, Int(s.clock * 2) != w.demoStage2 {          // capture aid: the server's real spot and the pan, twice a second until the serve is struck
             w.demoStage2 = Int(s.clock * 2); let sp = s.players[s.servingPlayer]
@@ -494,14 +500,23 @@ extension GameCare {
         #endif
         #if targetEnvironment(simulator)
         if VolleyDev.object(forKey: "VolleyAidLog") != nil {          // capture aid: when the serve is struck and when the served ball is over the net, with the pan then
-            if w.serveLog == 0, s.lastHit >= 0, s.rallyHits <= 1 { w.serveLog = 1; w.struckAt = s.clock; volleyAidLog(String(format: "SERVEFRAME struck t=%.2f pan %.3f lift %.3f\n", s.clock, w.servePan, w.serveLift)) }
-            else if w.serveLog == 1, abs(s.ball.pos.x) < 0.3 { w.serveLog = 2; volleyAidLog(String(format: "SERVEFRAME net t=%.2f (%.2f s after the strike) pan %.4f lift %.4f\n", s.clock, s.clock - w.struckAt, w.servePan, w.serveLift)) }
+            if w.serveLog == 0, s.lastHit >= 0, s.rallyHits <= 1 { w.serveLog = 1; w.struckAt = s.clock; w.logRecvMin = 9; w.logPeakSpeed = 0; w.logInSince = -1; volleyAidLog(String(format: "SERVEFRAME struck t=%.2f team %d pan %.3f lift %.3f\n", s.clock, s.players[s.servingPlayer].team, w.servePan, w.serveLift)) }
+            else if w.serveLog == 1, abs(s.ball.pos.x) < 0.3 { w.serveLog = 2; volleyAidLog(String(format: "SERVEFRAME net t=%.2f (%.2f s after the strike) pan %.4f lift %.4f vel %.3f peakspeed %.2f u/s receivers worst margin %.1f%% fully in at %.2f s\n", s.clock, s.clock - w.struckAt, w.servePan, w.serveLift, w.servePanVel, w.logPeakSpeed, w.logRecvMin * 100, w.logInSince)) }
             if s.phase == .pointPause || s.phase == .serveWait || s.phase == .intro { w.serveLog = 0 }
         }
         #endif
-        let liftWant: Float = reduce ? 0 : GameCamera.beachServeLiftWant(sim: s, aspect: GameCamera.aspect)
-        w.serveLift = GameCamera.beachServePanStep(current: w.serveLift, want: liftWant, dt: dt)
+        let liftWant: Float = GameCamera.beachServeLiftWant(sim: s, aspect: GameCamera.aspect, still: reduce)
+        GameCamera.beachServeApply(&w.serveLift, vel: &w.serveLiftVel, want: liftWant, dt: dt, cut: reduce)
         GameCamera.beachServePan = w.servePan; GameCamera.beachServeLift = w.serveLift
+        #if targetEnvironment(simulator)
+        if VolleyDev.object(forKey: "VolleyAidLog") != nil, w.serveLog == 1 {          // capture aid: from the strike to the net, how far the receivers are inside the frame and how fast the camera slides
+            let who: [GameCamera.BodySpot] = s.players.indices.filter { s.players[$0].team != s.players[s.servingPlayer].team }.map { (s.players[$0].x, s.players[$0].z, false) }
+            let corners = GameCamera.beachCornerMargin(aspect: GameCamera.aspect, x: s.players[s.servingPlayer].team == 0 ? 3.0 : -3.0)
+            let m = GameCamera.beachSideMargins(who, aspect: GameCamera.aspect)
+            w.logRecvMin = min(w.logRecvMin, m.left, m.right, corners); w.logPeakSpeed = max(w.logPeakSpeed, abs(w.servePan - oldPan) / max(dt, 0.001))
+            if w.logInSince < 0, min(m.left, m.right) >= 0 { w.logInSince = s.clock - w.struckAt }
+        }
+        #endif
         GameCamera.beachRallyStep(inPlay: s.phase == .rally && !reduce, dt: dt)          // rally framing study (-VolleyCam e / f, simulator only; no effect otherwise)
         if s.phase == .over { volley.settle() }
         volley.refreshUI()

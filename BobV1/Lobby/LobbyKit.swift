@@ -270,11 +270,11 @@ struct LobbyHeader: View {
             let tight = options != nil && !HUDLayout.isPad && UIScreen.main.bounds.width < 420
             HStack(spacing: tight ? 4 : 10) {
                 backButton
-                titleText.lineLimit(1).minimumScaleFactor(tight ? 0.5 : 0.6).padding(.leading, tight ? 4 : 0)
+                titleText.lineLimit(1).minimumScaleFactor(tight ? 0.3 : 0.6).padding(.leading, tight ? 4 : 0)
                 if tight { HStack(spacing: 14) { helpButton.offset(y: 2); optionsButton.offset(y: 2) } }          // (14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they do not overlap)
                 else { helpButton.offset(y: 2); optionsButton.offset(y: 2) }
                 Spacer(minLength: 0)
-                DropsPill(wallet: wallet, lobby: true)
+                DropsPill(wallet: wallet, lobby: true, tight: tight)
             }
             .frame(minHeight: 52)
         }
