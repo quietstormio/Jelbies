@@ -508,6 +508,9 @@ extension GameCare {
             book.comers = park.picked.filter { roster.indices.contains($0) && $0 < jellies.count }
             if book.comers.isEmpty { book.comers = Array(roster.indices) }
             work.homeT = 0
+            #if targetEnvironment(simulator)
+            ParkPosLog.visit += 1; ParkPosLog.clock = 0; ParkPosLog.next = 0
+            #endif
             work.loveAtStart = [:]; for k in book.comers { if let j = jelly(k) { work.loveAtStart[k] = j.needs.level(.attention) } }
             for a in roster {
                 guard let brain = a.brain else { continue }
