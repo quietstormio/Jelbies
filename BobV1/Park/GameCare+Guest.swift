@@ -65,14 +65,19 @@ extension GameCare {
         park.card = nil
         AudioHub.shared.play(.uiconfirm)
         AudioHub.shared.chirp(jelly: 0, .happy)
-        let hour = DayClock.shared.hour
-        let when = GuestRules.when(hour: hour)
-        if kind == .sleepover {
-            park.say(park.inScene ? "\(v.name) is coming for a sleepover \(when), once you are home!" : "\(v.name) is coming for a sleepover \(when)!")
-        } else {
-            park.say(park.inScene ? "\(v.name) will come over when you get home!" : "\(v.name) is coming over to play!")
+        if let line = Self.inviteLine(name: v.name, kind: kind, hour: DayClock.shared.hour, atPark: park.inScene) {
+            // (sleepover-msg-r1: said as a room line on the message bar, not park.say: the park's line is dropped with the outing, and a line said under the Friends page is dropped when that page is left)
+            park.toast = line; park.toastSymbols = []; park.toastT = 0
+            GameMessageCenter.shared.post(line, icon: "house.fill", identifier: "guest-coming")
         }
         return true
+    }
+    /// The note for a visit that is arranged for LATER ("Zippy is coming for a sleepover this evening, once you are home!"); nil = he comes at once (nothing is said: the doorbell is the news).
+    nonisolated static func inviteLine(name: String, kind: GuestVisit.Kind, hour: Double, atPark: Bool) -> String? {
+        let later = atPark || !GuestRules.canArrive(kind, hour: hour)
+        guard later else { return nil }
+        if kind == .sleepover { return atPark ? "\(name) is coming for a sleepover \(GuestRules.when(hour: hour)), once you are home!" : "\(name) is coming for a sleepover \(GuestRules.when(hour: hour))!" }
+        return "\(name) will come over when you get home!"
     }
     func cancelInvite() {
         guard let v = guestBook.visit, !v.arrived else { return }
