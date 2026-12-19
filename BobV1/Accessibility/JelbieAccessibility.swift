@@ -96,6 +96,13 @@ nonisolated enum JelbieA11yText {
         return parts.joined(separator: ". ") + "."
     }
 
+    /// Away on a trip: no positions, only who is there ("Day. Pip, Moss and Lavender are here"); nobody named = just the phase.
+    static func away(phase: String, names: [String]) -> String {
+        guard let last = names.last else { return phase }
+        let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " and " + last
+        return "\(phase). \(who) \(names.count == 1 ? "is" : "are") here"
+    }
+
     /// "Living room. Day. 3 Jelbies: Pip on the left, Moss in the middle, Lavender on the right."
     static func room(phase: String, placed: [(name: String, x: Double)]) -> String {
         guard !placed.isEmpty else { return "\(phase). No Jelmiko in the room" }
@@ -289,12 +296,22 @@ final class JelbieA11yContainer {
 
     func roomValue() -> String {
         guard let care else { return "" }
+        let phaseName = DayClock.shared.phase.rawValue.capitalized
+        if care.tripActive, presentIDs.isEmpty { return JelbieA11yText.away(phase: phaseName, names: tripNames()) }          // (away at the park / race / show: no bodies in this element, but name who is there)
         let placed = presentIDs.compactMap { id -> (String, Double)? in
             guard let p = profile(id) else { return nil }
             let r = rect(id)
             return (p.name, bounds.width > 1 ? Double(r.midX / bounds.width) : 0.5)
         }
         return JelbieA11yText.room(phase: DayClock.shared.phase.rawValue.capitalized, placed: placed)
+    }
+
+    /// Who is away on the trip: the player's racers in a race, otherwise the roster Jelmiko that have a body on the stage.
+    private func tripNames() -> [String] {
+        guard let care else { return [] }
+        if care.race.active { return (care.race.sim?.racers ?? []).filter(\.isPlayer).map(\.name) }
+        let ids = controller?.actors.filter { $0.brain != nil }.map(\.id).filter { care.jelly($0) != nil } ?? []
+        return ids.compactMap { care.jelly($0)?.name }
     }
 
     /// The body's box in the view's space (cached for a quarter second; a sensible fallback column while the camera is not up).

@@ -65,13 +65,16 @@ enum HUDMenu {
     /// The sleep button reads Naptime by day (morning, day) and Bedtime in the evening and at night; same icon and action.
     static func bedtimeTitle(phase: DayPhase) -> String { phase == .morning || phase == .day ? "Naptime" : "Bedtime" }
 
-    /// What VoiceOver reads: the visible title, except Come here names who it is for.
+    /// What VoiceOver reads: the visible title (Voice Control matches on it). Who Come Here is for goes in `extraHint`.
     static func spokenLabel(_ i: HUDItem, _ mode: HUDMode, care: GameCare) -> String {
-        if i == .callAll { return "Call everyone" }
-        if case .individual(let id) = mode, let name = care.jelly(id)?.name {
-            if i == .come { return "Call \(name) over" }
-        }
-        return title(i, mode, care: care)
+        title(i, mode, care: care)
+    }
+
+    /// The extra context that used to sit in the label: who Come Here calls.
+    static func extraHint(_ i: HUDItem, _ mode: HUDMode, care: GameCare) -> String? {
+        if i == .callAll { return "Calls everyone over" }
+        if i == .come, case .individual(let id) = mode, let name = care.jelly(id)?.name { return "Calls \(name) over" }
+        return nil
     }
 
     private static func sym(_ name: String, _ fallback: String) -> String { UIImage(systemName: name) != nil ? name : fallback }

@@ -34,7 +34,7 @@ struct AccessibilitySettingsView: View {
                     toggle("Jump for Me Over Hurdles", $settings.autoJump, "a11y-auto-jump")
                     toggle("Relaxed Rhythm Timing", $settings.relaxedTiming, "a11y-relaxed-timing")
                 } header: { Text("Playing") } footer: {
-                    Text(Self.raceFootnote(settings.raceAssist) + " Relaxed timing widens the windows in drills, the Show dance and the trick ring.")
+                    Text(Self.raceFootnote(settings.raceAssist) + " Relaxed timing widens the windows in drills, the Show dance and the trick ring. In races it gives a wider green zone.")
                 } }
                 Section {
                     toggle("Bath Helper", $settings.bathHelper, "a11y-bath-helper")
@@ -51,7 +51,7 @@ struct AccessibilitySettingsView: View {
                     .accessibilityIdentifier("a11y-system-settings")
                     .listRowBackground(SK.tile)
                 } footer: {
-                    Text("Jelmiko also follows VoiceOver, Voice Control, Switch Control, Larger Text, Bold Text, Increase Contrast, Reduce Transparency and Reduce Motion.")
+                    Text("Jelmiko also follows VoiceOver, Switch Control, Larger Text up to a size limit, and Reduce Motion.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -75,7 +75,7 @@ struct AccessibilitySettingsView: View {
         case .off: return "Off: pull down and let go to hop."
         case .forgiving: return "Forgiving: a wider green zone."
         case .oneButton: return "One button: a single Hop button."
-        case .auto: return "Auto run: your Jelmiko runs, you cheer."
+        case .auto: return "Auto run: your Jelmiko runs, you cheer. It pays half the JellyCoins."
         }
     }
 

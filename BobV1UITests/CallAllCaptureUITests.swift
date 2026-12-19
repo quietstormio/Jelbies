@@ -30,7 +30,7 @@ final class CallAllCaptureUITests: XCTestCase {
             save("\(name)_1_before")
             menu.tap()
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the heart menu has the Come here row (\(name))")
-            XCTAssertEqual(row.label, "Call everyone")
+            XCTAssertEqual(row.label, "Come Here")
             XCTAssertTrue(app.buttons["care-feed"].exists)
             XCTAssertGreaterThan(row.frame.minY, app.buttons["hud-bedtime"].frame.minY, "Come here is the last row, below Bedtime (\(name))")
             sleep(1); save("\(name)_2_menu")

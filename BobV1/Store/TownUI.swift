@@ -331,7 +331,7 @@ struct TownView: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { coinsW = $0 })
                 }
                 // the title stands on the screen's centre line: the same room is kept free on both sides (the wider of the two pills + 10 pt); too long for it, it shrinks, never moves off centre
-                Text("Where To?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.5)
+                Text("Where To?").font(SK.font(compact ? 24 : 28, .black)).foregroundStyle(SK.ink).lineLimit(1).minimumScaleFactor(0.3)
                     .padding(.horizontal, max(homeW, coinsW) + 10).frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
             }

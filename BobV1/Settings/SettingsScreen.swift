@@ -114,7 +114,7 @@ struct SettingsScreen: View {
 
     private func header(_ pal: ThemePalette) -> some View {
         HStack {
-            Text("Settings").font(CloudTheme.font(28, .heavy)).foregroundStyle(ink)
+            Text("Settings").font(CloudTheme.font(28, .heavy)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.horizontal, 18).frame(minHeight: 44)
                 .background(Capsule().fill(Color.white).shadow(color: pal.lip, radius: 0, y: 3))          // readable on every theme colour (white on the pastel themes was not)
                 .accessibilityAddTraits(.isHeader)

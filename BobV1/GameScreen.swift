@@ -173,7 +173,7 @@ struct GameScreen: View {
         ZStack {
             MelonStage(model: model)
                 .ignoresSafeArea()
-                .accessibilityHidden(town != nil)          // Town / Shop / Track cover the room: VoiceOver must not reach the Jelbies underneath
+                .accessibilityHidden(covered)          // Town / Shop / Track / Settings cover the room: VoiceOver must not reach the Jelbies underneath
                 .onChange(of: perfOverlayTags, initial: true) { _, tags in PerfOverlay.set(tags) }          // PerfMeter ctx: which overlays are up
 
             // dim scrim behind the care / Go out menus; a tap anywhere outside collapses them
@@ -328,7 +328,7 @@ struct GameScreen: View {
             }.photoHidden()
             .opacity(model.care.nightSkipOn || model.care.arranging ? 0 : 1)          // "Sleep until morning": the HUD is away until the morning has been shown; arranging the room hides it too
             .allowsHitTesting(!model.care.nightSkipOn && !model.care.arranging)
-            .accessibilityHidden(model.care.arranging || town != nil)          // (and under a Town screen)
+            .accessibilityHidden(model.care.arranging || covered)          // (and under a Town screen or Settings)
             .animation(.easeInOut(duration: 0.6), value: model.care.nightSkipOn)
             .animation(.easeInOut(duration: 0.2), value: model.care.arranging)
 
@@ -535,8 +535,8 @@ struct GameScreen: View {
         .overlay {
             WelcomeCoverArt(running: welcomeCover).opacity(welcomeCover ? 1 : 0).allowsHitTesting(welcomeCover)          // always built, only its opacity changes: instant in, 0.25 s out
                 .animation(welcomeCover ? nil : .easeOut(duration: 0.25), value: welcomeCover)
-                .accessibilityHidden(!welcomeCover)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Welcome back")
+                .accessibilityHidden(!welcomeCover)          // (after the element: hidden underneath it left "Welcome back" and "Loading Your Jelly Pet" in the tree while the cover is off)
         }
         .onChange(of: welcomeCover) { _, on in
             if on { TutorialSignals.shared.welcomeCover = true; TipBook.shared.noteCover() }          // a tip card up under the cover is taken back at once (its flag too: nothing is lost if the app is killed away)
@@ -2144,7 +2144,7 @@ struct CareMenu: View {
         .accessibilityIdentifier(item.rawValue)
         .tutorialTarget(item == .feed ? "feed" : (item == .come || item == .callAll) ? "come" : "row-\(item.rawValue)")
         .accessibilityLabel(HUDMenu.spokenLabel(item, mode, care: care))
-        .accessibilityHint(reason ?? "")
+        .accessibilityHint(reason ?? HUDMenu.extraHint(item, mode, care: care) ?? "")
         .accessibilityFocused($focusedRow, equals: item)
         // All five rows come and go together, each fading in place: no travel, no scale, no stagger, so a row is never half hidden behind the paw and the rows always land on the same spots.
         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.14)), removal: .opacity.animation(Self.fadeOut)))

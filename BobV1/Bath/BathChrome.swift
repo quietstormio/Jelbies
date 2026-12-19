@@ -194,7 +194,7 @@ struct BathChrome: View {
                         }
                     Text(t.0 == .soap ? (HUDLayout.isLandscape(vsc: vsc, size: viewSize) ? "Soap" : "\(bath.soap == .jelly ? "Jelly" : bath.soap.scent) Soap") : t.1)          // (the picked soap's name; landscape: the right column is narrow)
                         .playFont(11, .semibold, relativeTo: .caption)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(1).minimumScaleFactor(0.4)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(CareMenu.cream))
                         .frame(maxWidth: .infinity)
