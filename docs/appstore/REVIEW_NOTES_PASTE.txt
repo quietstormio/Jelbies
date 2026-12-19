@@ -9,7 +9,7 @@ QUICK TOUR
 - Games: Jelly Race, Jelly Show and Jelly Volleyball are played against computer-controlled characters. Nothing is online.
 
 APPLE INTELLIGENCE AND ON-DEVICE MACHINE LEARNING (NO GENERATED CONTENT)
-The game uses Apple frameworks only to UNDERSTAND the player. It does not generate any content: no AI-written text, no AI images, no AI voices, no chatbot. Every line of text and every sound in the game is hand-made. Everything below runs on the device; nothing is recorded, stored or sent.
+The game uses Apple frameworks only to UNDERSTAND the player. It does not generate any content while the game runs: no generated text, images or speech, and no chatbot. Every line of text shown in the game was written by hand. Everything below runs on the device; nothing is recorded, stored or sent.
 - Foundation Models (Apple Intelligence): turns everyday phrasing ("Can you do a spin for me?") into one of the game's fixed commands, using guided generation into a small command structure. That structure is checked against the game's own list of tricks before anything happens. The model's output is never shown or spoken to the player. On devices without Apple Intelligence the game falls back to set trick words. Settings > Voice and Listening shows "Smart Voice: On (Apple Intelligence)" or "Basic".
 - Speech (SpeechAnalyzer): turns the player's voice into words while the mic button is held (or tapped once with Tap to Talk on, in Settings > Accessibility). Try: say the Jelmiko's name, or "<name>, spin".
 - Sound Analysis: the optional "Ears" setting (off by default) uses Apple's built-in sound classifier so the Jelmiko react to claps, whistles and music. Buffers are discarded right away.
