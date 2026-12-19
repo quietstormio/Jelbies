@@ -108,6 +108,10 @@ nonisolated struct VolleyPlayer: Sendable {
     var readSerial = -1
     var readErr: Float = 0
     var lastX: Float = 0, lastZ: Float = 0
+    /// The off-ball spot held for a while (VolleyTuning.holdSecs): where, since when, for which situation, and the screen side of the partner / taker it was chosen on (-1 / 1, 0 = none yet).
+    var holdX: Float = 0, holdZ: Float = 0, holdT: Float = -9
+    var holdKey = -1
+    var gapSide: Float = 0
     /// The top of the head (or of the hat on it) in the world: x, y, z. nil until the glue says (then the crown is taken as (x, top, z)).
     var crown: SIMD3<Float>?
     /// Where the body is facing now (radians, as the body reports it); nil until the glue says (then the rest heading, 3/4 toward the camera and the net).
@@ -1522,6 +1526,40 @@ nonisolated struct VolleySim: Sendable {
         return far
     }
 
+    /// `w` moved (by construction, not by a push) to the nearest spot whose SCREEN horizontal (the camera's right axis) is at least `screenGap` from `o`'s: along z first (the court's depth),
+    /// then along x when the depth is used up. `side` (-1 / 1) is the side it stood on last time: it keeps it unless the other is clearly nearer. Returns `w` itself when it is clear already.
+    private func clearOnScreen(_ w: SIMD2<Float>, of o: SIMD2<Float>, team: Int, side: inout Float) -> SIMD2<Float> {
+        let u = T.screenAxis, g = T.gap(team: team)
+        let uo = simd_dot(u, o), cur = simd_dot(u, w) - uo
+        if abs(cur) >= g { side = cur > 0 ? 1 : -1; return w }
+        let zc = T.zLimit - 0.15
+        var best: SIMD2<Float>?, bestCost = Float.infinity, bestSide: Float = 0
+        for sg: Float in [-1, 1] {
+            let target = uo + sg * g
+            var c = SIMD2(w.x, (target - u.x * w.x) / u.y)
+            if abs(c.y) > zc {
+                guard abs(u.x) > 0.05 else { continue }
+                let z = max(-zc, min(zc, c.y))
+                c = SIMD2(clampX((target - u.y * z) / u.x, team: team), z)
+                if abs(simd_dot(u, c) - uo) < g - 0.05 { continue }
+            }
+            var cost = simd_distance(c, w)
+            if side == sg { cost -= 0.6 }
+            if cost < bestCost { bestCost = cost; best = c; bestSide = sg }
+        }
+        guard let b = best else { return w }
+        side = bestSide
+        return b
+    }
+
+    /// An off-ball spot is held (not re-chosen every step): it changes at once for a new situation (`key`), else only after `holdSecs` and when the new spot is clearly elsewhere.
+    private func hold(_ p: inout VolleyPlayer, key: Int, x: Float, z: Float) {
+        if p.holdKey != key || (clock - p.holdT >= T.holdSecs && simd_distance(SIMD2(x, z), SIMD2(p.holdX, p.holdZ)) > T.holdDead) {
+            p.holdX = x; p.holdZ = z; p.holdT = clock; p.holdKey = key
+        }
+        p.wantX = p.holdX; p.wantZ = p.holdZ
+    }
+
     /// The teammate who should take the ball: after a touch, the other one; otherwise the nearer in time (the human a little favoured).
     private func designated(team: Int, landX: Float, landZ: Float) -> Int {
         let a = team * 2, b = a + 1
@@ -1540,7 +1578,14 @@ nonisolated struct VolleySim: Sendable {
         let homeZ = T.startZ[min(i, 3)]
         let pr = params[team]
         if phase == .serveWait || phase == .intro {
-            if moveToo { p.wantX = (i == serverIndex) ? s * T.serveX : (team == server || T.old ? frontX : homeX); p.wantZ = (i == serverIndex) ? 0 : homeZ }          // (the receivers wait at their own job's spot, the back one deep and the front one at the net, not both at the net; the server's partner stays at the net, clear of the server)
+            if moveToo { p.wantX = (i == serverIndex) ? s * T.serveX : (team == server || T.old ? frontX : homeX); p.wantZ = (i == serverIndex) ? 0 : homeZ
+                if T.has(.serverMate, team: team), team == server, i != serverIndex, players.indices.contains(serverIndex) {          // (the server's partner stands clear of the server on the screen, by where he is put)
+                    var side = p.gapSide
+                    let c = clearOnScreen(SIMD2(p.wantX, p.wantZ), of: SIMD2(s * T.serveX, 0), team: team, side: &side)
+                    p.gapSide = side; p.wantX = c.x; p.wantZ = c.y
+                }
+            }
+            p.holdKey = -1          // (the receivers wait at their own job's spot, the back one deep and the front one at the net, not both at the net; the server's partner stays at the net, clear of the server)
             players[i] = p
             return
         }
@@ -1549,6 +1594,7 @@ nonisolated struct VolleySim: Sendable {
                 p.wantX = homeX; p.wantZ = homeZ
                 if phase == .pointPause, winner == nil, team == 0, i == server * 2 + serveRot[server] { p.wantX = backX }          // (our next server, when the partner, heads for his line: near it when he gets the ball)
             }
+            p.holdKey = -1
             players[i] = p
             return
         }
@@ -1580,6 +1626,21 @@ nonisolated struct VolleySim: Sendable {
                     if let mate {
                         hx = abs(mate.x) < 1.7 ? backX : frontX
                         hz = max(-0.9, min(0.9, -mate.z * 0.6 + ball.z * 0.2))
+                        if T.has(.role, team: team) {
+                            // the pair's two jobs are settled together (the farther from the net is the back one; level: whoever was back, else the even one), so both never pick the same spot
+                            let dx = abs(p.x) - abs(mate.x)
+                            let iBack: Bool
+                            if dx > 0.2 { iBack = true } else if dx < -0.2 { iBack = false }
+                            else { let pb = abs(p.wantX) > 1.8, mb = abs(mate.wantX) > 1.8; iBack = pb != mb ? pb : i % 2 == 0 }
+                            hx = iBack ? backX : frontX          // (his job's own side of the court, chosen for the camera: the pair is apart on the screen by construction, whatever the partner does)
+                            hz = T.roleZ(team: team, back: hx == backX) + max(-0.3, min(0.3, ball.z * 0.25))
+                            let mi = team * 2 + (i % 2 == 0 ? 1 : 0)
+                            if T.has(.stickMate, team: team), isHuman(mi), !autoMove {          // (a partner on the stick stands wherever his thumb put him: clear of his body)
+                                var side = p.gapSide
+                                let c = clearOnScreen(SIMD2(hx, hz), of: SIMD2(mate.x, mate.z), team: team, side: &side)
+                                p.gapSide = side; hx = c.x; hz = c.y
+                            }
+                        }
                         if !T.old, T.rallyZBlend > 0 { hz += (max(-T.zLimit + 0.15, min(T.zLimit - 0.15, T.startZ[team * 2 + (hx == backX ? 0 : 1)] + ball.z * 0.2)) - hz) * T.rallyZBlend }          // (end-on view: 0 = the old pull toward the middle (they cross over to the other side of the court and end up on one line, one drawn on top of the other); 1 = the back one keeps his side and the front one the other, a `homeSpread` apart)
                     }
                     p.wantX = hx; p.wantZ = hz
@@ -1602,7 +1663,8 @@ nonisolated struct VolleySim: Sendable {
                         let nearer = simd_distance(SIMD2(players[a].x, players[a].z), ctr) <= simd_distance(SIMD2(players[b].x, players[b].z), ctr) ? a : b
                         if i == nearer { p.wantX = ctr.x; p.wantZ = ctr.y }
                     }
-                }
+                    if T.has(.hold, team: team) { hold(&p, key: touchSerial * 4, x: p.wantX, z: p.wantZ) }
+                } else { p.holdKey = -1 }
             }
             players[i] = p
             return
@@ -1625,6 +1687,7 @@ nonisolated struct VolleySim: Sendable {
         }
         let t0 = touches[team]
         if d == i {
+            p.holdKey = -1
             let apex = T.apex(hops: p.stats.hops)
             let lead = T.crouch + 0.5 * T.airTime(apex: apex)
             let hitH = T.bodyTop + apex * 0.9 + 0.3
@@ -1698,6 +1761,12 @@ nonisolated struct VolleySim: Sendable {
             default:
                 // I just set: cover behind the spiker
                 p.wantX = s * T.backX; p.wantZ = max(-0.8, min(0.8, -recv.z * 0.8))
+            }
+            if T.has(.cover, team: team), T.coverMask & (1 << min(t0, 2)) != 0 {          // (the spot is picked clear of where the ball is coming down, on the screen, and held)
+                var side = p.gapSide
+                let c = clearOnScreen(SIMD2(p.wantX, p.wantZ), of: SIMD2(landX + (t0 >= 2 ? s * 0.45 : 0), landZ), team: team, side: &side)
+                p.gapSide = side
+                if T.has(.hold, team: team) { hold(&p, key: touchSerial * 4 + 1, x: c.x, z: c.y) } else { p.wantX = c.x; p.wantZ = c.y }
             }
         }
         players[i] = p

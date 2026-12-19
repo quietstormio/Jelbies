@@ -132,7 +132,57 @@ nonisolated enum VolleyTuning {
     nonisolated(unsafe) static var homeSpread: Float = VolleyDev.object(forKey: "VolleyHomeSpread") == nil ? 0.7 : Float(VolleyDev.double(forKey: "VolleyHomeSpread"))
     /// How far the rally's "ball is with the others" z target follows the home sides above instead of the old pull toward the middle (0 = old, 1 = fixed sides). Measured 12-18: 1 moves the computer's play too much (win cells +20), so it is a number, not a rule.
     nonisolated(unsafe) static var rallyZBlend: Float = VolleyDev.object(forKey: "VolleyRallyZ") == nil ? 0 : Float(VolleyDev.double(forKey: "VolleyRallyZ"))
-    static var startZ: [Float] { let h = old ? 0.35 : homeSpread / 2; return [h, -h, -h, h] }
+    static var startZ: [Float] {
+        let h = old ? 0.35 : homeSpread / 2
+        return [has(.role, team: 0) ? roleZ(team: 0, back: true) : h, has(.role, team: 0) ? roleZ(team: 0, back: false) : -h,
+                has(.role, team: 1) ? roleZ(team: 1, back: true) : -h, has(.role, team: 1) ? roleZ(team: 1, back: false) : h]
+    }
+    // MARK: the off-ball spots for the camera in use (2026-12-18, volley-gap-r2)
+    /// The pair's off-ball spots are chosen so that, on the SCREEN, the two bodies stand at least `screenGap` apart along the screen's horizontal axis (cos az, -sin az) by construction
+    /// (the back one and the front one of a team stand on opposite z sides, the side that adds to the x depth step instead of cancelling it), instead of being pushed apart afterwards.
+    /// `-VolleyGapDesign 0` (or `-VolleyOld 1`) = the spots as before. `designAz` is the camera's azimuth (radians; the scene sets it each frame; the default is the phone's diagonal view, -66 degrees):
+    /// at a side-on camera (the screen axis mostly along x) the old spots stand as they are.
+    nonisolated(unsafe) static var gapDesign: Bool = devNumber("VolleyGapDesign", env: "VOLLEY_GAP_DESIGN").map { $0 != 0 } ?? true
+    nonisolated(unsafe) static var designAz: Float = -66 * .pi / 180
+    nonisolated(unsafe) static var screenGap: Float = devNumber("VolleyGapG", env: "VOLLEY_GAP_G").map { Float($0) } ?? 1.1
+    /// The visitors' gap: they stand further from the eye and their cover decides the rally (the rig: a wider pair of defenders loses the middle of the court), so theirs is smaller and only their spots (not their reactions) are designed.
+    nonisolated(unsafe) static var screenGapRival: Float = devNumber("VolleyGapGR", env: "VOLLEY_GAP_GR").map { Float($0) } ?? 0.8
+    static func gap(team: Int) -> Float { team == 0 ? screenGap : screenGapRival }
+    /// Which cover jobs are placed clear of the taker on the screen: bit 0 = after nobody has touched, bit 1 = after the bump (the next spiker's approach), bit 2 = after the set (`-VolleyGapCover n`, default 7).
+    nonisolated(unsafe) static var coverMask: Int = devNumber("VolleyGapCover", env: "VOLLEY_GAP_COVER").map { Int($0) } ?? 7
+    /// Capture / test aid (simulator and debug only): a launch default, else the process environment (the xctest host takes no launch switches).
+    static func devNumber(_ key: String, env: String) -> Double? {
+        guard VolleyDev.on else { return nil }
+        if VolleyDev.object(forKey: key) != nil { return VolleyDev.double(forKey: key) }
+        return ProcessInfo.processInfo.environment[env].flatMap { Double($0) }
+    }
+    /// An off-ball spot is held at least this long (seconds) unless the ball changes sides / a touch is made; a new spot nearer than `holdDead` (metres) to the held one is not taken.
+    nonisolated(unsafe) static var holdSecs: Float = devNumber("VolleyGapHold", env: "VOLLEY_GAP_HOLD").map { Float($0) } ?? 0.5
+    static let holdDead: Float = 0.3
+    nonisolated(unsafe) static var wide: Bool = devNumber("VolleyGapWide", env: "VOLLEY_GAP_WIDE").map { $0 != 0 } ?? false
+    static var screenAxis: SIMD2<Float> { SIMD2(cosf(designAz), -sinf(designAz)) }
+    static var design: Bool { gapDesign && !old && abs(sinf(designAz)) > 0.3 }
+    /// The parts of the design (for the A/B): the role spots, the held spots, the cover spots, the server's partner, the partner on the stick; and which teams (bit 0 = the player's, bit 1 = the visitors).
+    enum Part: Int { case role = 1, hold = 2, cover = 4, serverMate = 8, stickMate = 16 }
+    nonisolated(unsafe) static var partMask: Int = devNumber("VolleyGapParts", env: "VOLLEY_GAP_PARTS").map { Int($0) } ?? 31
+    nonisolated(unsafe) static var partMaskRival: Int = devNumber("VolleyGapPartsR", env: "VOLLEY_GAP_PARTS_R").map { Int($0) } ?? 9
+    nonisolated(unsafe) static var teamMask: Int = devNumber("VolleyGapTeams", env: "VOLLEY_GAP_TEAMS").map { Int($0) } ?? 3
+    static func has(_ part: Part, team: Int) -> Bool { design && (team == 0 ? partMask : partMaskRival) & part.rawValue != 0 && teamMask & (1 << team) != 0 }
+    /// The z of the back (or front) home / rally spot of a team: the back one on the screen-outer side so the pair is `screenGap` apart on screen.
+    static func roleZ(team: Int, back: Bool) -> Float {
+        let u = screenAxis, s: Float = team == 0 ? -1 : 1, screenGap = gap(team: team)
+        let xc = u.x * s * (backX - frontX)
+        var delta: Float
+        if wide {          // (the old sides, back one on its old side, spread far enough that the y step wins over the x step)
+            delta = (screenGap + abs(xc)) / abs(u.y)
+            if xc * u.y > 0 { delta = -delta }
+        } else {          // (the sides that add to the x step: the least spread)
+            delta = max(0, screenGap - abs(xc)) / abs(u.y)
+            if xc * u.y < 0 { delta = -delta }
+        }
+        delta = max(-2.0, min(2.0, delta))
+        return back ? delta / 2 : -delta / 2
+    }
     /// Depth: the players roam this far either side of the centre line; a ball landing past `outZ` is out; a body must be within `zReach` of the ball's depth to touch it.
     static let zLimit: Float = 1.15, outZ: Float = 1.75, zReach: Float = 0.78
     /// Timing: the Perfect and Good half windows (seconds, around the ideal tap) from the Timing stat; the wide ones are for assists.
