@@ -793,6 +793,12 @@ final class MelonController: NSObject, MTKViewDelegate {
                                   guest: model.care.guestBook.actor.flatMap { a in a.brain.map { (slot: a.id, napping: $0.isSnoring, x: $0.px) } })
     }
 
+    /// park-props-r1 capture aid (simulator, dev arguments): `-EveningBedOld 1` puts the evening Bedtime back as it was (a 240 s nap before 20:22), for a before / after in one build.
+    #if targetEnvironment(simulator)
+    nonisolated(unsafe) static let eveningBedOld: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "EveningBedOld") != 0
+    #else
+    static let eveningBedOld = false
+    #endif
     /// The other Jellies' brain, jelly follow-through and mouth (their needs, mood and greeting are GameCare.tickOthers).
     private func otherTick(_ a: JellyActor, reduce: Bool) {
         guard let brain = a.brain, brain.enabled else { return }
@@ -800,7 +806,7 @@ final class MelonController: NSObject, MTKViewDelegate {
         if !brain.hasRenderMesh { brain.attach(renderMesh: renderMesh) }
         brain.amplitude = reduce ? 0.55 : 1
         let pv = model.preview          // a showcase Jelbie: noon, never sleepy, never in bed (like bobTick)
-        brain.idleNight = pv ? 0 : DayClock.shared.nightFactor; brain.idleMorning = pv ? 0 : DayClock.shared.morningFactor; brain.idleDeepNight = pv ? 0 : DayClock.shared.deepNightFactor
+        brain.idleNight = pv ? 0 : DayClock.shared.nightFactor; brain.idleMorning = pv ? 0 : DayClock.shared.morningFactor; brain.idleDeepNight = pv ? 0 : DayClock.shared.deepNightFactor; brain.idleEveningBed = !pv && DayClock.shared.skipOffered && !Self.eveningBedOld
         let roomLife = game && !(model.care.raceBusy && model.care.raceRacing(a.id)) && !brain.race.active && !model.care.parkHides(a.id)          // room life is OFF for every Jelly while a race trip is on (racer or rival body), and for the ones at home while the park is on
         brain.sleepEnabled = roomLife && !pv; brain.anticsEnabled = roomLife && !pv; brain.watching = roomLife && roomWatched; brain.musicPlaying = AudioHub.shared.musicAudible
         brain.homeRoom = roomLife && !pv && !(model.care.otherTripActive || (model.care.race.active && model.care.raceRacing(a.id))) && !model.care.trayOut && !model.care.bath.active          // (the 11-15 room round, RoomRoam.swift: the home room only, and never while a meal, a drink or the bath is on)
@@ -822,7 +828,7 @@ final class MelonController: NSObject, MTKViewDelegate {
             if !brain.hasRenderMesh { brain.attach(renderMesh: renderMesh) }
             brain.amplitude = reduce ? 0.55 : 1
             let pv = model.preview          // a showcase Jelbie: noon, never sleepy, never in bed
-            brain.idleNight = pv ? 0 : DayClock.shared.nightFactor; brain.idleMorning = pv ? 0 : DayClock.shared.morningFactor; brain.idleDeepNight = pv ? 0 : DayClock.shared.deepNightFactor
+            brain.idleNight = pv ? 0 : DayClock.shared.nightFactor; brain.idleMorning = pv ? 0 : DayClock.shared.morningFactor; brain.idleDeepNight = pv ? 0 : DayClock.shared.deepNightFactor; brain.idleEveningBed = !pv && DayClock.shared.skipOffered && !Self.eveningBedOld
             let roomLife = game && !(model.care.raceBusy && model.care.raceRacing(0)) && !brain.race.active && !model.care.parkHides(0)          // room life is OFF for every Jelly while a race trip is on (racer or rival body), and for the ones at home while the park is on
             brain.sleepEnabled = roomLife && !pv; brain.anticsEnabled = roomLife; brain.watching = roomLife && roomWatched; brain.musicPlaying = AudioHub.shared.musicAudible
             brain.homeRoom = roomLife && !pv && !(model.care.otherTripActive || (model.care.race.active && model.care.raceRacing(0))) && !model.care.trayOut && !model.care.bath.active          // (the 11-15 room round, RoomRoam.swift: the home room only, and never while a meal, a drink or the bath is on)

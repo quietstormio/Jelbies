@@ -190,6 +190,8 @@ final class BlobBrain {
     var idleMorning: Float = 0
     /// 1 between ~23:00 and 6:00 (DayClock.deepNight): everybody goes to sleep (on his back, in a pile) unless the player is busy with him.
     var idleDeepNight: Float = 0
+    /// The Bedtime button's hours: 17:00 to 07:00 (the button reads "Bedtime" from the evening on, "Naptime" by day). A goodnight then holds until the morning wake even before the night proper (20:22) begins. Set by the stage with the other time-of-day inputs.
+    var idleEveningBed = false
     /// The sleep (BlobBrain+Sleep.swift) and the lively room life (new antics, shorter waits) are on: the stage sets these; the headless suites that predate them leave them off.
     var sleepEnabled = false
     /// The app is in front and no menu / close-up is open: the room life keeps something happening (see `idleLively`, SocialTuning.lively).
