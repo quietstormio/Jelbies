@@ -428,7 +428,8 @@ nonisolated struct VolleySim: Sendable {
     /// Measuring knobs for the smash (simulator only, see `VolleyKnob`): the spike's flight time scale, the clearance over the net tape, the launch from the placed point, the computer defenders' decision time against a smash.
     static let spikeTFK: Float = VolleyKnob.value("SpikeTF") ?? 1
     static let spikeNeedK: Float = VolleyKnob.value("SpikeNeed") ?? 0.14
-    static let spikePlacedK: Float = VolleyKnob.value("SpikePlaced") ?? 0
+    static let spikePlacedK: Float = VolleyKnob.value("SpikePlaced") ?? 1          // (1 = the launch is solved from the point the ball is really placed at)
+    static let spikeMinTFK: Float = VolleyKnob.value("SpikeMinTF") ?? 0          // (a smash never lands sooner than this, s)
     static let spikeReactK: Float = VolleyKnob.value("SpikeReact") ?? 1          // (> 1 = defenders decide sooner)
 
     /// A body that stands still gets a plan only when the ball, on its current flight, WILL be counted as a hit on it by `contact` (the same sample reach, depth, facing and cooldown tests, the kind
@@ -466,6 +467,8 @@ nonisolated struct VolleySim: Sendable {
     private var lastTgt = SIMD2<Float>.zero
     /// Where the last shot was finally aimed (after the aim scatter and the net clearance): a test aid.
     private(set) var solvedTarget = SIMD2<Float>.zero
+    /// Measuring aid: the flight time the last shot was solved with (after the net-clearance loop) and the base time before it.
+    private(set) var solvedTF: Float = 0, baseTF: Float = 0
     private(set) var lastKind: VolleyHit = .bump
     private(set) var comboFlash: Float = 0
     /// Measuring aid (VolleyLedger.swift): how the points end. Only filled while `VolleyLedger.on`; reads the sim, never changes it.
@@ -1386,7 +1389,8 @@ nonisolated struct VolleySim: Sendable {
                 }
             }
         }
-        solvedTarget = tgt
+        if kind == .spike, p.plan != .tip, !Self.zoneOld, Self.spikeMinTFK > 0 { tf = max(tf, Self.spikeMinTFK) }
+        solvedTarget = tgt; solvedTF = tf
         if T.hard || (T.netFix && !T.old), over, kind != .block {
             vx = (tgt.x - lp.x) / (tf * (1 - 0.5 * T.drag * tf))
             vy = (T.ballR - lp.y) / tf + 0.5 * g * tf
