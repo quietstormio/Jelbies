@@ -163,10 +163,7 @@ struct VolleyChrome: View {
         let n = pairNames
         let mineServes = u.serveTeam == 0 && u.phase != .over, theirsServe = u.serveTeam == 1 && u.phase != .over
         Group {
-            ViewThatFits(in: .horizontal) {
-                scoreRow(n.mine.joined(separator: " & "), n.theirs.joined(separator: " & "), u.score, mineServes, theirsServe)          // (room: "Bobby & Cardinal  0 | 0  Beep & Candy", one line)
-                scoreRow("You", "Them", u.score, mineServes, theirsServe)          // (too wide: the short words, one line)
-            }
+            scoreRow(u.score, mineServes, theirsServe)
             .frame(height: 44)          // (the Home pill's height; the same capsule corners)
             .background(Capsule().fill(CareMenu.cream).shadow(color: FocusStyle.shadow.opacity(0.2), radius: 6, y: 2))
             .accessibilityElement(children: .ignore)
@@ -182,12 +179,12 @@ struct VolleyChrome: View {
         return ""
     }
 
-    /// [dot, name, score] | divider | [score, name, dot]: one line, mirrored around the centre, both scores the same size; the serving team's dot is filled pink.
-    private func scoreRow(_ mine: String, _ theirs: String, _ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
+    /// "Us  0 | 0  Them": one line, mirrored around the centre, both scores the same size; the serving team's dot is filled pink. (The names are in the accessibility label.)
+    private func scoreRow(_ score: [Int], _ mineServes: Bool, _ theirsServe: Bool) -> some View {
         HStack(spacing: 10) {
-            side(mine, score[0], serving: mineServes, leading: true)
+            side("Us", score[0], serving: mineServes, leading: true)
             Capsule().fill(CareMenu.brown.opacity(0.28)).frame(width: 2, height: 26)
-            side(theirs, score[1], serving: theirsServe, leading: false)
+            side("Them", score[1], serving: theirsServe, leading: false)
         }
         .padding(.horizontal, 16)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)          // (the score pill is dense chrome: names and digits stay whole at the largest sizes)
@@ -196,10 +193,10 @@ struct VolleyChrome: View {
     private func side(_ name: String, _ pts: Int, serving: Bool, leading: Bool) -> some View {
         let dot = Circle().fill(serving ? FocusStyle.pink : Color.clear).frame(width: 12, height: 12)
             .overlay(Circle().stroke(serving ? CareMenu.brown.opacity(0.45) : CareMenu.brown.opacity(0.22), lineWidth: serving ? 1 : 1.5))          // (the serving side: a filled pink dot; the other side keeps a hollow one so the board never shifts)
-        let nm = Text(name).playFont(15, .semibold).lineLimit(1).fixedSize()
+        let t = Text(name).playFont(15, .semibold).lineLimit(1).fixedSize()
         let score = Text("\(pts)").playFont(30, .black).monospacedDigit().frame(minWidth: 20)
         return HStack(spacing: 7) {
-            if leading { dot; nm; score } else { score; nm; dot }
+            if leading { dot; t; score } else { score; t; dot }
         }.foregroundStyle(CareMenu.brown)
     }
 
