@@ -120,7 +120,7 @@ final class VolleyLedgerTests: XCTestCase {
         for route in routes {
             let out = folder.appendingPathComponent("ledger_\(route).txt")
             try? FileManager.default.removeItem(at: out)
-            append("HEADER route=\(route) hard=\(VolleyTuning.hard) old=\(VolleyTuning.old) facing=\(VolleyTuning.facing) keepApart=\(VolleyTuning.keepApart) matches_per_tier_per_script=\(per) seed0=\(seed0) scripts=\(scripts) tiers=\(tiers.map(\.rawValue)) firstServe=player ballSpeedScale=1 assists=off", to: out)
+            append("HEADER route=\(route) zoneMode=\(VolleySim.zoneMode) hard=\(VolleyTuning.hard) old=\(VolleyTuning.old) facing=\(VolleyTuning.facing) keepApart=\(VolleyTuning.keepApart) matches_per_tier_per_script=\(per) seed0=\(seed0) scripts=\(scripts) tiers=\(tiers.map(\.rawValue)) firstServe=player ballSpeedScale=1 assists=off", to: out)
             let start = Date()
             outer: for script in scripts {
                 guard let prof = Self.profile(script) else { XCTFail("unknown script \(script)"); continue }

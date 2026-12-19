@@ -91,6 +91,8 @@ struct VolleyDrive {
     var snapW: Float = 0, pitchAtSnap: Float = 0, hitAt: Float = -1, snapped = false
     var dOff = SIMD3<Float>.zero
     var crownL: SIMD3<Float>?
+    /// The forehead (the striking part of the spike): its rest position from the body's centre, and the outward direction there (both in the body's own frame).
+    var foreheadL: SIMD3<Float>?, foreheadN = SIMD3<Float>(0, 0.5, 0.86)
     // body-to-ball strike (motion-r2): own countdown to the contact, the offset that puts the striking part on the ball, the rest points of the parts, the move's class (log)
     var sEta: Float = 0, sOn = false, sOff = SIMD3<Float>.zero
     var parts: [(p: SIMD3<Float>, n: SIMD3<Float>)]?
@@ -857,7 +859,7 @@ extension BlobBrain {
     }
 
     /// Measured over 96 simulator spikes (2026-12-18): the sim's contact came a median 0.05 s before the plan's nominal-body prediction (the leaning head's reach zone is nearer the ball than the upright body's).
-    static let spikeEtaBias: Float = 0.05
+    static let spikeEtaBias: Float = 0.03
 
     // MARK: SPIKE POSE (2026-12-18). A thin layer: it reads only `volley.plan` (where / when the ball meets this body) and the spike clock; the sim's rules never see it.
     //   rise -> wind-up (a small lean BACK, a little stretch, the arms thrown up and back, the head turned to the ball) -> the SNAP forward through upright, timed so the middle of the snap
@@ -875,7 +877,7 @@ extension BlobBrain {
         // the countdown to the contact: its own clock, eased toward each new plan (the plan is re-predicted every step and may jump; the pose must not), and the head being carried up
         // toward the ball brings the contact sooner than the plan's nominal body says
         let vy = max(0.8, -(volley.plan?.ballVel.y ?? 0))
-        let want = max(0, (volley.plan?.eta ?? max(0.25 - s, 0)) - Self.spikeEtaBias - min(0.12, max(0, volley.dOff.y) / vy))
+        let want = max(0, (volley.plan?.eta ?? max(0.25 - s, 0)) - (VolleySim.zoneOld ? 0.05 : Self.spikeEtaBias) - min(VolleySim.zoneOld ? 0.12 : 0.5 * (volley.plan?.eta ?? 0), max(0, volley.dOff.y) / vy))
         if volley.etaS < 0 { volley.etaS = want } else {
             volley.etaS -= dt
             volley.etaS += max(-0.6 * dt, min(0.6 * dt, (want - volley.etaS) * 0.3))
@@ -896,8 +898,10 @@ extension BlobBrain {
         if !hit, let pl = volley.plan {
             let (xzc, hc) = arc(min(1, (t + max(eta, 0)) / T))
             let pc = volley.pitchAtSnap + (follow - volley.pitchAtSnap) * ease(0.66)
-            let crown = crownWorld(sim, xz: xzc, yaw: facingNet, pitch: pc, sy: sy, lift: hc)
-            let want = SIMD3(pl.point.x, pl.point.y - VolleyTuning.ballR * 0.97, pl.point.z)
+            // the forehead takes the ball (its outward direction is where the ball's centre is from it); the old rule's body keeps the crown
+            let fh = VolleySim.zoneOld ? nil : foreheadWorld(sim, xz: xzc, yaw: facingNet, pitch: pc, sy: sy, lift: hc)
+            let crown = fh?.pos ?? crownWorld(sim, xz: xzc, yaw: facingNet, pitch: pc, sy: sy, lift: hc)
+            let want = fh != nil ? SIMD3(pl.point.x, pl.point.y, pl.point.z) - fh!.n * (VolleyTuning.ballR * 0.97) : SIMD3(pl.point.x, pl.point.y - VolleyTuning.ballR * 0.97, pl.point.z)
             var d = want - crown
             d.x = max(-0.5, min(0.5, d.x)); d.y = max(-0.15, min(0.45, d.y)); d.z = max(-0.35, min(0.35, d.z))
             volley.dOff += (d - volley.dOff) * min(1, dt * 18)
@@ -909,6 +913,26 @@ extension BlobBrain {
         let stretch = 0.06 * ease(s / 0.10) * (1 - ease(us))
         let squashAfter = 0.07 * ease(us) * (1 - ease((u - outStart) / (0.99 - outStart)))
         return (pitch, stretch - (hit || us > 0.66 ? squashAfter : 0), SIMD2(volley.dOff.x * w, volley.dOff.z * w), volley.dOff.y * w)
+    }
+
+    /// World position and outward direction of the striking part (the forehead: the front of the head, where a forward snap moves it straight at the ball) for the pose now.
+    private func foreheadWorld(_ sim: SoftBody, xz: SIMD2<Float>, yaw y: Float, pitch p: Float, sy: Float, lift l: Float) -> (pos: SIMD3<Float>, n: SIMD3<Float>) {
+        if volley.foreheadL == nil {
+            var mn = SIMD3<Float>(repeating: .infinity), mx = SIMD3<Float>(repeating: -.infinity)
+            for i in 0..<sim.n { let o = sim.restPosition(i) - sim.restCentroid; mn = simd_min(mn, o); mx = simd_max(mx, o) }
+            var sum = SIMD3<Float>.zero, k: Float = 0
+            for i in 0..<sim.n {
+                let o = sim.restPosition(i) - sim.restCentroid
+                let n = SIMD3(o.x / max(mx.x, 0.1), o.y / max(mx.y, 0.1), o.z / max(mx.z, 0.1))
+                if abs(n.x) < 0.3, n.y > 0.5, n.y < 0.72, n.z > 0.55 { sum += o; k += 1 }
+            }
+            volley.foreheadL = k > 0 ? sum / k : (volley.crownL ?? .zero) + SIMD3(0, -0.12, 0.22)
+        }
+        let c = volley.foreheadL ?? .zero
+        let q = yawQ(y, pitch: p), sxz = 1 / sy.squareRoot()
+        let ay = abs(p) > 0.02 ? sim.groundedAnchorY(rotation: q, squash: sy) : sim.restCentroid.y * sy + sim.floorY
+        let m = simd_float3x3(q)
+        return (SIMD3(xz.x, ay + l, xz.y) + m * SIMD3(c.x * sxz, c.y * sy, c.z * sxz), simd_normalize(m * volley.foreheadN))
     }
 
     /// The top of the head in the world for a given pose (anchor from the jump arc, grounded the way `place` grounds it): the rest mesh's highest point carried through the attractor's transform.

@@ -6,6 +6,7 @@
 #   knobs (environment): MATCHES  matches per level per script (default 4: about 16 per script, ~70 points a script; use 24 for 300+ points a script)
 #                        ROUTE    real (default) | kin | both        SCRIPTS  ideal,sloppy,idle        TIERS  sandcastle,shore,reef,tidal
 #                        SEED0    first seed (5000)                  MINUTES  wall-clock cap of the real route (60)     CAP  seconds before the run is killed (default 3300)
+#                        EXTRA_ENV  extra NAME=value pairs for the test host, e.g. "TEST_RUNNER_VOLLEY_ZONE_MODE=1" (the old spike rule)
 #                        SKIP_BUILD=1 reuses the build already in the derived data      UDID  an existing simulator (else one is created and deleted at the end)
 #   MODE=serves  the SERVE-ONLY loop (real bodies; each received serve is ended at once so the serve alternates between the sides): SERVES = matches per level per script (default 4, ~5 serves a match;
 #                10 gives about 600 serves across the 4 levels x 3 scripts, ~35-45 min); writes ledger_serves.txt and serves_table.md. Small / full ledger: MATCHES=6 (small) or MATCHES=24 (full).
@@ -29,6 +30,6 @@ TESTNAME=VolleyLedgerTests/testVolleyLedger; EXTRA=(); if [ "${MODE:-ledger}" = 
 RUNCAP_DIR=$ROOT $ROOT/scripts/runcap.sh $U $DD ${CAP:-3300} $OUT/test.log \
   TEST_RUNNER_VOLLEY_LEDGER_DIR=$OUT TEST_RUNNER_VOLLEY_LEDGER_MATCHES=${MATCHES:-4} TEST_RUNNER_VOLLEY_LEDGER_ROUTE=${ROUTE:-real} TEST_RUNNER_VOLLEY_LEDGER_SCRIPTS=${SCRIPTS:-ideal,sloppy,idle} \
   TEST_RUNNER_VOLLEY_LEDGER_TIERS=${TIERS:-sandcastle,shore,reef,tidal} TEST_RUNNER_VOLLEY_LEDGER_SEED0=${SEED0:-5000} TEST_RUNNER_VOLLEY_LEDGER_MINUTES=${MINUTES:-60} \
-  $EXTRA -- -only-testing:BobV1Tests/$TESTNAME
+  ${=EXTRA_ENV:-} $EXTRA -- -only-testing:BobV1Tests/$TESTNAME
 tail -5 $OUT/test.log
 if [ "${MODE:-ledger}" = serves ]; then /usr/bin/python3 -I $HERE/volley_serves_table.py $OUT $OUT/serves_table.md; else /usr/bin/python3 -I $HERE/volley_ledger_table.py $OUT $OUT/ledger_table.md; fi
