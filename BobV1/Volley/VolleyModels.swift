@@ -162,9 +162,9 @@ nonisolated enum VolleyTuning {
     nonisolated(unsafe) static var wide: Bool = devNumber("VolleyGapWide", env: "VOLLEY_GAP_WIDE").map { $0 != 0 } ?? false
     static var screenAxis: SIMD2<Float> { SIMD2(cosf(designAz), -sinf(designAz)) }
     static var design: Bool { gapDesign && !old && abs(sinf(designAz)) > 0.3 }
-    /// The parts of the design (for the A/B): the role spots, the held spots, the cover spots, the server's partner, the partner on the stick; and which teams (bit 0 = the player's, bit 1 = the visitors).
+    /// The parts of the design (for the A/B): the role spots, the held spots (off by default: measured no gain), the cover spots, the server's partner, the partner on the stick (the player's team: 29; the visitors: role + server's partner, 9, their cover decides the rally); and which teams (bit 0 = the player's, bit 1 = the visitors).
     enum Part: Int { case role = 1, hold = 2, cover = 4, serverMate = 8, stickMate = 16 }
-    nonisolated(unsafe) static var partMask: Int = devNumber("VolleyGapParts", env: "VOLLEY_GAP_PARTS").map { Int($0) } ?? 31
+    nonisolated(unsafe) static var partMask: Int = devNumber("VolleyGapParts", env: "VOLLEY_GAP_PARTS").map { Int($0) } ?? 29
     nonisolated(unsafe) static var partMaskRival: Int = devNumber("VolleyGapPartsR", env: "VOLLEY_GAP_PARTS_R").map { Int($0) } ?? 9
     nonisolated(unsafe) static var teamMask: Int = devNumber("VolleyGapTeams", env: "VOLLEY_GAP_TEAMS").map { Int($0) } ?? 3
     static func has(_ part: Part, team: Int) -> Bool { design && (team == 0 ? partMask : partMaskRival) & part.rawValue != 0 && teamMask & (1 << team) != 0 }
