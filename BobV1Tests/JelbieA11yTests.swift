@@ -103,6 +103,7 @@ final class JelbieA11yTests: XCTestCase {
 
     func testHighlightCallTrainFeedBedWake() {
         let care = care3("JA11y.hl")
+        care.store.grant("berries", 3)          // (a new player's bag is empty and Feed then says "No food left": this care owns food)
         XCTAssertTrue(JelbieActions.perform(.highlight, id: 2, care: care))
         XCTAssertEqual(care.highlightedJelly, 2)
         XCTAssertTrue(JelbieActions.perform(.feed, id: 1, care: care))
@@ -124,13 +125,17 @@ final class JelbieA11yTests: XCTestCase {
         let b = care.selectBrain(1)!
         b.idleState.kind = .sleep; b.sleep.stage = 3          // lying down, asleep
         XCTAssertTrue(JelbieActions.perform(.wake, id: 1, care: care, asleep: true))
-        XCTAssertTrue(b.sleep.wakeAsked, "wake asked only for him")
+        // the soft wake: he stirs first and `wakeAsked` is only set when the roll-up starts (SlowWakeTests / NightRestTests drive that on a real night; this rig has no sleep tick),
+        // so what a wake ask does is begin HIS stir, and nobody else's
+        XCTAssertTrue(b.sleep.softWake && b.sleep.stirT >= 0, "his soft wake began (the stir)")
+        for other in [0, 2] { let o = care.selectBrain(other)!; XCTAssertFalse(o.sleep.softWake || o.sleep.wakeAsked || o.sleep.stirT >= 0, "wake asked only for him (not \(other))") }
         XCTAssertFalse(JelbieActions.perform(.wake, id: 2, care: care, asleep: false), "an awake one cannot be woken")
         XCTAssertEqual(A11yAnnounce.log.last, "Moss is awake")
     }
 
     func testBlockedActionsReturnFalseAndSayWhy() {
         let care = care3("JA11y.blk")
+        care.store.grant("berries", 3)
         XCTAssertTrue(JelbieActions.perform(.feed, id: 1, care: care))
         A11yAnnounce.resetForTests(); var said: [String] = []
         A11yAnnounce.sink = { t, _ in said.append(t) }
