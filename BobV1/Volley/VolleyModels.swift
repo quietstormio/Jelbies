@@ -30,7 +30,7 @@ nonisolated enum VolleyDev {
 nonisolated enum VolleyKnob {
     static func value(_ name: String) -> Float? {
         #if targetEnvironment(simulator)
-        if let o = UserDefaults.standard.object(forKey: name) as? NSNumber { return o.floatValue }
+        if let o = UserDefaults.standard.string(forKey: name), let f = Float(o) { return f }
         if let e = ProcessInfo.processInfo.environment["VOLLEY_" + name.uppercased()], let f = Float(e) { return f }
         #endif
         return nil
