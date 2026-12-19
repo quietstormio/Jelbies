@@ -173,7 +173,7 @@ struct GameScreen: View {
         ZStack {
             MelonStage(model: model)
                 .ignoresSafeArea()
-                .accessibilityHidden(town != nil)          // Town / Shop / Track cover the room: VoiceOver must not reach the Jelbies underneath
+                .accessibilityHidden(covered)          // Town / Shop / Track / Settings cover the room: VoiceOver must not reach the Jelbies underneath
                 .onChange(of: perfOverlayTags, initial: true) { _, tags in PerfOverlay.set(tags) }          // PerfMeter ctx: which overlays are up
 
             // dim scrim behind the care / Go out menus; a tap anywhere outside collapses them
@@ -328,7 +328,7 @@ struct GameScreen: View {
             }.photoHidden()
             .opacity(model.care.nightSkipOn || model.care.arranging ? 0 : 1)          // "Sleep until morning": the HUD is away until the morning has been shown; arranging the room hides it too
             .allowsHitTesting(!model.care.nightSkipOn && !model.care.arranging)
-            .accessibilityHidden(model.care.arranging || town != nil)          // (and under a Town screen)
+            .accessibilityHidden(model.care.arranging || covered)          // (and under a Town screen or Settings)
             .animation(.easeInOut(duration: 0.6), value: model.care.nightSkipOn)
             .animation(.easeInOut(duration: 0.2), value: model.care.arranging)
 
