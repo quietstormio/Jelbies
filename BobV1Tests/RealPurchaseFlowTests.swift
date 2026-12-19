@@ -79,7 +79,7 @@ final class RealPurchaseFlowTests: XCTestCase {
             XCTAssertNotNil(store.price(for: sp), "on-sale species \(sp) (\(SpringProducts.productID(for: sp) ?? "?")) has no product")
         }
         for id in SpringProducts.allIDs { XCTAssertNotNil(store.products[id], "\(id) did not load") }
-        XCTAssertNotNil(store.bundlePrice)
+        XCTAssertNil(store.products[SpringProducts.bundleID], "the retired bundle is not asked for")
         XCTAssertNotEqual(store.cardPhase, .failed)
         let direct = (try? await Product.products(for: Self.requestedIDs)) ?? []
         XCTAssertEqual(Set(direct.map(\.id)), Set(Self.requestedIDs), "ids StoreKit did not return: \(Set(Self.requestedIDs).subtracting(direct.map(\.id)).sorted())")

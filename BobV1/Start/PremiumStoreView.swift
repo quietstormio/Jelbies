@@ -122,8 +122,6 @@ struct PremiumStoreView: View {
     @State private var chipsW: CGFloat = 0
     @State private var frontScroll = ScrollPosition()
     @State private var rowW: CGFloat = 0
-    @State private var bundleFit: CGFloat = 0          // the bundle sheet's own height
-    @State private var bundleSheet = false          // the Spring's bundle sheet, opened from the bundle card (the same view the Spring's chip opens)
 
     /// iPad: the scale of the lower blocks (the Shop's factor).
     private var sc: CGFloat { PadLayout.isPad ? 1.35 : 1 }
@@ -1109,7 +1107,7 @@ struct PremiumStoreView: View {
         switch await store.buy(pack: p) {
         case .success: AudioHub.shared.play(.sparkle, volume: 0.7); message = nil
         case .pending: break
-        case .cancelled, .alreadyOwned: break
+        case .cancelled, .alreadyOwned, .noRoom: break          // (.noRoom only comes from a Jelmiko)
         case .failed, .unavailable: message = "That did not go through. Nothing was bought. Please try again."
         }
     }

@@ -1,7 +1,7 @@
 //
 //  SpringStoreTests.swift
 //  Real-money purchases at the Jelly Spring, against StoreKit's test environment (SKTestSession + Store/JellySpring.storekit): buy, own, adopt free, restore after a wiped save,
-//  the bundle, no double charge, cancel / pending, and the pure states for "products unavailable" and "home and Camp full".
+//  the retired bundle (honoured, never sold), no double charge, cancel / pending, and the pure states for "products unavailable" and "home and Camp full".
 //
 
 import XCTest
@@ -40,10 +40,11 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertEqual(n, JellyRoster.knownCount)
         XCTAssertEqual(Set(SpringProducts.slugs.keys), Set(0..<JellyRoster.knownCount))
         XCTAssertTrue(SpeciesInfo.storeSpecials.isSubset(of: Set(SpringProducts.slugs.keys)))
-        XCTAssertEqual(Set(SpringProducts.bundleSpecies), SpeciesInfo.storeSpecials, "the bundle still covers the eight launch specials")
+        XCTAssertEqual(Set(SpringProducts.bundleSpecies), SpeciesInfo.storeSpecials, "the retired bundle still maps to the eight launch specials")
         XCTAssertEqual(Set(SpringProducts.slugs.values).count, n)
-        XCTAssertEqual(SpringProducts.allIDs.count, n + 1)
-        XCTAssertEqual(Set(SpringProducts.allIDs).count, n + 1)
+        XCTAssertEqual(SpringProducts.allIDs.count, n)
+        XCTAssertEqual(Set(SpringProducts.allIDs).count, n)
+        XCTAssertFalse(SpringProducts.allIDs.contains(SpringProducts.bundleID), "the bundle is not on sale: never asked for")
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.berryID), "io.mgsllc.BobV1.special.berry")
         XCTAssertEqual(SpringProducts.ownedSpecies(entitled: [SpringProducts.bundleID]), Set(SpringProducts.bundleSpecies))
         XCTAssertEqual(SpringProducts.productID(for: JellyRoster.teddyID), "io.mgsllc.BobV1.special.teddy")
@@ -61,7 +62,7 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertEqual(store.price(for: JellyRoster.mooID)?.contains("3.99"), true)
         XCTAssertEqual(store.price(for: JellyRoster.opalID)?.contains("3.99"), true)
         XCTAssertEqual(store.price(for: JellyRoster.berryID)?.contains("0.99"), true)
-        XCTAssertEqual(store.bundlePrice?.contains("9.99"), true)
+        XCTAssertNil(store.products[SpringProducts.bundleID], "no bundle product is ever loaded")
         // every on-sale product's cash price is its table price (SpringLineup): Classics $0.99, then $1.99 / $2.99 / $3.99 by position
         for s in SpringLineup.onSale { XCTAssertEqual(store.price(for: s)?.contains(String(SpringLineup.cash(for: s).dropFirst())), true, "species \(s)") }
     }
@@ -126,12 +127,13 @@ final class SpringStoreTests: XCTestCase {
         XCTAssertTrue(ok); XCTAssertTrue(again.owns(JellyRoster.pandaID))
     }
 
-    func testBundleUnlocksAllEight() async {
+    /// An old bundle purchase (or a restore of one) is still honoured: StoreKit's entitlement unlocks the eight, though the bundle is never fetched or sold.
+    func testAnOldBundlePurchaseIsStillHonoured() async throws {
         let store = freshStore(); await store.loadProducts()
-        let out = await store.buyBundle()
-        XCTAssertEqual(out, .success)
+        XCTAssertNil(store.products[SpringProducts.bundleID])
+        try await session.buyProduct(identifier: SpringProducts.bundleID)
+        await store.refreshEntitlements()
         XCTAssertEqual(store.owned, SpeciesInfo.storeSpecials)
-        XCTAssertTrue(store.ownsAll); XCTAssertEqual(store.ownedCount, 8)
         let wiped = freshStore(); await wiped.refreshEntitlements()
         XCTAssertEqual(wiped.owned, SpeciesInfo.storeSpecials)
     }
@@ -141,14 +143,9 @@ final class SpringStoreTests: XCTestCase {
         _ = await store.buy(species: JellyRoster.teddyID)
         let second = await store.buy(species: JellyRoster.teddyID)
         XCTAssertEqual(second, .alreadyOwned)
-        _ = await store.buyBundle()          // the bundle is its own product (StoreKit does not discount): the Spring says what it includes
-        let bundleAgain = await store.buyBundle()
-        XCTAssertEqual(bundleAgain, .alreadyOwned)
-        let teddyAfterBundle = await store.buy(species: JellyRoster.teddyID)
-        XCTAssertEqual(teddyAfterBundle, .alreadyOwned)
         let ids = session.allTransactions().map(\.productIdentifier)
         XCTAssertEqual(ids.filter { $0 == "io.mgsllc.BobV1.special.teddy" }.count, 1)
-        XCTAssertEqual(ids.filter { $0 == SpringProducts.bundleID }.count, 1)
+        XCTAssertFalse(ids.contains(SpringProducts.bundleID))
     }
 
     func testCancelAndPendingLeaveNothingChanged() async {
@@ -200,26 +197,21 @@ final class SpringStoreTests: XCTestCase {
     func testNoProductAndTestModeOffMeansNoPriceForEveryOnSaleId() {
         let store = freshStore()
         for sp in SpringLineup.onSale { XCTAssertNil(store.price(for: sp), "species \(sp) must not show a price with no product") }
-        XCTAssertNil(store.bundlePrice)
         XCTAssertFalse(store.moneyAvailable)
     }
 
     func testProductsUnavailableIsCoinsOnly() {
         let store = freshStore()          // never loaded: .loading
         XCTAssertFalse(store.moneyAvailable)
-        XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertNil(store.bundlePrice)
+        XCTAssertNil(store.price(for: JellyRoster.teddyID))
         XCTAssertEqual(SpringStates.money(owned: false, price: nil, pending: false, home: 1, camp: 0), .hidden)
-        XCTAssertEqual(SpringStates.bundle(price: nil, ownedCount: 0, total: 8, pending: false, home: 1, camp: 0), .hidden)
         XCTAssertEqual(SpringStates.money(owned: true, price: nil, pending: false, home: 1, camp: 0), .yours, "owned stays Yours with no network")
     }
 
     func testHomeAndCampFullDisablesMoney() {
         let m = SpringStates.money(owned: false, price: "$1.99", pending: false, home: 3, camp: JellyCamp.cap)
         XCTAssertEqual(m, .full("$1.99")); XCTAssertFalse(SpringStates.moneyEnabled(m))
-        XCTAssertEqual(SpringStates.bundle(price: "$9.99", ownedCount: 0, total: 8, pending: false, home: 3, camp: JellyCamp.cap), .full(price: "$9.99"))
         XCTAssertTrue(SpringStates.moneyEnabled(SpringStates.money(owned: false, price: "$1.99", pending: false, home: 3, camp: 0)), "Camp has room")
-        XCTAssertEqual(SpringStates.bundle(price: "$9.99", ownedCount: 8, total: 8, pending: false, home: 1, camp: 0), .hidden, "all owned: no bundle row")
-        XCTAssertEqual(SpringStates.bundleNote(total: 8, alreadyOwned: 2), "Includes the 2 you already own")
     }
 }
 
@@ -229,10 +221,8 @@ final class SpringNoProductsTests: XCTestCase {
     func testNoProductsMeansNothingPricedNothingBoughtNothingOwned() async {
         let name = "springnoproducts-\(UUID().uuidString)"; defer { UserDefaults().removePersistentDomain(forName: name) }
         let store = SpringStore(defaults: UserDefaults(suiteName: name)!)
-        XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertNil(store.bundlePrice); XCTAssertFalse(store.moneyAvailable)
+        XCTAssertNil(store.price(for: JellyRoster.teddyID)); XCTAssertFalse(store.moneyAvailable)
         let o = await store.buy(species: JellyRoster.teddyID)
-        XCTAssertEqual(o, .unavailable); XCTAssertFalse(store.owns(JellyRoster.teddyID)); XCTAssertFalse(store.ownsAll); XCTAssertEqual(store.ownedCount, 0)
-        let b = await store.buyBundle()
-        XCTAssertEqual(b, .unavailable)
+        XCTAssertEqual(o, .unavailable); XCTAssertFalse(store.owns(JellyRoster.teddyID)); XCTAssertTrue(store.owned.isEmpty)
     }
 }

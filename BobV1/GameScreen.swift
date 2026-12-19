@@ -410,6 +410,10 @@ struct GameScreen: View {
                 JelbiesShortcuts.updateAppShortcutParameters()                                         // Siri learns the Jelbies' names for "Feed Pip in Jelbies"
             }
         }
+        .onChange(of: StartFlow.shared.homeArrivalTick) { _, _ in          // a Jelmiko just bought / restored came HOME (SpringStore.deliverOwned): the same saves as a Camp visit that changed home, then one rebuild
+            model.care.leftActive(); model.care.voice.training.save(); model.care.voice.cancel()
+            StartFlow.shared.rebuildRoom()
+        }
         .onChange(of: reduceMotionEnv) { _, on in A11ySettings.shared.systemReduceMotion = on }          // camera / effects only; the jelly physics never changes
         .fullScreenCover(isPresented: $settingsOpen) {
             SettingsScreen(

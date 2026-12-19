@@ -81,7 +81,7 @@ nonisolated enum SpringStates {
 
     /// The money button on a special's pick page.
     enum Money: Equatable {
-        case hidden                  // no money for this page at all (not one of the eight StoreKit specials, or not the More Spring)
+        case hidden                  // no money for this page at all (no product for this page, or not the More Spring)
         case unavailable             // a StoreKit special whose products did not load (offline / not set up): the button is there, greyed, "Not available"
         case buy(String)             // the App Store's own price text (Product.displayPrice)
         case pending(String)         // Ask to Buy: waiting for a grown-up
@@ -95,23 +95,6 @@ nonisolated enum SpringStates {
         return pending ? .pending(price) : .buy(price)
     }
     static func moneyEnabled(_ m: Money) -> Bool { if case .buy = m { return true }; return false }
-
-    /// The bundle row ("All 8 specials"): hidden when nothing loaded or everything is owned; says how many of the eight are already owned (StoreKit does not discount them).
-    enum Bundle: Equatable {
-        case hidden
-        case buy(price: String, alreadyOwned: Int)
-        case pending(price: String)
-        case full(price: String)
-    }
-    static func bundle(price: String?, ownedCount: Int, total: Int, pending: Bool, home: Int, camp: Int) -> Bundle {
-        guard let price, ownedCount < total else { return .hidden }
-        if bothFull(home: home, camp: camp) { return .full(price: price) }
-        return pending ? .pending(price: price) : .buy(price: price, alreadyOwned: ownedCount)
-    }
-    /// The small line under the bundle's price.
-    static func bundleNote(total: Int, alreadyOwned: Int) -> String {
-        alreadyOwned == 0 ? "Every Special, for Good" : "Includes the \(alreadyOwned) you already own"
-    }
 
     /// The naming page's button.
     static func namingText(name: String, home: Int, camp: Int) -> String {
