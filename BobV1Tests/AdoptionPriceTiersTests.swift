@@ -1,6 +1,6 @@
 //
 //  AdoptionPriceTiersTests.swift
-//  The Jelly Spring's price table (owner 2026-12-01): originals a flat 600, specials 4,000 / 6,000 / 8,000 by tier, one source of truth in AdoptionPrice.
+//  The Jelly Spring's price table (owner 2026-12-01): originals a flat 600, specials 3,000 / 5,000 / 7,000 by tier, one source of truth in AdoptionPrice.
 //
 
 import XCTest
@@ -21,9 +21,9 @@ final class AdoptionPriceTiersTests: XCTestCase {
     func testEachSpecialTier() {
         let tiers: [(coins: Int, species: [Int])] = [
             (600, [18]),
-            (4000, [JellyRoster.teddyID, JellyRoster.sunsetID, JellyRoster.rubyID, JellyRoster.pearlID]),
-            (6000, [JellyRoster.pandaID, JellyRoster.oceanID, JellyRoster.sapphireID, JellyRoster.goldID]),
-            (8000, [JellyRoster.mooID, JellyRoster.cottonCandyID, JellyRoster.opalID, JellyRoster.roseGoldID])]
+            (3000, [JellyRoster.teddyID, JellyRoster.sunsetID, JellyRoster.rubyID, JellyRoster.pearlID]),
+            (5000, [JellyRoster.pandaID, JellyRoster.oceanID, JellyRoster.sapphireID, JellyRoster.goldID]),
+            (7000, [JellyRoster.mooID, JellyRoster.cottonCandyID, JellyRoster.opalID, JellyRoster.roseGoldID])]
         for t in tiers {
             for s in t.species {
                 XCTAssertEqual(AdoptionPrice.special(for: s), t.coins)

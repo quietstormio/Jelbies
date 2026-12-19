@@ -57,7 +57,7 @@ nonisolated enum StoreTuning {
     /// wins (it does not stack with the Cozy snack's x0.5), and it applies while the game runs, not to the time away.
     static let beanbagAttentionDrain = 0.85
     /// Rooms (bought once with earned Drops; the home room is free). A Puddle win pays 305, a Splash win 605, a Wave win 725 and a Tsunami win 910; adoption costs
-    /// 600 (Classics) or 4,000 / 6,000 / 8,000 (+300 for a rare colour on a Classic). A room stays a real goal above a Jelbie: the Loft is about three Splash wins, the Cabin a few Tsunami wins (user 11-04).
+    /// 600 (Classics) or 3,000 / 5,000 / 7,000 (+300 for a rare colour on a Classic). A room stays a real goal above a Jelbie: the Loft is about three Splash wins, the Cabin a few Tsunami wins (user 11-04).
     static let roomPrices: [RoomID: Int] = [.loft: 1500, .cabin: 2500]
 }
 

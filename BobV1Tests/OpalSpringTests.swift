@@ -69,12 +69,12 @@ final class OpalSpringTests: XCTestCase {
         XCTAssertFalse(SpeciesInfo.pages(includingSpecial: false).contains(opal))
         XCTAssertFalse(JellyRoster.defaultIDs.contains(opal))
         XCTAssertEqual(JellyRoster.characterCount, 4)
-        // the same rules as Teddy / Pearl / Panda (its price is the top tier, 8,000): the same whichever slot, at Camp too, nothing when both are full, never a rare colour
-        XCTAssertEqual(AdoptionPrice.special(for: opal), 8000)
+        // the same rules as Teddy / Pearl / Panda (its price is the top tier, 7,000): the same whichever slot, at Camp too, nothing when both are full, never a rare colour
+        XCTAssertEqual(AdoptionPrice.special(for: opal), 7000)
         let sp = SpeciesInfo.of(opal).isSpecial
-        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp, species: opal), 8000)
-        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp, species: opal), 8000)
-        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp, species: opal), 8000)
+        XCTAssertEqual(AdoptionPrice.next(home: 1, special: sp, species: opal), 7000)
+        XCTAssertEqual(AdoptionPrice.next(home: 2, special: sp, species: opal), 7000)
+        XCTAssertEqual(AdoptionPrice.next(home: 3, camp: 0, special: sp, species: opal), 7000)
         XCTAssertNil(AdoptionPrice.next(home: 3, camp: JellyCamp.cap, special: sp, species: opal))
         for d in 800_000..<800_100 {
             let c = AdoptionCenter.makeCandidates(mode: .more, species: opal, dayKey: d, home: [0])

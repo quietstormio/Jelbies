@@ -12,11 +12,11 @@ Seven characters are in the game, all on Bob's locked base body (two more, Tiger
 | **Pip** | Yellow | Pointed tail plus rounded orange spikes down the back | Free first Jelmiko, or adopt (600 JellyCoins) |
 | **Moss** | Green | Two jiggly antennas | Free first Jelmiko, or adopt (600 JellyCoins) |
 | **Lavender** | Purple | Wings | Free first Jelmiko, or adopt (600 JellyCoins) |
-| **Teddy** | Light brown, cream belly | Round bear ears + pom tail | Jelly Spring, 4,000 JellyCoins |
-| **Pearl** | White | Wings | Jelly Spring, 4,000 JellyCoins |
-| **Panda** | Black and white | Black ears, eye patches, limbs, saddle and pom tail | Jelly Spring, 6,000 JellyCoins |
+| **Teddy** | Light brown, cream belly | Round bear ears + pom tail | Jelly Spring, 3,000 JellyCoins |
+| **Pearl** | White | Wings | Jelly Spring, 3,000 JellyCoins |
+| **Panda** | Black and white | Black ears, eye patches, limbs, saddle and pom tail | Jelly Spring, 5,000 JellyCoins |
 
-- Prices live in `AdoptionPrice` (`Start/StartFlow.swift`): every adoption after the free first costs a flat 600 (`AdoptionPrice.original`), +300 for a rare daily colour (never on a special); specials (`AdoptionPrice.special`) cost 4,000 / 6,000 / 8,000 by place in the tab (Critters Teddy 4,000, Panda 6,000, Moomoo 8,000; Classics stay 600; `AdoptionPrice.special(for:)`) whichever slot they fill.
+- Prices live in `AdoptionPrice` (`Start/StartFlow.swift`): every adoption after the free first costs a flat 600 (`AdoptionPrice.original`), +300 for a rare daily colour (never on a special); specials (`AdoptionPrice.special`) cost 3,000 / 5,000 / 7,000 by place in the tab (Critters Teddy 4,000, Panda 6,000, Moomoo 8,000; Classics stay 600; `AdoptionPrice.special(for:)`) whichever slot they fill.
 - Teddy, Pearl and Panda are "adopt more only": the first Jelmiko is always one of the four starters (the free welcome gift), and a special is offered only once one Jelmiko is already home and the room is not full.
 - The older sections below were written while Teddy, Panda and Pearl were look-only; where they say "not yet offered" or "unlock TBD", this section is current.
 
@@ -37,7 +37,7 @@ Character 4, light brown with a lighter cream belly, signature = two round bear 
 
 ### Panda (look phase 2026-11-03; now sold in the Jelly Spring, see the table above)
 
-Character 6 (`JellyRoster.pandaID`), a soft warm-white body with black markings. Signature = black round bear ears + black eye patches + black arms and feet + a black shoulder saddle (over the shoulders and across the back into the arms; the chest and tummy stay white) + a black puffy pom tail. Same in-body ears and pom as Teddy (`JellyFeature.ears`, `Melon/TeddyBean.swift`; the ear shape is unchanged). Like Teddy and Pearl it is NOT in the intro, the Jelly Spring picker, the starter roster, park visitors or any generator (no park colour matches its palette); it only spawns through `-NewGame bob,panda`, `-SetRoster panda` or `-ForceSpecies panda`. Unlock: Jelly Spring, 6,000 JellyCoins (Pearl 4,000). The markings are shader masks on the body plus a second charcoal draw of the ears / pom / walking limb pieces (`Melon/PandaMarks.h`, body modes 51 / 52, in the matte, bath and jersey shaders; look in `Features/PandaLook.swift`). Voice: shares Lavender's (see SOUND_STYLE.md); the widget / Siri intents show it as Lavender, like Teddy and Pearl (`WidgetBridge.colorName` clamps to 4 colours).
+Character 6 (`JellyRoster.pandaID`), a soft warm-white body with black markings. Signature = black round bear ears + black eye patches + black arms and feet + a black shoulder saddle (over the shoulders and across the back into the arms; the chest and tummy stay white) + a black puffy pom tail. Same in-body ears and pom as Teddy (`JellyFeature.ears`, `Melon/TeddyBean.swift`; the ear shape is unchanged). Like Teddy and Pearl it is NOT in the intro, the Jelly Spring picker, the starter roster, park visitors or any generator (no park colour matches its palette); it only spawns through `-NewGame bob,panda`, `-SetRoster panda` or `-ForceSpecies panda`. Unlock: Jelly Spring, 5,000 JellyCoins (Pearl 4,000). The markings are shader masks on the body plus a second charcoal draw of the ears / pom / walking limb pieces (`Melon/PandaMarks.h`, body modes 51 / 52, in the matte, bath and jersey shaders; look in `Features/PandaLook.swift`). Voice: shares Lavender's (see SOUND_STYLE.md); the widget / Siri intents show it as Lavender, like Teddy and Pearl (`WidgetBridge.colorName` clamps to 4 colours).
 
 ### Tiger and Berry (look phase 2026-11-16; NOT offered anywhere yet)
 
