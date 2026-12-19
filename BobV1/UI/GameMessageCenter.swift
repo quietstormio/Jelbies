@@ -110,6 +110,8 @@ final class GameMessageCenter {
 
     /// Lines that only make sense in the room: under a page they are held (shown when the room is back, or dropped as stale), and a shown one is dropped when a page comes in front.
     nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none", "guest-coming"]
+    /// Room lines that are never dropped for waiting (a tip card that holds the bar when the room is back must not eat them): a bought Jelmiko's "<name> is at Jelmiko Camp" is the only word the player gets that it is there.
+    nonisolated static let neverStale: Set<String> = ["camp-note"]
     /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
     nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
 
@@ -221,7 +223,7 @@ final class GameMessageCenter {
     func tick(now: Date = Date()) {
         if let c = current, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { current = nil }
         if let c = caption, let s = c.shownAt, now.timeIntervalSince(s) >= c.duration { caption = nil }
-        queue.removeAll { !tourHold && now.timeIntervalSince($0.posted) > Self.staleAfter && !(page != nil && Self.roomOnly.contains($0.identifier)) }          // (a room-only line held under a page waits for the room: it does not go stale there)
+        queue.removeAll { !tourHold && now.timeIntervalSince($0.posted) > Self.staleAfter && !(page != nil && Self.roomOnly.contains($0.identifier)) && !Self.neverStale.contains($0.identifier) }          // (a room-only line held under a page waits for the room: it does not go stale there)
         if current == nil, !tipShowing(), let i = queue.firstIndex(where: { canShow($0) }) { show(queue.remove(at: i), now: now) }
         pruneHooks()
         if current != nil || caption != nil || !queue.isEmpty { arm(now: now) }
