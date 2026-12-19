@@ -101,8 +101,8 @@ Welcome to Jelmiko! Meet your first baby jelly, then care for them, play, dress 
 ======================================================================
 7. URLS AND COPYRIGHT
 ======================================================================
-Support URL (required):   <paste the address where you uploaded support.html>
-Privacy Policy URL (required): <paste the address where you uploaded privacy.html>
+Support URL (required):   https://mgsllc.io/jelmiko/support
+Privacy Policy URL (required): https://mgsllc.io/jelmiko/privacy
 Marketing URL (optional): leave empty
 Copyright: 2026 MGS LLC
 [12 characters]  Apple adds the copyright sign itself; type only the year and the owner. The company name MGS LLC comes from docs/PRIVACY.md; the owner decides the exact wording.
@@ -124,3 +124,55 @@ Bundle ID: io.mgsllc.BobV1 (identifier; the visible name is Jelmiko).
 SKU: any private text you like, for example jelmiko-001 (never shown to the public).
 Version: 1.0 (MARKETING_VERSION). Build number: must be raised for every upload after the first (see OWNER_TODO.txt).
 Price: not decided in the project notes. Do not copy a price from this file; see OWNER_TODO.txt step 'Price'.
+
+
+=== CURRENT TEXT, 2026-12-19 (owner: no "baby", never "Jelbies"; Jelmiko are "intelligent digital jelly pets"). This section replaces the older promotional text, description and subtitle above. ===
+Subtitle (30): Intelligent Digital Jelly Pets
+
+Promotional text (166):
+Intelligent digital jelly pets. Jelmiko know their names, understand what you say with on-device Apple Intelligence, and dance when music plays. Care, dress and play.
+
+Description (2948):
+Meet Jelmiko: intelligent digital jelly pets who listen, learn, play and grow attached to you.
+
+Jelmiko live on Jelly Isle. They know their names, understand what you say, react to the sounds around them, and each one has a personality of its own.
+
+Every morning a few dewdrops jiggle awake as Jelmiko at the Jelly Spring in the middle of town, and your first one is a welcome gift. Choose Blue, Lemon Drop, Matcha, Taro or Berry, give them a name, and bring them home.
+
+THEY UNDERSTAND YOU
+- Talk to them. Hold the mic and say your Jelmiko's name and they turn, perk up and come waddling over. Say a trick word and they do it.
+- Speak naturally. On iPhone and iPad with Apple Intelligence, Jelmiko understand everyday phrasing, not just set commands, so "Can you do a spin for me?" just works. It all runs privately on your device.
+- Learn new tricks in the Shop, then call them out by name. Your voice is turned into words on your device and is never recorded or sent anywhere.
+- Turn on Ears and they notice the world around them: they react when you clap or whistle, and when music plays they dance to the beat.
+
+THEY HAVE A LIFE OF THEIR OWN
+Every Jelmiko has its own personality and its own little voice. They yawn, stretch, wander, nap, play with toys, and make friends with each other. Watching them is half the fun.
+
+LOOK AFTER THEM
+Feed them snacks and meals at the table, pour their drinks, give them a bubbly bath until they sparkle, then tuck them into bed. Gentle squishes and cuddles come with hearts, purrs and a soft buzz.
+
+DRESS UP AND SHOW OFF
+Hats, glasses, shoes, outfits and more. Save your favourite looks, take pictures in Photo mode, and pick a theme colour with a matching app icon.
+
+GO OUT IN TOWN
+Visit the Shop and the Café, relax at the Jelly Spa, and meet new friends at the Park. Invite friends over for play dates and sleepovers.
+
+COMPETE AND EARN JELLYCOINS
+- Jelly Race: run curving courses with two foot buttons and leap the hurdles.
+- Jelly Show: show off your look, dance to the music and perform tricks in the spotlight.
+- Jelly Volleyball: a 2 v 2 beach game where Jelmiko bump, dig and spike.
+Win ribbons and trophies for your shelf, keep a daily streak going, and spend your earnings in town. JellyCoins are earned by playing and are never sold.
+
+ON YOUR HOME SCREEN AND WITH SIRI
+A widget shows how your Jelmiko are doing, Live Activities follow a race or bedtime, and you can ask Siri how they are doing, whether they are hungry, or to feed them.
+
+FREE TO START
+Your first Jelmiko is free. A one-time Full Game purchase lets you adopt up to three Jelmiko, unlocks every colour at the Jelly Spring and opens the premium store of clothing kits. No subscriptions, nothing consumable, and purchases can be restored.
+
+CALM AND PRIVATE
+- Works offline. No account, no sign-in.
+- No ads and no tracking.
+- Real-money purchases ask for a press-and-hold check first.
+
+Questions? https://mgsllc.io/jelmiko/support
+
