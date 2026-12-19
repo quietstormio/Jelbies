@@ -27,6 +27,7 @@ enum NightRestTuning {
     /// Sleep hold for a bedtime sleep (the stage-3 morning rule ends it).
     static let untilMorning: Float = 36_000
     nonisolated(unsafe) static var debugLoaded = false
+    nonisolated(unsafe) static var logT: Float = 0
     /// `-SleepNow 1` (dev builds only: see `DevArgs`): once the room is ready every home Jelbie is sent to bed through the normal bedtime (the group Bedtime button's path:
     /// registered as wanted, `commandedGoodnight`, retried until down). Use with `-ClockHour 3` so they stay down. Read once; tests set it directly.
     nonisolated(unsafe) static var sleepNow: Bool = DevArgs.enabled && UserDefaults.standard.integer(forKey: "SleepNow") == 1
@@ -228,6 +229,15 @@ extension GameCare {
             NightRestTuning.sendToBed(actors.compactMap(\.brain))
             NSLog("[nightrest] SleepNow: sent %d to bed", actors.count)
         }
+        #if targetEnvironment(simulator)
+        if DevArgs.enabled, UserDefaults.standard.integer(forKey: "NightLog") != 0 {          // park-props-r1 capture aid `-NightLog 1`: every 5 s, the game hour and who is asleep / who is lying down
+            NightRestTuning.logT -= dt
+            if NightRestTuning.logT <= 0 {
+                NightRestTuning.logT = 5
+                NSLog("[nightlog] hour=%.2f %@", DayClock.shared.hour, actors.map { a in "\(a.id):\(a.brain.map { $0.isSleeping ? ($0.isNapping ? "Z" : "z") : "-" } ?? "?")" }.joined(separator: " "))
+            }
+        }
+        #endif
         if book.coldWakePending, !actors.isEmpty, !book.arrivalAsleep, book.arrivalIDs.isEmpty {
             book.coldWakeT += dt
             if book.coldWakeT >= 1.0, !LaunchGate.shared.visible || book.coldWakeT >= 6 {          // (after the curtain lifts, so the wake is seen)

@@ -176,6 +176,7 @@ extension RoomCatalog {
     static let camp: RoomDef = {
         var d = RoomCatalog.park
         d.couch = .init(centre: SIMD3(0, 0.45, -40), halfExtents: SIMD3(1.35, 0.45, 0.35), radius: 0.15)          // (no bench in the yard: the one collider every room has stands far away)
+        d.boxes = []          // (the park's lamp post is not in the yard)
         d.id = .camp; d.title = "Jelmiko Camp"; d.blurb = "A fenced yard where the Jelmiko who wait for a home play."
         return d
     }()

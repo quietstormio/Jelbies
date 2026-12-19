@@ -401,7 +401,8 @@ extension BlobBrain {
 
     /// "Goodnight": whatever he is doing stops, then the usual sleep (beside the others when somebody is already going to bed), asleep until morning.
     func startGoodnight(_ sim: SoftBody, _ skinner: Skinner) {
-        let hold = bedtimeHours ? NightRestTuning.untilMorning : 240
+        let toMorning = bedtimeHours || idleEveningBed          // (park-props-r1: the evening Bedtime, 17:00 to 20:22, is a bedtime too: with the 240 s nap hold the household woke 4 game hours later, about 23:00, and was put back to bed 2 hours after that)
+        let hold = toMorning ? NightRestTuning.untilMorning : 240
         if idleState.kind == .sleep, !sleep.wakeAsked { sleep.tucked = true; sleep.hold = max(sleep.hold, hold); return }
         var busy = idleState.kind != nil
         if case .none = script {} else { busy = true }
@@ -409,7 +410,7 @@ extension BlobBrain {
         pending = nil
         commanded = true
         currentPose(sim)
-        if sleepBegin(sim, night: bedtimeHours, force: true, linger: true) {
+        if sleepBegin(sim, night: toMorning, force: true, linger: true) {
             sleep.tucked = true
             sleep.hold = max(sleep.hold, hold)
             restTimer = max(restTimer, 1)
@@ -814,7 +815,7 @@ extension BlobBrain {
             if sleep.breath >= SleepTuning.breathPeriod { sleep.breath = 0; jellyKick = max(jellyKick, SleepTuning.breathKick) }           // the slow breathing: a soft ripple under the skin (in)
             else if sleep.breath - dt < SleepTuning.breathPeriod * 0.5, sleep.breath >= SleepTuning.breathPeriod * 0.5 { jellyKick = max(jellyKick, SleepTuning.breathKick * 0.45) }          // (and out)
             if !sleep.wakeAsked { sleepFidgetTick(dt) }
-            let morning = idleDeepNight < 0.5 && idleNight < SleepTuning.nightEdge
+            let morning = idleDeepNight < 0.5 && idleNight < SleepTuning.nightEdge && !idleEveningBed          // (the evening, 17:00 on, is not the morning: night is still 0 before 19:30)
             if sleep.stirT >= 0, !sleep.wakeAsked { sleepStirTick(dt) }
             let slowOn = Self.slowWakeOn
             let natural = sleep.t >= sleep.hold          // (slept enough: with the switch on he stirs first, the same staged wake, never the quick roll)
