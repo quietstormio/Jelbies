@@ -79,7 +79,7 @@ final class ParkHandWrittenTests: XCTestCase {
         var out = ""
         for level in [ParkFriendLevel.pal, .friend, .best] {
             let l = ParkWords.levelLines(level)
-            XCTAssertGreaterThanOrEqual(l.count, 100, level.title)
+            XCTAssertGreaterThanOrEqual(l.count, 80, level.title)          // 12-18: the owner cut the bouncy / odd ones ("only keep chill neutral ones"); the lists only get shorter
             XCTAssertEqual(Set(l.map { $0.lowercased() }).count, l.count, "no duplicate lines in \(level.title)")
             for line in l {
                 XCTAssertLessThanOrEqual(line.count, 48, line)
