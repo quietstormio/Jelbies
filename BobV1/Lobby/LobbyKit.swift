@@ -266,30 +266,17 @@ struct LobbyHeader: View {
                 titleText.lineLimit(2).minimumScaleFactor(0.6)
             }
         } else {
-            // a header with the gear (the Volleyball's) on a phone under 420 pt wide (iPhone SE 375, iPhone 17 393): the title gets the whole row between Back and the coins; the ? and the gear sit side by side under the coins, so "Jelly Volleyball" keeps its whole name
-            let gearUnder = options != nil && !HUDLayout.isPad && UIScreen.main.bounds.width < 420
-            if gearUnder {
-                VStack(spacing: 0) {
-                    HStack(spacing: 10) {
-                        backButton
-                        titleText.lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer(minLength: 0)
-                        DropsPill(wallet: wallet, lobby: true)
-                    }
-                    .frame(minHeight: 52)
-                    HStack(spacing: 14) { Spacer(minLength: 0); helpButton; optionsButton }.frame(height: 30).padding(.trailing, 6).padding(.top, -2)          // 14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they no longer overlap
-                }
-            } else {
-            HStack(spacing: 10) {
+            // 2026-12-18 (owner: the ? and the gear stay ON the title row): a header with the gear (the Volleyball's) on a phone under 420 pt wide (iPhone 17 402, iPhone SE 375) tightens its spacing and lets the title shrink (down to 0.5) rather than wrap the buttons under the coins; wider phones and iPads keep the 10 pt row
+            let tight = options != nil && !HUDLayout.isPad && UIScreen.main.bounds.width < 420
+            HStack(spacing: tight ? 4 : 10) {
                 backButton
-                titleText.lineLimit(1).minimumScaleFactor(0.6)
-                helpButton.offset(y: 2)
-                optionsButton.offset(y: 2)
+                titleText.lineLimit(1).minimumScaleFactor(tight ? 0.5 : 0.6).padding(.leading, tight ? 4 : 0)
+                if tight { HStack(spacing: 14) { helpButton.offset(y: 2); optionsButton.offset(y: 2) } }          // (14 = two 44 pt hit areas that each overflow their 30 pt drawing by 7: they do not overlap)
+                else { helpButton.offset(y: 2); optionsButton.offset(y: 2) }
                 Spacer(minLength: 0)
                 DropsPill(wallet: wallet, lobby: true)
             }
             .frame(minHeight: 52)
-            }
         }
     }
 }

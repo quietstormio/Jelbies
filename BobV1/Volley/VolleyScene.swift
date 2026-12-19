@@ -91,7 +91,7 @@ extension GameCamera {
 
     /// Fits the court (its corners, the players' heads and the ball's highest points) into the screen band [yBottom, yTop] (NDC, up positive) at the width `xHalf`: the camera
     /// direction is given, the distance is the smallest that fits and the target is moved so the fitted block's bottom sits on `yBottom` and it is centred sideways.
-    static func fitPose(aspect: Float, az: Float, el: Float, xHalf: Float, yBottom: Float, yTop: Float, courtOnly: Bool = false, pan: Float = 0) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+    static func fitPose(aspect: Float, az: Float, el: Float, xHalf: Float, yBottom: Float, yTop: Float, courtOnly: Bool = false, pan: Float = 0, serveSafe: Bool = false) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
         let th = tanf(fovY / 2)
         let dir = SIMD3<Float>(sinf(az) * cosf(el), sinf(el), cosf(az) * cosf(el))
         let f = -dir
@@ -101,6 +101,7 @@ extension GameCamera {
         for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
             pts.append(SIMD3(sx * 3.4, 0, sz * 1.9)); pts.append(SIMD3(sx * 3.3, 1.9, sz * 1.5)); pts.append(SIMD3(sx * 2.7, 3.8, sz * 0.3)); pts.append(SIMD3(0, 5.2, sz * 0.3)); if !courtOnly { pts.append(SIMD3(sx * 4.2, 0, sz * 0.4)); pts.append(SIMD3(sx * 4.2, 0, sz * 1.2)) }          // (the last two: the server behind his base line (x 3.2, up to 3.4) with the ring round his feet, at any depth, so it never meets the edge)
         } }
+        if serveSafe { for sz: Float in [-1, 1] { pts += beachServerPoints(x: -serveReachX, z: sz * VolleyTuning.zLimit) + beachServerPoints(x: serveReachX, z: sz * rivalServeZ) } }          // (Reduce Motion: the static fit holds both servers at their furthest spots, so no pan is needed)
         func box(_ dist: Float, _ t: SIMD3<Float>) -> (x0: Float, x1: Float, y0: Float, y1: Float) {
             let eye = t + dir * dist
             var b = (x0: Float.infinity, x1: -Float.infinity, y0: Float.infinity, y1: -Float.infinity)
@@ -157,22 +158,111 @@ extension GameCamera {
         #endif
         return 0.08
     }
-    /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one, and the two blend across the 1.0 ... 1.2 band.
+    // MARK: the serve frame (2026-12-18: the server, his ring and his tossed ball stay inside the picture)
+
+    /// The highest the serve toss goes (a hat raises it) and the margin the server keeps from the side edges, as a share of the width (the ask is at least 0.04; this leaves a little over).
+    static let serveApex: Float = 3.8, serveMargin: Float = 0.045, serveRingR: Float = 0.78
+    /// How far off the middle line a COMPUTER server stands (his wish is z 0, VolleySim): the static Reduce Motion fit holds him at this depth, the human server at any depth up to `zLimit`.
+    static let rivalServeZ: Float = 0.3
+    /// How far out a server's body really is: his wish is at most `standLimit`, and the soft body drifts about 0.25 past it (measured: x -4.10 with serveX 3.65).
+    static var serveReachX: Float { VolleyTuning.standLimit + 0.3 }
+    /// Everything about a server that must stay on the screen: his body (+-0.55 wide, a hat's height), the selection ring round his feet and the tossed ball at its highest.
+    static func beachServerPoints(x: Float, z: Float) -> [SIMD3<Float>] {
+        var pts: [SIMD3<Float>] = []
+        if x < 0 { for k in 0..<12 { let a = Float(k) * .pi / 6; pts.append(SIMD3(x + serveRingR * sinf(a), 0.045, z + serveRingR * cosf(a))) } }          // (the control ring `controlMark` draws, round the player's own Jelmiko only (x < 0): outer radius 0.74 plus its 0.04 pulse)
+        for dx: Float in [-0.55, 0.55] { for dz: Float in [-0.55, 0.55] { for y: Float in [0, 1.95] { pts.append(SIMD3(x + dx, y, z + dz)) } } }
+        let r = VolleyTuning.ballR
+        for dx: Float in [-r, r] { for y: Float in [serveApex - r, serveApex + r] { pts.append(SIMD3(x + dx, y, z)) } }
+        return pts
+    }
+    /// The serve pan now: how far the camera has slid sideways (world units, along its own sideways axis; positive = the picture moves right), driven every frame by `GameCare+Volley`; 0 in a rally and under Reduce Motion (which has its own static fit).
+    nonisolated(unsafe) static var beachServePan: Float = 0
+    /// The same for the vertical: how far the camera has slid down its own up axis (world units; positive = the picture moves up), for a server whose ring would otherwise sink past the bottom edge (a tablet held upright, the server in the front of the court).
+    nonisolated(unsafe) static var beachServeLift: Float = 0
+    /// The camera's sideways axis for a pose.
+    private static func beachRight(eye: SIMD3<Float>, target: SIMD3<Float>) -> SIMD3<Float> { simd_normalize(simd_cross(simd_normalize(target - eye), SIMD3(0, 1, 0))) }
+    /// The slide (world units, positive = picture right) that puts the server at (x, z) `serveMargin` of the width inside the nearer side edge; 0 when he is already inside. Judged on the pose WITHOUT the slide.
+    /// A sideways slide does not change depth, so the shift is exact: the needed share of the half width times the depth of the point that needs it times tan(fov / 2) times the aspect.
+    static func beachServePanTarget(aspect: Float, x: Float, z: Float) -> Float {
+        let b = beachPoseBase(aspect: aspect)
+        let f = simd_normalize(b.target - b.eye), right = beachRight(eye: b.eye, target: b.target)
+        let th = tanf(fovY / 2)
+        var lo = Float.infinity, hi = -Float.infinity, dLo: Float = 1, dHi: Float = 1
+        for p in beachServerPoints(x: x, z: z) {
+            let v = p - b.eye, d = simd_dot(v, f)
+            guard d > 0.1 else { continue }
+            let nx = simd_dot(v, right) / (d * th * aspect)
+            if nx < lo { lo = nx; dLo = d }
+            if nx > hi { hi = nx; dHi = d }
+        }
+        guard lo.isFinite else { return 0 }
+        let left = (lo + 1) / 2, rightM = (1 - hi) / 2          // (fractions of the width)
+        if left < serveMargin, rightM >= serveMargin { return min(1.6, 2 * (serveMargin - left) * dLo * th * aspect) }
+        if rightM < serveMargin, left >= serveMargin { return -min(1.6, 2 * (serveMargin - rightM) * dHi * th * aspect) }
+        return 0
+    }
+    /// The lift (world units, positive = picture up) that puts the server at (x, z) `serveMargin` of the width above the bottom edge; 0 when he is already inside. Judged on the pose without the slide.
+    static func beachServeLiftTarget(aspect: Float, x: Float, z: Float) -> Float {
+        let b = beachPoseBase(aspect: aspect)
+        let f = simd_normalize(b.target - b.eye), right = beachRight(eye: b.eye, target: b.target), upv = simd_cross(right, f)
+        let th = tanf(fovY / 2)
+        var worst: Float = 0
+        for p in beachServerPoints(x: x, z: z) {
+            let v = p - b.eye, d = simd_dot(v, f)
+            guard d > 0.1 else { continue }
+            let ny = simd_dot(v, upv) / (d * th)
+            let need = (-1 + 2 * serveMargin * aspect) - ny          // (NDC the point must rise by)
+            if need > 0 { worst = max(worst, need * d * th) }
+        }
+        return min(1.6, worst)
+    }
+    static func beachServeLiftWant(sim s: VolleySim, aspect: Float) -> Float {
+        guard s.lastHit < 0, s.phase == .intro || s.phase == .serveWait || s.phase == .rally, s.players.indices.contains(s.servingPlayer) else { return 0 }
+        let sp = s.players[s.servingPlayer]
+        return beachServeLiftTarget(aspect: aspect, x: sp.x, z: sp.z)
+    }
+    /// The pan the camera should be heading for right now: toward the server while the serve is not yet struck (nothing is struck in the intro, the serve wait and the tossed ball's flight until a body touches it), 0 otherwise.
+    static func beachServePanWant(sim s: VolleySim, aspect: Float) -> Float {
+        guard s.lastHit < 0, s.phase == .intro || s.phase == .serveWait || s.phase == .rally, s.players.indices.contains(s.servingPlayer) else { return 0 }
+        let sp = s.players[s.servingPlayer]
+        return beachServePanTarget(aspect: aspect, x: sp.x, z: sp.z)
+    }
+    /// One frame's easing of the pan toward its want: in over about a third of a second, out over about a sixth (it must be gone before the served ball is over the net).
+    static func beachServePanStep(current: Float, want: Float, dt: Float) -> Float {
+        let n = current + (want - current) * min(1, dt * (want == 0 ? 6 : 3))
+        return want == 0 && abs(n) < 0.0005 ? 0 : n
+    }
+    /// The pose with the serve pan applied (the camera slides along its own sideways axis; eye and target together, so the angles stay exactly as they are).
     static func beachPose(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
+        let b = beachPoseBase(aspect: aspect)
+        let pan = beachServePan, lift = beachServeLift
+        guard pan != 0 || lift != 0, beachOn else { return b }
+        let r = beachRight(eye: b.eye, target: b.target), f = simd_normalize(b.target - b.eye)
+        let s = r * pan + simd_cross(r, f) * lift
+        return (b.eye - s, b.target - s)
+    }
+    /// The pose cache's key: the study plus whether the static Reduce Motion fit is in use.
+    static var beachPoseKey: String { beachStudy + (A11ySettings.shared.reduceMotion ? "+r" : "") }
+
+    /// Eye / target for the court: the whole court (and the sky the ball climbs into) fits the width of a portrait phone, the height of a landscape one, and the two blend across the 1.0 ... 1.2 band.
+    static func beachPoseBase(aspect: Float) -> (eye: SIMD3<Float>, target: SIMD3<Float>) {
         let shift = SIMD3<Float>(beachNudge, 0, 0)
-        if let c = beachPoseCache, c.aspect == aspect, c.study == beachStudy { let r = beachWithRally(aspect: aspect, eye: c.eye, target: c.target); return (r.eye + shift, r.target + shift) }
+        let key = beachPoseKey, still = A11ySettings.shared.reduceMotion
+        if let c = beachPoseCache, c.aspect == aspect, c.study == key { let r = beachWithRally(aspect: aspect, eye: c.eye, target: c.target); return (r.eye + shift, r.target + shift) }
         let p = portraitAmount(aspect)
         var eye = SIMD3<Float>.zero, target = SIMD3<Float>.zero
         if p > 0.0001 {
             let a = beachDiagAngles(aspect: aspect), tablet = aspect > 0.6
             // a tablet's controls leave the bottom free, so its block may sit lower and wider (the iPad fills the display)
-            let z: Float = tablet ? 1 : phoneZoom, cy: Float = 0.06          // (phone: the same block scaled about a point near its middle, so the angle and the framing centre stay)
-            let f = fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: (tablet ? 0.95 : 0.90) * z, yBottom: tablet ? -0.84 : cy - (cy + 0.58) * z, yTop: tablet ? 0.70 : cy + (0.70 - cy) * z, pan: tablet ? 0 : phonePan)
+            let z: Float = tablet ? 1 : (still ? 1 : phoneZoom), cy: Float = 0.06          // (phone: the same block scaled about a point near its middle, so the angle and the framing centre stay)
+            // Reduce Motion: no serve pan, so the one static fit holds both servers at their furthest spots (the width then has the serve margin on each side)
+            let f = still ? fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: 1 - 2 * serveMargin, yBottom: tablet ? -0.84 : cy - (cy + 0.58) * z, yTop: tablet ? 0.70 : cy + (0.70 - cy) * z, serveSafe: true)
+                          : fitPose(aspect: aspect, az: a.az, el: a.el, xHalf: (tablet ? 0.95 : 0.90) * z, yBottom: tablet ? -0.84 : cy - (cy + 0.58) * z, yTop: tablet ? 0.70 : cy + (0.70 - cy) * z, pan: tablet ? 0 : phonePan)
             eye = f.eye; target = f.target
         }
         if p < 0.9999 {
             let th = tanf(fovY / 2)
-            let needW: Float = 9.0 + 1.6 * GameCamera.landscapeBlend(aspect, from: 0.6, to: 0.7), needH: Float = 5.6 + 2.8 * (1 - p)          // (7.4 wide in a portrait phone too, 9.0 from a tablet's 3:4 up, where the left rail and the dive reach need it)
+            let needW: Float = 9.0 + 1.6 * GameCamera.landscapeBlend(aspect, from: 0.6, to: 0.7) + (still ? 0.9 : 0), needH: Float = 5.6 + 2.8 * (1 - p)          // (7.4 wide in a portrait phone too, 9.0 from a tablet's 3:4 up, where the left rail and the dive reach need it)
             let distW = needW / (2 * th * max(aspect, 0.2)), distH = needH / (2 * th)
             let dist = max(distW, distH)
             let visH = 2 * dist * th
@@ -184,13 +274,13 @@ extension GameCamera {
             let sideEye = t + dir * dist
             if p <= 0.0001 { eye = sideEye; target = t } else { eye = sideEye + (eye - sideEye) * p; target = t + (target - t) * p }
         }
-        beachPoseCache = (aspect, beachStudy, eye, target)
+        beachPoseCache = (aspect, key, eye, target)
         let r = beachWithRally(aspect: aspect, eye: eye, target: target)
         return (r.eye + shift, r.target + shift)
     }
 
     static func configureBeach() {
-        beachRallyW = 0
+        beachRallyW = 0; beachServePan = 0; beachServeLift = 0
         roamFloor = nil; RoomLayout.setFront(z: RoomLayout.maxZ)
         roomWideScale = 1; roomWideLift = 0
         walkMaxZ = 4.5; arenaCenter = SIMD2(0, 0); arenaRadius = 80

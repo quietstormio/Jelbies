@@ -99,7 +99,7 @@ struct VolleyChrome: View {
                 CoachCard(symbol: VolleyHelp.symbol(row.0), title: row.1, text: row.2, button: step + 1 < rows.count ? "Next" : "Play", buttonID: "tip-got-it", buttonHint: step + 1 < rows.count ? "Shows the next rule" : "Starts the match",
                           onButton: { AudioHub.shared.uiTap(); volley.advanceCoach() }, dots: (current: step + 1, count: rows.count), onSkip: { AudioHub.shared.uiTap(); volley.skipCoach() }, onDisable: { TipBook.shared.disableHelpers(); volley.skipCoach() }, width: cardW, maxHeight: max(g.size.height - 200, 160), identifier: "volley-coach-card", padScaled: pad, scaleOverride: pad && land ? Coach.padScale * 0.8 : nil, chipHeight: 44)          // (an iPad on its side: the sky is short, so the card is drawn smaller and ends well above the net)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)          // (top-centre in the sky above the sea, below the Home / score pills, never over a player, the ball or the net)
-                    .padding(.top, pad ? 94 : (short ? 72 : 80))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
+                    .padding(.top, pad ? 94 + 58 * (padHUD - 1) : (short ? 72 : 80))          // (the score pill (8 + ~58 pt) plus 12+ pt clear, on every screen)
                 }
             }
         }
@@ -107,15 +107,19 @@ struct VolleyChrome: View {
 
     // MARK: top
 
+    /// The iPad chrome scale (the one the move hint, the coach card and the cards use); 1 on a phone.
+    private var padHUD: CGFloat { HUDLayout.padCardScale(size: HUDLayout.padWindowSize) }
     private var topBar: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 if volley.canForfeit { ForfeitHomePill(care: care) } else { ForfeitHomePill(care: care).hidden() }          // (only a live match shows it; the same width otherwise)
-                scoreBoard.frame(maxWidth: .infinity)          // (the score is centred in the room the pill leaves: 12 pt apart, never under it)
+                PadScaled(scale: padHUD) { scoreBoard }          // (iPad: drawn at the card scale like the rest of the iPad chrome; a phone: scale 1, untouched)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
+                    .frame(maxWidth: .infinity)          // (the score is centred in the room the pill leaves: 12 pt apart, never under it)
             }
-            if volley.live, !volley.ui.touchDots.isEmpty { touchDots }
-            if let hint = hint { Text(hint).playFont(15, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream.opacity(0.92))).transition(.opacity).onAppear { if !doubleTapHintSeen, hint == Self.doubleTapHint { hintArmed = true } } }
-            if let t = volley.toast { Text(t).playFont(14, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream)) }
+            if volley.live, !volley.ui.touchDots.isEmpty { PadScaled(scale: padHUD) { touchDots } }
+            if let hint = hint { PadScaled(scale: padHUD) { Text(hint).playFont(15, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream.opacity(0.92))).onAppear { if !doubleTapHintSeen, hint == Self.doubleTapHint { hintArmed = true } } }.transition(.opacity) }
+            if let t = volley.toast { PadScaled(scale: padHUD) { Text(t).playFont(14, .semibold).foregroundStyle(CareMenu.brown).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(CareMenu.cream)) } }
         }
         .padding(.top, 8)
     }
@@ -163,7 +167,6 @@ struct VolleyChrome: View {
             .accessibilityLabel("Score. \(n.mine.joined(separator: " and ")) \(u.score[0]), \(n.theirs.joined(separator: " and ")) \(u.score[1]). First to \(VolleyTuning.pointsToWin). Controlling \(volley.teamNames.indices.contains(u.controlled) ? volley.teamNames[u.controlled] : "your Jelmiko").")
             .accessibilityValue(servingSpeech(n, mineServes: mineServes, theirsServe: theirsServe))          // (the serving dot is colour-only: VoiceOver gets it as the value)
             .accessibilityIdentifier("volley-score")
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { scorePillMaxX = $0 }
         }
     }
 
