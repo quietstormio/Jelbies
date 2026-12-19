@@ -1673,6 +1673,7 @@ struct AdoptionCenter: View {
         return JellyRoster.uniqueName(t, taken: taken)          // a typed name equal to one at home becomes "Rex 2"
     }
 
+    @State private var fullTap = false
     private var ctaID: String { step == .species ? "adopt-meet" : "adopt-pick" }
     /// The species page always opens the pick page (browsing is never blocked); the price is checked per candidate there.
     private var ctaEnabled: Bool { step == .pick ? canAdopt : true }
@@ -1695,9 +1696,25 @@ struct AdoptionCenter: View {
         }
     }
 
+    /// Home AND Camp are full on the species page (re-read from the live lists every redraw: when the page appears and after a bring-home lands): every adopt button greys and says so when tapped (SpringDelivery.noRoomText).
+    private var roomFull: Bool { mode != .first && step == .species && !locked && SpringStates.bothFull(home: home.count, camp: camp.count) }
+    private func fullButton(_ u: CGFloat, width: CGFloat, big: Bool) -> some View {
+        let h: CGFloat = big ? 70 : 63
+        return VStack(spacing: 8) {
+            if fullTap { Text(SpringDelivery.noRoomText).font(SK.font(15, .bold)).foregroundStyle(SK.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(width: width).accessibilityIdentifier("adopt-full-message") }
+            Button { AudioHub.shared.uiTap(); fullTap = true; A11yAnnounce.say(SpringDelivery.noRoomText) } label: {
+                speciesLabel(u).font(SK.font(big ? 24 : 21, .black)).foregroundStyle(SK.ink.opacity(0.7)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 16).frame(width: width, height: h).background(Capsule().fill(Color(hex: 0xD9D4CC)))
+            }
+            .buttonStyle(.plain).accessibilityIdentifier(ctaID).accessibilityLabel("\(info.name). \(SpringDelivery.noRoomText)").accessibilityHint(SpringDelivery.noRoomText)
+        }
+        .onChange(of: page) { _, _ in fullTap = false }
+    }
+
     private func cta(_ u: CGFloat, width: CGFloat = 400, big: Bool = false) -> some View {
         Group {
-            if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home", width: width, big: big) { bringHome() } }
+            if roomFull { fullButton(u, width: width, big: big) }
+            else if naming { ctaButton(Text(namingText), enabled: true, id: "adopt-bring-home", width: width, big: big) { bringHome() } }
             else if locked { ctaButton(unlockLabel(u), enabled: unlockEnabled, id: "adopt-unlock", width: width, big: big) { unlockTapped() } }
             else { ctaButton(ctaLabel(u), enabled: ctaEnabled, id: ctaID, width: width, big: big) { ctaAction() } }
         }

@@ -48,6 +48,12 @@ final class SpringStore {
     /// How the products are asked for; tests swap it for one that throws (a failed reload).
     var productFetcher: ([String]) async throws -> [Product] = { try await Product.products(for: $0) }
 
+    /// Where the Jelmiko the player JUST bought went, for the page they bought it on (set from the purchase's own result, so it shows at once). `serial` changes with every purchase.
+    struct Confirmation: Equatable { let serial: Int; let title: String; let detail: String? }
+    private(set) var confirmation: Confirmation?
+    private var confirmationSerial = 0
+    func clearConfirmation() { confirmation = nil }
+
     /// Whether a bought Jelmiko would have a place (home, else Camp) right now, read live from the save. Tests swap it; the default reads this store's own defaults.
     var roomCheck: () -> Bool = { true }
     /// The shared store places what is bought / restored into the real save and tells the player (StartFlow.announceDelivered); a test store places into its own defaults and tells nobody unless a test sets this.
@@ -144,7 +150,7 @@ final class SpringStore {
     /// (the rest stay owned, free to adopt at the Spring, and are placed at the next chance). Nothing awaits between the check, the placing and the ledger write, so two callers can never place one twice.
     /// Only after StoreKit has answered, only for a player with a save and the Full Game. `userInitiated` = the player just bought / restored (the room may be rebuilt for one arriving home right now).
     @discardableResult
-    func deliverOwned(userInitiated: Bool = false) -> [StartFlow.Placement] {
+    func deliverOwned(userInitiated: Bool = false, tellsCamp: Bool = true) -> [StartFlow.Placement] {
         guard delivers, verified, FullGame.unlocked, StartFlow.hasSave(defaults) else { return [] }
         let l = JellyCamp.savedLists(defaults)
         SpringDelivery.bootstrap(owned: owned, home: l.home, camp: l.camp, defaults)
@@ -158,7 +164,11 @@ final class SpringStore {
             SpringDelivery.record(sp, defaults)
             placed.append(p)
         }
-        if !placed.isEmpty { onDelivered(placed, userInitiated) }
+        if !placed.isEmpty {
+            // (a buy tells the player on its own page at once, so the late room banner for Camp is left out; the arrival at home is the same)
+            onDelivered(tellsCamp ? placed : placed.filter { $0.destination == .home }, userInitiated)
+            if !tellsCamp, delivers, let c = placed.last(where: { $0.destination == .camp }) { StartFlow.shared.campArrival = c.id }
+        }
         return placed
     }
 
@@ -241,14 +251,18 @@ final class SpringStore {
         guard let product = products[id] ?? packProducts[id] ?? (id == FullGame.productID ? fullGameProduct : nil) else { return .unavailable }
         guard !busyIDs.contains(id), !pendingIDs.contains(id) else { return .pending }
         busyIDs.insert(id); defer { busyIDs.remove(id) }
-        notice = nil
+        notice = nil; confirmation = nil
         do {
             switch try await purchaser(product) {
             case .success(let verification):
                 guard case .verified(let t) = verification else { notice = "That purchase could not be verified."; return .failed }
                 await t.finish()
                 await refreshEntitlements()
-                deliverOwned(userInitiated: true)
+                let placed = deliverOwned(userInitiated: true, tellsCamp: false)
+                if let p = placed.last, let c = SpringStates.purchaseConfirmation(name: JellyRoster.nameOf(p.id), destination: p.destination) {
+                    confirmationSerial += 1
+                    confirmation = Confirmation(serial: confirmationSerial, title: c.title, detail: c.detail)
+                }
                 return .success
             case .pending:
                 pendingIDs.insert(id)
