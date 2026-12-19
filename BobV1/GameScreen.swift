@@ -1019,6 +1019,10 @@ struct GameScreen: View {
                 t.activate(care: care)
                 await sleep(0.5)
                 NSLog("[toyaudit] %@ canPlayBefore=%d playActive=%d wandActive=%d inGame=%@ guestPhase=%@", t.toyID, before ? 1 : 0, care.play.active ? 1 : 0, BubbleWand.shared.active ? 1 : 0, care.playJellies().map { "\($0.id)\($0.free ? "g" : "")" }.joined(separator: ","), String(describing: care.guestBook.phase))
+                if BubbleWand.shared.active {          // (the wand: a blow for 12 s, then who chased / popped: the friend's slot is the highest id)
+                    BubbleWand.shared.burst(seconds: 12); await sleep(13)
+                    NSLog("[toyaudit] wand chases %@ pops %@ hops %@", String(describing: BubbleWand.shared.chasesByJelly), String(describing: BubbleWand.shared.popsByJelly), String(describing: BubbleWand.shared.hopsByJelly))
+                }
                 await sleep(3)
                 if BubbleWand.shared.active { BubbleWand.shared.stop() } else if care.play.active { care.endPlay() }
                 await sleep(1)
