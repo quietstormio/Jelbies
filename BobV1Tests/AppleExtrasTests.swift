@@ -34,7 +34,7 @@ final class AppleExtrasTests: XCTestCase {
     private func live(_ now: @escaping () -> Date, dir: URL, defaults: UserDefaults? = nil) -> (LiveActivities, MockActivityDriver) {
         let m = MockActivityDriver()
         let l = LiveActivities(driver: m, defaults: defaults ?? suite("live"))
-        l.now = now; l.calendar = Self.utc; l.directory = dir
+        l.napOn = true; l.now = now; l.calendar = Self.utc; l.directory = dir
         Self.keep.append(l); Self.keep.append(m)
         return (l, m)
     }
@@ -270,7 +270,7 @@ final class AppleExtrasTests: XCTestCase {
         let dir = try tempDir()
         var clock = at(22)
         let (l, m) = live({ clock }, dir: dir)
-        XCTAssertTrue(l.napOn, "default on")
+        XCTAssertFalse(LiveActivitySettings.napOn(suite("default")), "default off"); XCTAssertTrue(l.napOn)
         XCTAssertTrue(l.isNight()); XCTAssertFalse(l.isNight(at(12)))
         let names = ["Bob", "Pip"]
         l.leftActive(names: names)
@@ -304,12 +304,12 @@ final class AppleExtrasTests: XCTestCase {
 
     func testNapSettingPersists() throws {
         let d = suite("settings")
-        XCTAssertTrue(LiveActivitySettings.napOn(d))
-        let l2 = LiveActivities(driver: MockActivityDriver(), defaults: d); Self.keep.append(l2)
-        l2.napOn = false
         XCTAssertFalse(LiveActivitySettings.napOn(d))
+        let l2 = LiveActivities(driver: MockActivityDriver(), defaults: d); Self.keep.append(l2)
+        l2.napOn = true
+        XCTAssertTrue(LiveActivitySettings.napOn(d))
         let l3 = LiveActivities(driver: MockActivityDriver(), defaults: d); Self.keep.append(l3)
-        XCTAssertFalse(l3.napOn)
+        XCTAssertTrue(l3.napOn)
     }
 
     func testCleanUpEndsOrphansAndAdoptsLiveOnes() throws {
@@ -320,7 +320,7 @@ final class AppleExtrasTests: XCTestCase {
         let oldNap = try m.start(JelbiesActivityAttributes(kind: .nap), state: .sleeping(["Bob"], wakeAt: clock.addingTimeInterval(-3600)), staleDate: nil)
         let nap = try m.start(JelbiesActivityAttributes(kind: .nap), state: .sleeping(["Bob"], wakeAt: clock.addingTimeInterval(3600)), staleDate: nil)
         let d = suite("cleanup")
-        let l = LiveActivities(driver: m, defaults: d); l.now = { clock }; l.calendar = Self.utc; l.directory = dir; Self.keep.append(l)
+        let l = LiveActivities(driver: m, defaults: d); l.napOn = true; l.now = { clock }; l.calendar = Self.utc; l.directory = dir; Self.keep.append(l)
         l.cleanUp(names: ["Bob"])
         XCTAssertEqual(Set(m.live.keys), [nap], "the race from a killed run and the nap past its wake are ended")
         XCTAssertEqual(l.napID, nap)

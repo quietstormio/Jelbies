@@ -115,7 +115,7 @@ nonisolated struct RaceActivityPolicy: Sendable {
 
 nonisolated enum LiveActivitySettings {
     static let napKey = "LiveActivity.nap.v1"
-    static func napOn(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: napKey) == nil ? true : d.bool(forKey: napKey) }
+    static func napOn(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: napKey) == nil ? false : d.bool(forKey: napKey) }
 }
 
 // MARK: - Controller
@@ -125,7 +125,7 @@ nonisolated enum LiveActivitySettings {
 final class LiveActivities {
     static let shared = LiveActivities()
 
-    /// Settings (persisted): the nap card (default on).
+    /// Settings (persisted): the nap card (default off).
     var napOn: Bool { didSet { defaults.set(napOn, forKey: LiveActivitySettings.napKey) } }
 
     @ObservationIgnored let driver: ActivityDriver
