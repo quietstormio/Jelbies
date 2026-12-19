@@ -56,13 +56,14 @@ struct DropsPill: View {
     var dark = false
     var glass = false          // Liquid Glass capsule (home HUD)
     var lobby = false          // the lobby mockups' pill (Volleyball, Track): #FCF8EF, hairline and soft shadow
+    var tight = false          // 2026-12-18: a lobby title row on a phone under 420 pt: a smaller coin and number and tighter paddings, so the title keeps its room at any coin count
     var body: some View {
-        HStack(spacing: lobby ? 7 : 6) {
-            JellyCoinIcon(size: lobby ? 22 : 21)
-            Text("\(wallet.count)").font(SK.font(17, .black)).foregroundStyle(dark ? SK.cream : SK.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(wallet.count)))
+        HStack(spacing: tight ? 4 : lobby ? 7 : 6) {
+            JellyCoinIcon(size: tight ? 18 : lobby ? 22 : 21)
+            Text("\(wallet.count)").font(SK.font(tight ? 14 : 17, .black)).foregroundStyle(dark ? SK.cream : SK.ink).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(wallet.count)))
         }
         .animation(.snappy, value: wallet.count)
-        .padding(.leading, lobby ? 10 : 14).padding(.trailing, 14).frame(minHeight: 44)
+        .padding(.leading, tight ? 8 : lobby ? 10 : 14).padding(.trailing, tight ? 10 : 14).frame(minHeight: 44)
         .modifier(DropsPillBack(dark: dark, glass: glass, lobby: lobby))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(wallet.count) JellyCoins")
