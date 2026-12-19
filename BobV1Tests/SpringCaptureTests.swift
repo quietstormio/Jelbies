@@ -64,7 +64,7 @@ final class SpringCaptureTests: XCTestCase {
                 d.set((Int(kv["coins"] ?? "5000") ?? 5000) + (kv["phase"] == "room" || kv["save"] == "1" ? n : 0), forKey: DropsWallet.key)
                 // roster: `home` creatures at home, `camp` at Camp
                 d.removeObject(forKey: JellyCamp.key)
-                FullGame.devGrant = true          // (the capture roster is built with the real purchase path: the Full Game lifts the free cap)
+                FullGame.devGrant = true; store.syncFullGame()          // (the capture roster is built with the real purchase path: the Full Game lifts the free cap)
                 JellyRoster.save([0], to: d); JellyRoster.reloadSpecies()
                 let home = Int(kv["home"] ?? "1") ?? 1, camp = Int(kv["camp"] ?? "0") ?? 0
                 for _ in 1..<max(home, 1) { _ = StartFlow.placeNew(species: 1, name: "Pip", variant: nil, traits: nil, first: false, d) }
@@ -80,6 +80,8 @@ final class SpringCaptureTests: XCTestCase {
                 let sp = Int(kv["species"] ?? "4") ?? 4
                 d.set(SpeciesInfo.pages(includingSpecial: true).firstIndex(of: sp) ?? 0, forKey: "PickerPage")
                 d.set(kv["step"] ?? "species", forKey: "PickerStep"); d.set(Int(kv["cand"] ?? "1") ?? 1, forKey: "PickerCandidate")
+                if kv["open"] == "skins" { d.set("shop", forKey: "StoreOpen"); d.set("skins", forKey: "PackOpen"); d.set(Int(kv["index"] ?? "0") ?? 0, forKey: "SkinIndex") }          // the premium store's cash Spring page opens with the room
+                else { d.removeObject(forKey: "StoreOpen"); d.removeObject(forKey: "PackOpen"); d.removeObject(forKey: "SkinIndex") }
                 let o = kv["orient"] ?? "portrait"
                 d.set(o, forKey: "ForceOrientation"); OrientationForce.apply()
                 StartFlow.shared.phase = .menu

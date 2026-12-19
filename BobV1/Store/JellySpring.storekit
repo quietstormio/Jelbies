@@ -458,13 +458,13 @@
       "internalID": "9568D2B7-4DD3-4CEB-9541-B48D73842ED9",
       "localizations": [
         {
-          "description": "Every special Jelmiko at the Jelly Spring, for good.",
-          "displayName": "All 8 Specials",
+          "description": "RETIRED, not on sale: kept so a past purchase still restores. Every special Jelmiko at the Jelly Spring, for good.",
+          "displayName": "All 8 Specials (Retired)",
           "locale": "en_US"
         }
       ],
       "productID": "io.mgsllc.BobV1.special.bundle",
-      "referenceName": "All 8 Specials",
+      "referenceName": "All 8 Specials (Retired, restore only)",
       "type": "NonConsumable"
     },
     {

@@ -56,7 +56,6 @@ final class ShippingSpringTests: XCTestCase {
         let store = SpringStore(defaults: UserDefaults(suiteName: name)!)
         XCTAssertFalse(store.moneyAvailable)
         for id in SpringLineup.onSale + SpringLineup.later { XCTAssertNil(store.price(for: id), "no product, no price: \(id)") }
-        XCTAssertNil(store.bundlePrice)
         for id in SpringLineup.onSale { let o = await store.buy(species: id); XCTAssertEqual(o, .unavailable, "\(id)"); XCTAssertFalse(store.owns(id)) }
         for p in Packs.all { XCTAssertNil(store.price(for: p)); let o = await store.buy(pack: p); XCTAssertEqual(o, .unavailable) }
         XCTAssertTrue(store.owned.isEmpty); XCTAssertTrue(store.pendingIDs.isEmpty)
