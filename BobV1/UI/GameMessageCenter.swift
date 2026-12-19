@@ -109,7 +109,7 @@ final class GameMessageCenter {
     }
 
     /// Lines that only make sense in the room: under a page they are held (shown when the room is back, or dropped as stale), and a shown one is dropped when a page comes in front.
-    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none", "guest-coming"]
+    nonisolated static let roomOnly: Set<String> = ["voice-tip", "voice-heard", "voice-understood", "cuddle-notice", "best-hug-reveal", "best-hug-locked", "camp-note", "welcome-home", "rare-spring-notice", "streak-day", "play-hint", "play-net-none", "guest-coming", "guest-note"]
     /// Lines of the Shop that wait while its item sheet is up (the sheet covers the bottom band).
     nonisolated static let heldWhileSheet: Set<String> = ["shop-bought-toast", "shop-wear-toast"]
 
@@ -146,7 +146,7 @@ final class GameMessageCenter {
         if let c = current, goes(c) {
             current = nil
             // the one-time mic hint that was on the bar for less than its time when a page opened (the hint's "seen" flag is already set, and its task never posts again): it goes back to waiting for the room
-            if c.identifier == "voice-tip", new != nil, let s = c.shownAt, now.timeIntervalSince(s) < c.duration { var r = c; r.shownAt = nil; queue.insert(r, at: 0) }
+            if c.identifier == "voice-tip" || c.identifier == "guest-note", new != nil, let s = c.shownAt, now.timeIntervalSince(s) < c.duration { var r = c; r.shownAt = nil; queue.insert(r, at: 0) }
         }
         if let c = caption, goes(c) { caption = nil }
         queue.removeAll { goes($0) && !Self.roomOnly.contains($0.identifier) }
