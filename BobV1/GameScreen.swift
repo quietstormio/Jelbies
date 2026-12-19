@@ -414,6 +414,11 @@ struct GameScreen: View {
             model.care.leftActive(); model.care.voice.training.save(); model.care.voice.cancel()
             StartFlow.shared.rebuildRoom()
         }
+        #if targetEnvironment(simulator)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PackCaptureTap"))) { n in          // capture aid: the Spring harness's `tap what=pack:camp` visits Jelmiko Camp from the room
+            if (n.userInfo?["what"] as? String) == "camp" { model.care.requestCamp() }
+        }
+        #endif
         .onChange(of: reduceMotionEnv) { _, on in A11ySettings.shared.systemReduceMotion = on }          // camera / effects only; the jelly physics never changes
         .fullScreenCover(isPresented: $settingsOpen) {
             SettingsScreen(

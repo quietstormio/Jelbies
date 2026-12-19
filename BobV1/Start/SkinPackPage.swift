@@ -67,7 +67,12 @@ struct SkinPackPage: View {
             .frame(width: W, height: H, alignment: .topLeading)
             .scaleEffect(k, anchor: .topLeading)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .onAppear { JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage(); wingTurn() }
+            .onAppear {
+                #if targetEnvironment(simulator)
+                if let i = UserDefaults.standard.object(forKey: "SkinIndex") as? Int, SpringLineup.onSale.indices.contains(i) { index = i }          // capture aid: open on that Jelmiko
+                #endif
+                JellyVariants.clearPreviews(); camera.setSpecies(species); camera.engage(); wingTurn()
+            }
             .onDisappear { JellyVariants.clearPreviews() }          // (the store's own camera is taken back by its route change)
             .parentGate(isPresented: $gate, always: true) { buyNow() }
             .accessibilityIdentifier("skin-pack-page")

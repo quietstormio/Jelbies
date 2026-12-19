@@ -1122,7 +1122,7 @@ struct PremiumStoreView: View {
     private func captureLaunch() {
         #if targetEnvironment(simulator)
         let d = UserDefaults.standard
-        guard let slug = d.string(forKey: "PackOpen"), route == nil, Packs.pack(slug: slug) != nil else { return }
+        guard let slug = d.string(forKey: "PackOpen"), route == nil, Packs.pack(slug: slug) != nil || slug == SkinPackPage.route else { return }          // ("skins" = the cash Jelly Spring page)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 300_000_000)
             route = slug
