@@ -955,7 +955,8 @@ extension BlobBrain {
         let f = SIMD2(sinf(yaw), cosf(yaw))
         let faces = f.x * net
         let toBall = simd_normalize(pre - c)
-        let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f dz %.3f vTow %.2f vPeak %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, abs(pre.z - c.z), simd_dot(volley.cvV, toBall), volley.cvPeak, extra)
+        let closeNear = simd_dot(SIMD3(sim.v[3 * ip], sim.v[3 * ip + 1], sim.v[3 * ip + 2]), simd_normalize(pre - pw))          // (the striking particle's own speed toward the ball, m/s)
+        let line = String(format: "pitch %.2f rate %.2f part %@ local(%.2f,%.2f,%.2f) gapPre %.3f gapPost %.3f jump %.3f facesNet %.2f dz %.3f vTow %.2f vPeak %.2f close %.2f %@", volley.pitchNow, volley.pitchRate, part, n.x, n.y, n.z, gapPre, gapPost, simd_length(post - pre), faces, abs(pre.z - c.z), simd_dot(volley.cvV, toBall), volley.cvPeak, closeNear, extra)
         if !volley.spikeHit { volley.logLine = line; volley.hitRate = abs(volley.pitchRate) }
         volley.spikeHit = volley.spikeT >= 0
         print("HITLOG \(line)")
