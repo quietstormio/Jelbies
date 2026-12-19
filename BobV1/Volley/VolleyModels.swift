@@ -25,6 +25,18 @@ nonisolated enum VolleyDev {
     static func integer(forKey k: String) -> Int { on ? UserDefaults.standard.integer(forKey: k) : 0 }
 }
 
+/// Measuring aid (simulator only): a number set by the launch argument `-<Name> x` or the environment variable `VOLLEY_<NAME>` (the test host gets it as TEST_RUNNER_VOLLEY_<NAME>), nil otherwise.
+/// The game's own values are the defaults at the places that read it; a device build reads none.
+nonisolated enum VolleyKnob {
+    static func value(_ name: String) -> Float? {
+        #if targetEnvironment(simulator)
+        if let o = UserDefaults.standard.object(forKey: name) as? NSNumber { return o.floatValue }
+        if let e = ProcessInfo.processInfo.environment["VOLLEY_" + name.uppercased()], let f = Float(e) { return f }
+        #endif
+        return nil
+    }
+}
+
 nonisolated enum VolleyTier: String, CaseIterable, Codable, Sendable {
     case sandcastle, shore, reef, tidal
     var title: String { switch self { case .sandcastle: return "Sandcastle"; case .shore: return "Shore"; case .reef: return "Reef"; case .tidal: return "Tidal" } }

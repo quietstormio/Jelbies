@@ -425,6 +425,11 @@ nonisolated struct VolleySim: Sendable {
 
     /// How far inside the zone's edge the delayed zone hit is forced (m): the body moves a little between a step and the next, so a ball this close to leaving is hit now (see `contact`).
     static let zoneEdge: Float = 0.08
+    /// Measuring knobs for the smash (simulator only, see `VolleyKnob`): the spike's flight time scale, the clearance over the net tape, the launch from the placed point, the computer defenders' decision time against a smash.
+    static let spikeTFK: Float = VolleyKnob.value("SpikeTF") ?? 1
+    static let spikeNeedK: Float = VolleyKnob.value("SpikeNeed") ?? 0.14
+    static let spikePlacedK: Float = VolleyKnob.value("SpikePlaced") ?? 0
+    static let spikeReactK: Float = VolleyKnob.value("SpikeReact") ?? 1          // (> 1 = defenders decide sooner)
 
     /// A body that stands still gets a plan only when the ball, on its current flight, WILL be counted as a hit on it by `contact` (the same sample reach, depth, facing and cooldown tests, the kind
     /// `contact` will give it); nil when none is coming inside `horizon`. Nothing here changes whether or when the sim counts that hit. The body is taken as it stands now (a body walking to a spot
@@ -1101,7 +1106,7 @@ nonisolated struct VolleySim: Sendable {
         // A zone hit's launch is solved from where the old rule started the ball (out from the zone's centre toward the ball, as when the zone fired on entry): the shot goes where it always did. The
         // ball itself is then put out from the body (above), so the placing step is the few centimetres the body is from the ball, not the 0.3 m the zone centre was from the head.
         var launchC = c, launchN = nrm
-        if spikeWindow, !Self.zoneOldPlacing, let e = zoneEntry[i] {
+        if spikeWindow, !Self.zoneOldPlacing, Self.spikePlacedK <= 0, let e = zoneEntry[i] {
             let front = SIMD2(e.x, e.y), d = SIMD2(e.z, e.w) - front, l = simd_length(d)
             launchC = front; launchN = l > 1e-4 ? d / l : nrm
         }
@@ -1272,6 +1277,7 @@ nonisolated struct VolleySim: Sendable {
                 tgt = SIMD2(s * 1.05, sz); tf = 2.15 * (q == .perfect ? 0.97 : slow); over = false
             }
         }
+        if kind == .spike, p.plan != .tip, !Self.zoneOld { tf *= Self.spikeTFK }
         if T.hard, kind == .bump || kind == .dig || kind == .set || kind == .free { tf *= FlightCap.passScale }          // (every pass and set is a little quicker: the rallies keep to about their old length)
         if !VolleyTuning.old, p.team == 1, !combo {
             let pr = params[1]
@@ -1356,7 +1362,7 @@ nonisolated struct VolleySim: Sendable {
             }
             if !aimedOut { tgt.x = opp * max(abs(tgt.x), 0.6) }
             // the net's top band: the ball must be above it (its centre over `netTop + R / 2`, with a margin) at BOTH edges of the band, the far one being the lowest for a falling ball
-            let need = T.netTop + T.ballR * 0.5 + (kind == .spike ? 0.14 : 0.24)          // (a little over the band: the real ball sags under its drag)
+            let need = T.netTop + T.ballR * 0.5 + (kind == .spike ? (Self.zoneOld ? 0.14 : Self.spikeNeedK) : 0.24)          // (a little over the band: the real ball sags under its drag)
             func clears(_ tg: SIMD2<Float>, _ f: Float) -> Bool {
                 if abs(lp.x) < T.ballR + 0.02 { return true }
                 let vx0 = (tg.x - lp.x) / (f * (1 - 0.5 * T.drag * f)), vy0 = (T.ballR - lp.y) / f + 0.5 * g * f
@@ -1765,7 +1771,7 @@ nonisolated struct VolleySim: Sendable {
             var tx = landX + p.readErr * readK
             if t0 >= 2 { tx = landX + s * 0.45 + p.readErr * readK }
             if moveToo {
-                p.wait = max(0, p.wait - dt)
+                p.wait = max(0, p.wait - dt * ((!Self.zoneOld && lastKind == .spike && players.indices.contains(lastHit) && players[lastHit].team != team) ? Self.spikeReactK : 1))          // (a smash: the jumper was seen, the decision comes sooner by this factor)
                 if computerBlind, team == 1 { p.wait = max(p.wait, blindUntil - clock) }
                 if p.wait <= 0 { p.wantX = tx; p.wantZ = landZ }
                 else if !VolleyTuning.old, p.act == .stand {
