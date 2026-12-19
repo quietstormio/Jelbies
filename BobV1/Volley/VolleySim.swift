@@ -1297,7 +1297,7 @@ nonisolated struct VolleySim: Sendable {
             if kind == .serve { tf *= pr.serveFast }
             let mishitRoll: Float? = kind != .block && pr.mishit > 0 ? rng.next() : nil
             var mishitChance = pr.mishit * (focused ? 0.3 : 1) * (q == .perfect ? 0.3 : 1) * ((kind == .bump || kind == .dig || kind == .set) ? 0.5 : 1)
-            if kind != .serve, rallyHits > 6 { mishitChance += min(0.06, Float(rallyHits - 6) * 0.01) }          // (2026-12-19, "volleyball takes too long": the longer a rally runs the likelier the visitors slip, so a long rally ends in the player's favour sooner)
+            if kind != .serve, rallyHits > 6 { mishitChance += min(0.03, Float(rallyHits - 6) * 0.005) }          // (2026-12-19, "volleyball takes too long": the longer a rally runs the likelier the visitors slip, so a long rally ends in the player's favour sooner)
             if let m = mishitRoll, m < mishitChance {
                 switch kind {
                 case .serve where T.old, .spike where T.old, .free where T.old:
